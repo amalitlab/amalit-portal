@@ -73,29 +73,44 @@ export class RetryFocus {
     // action focuses it on a timer, at a moment this code cannot pin down, so a focus landing on it is not the reader's
     // move. Following a link to a fragment during the write changes the address (`hashchange`), and that is.
     let stale: HTMLElement | null = keepControl ? fragmentTarget() : null;
+    // Matched by id, not by node: a render may replace the element with another of the same id before kit's timer runs.
+    const staleId = stale?.id ?? null;
+    const isStale = (el: Element | null) => stale !== null && staleId !== null && el !== null && (el as HTMLElement).id === staleId;
     const onHashChange = () => { stale = null; };
+    // Kit's reset comes from a timer, never from a key or a press: a focus that lands on the fragment element in the same
+    // task as one is the reader's (Tab onto it), and counts.
+    let inGesture = false;
+    const onGesture = () => { inGesture = true; setTimeout(() => { inGesture = false; }, 0); };
+    // Bumped whenever the reader's position changes, so a handoff waiting on a lookup can tell it has been overtaken.
+    let intent = 0;
     // Coming back to the control ends the departure: that focus is the control's again.
     const onFocusIn = (e: FocusEvent) => {
       const at = e.target as HTMLElement;
       // <body> taking focus is kit's reset after an action, never the reader's move; a read has no such reset, so there
       // an explicit move to <body> stays the reader's.
       if (at === document.body) {
-        if (!keepControl) { movedAway = true; movedTo = null; }
+        if (!keepControl) { movedAway = true; movedTo = null; intent++; }
         return;
       }
-      if (stale && at === stale) return;
+      if (isStale(at) && !inGesture) return;
       movedAway = at !== control;
       movedTo = movedAway ? at : null;
+      intent++;
     };
     // portal#3134: only a COMPLETED press outside the control is the reader leaving. A touch scroll ends in
     // `pointercancel`, and a pointer that travelled past the slop was a drag, not a tap.
-    let down: { id: number; x: number; y: number } | null = null;
-    const onPointerDown = (e: PointerEvent) => { down = { id: e.pointerId, x: e.clientX, y: e.clientY }; };
+    let down: { id: number; x: number; y: number; dragged: boolean } | null = null;
+    const onPointerDown = (e: PointerEvent) => { onGesture(); down = { id: e.pointerId, x: e.clientX, y: e.clientY, dragged: false }; };
+    // A drag that went past the slop and came back is still a drag.
+    const onPointerMove = (e: PointerEvent) => {
+      if (down && down.id === e.pointerId && Math.hypot(e.clientX - down.x, e.clientY - down.y) > TAP_SLOP) down.dragged = true;
+    };
     const onPointerCancel = (e: PointerEvent) => { if (down?.id === e.pointerId) down = null; };
     const onPointerUp = (e: PointerEvent) => {
       const start = down;
       down = null;
-      if (!start || start.id !== e.pointerId || Math.hypot(e.clientX - start.x, e.clientY - start.y) > TAP_SLOP) return;
+      if (!start || start.id !== e.pointerId || start.dragged || Math.hypot(e.clientX - start.x, e.clientY - start.y) > TAP_SLOP) return;
+      intent++;
       if (control.contains(e.target as Node)) { movedAway = false; movedTo = null; return; }
       movedAway = true;
       if (document.activeElement !== movedTo) movedTo = null;
@@ -104,6 +119,8 @@ export class RetryFocus {
     if (keepControl) {
       window.addEventListener('hashchange', onHashChange);
       document.addEventListener('pointerdown', onPointerDown, true);
+      document.addEventListener('keydown', onGesture, true);
+      document.addEventListener('pointermove', onPointerMove, true);
       document.addEventListener('pointercancel', onPointerCancel, true);
       document.addEventListener('pointerup', onPointerUp, true);
     }
@@ -120,7 +137,7 @@ export class RetryFocus {
       if (generation !== this.generation) return;
       const free = () => {
         const at = document.activeElement;
-        return !at || at === document.body || (stale !== null && at === stale);
+        return !at || at === document.body || isStale(at);
       };
       // The reader moved on during a form write: kit's reset left <body> in their place, so put focus back on what they
       // chose; when that is gone or disabled, the heading below. A tap on plain text dismissed focus, and stays so.
@@ -144,10 +161,12 @@ export class RetryFocus {
       // A target may need the surface to change first (a row scrolled into a virtual window), so it can wait; the reader's
       // focus is checked again after the wait, and nothing has moved on their behalf before then. The control itself is the
       // first candidate while it is still in the document (a form submit that kept it, portal#3111).
+      const seen = intent;
       for (const find of candidates) {
         const to = await find();
-        // The surface may have been replaced while the lookup waited: its target belongs to the old one.
-        if (generation !== this.generation || (movedAway && !keepControl)) return;
+        // The surface may have been replaced while the lookup waited: its target belongs to the old one. So may the
+        // reader's decision (a tap elsewhere, a Tab) have been.
+        if (generation !== this.generation || (movedAway && !keepControl) || intent !== seen) return;
         if (!free()) return;
         if (!to || !isShown(to)) continue;
         if (!to.hasAttribute('tabindex') && !isNativelyFocusable(to)) to.setAttribute('tabindex', '-1');
@@ -159,6 +178,8 @@ export class RetryFocus {
       window.removeEventListener('hashchange', onHashChange);
       document.removeEventListener('focusin', onFocusIn);
       document.removeEventListener('pointerdown', onPointerDown, true);
+      document.removeEventListener('keydown', onGesture, true);
+      document.removeEventListener('pointermove', onPointerMove, true);
       document.removeEventListener('pointercancel', onPointerCancel, true);
       document.removeEventListener('pointerup', onPointerUp, true);
     }

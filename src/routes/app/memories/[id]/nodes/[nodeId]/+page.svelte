@@ -1119,9 +1119,15 @@
   let approveSentFrom: string | null = null;
   // portal#3134: Approve keeps focus across its write. Kit resets focus to <body> when the result is applied, so the
   // press hands focus back to the button, or to the card's heading (the page's h1 with no card) when the approval
-  // took the button away; where the reader moved meanwhile is theirs. A second press does nothing while one is out.
+  // took the button away; where the reader moved meanwhile is theirs. A second press does nothing while one is out (the button says so).
   const approveFocus = new RetryFocus();
   let settleApprove: (() => void) | null = null;
+  // The reload a refusal asks for is not awaited by superforms; the handoff waits for it.
+  let approveReload: Promise<unknown> = Promise.resolve();
+  // Another node on screen: what the press would focus belongs to the old one.
+  const approveNodeId = $derived(node.id);
+  $effect(() => { void approveNodeId; untrack(() => approveFocus.invalidate()); });
+  onDestroy(() => approveFocus.invalidate());
   const endApprove = () => { settleApprove?.(); settleApprove = null; };
   const initialApproveForm = untrack(() => submittedForm<NodeApproveForm>(form, 'approveNode') as NodeApproveSuperform | null ?? data.approveForm);
   const {
@@ -1132,7 +1138,10 @@
     enhance: approveEnhance,
   } = superForm<NodeApproveForm, App.Superforms.Message, NodeApproveForm>(initialApproveForm, {
     onSubmit: (event) => {
-      if (approveFocus.pending || event.submitter?.getAttribute('aria-disabled') === 'true') return event.cancel();
+      // One press, one request: superforms refuses a second while one is out, and so does the button (aria-disabled).
+      if (event.submitter?.getAttribute('aria-disabled') === 'true') return event.cancel();
+      // A handoff still waiting from an earlier press is over: this press owns focus now, and nothing may block it.
+      approveFocus.invalidate();
       heldApprove = null;
       approveSentFrom = untrack(() => node.id);
       const written = new Promise<void>((resolve) => (settleApprove = resolve));
@@ -1140,8 +1149,10 @@
         event.submitter ?? event.formElement,
         // The reload streams the approval status, and the Approve button goes when it says approved: wait for that read
         // too, or the handoff would land on a button that is about to leave.
-        () => written.then(() => Promise.resolve(untrack(() => data.approval)).then(() => tick(), () => {})),
-        () => document.getElementById('question-card-title') ?? document.querySelector<HTMLElement>('h1'),
+        () => written.then(() => approveReload).then(() => Promise.resolve(untrack(() => data.approval)).then(() => tick(), () => {}).then(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))),
+        // The reload withdraws Approve while the status is read again, and a refusal puts a new one back: that is where
+        // focus belongs; when approval took it away for good, the card's heading, else the page's h1.
+        () => document.querySelector<HTMLElement>('[data-testid=approve-revision]') ?? document.getElementById('question-card-title') ?? document.querySelector<HTMLElement>('h1'),
         () => null,
         '',
         { keepControl: true },
@@ -1178,7 +1189,7 @@
         if (said?.type === 'error' && !said.unconfirmed && approveSentFrom !== null && approveSentFrom === untrack(() => node.id)) {
           heldApprove = { nodeId: approveSentFrom, text: said.text };
         }
-        void invalidateAll();
+        approveReload = invalidateAll().catch(() => {});
       }
     },
   });

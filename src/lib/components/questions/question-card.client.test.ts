@@ -521,6 +521,12 @@ describe('question card keeps keyboard focus across a write (portal#3111)', () =
     const { button } = await press(m, OPTION_A, { next: answered, meanwhile: () => { at('pointerdown', 0); at('pointerup', 80); } });
     expect(document.activeElement).toBe(button);
   });
+  it('a drag that went past the slop and came back is still a drag', async () => {
+    const m = mountLive();
+    const at = (type: string, x: number) => document.body.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { pointerId: 1, clientX: x, clientY: 0 }));
+    const { button } = await press(m, OPTION_A, { next: answered, meanwhile: () => { at('pointerdown', 0); at('pointermove', 80); at('pointerup', 2); } });
+    expect(document.activeElement).toBe(button);
+  });
   it('a tap on the pressed control is not leaving either', async () => {
     const m = mountLive();
     const { button } = await press(m, OPTION_A, { next: answered, meanwhile: () => {
@@ -557,6 +563,20 @@ describe('question card keeps keyboard focus across a write (portal#3111)', () =
       // The handoff waits one timer tick for kit's, and a press resolves before it.
       await flush(); await flush();
       expect(document.activeElement).toBe(button);
+      // The element is replaced by another with the same id before kit's timer runs: still kit's, still ignored.
+      const m3 = mountLive();
+      await press(m3, OPTION_A, { next: answered, afterKit: () => { setTimeout(() => {
+        const next = document.createElement('div'); next.id = 'stale-target'; next.tabIndex = -1;
+        target.replaceWith(next); next.focus();
+      }, 0); } });
+      await flush(); await flush();
+      expect(document.activeElement).toBe($(m3, `${OPTION_A} button`));
+      document.getElementById('stale-target')?.replaceWith(target);
+      // The reader Tabs onto the existing fragment element during the write: that move is theirs, URL unchanged.
+      const m4 = mountLive();
+      await press(m4, OPTION_A, { next: answered, meanwhile: () => { document.body.dispatchEvent(new Event('keydown', { bubbles: true })); target.focus(); }, ...stolen });
+      await flush(); await flush();
+      expect(document.activeElement).toBe(target);
       // The reader followed the in-page link during the write: that move is theirs.
       const m2 = mountLive();
       await press(m2, OPTION_A, { next: answered, meanwhile: () => { window.dispatchEvent(new Event('hashchange')); target.focus(); }, ...stolen });
