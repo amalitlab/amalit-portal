@@ -39,7 +39,7 @@ describe('repository discovery', () => {
     writeFileSync(join(dir, 'new.css'), '.x { color: #123456; }');
     writeFileSync(join(root, 'src', 'app.css'), fixtureCss.replace('#ffd166', '#123456'));
     expect(inspectRepository(root).some((x) => x.file === 'src/nested/new.css' && x.kind === 'weak')).toBe(true);
-    writeFileSync(join(root, 'src', 'app.css'), '--color-amber-300: invalid;');
+    writeFileSync(join(root, 'src', 'app.css'), '@theme { --color-amber-300: invalid; }');
     expect(() => inspectRepository(root)).toThrow('Missing or malformed');
     unlinkSync(join(root, 'src', 'app.css'));
     expect(() => inspectRepository(root)).toThrow();

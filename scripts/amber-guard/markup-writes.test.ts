@@ -100,8 +100,15 @@ describe('palette source', () => {
     expect(typeof parse).toBe('function');
     expect(() => parse('--color-amber-300: #112233;')).toThrow();
     expect(() => parse([300,400,500,600,700].map((n) => `--color-amber-${n}: nope;`).join('\n'))).toThrow();
-    expect(parse([300,400,500,600,700].map((n, i) => `--color-amber-${n}: ${colors[i]};`).join('\n'))).toEqual(colors);
-    expect(() => parse([300,400,500,600,700,300].map((n) => `--color-amber-${n}: #112233;`).join('\n'))).toThrow();
+    expect(parse(`@theme {${[300,400,500,600,700].map((n, i) => `--color-amber-${n}: ${colors[i]};`).join('\n')}}`)).toEqual(colors);
+    expect(() => parse(`@theme {${[300,400,500,600,700,300].map((n) => `--color-amber-${n}: #112233;`).join('\n')}}`)).toThrow();
+    const declarations = [300,400,500,600,700].map((n) => `--color-amber-${n}: #112233;`).join('\n');
+    expect(() => parse(`/* ${declarations}`)).toThrow();
+    expect(() => parse(`.x { content: '${declarations}'; }`)).toThrow();
+    expect(() => parse(`.unrelated { ${declarations} }`)).toThrow();
+    expect(() => parse(`@theme reference { ${declarations} }`)).toThrow();
+    expect(() => parse(`@theme { ${declarations}`)).toThrow();
+    expect(() => parse(`@theme { ${declarations.replaceAll('--color-', 'fake--color-')} }`)).toThrow();
     expect(() => guard.inspectSource('src/example.ts', '', [])).toThrow();
   });
 });
