@@ -54,6 +54,7 @@
   import HistoryValidationCell from '$lib/components/HistoryValidationCell.svelte';
   import NodeApprovalBadge from '$lib/components/NodeApprovalBadge.svelte';
   import ApproveRevisionButton from '$lib/components/ApproveRevisionButton.svelte';
+  import { RetryFocus } from '$lib/retry-focus.svelte';
   import NodeStatusIcons from '$lib/components/NodeStatusIcons.svelte';
   import NodeDiscussion from '$lib/components/NodeDiscussion.svelte';
   import QuestionCard, { APPROVABLE_STATES } from '$lib/components/questions/QuestionCard.svelte';
@@ -1116,6 +1117,18 @@
   // It is text for the person to read: nothing here resubmits, and the button keeps naming the revision on screen.
   let heldApprove = $state<{ nodeId: string; text: string } | null>(null);
   let approveSentFrom: string | null = null;
+  // portal#3134: Approve keeps focus across its write. Kit resets focus to <body> when the result is applied, so the
+  // press hands focus back to the button, or to the card's heading (the page's h1 with no card) when the approval
+  // took the button away; where the reader moved meanwhile is theirs. A second press does nothing while one is out (the button says so).
+  const approveFocus = new RetryFocus();
+  let settleApprove: (() => void) | null = null;
+  // The reload a refusal asks for is not awaited by superforms; the handoff waits for it.
+  let approveReload: Promise<unknown> = Promise.resolve();
+  // Another node on screen: what the press would focus belongs to the old one.
+  const approveNodeId = $derived(node.id);
+  $effect(() => { void approveNodeId; untrack(() => approveFocus.invalidate()); });
+  onDestroy(() => approveFocus.invalidate());
+  const endApprove = () => { settleApprove?.(); settleApprove = null; };
   const initialApproveForm = untrack(() => submittedForm<NodeApproveForm>(form, 'approveNode') as NodeApproveSuperform | null ?? data.approveForm);
   const {
     form: approveFormData,
@@ -1125,8 +1138,30 @@
     enhance: approveEnhance,
   } = superForm<NodeApproveForm, App.Superforms.Message, NodeApproveForm>(initialApproveForm, {
     onSubmit: (event) => {
+      // One press, one request: superforms refuses a second while one is out, and so does the button (aria-disabled).
+      if (event.submitter?.getAttribute('aria-disabled') === 'true') return event.cancel();
+      // A handoff still waiting from an earlier press is over: this press owns focus now, and nothing may block it.
+      approveFocus.invalidate();
       heldApprove = null;
       approveSentFrom = untrack(() => node.id);
+      const written = new Promise<void>((resolve) => (settleApprove = resolve));
+      void approveFocus.run(
+        event.submitter ?? event.formElement,
+        // The reload streams the approval status, and the Approve button goes when it says approved: wait for that read
+        // too, or the handoff would land on a button that is about to leave.
+        () => written.then(() => approveReload).then(() => Promise.resolve(untrack(() => data.approval)).then(() => tick(), () => {}).then(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))),
+        // The reload withdraws Approve while the status is read again, and a refusal puts a new one back: that is where
+        // focus belongs; when approval took it away for good, the card's heading, else the page's h1.
+        () => document.querySelector<HTMLElement>('[data-testid=approve-revision]') ?? document.getElementById('question-card-title') ?? document.querySelector<HTMLElement>('h1'),
+        () => null,
+        '',
+        { keepControl: true },
+      );
+      // The write is over when superforms says it is no longer submitting: that is after kit applied the result.
+      let stop: (() => void) | undefined;
+      let over = false;
+      stop = approveSubmitting.subscribe((busy) => { if (!busy) { over = true; stop?.(); endApprove(); } });
+      if (over) stop();
       requests.submit('approve')(event);
     },
     onError: (() => {
@@ -1134,6 +1169,7 @@
       const own = ownedOnError((): MessageSink => approveMessage, unconfirmed);
       return (event?: unknown): void => {
         own(event);
+        endApprove();
         // An unconfirmed outcome is held like a refusal: the reload clears the superform message, the warning must stay.
         if (approveSentFrom !== null && approveSentFrom === untrack(() => node.id)) heldApprove = { nodeId: approveSentFrom, text: unconfirmed };
       };
@@ -1145,13 +1181,15 @@
     onResult: (event) => {
       requests.settled('approve')();
       const { result } = event;
+      // Only a success or a failure is applied to the page (and then reported by `onUpdated`); anything else ends here.
+      if (result.type !== 'success' && result.type !== 'failure') endApprove();
       if (result.type === 'failure' && (result.status === 409 || result.status === 403)) {
         // Only for the node the press was made on: an answer that lands after the reader moved on is not theirs to see.
         const said = (result.data as { form?: { message?: App.Superforms.Message } } | undefined)?.form?.message;
         if (said?.type === 'error' && !said.unconfirmed && approveSentFrom !== null && approveSentFrom === untrack(() => node.id)) {
           heldApprove = { nodeId: approveSentFrom, text: said.text };
         }
-        void invalidateAll();
+        approveReload = invalidateAll().catch(() => {});
       }
     },
   });
