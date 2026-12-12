@@ -6,7 +6,7 @@ const file = 'src/support.svelte';
 const child = '<span class="text-amber-700">A</span>';
 const anchor = '<div class="bg-amber-50">';
 const source = `${anchor}\n${child}\n</div>`;
-const support = { theme: 'light', ancestorStartTag: anchor, backgroundClass: 'bg-amber-50' };
+const support = { theme: 'light', ancestorStartTag: anchor, backgroundClass: 'bg-amber-50' } as const;
 const findings = (input: string, name = file) => inspectSource(name, input);
 const exception = { ...findings(source)[0], reason: 'Existing contrast context', support } as Exception;
 const check = (input: string, exceptions: Exception[] = [exception], name = file) => validateFindings(findings(input, name), exceptions);
@@ -87,5 +87,16 @@ describe('physical occurrence accounting', () => {
     const unresolved = { ...exception, kind: 'unresolved' } as Exception;
     expect(check(source, [unresolved])).not.toEqual([]);
     for (const count of [0, -1, 2, 1.5]) expect(check(source, [{ ...exception, count }])).not.toEqual([]);
+  });
+});
+
+describe('unproven duplicate descendants', () => {
+  it.each([`{#if show}${child}{/if}`, `<Foo>${child}</Foo>`])('does not let an ordinary exception hide an unproven duplicate %s', (extra) => {
+    const input = `${anchor}${child}${extra}</div>`;
+    const found = findings(input);
+    expect(found.filter((item) => item.kind === 'weak')).toHaveLength(2);
+    const entry = { ...found[0], reason: 'Existing fixture', support } as Exception;
+    const ordinary = { ...entry }; delete ordinary.support;
+    expect(validateFindings(found, [entry, ordinary])).not.toEqual([]);
   });
 });

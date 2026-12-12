@@ -13,6 +13,9 @@ export type Exception = Finding & { reason: string; count?: number; support?: Su
 
 type ProvenAnchor = { startTag: string; classes: string[] };
 const evidence = new WeakMap<Finding, ProvenAnchor[]>();
+// Null means the collector could not locate that finding and cannot rule it
+// out as a second descendant of a supported anchor.
+const possibleAncestors = new WeakMap<Finding, string[] | null>();
 
 type Node = { type?: string; start?: number; end?: number; name?: string; value?: unknown; expression?: Node; [key: string]: unknown };
 
@@ -289,7 +292,7 @@ export function inspectSource(file: string, source: string, colors: readonly str
         if (!enclosedInStatic(node)) encodedTokens(node.text, offset + node.getStart(ast), offset + node.end);
       }
       if (ts.isPropertyAssignment(node) && ((ts.isIdentifier(node.name) && node.name.text === 'color') || (ts.isStringLiteralLike(node.name) && node.name.text === 'color')) && weakBranch(node.initializer)) {
-        findings.push({ file, kind: 'weak', signature: `object color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
+        findings.push(at({ file, kind: 'weak', signature: `object color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` }, offset + node.getStart(ast)));
         if (!closedTs(node.initializer)) findings.push({ file, kind: 'unresolved', signature: `dynamic object color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
       }
       if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
@@ -300,7 +303,7 @@ export function inspectSource(file: string, source: string, colors: readonly str
       }
       if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isPropertyAccessExpression(node.left) && node.left.name.text === 'color' && ts.isPropertyAccessExpression(node.left.expression) && node.left.expression.name.text === 'style') {
         if (weakBranch(node.right)) {
-          findings.push({ file, kind: 'weak', signature: `style color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
+          findings.push(at({ file, kind: 'weak', signature: `style color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` }, offset + node.getStart(ast)));
         }
         if (!closedTs(node.right)) {
           findings.push({ file, kind: 'unresolved', signature: `dynamic style color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
@@ -313,7 +316,7 @@ export function inspectSource(file: string, source: string, colors: readonly str
         findings.push({ file, kind: 'unresolved', signature: `dynamic style property @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
       }
       if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'setProperty' && ts.isPropertyAccessExpression(node.expression.expression) && node.expression.expression.name.text === 'style' && node.arguments.length >= 2 && ts.isStringLiteralLike(node.arguments[0]) && node.arguments[0].text.toLowerCase() === 'color' && weakBranch(node.arguments[1])) {
-        findings.push({ file, kind: 'weak', signature: `style color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
+        findings.push(at({ file, kind: 'weak', signature: `style color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` }, offset + node.getStart(ast)));
       }
       if (ts.isTemplateExpression(node)) {
         const parts = node.templateSpans.map((span) => staticTsString(span.expression));
@@ -329,7 +332,7 @@ export function inspectSource(file: string, source: string, colors: readonly str
           const allStatic = parts.every(ts.isStringLiteralLike) && (!separator || ts.isStringLiteralLike(separator));
           const joined = allStatic ? parts.map((part) => (part as ts.StringLiteralLike).text).join(separator ? (separator as ts.StringLiteralLike).text : ',') : null;
           if (joined === null || /(?:^|\s)text-amber-(?:50|[1-7]00)(?:\s|$)/.test(joined)) {
-            findings.push({ file, kind: joined === null ? 'unresolved' : 'weak', signature: `assembled class @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
+            findings.push(at({ file, kind: joined === null ? 'unresolved' : 'weak', signature: `assembled class @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` }, offset + node.getStart(ast)));
           }
         }
       }
@@ -444,7 +447,7 @@ export function inspectSource(file: string, source: string, colors: readonly str
             findings.push({ file, kind: 'unresolved', signature: `dynamic class @ ${normalize(source.slice(node.start, node.end))}` });
           }
         }
-        for (const [token, count] of weak) for (let i = 0; i < count; i++) findings.push({ file, kind: 'weak', signature: `resolved ${token} @ ${normalize(source.slice(node.start, node.end))}` });
+        for (const [token, count] of weak) for (let i = 0; i < count; i++) findings.push(at({ file, kind: 'weak', signature: `resolved ${token} @ ${normalize(source.slice(node.start, node.end))}` }, node.start!));
         const scanValues = (value: unknown): void => {
           if (!value || typeof value !== 'object') return;
           if (Array.isArray(value)) { value.forEach(scanValues); return; }
@@ -514,6 +517,10 @@ function attachSupportEvidence(fragment: unknown, source: string, findings: Find
   for (const tag of allTags) counts.set(tag.startTag, (counts.get(tag.startTag) ?? 0) + 1);
   const byNode = new WeakMap<object, Tag>();
   for (const tag of allTags) byNode.set(tag.node, tag);
+  for (const finding of findings) {
+    const position = positions.get(finding);
+    possibleAncestors.set(finding, position === undefined ? null : allTags.filter((tag) => counts.get(tag.startTag) === 1 && position >= tag.end && typeof tag.node.end === 'number' && position < tag.node.end).map((tag) => tag.startTag));
+  }
   const walk = (nodes: Node[], ancestors: Tag[]): void => {
     for (const item of nodes) {
       const node = item as Element;
@@ -553,10 +560,15 @@ export function validateFindings(findings: Finding[], exceptions: Exception[]): 
       errors.push(`Invalid support anchor: ${k}`); continue;
     }
     const matches: number[] = [];
+    let unknown = false;
     findings.forEach((finding, i) => {
-      if (key(finding) === k && evidence.get(finding)?.some((anchor) => anchor.startTag === support.ancestorStartTag && anchor.classes.includes(support.backgroundClass))) matches.push(i);
+      if (key(finding) !== k) return;
+      const possible = possibleAncestors.get(finding);
+      if (possible == null) { unknown = true; return; }
+      if (possible.includes(support.ancestorStartTag)) matches.push(i);
     });
-    if (matches.length !== 1 || consumed.has(matches[0])) { errors.push(`Stale, ambiguous or reused support anchor: ${k}`); continue; }
+    const proven = matches.length === 1 && evidence.get(findings[matches[0]])?.some((anchor) => anchor.startTag === support.ancestorStartTag && anchor.classes.includes(support.backgroundClass));
+    if (unknown || !proven || consumed.has(matches[0])) { errors.push(`Stale, ambiguous or reused support anchor: ${k}`); continue; }
     consumed.add(matches[0]);
   }
   const remaining = new Map<string, number>();
