@@ -169,10 +169,11 @@ export async function readSourceLint(client: Pick<GraphQLClient, 'request'>, age
 }
 
 /**
- * The revision workers get now, for a refusal's "nothing changed" line.
+ * The latest approved revision, for a refusal's "nothing changed" line. Not what is served: that
+ * depends on the serving App (portal#3158).
  * undefined when it couldn't be read: the line then makes no claim about it.
  */
-export async function readServedRevision(client: Pick<GraphQLClient, 'request'>, agentRef: string): Promise<number | null | undefined> {
+export async function readApprovedRevision(client: Pick<GraphQLClient, 'request'>, agentRef: string): Promise<number | null | undefined> {
   try {
     const p = await client.request<{ agent: { bootPromptRef: string | null } | null }>(AGENT_BOOT_POINTER_QUERY, { ref: agentRef });
     const ref = p.agent?.bootPromptRef;

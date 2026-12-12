@@ -31,7 +31,7 @@ describe('Start a source confirmation (portal#2375)', () => {
     flushSync();
     await tick();
     const announced = announcedStatusRegion(root);
-    expect(announced?.textContent).toContain('Once you compile and approve a revision');
+    expect(announced?.textContent).toContain('Nothing changes until you compile and approve a revision.');
     expect(idle).toContain(announced);
   });
 });

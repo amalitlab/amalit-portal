@@ -5,18 +5,21 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import { mountComponent } from '$lib/test/mountComponent';
+import { compileOwnerKey } from '$lib/boot-install';
 import BootInstallCompile from './BootInstallCompile.svelte';
 
 const mounted: { unmount: () => void }[] = [];
 afterEach(() => { mounted.splice(0).forEach((m) => m.unmount()); vi.unstubAllGlobals(); });
 const app = { level: 'app' as const, app: 'a', agent: 'g' };
 const worker = { level: 'worker' as const, worker: 'w', app: 'a', agent: 'g' };
-const view = { key: 'k', source: null, canStart: false, compiled: null, pointerMatches: null };
+const view = { source: null, canStart: false, compiled: null, pointerMatches: null };
 async function settle() { for (let i = 0; i < 8; i++) { await Promise.resolve(); flushSync(); } }
 async function mount(props: { owner: typeof app | typeof worker; canManage: boolean | null; impersonating?: boolean }) {
-  const fetcher = vi.fn().mockResolvedValue({ ok: true, json: async () => view });
+  const fetcher = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ ...view, key: compileOwnerKey(props.owner) }) });
   vi.stubGlobal('fetch', fetcher);
   const m = mountComponent(BootInstallCompile, props); mounted.push(m); await settle();
+  // A card that failed to load shows no copy at all, which would pass every absence assertion.
+  expect(m.target.querySelector('[role=alert]')!.textContent).toBe('');
   return { root: m.target, fetcher };
 }
 const PARAGRAPH = 'This also points the App at the built prompt. Workers without their own prompt, chats and runs then get it once it can be served, and are refused until then. Serving needs a revision that is approved and, where the organisation requires signing, also signed. Workers with their own prompt keep it.';
