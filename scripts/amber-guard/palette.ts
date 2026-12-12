@@ -16,16 +16,20 @@ export function parseAmberPalette(css: string): string[] {
     } else { code += css[i]; i++; }
   }
   const themes: string[] = [];
-  for (const match of code.matchAll(/@theme\s*\{/gi)) {
+  for (const match of code.matchAll(/@theme\b([^{}]*)\{/gi)) {
     const start = match.index + match[0].length;
     const end = code.indexOf('}', start);
     if (end < 0 || code.slice(start, end).includes('{')) throw new Error('Malformed or unsupported @theme block');
-    themes.push(code.slice(start, end));
+    const body = code.slice(start, end);
+    if (match[1].trim()) {
+      if (/(?:^|;)\s*--color-amber-(?:300|400|500|600|700)\s*:/i.test(body)) throw new Error('Amber override in modified @theme block is unsupported');
+    } else themes.push(body);
   }
   if (!themes.length) throw new Error('Missing @theme block');
   return [300, 400, 500, 600, 700].map((stop) => {
-    const matches = themes.flatMap((theme) => [...theme.matchAll(new RegExp(`(?:^|;)\\s*--color-amber-${stop}\\s*:\\s*([^;{}]+);`, 'gi'))]);
-    if (matches.length !== 1 || !/^#[\da-f]{6}$/i.test(matches[0][1].trim())) throw new Error(`Missing or malformed amber-${stop} override`);
-    return matches[0][1].trim().toLowerCase();
+    const values = themes.flatMap((theme) => theme.split(';').map((declaration) => declaration.match(new RegExp(`^\\s*--color-amber-${stop}\\s*:\\s*([^{}]+?)\\s*$`, 'i'))?.[1]).filter((value): value is string => value !== undefined));
+    if (values.length !== 1) throw new Error(`Missing or duplicated amber-${stop} override (found ${values.length})`);
+    if (!/^#[\da-f]{6}$/i.test(values[0].trim())) throw new Error(`Malformed amber-${stop} override`);
+    return values[0].trim().toLowerCase();
   });
 }

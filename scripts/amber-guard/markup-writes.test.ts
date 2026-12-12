@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import * as guard from './amber-guard';
+import { inspectSource, parseAmberPalette } from './amber-guard';
 
 const colors = ['#ffd166', '#ffb703', '#fb8500', '#e07600', '#c46700'];
-const scan = (source: string) => (guard.inspectSource as unknown as (file: string, source: string, colors: string[]) => ReturnType<typeof guard.inspectSource>)('src/example.svelte', source, colors);
+const scan = (source: string) => inspectSource('src/example.svelte', source, colors);
 const sites = [
   (expr: string) => `<button on:click={() => ${expr}}>x</button>`,
   (expr: string) => `<div use:action={${expr}}></div>`,
@@ -35,15 +35,47 @@ describe('markup write sites', () => {
 });
 
 describe('colour writes and split classes', () => {
+  it('fails closed when literal-only class alternatives exceed the bound', () => {
+    const extras = Array.from({ length: 7 }, (_, i) => `{x${i} ? 'a' : 'b'}`).join('');
+    const source = `<p class="text-amber-6{x ? '00' : '01'} ${extras}">x</p>`;
+    expect(scan(source).some((x) => x.kind === 'unresolved')).toBe(true);
+  });
   it.each([
     `<p style="color: {x ? '#c46700' : '#111'}">x</p>`,
     `<button onclick={() => el.style.color = x ? '#c46700' : '#111'}>x</button>`,
     `<button onclick={() => el.style.setProperty('color', x ? '#c46700' : '#111')}>x</button>`,
-  ])('reports a weak or unresolved conditional colour: %s', (source) => {
-    expect(scan(source).some((x) => x.kind === 'weak' || x.kind === 'unresolved')).toBe(true);
+  ])('reports a weak conditional colour: %s', (source) => {
+    expect(scan(source).some((x) => x.kind === 'weak')).toBe(true);
   });
   it('reports dynamic setAttribute style writes', () => {
     expect(scan(`<button onclick={() => el.setAttribute('style', css)}>x</button>`).some((x) => x.kind === 'unresolved')).toBe(true);
+  });
+  it('reports weak conditional object colours', () => {
+    expect(inspectSource('src/example.ts', `const x = { color: flag ? '#c46700' : '#111111' };`, colors).some((x) => x.kind === 'weak')).toBe(true);
+    const mixed = inspectSource('src/example.ts', `const x = { color: flag ? '#c46700' : outside };`, colors);
+    expect(mixed.some((x) => x.kind === 'weak')).toBe(true);
+    expect(mixed.some((x) => x.kind === 'unresolved')).toBe(true);
+  });
+  it('reports weak template literal branches in style attributes', () => {
+    expect(scan('<p style="color: {x ? `#c46700` : \'#111111\'}">x</p>').some((x) => x.kind === 'weak')).toBe(true);
+  });
+  it('reports static concatenation and padded weak colours in conditional branches', () => {
+    for (const source of [
+      `<p style="color: {x ? '#c467' + '00' : '#111111'}">x</p>`,
+      `<button onclick={() => el.style.color = x ? '#c467' + '00' : '#111111'}>x</button>`,
+      `<p style="color: {x ? ' #c46700' : '#111111'}">x</p>`,
+    ]) expect(scan(source).some((x) => x.kind === 'weak'), source).toBe(true);
+  });
+  it('reports both a weak colour branch and its unknown alternative', () => {
+    for (const source of [
+      `<p style="color: {x ? '#c46700' : outside}">x</p>`,
+      `<button onclick={() => el.style.color = x ? '#c46700' : outside}>x</button>`,
+      `<button onclick={() => el.style.setProperty('color', x ? '#c46700' : outside)}>x</button>`,
+    ]) {
+      const findings = scan(source);
+      expect(findings.some((x) => x.kind === 'weak'), source).toBe(true);
+      expect(findings.some((x) => x.kind === 'unresolved'), source).toBe(true);
+    }
   });
   it('leaves safe literals and non-colour properties alone while retaining unknowns', () => {
     for (const source of [
@@ -67,17 +99,14 @@ describe('colour writes and split classes', () => {
     expect(() => scan('<p class={broken>')).toThrow();
   });
   it.each([`{'text'}-amber-600`, `text{'-'}amber-600`, `text-amber{'-600'}`, `text-amber-6{x ? '00' : '01'}`])('detects a split weak class: %s', (value) => {
-    expect(scan(`<p class="${value}">x</p>`).some((x) => x.kind === 'weak' || x.kind === 'unresolved')).toBe(true);
+    expect(scan(`<p class="${value}">x</p>`).some((x) => x.kind === 'weak')).toBe(true);
   });
 });
 
 describe('palette source', () => {
-  it('exports a parser for the current five amber overrides', () => {
-    expect(typeof (guard as unknown as { parseAmberPalette?: unknown }).parseAmberPalette).toBe('function');
-  });
   it('uses the supplied palette instead of a stale hard-coded hex', () => {
     const palette = ['#112233', '#224466', '#335577', '#446688', '#556699'];
-    const inspect = guard.inspectSource as unknown as (file: string, source: string, colors: string[]) => ReturnType<typeof guard.inspectSource>;
+    const inspect = inspectSource;
     expect(inspect('src/example.css', '.x { color: #112233; }', palette).some((x) => x.kind === 'weak')).toBe(true);
     expect(inspect('src/example.css', '.x { color: #c46700; }', palette).some((x) => x.kind === 'weak')).toBe(false);
     for (const [file, build] of [
@@ -96,11 +125,12 @@ describe('palette source', () => {
     }
   });
   it('rejects missing and malformed palette overrides', () => {
-    const parse = (guard as unknown as { parseAmberPalette: (css: string) => string[] }).parseAmberPalette;
+    const parse = parseAmberPalette;
     expect(typeof parse).toBe('function');
     expect(() => parse('--color-amber-300: #112233;')).toThrow();
     expect(() => parse([300,400,500,600,700].map((n) => `--color-amber-${n}: nope;`).join('\n'))).toThrow();
     expect(parse(`@theme {${[300,400,500,600,700].map((n, i) => `--color-amber-${n}: ${colors[i]};`).join('\n')}}`)).toEqual(colors);
+    expect(parse(`@theme {${[300,400,500,600,700].map((n, i) => `--color-amber-${n}: ${colors[i]}${i === 4 ? '' : ';'}`).join('\n')}}`)).toEqual(colors);
     expect(() => parse(`@theme {${[300,400,500,600,700,300].map((n) => `--color-amber-${n}: #112233;`).join('\n')}}`)).toThrow();
     const declarations = [300,400,500,600,700].map((n) => `--color-amber-${n}: #112233;`).join('\n');
     expect(() => parse(`/* ${declarations}`)).toThrow();
@@ -109,6 +139,16 @@ describe('palette source', () => {
     expect(() => parse(`@theme reference { ${declarations} }`)).toThrow();
     expect(() => parse(`@theme { ${declarations}`)).toThrow();
     expect(() => parse(`@theme { ${declarations.replaceAll('--color-', 'fake--color-')} }`)).toThrow();
-    expect(() => guard.inspectSource('src/example.ts', '', [])).toThrow();
+    expect(() => inspectSource('src/example.ts', '', [])).toThrow();
+  });
+  it('rejects adjacent duplicate overrides', () => {
+    const parse = parseAmberPalette;
+    const declarations = [300,400,500,600,700].map((n, i) => `--color-amber-${n}: ${colors[i]};`).join('\n');
+    expect(() => parse(`@theme { ${declarations.replace('--color-amber-300: #ffd166;', '--color-amber-300: #111111; --color-amber-300: #222222;')} }`)).toThrow('found 2');
+  });
+  it.each(['inline', 'static'])('rejects conflicting %s theme overrides', (modifier) => {
+    const parse = parseAmberPalette;
+    const declarations = [300,400,500,600,700].map((n, i) => `--color-amber-${n}: ${colors[i]};`).join('\n');
+    expect(() => parse(`@theme { ${declarations} } @theme ${modifier} { --color-amber-500: #112233; }`)).toThrow();
   });
 });

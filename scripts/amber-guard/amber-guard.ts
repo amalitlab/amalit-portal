@@ -29,6 +29,10 @@ function closed(expression: Node | undefined): boolean {
 function staticSvelteString(expression: Node | undefined): string | null {
   if (!expression) return null;
   if (expression.type === 'Literal' && typeof expression.value === 'string') return expression.value;
+  if (expression.type === 'TemplateLiteral' && Array.isArray(expression.expressions) && expression.expressions.length === 0 && Array.isArray(expression.quasis)) {
+    const quasi = expression.quasis[0] as { value?: { cooked?: unknown } } | undefined;
+    return typeof quasi?.value?.cooked === 'string' ? quasi.value.cooked : null;
+  }
   if (expression.type === 'BinaryExpression' && expression.operator === '+') {
     const left = staticSvelteString(expression.left as Node);
     const right = staticSvelteString(expression.right as Node);
@@ -45,10 +49,12 @@ export function inspectSource(file: string, source: string, colors: readonly str
   if (!Array.isArray(colors) || colors.length !== 5 || colors.some((color) => !/^#[\da-f]{6}$/i.test(color))) throw new Error('A valid five-stop amber palette is required');
   const hex = colors.map((color) => color.slice(1)).join('|');
   const weakColor = new RegExp(`^(?:#(?:${hex})|var\\(\\s*--color-amber-(?:50|[1-7]00)(?:\\s*,[^)]*)?\\s*\\))$`, 'i');
+  const isWeakColor = (value: string) => weakColor.test(value.trim().replace(/\s*!important\s*$/i, ''));
   const weakColorPart = new RegExp(`(?:#(?:${hex})(?![\\da-f])|--color-amber-(?:50|[1-7]00)\\b)`, 'i');
   const weakSvelteBranch = (expression: Node | undefined): boolean => {
     if (!expression) return false;
-    if (expression.type === 'Literal' && typeof expression.value === 'string') return weakColor.test(expression.value);
+    const literal = staticSvelteString(expression);
+    if (literal !== null) return isWeakColor(literal);
     return expression.type === 'ConditionalExpression' && (weakSvelteBranch(expression.consequent as Node) || weakSvelteBranch(expression.alternate as Node));
   };
   const findings: Finding[] = [];
@@ -185,8 +191,8 @@ export function inspectSource(file: string, source: string, colors: readonly str
       return false;
     };
     const weakBranch = (node: ts.Expression): boolean => {
-      if (ts.isStringLiteralLike(node)) return weakColor.test(node.text);
-      if (ts.isParenthesizedExpression(node)) return weakBranch(node.expression);
+      const literal = staticTsString(node);
+      if (literal !== null) return isWeakColor(literal);
       return ts.isConditionalExpression(node) && (weakBranch(node.whenTrue) || weakBranch(node.whenFalse));
     };
     const staticTsString = (node: ts.Expression): string | null => {
@@ -222,8 +228,9 @@ export function inspectSource(file: string, source: string, colors: readonly str
       if (ts.isStringLiteralLike(node)) {
         if (!enclosedInStatic(node)) encodedTokens(node.text, offset + node.getStart(ast), offset + node.end);
       }
-      if (ts.isPropertyAssignment(node) && ((ts.isIdentifier(node.name) && node.name.text === 'color') || (ts.isStringLiteralLike(node.name) && node.name.text === 'color')) && ts.isStringLiteralLike(node.initializer) && weakColor.test(node.initializer.text)) {
+      if (ts.isPropertyAssignment(node) && ((ts.isIdentifier(node.name) && node.name.text === 'color') || (ts.isStringLiteralLike(node.name) && node.name.text === 'color')) && weakBranch(node.initializer)) {
         findings.push({ file, kind: 'weak', signature: `object color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
+        if (!closedTs(node.initializer)) findings.push({ file, kind: 'unresolved', signature: `dynamic object color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
       }
       if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
         const value = staticTsString(node);
@@ -245,10 +252,7 @@ export function inspectSource(file: string, source: string, colors: readonly str
       if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'setProperty' && ts.isPropertyAccessExpression(node.expression.expression) && node.expression.expression.name.text === 'style' && node.arguments.length >= 2 && (!ts.isStringLiteralLike(node.arguments[0]) || node.arguments[0].text.toLowerCase() === 'color') && !closedTs(node.arguments[1])) {
         findings.push({ file, kind: 'unresolved', signature: `dynamic style property @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
       }
-      if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'setProperty' && ts.isPropertyAccessExpression(node.expression.expression) && node.expression.expression.name.text === 'style' && node.arguments.length >= 2 && ts.isStringLiteralLike(node.arguments[0]) && node.arguments[0].text.toLowerCase() === 'color' && ts.isStringLiteralLike(node.arguments[1]) && weakColor.test(node.arguments[1].text)) {
-        findings.push({ file, kind: 'weak', signature: `style color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
-      }
-      if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'setProperty' && ts.isPropertyAccessExpression(node.expression.expression) && node.expression.expression.name.text === 'style' && node.arguments.length >= 2 && ts.isStringLiteralLike(node.arguments[0]) && node.arguments[0].text.toLowerCase() === 'color' && !ts.isStringLiteralLike(node.arguments[1]) && weakBranch(node.arguments[1])) {
+      if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'setProperty' && ts.isPropertyAccessExpression(node.expression.expression) && node.expression.expression.name.text === 'style' && node.arguments.length >= 2 && ts.isStringLiteralLike(node.arguments[0]) && node.arguments[0].text.toLowerCase() === 'color' && weakBranch(node.arguments[1])) {
         findings.push({ file, kind: 'weak', signature: `style color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
       }
       if (ts.isTemplateExpression(node)) {
@@ -368,7 +372,7 @@ export function inspectSource(file: string, source: string, colors: readonly str
           if (complete) {
             for (const [token,count] of countResolved(whole.map((v) => v.text), whole.map((v) => v.local), whole.map((v) => v.emptyBoundaries))) weak.set(token, Math.max(weak.get(token) ?? 0, count));
           }
-          else if (resolved.some(({ value }) => value?.usedLocal) && !resolved.some(({ part, value }) => !closed(part.expression) && !value?.usedLocal)) {
+          else if (!resolved.some(({ part, value }) => !closed(part.expression) && !value?.usedLocal)) {
             findings.push({ file, kind: 'unresolved', signature: `dynamic class @ ${normalize(source.slice(node.start, node.end))}` });
           }
         }
