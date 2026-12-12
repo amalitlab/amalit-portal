@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { inspectSource, validateFindings } from './amber-guard';
+import { validateFindings } from './amber-guard';
+import { inspectSource } from './test-palette';
 
 describe('amber text guard', () => {
   it('catches review cases for composed classes, inline writes and styles', () => {

@@ -1,14 +1,16 @@
-import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { inspectRepository } from './repository';
+import { fixtureCss } from './test-palette';
 
 let root = '';
 afterEach(() => { if (root) rmSync(root, { recursive: true, force: true }); root = ''; });
 function fixture(): string {
   root = mkdtempSync(join(tmpdir(), 'amber-guard-'));
   mkdirSync(join(root, 'src', 'nested'), { recursive: true });
+  writeFileSync(join(root, 'src', 'app.css'), fixtureCss);
   return join(root, 'src', 'nested');
 }
 
@@ -31,5 +33,15 @@ describe('repository discovery', () => {
     const dir = fixture();
     symlinkSync(tmpdir(), join(dir, 'link'));
     expect(() => inspectRepository(root)).toThrow('Unreviewed source symlink');
+  });
+  it('fails closed on missing or malformed palette and uses a retuned stop', () => {
+    const dir = fixture();
+    writeFileSync(join(dir, 'new.css'), '.x { color: #123456; }');
+    writeFileSync(join(root, 'src', 'app.css'), fixtureCss.replace('#ffd166', '#123456'));
+    expect(inspectRepository(root).some((x) => x.file === 'src/nested/new.css' && x.kind === 'weak')).toBe(true);
+    writeFileSync(join(root, 'src', 'app.css'), '--color-amber-300: invalid;');
+    expect(() => inspectRepository(root)).toThrow('Missing or malformed');
+    unlinkSync(join(root, 'src', 'app.css'));
+    expect(() => inspectRepository(root)).toThrow();
   });
 });

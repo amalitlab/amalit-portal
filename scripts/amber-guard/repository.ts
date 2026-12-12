@@ -1,11 +1,13 @@
 import { existsSync, lstatSync, readdirSync, readFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { inspectSource, type Finding } from './amber-guard';
+import { parseAmberPalette } from './palette';
 
 // Scan src/ and static/, excluding test/spec files, declarations and the
 // src/lib/test/ helpers. Other harness files remain in the scan.
 // Unexpected symlinks fail closed.
 export function inspectRepository(root: string): Finding[] {
+  const colors = parseAmberPalette(readFileSync(join(root, 'src', 'app.css'), 'utf8'));
   const findings: Finding[] = [];
   const visit = (dir: string): void => {
     if (lstatSync(dir).isSymbolicLink()) throw new Error(`Unreviewed source symlink: ${relative(root, dir)}`);
@@ -15,7 +17,7 @@ export function inspectRepository(root: string): Finding[] {
       if (entry.isDirectory()) { visit(path); continue; }
       const file = relative(root, path).split(sep).join('/');
       if (!/\.(?:svelte|ts|tsx|js|jsx|mjs|cjs|html|css|json|md|svg|ya?ml)$/.test(file) || /\.(?:test|spec)\./.test(file) || file.endsWith('.d.ts') || file.startsWith('src/lib/test/')) continue;
-      findings.push(...inspectSource(file, readFileSync(path, 'utf8')));
+      findings.push(...inspectSource(file, readFileSync(path, 'utf8'), colors));
     }
   };
   visit(join(root, 'src'));

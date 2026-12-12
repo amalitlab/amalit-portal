@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { inspectSource, validateFindings } from './amber-guard';
+import { validateFindings } from './amber-guard';
+import { inspectSource } from './test-palette';
 
 const weak = (file: string, source: string) => inspectSource(file, source).filter((finding) => finding.kind === 'weak');
 
