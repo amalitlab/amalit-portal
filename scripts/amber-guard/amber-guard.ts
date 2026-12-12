@@ -2,6 +2,8 @@ import { parse } from 'svelte/compiler';
 import ts from 'typescript';
 import { parseFragment } from 'parse5';
 import { marked } from 'marked';
+import postcss from 'postcss';
+import selectorParser from 'postcss-selector-parser';
 import { localClassConstants } from './local-class-constants';
 export { parseAmberPalette } from './palette';
 
@@ -50,6 +52,9 @@ export function inspectSource(file: string, source: string, colors: readonly str
   const hex = colors.map((color) => color.slice(1)).join('|');
   const weakColor = new RegExp(`^(?:#(?:${hex})|var\\(\\s*--color-amber-(?:50|[1-7]00)(?:\\s*,[^)]*)?\\s*\\))$`, 'i');
   const isWeakColor = (value: string) => weakColor.test(value.trim().replace(/\s*!important\s*$/i, ''));
+  const literalFill = new RegExp(`^#(?:${hex})$`, 'i');
+  const weakFillPart = new RegExp(`#(?:${hex})(?![\\da-f])`, 'i');
+  const isWeakFill = (value: string) => literalFill.test(value.trim());
   const weakColorPart = new RegExp(`(?:#(?:${hex})(?![\\da-f])|--color-amber-(?:50|[1-7]00)\\b)`, 'i');
   const weakSvelteBranch = (expression: Node | undefined): boolean => {
     if (!expression) return false;
@@ -86,8 +91,50 @@ export function inspectSource(file: string, source: string, colors: readonly str
     if (prefix.split(':').includes('dark')) continue;
     rawWeak.push({ start: match.index, finding: { file, kind: 'weak', signature: `${match[0]} @ ${signature(source, match.index)}` } });
   }
+  const darkRanges: Array<[number, number]> = [];
+  const inspectCss = (css: string, offset: number): void => {
+    const root = postcss.parse(css, { from: file });
+    root.walkRules((rule) => {
+      // Nested rules require composition with their parent; never exempt them.
+      for (let parent: postcss.Node | undefined = rule.parent; parent; parent = parent.parent) if (parent.type === 'rule') return;
+      let rooted = false;
+      try {
+        const selectors = selectorParser().astSync(rule.selector);
+        rooted = selectors.nodes.length > 0 && selectors.nodes.every((selector) => {
+          const nodes = selector.nodes.filter((node) => node.type !== 'comment');
+          return nodes.length >= 3 && nodes[0].type === 'class' && nodes[0].value === 'dark' &&
+            nodes[1].type === 'combinator' && [' ', '>'].includes(nodes[1].value);
+        });
+      } catch { return; } // Unparseable selectors remain candidates.
+      if (!rooted) return;
+      // Only direct declarations: nested selectors can escape or alter the root.
+      for (const child of rule.nodes) {
+        if (child.type === 'decl' && child.source?.start?.offset !== undefined && child.source.end?.offset !== undefined)
+          darkRanges.push([offset + child.source.start.offset, offset + child.source.end.offset + 1]);
+      }
+    });
+  };
+  if (file.endsWith('.css')) inspectCss(source, 0);
+  if (file.endsWith('.svelte')) {
+    const css = parse(source, { modern: true }).css?.content;
+    if (css) inspectCss(css.styles, css.start);
+  }
+  if (/\.(?:html|svg)$/.test(file)) {
+    type StyleNode = { tagName?: string; childNodes?: StyleNode[]; content?: StyleNode; sourceCodeLocation?: { startTag?: { endOffset: number }; endTag?: { startOffset: number } } };
+    const visitStyles = (node: StyleNode): void => {
+      if (node.tagName === 'style') {
+        const start = node.sourceCodeLocation?.startTag?.endOffset;
+        const end = node.sourceCodeLocation?.endTag?.startOffset;
+        if (start === undefined || end === undefined) throw new Error(`Unparseable style element in ${file}`);
+        inspectCss(source.slice(start, end), start);
+      }
+      for (const child of node.childNodes ?? []) visitStyles(child);
+      if (node.content) visitStyles(node.content);
+    };
+    visitStyles(parseFragment(source, { sourceCodeLocationInfo: true }) as StyleNode);
+  }
   for (const match of source.matchAll(new RegExp(`(?<![\\w-])color\\s*:\\s*(?:var\\(\\s*--color-amber-(?:50|[1-7]00)(?:\\s*,[^)]*)?\\s*\\)|#(?:${hex})(?![\\da-f]))`, 'gi'))) {
-    findings.push({ file, kind: 'weak', signature: `${normalize(match[0])} @ ${signature(source, match.index)}` });
+    if (!darkRanges.some(([start, end]) => match.index >= start && match.index < end)) findings.push({ file, kind: 'weak', signature: `${normalize(match[0])} @ ${signature(source, match.index)}` });
   }
   for (const match of source.matchAll(new RegExp(`(?<![\\w-])text-(?:\\[#(?:${hex})\\]|\\[var\\(--color-amber-(?:50|[1-7]00)\\)\\]|\\(--color-amber-(?:50|[1-7]00)\\))`, 'gi'))) {
     const prefix = source.slice(source.lastIndexOf('\n', match.index - 1) + 1, match.index).match(/([^\s"'`{}]+:)$/)?.[1] ?? '';
@@ -96,13 +143,18 @@ export function inspectSource(file: string, source: string, colors: readonly str
   // A partial dynamically built text class cannot be proven safe from tokens.
   const partials = [...source.matchAll(/(?<![\w-])(?:text-(?:amber-)?(?=\$\{|\{|['"`]\s*\+)|['"`]text['"`]\s*\+|text\$\{)/g)];
   if (/\.(?:html|svg|md)$/.test(file)) {
-    type MarkupNode = { childNodes?: MarkupNode[]; content?: MarkupNode; attrs?: { name: string; value: string }[]; sourceCodeLocation?: { attrs?: Record<string, { startOffset: number; endOffset: number }> } };
+    type MarkupNode = { tagName?: string; namespaceURI?: string; childNodes?: MarkupNode[]; content?: MarkupNode; attrs?: { name: string; value: string }[]; sourceCodeLocation?: { attrs?: Record<string, { startOffset: number; endOffset: number }> } };
     const seenAttributes = new Set<number>();
     const scanMarkup = (markup: string, offset: number | null, excluded: Array<[number, number]> = [], unmappedCode = false) => {
       const errors: string[] = [];
       const tree = parseFragment(markup, { sourceCodeLocationInfo: true, onParseError: (error) => errors.push(error.code) });
       if (errors.some((error) => error !== 'missing-semicolon-after-character-reference')) findings.push({ file, kind: 'unresolved', signature: `unparseable markup @ ${normalize(markup)}` });
       const visit = (node: MarkupNode): void => {
+        if (!file.endsWith('.md') && node.namespaceURI === 'http://www.w3.org/2000/svg' && ['text', 'tspan'].includes(node.tagName ?? '')) {
+          const fill = node.attrs?.find((attr) => attr.name === 'fill');
+          const loc = node.sourceCodeLocation?.attrs?.fill;
+          if (fill && loc && isWeakFill(fill.value)) findings.push({ file, kind: 'weak', signature: `fill @ ${normalize(markup.slice(loc.startOffset, loc.endOffset))}` });
+        }
         for (const attr of node.attrs ?? []) if (attr.name === 'class') {
           const loc = node.sourceCodeLocation?.attrs?.class;
           if (!loc) { findings.push({ file, kind: 'unresolved', signature: `missing class location @ ${normalize(markup.slice(0, 160))}` }); continue; }
@@ -333,8 +385,15 @@ export function inspectSource(file: string, source: string, colors: readonly str
         if (node.type === 'StyleDirective' && weakColorPart.test(raw)) findings.push({ file, kind: 'weak', signature: `style color @ ${normalize(raw)}` });
         if (node.type === 'Attribute' && parts.some((part) => part?.type === 'ExpressionTag' && typeof part.expression?.start === 'number' && /(?<![\w-])color\s*:[^;]*$/i.test(source.slice(node.start, part.expression.start)) && weakSvelteBranch(part.expression))) findings.push({ file, kind: 'weak', signature: `style color @ ${normalize(raw)}` });
       }
-      if (node.type === 'Attribute' && node.name === 'fill' && new RegExp(`#(?:${hex})(?![\\da-f])`, 'i').test(source.slice(node.start, node.end))) {
-        findings.push({ file, kind: 'weak', signature: `fill @ ${normalize(source.slice(node.start, node.end))}` });
+      // Inspect a real element's own attributes, including literal hexes in
+      // expressions that the previous scanner already reported. A component's
+      // similarly named prop is not an SVG presentation attribute.
+      if (node.type === 'RegularElement' && (node.name === 'text' || node.name === 'tspan')) {
+        for (const attr of (node.attributes as Node[] ?? [])) {
+          if (attr.type !== 'Attribute' || attr.name !== 'fill') continue;
+          const raw = source.slice(attr.start, attr.end);
+          if (weakFillPart.test(raw)) findings.push({ file, kind: 'weak', signature: `fill @ ${normalize(raw)}` });
+        }
       }
       if (node.type === 'Attribute' && node.name === 'class') {
         const parts = Array.isArray(node.value) ? node.value as Node[] : [node.value as Node];
