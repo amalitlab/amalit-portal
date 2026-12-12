@@ -1,0 +1,61 @@
+import { describe, expect, it } from 'vitest';
+import { inspectSource } from './amber-guard';
+import { fixtureColors } from './test-palette';
+
+const scan = (file: string, source: string) => inspectSource(file, source, fixtureColors);
+const weak = (file: string, source: string) => scan(file, source).filter((finding) => finding.kind === 'weak');
+
+describe('SVG text fills', () => {
+  it.each(['svelte', 'svg', 'html'])('counts text and tspan but not icon shapes in %s', (ext) => {
+    const source = '<svg><text fill="#c46700">A</text><tspan fill="#c46700">B</tspan><path fill="#c46700"/><circle fill="#c46700"/></svg>';
+    expect(weak(`src/example.${ext}`, source)).toHaveLength(2);
+  });
+});
+
+describe('structural dark-only CSS', () => {
+  it.each(['css', 'svelte'])('excludes only proven dark roots in %s', (ext) => {
+    const wrap = (css: string) => ext === 'svelte' ? `<style>${css}</style>` : css;
+    const file = `src/example.${ext}`;
+    expect(weak(file, wrap('.dark .x { color: #c46700; }'))).toHaveLength(0);
+    expect(weak(file, wrap('.dark .x, .dark .y { color: #c46700; }'))).toHaveLength(0);
+    for (const selector of ['.dark .x, .light .x', '.notdark .x', '.dark-theme .x', '.x']) {
+      expect(weak(file, wrap(`${selector} { color: #c46700; }`))).toHaveLength(1);
+    }
+    expect(weak(file, wrap('@media (prefers-color-scheme: dark) { .x { color: #c46700; } }'))).toHaveLength(1);
+    expect(weak(file, wrap('@media (prefers-color-scheme: light) { .dark .x { color: #c46700; } }'))).toHaveLength(0);
+    expect(weak(file, wrap('.x { border-color: #c46700; background-color: #c46700; }'))).toHaveLength(0);
+  });
+  it('fails closed on malformed CSS', () => {
+    expect(() => scan('src/example.css', '.dark .x { color: #c46700')).toThrow();
+  });
+});
+
+describe('conservative boundaries', () => {
+  it('keeps global, nested, pseudo and sibling selectors as candidates when rooting is not proven', () => {
+    for (const selector of [':global(.dark) .x', '.dark + .x', '.dark ~ .x', ':is(.dark, .light) .x', '.dark-theme .x']) {
+      expect(weak('src/example.css', `${selector} { color: #c46700 }`)).toHaveLength(1);
+    }
+    expect(weak('src/example.css', '.dark .x { & .y { color: #c46700 } }')).toHaveLength(1);
+  });
+  it('does not treat non-SVG text or foreignObject HTML as SVG text', () => {
+    expect(weak('src/example.svelte', '<text fill="#c46700">x</text><svg><foreignObject><text fill="#c46700">y</text></foreignObject></svg>')).toHaveLength(0);
+    expect(weak('src/example.html', '<text fill="#c46700">x</text>')).toHaveLength(0);
+  });
+  it('preserves ordinary inline colour findings', () => {
+    expect(weak('src/example.svelte', '<p style="color: #c46700">x</p>')).toHaveLength(1);
+  });
+});
+
+describe('embedded CSS', () => {
+  it.each(['html', 'svg'])('uses structural CSS classification in %s style elements', (ext) => {
+    const wrapper = ext === 'svg' ? (css: string) => `<svg><style>${css}</style></svg>` : (css: string) => `<style>${css}</style>`;
+    expect(weak(`src/example.${ext}`, wrapper('.dark .x { color: #c46700 }'))).toHaveLength(0);
+    expect(weak(`src/example.${ext}`, wrapper('@media (prefers-color-scheme: dark) { .x { color: #c46700 } }'))).toHaveLength(1);
+  });
+});
+
+describe('uncomputed fills', () => {
+  it.each(['svelte', 'svg', 'html'])('does not classify CSS variables as literal fills in %s', (ext) => {
+    expect(weak(`src/example.${ext}`, '<svg><text fill="VAR(--color-amber-600)">x</text></svg>')).toHaveLength(0);
+  });
+});
