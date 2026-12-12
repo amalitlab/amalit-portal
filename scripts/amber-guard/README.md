@@ -21,3 +21,25 @@ Static HTML and SVG class attributes and HTML tags in Markdown outside fenced co
 5. Keep exceptions narrow: file, kind, normalized source signature, and exact count. The check rejects an empty reason, a stale entry, a missing occurrence, or an extra occurrence. Do not regenerate or bulk-accept the baseline without reviewing the diff and the affected producers.
 
 The focused tests exercise new weak text, reordered classes, tinted-background exceptions, unknown dynamic expressions, script-built classes, direct colors, duplicate/stale exceptions, untracked source files and symlink refusal. Red controls for the repository test are recorded in the PR.
+
+## Ancestor support anchors
+
+A weak-text exception can optionally record why an existing site depends on an ancestor background:
+
+```json
+{
+  "file": "src/example.svelte",
+  "kind": "weak",
+  "signature": "text-amber-700 @ <span class=\"text-amber-700\">A</span>",
+  "reason": "Existing reviewed site",
+  "support": {
+    "theme": "light",
+    "ancestorStartTag": "<div class=\"bg-amber-50\">",
+    "backgroundClass": "bg-amber-50"
+  }
+}
+```
+
+The collector parses the Svelte source and attaches transient occurrence evidence. The validator requires one unique whitespace-normalized static ancestor opening tag in the file, the exact unprefixed background class as a static class token, and exactly one matching weak finding on a static descendant attribute. The optional `count` is absent or 1. Two anchors cannot consume the same occurrence; unanchored exceptions keep their existing exact counted behavior. Duplicate tags, duplicate matching descendants, stale or moved evidence, dynamic attributes, conditional/component boundaries, unsupported formats and non-light themes fail closed. No existing exceptions use this field.
+
+This records a source relationship, not computed cascade, inherited or runtime styles, opacity, theme behavior, or a contrast ratio. An intact anchor is not proof of accessibility. It deliberately refuses findings whose physical source and static ancestry the collector cannot prove; do not manufacture markup to make an anchor unique.

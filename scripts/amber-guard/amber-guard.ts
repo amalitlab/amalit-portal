@@ -8,7 +8,11 @@ import { localClassConstants } from './local-class-constants';
 export { parseAmberPalette } from './palette';
 
 export type Finding = { file: string; kind: 'weak' | 'unresolved'; signature: string };
-export type Exception = Finding & { reason: string; count?: number };
+export type SupportAnchor = { theme: 'light'; ancestorStartTag: string; backgroundClass: string };
+export type Exception = Finding & { reason: string; count?: number; support?: SupportAnchor };
+
+type ProvenAnchor = { startTag: string; classes: string[] };
+const evidence = new WeakMap<Finding, ProvenAnchor[]>();
 
 type Node = { type?: string; start?: number; end?: number; name?: string; value?: unknown; expression?: Node; [key: string]: unknown };
 
@@ -63,6 +67,9 @@ export function inspectSource(file: string, source: string, colors: readonly str
     return expression.type === 'ConditionalExpression' && (weakSvelteBranch(expression.consequent as Node) || weakSvelteBranch(expression.alternate as Node));
   };
   const findings: Finding[] = [];
+  const positions = new WeakMap<Finding, number>();
+  const at = (finding: Finding, position: number): Finding => { positions.set(finding, position); return finding; };
+  let svelteFragment: unknown;
   const rawWeak: { start: number; finding: Finding }[] = [];
   const decodedMarkupRanges: Array<[number, number]> = [];
   const staticRanges: Array<[number, number]> = [];
@@ -81,7 +88,7 @@ export function inspectSource(file: string, source: string, colors: readonly str
       const key = prefix + token[0];
       const count = rawCounts.get(key) ?? 0;
       if (count) { rawCounts.set(key, count - 1); continue; }
-      findings.push({ file, kind: 'weak', signature: `encoded ${token[0]} @ ${normalize(source.slice(start, end))}` });
+      findings.push(at({ file, kind: 'weak', signature: `encoded ${token[0]} @ ${normalize(source.slice(start, end))}` }, start));
     }
   };
   // Scan whole source, including script-built classes and light-mode variants.
@@ -89,7 +96,7 @@ export function inspectSource(file: string, source: string, colors: readonly str
   for (const match of (file.endsWith('.json') ? [] : source.matchAll(/(?<![\w-])text-amber-(?:50|[1-7]00)(?![\w-])/g))) {
     const prefix = source.slice(source.lastIndexOf('\n', match.index - 1) + 1, match.index).match(/([^\s"'`{}]+:)$/)?.[1] ?? '';
     if (prefix.split(':').includes('dark')) continue;
-    rawWeak.push({ start: match.index, finding: { file, kind: 'weak', signature: `${match[0]} @ ${signature(source, match.index)}` } });
+    rawWeak.push({ start: match.index, finding: at({ file, kind: 'weak', signature: `${match[0]} @ ${signature(source, match.index)}` }, match.index) });
   }
   const darkRanges: Array<[number, number]> = [];
   const inspectCss = (css: string, offset: number): void => {
@@ -134,11 +141,11 @@ export function inspectSource(file: string, source: string, colors: readonly str
     visitStyles(parseFragment(source, { sourceCodeLocationInfo: true }) as StyleNode);
   }
   for (const match of source.matchAll(new RegExp(`(?<![\\w-])color\\s*:\\s*(?:var\\(\\s*--color-amber-(?:50|[1-7]00)(?:\\s*,[^)]*)?\\s*\\)|#(?:${hex})(?![\\da-f]))`, 'gi'))) {
-    if (!darkRanges.some(([start, end]) => match.index >= start && match.index < end)) findings.push({ file, kind: 'weak', signature: `${normalize(match[0])} @ ${signature(source, match.index)}` });
+    if (!darkRanges.some(([start, end]) => match.index >= start && match.index < end)) findings.push(at({ file, kind: 'weak', signature: `${normalize(match[0])} @ ${signature(source, match.index)}` }, match.index));
   }
   for (const match of source.matchAll(new RegExp(`(?<![\\w-])text-(?:\\[#(?:${hex})\\]|\\[var\\(--color-amber-(?:50|[1-7]00)\\)\\]|\\(--color-amber-(?:50|[1-7]00)\\))`, 'gi'))) {
     const prefix = source.slice(source.lastIndexOf('\n', match.index - 1) + 1, match.index).match(/([^\s"'`{}]+:)$/)?.[1] ?? '';
-    if (!prefix.split(':').includes('dark')) findings.push({ file, kind: 'weak', signature: `${match[0]} @ ${signature(source, match.index)}` });
+    if (!prefix.split(':').includes('dark')) findings.push(at({ file, kind: 'weak', signature: `${match[0]} @ ${signature(source, match.index)}` }, match.index));
   }
   // A partial dynamically built text class cannot be proven safe from tokens.
   const partials = [...source.matchAll(/(?<![\w-])(?:text-(?:amber-)?(?=\$\{|\{|['"`]\s*\+)|['"`]text['"`]\s*\+|text\$\{)/g)];
@@ -352,6 +359,7 @@ export function inspectSource(file: string, source: string, colors: readonly str
   };
   if (file.endsWith('.svelte')) {
     const ast = parse(source, { modern: true }); // parse errors fail closed
+    svelteFragment = ast.fragment;
     const resolveLocalClass = localClassConstants(source, ast);
     for (const script of [ast.instance, ast.module]) {
       if (script) {
@@ -382,8 +390,8 @@ export function inspectSource(file: string, source: string, colors: readonly str
         const parts = Array.isArray(node.value) ? node.value as Node[] : [node.value as Node];
         if (parts.some((part) => part?.type === 'ExpressionTag' && !closed(part.expression))) findings.push({ file, kind: 'unresolved', signature: `dynamic style @ ${normalize(source.slice(node.start, node.end))}` });
         const raw = source.slice(node.start, node.end);
-        if (node.type === 'StyleDirective' && weakColorPart.test(raw)) findings.push({ file, kind: 'weak', signature: `style color @ ${normalize(raw)}` });
-        if (node.type === 'Attribute' && parts.some((part) => part?.type === 'ExpressionTag' && typeof part.expression?.start === 'number' && /(?<![\w-])color\s*:[^;]*$/i.test(source.slice(node.start, part.expression.start)) && weakSvelteBranch(part.expression))) findings.push({ file, kind: 'weak', signature: `style color @ ${normalize(raw)}` });
+        if (node.type === 'StyleDirective' && weakColorPart.test(raw)) findings.push(at({ file, kind: 'weak', signature: `style color @ ${normalize(raw)}` }, node.start!));
+        if (node.type === 'Attribute' && parts.some((part) => part?.type === 'ExpressionTag' && typeof part.expression?.start === 'number' && /(?<![\w-])color\s*:[^;]*$/i.test(source.slice(node.start, part.expression.start)) && weakSvelteBranch(part.expression))) findings.push(at({ file, kind: 'weak', signature: `style color @ ${normalize(raw)}` }, node.start!));
       }
       // Inspect a real element's own attributes, including literal hexes in
       // expressions that the previous scanner already reported. A component's
@@ -392,7 +400,7 @@ export function inspectSource(file: string, source: string, colors: readonly str
         for (const attr of (node.attributes as Node[] ?? [])) {
           if (attr.type !== 'Attribute' || attr.name !== 'fill') continue;
           const raw = source.slice(attr.start, attr.end);
-          if (weakFillPart.test(raw)) findings.push({ file, kind: 'weak', signature: `fill @ ${normalize(raw)}` });
+          if (weakFillPart.test(raw)) findings.push(at({ file, kind: 'weak', signature: `fill @ ${normalize(raw)}` }, attr.start!));
         }
       }
       if (node.type === 'Attribute' && node.name === 'class') {
@@ -468,18 +476,94 @@ export function inspectSource(file: string, source: string, colors: readonly str
       findings.push({ file, kind: 'unresolved', signature: `partial text class @ ${signature(source, match.index)}` });
     }
   }
+  if (svelteFragment) attachSupportEvidence(svelteFragment, source, findings, positions);
   return findings;
+}
+
+// Evidence is attached only to physical collector findings inside static
+// attributes of ordinary Svelte elements. Conditional blocks, components and
+// dynamic target attributes never acquire proof by source-range coincidence.
+function attachSupportEvidence(fragment: unknown, source: string, findings: Finding[], positions: WeakMap<Finding, number>): void {
+  type Element = Node & { attributes?: Node[]; fragment?: { nodes?: Node[] } };
+  type Tag = ProvenAnchor & { node: Element; start: number; end: number };
+  const allTags: Tag[] = [];
+  const tagFor = (node: Element): Tag | null => {
+    if (node.type !== 'RegularElement' || typeof node.start !== 'number' || typeof node.name !== 'string' || !Array.isArray(node.attributes)) return null;
+    if (node.attributes.some((a) => a.type !== 'Attribute' || (a.value !== true && (!Array.isArray(a.value) || (a.value as Node[]).some((v) => v.type !== 'Text'))))) return null;
+    let end = node.attributes.length ? node.attributes[node.attributes.length - 1].end : node.start + 1 + node.name.length;
+    if (typeof end !== 'number') return null;
+    while (/\s/.test(source[end] ?? '')) end++;
+    if (source[end] !== '>' && !(source[end] === '/' && source[end + 1] === '>')) return null;
+    end += source[end] === '/' ? 2 : 1;
+    const classAttrs = node.attributes.filter((a) => a.name === 'class');
+    const value = classAttrs.length === 1 && Array.isArray(classAttrs[0].value) ? (classAttrs[0].value as Node[]).map((v) => typeof v.data === 'string' ? v.data : '').join('') : '';
+    return { node, start: node.start, end, startTag: normalize(source.slice(node.start, end)), classes: value.split(/\s+/).filter(Boolean) };
+  };
+  // Count identical openings across the entire fragment, including branches;
+  // an otherwise unprovable duplicate must still make an anchor ambiguous.
+  const collect = (value: unknown): void => {
+    if (!value || typeof value !== 'object') return;
+    if (Array.isArray(value)) { value.forEach(collect); return; }
+    const node = value as Element;
+    const tag = tagFor(node);
+    if (tag) allTags.push(tag);
+    for (const [key, child] of Object.entries(node)) if (key !== 'metadata' && key !== 'loc' && key !== 'expression') collect(child);
+  };
+  collect(fragment);
+  const counts = new Map<string, number>();
+  for (const tag of allTags) counts.set(tag.startTag, (counts.get(tag.startTag) ?? 0) + 1);
+  const byNode = new WeakMap<object, Tag>();
+  for (const tag of allTags) byNode.set(tag.node, tag);
+  const walk = (nodes: Node[], ancestors: Tag[]): void => {
+    for (const item of nodes) {
+      const node = item as Element;
+      const tag = byNode.get(node);
+      if (!tag) continue;
+      // A finding's location must be within a static attribute on this
+      // descendant; scripts, comments and expressions cannot borrow a parent.
+      for (const attr of node.attributes ?? []) {
+        if (typeof attr.start !== 'number' || typeof attr.end !== 'number') continue;
+        for (const finding of findings) {
+          const position = positions.get(finding);
+          if (position === undefined || position < attr.start || position >= attr.end) continue;
+          const proven = ancestors.filter((a) => counts.get(a.startTag) === 1).map(({ startTag, classes }) => ({ startTag, classes }));
+          evidence.set(finding, proven);
+        }
+      }
+      walk(node.fragment?.nodes ?? [], [...ancestors, tag]);
+    }
+  };
+  walk((fragment as { nodes?: Node[] }).nodes ?? [], []);
 }
 
 /** Exceptions are exact, counted, reasoned and must still match a finding. */
 export function validateFindings(findings: Finding[], exceptions: Exception[]): string[] {
   const errors: string[] = [];
   const key = (x: Finding) => JSON.stringify([x.file, x.kind, x.signature]);
-  const remaining = new Map<string, number>();
-  for (const finding of findings) remaining.set(key(finding), (remaining.get(key(finding)) ?? 0) + 1);
-  for (const exception of exceptions) {
+  const consumed = new Set<number>();
+  // Anchored entries must select and reserve their one physical occurrence
+  // before ordinary counts can consume any matching signatures.
+  for (const exception of exceptions.filter((entry) => entry.support !== undefined)) {
     const k = key(exception);
-    if (!exception.reason.trim()) { errors.push(`Missing reason: ${k}`); continue; }
+    const support = exception.support;
+    if (!exception.reason?.trim()) { errors.push(`Missing reason: ${k}`); continue; }
+    if (exception.kind !== 'weak' || !exception.file.endsWith('.svelte') || exception.count !== undefined && exception.count !== 1 ||
+        !support || support.theme !== 'light' || typeof support.ancestorStartTag !== 'string' || !support.ancestorStartTag ||
+        support.ancestorStartTag !== normalize(support.ancestorStartTag) || typeof support.backgroundClass !== 'string' || !/^bg-[^\s:]+$/.test(support.backgroundClass)) {
+      errors.push(`Invalid support anchor: ${k}`); continue;
+    }
+    const matches: number[] = [];
+    findings.forEach((finding, i) => {
+      if (key(finding) === k && evidence.get(finding)?.some((anchor) => anchor.startTag === support.ancestorStartTag && anchor.classes.includes(support.backgroundClass))) matches.push(i);
+    });
+    if (matches.length !== 1 || consumed.has(matches[0])) { errors.push(`Stale, ambiguous or reused support anchor: ${k}`); continue; }
+    consumed.add(matches[0]);
+  }
+  const remaining = new Map<string, number>();
+  findings.forEach((finding, i) => { if (!consumed.has(i)) remaining.set(key(finding), (remaining.get(key(finding)) ?? 0) + 1); });
+  for (const exception of exceptions.filter((entry) => entry.support === undefined)) {
+    const k = key(exception);
+    if (!exception.reason?.trim()) { errors.push(`Missing reason: ${k}`); continue; }
     const needed = exception.count ?? 1;
     if (!Number.isSafeInteger(needed) || needed < 1) { errors.push(`Invalid count: ${k}`); continue; }
     const count = remaining.get(k) ?? 0;
