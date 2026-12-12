@@ -90,7 +90,7 @@
 
 <section data-boot-prompt-source class="max-w-3xl space-y-4">
   <div data-boot-intro class="space-y-1 text-sm text-zinc-700 dark:text-zinc-300">
-    <p>{t('agent.boot.intro', 'The boot prompt is what a worker of this Agent reads when it starts. You write its source as a node. Compiling the source fills in its includes and writes a new revision of the compiled prompt, and an approved compiled revision is the one ready to serve.')}</p>
+    <p>{t('agent.boot.intro', 'The boot prompt is what a worker of this Agent reads when it starts. You write its source as a node. Compiling the source fills in its includes and writes a new revision of the compiled prompt, and an approved compiled revision can be served, where the App’s organisation does not require signing or the revision is also signed.')}</p>
     <p>
       {t('agent.boot.intro-how', 'To change it, follow the steps below.')}
       <a href="https://docs.hadronmemory.com/reference/compile-boot-prompt/" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:underline dark:text-indigo-400">{t('agent.boot.docs', 'How boot prompts are compiled')}</a>
@@ -133,7 +133,7 @@
 
     <li data-boot-step="compile" class={stepClass}>
       <h3 class={stepTitle}>{t('agent.boot.step-compile', '3. Compile')}</h3>
-      <p class={stepText}>{t('agent.boot.step-compile-text', 'Compiling writes a new revision of the compiled prompt from the source. Nothing new is served until that revision is approved.')}</p>
+      <p class={stepText}>{t('agent.boot.step-compile-text', 'Compiling writes a new revision of the compiled prompt from the source. A new revision is not used until it is approved.')}</p>
       {#if canManage !== false}
         <form method="POST" action="?/compileBootPrompt" use:compileEnhance class="mt-3">
           <input type="hidden" name="_kind" value="bootCompile" />
@@ -149,24 +149,24 @@
       <h3 class={stepTitle}>{t('agent.boot.step-approve', '4. Approve the compiled prompt')}</h3>
       <div class="mt-1 space-y-3">
         {#if compiled === null && noPointer}
-          <p class={stepText}>{t('agent.boot.not-compiled-line', 'This source has not been compiled yet, so workers are not served it.')}</p>
+          <p class={stepText}>{t('agent.boot.not-compiled-line', 'This source has not been compiled yet.')}</p>
         {:else if compiled === null}
           <p class={stepText}>{t('agent.boot.approval-unknown', 'Couldn’t load the approval status of the compiled prompt.')}</p>
         {:else}
           {#if compiled.pending}
             <p class="text-sm font-medium text-zinc-900 dark:text-zinc-100">
               {#if approvedRevision !== null}
-                {t('boot.approve.pending', 'Revision {n} is ready but not approved. Workers still get revision {m}.', { n: compiled.revision, m: approvedRevision })}
+                {t('boot.approve.pending', 'Revision {n} is ready but not approved. Revision {m} is the latest approved revision.', { n: compiled.revision, m: approvedRevision })}
               {:else}
-                {t('boot.approve.pending-none', 'Revision {n} is ready but not approved. Workers are not served a prompt until it is.', { n: compiled.revision })}
+                {t('boot.approve.pending-none', 'Revision {n} is ready but not approved.', { n: compiled.revision })}
               {/if}
             </p>
           {:else if approvedRevision === null}
-            <p class="text-sm font-medium text-zinc-900 dark:text-zinc-100">{t('agent.boot.not-approved-line', 'No compiled revision is approved yet, so workers are not served this prompt.')}</p>
+            <p class="text-sm font-medium text-zinc-900 dark:text-zinc-100">{t('agent.boot.not-approved-line', 'No compiled revision is approved yet.')}</p>
           {:else if compiled.revision > approvedRevision}
             <p data-boot-unchanged class={stepText}>{t('boot.compile.same-text', 'Revision {n} has the same text as revision {m}, so there is nothing to approve.', { n: compiled.revision, m: approvedRevision })}</p>
           {:else}
-            <p class={stepText}>{t('agent.boot.approved-line', 'Revision {m} is approved and ready to serve.', { m: approvedRevision })}</p>
+            <p class={stepText}>{t('agent.boot.approved-line', 'Revision {m} is approved.', { m: approvedRevision })}</p>
           {/if}
           <div class="text-xs"><Urn value={compiled.urn} type="node" /></div>
           {#if compiled.pending}
@@ -194,6 +194,8 @@
           {/if}
           <div><a data-boot-compiled-link href={nodeHref(compiled.memoryId, compiled.id)} target="_blank" rel="noopener noreferrer" class={linkButton}>{t('agent.boot.open-compiled', 'Open the compiled prompt')}</a></div>
         {/if}
+        <!-- portal#3158: serving is per App and signing per its organisation, neither of which this tab reads. -->
+        <p data-boot-serving-condition class={stepText}>{t('agent.boot.serving-condition', 'Approval is one condition for serving. Where an organisation requires signing, a revision must also be signed.')}</p>
       </div>
       <LiveOutcome failed={approveOutcome?.type === 'error'}>
         {#if approveOutcome}<p class="mt-3 text-sm {approveOutcome.type === 'error' ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-300'}">{approveOutcome.text}</p>{/if}

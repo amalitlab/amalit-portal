@@ -35,10 +35,10 @@ export function compileRefusalStatus(code: string | null | undefined): 403 | 404
 }
 
 /**
- * `servedRevision` is the revision workers get now (null: none approved;
+ * `approvedRevision` is the latest approved revision (null: none approved;
  * undefined: couldn't be read, so the line makes no claim about it).
  */
-export function compileRefusalText(code: string | null | undefined, position: unknown, servedRevision: number | null | undefined, level: 'Agent' | 'App' | 'worker' = 'Agent'): string {
+export function compileRefusalText(code: string | null | undefined, position: unknown, approvedRevision: number | null | undefined, level: 'Agent' | 'App' | 'worker' = 'Agent'): string {
   const c = code ?? '';
   if (c === 'CONFLICT') return t('boot.compile.conflict', 'The prompt couldn’t be built right now. Try again.');
   const typed = ['BOOT_PROMPT_COMPILE_NOT_PERMITTED', 'BOOT_PROMPT_NO_SOURCE', 'BOOT_PROMPT_SOURCE_INVALID', 'BOOT_PROMPT_NODE_TYPE', 'BOOT_PROMPT_TARGET_RETIRED', 'BOOT_PROMPT_GRANT_REQUIRED', 'BOOT_PROMPT_COMPILE_LIMIT_EXCEEDED'];
@@ -61,10 +61,10 @@ export function compileRefusalText(code: string | null | undefined, position: un
     default:
       lead = include(c, position) ?? t('boot.compile.refused.unknown', 'The prompt couldn’t be built. Try again.');
   }
-  const tail = servedRevision === undefined
+  const tail = approvedRevision === undefined
     ? t('boot.compile.unchanged-unknown', 'Nothing changed.')
-    : servedRevision === null
+    : approvedRevision === null
     ? t('boot.compile.unchanged-none', 'Nothing changed; no revision is approved yet.')
-    : t('boot.compile.unchanged', 'Nothing changed; workers still get revision {m}.', { m: servedRevision });
+    : t('boot.compile.unchanged', 'Nothing changed; revision {m} is the latest approved revision.', { m: approvedRevision });
   return `${lead} ${tail}`;
 }

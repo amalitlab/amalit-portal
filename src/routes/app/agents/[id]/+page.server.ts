@@ -27,7 +27,7 @@ import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
 import { compileRefusalStatus, compileRefusalText } from '$lib/boot-compile';
 import { approvalRefusalStatus, approveRefusalText } from '$lib/node-approval';
-import { BOOT_SOURCE_LOC, readBootSource, readCompiled, readServedRevision } from '$lib/server/boot-source';
+import { BOOT_SOURCE_LOC, readBootSource, readCompiled, readApprovedRevision } from '$lib/server/boot-source';
 import { pointerAction, readPointer, selfCanManage } from '$lib/server/boot-prompt-pointer';
 import { fetchAllItems } from '$lib/server/paginate';
 import { fetchOwnedMemoriesLite } from '$lib/server/personal-memories';
@@ -548,7 +548,7 @@ export const actions: Actions = {
         type: 'success',
         text: agent.bootPromptRef
           ? t('boot.start.done-seeded', 'Source started from the current prompt. Workers get nothing new until it is compiled and approved.')
-          : t('boot.start.done-empty', 'Source started. Workers are served it once a compiled revision is approved.'),
+          : t('boot.start.done-empty', 'Source started. Compile and approve a revision next.'),
       });
     } catch (e) {
       const code = extractGqlErrorCode(e);
@@ -577,8 +577,8 @@ export const actions: Actions = {
       return message(form, { type: 'success', text: t('boot.compile.done', 'Built revision {n}.', { n: r.compileAgentBootPrompt.revNo }) });
     } catch (e) {
       const code = extractGqlErrorCode(e);
-      const served = await readServedRevision(client, params.id);
-      return message(form, { type: 'error', text: compileRefusalText(code, extractGqlErrorExtensions(e)?.position, served) }, { status: compileRefusalStatus(code) });
+      const approved = await readApprovedRevision(client, params.id);
+      return message(form, { type: 'error', text: compileRefusalText(code, extractGqlErrorExtensions(e)?.position, approved) }, { status: compileRefusalStatus(code) });
     }
   },
   // Approve exactly the revision the manager read (hidden field), never "latest".
@@ -587,7 +587,7 @@ export const actions: Actions = {
     if (!form.valid) return fail(400, { form });
     try {
       await gqlClient(locals.token).request(APPROVE_NODE_MUTATION, { nodeRef: form.data.nodeId, revision: form.data.revision });
-      return message(form, { type: 'success', text: t('boot.approve.done', 'Revision {n} approved. It is ready to serve.', { n: form.data.revision }) });
+      return message(form, { type: 'success', text: t('boot.approve.done', 'Revision {n} approved.', { n: form.data.revision }) });
     } catch (e) {
       const code = extractGqlErrorCode(e);
       const text = code === 'REVISION_MISMATCH'

@@ -32,8 +32,8 @@ describe('portal#1377 S1 boot prompt tab modes', () => {
     expect(root.querySelector('[data-boot-prompt-source] a[data-boot-edit]')?.getAttribute('href')).toBe('/app/memories/sys/nodes/n1');
     expect(root.textContent).not.toContain('LEGACY FIELD TEXT');
   });
-  it('says which compiled revision is approved and ready to serve, or none yet', async () => {
-    expect((await open(source(2))).textContent).toContain('Revision 2 is approved and ready to serve.');
+  it('says which compiled revision is approved, or none yet', async () => {
+    expect((await open(source(2))).textContent).toContain('Revision 2 is approved.');
     mounted?.unmount();
     expect((await open(source(null))).textContent).toContain('No compiled revision is approved yet');
   });
@@ -71,7 +71,7 @@ describe('portal#1377 S1 boot prompt tab modes', () => {
     const lint = { items: [{ kind: 'BROKEN_INCLUDE', position: 4, text: 'Include at 4 does not resolve', targetUrn: null, pinnedRevision: null, newerRevision: null, workerField: null }], total: 3, nextCursor: 'c' };
     const root = await open(source(2, undefined, { revision: 5, pending: true, content: 'PENDING <b>bytes</b>', lint }));
     const panel = root.querySelector('[data-boot-approve]')!;
-    expect(root.querySelector('[data-boot-step="approve"]')?.textContent).toContain('Revision 5 is ready but not approved. Workers still get revision 2.');
+    expect(root.querySelector('[data-boot-step="approve"]')?.textContent).toContain('Revision 5 is ready but not approved. Revision 2 is the latest approved revision.');
     const pre = panel.querySelector<HTMLElement>('[data-boot-compiled]')!;
     expect(pre.textContent).toBe('PENDING <b>bytes</b>');
     expect(pre.getAttribute('tabindex')).toBe('0');
@@ -176,7 +176,7 @@ describe('portal#1378 Start a source', () => {
     expect(startButton(root)?.type).toBe('button');
     startButton(root)!.click();
     await tick();
-    expect(start(root)?.querySelector('[data-boot-start-confirm]')?.textContent).toContain('workers can be served it');
+    expect(start(root)?.querySelector('[data-boot-start-confirm]')?.textContent).toContain('This creates an empty source.');
     expect(start(root)?.querySelector('[data-boot-start-confirm]')?.textContent).not.toMatch(/legacy/i);
     expect(startButton(root)?.type).toBe('submit');
     [...start(root)!.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Cancel')!.click();

@@ -81,11 +81,11 @@
       {#if view.compiled.lint}<p>{t('boot.install.warnings', 'Warnings ({n})', { n: view.compiled.lint.total })}</p>{#each view.compiled.lint.items as warning}<p class="text-sm">{warning.text}</p>{/each}{#if view.compiled.lint.total > view.compiled.lint.items.length}<p>{t('boot.install.more', '{n} more', { n: view.compiled.lint.total - view.compiled.lint.items.length })}</p>{/if}{/if}
     {/if}
     {#if controls}
-      {#if owner.level === 'app'}<p class="text-sm">{t("boot.install.66d70b0aa7", "This also points the App at the built prompt. Workers without their own prompt, chats and runs then get it once it can be served, which first needs an approved revision, and are refused until then. Workers with their own prompt keep it.")}</p>{/if}
+      {#if owner.level === 'app'}<p class="text-sm">{t("boot.install.66d70b0aa7", "This also points the App at the built prompt. Workers without their own prompt, chats and runs then get it once it can be served, and are refused until then. Serving needs a revision that is approved and, where the organisation requires signing, also signed. Workers with their own prompt keep it.")}</p>{/if}
       <button type="button" class="rounded bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50" disabled={busy} onclick={() => { if (owner.level === 'app') confirmAppCompile = true; else void write('compile'); }}>{busy ? t('boot.install.working', 'Working…') : t('boot.install.update', 'Update the prompt')}</button>
       {#if owner.level === 'app' && confirmAppCompile}
         <section class="space-y-2 rounded border border-amber-400 p-3" aria-label={t('boot.install.confirm-app', 'Confirm App prompt update')}>
-          <p>{t('boot.install.confirm-app-copy', 'Build this prompt and point the App at it? Workers without their own prompt, chats and runs can be refused until an approved revision is available.')}</p>
+          <p>{t('boot.install.confirm-app-copy', 'Build this prompt and point the App at it? Workers without their own prompt, chats and runs can be refused until a revision of this prompt can be served.')}</p>
           <button type="button" class={button} disabled={busy} onclick={() => write('compile')}>{t('boot.install.confirm-app-build', 'Build and point App')}</button>
           <button type="button" class={button} disabled={busy} onclick={() => { confirmAppCompile = false; }}>{t('boot.install.confirm-app-cancel', 'Cancel')}</button>
         </section>
