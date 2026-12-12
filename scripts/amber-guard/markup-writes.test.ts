@@ -77,6 +77,13 @@ describe('colour writes and split classes', () => {
       expect(findings.some((x) => x.kind === 'unresolved'), source).toBe(true);
     }
   });
+  it.each([
+    `el.style.color = (x ? '#c46700' : '#111')`,
+    `el.style.setProperty('color', (x ? '#c46700' : '#111'))`,
+    `el.style.color = x ? '#111' : (y ? '#c46700' : '#222')`,
+  ])('reports parenthesized conditional colour writes: %s', (expression) => {
+    expect(scan(`<button onclick={() => ${expression}}>x</button>`).some((x) => x.kind === 'weak')).toBe(true);
+  });
   it('leaves safe literals and non-colour properties alone while retaining unknowns', () => {
     for (const source of [
       `<p style="color: {x ? '#111111' : '#222222'}">x</p>`,

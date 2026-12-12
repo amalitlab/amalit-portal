@@ -191,6 +191,7 @@ export function inspectSource(file: string, source: string, colors: readonly str
       return false;
     };
     const weakBranch = (node: ts.Expression): boolean => {
+      if (ts.isParenthesizedExpression(node)) return weakBranch(node.expression);
       const literal = staticTsString(node);
       if (literal !== null) return isWeakColor(literal);
       return ts.isConditionalExpression(node) && (weakBranch(node.whenTrue) || weakBranch(node.whenFalse));
