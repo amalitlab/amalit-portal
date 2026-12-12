@@ -44,10 +44,16 @@ describe('portal#3158 the App compile copy', () => {
     ['impersonating', { canManage: true, impersonating: true }],
   ])('pin 13: neither line shows when %s', async (_name, props) => {
     const { root } = await mount({ owner: app, ...props });
+    // The confirm only exists after a click, so the control that opens it must be absent too.
+    expect([...root.querySelectorAll('button')].map((b) => b.textContent)).not.toContain('Update the prompt');
     expect(texts(root)).not.toContain(PARAGRAPH);
     expect(texts(root)).not.toContain(CONFIRM);
   });
-  it('pin 13: the paragraph is App-only, and the card asks for nothing beyond its own state', async () => {
+  it('pin 13: the App card asks for nothing beyond its own state', async () => {
+    const { fetcher } = await mount({ owner: app, canManage: true });
+    expect(fetcher.mock.calls.map(([url]) => String(url).split('?')[0])).toEqual(['/app/boot-prompt']);
+  });
+  it('pin 13: the paragraph is App-only, and the worker card asks for nothing beyond its own state', async () => {
     const { root, fetcher } = await mount({ owner: worker, canManage: true });
     expect(texts(root)).not.toContain(PARAGRAPH);
     expect(fetcher).toHaveBeenCalledTimes(1);

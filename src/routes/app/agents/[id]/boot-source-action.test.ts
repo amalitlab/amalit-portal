@@ -1,6 +1,6 @@
 import { INSTRUCTION_NODE_TYPE, ROLE_BOOT_PROMPT_SOURCE } from '$lib/definition-nodes';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { AGENT_BOOT_START_QUERY, APPROVE_NODE_MUTATION, CREATE_NODE_MUTATION, COMPILE_AGENT_BOOT_PROMPT_MUTATION } from '$lib/server/queries';
+import { AGENT_BOOT_POINTER_QUERY, AGENT_BOOT_START_QUERY, APPROVE_NODE_MUTATION, BOOT_COMPILED_QUERY, CREATE_NODE_MUTATION, COMPILE_AGENT_BOOT_PROMPT_MUTATION } from '$lib/server/queries';
 const request = vi.fn();
 vi.mock('$lib/server/api', () => ({ gqlClient: () => ({ request }) }));
 beforeEach(() => { request.mockReset(); request.mockResolvedValue({}); });
@@ -128,18 +128,24 @@ describe('portal#1666 Agent compile unknown-outcome regression', () => {
 });
 
 describe('portal#3158 pin 8: the actions read neither the served prompt nor the signing switch', () => {
+  const compiled = { node: { id: 'c1', urn: 'cu', memoryId: 'sys', revision: 4, content: 'x', approvalStatus: { state: 'APPROVED', approval: { revision: 4 } }, lintWarnings: null } };
+  const refused = { response: { errors: [{ extensions: { code: 'BOOT_PROMPT_NO_SOURCE' } }] } };
+  // Every request each path makes, in order: a new read of any kind fails here.
   it.each([
-    ['compileBootPrompt', { _kind: 'bootCompile' }],
-    ['approveBootPrompt', { _kind: 'bootApprove', nodeId: 'c1', revision: '5' }],
-    ['startBootSource', { _kind: 'bootStart' }],
-  ] as const)('%s', async (name, fields) => {
+    ['a compile', 'compileBootPrompt', { _kind: 'bootCompile' }, [{ compileAgentBootPrompt: { revNo: 6 } }], [COMPILE_AGENT_BOOT_PROMPT_MUTATION]],
+    ['a refused compile', 'compileBootPrompt', { _kind: 'bootCompile' }, [refused, { agent: { bootPromptRef: 'ref' } }, compiled], [COMPILE_AGENT_BOOT_PROMPT_MUTATION, AGENT_BOOT_POINTER_QUERY, BOOT_COMPILED_QUERY]],
+    ['an approve', 'approveBootPrompt', { _kind: 'bootApprove', nodeId: 'c1', revision: '5' }, [{ approveNode: { nodeId: 'c1' } }], [APPROVE_NODE_MUTATION]],
+    ['an empty start', 'startBootSource', { _kind: 'bootStart' }, [{ agent: { systemMemoryId: 'sys-1', bootPromptRef: null } }, { createNode: { id: 'n1' } }], [AGENT_BOOT_START_QUERY, CREATE_NODE_MUTATION]],
+    ['a seeded start', 'startBootSource', { _kind: 'bootStart' }, [{ agent: { systemMemoryId: 'sys-1', bootPromptRef: 'ref' } }, compiled, { createNode: { id: 'n1' } }], [AGENT_BOOT_START_QUERY, BOOT_COMPILED_QUERY, CREATE_NODE_MUTATION]],
+  ] as const)('%s', async (_name, action, fields, answers, documents) => {
     const { actions } = await import('./+page.server');
     const fd = new FormData();
     for (const [k, v] of Object.entries(fields)) fd.set(k, v);
-    // A refusal too: the compile path then reads the latest approved revision for its message.
-    request.mockRejectedValueOnce({ response: { errors: [{ extensions: { code: 'BOOT_PROMPT_NO_SOURCE' } }] } });
-    await actions[name]!({ request: { formData: async () => fd }, params: { id: 'agent-1' }, locals: { token: 'tok' } } as never);
-    expect(request).toHaveBeenCalled();
-    expect(request.mock.calls.map(([q]) => String(q)).join('\n')).not.toMatch(/bootPromptServe|orgBootPromptSigning|servedBootPrompt/i);
+    for (const answer of answers) {
+      if ('response' in answer) request.mockRejectedValueOnce(answer);
+      else request.mockResolvedValueOnce(answer);
+    }
+    await actions[action]!({ request: { formData: async () => fd }, params: { id: 'agent-1' }, locals: { token: 'tok' } } as never);
+    expect(request.mock.calls.map(([q]) => q)).toEqual(documents);
   });
 });
