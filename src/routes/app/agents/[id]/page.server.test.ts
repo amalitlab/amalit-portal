@@ -13,6 +13,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { parse, visit, type FieldNode, type SelectionSetNode } from 'graphql';
 import {
   AGENT_QUERY,
+  AGENT_BOOT_POINTER_QUERY,
+  BOOT_SOURCE_QUERY,
+  BOOT_SOURCE_APPROVAL_QUERY,
+  BOOT_COMPILED_QUERY,
   SELF_CAN_MANAGE_QUERY,
   AGENT_PAGE_ORG_QUERY,
   ORG_LISTED_AGENTS_QUERY,
@@ -1354,3 +1358,25 @@ it.each(['SelfImportError', 'MultiLevelImportError', 'MissingGrantError', 'Posit
     expect(result).toMatchObject({ status: 500, data: { bundleError: 'Intentional bundle refusal.' } });
   },
 );
+
+describe('/app/agents/[id] loader — portal#3158 pin 8', () => {
+  it('fills the Boot prompt tab from four reads, none of them the served prompt or a signing switch', async () => {
+    routeMock({ agent: { data: { agent: { ...personalAgent, systemMemoryId: 'sys-1' } } } });
+    const fallback = mockRequest.getMockImplementation()!;
+    const node = { id: 'n1', urn: 'hrn:node:ada:sys:boot:source', memoryId: 'sys-1', revision: 3, content: '# Boot' };
+    const approvalStatus = { state: 'APPROVED', approval: { revision: 3 } };
+    mockRequest.mockImplementation(async (query, vars) => {
+      if (query === AGENT_BOOT_POINTER_QUERY) return { agent: { bootPromptRef: 'hrn:node:ada:sys:boot:compiled', bootPromptTargetDeleted: false } };
+      if (query === BOOT_SOURCE_QUERY) return { node };
+      if (query === BOOT_SOURCE_APPROVAL_QUERY) return { node: { ...node, approvalStatus } };
+      if (query === BOOT_COMPILED_QUERY) return { node: { ...node, id: 'c1', urn: 'hrn:node:ada:sys:boot:compiled', approvalStatus, lintWarnings: null } };
+      return fallback(query, vars);
+    });
+    const result = await (await importLoad())(ev({ agentId: personalAgent.id })) as { bootSource: { mode: string; compiled: { approvedRevision: number } | null } };
+    expect(result.bootSource.mode).toBe('source');
+    expect(result.bootSource.compiled?.approvedRevision).toBe(3);
+    // Any document that names a boot prompt or signing, comments aside, must be one of the four.
+    const about = mockRequest.mock.calls.map(([q]) => q as string).filter((q) => /boot|signing|signature/i.test(q.replace(/#.*$/gm, '')));
+    expect(new Set(about)).toEqual(new Set([AGENT_BOOT_POINTER_QUERY, BOOT_SOURCE_QUERY, BOOT_SOURCE_APPROVAL_QUERY, BOOT_COMPILED_QUERY]));
+  });
+});

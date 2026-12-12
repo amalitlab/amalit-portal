@@ -9,8 +9,8 @@
 
   type StartForm = SuperValidated<Infer<typeof bootStartSchema, 'zod4'>, App.Superforms.Message>;
   // portal#1378. `seeded`: a compiled prompt exists, so the source starts as a copy of it (case 1).
-  // Otherwise the Agent has no boot prompt and the source starts empty (case 2), which changes what
-  // workers are served once approved, so that case asks first.
+  // Otherwise the Agent has no boot prompt and the source starts empty (case 2), so the prompt built
+  // from it starts from nothing: that case asks first.
   let { seeded, canManage = null, initial, submitted }: {
     seeded: boolean; canManage?: boolean | null; initial: StartForm; submitted?: StartForm | null;
   } = $props();
@@ -33,7 +33,7 @@
       <input type="hidden" name="_kind" value="bootStart" />
       <LiveRegion>
         {#if confirming && !seeded}
-          <p data-boot-start-confirm class="text-sm text-zinc-700 dark:text-zinc-300">{t('boot.start.confirm', 'Once you compile and approve a revision, workers can be served it. Nothing changes until you do.')}</p>
+          <p data-boot-start-confirm class="text-sm text-zinc-700 dark:text-zinc-300">{t('boot.start.confirm', 'This creates an empty source. A prompt compiled from it is not used until it is approved.')}</p>
         {/if}
       </LiveRegion>
       <div class="flex gap-2">
