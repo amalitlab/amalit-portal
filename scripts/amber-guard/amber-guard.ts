@@ -3,6 +3,7 @@ import ts from 'typescript';
 import { parseFragment } from 'parse5';
 import { marked } from 'marked';
 import { localClassConstants } from './local-class-constants';
+export { parseAmberPalette } from './palette';
 
 export type Finding = { file: string; kind: 'weak' | 'unresolved'; signature: string };
 export type Exception = Finding & { reason: string; count?: number };
@@ -28,6 +29,10 @@ function closed(expression: Node | undefined): boolean {
 function staticSvelteString(expression: Node | undefined): string | null {
   if (!expression) return null;
   if (expression.type === 'Literal' && typeof expression.value === 'string') return expression.value;
+  if (expression.type === 'TemplateLiteral' && Array.isArray(expression.expressions) && expression.expressions.length === 0 && Array.isArray(expression.quasis)) {
+    const quasi = expression.quasis[0] as { value?: { cooked?: unknown } } | undefined;
+    return typeof quasi?.value?.cooked === 'string' ? quasi.value.cooked : null;
+  }
   if (expression.type === 'BinaryExpression' && expression.operator === '+') {
     const left = staticSvelteString(expression.left as Node);
     const right = staticSvelteString(expression.right as Node);
@@ -40,7 +45,18 @@ const normalize = (s: string) => s.replace(/\s+/g, ' ').trim();
 const signature = (source: string, start: number) => normalize(source.slice(source.lastIndexOf('\n', start - 1) + 1, source.indexOf('\n', start) < 0 ? source.length : source.indexOf('\n', start)));
 
 /** Inspect production source. A weak token is a candidate, not proof of a defect. */
-export function inspectSource(file: string, source: string): Finding[] {
+export function inspectSource(file: string, source: string, colors: readonly string[]): Finding[] {
+  if (!Array.isArray(colors) || colors.length !== 5 || colors.some((color) => !/^#[\da-f]{6}$/i.test(color))) throw new Error('A valid five-stop amber palette is required');
+  const hex = colors.map((color) => color.slice(1)).join('|');
+  const weakColor = new RegExp(`^(?:#(?:${hex})|var\\(\\s*--color-amber-(?:50|[1-7]00)(?:\\s*,[^)]*)?\\s*\\))$`, 'i');
+  const isWeakColor = (value: string) => weakColor.test(value.trim().replace(/\s*!important\s*$/i, ''));
+  const weakColorPart = new RegExp(`(?:#(?:${hex})(?![\\da-f])|--color-amber-(?:50|[1-7]00)\\b)`, 'i');
+  const weakSvelteBranch = (expression: Node | undefined): boolean => {
+    if (!expression) return false;
+    const literal = staticSvelteString(expression);
+    if (literal !== null) return isWeakColor(literal);
+    return expression.type === 'ConditionalExpression' && (weakSvelteBranch(expression.consequent as Node) || weakSvelteBranch(expression.alternate as Node));
+  };
   const findings: Finding[] = [];
   const rawWeak: { start: number; finding: Finding }[] = [];
   const decodedMarkupRanges: Array<[number, number]> = [];
@@ -70,10 +86,10 @@ export function inspectSource(file: string, source: string): Finding[] {
     if (prefix.split(':').includes('dark')) continue;
     rawWeak.push({ start: match.index, finding: { file, kind: 'weak', signature: `${match[0]} @ ${signature(source, match.index)}` } });
   }
-  for (const match of source.matchAll(/(?<![\w-])color\s*:\s*(?:var\(\s*--color-amber-(?:50|[1-7]00)(?:\s*,[^)]*)?\s*\)|#(?:ffd166|ffb703|fb8500|e07600|c46700)\b)/gi)) {
+  for (const match of source.matchAll(new RegExp(`(?<![\\w-])color\\s*:\\s*(?:var\\(\\s*--color-amber-(?:50|[1-7]00)(?:\\s*,[^)]*)?\\s*\\)|#(?:${hex})(?![\\da-f]))`, 'gi'))) {
     findings.push({ file, kind: 'weak', signature: `${normalize(match[0])} @ ${signature(source, match.index)}` });
   }
-  for (const match of source.matchAll(/(?<![\w-])text-(?:\[#(?:ffd166|ffb703|fb8500|e07600|c46700)\]|\[var\(--color-amber-(?:50|[1-7]00)\)\]|\(--color-amber-(?:50|[1-7]00)\))/gi)) {
+  for (const match of source.matchAll(new RegExp(`(?<![\\w-])text-(?:\\[#(?:${hex})\\]|\\[var\\(--color-amber-(?:50|[1-7]00)\\)\\]|\\(--color-amber-(?:50|[1-7]00)\\))`, 'gi'))) {
     const prefix = source.slice(source.lastIndexOf('\n', match.index - 1) + 1, match.index).match(/([^\s"'`{}]+:)$/)?.[1] ?? '';
     if (!prefix.split(':').includes('dark')) findings.push({ file, kind: 'weak', signature: `${match[0]} @ ${signature(source, match.index)}` });
   }
@@ -174,6 +190,12 @@ export function inspectSource(file: string, source: string): Finding[] {
       if (ts.isBinaryExpression(node)) return node.operatorToken.kind === ts.SyntaxKind.PlusToken && staticTsString(node) !== null;
       return false;
     };
+    const weakBranch = (node: ts.Expression): boolean => {
+      if (ts.isParenthesizedExpression(node)) return weakBranch(node.expression);
+      const literal = staticTsString(node);
+      if (literal !== null) return isWeakColor(literal);
+      return ts.isConditionalExpression(node) && (weakBranch(node.whenTrue) || weakBranch(node.whenFalse));
+    };
     const staticTsString = (node: ts.Expression): string | null => {
       if (ts.isStringLiteralLike(node)) return node.text;
       if (ts.isParenthesizedExpression(node)) return staticTsString(node.expression);
@@ -207,8 +229,9 @@ export function inspectSource(file: string, source: string): Finding[] {
       if (ts.isStringLiteralLike(node)) {
         if (!enclosedInStatic(node)) encodedTokens(node.text, offset + node.getStart(ast), offset + node.end);
       }
-      if (ts.isPropertyAssignment(node) && ((ts.isIdentifier(node.name) && node.name.text === 'color') || (ts.isStringLiteralLike(node.name) && node.name.text === 'color')) && ts.isStringLiteralLike(node.initializer) && /^(?:#(?:ffd166|ffb703|fb8500|e07600|c46700)|var\(\s*--color-amber-(?:50|[1-7]00)\s*\))$/i.test(node.initializer.text)) {
+      if (ts.isPropertyAssignment(node) && ((ts.isIdentifier(node.name) && node.name.text === 'color') || (ts.isStringLiteralLike(node.name) && node.name.text === 'color')) && weakBranch(node.initializer)) {
         findings.push({ file, kind: 'weak', signature: `object color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
+        if (!closedTs(node.initializer)) findings.push({ file, kind: 'unresolved', signature: `dynamic object color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
       }
       if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
         const value = staticTsString(node);
@@ -217,9 +240,10 @@ export function inspectSource(file: string, source: string): Finding[] {
         } else dynamicRanges.push([offset + node.getStart(ast), offset + node.end]);
       }
       if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isPropertyAccessExpression(node.left) && node.left.name.text === 'color' && ts.isPropertyAccessExpression(node.left.expression) && node.left.expression.name.text === 'style') {
-        if (ts.isStringLiteralLike(node.right) && /^(?:#(?:ffd166|ffb703|fb8500|e07600|c46700)|var\(\s*--color-amber-(?:50|[1-7]00)(?:\s*,[^)]*)?\s*\))$/i.test(node.right.text)) {
+        if (weakBranch(node.right)) {
           findings.push({ file, kind: 'weak', signature: `style color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
-        } else if (!closedTs(node.right)) {
+        }
+        if (!closedTs(node.right)) {
           findings.push({ file, kind: 'unresolved', signature: `dynamic style color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
         }
       }
@@ -229,7 +253,7 @@ export function inspectSource(file: string, source: string): Finding[] {
       if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'setProperty' && ts.isPropertyAccessExpression(node.expression.expression) && node.expression.expression.name.text === 'style' && node.arguments.length >= 2 && (!ts.isStringLiteralLike(node.arguments[0]) || node.arguments[0].text.toLowerCase() === 'color') && !closedTs(node.arguments[1])) {
         findings.push({ file, kind: 'unresolved', signature: `dynamic style property @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
       }
-      if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'setProperty' && ts.isPropertyAccessExpression(node.expression.expression) && node.expression.expression.name.text === 'style' && node.arguments.length >= 2 && ts.isStringLiteralLike(node.arguments[0]) && node.arguments[0].text.toLowerCase() === 'color' && ts.isStringLiteralLike(node.arguments[1]) && /^(?:#(?:ffd166|ffb703|fb8500|e07600|c46700)|var\(\s*--color-amber-(?:50|[1-7]00)\s*\))$/i.test(node.arguments[1].text)) {
+      if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'setProperty' && ts.isPropertyAccessExpression(node.expression.expression) && node.expression.expression.name.text === 'style' && node.arguments.length >= 2 && ts.isStringLiteralLike(node.arguments[0]) && node.arguments[0].text.toLowerCase() === 'color' && weakBranch(node.arguments[1])) {
         findings.push({ file, kind: 'weak', signature: `style color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
       }
       if (ts.isTemplateExpression(node)) {
@@ -258,7 +282,7 @@ export function inspectSource(file: string, source: string): Finding[] {
       if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && ['add', 'replace', 'toggle'].includes(node.expression.name.text) && ts.isPropertyAccessExpression(node.expression.expression) && node.expression.expression.name.text === 'classList' && node.arguments.some((arg) => !closedTs(arg))) {
         findings.push({ file, kind: 'unresolved', signature: `dynamic classList @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
       }
-      if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'setAttribute' && node.arguments.length >= 2 && (!ts.isStringLiteralLike(node.arguments[0]) || node.arguments[0].text.toLowerCase() === 'class') && !closedTs(node.arguments[1])) {
+      if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'setAttribute' && node.arguments.length >= 2 && (!ts.isStringLiteralLike(node.arguments[0]) || ['class', 'style'].includes(node.arguments[0].text.toLowerCase())) && !closedTs(node.arguments[1])) {
         findings.push({ file, kind: 'unresolved', signature: `dynamic setAttribute @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
       }
       if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'insertAdjacentHTML' && node.arguments.length >= 2 && !closedTs(node.arguments[1])) {
@@ -290,17 +314,26 @@ export function inspectSource(file: string, source: string): Finding[] {
       if (!value || typeof value !== 'object') return;
       if (Array.isArray(value)) { value.forEach(walk); return; }
       const node = value as Node;
-      if (node.type === 'ExpressionTag' && node.expression && typeof node.expression.start === 'number' && typeof node.expression.end === 'number') {
-        const start = node.expression.start;
-        inspectScript(`(${source.slice(start, node.expression.end)})`, start - 1);
+      const inspectExpression = (expression: Node | undefined) => {
+        if (!expression || typeof expression.start !== 'number' || typeof expression.end !== 'number') return;
+        const start = expression.start;
+        inspectScript(`(${source.slice(start, expression.end)})`, start - 1);
+      };
+      if (['ExpressionTag', 'OnDirective', 'UseDirective', 'AttachTag', 'SpreadAttribute', 'RenderTag', 'EachBlock', 'AwaitBlock'].includes(node.type ?? '')) inspectExpression(node.expression);
+      if (node.type === 'IfBlock') inspectExpression(node.test as Node);
+      if (node.type === 'EachBlock') inspectExpression(node.key as Node);
+      if (node.type === 'ConstTag') {
+        const declaration = node.declaration as Node | undefined;
+        if (declaration && typeof declaration.start === 'number' && typeof declaration.end === 'number') inspectScript(source.slice(declaration.start, declaration.end), declaration.start);
       }
       if ((node.type === 'Attribute' && node.name === 'style') || (node.type === 'StyleDirective' && node.name === 'color')) {
         const parts = Array.isArray(node.value) ? node.value as Node[] : [node.value as Node];
         if (parts.some((part) => part?.type === 'ExpressionTag' && !closed(part.expression))) findings.push({ file, kind: 'unresolved', signature: `dynamic style @ ${normalize(source.slice(node.start, node.end))}` });
         const raw = source.slice(node.start, node.end);
-        if (node.type === 'StyleDirective' && /(?:#(?:ffd166|ffb703|fb8500|e07600|c46700)|--color-amber-(?:50|[1-7]00))/i.test(raw)) findings.push({ file, kind: 'weak', signature: `style color @ ${normalize(raw)}` });
+        if (node.type === 'StyleDirective' && weakColorPart.test(raw)) findings.push({ file, kind: 'weak', signature: `style color @ ${normalize(raw)}` });
+        if (node.type === 'Attribute' && parts.some((part) => part?.type === 'ExpressionTag' && typeof part.expression?.start === 'number' && /(?<![\w-])color\s*:[^;]*$/i.test(source.slice(node.start, part.expression.start)) && weakSvelteBranch(part.expression))) findings.push({ file, kind: 'weak', signature: `style color @ ${normalize(raw)}` });
       }
-      if (node.type === 'Attribute' && node.name === 'fill' && /#(?:ffd166|ffb703|fb8500|e07600|c46700)\b/i.test(source.slice(node.start, node.end))) {
+      if (node.type === 'Attribute' && node.name === 'fill' && new RegExp(`#(?:${hex})(?![\\da-f])`, 'i').test(source.slice(node.start, node.end))) {
         findings.push({ file, kind: 'weak', signature: `fill @ ${normalize(source.slice(node.start, node.end))}` });
       }
       if (node.type === 'Attribute' && node.name === 'class') {
@@ -327,7 +360,7 @@ export function inspectSource(file: string, source: string): Finding[] {
         }
         // Tokens can be assembled across several adjacent attribute parts.
         // Bound the cross product and fail closed if it cannot be enumerated.
-        if (resolved.some(({ value }) => value?.usedLocal)) {
+        if (resolved.some(({ value }) => value)) {
           let whole: { text: string; local: boolean[]; emptyBoundaries: number[] }[] = [{ text: '', local: [], emptyBoundaries: [] }];
           let complete = true;
           for (const part of parts) {

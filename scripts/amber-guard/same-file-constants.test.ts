@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { inspectSource } from './amber-guard';
+import { inspectSource } from './test-palette';
 import { localClassConstants } from './local-class-constants';
 import { parse } from 'svelte/compiler';
 
