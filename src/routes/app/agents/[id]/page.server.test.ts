@@ -1354,3 +1354,18 @@ it.each(['SelfImportError', 'MultiLevelImportError', 'MissingGrantError', 'Posit
     expect(result).toMatchObject({ status: 500, data: { bundleError: 'Intentional bundle refusal.' } });
   },
 );
+
+describe('/app/agents/[id] loader — portal#3158 pin 8', () => {
+  it('reads neither the served prompt nor any signing switch for the Boot prompt tab', async () => {
+    routeMock({ agent: { data: { agent: { ...personalAgent, systemMemoryId: 'sys-1' } } } });
+    const fallback = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation(async (query, vars) => {
+      if (String(query).includes('bootPromptRef')) return { agent: { bootPromptRef: 'hrn:node:ada:sys:boot:compiled', bootPromptTargetDeleted: false } };
+      return fallback(query, vars);
+    });
+    await (await importLoad())(ev({ agentId: personalAgent.id }));
+    const sent = mockRequest.mock.calls.map(([q]) => String(q));
+    expect(sent.some((q) => q.includes('bootPromptRef'))).toBe(true);
+    expect(sent.join('\n')).not.toMatch(/bootPromptServe|orgBootPromptSigning|servedBootPrompt/i);
+  });
+});

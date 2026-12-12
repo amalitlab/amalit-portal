@@ -11,7 +11,7 @@ describe('compileRefusalText', () => {
   ])('%s has fixed copy and says nothing changed', (code, copy) => {
     const text = compileRefusalText(code, undefined, 4);
     expect(text).toContain(copy);
-    expect(text).toContain('Nothing changed; workers still get revision 4.');
+    expect(text).toContain('Nothing changed; revision 4 is the latest approved revision.');
   });
   it('an include refusal names its kind and position and nothing about the target', () => {
     const text = compileRefusalText('BOOT_PROMPT_INCLUDE_REVISION_UNAVAILABLE', 17, 4);

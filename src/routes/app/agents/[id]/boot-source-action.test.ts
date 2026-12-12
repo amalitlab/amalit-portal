@@ -33,7 +33,7 @@ describe('portal#1377 S2 compile and approve actions', () => {
     expect(r.status).toBe(422);
     const text = r.data!.form.message.text;
     expect(text).toContain('character 12');
-    expect(text).toContain('workers still get revision 3');
+    expect(text).toContain('Nothing changed; revision 3 is the latest approved revision.');
     expect(text).not.toContain('server prose');
     expect(text).not.toContain('secret');
   });
@@ -41,7 +41,7 @@ describe('portal#1377 S2 compile and approve actions', () => {
     request.mockResolvedValueOnce({ approveNode: { nodeId: 'c1' } });
     const r = await run('approveBootPrompt', { _kind: 'bootApprove', nodeId: 'c1', revision: '5' });
     expect(request).toHaveBeenCalledWith(APPROVE_NODE_MUTATION, { nodeRef: 'c1', revision: 5 });
-    expect(r.form!.message.text).toBe('Revision 5 approved. It is ready to serve.');
+    expect(r.form!.message.text).toBe('Revision 5 approved.');
   });
   it.each([
     ['REVISION_MISMATCH', 409, 'nothing was approved. Review the current revision, then approve it.'],
@@ -79,7 +79,7 @@ describe('portal#1378 startBootSource', () => {
     expect(request).toHaveBeenCalledTimes(2);
     expect(request).toHaveBeenNthCalledWith(2, CREATE_NODE_MUTATION, { input: { memoryRef: 'sys-1', loc: 'boot:source', name: 'Boot prompt source', nodeType: INSTRUCTION_NODE_TYPE, role: ROLE_BOOT_PROMPT_SOURCE, content: '' } });
     expect(JSON.stringify(request.mock.calls)).not.toContain('systemPrompt');
-    expect(text(r)).toContain('served it once a compiled revision is approved');
+    expect(text(r)).toBe('Source started. Compile and approve a revision next.');
   });
   it('an unreadable compiled prompt never starts an empty source over it', async () => {
     request.mockResolvedValueOnce({ agent: { systemMemoryId: 'sys-1', bootPromptRef: 'r' } }).mockRejectedValueOnce(new Error('boom'));
@@ -124,5 +124,22 @@ describe('portal#1666 Agent compile unknown-outcome regression', () => {
     const r = await actions.compileBootPrompt!({ request: { formData: async () => fd }, params: { id: 'agent-1' }, locals: { token: 'viewer' } } as never) as { data: { form: { message: { text: string } } } };
     expect(r.data.form.message.text).toContain('Couldn’t confirm whether the prompt was built');
     expect(r.data.form.message.text).not.toMatch(/Nothing changed|private/);
+  });
+});
+
+describe('portal#3158 pin 8: the actions read neither the served prompt nor the signing switch', () => {
+  it.each([
+    ['compileBootPrompt', { _kind: 'bootCompile' }],
+    ['approveBootPrompt', { _kind: 'bootApprove', nodeId: 'c1', revision: '5' }],
+    ['startBootSource', { _kind: 'bootStart' }],
+  ] as const)('%s', async (name, fields) => {
+    const { actions } = await import('./+page.server');
+    const fd = new FormData();
+    for (const [k, v] of Object.entries(fields)) fd.set(k, v);
+    // A refusal too: the compile path then reads the latest approved revision for its message.
+    request.mockRejectedValueOnce({ response: { errors: [{ extensions: { code: 'BOOT_PROMPT_NO_SOURCE' } }] } });
+    await actions[name]!({ request: { formData: async () => fd }, params: { id: 'agent-1' }, locals: { token: 'tok' } } as never);
+    expect(request).toHaveBeenCalled();
+    expect(request.mock.calls.map(([q]) => String(q)).join('\n')).not.toMatch(/bootPromptServe|orgBootPromptSigning|servedBootPrompt/i);
   });
 });
