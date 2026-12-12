@@ -134,21 +134,25 @@ describe.each([['node page', false], ['question card', true]])('portal#3134: App
 
   it('in flight the button is aria-disabled, not disabled, and keeps focus; a second press sends nothing', async () => {
     const { target } = await mountPage();
+    // One activation, one submit; every activation while it is out leaves the count where it was.
+    const submits: number[] = [];
+    target.addEventListener('submit', (e) => { e.preventDefault(); submits.push(1); });
+    await waitForApprove(target);
+    approveButton(target).click();
+    expect(submits).toEqual([1]);
     const { form, button, land } = await startHeld(target);
     expect(button.disabled).toBe(false);
     expect(button.getAttribute('aria-disabled')).toBe('true');
     expect(document.activeElement).toBe(button);
-    const submits: number[] = [];
-    target.addEventListener('submit', (e) => { e.preventDefault(); submits.push(1); });
     expect((await submitEnhanced(form)).cancelled).toBe(true);
     button.click();
     await settle();
-    expect(submits).toEqual([]);
+    expect(submits).toEqual([1]);
     expect(target.querySelector('[data-testid=approve-revision-status]')?.textContent).toBe('Approving...');
     await land();
     // Once it is over the same press goes through, once (the reload put a new button in its place).
     approveButton(target).click();
-    expect(submits).toEqual([1]);
+    expect(submits).toEqual([1, 1]);
   });
 
   it('a refused press leaves focus on the button, which names the revision now on screen', async () => {
@@ -164,7 +168,7 @@ describe.each([['node page', false], ['question card', true]])('portal#3134: App
     const { land } = await startHeld(target);
     let open!: () => void;
     approvalGate = new Promise<void>((resolve) => (open = resolve));
-    approvalState = 'NOT_APPLICABLE';
+    approvalState = 'APPROVED';
     const done = land();
     await new Promise((r) => setTimeout(r, 20));
     open();

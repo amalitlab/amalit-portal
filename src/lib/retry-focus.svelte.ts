@@ -78,9 +78,20 @@ export class RetryFocus {
     const isStale = (el: Element | null) => stale !== null && staleId !== null && el !== null && (el as HTMLElement).id === staleId;
     const onHashChange = () => { stale = null; };
     // Kit's reset comes from a timer, never from a key or a press: a focus that lands on the fragment element in the same
-    // task as one is the reader's (Tab onto it), and counts.
+    // task as the reader's way onto it (Tab, or a press on it) is theirs, and counts. Other keys and presses say nothing
+    // about who moved focus, so a kit timer that fires after one is still kit's.
     let inGesture = false;
-    const onGesture = () => { inGesture = true; setTimeout(() => { inGesture = false; }, 0); };
+    const onGesture = (e: Event) => {
+      // On the element, or on its label: a label hands focus over on the click, in the same task as it.
+      const onIt = (n: EventTarget | null) => {
+        if (staleId === null || !(n instanceof Element)) return false;
+        return n.closest(`[id="${CSS.escape(staleId)}"]`) !== null || n.closest('label')?.control?.id === staleId;
+      };
+      const toward = e.type === 'keydown' ? (e as KeyboardEvent).key === 'Tab' : onIt(e.target);
+      if (!toward) return;
+      inGesture = true;
+      setTimeout(() => { inGesture = false; }, 0);
+    };
     // Bumped whenever the reader's position changes, so a handoff waiting on a lookup can tell it has been overtaken.
     let intent = 0;
     // Coming back to the control ends the departure: that focus is the control's again.
@@ -100,7 +111,7 @@ export class RetryFocus {
     // portal#3134: only a COMPLETED press outside the control is the reader leaving. A touch scroll ends in
     // `pointercancel`, and a pointer that travelled past the slop was a drag, not a tap.
     let down: { id: number; x: number; y: number; dragged: boolean } | null = null;
-    const onPointerDown = (e: PointerEvent) => { onGesture(); down = { id: e.pointerId, x: e.clientX, y: e.clientY, dragged: false }; };
+    const onPointerDown = (e: PointerEvent) => { onGesture(e); down = { id: e.pointerId, x: e.clientX, y: e.clientY, dragged: false }; };
     // A drag that went past the slop and came back is still a drag.
     const onPointerMove = (e: PointerEvent) => {
       if (down && down.id === e.pointerId && Math.hypot(e.clientX - down.x, e.clientY - down.y) > TAP_SLOP) down.dragged = true;
@@ -120,6 +131,7 @@ export class RetryFocus {
       window.addEventListener('hashchange', onHashChange);
       document.addEventListener('pointerdown', onPointerDown, true);
       document.addEventListener('keydown', onGesture, true);
+      document.addEventListener('click', onGesture, true);
       document.addEventListener('pointermove', onPointerMove, true);
       document.addEventListener('pointercancel', onPointerCancel, true);
       document.addEventListener('pointerup', onPointerUp, true);
@@ -179,6 +191,7 @@ export class RetryFocus {
       document.removeEventListener('focusin', onFocusIn);
       document.removeEventListener('pointerdown', onPointerDown, true);
       document.removeEventListener('keydown', onGesture, true);
+      document.removeEventListener('click', onGesture, true);
       document.removeEventListener('pointermove', onPointerMove, true);
       document.removeEventListener('pointercancel', onPointerCancel, true);
       document.removeEventListener('pointerup', onPointerUp, true);

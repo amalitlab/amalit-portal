@@ -574,9 +574,34 @@ describe('question card keeps keyboard focus across a write (portal#3111)', () =
       document.getElementById('stale-target')?.replaceWith(target);
       // The reader Tabs onto the existing fragment element during the write: that move is theirs, URL unchanged.
       const m4 = mountLive();
-      await press(m4, OPTION_A, { next: answered, meanwhile: () => { document.body.dispatchEvent(new Event('keydown', { bubbles: true })); target.focus(); }, ...stolen });
+      await press(m4, OPTION_A, { next: answered, meanwhile: () => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })); target.focus(); }, ...stolen });
       await flush(); await flush();
       expect(document.activeElement).toBe(target);
+      // A press on the field's label hands focus to the field on the click: that is the reader's move too.
+      const label = document.body.appendChild(document.createElement('label'));
+      label.htmlFor = 'stale-target';
+      const field = document.body.appendChild(document.createElement('input'));
+      field.id = 'stale-target';
+      target.id = 'kit-gone';
+      try {
+        const m6 = mountLive();
+        await press(m6, OPTION_A, { next: answered, meanwhile: () => { label.dispatchEvent(new Event('click', { bubbles: true })); field.focus(); }, afterKit: () => { setTimeout(() => field.focus(), 0); } });
+        await flush(); await flush();
+        expect(document.activeElement).toBe(field);
+      } finally {
+        label.remove(); field.remove(); target.id = 'stale-target';
+      }
+      // An unrelated key typed just before kit's timer does not make kit's focus the reader's.
+      const m5 = mountLive();
+      await press(m5, OPTION_A, { next: answered, meanwhile: () => {
+        // Kit's timer is already queued when the reader types and presses elsewhere: it fires with those still "recent".
+        setTimeout(() => target.focus(), 0);
+        document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
+        document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+        document.body.dispatchEvent(new Event('click', { bubbles: true }));
+      } });
+      await flush(); await flush();
+      expect(document.activeElement).toBe($(m5, `${OPTION_A} button`));
       // The reader followed the in-page link during the write: that move is theirs.
       const m2 = mountLive();
       await press(m2, OPTION_A, { next: answered, meanwhile: () => { window.dispatchEvent(new Event('hashchange')); target.focus(); }, ...stolen });
