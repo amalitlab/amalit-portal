@@ -52,7 +52,9 @@ export function inspectSource(file: string, source: string, colors: readonly str
   const hex = colors.map((color) => color.slice(1)).join('|');
   const weakColor = new RegExp(`^(?:#(?:${hex})|var\\(\\s*--color-amber-(?:50|[1-7]00)(?:\\s*,[^)]*)?\\s*\\))$`, 'i');
   const isWeakColor = (value: string) => weakColor.test(value.trim().replace(/\s*!important\s*$/i, ''));
-  const isWeakFill = (value: string) => new RegExp(`^#(?:${hex})$`, 'i').test(value.trim());
+  const literalFill = new RegExp(`^#(?:${hex})$`, 'i');
+  const weakFillPart = new RegExp(`#(?:${hex})(?![\\da-f])`, 'i');
+  const isWeakFill = (value: string) => literalFill.test(value.trim());
   const weakColorPart = new RegExp(`(?:#(?:${hex})(?![\\da-f])|--color-amber-(?:50|[1-7]00)\\b)`, 'i');
   const weakSvelteBranch = (expression: Node | undefined): boolean => {
     if (!expression) return false;
@@ -360,9 +362,9 @@ export function inspectSource(file: string, source: string, colors: readonly str
         inspectScript(source.slice(content.start, content.end), content.start);
       }
     }
-    const walk = (value: unknown, owner?: string, inSvg = false): void => {
+    const walk = (value: unknown): void => {
       if (!value || typeof value !== 'object') return;
-      if (Array.isArray(value)) { value.forEach((child) => walk(child, owner, inSvg)); return; }
+      if (Array.isArray(value)) { value.forEach(walk); return; }
       const node = value as Node;
       const inspectExpression = (expression: Node | undefined) => {
         if (!expression || typeof expression.start !== 'number' || typeof expression.end !== 'number') return;
@@ -383,10 +385,14 @@ export function inspectSource(file: string, source: string, colors: readonly str
         if (node.type === 'StyleDirective' && weakColorPart.test(raw)) findings.push({ file, kind: 'weak', signature: `style color @ ${normalize(raw)}` });
         if (node.type === 'Attribute' && parts.some((part) => part?.type === 'ExpressionTag' && typeof part.expression?.start === 'number' && /(?<![\w-])color\s*:[^;]*$/i.test(source.slice(node.start, part.expression.start)) && weakSvelteBranch(part.expression))) findings.push({ file, kind: 'weak', signature: `style color @ ${normalize(raw)}` });
       }
-      if (node.type === 'Attribute' && node.name === 'fill' && inSvg && (owner === 'text' || owner === 'tspan')) {
-        const parts = Array.isArray(node.value) ? node.value as Node[] : [];
-        if (parts.length === 1 && parts[0].type === 'Text' && typeof parts[0].data === 'string' && isWeakFill(parts[0].data)) {
-          findings.push({ file, kind: 'weak', signature: `fill @ ${normalize(source.slice(node.start, node.end))}` });
+      // Inspect a real element's own attributes, including literal hexes in
+      // expressions that the previous scanner already reported. A component's
+      // similarly named prop is not an SVG presentation attribute.
+      if (node.type === 'RegularElement' && (node.name === 'text' || node.name === 'tspan')) {
+        for (const attr of (node.attributes as Node[] ?? [])) {
+          if (attr.type !== 'Attribute' || attr.name !== 'fill') continue;
+          const raw = source.slice(attr.start, attr.end);
+          if (weakFillPart.test(raw)) findings.push({ file, kind: 'weak', signature: `fill @ ${normalize(raw)}` });
         }
       }
       if (node.type === 'Attribute' && node.name === 'class') {
@@ -449,7 +455,7 @@ export function inspectSource(file: string, source: string, colors: readonly str
       }
       // Scripts are scanned as text above. Only markup attributes need this walk.
       for (const [key, child] of Object.entries(node)) {
-        if (key !== 'metadata' && key !== 'expression' && key !== 'loc') walk(child, node.type === 'RegularElement' ? node.name : owner, node.type === 'RegularElement' && node.name === 'svg' ? true : node.type === 'RegularElement' && node.name === 'foreignObject' ? false : inSvg);
+        if (key !== 'metadata' && key !== 'expression' && key !== 'loc') walk(child);
       }
     };
     walk(ast.fragment);

@@ -37,8 +37,7 @@ describe('conservative boundaries', () => {
     }
     expect(weak('src/example.css', '.dark .x { & .y { color: #c46700 } }')).toHaveLength(1);
   });
-  it('does not treat non-SVG text or foreignObject HTML as SVG text', () => {
-    expect(weak('src/example.svelte', '<text fill="#c46700">x</text><svg><foreignObject><text fill="#c46700">y</text></foreignObject></svg>')).toHaveLength(0);
+  it('limits HTML text fills to SVG namespace', () => {
     expect(weak('src/example.html', '<text fill="#c46700">x</text>')).toHaveLength(0);
   });
   it('preserves ordinary inline colour findings', () => {
@@ -57,5 +56,46 @@ describe('embedded CSS', () => {
 describe('uncomputed fills', () => {
   it.each(['svelte', 'svg', 'html'])('does not classify CSS variables as literal fills in %s', (ext) => {
     expect(weak(`src/example.${ext}`, '<svg><text fill="VAR(--color-amber-600)">x</text></svg>')).toHaveLength(0);
+  });
+});
+
+
+describe('Svelte fill regression controls', () => {
+  it.each([
+    `<svg><text fill={'#c46700'}>x</text></svg>`,
+    `<svg><text fill={on ? '#c46700' : 'currentColor'}>x</text></svg>`,
+    `<svg><text fill="{'#c46700'}">x</text></svg>`,
+    `<text fill="#c46700">x</text>`,
+    `<tspan fill="#c46700">x</tspan>`,
+    `<g><text fill="#c46700">x</text></g>`,
+    `{#snippet icon()}<text fill="#c46700">x</text>{/snippet}`,
+    `<svelte:options namespace="svg"/><text fill="#c46700">x</text>`,
+    "<svg><text fill={`#c46700`}>x</text></svg>",
+  ])('retains the weak literal in %s', (source) => {
+    expect(weak('src/example.svelte', source)).toHaveLength(1);
+  });
+  it('does not treat a component prop nested in text as an SVG fill', () => {
+    expect(weak('src/example.svelte', '<svg><text><Foo fill="#c46700"/></text></svg>')).toHaveLength(0);
+  });
+});
+
+describe('CSS offsets and selector alternatives', () => {
+  it.each(['svelte', 'html', 'svg'])('maps CSS positions after Unicode and outside styles in %s', (ext) => {
+    const styles = '<style>.dark > .x { color: #c46700 !important; color: #c46700; } .light .x { color: #c46700; }</style>';
+    const prefix = ext === 'svg' ? '<svg><text style="color: #c46700">é😀</text>' : '<p style="color: #c46700">é😀</p>';
+    const suffix = ext === 'svg' ? '</svg>' : '';
+    expect(weak(`src/example.${ext}`, prefix + styles + suffix)).toHaveLength(2);
+  });
+  it('does not exempt a mixed selector with a misleading dark name', () => {
+    expect(weak('src/example.css', '.dark > .x, .dark-theme .x { color: #c46700 }')).toHaveLength(1);
+  });
+});
+
+describe('fail-closed selector proof', () => {
+  it('does not exempt a nested selector even when its own text starts at .dark', () => {
+    expect(weak('src/example.css', '.container { .dark .x { color: #c46700 } }')).toHaveLength(1);
+  });
+  it('keeps a candidate when PostCSS accepts CSS but selector parsing fails', () => {
+    expect(weak('src/example.css', '.dark .x, .foo[=x] { color: #c46700 }')).toHaveLength(1);
   });
 });
