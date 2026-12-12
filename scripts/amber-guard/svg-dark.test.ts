@@ -59,7 +59,6 @@ describe('uncomputed fills', () => {
   });
 });
 
-
 describe('Svelte fill regression controls', () => {
   it.each([
     `<svg><text fill={'#c46700'}>x</text></svg>`,
@@ -76,6 +75,15 @@ describe('Svelte fill regression controls', () => {
   });
   it('does not treat a component prop nested in text as an SVG fill', () => {
     expect(weak('src/example.svelte', '<svg><text><Foo fill="#c46700"/></text></svg>')).toHaveLength(0);
+  });
+  it('also excludes a top-level component fill prop', () => {
+    expect(weak('src/example.svelte', '<Foo fill="#c46700"/>')).toHaveLength(0);
+  });
+  it('conservatively flags Svelte text even inside foreignObject', () => {
+    expect(weak('src/example.svelte', '<svg><foreignObject><text fill="#c46700">x</text></foreignObject></svg>')).toHaveLength(1);
+  });
+  it('retains a candidate when a listed hex in the expression is not the resulting fill', () => {
+    expect(weak('src/example.svelte', `<svg><text fill={flag ? lookup('#c46700') : 'currentColor'}>x</text></svg>`)).toHaveLength(1);
   });
 });
 
