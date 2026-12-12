@@ -103,7 +103,10 @@ export class RetryFocus {
         if (!keepControl) { movedAway = true; movedTo = null; intent++; }
         return;
       }
-      if (isStale(at) && !inGesture) return;
+      // The first focus change after the gesture is the reader's; a later one in the same window is kit's.
+      const own = inGesture;
+      inGesture = false;
+      if (isStale(at) && !own) return;
       movedAway = at !== control;
       movedTo = movedAway ? at : null;
       intent++;

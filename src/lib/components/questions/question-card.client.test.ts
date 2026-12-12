@@ -602,6 +602,18 @@ describe('question card keeps keyboard focus across a write (portal#3111)', () =
       } });
       await flush(); await flush();
       expect(document.activeElement).toBe($(m5, `${OPTION_A} button`));
+      // The reader Tabs to another button with kit's timer already queued: that first move is theirs, kit's focus after it is not.
+      const other = document.body.appendChild(document.createElement('button'));
+      try {
+        const m7 = mountLive();
+        await press(m7, OPTION_A, { next: answered, meanwhile: () => {
+          setTimeout(() => target.focus(), 0);
+          document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
+          other.focus();
+        } });
+        await flush(); await flush();
+        expect(document.activeElement).toBe(other);
+      } finally { other.remove(); }
       // The reader followed the in-page link during the write: that move is theirs.
       const m2 = mountLive();
       await press(m2, OPTION_A, { next: answered, meanwhile: () => { window.dispatchEvent(new Event('hashchange')); target.focus(); }, ...stolen });
