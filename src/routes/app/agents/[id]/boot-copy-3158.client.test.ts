@@ -1,7 +1,7 @@
 /**
  * portal#3158: the Agent's Boot prompt tab reports approval only. Serving is per App, and a signing
  * requirement belongs to that App's organisation, so no line here may say a revision is ready to
- * serve or name what workers get (cor:agt:040:09 and :10). Pin numbers are the issue's acceptance list.
+ * serve or name what workers get (hrn:node:hadronmemory.com:specs:cor:agt:040:09). Pin numbers are the issue's acceptance list.
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { superValidate } from 'sveltekit-superforms/server';
