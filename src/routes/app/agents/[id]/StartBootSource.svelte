@@ -33,7 +33,7 @@
       <input type="hidden" name="_kind" value="bootStart" />
       <LiveRegion>
         {#if confirming && !seeded}
-          <p data-boot-start-confirm class="text-sm text-zinc-700 dark:text-zinc-300">{t('boot.start.confirm', 'Nothing changes until you compile and approve a revision.')}</p>
+          <p data-boot-start-confirm class="text-sm text-zinc-700 dark:text-zinc-300">{t('boot.start.confirm', 'This creates an empty source. A prompt compiled from it is not used until it is approved.')}</p>
         {/if}
       </LiveRegion>
       <div class="flex gap-2">

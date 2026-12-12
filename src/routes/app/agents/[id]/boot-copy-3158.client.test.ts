@@ -66,10 +66,10 @@ describe('portal#3158 step 4 states approval, never serving', () => {
     expect(root.querySelector('[data-boot-step="compile"]')!.textContent).toContain('A new revision is not used until it is approved.');
   });
 
-  it('pin 6: the empty-source confirm promises only that nothing changes before approval', async () => {
+  it('pin 6: the empty-source confirm says a source is created now and approval gates its use', async () => {
     const root = await open({ mode: 'legacy', canStart: true });
     [...root.querySelectorAll<HTMLButtonElement>('[data-boot-start] button')].find((b) => b.textContent!.trim() === 'Start a source')!.click();
     flushSync();
-    expect(root.querySelector('[data-boot-start-confirm]')!.textContent!.trim()).toBe('Nothing changes until you compile and approve a revision.');
+    expect(root.querySelector('[data-boot-start-confirm]')!.textContent!.trim()).toBe('This creates an empty source. A prompt compiled from it is not used until it is approved.');
   });
 });

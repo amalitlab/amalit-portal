@@ -176,7 +176,7 @@ describe('portal#1378 Start a source', () => {
     expect(startButton(root)?.type).toBe('button');
     startButton(root)!.click();
     await tick();
-    expect(start(root)?.querySelector('[data-boot-start-confirm]')?.textContent).toContain('until you compile and approve a revision');
+    expect(start(root)?.querySelector('[data-boot-start-confirm]')?.textContent).toContain('This creates an empty source.');
     expect(start(root)?.querySelector('[data-boot-start-confirm]')?.textContent).not.toMatch(/legacy/i);
     expect(startButton(root)?.type).toBe('submit');
     [...start(root)!.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Cancel')!.click();
