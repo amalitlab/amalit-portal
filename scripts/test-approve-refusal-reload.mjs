@@ -13,6 +13,7 @@ const user = { id: 'u1', githubUsername: null, name: 'Fixture User', avatarUrl: 
 
 let asQuestion = false;
 let approvals = 0;
+let nodeFails = false;
 const node = () => ({
   role: asQuestion ? 'question' : 'info',
   id: 'leaf-pk', memoryId: 'mem-A', loc: 'foo', name: 'Fixture node', revision: 4,
@@ -31,6 +32,7 @@ const question = () => ({
 const unanswered = new Set();
 function answer(name) {
   if (name === 'Me' || /^Me[A-Z]/.test(name)) return { data: { me: user } };
+  if (nodeFails && /^Node(ById)?$/.test(name)) return { data: null, errors: [{ message: 'fixture' }] };
   if (name === 'ApproveNode') {
     approvals++;
     return { data: null, errors: [{ message: 'fixture', extensions: { code: 'REVISION_MISMATCH' } }] };
@@ -69,28 +71,30 @@ try {
   browser = await chromium.launch({ headless: true });
   const shots = process.env.SHOTS_DIR;
 
-  async function open(width, dark, firstPaint = 30_000) {
+  const hydrated = (page, timeout = 30_000) => page.waitForFunction(() => document.documentElement.classList.contains('dark'), null, { timeout });
+  async function open(width, firstPaint = 30_000) {
     const context = await browser.newContext({ viewport: { width, height: 900 } });
-    await context.addInitScript((theme) => localStorage.setItem('theme', theme), dark ? 'dark' : 'light');
+    // Always dark: the server renders without the class, so its arrival says the page has hydrated.
+    await context.addInitScript(() => localStorage.setItem('theme', 'dark'));
     await context.addCookies([{ name: 'hadron_token', value: jwt, url: origin }]);
     const page = await context.newPage();
     const response = await page.goto(origin + NODE_PATH, { timeout: firstPaint });
     // Telling kit's reload fallback from any other arrival needs the same-origin referrer this policy keeps.
     assert.equal(response.headers()['referrer-policy'], 'strict-origin-when-cross-origin');
-    await page.waitForLoadState('networkidle', { timeout: firstPaint });
+    await hydrated(page, firstPaint);
     // Off a question node, Approve sits in the header's status popup: open it, as a reader would.
     if (!asQuestion) await page.getByTestId('status-icon-approval').click();
     await page.getByTestId('approve-revision').waitFor({ timeout: firstPaint });
     return { context, page };
   }
   // Warm vite's dependency scan: its first pass reloads the page under the test.
-  for (const q of [false, true]) { asQuestion = q; const { context } = await open(1280, false, 180_000); await context.close(); }
+  for (const q of [false, true]) { asQuestion = q; const { context } = await open(1280, 180_000); await context.close(); }
 
   // The control: a reload that succeeds keeps the refusal on the page and leaves no copy behind.
   for (const card of [false, true]) {
     const label = `${card ? 'card' : 'panel'}, the reload succeeds`;
     asQuestion = card; approvals = 0;
-    const { context, page } = await open(1280, false);
+    const { context, page } = await open(1280);
     const reloaded = page.waitForResponse((r) => r.url().includes('__data.json'));
     await page.getByTestId('approve-revision').click();
     await reloaded;
@@ -100,9 +104,7 @@ try {
     assert.equal(await alert.count(), 1, `${label}: said once`);
     assert.equal(approvals, 1, `${label}: one approveNode request`);
     await page.reload();
-    await page.getByTestId('approve-revision').waitFor({ state: 'attached' });
-    await page.waitForLoadState('networkidle');
-    await page.waitForTimeout(500);
+    await hydrated(page);
     assert.equal(await page.getByText(REFUSAL).count(), 0, `${label}: gone after a further reload`);
     console.log(`ok - ${label}`);
     await context.close();
@@ -111,7 +113,7 @@ try {
   {
     const label = 'panel, a full-page departure';
     asQuestion = false; approvals = 0;
-    const { context, page } = await open(1280, false);
+    const { context, page } = await open(1280);
     await page.route('**/__data.json*', () => {});
     await page.getByTestId('approve-revision').click();
     await page.waitForFunction(() => sessionStorage.getItem('portal:approve-refusal') !== null);
@@ -124,7 +126,7 @@ try {
   {
     const label = 'panel, a client-side departure';
     asQuestion = false; approvals = 0;
-    const { context, page } = await open(1280, false);
+    const { context, page } = await open(1280);
     await page.route('**/nodes/leaf-pk/__data.json*', () => {});
     let documents = 0;
     page.on('request', (r) => { if (r.isNavigationRequest()) documents++; });
@@ -138,21 +140,25 @@ try {
     await context.close();
   }
   // Leaving the site while the reload is out, then coming back to the node, is not the reload's own new document.
-  for (const back of ['the back button', 'the address']) {
+  for (const back of ['the back button', 'the address', 'the back button onto an error page']) {
     const label = `panel, away and back by ${back}`;
     asQuestion = false; approvals = 0;
-    const { context, page } = await open(1280, false);
+    const { context, page } = await open(1280);
     await page.route('**/__data.json*', () => {});
     await page.getByTestId('approve-revision').click();
     await page.waitForFunction(() => sessionStorage.getItem('portal:approve-refusal') !== null);
     await page.goto('about:blank');
     await page.unroute('**/__data.json*');
+    nodeFails = back.endsWith('error page');
+    // Back is otherwise served from the HTTP cache; routing turns that off, so the server renders (and fails) again.
+    if (nodeFails) await page.route(`**${NODE_PATH}`, (route) => route.continue());
     if (back === 'the address') await page.goto(origin + NODE_PATH);
     else await page.goBack();
-    await page.getByTestId('approve-revision').waitFor({ state: 'attached' });
-    await page.waitForFunction(() => sessionStorage.getItem('portal:approve-refusal') === null, null, { timeout: 15_000 });
-    await page.waitForLoadState('networkidle');
-    await page.waitForTimeout(500);
+    if (nodeFails) await page.getByTestId('approve-refusal-page').waitFor({ state: 'attached' });
+    else await page.getByTestId('approve-revision').waitFor({ state: 'attached' });
+    await hydrated(page);
+    assert.equal(await page.evaluate(() => sessionStorage.getItem('portal:approve-refusal')), null, `${label}: nothing kept`);
+    nodeFails = false;
     assert.equal(await page.getByText(REFUSAL).count(), 0, `${label}: not shown`);
     console.log(`ok - ${label}`);
     await context.close();
@@ -162,7 +168,8 @@ try {
       for (const [intercept, fallback] of [['every', 'new-document'], ['first', 'error-page']]) {
         const label = `${card ? 'card' : 'panel'}, __data.json ${failure}, ${intercept} request`;
         asQuestion = card; approvals = 0;
-        const { context, page } = await open(intercept === 'first' ? 390 : 1280, failure === '500');
+        const { context, page } = await open(intercept === 'first' ? 390 : 1280);
+        const dark = failure === '500';
         let failed = 0;
         await page.route('**/__data.json*', (route) => {
           if (intercept === 'first' && failed > 0) return route.continue();
@@ -190,14 +197,12 @@ try {
         assert.equal(documents, fallback === 'new-document' ? 1 : 0, `${label}: new document`);
         assert.equal(await page.getByTestId('approve-revision').count(), fallback === 'new-document' ? 1 : 0, `${label}: the page, or the error page`);
         if (card && fallback === 'new-document') assert.equal(await page.getByTestId('question-approval-error').textContent(), REFUSAL, `${label}: in the card`);
-        if (shots) await alert.scrollIntoViewIfNeeded().then(() => page.screenshot({ path: `${shots}/${card ? 'card' : 'panel'}-${failure}-${intercept}.png` }));
+        if (shots) await alert.scrollIntoViewIfNeeded().then(() => page.evaluate((on) => document.documentElement.classList.toggle('dark', on), dark)).then(() => page.screenshot({ path: `${shots}/${card ? 'card' : 'panel'}-${failure}-${intercept}.png` }));
         // One document only. Nothing is left to show, which also holds before the next document has hydrated.
         assert.equal(await page.evaluate(() => sessionStorage.getItem('portal:approve-refusal')), null, `${label}: read once`);
         await page.unroute('**/__data.json*');
         await page.reload();
-        await page.getByTestId('approve-revision').waitFor({ state: 'attached' });
-        await page.waitForLoadState('networkidle');
-        await page.waitForTimeout(500);
+        await hydrated(page);
         assert.equal(await page.getByText(REFUSAL).count(), 0, `${label}: gone after a further reload, shown or hidden`);
         assert.equal(approvals, 1, `${label}: still one approveNode request`);
         console.log(`ok - ${label}`);

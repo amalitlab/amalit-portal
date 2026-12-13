@@ -7,8 +7,8 @@
  * (hrn:node:hadronmemory.com:specs:cor:dmo:120:02). Read once: the first taker removes it, shown or not, so another
  * node or viewer discards it. Every access is guarded: storage that is blocked or full must change nothing.
  *
- * A node page shows it only when its document is kit's reload fallback, a plain navigation from that same page. Back,
- * a user reload, a typed address or a return from elsewhere is the reader coming back, not the reload failing.
+ * Only kit's reload fallback, a plain navigation from that same page, carries it into a new document. Back, a user
+ * reload, a typed address or a return from elsewhere is the reader coming back, not the reload failing.
  */
 const KEY = 'portal:approve-refusal';
 /** The new document follows the failed reload at once; after this a leftover copy says nothing. */
@@ -43,29 +43,32 @@ export function dropApproveRefusalOnLeave({ from, to }: { from: { url: URL } | n
   if (from && to && to.url.pathname !== from.url.pathname) dropApproveRefusal();
 }
 
-/** For a document that has just loaded: a copy about some other path was left behind by a full-page departure. */
-export function dropApproveRefusalElsewhere(path: string): void {
-  try {
-    const raw = sessionStorage.getItem(KEY);
-    if (raw === null) return;
-    let kept: Partial<ApproveRefusal> | null = null;
-    try {
-      kept = JSON.parse(raw) as Partial<ApproveRefusal> | null;
-    } catch {
-      // malformed: nothing to keep
-    }
-    if (kept?.path !== path) sessionStorage.removeItem(KEY);
-  } catch {
-    // nothing was kept
-  }
-}
-
 function isReloadFallback(): boolean {
   const [entry] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
   if (entry && entry.type !== 'navigate') return false;
   if (!document.referrer) return false;
   const from = new URL(document.referrer);
   return from.origin === location.origin && from.pathname === location.pathname;
+}
+
+/**
+ * Once, as a new document starts and before anything in it reads the copy: keep it only when this document is kit's
+ * reload fallback for the same path. Decided here so that the node page and the error page cannot differ.
+ */
+export function settleApproveRefusalForDocument(): void {
+  try {
+    const raw = sessionStorage.getItem(KEY);
+    if (raw === null) return;
+    let keep = false;
+    try {
+      keep = (JSON.parse(raw) as Partial<ApproveRefusal> | null)?.path === location.pathname && isReloadFallback();
+    } catch {
+      // malformed: nothing to keep
+    }
+    if (!keep) sessionStorage.removeItem(KEY);
+  } catch {
+    // nothing was kept
+  }
 }
 
 /** The kept text, if it is this viewer's and about this node (or this page). Removes whatever is stored. */
@@ -79,7 +82,6 @@ export function takeApproveRefusal(on: { viewer: string | null | undefined } & (
     const age = now - kept.at;
     if (age < 0 || age > APPROVE_REFUSAL_WINDOW_MS) return null;
     if (!on.viewer || kept.viewer !== on.viewer) return null;
-    if ('node' in on && !isReloadFallback()) return null;
     return ('node' in on ? kept.node === on.node : kept.path === on.path) ? kept.text : null;
   } catch {
     return null;

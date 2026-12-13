@@ -3,14 +3,17 @@
   import NavigationFeedback from '$lib/components/NavigationFeedback.svelte';
   import Nav from '$lib/components/Nav.svelte';
   import { onMount } from 'svelte';
-  import { dropApproveRefusalElsewhere, dropApproveRefusalOnLeave } from '$lib/approve-refusal-marker';
+  import { dropApproveRefusalOnLeave, settleApproveRefusalForDocument } from '$lib/approve-refusal-marker';
   import { afterNavigate } from '$app/navigation';
+  import { browser } from '$app/environment';
   import { readStoredTheme, resolveDark, writeStoredTheme, type ThemePreference } from '$lib/theme';
   import type { LayoutData } from './$types';
 
   let { data, children }: { data: LayoutData; children: import('svelte').Snippet } = $props();
 
-  // portal#3176: here, because a node page is destroyed before anything it registered could hear that it was left.
+  // portal#3176: in the script, not `onMount`, so it runs before any page or error page below reads the copy.
+  if (browser) settleApproveRefusalForDocument();
+  // Here, because a node page is destroyed before anything it registered could hear that it was left.
   // After, not before, the navigation: another guard may cancel it.
   afterNavigate(dropApproveRefusalOnLeave);
 
@@ -21,8 +24,6 @@
   const dark = $derived(resolveDark(theme, systemDark));
 
   onMount(() => {
-    // portal#3176: runs once per document, after the page's own mount has taken any copy that was its.
-    dropApproveRefusalElsewhere(location.pathname);
     theme = readStoredTheme(localStorage);
     const query = window.matchMedia('(prefers-color-scheme: dark)');
     systemDark = query.matches;

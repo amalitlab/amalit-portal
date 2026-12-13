@@ -19,7 +19,7 @@ import Page from './+page.svelte';
 import AppError from '../../../../+error.svelte';
 import RootError from '../../../../../+error.svelte';
 import { load } from './+page.server';
-import { dropApproveRefusalElsewhere, dropApproveRefusalOnLeave } from '$lib/approve-refusal-marker';
+import { dropApproveRefusalOnLeave, settleApproveRefusalForDocument } from '$lib/approve-refusal-marker';
 
 const mockRequest = vi.fn();
 vi.mock('$lib/server/api', () => ({ gqlClient: () => ({ request: mockRequest }) }));
@@ -146,6 +146,8 @@ function arrival(referrer: string, type = 'navigate') {
 async function newDocument(arrived: () => void = () => arrival(window.location.href)) {
   window.history.replaceState(null, '', PATH);
   arrived();
+  // What the root layout does as a document starts, before the page mounts.
+  settleApproveRefusalForDocument();
   resetNavigationGuards();
   const m = await mountPage();
   await settle();
@@ -323,14 +325,23 @@ describe('portal#3176: the refusal outlasts a reload that fails', () => {
     expect(window.sessionStorage.getItem(KEY)).toBeNull();
   });
 
-  it('a new document at another path discards it; one at the same path does not', async () => {
-    await refusedThenReloadFails();
-    dropApproveRefusalElsewhere(PATH);
-    expect(window.sessionStorage.getItem(KEY)).not.toBeNull();
-    dropApproveRefusalElsewhere('/app/dashboard');
-    expect(window.sessionStorage.getItem(KEY)).toBeNull();
+  it('a new document keeps the copy only as the reload fallback of the same path, whichever page then reads it', async () => {
+    for (const [name, path, referrer, kept] of [
+      ['the fallback', PATH, `${window.location.origin}${PATH}`, true],
+      ['another path', '/app/dashboard', `${window.location.origin}/app/dashboard`, false],
+      ['the same node, arrived another way', PATH, '', false],
+    ] as const) {
+      await refusedThenReloadFails();
+      window.history.replaceState(null, '', path);
+      arrival(referrer);
+      settleApproveRefusalForDocument();
+      expect(window.sessionStorage.getItem(KEY) !== null, name).toBe(kept);
+      expect(alertsWith((await errorPage(AppError)).target, REFUSAL), name).toHaveLength(kept ? 1 : 0);
+      takeDown();
+      window.sessionStorage.clear();
+    }
     window.sessionStorage.setItem(KEY, '{');
-    dropApproveRefusalElsewhere(PATH);
+    settleApproveRefusalForDocument();
     expect(window.sessionStorage.getItem(KEY)).toBeNull();
   });
 
