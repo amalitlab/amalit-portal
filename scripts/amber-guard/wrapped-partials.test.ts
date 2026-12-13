@@ -57,6 +57,40 @@ describe('a partial text class under a wrapper is reported', () => {
   });
 });
 
+describe('the trailing prefix is located and counted by its own span', () => {
+  it('counts it beside an earlier partial in the same literal', () => {
+    const source = 'use((`text-{placeholder} text-amber-` as string) + shade);';
+    expect(ts(source)).toEqual([partial('ts', source), partial('ts', source)]);
+  });
+
+  it.each(['\\x74ext-amber-', '\\u0074ext-amber-', '\\u{74}ext-amber-', 't\\x65xt-amber-', 't\\\n\\\next-amber-'])('quotes the line where an escaped prefix starts: %j', (prefix) => {
+    const source = 'const x = (`\ntext-slate\n' + prefix + '` as string) + shade;';
+    expect(ts(source)).toEqual([partial('ts', source.split('\n')[2])]);
+  });
+
+  it('counts a bare text literal once', () => {
+    const source = "const x = 'text' + shade;";
+    expect(ts(source)).toEqual([partial('ts', source)]);
+  });
+});
+
+describe('class attributes', () => {
+  const line = (expression: string) => `<script lang="ts"></script><p class={${expression}}>x</p>`;
+  const dynamic = (expression: string): Finding => ({ file: 'src/example.svelte', kind: 'unresolved', signature: `dynamic class @ class={${expression}}` });
+
+  it('reports a wrapped prefix with a dynamic suffix beside the class finding', () => {
+    const expression = "('text-amber-' as string) + shade";
+    expect(svelte(line(expression))).toEqual([dynamic(expression), partial('svelte', line(expression))]);
+  });
+
+  it.each(["'text-amber-' + '600'", "('text-amber-') + '600'"])('reports a statically resolved concatenation alike: %s', (expression) => {
+    expect(svelte(line(expression))).toEqual([
+      { file: 'src/example.svelte', kind: 'weak', signature: `encoded text-amber-600 @ ${expression}` },
+      partial('svelte', line(expression)),
+    ]);
+  });
+});
+
 describe('outside a const, parentheses get what the bare form gets', () => {
   it.each(["use('text-amber-' + '600');", "use(('text-amber-') + '600');"])('reports weak and partial for %s', (source) => {
     expect(ts(source)).toEqual([
