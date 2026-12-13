@@ -314,6 +314,10 @@ jobs:
       - name: Check Nodes tab lazy reads
         run: pnpm test:nodes-tab-lazy
 
+      # portal#3156: Tab from the tree's pinned (focused, scrolled-away) row lands where it should, with the real key.
+      - name: Check tree pinned-row Tab order
+        run: pnpm test:tree-pinned-tab
+
       - name: Check shared tab-row overflow and keyboard layout
         run: pnpm test:tab-row-layout
 

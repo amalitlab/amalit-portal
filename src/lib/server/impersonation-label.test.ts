@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { impersonationName } from '$lib/impersonation-label';
 
 const request = vi.fn();
-vi.mock('$lib/server/api', () => ({ gqlClient: () => ({ request }) }));
+const gqlClient = vi.fn((token: string | null) => ({ request: (...args: unknown[]) => request(token, ...args) }));
+vi.mock('$lib/server/api', () => ({ gqlClient: (token: string | null) => gqlClient(token) }));
 
 const { impersonationLabel } = await import('./impersonation-label');
 const viewing = () => ({ token: 'imp-token', user: null, impersonation: { sessionId: 's' } }) as unknown as App.Locals;
@@ -21,6 +22,14 @@ describe('impersonationName (portal#3131)', () => {
 });
 
 describe('impersonationLabel', () => {
+  // portal#3169: under any other token `me` is the admin, so the label would name the wrong person.
+  it('reads `me` with the impersonation token', async () => {
+    request.mockReset().mockResolvedValue({ me: { name: 'Ada', handle: null } });
+    await impersonationLabel(viewing());
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(request.mock.calls[0][0]).toBe('imp-token');
+  });
+
   it('reads `me` once per request however many panels ask, and again on the next request', async () => {
     request.mockReset().mockResolvedValue({ me: { name: 'Ada', handle: null } });
     const locals = viewing();

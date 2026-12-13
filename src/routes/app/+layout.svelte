@@ -1,5 +1,6 @@
 <script lang="ts">
   import NodeAdvice from '$lib/components/NodeAdvice.svelte';
+  import AccountHandleLine from '$lib/components/AccountHandleLine.svelte';
   import LateNodeOutcomeHost from '$lib/components/LateNodeOutcomeHost.svelte';
   import type { LayoutData } from './$types';
   import { page } from '$app/stores';
@@ -149,9 +150,7 @@
           {:else}
             <div class="h-8 w-8 shrink-0 rounded-full bg-zinc-200 dark:bg-zinc-700"></div>
           {/if}
-          <span class="min-w-0 flex-1 truncate text-sm {$page.url.pathname.startsWith('/app/account') ? 'font-medium' : ''}">
-            @{data.user.handle}
-          </span>
+          <AccountHandleLine handle={data.user.handle} active={$page.url.pathname.startsWith('/app/account')} />
         </a>
       </div>
   </aside>

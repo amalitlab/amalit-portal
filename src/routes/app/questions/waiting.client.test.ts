@@ -586,3 +586,74 @@ describe('writes still out, and reads that say nothing (portal#3109)', () => {
     expect(bodyRows(m).length).toBe(1);
   });
 });
+
+describe('a cancelled submit keeps nothing (portal#3166, #3217)', () => {
+  const others = Array.from({ length: 200 }, (_, i) => row({ id: `o${i}`, urn: `hrn:node:acme.com:m:o${i}`, code: `O${i}` }));
+  const mine = (m: Mounted<any>) => m.target.querySelectorAll(`[data-testid=waiting-answer][data-question-id="${row().id}"]`).length;
+  it('lets a whole read drop an undone row after a press the card really cancelled', async () => {
+    const m = await mount(ok([row()]));
+    await open(m);
+    await (await send(m, ok(others, 240), { kind: 'answerQuestion', ok: true, message: 'Answered A', ref: row().urn, question: answeredRow() }))();
+    await (await sendFrom(m, '[data-testid=question-undo-form]', ok(others, 240), { kind: 'retractQuestionAnswer', ok: true, message: 'Answer taken back', ref: row().urn, question: row({ revSeq: 5 }) }))();
+    // The row is undone: open again, held past a capped read.
+    expect(mine(m)).toBe(1);
+    // A press on a control the card has marked aria-disabled: the card's own `guarded` cancels it, so no request starts.
+    const form = m.target.querySelector<HTMLFormElement>('[data-testid=question-options] form')!;
+    form.addEventListener('submit', (e) => e.preventDefault(), { once: true });
+    const button = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
+    button.setAttribute('aria-disabled', 'true');
+    form.requestSubmit(button);
+    await expect(beginEnhanced(form)).rejects.toThrow('no result handler');
+    button.removeAttribute('aria-disabled');
+    await tick(2);
+    // Nothing was sent, so the row is still only undone: a read of the whole list that leaves it out takes it off.
+    m.props.data = { waiting: ok([second()]), impersonating: null };
+    await tick(4);
+    expect(mine(m)).toBe(0);
+  });
+  it('keeps the row of a write that is sent, while it is still out', async () => {
+    const m = await mount(ok([row(), second()]));
+    await open(m);
+    const finish = await send(m, ok([second()]), { kind: 'answerQuestion', ok: true, message: 'Answered A', ref: row().urn, question: answeredRow() });
+    // The response is held. A read that omits the row lands first, as kit's update() does.
+    m.props.data = { waiting: ok([second()]), impersonating: null };
+    await tick(4);
+    expect(mine(m)).toBe(1);
+    expect(bodyRows(m).length).toBe(2);
+    await finish();
+    expect(mine(m)).toBe(1);
+    expect(bodyRows(m)[0].textContent).toContain('Answered');
+  });
+});
+
+describe('an impersonated empty read (portal#3173)', () => {
+  it('shows the notice alone, inside the live region, and never says nothing is waiting', async () => {
+    const m = await mount(ok([]), { impersonating: 'Bob' });
+    const region = m.target.querySelector('[role=status]')!;
+    expect(region.textContent).toContain('Questions are not shown while viewing as Bob.');
+    expect(text(m)).not.toContain('Nothing is waiting on you.');
+    expect(m.target.querySelector('[data-testid=waiting-empty]')).toBeNull();
+  });
+  it('keeps the ordinary empty state for a viewer who is not impersonating', async () => {
+    const m = await mount(ok([]));
+    expect(text(m)).toContain('Nothing is waiting on you.');
+    expect(text(m)).not.toContain('not shown while');
+  });
+});
+
+describe('a capped read that lists a refused question (portal#3180)', () => {
+  it('clears "No longer waiting" and brings the card back; a capped read that leaves it out changes nothing', async () => {
+    const m = await mount(ok([row()]));
+    await open(m);
+    await (await refuse(m, ok([])))();
+    expect(rowText(m)).toContain('No longer waiting');
+    const others = Array.from({ length: 200 }, (_, i) => row({ id: `o${i}`, urn: `hrn:node:acme.com:m:o${i}`, code: `O${i}` }));
+    m.props.data = { waiting: ok([...others], 240), impersonating: null };
+    await tick(4);
+    expect(rowText(m)).toContain('No longer waiting');
+    m.props.data = { waiting: ok([row({ revSeq: 6 }), ...others.slice(1)], 240), impersonating: null };
+    await tick(4);
+    expect(rowText(m)).not.toContain('No longer waiting');
+    expect(m.target.querySelector('[data-testid=question-card]')).not.toBeNull();
+  });
+});

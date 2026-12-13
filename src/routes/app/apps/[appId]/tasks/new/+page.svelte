@@ -264,7 +264,7 @@
 
   {#if !data.canWrite}
     <p class="text-sm text-zinc-500 dark:text-zinc-400">
-      {t('app.tasks.write.impersonating', 'Viewing as {name}: changes are switched off in a support session.', { name: data.impersonating ?? '—' })}
+      {t('app.tasks.write.impersonating', 'Viewing as {name}: changes are switched off in a support session.', { name: data.impersonating })}
     </p>
   {:else if created}
     <section class="space-y-3 rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900" data-testid="task-created">
