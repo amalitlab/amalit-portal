@@ -7,7 +7,7 @@
 
   let { data }: { data: GraphViewData; focusId?: string | null; basePath?: string } = $props();
   onMount(() => {
-    graphBuiltFrom.push(data.topics.map((t) => t.id));
+    graphBuiltFrom.push(data.topics.map((t) => ({ id: t.id, name: t.name, rels: t.nodes.map((r) => r.loc) })));
   });
 </script>
 

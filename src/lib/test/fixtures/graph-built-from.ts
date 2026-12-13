@@ -1,2 +1,2 @@
-/** One entry per TopicGraph mount: the topic ids it was built from. */
-export const graphBuiltFrom: string[][] = [];
+/** One entry per TopicGraph mount: what each topic it was built from carried. */
+export const graphBuiltFrom: Array<Array<{ id: string; name: string; rels: string[] }>> = [];

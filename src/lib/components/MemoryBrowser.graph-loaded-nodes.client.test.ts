@@ -25,7 +25,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const node = (id: string) => ({
+const node = (id: string, over: Record<string, unknown> = {}) => ({
   id,
   memoryId: 'mem',
   memory: null,
@@ -38,37 +38,74 @@ const node = (id: string) => ({
   isRunnable: false,
   outgoingEdges: [],
   description: null,
+  ...over,
 });
+const edge = (id: string, target: string) => ({ id, name: 'rel', loc: id, target: { id: target } });
 
 const lastBuilt = () => built.at(-1) ?? [];
+const lastIds = () => lastBuilt().map((t) => t.id).sort();
+
+async function mountGraph(nodes: unknown[]) {
+  const props = reactiveProps<Record<string, unknown>>({
+    nodes,
+    forcedView: 'graph',
+    basePath: '/app/memories/mem',
+  });
+  m = mountComponent(MemoryBrowser as never, props as never) as Mounted<Record<string, unknown>>;
+  await tick(5);
+  await vi.waitFor(() => expect(built.length).toBeGreaterThan(0));
+  return props;
+}
 
 describe('graph canvas follows the loaded nodes (#3219)', () => {
   it('rebuilds from a different set of the same size', async () => {
-    const props = reactiveProps<Record<string, unknown>>({
-      nodes: [node('a1'), node('a2')],
-      forcedView: 'graph',
-      basePath: '/app/memories/mem',
-    });
-    m = mountComponent(MemoryBrowser as never, props as never) as Mounted<Record<string, unknown>>;
-    await tick(5);
-    await vi.waitFor(() => expect(lastBuilt()).toContain('a1'));
+    const props = await mountGraph([node('a1'), node('a2')]);
+    expect(lastIds()).toEqual(['a1', 'a2']);
 
     props.nodes = [node('b1'), node('b2')];
     await tick(5);
 
-    await vi.waitFor(() => expect(lastBuilt()).toEqual(expect.arrayContaining(['b1', 'b2'])));
-    expect(lastBuilt()).not.toContain('a1');
+    await vi.waitFor(() => expect(lastIds()).toEqual(['b1', 'b2']));
   });
 
-  it('does not rebuild when the same nodes are reloaded', async () => {
-    const props = reactiveProps<Record<string, unknown>>({
-      nodes: [node('a1'), node('a2')],
-      forcedView: 'graph',
-      basePath: '/app/memories/mem',
-    });
-    m = mountComponent(MemoryBrowser as never, props as never) as Mounted<Record<string, unknown>>;
+  it('rebuilds when only one node of the set is replaced', async () => {
+    const props = await mountGraph([node('a1'), node('a2')]);
+
+    props.nodes = [node('a1'), node('b2')];
     await tick(5);
-    await vi.waitFor(() => expect(built.length).toBeGreaterThan(0));
+
+    await vi.waitFor(() => expect(lastIds()).toEqual(['a1', 'b2']));
+  });
+
+  it('rebuilds when a node keeps its id but changes its name', async () => {
+    const props = await mountGraph([node('a1'), node('a2')]);
+
+    props.nodes = [node('a1', { name: 'Renamed' }), node('a2')];
+    await tick(5);
+
+    await vi.waitFor(() => expect(lastBuilt().find((t) => t.id === 'a1')?.name).toBe('Renamed'));
+  });
+
+  it('rebuilds when a node keeps its id but gains a relationship', async () => {
+    const props = await mountGraph([node('a1'), node('a2')]);
+
+    props.nodes = [node('a1', { outgoingEdges: [edge('e1', 'a2')] }), node('a2')];
+    await tick(5);
+
+    await vi.waitFor(() => expect(lastBuilt().find((t) => t.id === 'a1')?.rels).toEqual(['a2']));
+  });
+
+  it('tells apart two sets whose ids join to the same string', async () => {
+    const props = await mountGraph([node('a'), node('b,c')]);
+
+    props.nodes = [node('a,b'), node('c')];
+    await tick(5);
+
+    await vi.waitFor(() => expect(lastIds()).toEqual(['a,b', 'c']));
+  });
+
+  it('does not rebuild when the same nodes are reloaded in another order', async () => {
+    const props = await mountGraph([node('a1'), node('a2')]);
     const before = built.length;
 
     props.nodes = [node('a2'), node('a1')];
