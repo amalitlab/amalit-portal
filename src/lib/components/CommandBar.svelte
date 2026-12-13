@@ -297,7 +297,7 @@
           class="pointer-events-none absolute inset-0 flex items-center overflow-hidden whitespace-pre px-3 py-1.5 text-sm"
         >
           <span class="invisible">{value}</span><span
-            class={dark ? 'text-zinc-500' : 'text-zinc-400'}>{argHint}</span
+            class={dark ? 'text-zinc-400' : 'text-zinc-600'}>{argHint}</span
           >
         </div>
       {/if}
@@ -328,7 +328,7 @@
           ? t('app.commandbar.switch-placeholder', 'Switch to which org?')
           : t('app.commandbar.placeholder', 'Type a command…')}
         class="relative w-full bg-transparent px-3 py-1.5 text-sm focus:outline-none
-          {dark ? 'text-zinc-100 placeholder-zinc-500' : 'text-zinc-900 placeholder-zinc-400'}"
+          {dark ? 'text-zinc-100 placeholder-zinc-400' : 'text-zinc-900 placeholder-zinc-500'}"
       />
     </div>
 
@@ -349,7 +349,7 @@
         onclick={clear}
         aria-label={t('app.commandbar.clear', 'Clear')}
         class="flex shrink-0 items-center px-1.5 transition
-          {dark ? 'text-zinc-500 hover:text-zinc-200' : 'text-zinc-400 hover:text-zinc-700'}"
+          {dark ? 'text-zinc-500 hover:text-zinc-200' : 'text-zinc-500 hover:text-zinc-700'}"
       >
         <svg aria-hidden="true" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
           <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
@@ -363,7 +363,7 @@
       aria-label={busy ? t('app.commandbar.running', 'Working…') : t('app.commandbar.submit', 'Run')}
       class="flex shrink-0 items-center pl-1 pr-2 transition
         {busy ? '' : 'disabled:cursor-default disabled:opacity-40'}
-        {dark ? 'text-zinc-400 hover:text-white' : 'text-zinc-400 hover:text-zinc-900'}"
+        {dark ? 'text-zinc-400 hover:text-white' : 'text-zinc-500 hover:text-zinc-900'}"
     >
       {#if busy}
         <svg aria-hidden="true" class="h-4 w-4 animate-spin" viewBox="0 0 24 24" fill="none">
@@ -388,7 +388,7 @@
         {dark ? 'border-zinc-700 bg-zinc-900' : 'border-zinc-200 bg-white'}"
     >
       {#if showSwitch && rows.length === 0}
-        <li class="px-3 py-2 text-xs {dark ? 'text-zinc-500' : 'text-zinc-400'}">
+        <li class="px-3 py-2 text-xs {dark ? 'text-zinc-400' : 'text-zinc-600'}">
           {t('app.commandbar.no-orgs', 'No organizations to switch to.')}
         </li>
       {/if}
@@ -408,12 +408,12 @@
             {#if row.kind === 'command'}
               <span class="h-1.5 w-1.5 shrink-0 rounded-full {TINT[row.command.tint].dot}"></span>
               <span class={dark ? 'text-zinc-400' : 'text-zinc-600'}>{row.command.triggers[0]}</span>
-              <span class="ml-auto truncate pl-3 text-xs {dark ? 'text-zinc-500' : 'text-zinc-400'}">{cmdDesc(row.command)}</span>
+              <span class="ml-auto truncate pl-3 text-xs {dark ? 'text-zinc-400' : 'text-zinc-600'}">{cmdDesc(row.command)}</span>
             {:else}
               <span class="h-1.5 w-1.5 shrink-0 rounded-full {TINT.amber.dot}"></span>
               <span class="truncate {dark ? 'text-zinc-400' : 'text-zinc-600'}">{row.org.name}</span>
               {#if row.org.id === activeOrgId}
-                <span class="ml-auto pl-3 text-xs {dark ? 'text-zinc-500' : 'text-zinc-400'}">{t('app.commandbar.current-org', 'current')}</span>
+                <span class="ml-auto pl-3 text-xs {dark ? 'text-zinc-400' : 'text-zinc-600'}">{t('app.commandbar.current-org', 'current')}</span>
               {/if}
             {/if}
           </button>

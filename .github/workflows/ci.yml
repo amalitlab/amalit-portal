@@ -147,6 +147,10 @@ jobs:
       - name: Check node phone layout
         run: pnpm test:node-phone-layout
 
+      # portal#3160: placeholder and command bar contrast as painted, both themes (real Chromium, compiled CSS).
+      - name: Check placeholder and command bar contrast
+        run: pnpm test:low-contrast
+
       # portal#2959: the unknown-outcome alert must not cover the node page's Actions button (real Chromium).
       - name: Check node alert layout
         run: pnpm test:node-alert-layout

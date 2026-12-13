@@ -58,7 +58,7 @@ html:not(.dark) textarea {
 
 html:not(.dark) input::placeholder,
 html:not(.dark) textarea::placeholder {
-  color: rgb(161 161 170); /* zinc-400 */
+  color: rgb(113 113 122); /* zinc-500 */
 }
 
 /*

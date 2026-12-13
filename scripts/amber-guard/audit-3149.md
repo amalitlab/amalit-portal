@@ -6,6 +6,9 @@ Read at `main` f07cae7bc3. Scope: groups 3 and 4 of the
 values, local data, snippet arguments and one `classList.toggle`. No production colour or
 markup changed.
 
+**Fixed since, in #3160.** The strings and figures below are the ones read at that commit. The
+current ones are in `exceptions.json`, and `src/lib/low-contrast-3160.test.ts` measures them.
+
 **All 38 exceptions stay in the baseline**, whatever their disposition: the guard still
 cannot resolve these bindings. None of the values is light-mode `text-amber-50…700`.
 

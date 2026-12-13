@@ -199,7 +199,7 @@
           <div class="my-1 border-t border-zinc-200 dark:border-zinc-800"></div>
         {/if}
         {@const itemClass = `block w-full px-3 py-1.5 text-left text-sm hover:bg-zinc-100 dark:hover:bg-zinc-800 ${action.danger
-          ? 'text-red-600 dark:text-red-400'
+          ? 'text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-400'
           : 'text-zinc-700 dark:text-zinc-200'}`}
         {#if action.disabled}
           <button

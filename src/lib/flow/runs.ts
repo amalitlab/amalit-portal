@@ -160,7 +160,7 @@ export function runDuration(run: Pick<AppRun, 'startedAt' | 'finishedAt'>): stri
 export function statusChipClass(status: ReceivedRunStatus): string {
   switch (runStatusDisplay(status)) {
     case 'COMPLETED':
-      return 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300';
+      return 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300';
     case 'FAILED':
     case 'TIMED_OUT':
       return 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300';

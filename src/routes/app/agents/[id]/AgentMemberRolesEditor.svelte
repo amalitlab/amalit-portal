@@ -141,7 +141,7 @@
         aria-invalid={fieldError ? 'true' : undefined}
         aria-describedby={fieldError ? 'member-roles-error member-roles-hint' : 'member-roles-hint'}
         placeholder={t('agent.member-roles.new', 'New role')}
-        class="w-40 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm text-zinc-900 placeholder:text-zinc-400 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white {fieldError ? 'border-red-500' : ''}" />
+        class="w-40 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-sm text-zinc-900 placeholder:text-zinc-500 dark:placeholder:text-zinc-400 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white {fieldError ? 'border-red-500' : ''}" />
       <button type="button" onclick={addRole} disabled={!newRole.trim()}
         class="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm text-zinc-700 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800">
         {t('agent.member-roles.add', 'Add')}
