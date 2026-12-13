@@ -3387,6 +3387,7 @@ export const AGENT_NODES_QUERY = /* GraphQL */ `
       hits {
         node {
           id
+          urn
           memoryId
           nodeType
           loc
@@ -3411,6 +3412,7 @@ export const AGENT_NODES_LEGACY_QUERY = /* GraphQL */ `
       hits {
         node {
           id
+          urn
           memoryId
           nodeType
           loc
