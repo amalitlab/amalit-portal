@@ -1068,13 +1068,13 @@
   {#if activeTab === 'processes' && data.inheritance}
     <AgentDefinitions agentId={agent.id} read={data.inheritance.processes} processes />
   {/if}
-  {#if data.bootSource}
-    <div hidden={activeTab !== 'boot'}>
       <!-- portal#3182: the Approve form is held here, above the source-mode branch, so an answer to a press still out is
            read after the tab leaves source mode. Keyed on the Agent's form id: leaving the Agent drops the press. -->
       {#key data.bootApproveForm.id}
       <BootApproveOwner initial={data.bootApproveForm} submitted={bootApproveSubmission} isBootTabActive={activeTab === 'boot'} onPress={() => (bootRefusal = null)} onApprovalError={(text) => (bootRefusal = text)}>
       {#snippet children(heldApprove)}
+  {#if data.bootSource}
+    <div hidden={activeTab !== 'boot'}>
       <!-- portal#2376: the two "not available" notes of the boot tab share one persistent region
            (each is the only thing its branch shows), so a note that arrives after the page is
            open is announced. -->
@@ -1117,11 +1117,11 @@
       {#if activeTab === 'boot'}
         <div role="alert">{#if bootRefusal !== null && data.bootSource.mode !== 'source'}<p class="mt-3 text-sm text-red-600 dark:text-red-400">{bootRefusal}</p>{/if}</div>
       {/if}
+    </div>
+  {/if}
       {/snippet}
       </BootApproveOwner>
       {/key}
-    </div>
-  {/if}
   {#if activeTab === 'profile'}
     <div class="space-y-8">
 

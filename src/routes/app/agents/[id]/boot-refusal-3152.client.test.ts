@@ -525,4 +525,16 @@ describe('portal#3182: a held Approve answer outlasts a change of source mode', 
     await settle();
     expect(btn(root).disabled).toBe(false);
   });
+
+  it('a press still out survives a reload in which the loader returns no boot source, and its refusal is shown', async () => {
+    const { root, props, reload } = await open();
+    const land = await beginEnhanced(approveForm(root)!);
+    await reload(undefined as unknown as BootSourceView);
+    await reload(view(compiled(5)));
+    const refused = result(403, DENIED);
+    await land(refused);
+    props.form = refused.data;
+    await settle();
+    expect(alerts(root, DENIED)).toHaveLength(1);
+  });
 });

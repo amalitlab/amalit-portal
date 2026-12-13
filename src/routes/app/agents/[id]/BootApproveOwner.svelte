@@ -10,11 +10,11 @@
     onPress: () => void; onApprovalError: (text: string) => void;
     children: Snippet<[ReturnType<typeof createBootApprove>]>;
   } = $props();
-  let pending: AbortController | null = null;
-  onDestroy(() => pending?.abort());
+  let lastController: AbortController | null = null;
+  onDestroy(() => lastController?.abort());
   const approve = untrack(() => createBootApprove(submitted ?? initial, {
     shown: () => isBootTabActive,
-    onPress: (controller) => { pending = controller; onPress(); },
+    onPress: (controller) => { lastController = controller; onPress(); },
     onApprovalError: (text) => onApprovalError(text),
   }));
   // A message does not stay for the reader's next visit to the tab; a 403 or 404 reloads nothing, so it is still here.
