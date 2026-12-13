@@ -1,3 +1,5 @@
+import postcss from 'postcss';
+
 /** Parse the five overridden light amber hex stops, failing closed on drift. */
 export function parseAmberPalette(css: string): string[] {
   // Mask comments and strings before looking for declarations. Text in either
@@ -15,12 +17,57 @@ export function parseAmberPalette(css: string): string[] {
       code += ' '.repeat(end + 1 - i); i = end + 1;
     } else { code += css[i]; i++; }
   }
+  // Check balance for the whole CSS input, including stray closing braces.
+  // The existing masked scan below remains the authority for theme overrides.
+  postcss.parse(css);
   const themes: string[] = [];
+  let coveredUntil = 0;
   for (const match of code.matchAll(/@theme\b([^{}]*)\{/gi)) {
+    if (match.index < coveredUntil) continue;
     const start = match.index + match[0].length;
-    const end = code.indexOf('}', start);
-    if (end < 0 || code.slice(start, end).includes('{')) throw new Error('Malformed or unsupported @theme block');
-    const body = code.slice(start, end);
+    let cursor = start, segment = start, body = '', ended = false;
+    while (cursor < code.length) {
+      if (code[cursor] === ';') {
+        body += code.slice(segment, cursor + 1);
+        segment = ++cursor;
+        continue;
+      }
+      if (code[cursor] === '}') {
+        body += code.slice(segment, cursor);
+        coveredUntil = cursor + 1;
+        ended = true;
+        break;
+      }
+      if (code[cursor] !== '{') { cursor++; continue; }
+      // Only a complete @keyframes at-rule directly nested in an unmodified
+      // theme is supported. Preserve declaration boundaries on both sides.
+      const prelude = code.slice(segment, cursor).trim();
+      if (match[1].trim() || !/^@keyframes(?:\s|$)/i.test(prelude)) throw new Error('Malformed or unsupported @theme block');
+      let depth = 1, end = cursor + 1;
+      while (end < code.length && depth > 0) {
+        if (code[end] === '{') depth++;
+        else if (code[end] === '}') depth--;
+        end++;
+      }
+      if (depth !== 0) throw new Error('Malformed or unsupported @theme block');
+      const parsed = postcss.parse(css.slice(segment, end));
+      const nodes = parsed.nodes.filter((node) => node.type !== 'comment');
+      const rule = nodes[0];
+      // Keyframe names are one CSS identifier or quoted string. Keep this
+      // conservative; malformed multi-token names must not make a theme pass.
+      const name = rule?.type === 'atrule' ? rule.params.trim() : '';
+      const escape = String.raw`\\(?:[\da-f]{1,6}\s?|[^\r\n\da-f])`;
+      const ident = new RegExp(String.raw`^(?:--|-?(?:[_a-z\u0080-\uffff]|${escape}))(?:[-_a-z\d\u0080-\uffff]|${escape})*$`, 'i');
+      const quoted = /^(?:"(?:[^"\\\r\n]|\\[^\r\n])*"|'(?:[^'\\\r\n]|\\[^\r\n])*')$/;
+      const validName = (ident.test(name) && !/^(?:none|initial|inherit|unset|revert|revert-layer)$/i.test(name)) || quoted.test(name);
+      if (nodes.length !== 1 || rule?.type !== 'atrule' || rule.name.toLowerCase() !== 'keyframes' || !validName ||
+          !rule.nodes || rule.nodes.some((node) => node.type !== 'comment' && (node.type !== 'rule' || node.nodes.some((child) => child.type !== 'decl' && child.type !== 'comment')))) {
+        throw new Error('Malformed or unsupported @keyframes block');
+      }
+      body += ' '.repeat(end - segment);
+      segment = cursor = end;
+    }
+    if (!ended) throw new Error('Malformed or unsupported @theme block');
     if (match[1].trim()) {
       if (/(?:^|;)\s*--color-amber-(?:300|400|500|600|700)\s*:/i.test(body)) throw new Error('Amber override in modified @theme block is unsupported');
     } else themes.push(body);
