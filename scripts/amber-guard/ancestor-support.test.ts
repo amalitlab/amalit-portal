@@ -269,8 +269,8 @@ describe('a literal <style> element in the finding element', () => {
 describe('a literal <style> element elsewhere in the fragment', () => {
   const refused = expect.stringContaining('Stale, ambiguous or reused support anchor');
   it.each([
-    `${anchor}\n${child}\n</div>\n<style>.x{background:black}</style>`,
-    `<style>.x{background:black}</style>\n${anchor}\n${child}\n</div>`,
+    `${anchor}\n${child}\n</div>\n<section><style>.x{background:black}</style></section>`,
+    `<section><style>.x{background:black}</style></section>\n${anchor}\n${child}\n</div>`,
     `${anchor}\n<style>.x{background:black}</style>\n${child}\n</div>`,
     `${anchor}\n${child}\n</div>\n{#if flag}<style>.x{background:black}</style>{/if}`,
   ])('refuses support for %s', (input) => {
