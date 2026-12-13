@@ -177,7 +177,14 @@ const alphaOf = (opacity: string) => {
 };
 const compositedOnWhite = (s: Site) => {
   const hex = stop(s.stop);
-  const a = s.opacity ? alphaOf(s.opacity) : 1;
+  let a = 1;
+  if (s.opacity) {
+    try {
+      a = alphaOf(s.opacity);
+    } catch (e) {
+      throw new Error(`${(e as Error).message} at ${s.file}:${s.line}`);
+    }
+  }
   const ch = [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * a + 255 * (1 - a)).toString(16).padStart(2, '0'));
   return onWhite('#' + ch.join(''));
 };
@@ -382,6 +389,12 @@ describe('hover-contrast scanner reads real attributes (#3270)', () => {
     expect(alphaOf('/50')).toBe(0.5);
     expect(alphaOf('/100')).toBe(1);
     expect(() => alphaOf('/[var(--a)]')).toThrow(/cannot read opacity/);
+  });
+  it('names the site when its opacity cannot be read', () => {
+    const src = `<div>\n<button class="bg-indigo-600 text-white hover:bg-indigo-600/[var(--a)]">Go</button>\n</div>`;
+    const found = scanSource('x.svelte', src);
+    expect(found).toHaveLength(1);
+    expect(() => sitesBelowAA(found)).toThrow(/cannot read opacity \/\[var\(--a\)\].*x\.svelte:2/);
   });
   it('reads hover classes in non-prose attributes (the guard fails closed)', () => {
     for (const attr of ['classes', 'className', 'inputClass']) {
