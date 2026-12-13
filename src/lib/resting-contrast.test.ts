@@ -27,30 +27,33 @@ function walk(dir: string, out: string[] = []): string[] {
 
 // Every indigo fill that is not a hover, focus or active one, with the line it is written on.
 type Fill = { at: string; text: string; stop: number };
+const fillsIn = (where: string, text: string): Fill[] =>
+  [...text.matchAll(/(?<![\w-])((?:[a-z0-9-]+:)*)bg-indigo-(\d+)/g)]
+    .filter(([, variants]) => !/hover|focus|active/.test(variants))
+    .map((m) => ({ at: `${where} ${m[0]}`, text, stop: Number(m[2]) }));
 const fills: Fill[] = walk(ROOT).flatMap((file) =>
   readFileSync(file, 'utf8')
     .split('\n')
-    .flatMap((text, i) =>
-      [...text.matchAll(/(?<![\w-])((?:[a-z0-9-]+:)*)bg-indigo-(\d+)/g)]
-        .filter(([, variants]) => !/hover|focus|active/.test(variants))
-        .map((m) => ({ at: `${relative(ROOT, file)}:${i + 1} ${m[0]}`, text, stop: Number(m[2]) }))
-    )
+    .flatMap((text, i) => fillsIn(`${relative(ROOT, file)}:${i + 1}`, text))
 );
 
 // A dark fill whose line gives the label its own near-black dark colour carries no white text in that theme.
 const darkInk = (f: Fill) => /\bdark:bg-/.test(f.at) && /\bdark:text-zinc-950\b/.test(f.text);
+
+const whiteLabelled = (all: Fill[]) => all.filter((f) => /\btext-white\b/.test(f.text) && !darkInk(f));
+const unreadable = (all: Fill[]) => whiteLabelled(all).filter((f) => onWhite(f.stop) < 4.5);
 
 // The elements that may hold a mid-ramp fill because they paint no text: column resize handles, the
 // MemoryBrowser drag handle's state directive, the small status dots and the navigation progress bar.
 const TEXTLESS = [/cursor-col-resize/, /^\s*class:(dark:)?bg-indigo-\d+=\{dragging\}\s*$/, /\bh-(1\.5|2) w-\1 rounded-full\b/, /\banimate-pulse bg-indigo-/];
 
 describe('resting indigo fills (#3253)', () => {
-  const labelled = fills.filter((f) => /\btext-white\b/.test(f.text) && !darkInk(f));
+  const labelled = whiteLabelled(fills);
 
   it('finds the fills', () => expect(labelled.length).toBeGreaterThan(50));
 
   it('every resting fill written beside a white label meets 4.5:1', () => {
-    expect(labelled.filter((f) => onWhite(f.stop) < 4.5).map((f) => f.at)).toEqual([]);
+    expect(unreadable(fills).map((f) => f.at)).toEqual([]);
   });
 
   // The check above reads one line at a time, so a label set on another line would pass it. A mid-ramp
@@ -59,5 +62,21 @@ describe('resting indigo fills (#3253)', () => {
     const mid = fills.filter((f) => f.stop >= 300 && f.stop <= 500 && !darkInk(f));
     expect(mid.length).toBeGreaterThan(0);
     expect(mid.filter((f) => !TEXTLESS.some((shape) => shape.test(f.text))).map((f) => f.at)).toEqual([]);
+  });
+
+  const flagged = (line: string) => unreadable(fillsIn('fixture', line)).map((f) => f.at);
+
+  it('accepts an opaque deep fill, and a dark fill that brings its own dark label', () => {
+    expect(flagged('<b class="bg-indigo-600 text-white">')).toEqual([]);
+    expect(flagged('<b class="bg-indigo-900 text-white dark:bg-indigo-400 dark:text-zinc-950">')).toEqual([]);
+  });
+
+  it('flags a translucent fill, which blends toward the page behind it', () => {
+    expect(flagged('<b class="bg-indigo-600/50 text-white">')).toHaveLength(1);
+    expect(flagged('<b class="bg-indigo-700/[0.4] text-white">')).toHaveLength(1);
+  });
+
+  it("flags a white label beside a sibling's dark text colour", () => {
+    expect(flagged('<b class="dark:bg-indigo-500 text-white"></b><i class="dark:text-zinc-950">')).toHaveLength(1);
   });
 });
