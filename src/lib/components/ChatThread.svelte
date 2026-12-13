@@ -420,7 +420,7 @@
         <button
           type="submit"
           disabled={!$sendFormData.content.trim() || $sendSubmitting}
-          class="self-end rounded-lg bg-indigo-600 px-4 py-3 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed dark:bg-indigo-500 dark:hover:bg-indigo-600"
+          class="self-end rounded-lg bg-indigo-600 px-4 py-3 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed dark:bg-indigo-600 dark:hover:bg-indigo-700"
         >
           {$sendSubmitting ? 'Sending...' : 'Send'}
         </button>

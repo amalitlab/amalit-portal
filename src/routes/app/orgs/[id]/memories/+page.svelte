@@ -490,7 +490,7 @@
     {:else if cell.column.id === 'vectorIndex'}
       {#if m.vectorIndexEnabled}
         <div class="flex flex-col gap-0.5">
-          <span class="inline-block w-fit rounded px-1.5 py-0.5 text-xs bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300">{t('org-memories.vector-index.on', 'Enabled')}</span>
+          <span class="inline-block w-fit rounded px-1.5 py-0.5 text-xs bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300">{t('org-memories.vector-index.on', 'Enabled')}</span>
           <!-- null source falls back to the 'abstract' default, matching the settings page. -->
           <span class="text-xs text-zinc-500 dark:text-zinc-400">{embeddingSourceLabel(m.embeddingSource ?? 'abstract')}</span>
         </div>

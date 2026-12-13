@@ -1527,7 +1527,7 @@
         <button
           type="submit"
           disabled={!$postFormData.body.trim() || $postSubmitting}
-          class="self-end rounded-lg bg-indigo-600 px-4 py-3 text-sm font-medium text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-indigo-500 dark:hover:bg-indigo-600"
+          class="self-end rounded-lg bg-indigo-600 px-4 py-3 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-indigo-600 dark:hover:bg-indigo-700"
         >
           {$postSubmitting
             ? t('app.team-chat.composer.posting', 'Posting…')

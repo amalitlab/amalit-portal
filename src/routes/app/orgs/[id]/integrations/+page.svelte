@@ -628,7 +628,7 @@
         {#if org.githubAppId && org.hasGithubAppPrivateKey}
           <p class="mb-3 text-sm text-zinc-600 dark:text-zinc-400">
             App ID: <code class="font-mono text-zinc-900 dark:text-zinc-200">{org.githubAppId}</code>
-            <span class="ml-2 rounded-full bg-green-100 px-2 py-0.5 text-xs text-green-700 dark:bg-green-900 dark:text-green-300">Private key stored</span>
+            <span class="ml-2 rounded-full bg-green-100 px-2 py-0.5 text-xs text-green-800 dark:bg-green-900 dark:text-green-300">Private key stored</span>
           </p>
         {:else if org.githubAppId}
           <p class="mb-3 text-sm text-zinc-600 dark:text-zinc-400">

@@ -698,7 +698,7 @@
               <div class="min-w-0 flex-1">
                 <span class="text-sm font-medium text-zinc-900 dark:text-white">{rev.label}</span>
                 {#if rev.published}
-                  <span class="ml-2 rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700 dark:bg-green-900 dark:text-green-300">published</span>
+                  <span class="ml-2 rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800 dark:bg-green-900 dark:text-green-300">published</span>
                 {/if}
                 {#if rev.description}
                   <span class="ml-2 text-xs text-zinc-400">{rev.description}</span>

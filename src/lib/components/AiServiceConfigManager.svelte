@@ -1443,7 +1443,7 @@
           {/if}
         {:else if cell.column.id === 'enabled'}
           {#if c.enabled}
-            <span class="inline-block max-w-full rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700 dark:bg-green-900 dark:text-green-300">
+            <span class="inline-block max-w-full rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800 dark:bg-green-900 dark:text-green-300">
               {s.enabledBadge()}
             </span>
           {:else}
