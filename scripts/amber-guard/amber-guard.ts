@@ -111,10 +111,10 @@ export function inspectSource(file: string, source: string, colors: readonly str
     for (const part of parts) {
       const options = part?.type === 'Text' ? { values: [String(part.data ?? '')], open: false } : part?.type === 'ExpressionTag' ? colorValues(part.expression) : { values: [], open: true };
       open ||= options.open;
-      if (acc.length * options.values.length > MAX_ASSEMBLED) return { weak: false, open: true };
-      acc = acc.flatMap((prefix) => options.values.map((option) => prefix + option));
+      if (acc.length * new Set(options.values).size > MAX_ASSEMBLED) return { weak: false, open: true };
+      acc = [...new Set(acc.flatMap((prefix) => options.values.map((option) => prefix + option)))];
     }
-    return { weak: acc.some(isWeakColor), open };
+    return { weak: acc.some((value) => isWeakColor(value) || weakColorPart.test(value)), open };
   };
   const findings: Finding[] = [];
   const positions = new WeakMap<Finding, number>();

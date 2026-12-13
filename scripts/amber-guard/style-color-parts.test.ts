@@ -59,4 +59,31 @@ describe('style:color assembled across parts', () => {
     const d = `style:color="#c46700"`;
     expect(scan(el(d))).toEqual([weakOf(d)]);
   });
+  it('weak: colour split inside color-mix()', () => {
+    const d = `style:color="color-mix(in srgb, #c467{'00'} 50%, white)"`;
+    expect(scan(el(d))).toEqual([weakOf(d)]);
+  });
+  it('weak: amber variable split inside color-mix()', () => {
+    const d = `style:color="color-mix(in srgb, var(--color-amber-{'500'}) 50%, white)"`;
+    expect(scan(el(d))).toEqual([weakOf(d)]);
+  });
+  it('weak: split colour inside a var() fallback', () => {
+    const d = `style:color="var(--x, #c467{'00'})"`;
+    expect(scan(el(d))).toEqual([weakOf(d)]);
+  });
+  it('safe: an assembled 8-digit hex is not the 6-digit weak colour', () => {
+    expect(scan(el(`style:color="#c467{'00ff'}"`))).toEqual([]);
+  });
+  it('duplicate alternatives do not count towards the cap', () => {
+    const noop = `{flag ? '' : ''}`;
+    const d = `style:color="#c46700${noop.repeat(7)}"`;
+    expect(scan(el(d))).toEqual([weakOf(d)]);
+    const safe = `style:color="#c467{'00'}${noop.repeat(7)}"`;
+    expect(scan(el(safe))).toEqual([weakOf(safe)]);
+  });
+  it('distinct alternatives beyond the cap stay unresolved', () => {
+    const pick = `{a ? '1' : '2'}`;
+    const d = `style:color="#${pick.repeat(7)}"`;
+    expect(scan(el(d))).toEqual([unresolvedOf(d)]);
+  });
 });
