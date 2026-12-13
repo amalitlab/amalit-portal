@@ -4,7 +4,7 @@ import { parseFragment } from 'parse5';
 import { marked } from 'marked';
 import postcss from 'postcss';
 import selectorParser from 'postcss-selector-parser';
-import { localClassConstants } from './local-class-constants';
+import { localClassConstants, type Variant } from './local-class-constants';
 export { parseAmberPalette } from './palette';
 
 // Support evidence is process-local and tied to collector object identity;
@@ -225,6 +225,7 @@ export function inspectSource(file: string, source: string, colors: readonly str
           // marked normalizes CRLF and strips block/list prefixes. Only map an
           // attribute back when its spelling is unique; ambiguity fails closed.
           const first = offset === null ? source.indexOf(attrRaw) : offset + loc.startOffset;
+          // Defensive: current valid-token paths hit the newline or duplicate guards first when the only match is excluded.
           if (first < 0 || (offset === null && (unmappedCode || /[\r\n]/.test(attrRaw) || source.indexOf(attrRaw, first + 1) >= 0 || excluded.some(([left, right]) => first >= left && first < right)))) {
             findings.push({ file, kind: 'unresolved', signature: `ambiguous Markdown class @ ${normalize(attrRaw)}` });
             continue;
@@ -494,35 +495,36 @@ export function inspectSource(file: string, source: string, colors: readonly str
           findings.push({ file, kind: 'unresolved', signature: `dynamic class @ ${normalize(source.slice(node.start, node.end))}` });
         }
         const weak = new Map<string, number>();
-        const countResolved = (values: string[], masks?: boolean[][], boundaries?: number[][]) => {
+        const countResolved = (variants: Variant[]) => {
           const maximum = new Map<string, number>();
-          for (const [index, item] of values.entries()) {
+          for (const { text: item, localOriginMask, emptyBoundaries } of variants) {
             const counts = new Map<string, number>();
             for (const token of item.matchAll(/(?<![\w-])text-amber-(?:50|[1-7]00)(?![\w-])/g)) {
               const prefix = item.slice(0, token.index).match(/([^\s"'`{}]+:)$/)?.[1] ?? '';
-              if (!prefix.split(':').includes('dark') && (!masks || masks[index].slice(token.index, token.index + token[0].length).some(Boolean) || boundaries?.[index].some((i) => i > token.index && i < token.index + token[0].length))) counts.set(token[0], (counts.get(token[0]) ?? 0) + 1);
+              const touchesLocal = localOriginMask.slice(token.index, token.index + token[0].length).some(Boolean) || emptyBoundaries.some((i) => i > token.index && i < token.index + token[0].length);
+              if (!prefix.split(':').includes('dark') && touchesLocal) counts.set(token[0], (counts.get(token[0]) ?? 0) + 1);
             }
             for (const [token,count] of counts) maximum.set(token, Math.max(maximum.get(token) ?? 0, count));
           }
           return maximum;
         };
         for (const { value } of resolved) if (value?.usedLocal) {
-          for (const [token,count] of countResolved(value.variants.map((v) => v.text), value.variants.map((v) => v.local), value.variants.map((v) => v.emptyBoundaries))) weak.set(token, (weak.get(token) ?? 0) + count);
+          for (const [token,count] of countResolved(value.variants)) weak.set(token, (weak.get(token) ?? 0) + count);
         }
         // Tokens can be assembled across several adjacent attribute parts.
         // Bound the cross product and fail closed if it cannot be enumerated.
         if (resolved.some(({ value }) => value)) {
-          let whole: { text: string; local: boolean[]; emptyBoundaries: number[] }[] = [{ text: '', local: [], emptyBoundaries: [] }];
+          let whole: Variant[] = [{ text: '', localOriginMask: [], emptyBoundaries: [] }];
           let complete = true;
           for (const part of parts) {
-            const value = part.type === 'Text' && typeof part.data === 'string'
-              ? [{ text: part.data, local: Array(part.data.length).fill(false) as boolean[], emptyBoundaries: [] as number[] }]
+            const value: Variant[] | undefined = part.type === 'Text' && typeof part.data === 'string'
+              ? [{ text: part.data, localOriginMask: Array(part.data.length).fill(false), emptyBoundaries: [] }]
               : part.type === 'ExpressionTag' ? resolveLocalClass(part.expression, parts.length === 1)?.variants : undefined;
             if (!value || whole.length * value.length > 128) { complete = false; break; }
-            whole = whole.flatMap((left) => value.map((right) => ({ text: left.text + right.text, local: [...left.local, ...right.local], emptyBoundaries: [...left.emptyBoundaries, left.text.length, ...right.emptyBoundaries.map((i) => i + left.text.length)] })));
+            whole = whole.flatMap((left) => value.map((right) => ({ text: left.text + right.text, localOriginMask: [...left.localOriginMask, ...right.localOriginMask], emptyBoundaries: [...left.emptyBoundaries, left.text.length, ...right.emptyBoundaries.map((i) => i + left.text.length)] })));
           }
           if (complete) {
-            for (const [token,count] of countResolved(whole.map((v) => v.text), whole.map((v) => v.local), whole.map((v) => v.emptyBoundaries))) weak.set(token, Math.max(weak.get(token) ?? 0, count));
+            for (const [token,count] of countResolved(whole)) weak.set(token, Math.max(weak.get(token) ?? 0, count));
           }
           else if (!resolved.some(({ part, value }) => !closed(part.expression) && !value?.usedLocal)) {
             findings.push({ file, kind: 'unresolved', signature: `dynamic class @ ${normalize(source.slice(node.start, node.end))}` });

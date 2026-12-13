@@ -2,7 +2,13 @@ import ts from 'typescript';
 
 type SvelteNode = { type?: string; start?: number; end?: number; name?: string; [key: string]: unknown };
 type SvelteAst = { instance: unknown; module: unknown; fragment: unknown };
-type Variant = { text: string; local: boolean[]; emptyBoundaries: number[] };
+export type Variant = {
+  text: string;
+  /** Per-character mask marks text supplied by a file-local constant. */
+  localOriginMask: boolean[];
+  /** Positions where an empty local value can join two pieces of a token. */
+  emptyBoundaries: number[];
+};
 type Value = { values: string[]; usedLocal: boolean; variants: Variant[] };
 const LIMIT = 128;
 
@@ -72,12 +78,12 @@ export function localClassConstants(source: string, tree: SvelteAst) {
   walk(tree.fragment);
 
   const make = (variants: Variant[], usedLocal = false): Value => ({ variants, values: [...new Set(variants.map((v) => v.text))], usedLocal });
-  const literal = (text: string): Variant => ({ text, local: Array(text.length).fill(false), emptyBoundaries: [] });
+  const literal = (text: string): Variant => ({ text, localOriginMask: Array(text.length).fill(false), emptyBoundaries: [] });
   const combine = (a: Value | null, b: Value | null, join: (x: string, y: string) => string): Value | null => {
     if (!a || !b || a.variants.length * b.variants.length > LIMIT) return null;
     return make(a.variants.flatMap((x) => b.variants.map((y) => {
       const text = join(x.text, y.text);
-      return { text, local: [...x.local, ...y.local, ...Array(text.length - x.text.length - y.text.length).fill(false)], emptyBoundaries: [...x.emptyBoundaries, ...y.emptyBoundaries.map((i) => i + x.text.length)] };
+      return { text, localOriginMask: [...x.localOriginMask, ...y.localOriginMask, ...Array(text.length - x.text.length - y.text.length).fill(false)], emptyBoundaries: [...x.emptyBoundaries, ...y.emptyBoundaries.map((i) => i + x.text.length)] };
     })), a.usedLocal || b.usedLocal);
   };
   const evaluate = (n: ts.Expression, seen: Set<string>, allowFalsy = true): Value | null => {
@@ -92,7 +98,7 @@ export function localClassConstants(source: string, tree: SvelteAst) {
       const name = n.text; const decl = declarations.get(name);
       if (!decl || bindingCounts.get(name) !== 1 || writes.has(name) || seen.has(name)) return null;
       const value = evaluate(decl[0], new Set([...seen,name]), allowFalsy);
-      return value ? make(value.variants.map((v) => ({ text: v.text, local: Array(v.text.length).fill(true), emptyBoundaries: v.text.length ? [] : [0] })), true) : null;
+      return value ? make(value.variants.map((v) => ({ text: v.text, localOriginMask: Array(v.text.length).fill(true), emptyBoundaries: v.text.length ? [] : [0] })), true) : null;
     }
     if (ts.isConditionalExpression(n)) {
       const a = evaluate(n.whenTrue, seen, allowFalsy), b = evaluate(n.whenFalse, seen, allowFalsy);
