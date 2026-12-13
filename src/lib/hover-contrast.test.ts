@@ -177,7 +177,14 @@ const alphaOf = (opacity: string) => {
 };
 const compositedOnWhite = (s: Site) => {
   const hex = stop(s.stop);
-  const a = s.opacity ? alphaOf(s.opacity) : 1;
+  let a = 1;
+  if (s.opacity) {
+    try {
+      a = alphaOf(s.opacity);
+    } catch (e) {
+      throw new Error(`${(e as Error).message} at ${s.file}:${s.line}`);
+    }
+  }
   const ch = [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * a + 255 * (1 - a)).toString(16).padStart(2, '0'));
   return onWhite('#' + ch.join(''));
 };
