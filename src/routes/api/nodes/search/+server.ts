@@ -2,7 +2,8 @@ import { t } from '$lib/i18n/t';
 import { json } from '@sveltejs/kit';
 import { gqlClient } from '$lib/server/api';
 import { extractGqlErrorCode } from '$lib/server/gqlError';
-import { NODE_FIND_QUERY, RECOVERY_NODES_QUERY } from '$lib/server/queries';
+import { NODE_FIND_ALL_TYPES_QUERY, NODE_FIND_QUERY, RECOVERY_NODES_QUERY } from '$lib/server/queries';
+import { lacksAllNodeTypes } from '$lib/server/all-node-types';
 import { FIND_NODES_PAGE_MAX, mayHaveRowsPastPage } from '$lib/server/find-nodes-page';
 import type { MemoryNode, SearchHitMeta } from '$lib/types';
 import { NODE_FIELD_MASK_SET } from '$lib/search/node-fields';
@@ -39,9 +40,10 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   }
 
   const body = await request.json();
-  const { query, mode, memoryIds, filter, sort, sortProperty, fields, limit: requestedLimit, scopedBrowse } = body as {
+  const { query, mode, memoryIds, filter, sort, sortProperty, fields, limit: requestedLimit, scopedBrowse, allNodeTypes } = body as {
     query?: unknown;
     scopedBrowse?: unknown;
+    allNodeTypes?: unknown;
     limit?: unknown;
     mode?: unknown;
     memoryIds?: unknown;
@@ -176,8 +178,11 @@ export const POST: RequestHandler = async ({ request, locals }) => {
       degraded: string | null;
     };
   };
-  const runFind = (m: string | null, g: string | null, page: { limit: number; offset?: number } = { limit: resultLimit }) =>
-    client.request<FindNodesResp>(NODE_FIND_QUERY, {
+  // portal#3096: every node type, unless the request names types (the server refuses the two together, and naming a
+  // type already lifts the default). A server without the field answers the plain document instead.
+  let everyType = allNodeTypes === true && !nodeTypeFilter;
+  const runFind = async (m: string | null, g: string | null, page: { limit: number; offset?: number } = { limit: resultLimit }) => {
+    const variables = {
       query: q || null,
       mode: m,
       sort: sortMode,
@@ -197,7 +202,17 @@ export const POST: RequestHandler = async ({ request, locals }) => {
       tags: tagFilter,
       limit: page.limit,
       offset: page.offset,
-    });
+    };
+    if (everyType) {
+      try {
+        return await client.request<FindNodesResp>(NODE_FIND_ALL_TYPES_QUERY, variables);
+      } catch (error) {
+        if (!lacksAllNodeTypes(error)) throw error;
+        everyType = false;
+      }
+    }
+    return client.request<FindNodesResp>(NODE_FIND_QUERY, variables);
+  };
 
   try {
     let { findNodes: r } = await runFind(findMode, granularity);

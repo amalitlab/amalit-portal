@@ -42,6 +42,7 @@
     forcedView,
     memory = null,
     refreshKey = 0,
+    allNodeTypes = false,
     serverPage = null,
     pageLabel = null,
   }: {
@@ -70,6 +71,11 @@
     scopeMemoryIds?: string[];
     /** Authorized leaf identities; never fabricate a nested Memory record. */
     scopeMemories?: Pick<AppScopedMemory, 'memoryId' | 'memoryUrn' | 'name'>[];
+    /**
+     * portal#3096: one list of every node type (the Agent page). `record` and `system` nodes are not hidden, and the
+     * server search asks for every type too. Comments keep their own rule.
+     */
+    allNodeTypes?: boolean;
     /** When set (the #266 tab layout), fixes the view and hides the toggle. */
     forcedView?: 'graph' | 'nodes';
     /**
@@ -742,7 +748,7 @@
       const res = await fetch('/api/nodes/search', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: q, mode, memoryIds, filter, sort, sortProperty, fields, ...(scopedBrowse ? { scopedBrowse: true } : {}) }),
+        body: JSON.stringify({ query: q, mode, memoryIds, filter, sort, sortProperty, fields, ...(scopedBrowse ? { scopedBrowse: true } : {}), ...(allNodeTypes ? { allNodeTypes: true } : {}) }),
         signal,
       });
       const data = await res.json() as ServerSearchResponse;
@@ -1015,7 +1021,10 @@
   // only returns one then, carrying `comment`) is a result, not clutter. Without
   // the ask no comment arrives, and the loaded set's comments stay hidden.
   function isHiddenNode(n: MemoryNode): boolean {
-    return isHiddenNodeType(n.nodeType) && !n.comment;
+    return isHiddenType(n.nodeType) && !n.comment;
+  }
+  function isHiddenType(nodeType: string | null | undefined): boolean {
+    return isHiddenNodeType(nodeType) && !(allNodeTypes && nodeType !== 'comment');
   }
   const filteredNodes = $derived(
     displayNodes.filter((n) => {
@@ -1758,7 +1767,7 @@
               <button type="button" class="ml-1 font-semibold hover:underline" aria-label="Dismiss move error" title="Dismiss" onclick={() => (moveError = null)}>×</button>
             </p>
           {/if}
-          <TreeView entries={treeEntries} {basePath} nodeHrefFn={basePath ? undefined : treeNodeHrefFn} onselect={handleTreeSelect} onmove={handleTreeMove} onreorder={reorderSafe ? handleTreeReorder : undefined} bind:showHidden />
+          <TreeView entries={treeEntries} {basePath} nodeHrefFn={basePath ? undefined : treeNodeHrefFn} onselect={handleTreeSelect} onmove={handleTreeMove} onreorder={reorderSafe ? handleTreeReorder : undefined} bind:showHidden {isHiddenType} />
         </aside>
         <!-- svelte-ignore a11y_no_static_element_interactions -->
         <!-- Hidden with the tree it resizes. It is also mouse-only
@@ -1837,7 +1846,7 @@
               <button type="button" class="ml-1 font-semibold hover:underline" aria-label="Dismiss move error" title="Dismiss" onclick={() => (moveError = null)}>×</button>
             </p>
           {/if}
-          <TreeView entries={treeEntries} {basePath} nodeHrefFn={basePath ? undefined : treeNodeHrefFn} onmove={handleTreeMove} onreorder={reorderSafe ? handleTreeReorder : undefined} bind:showHidden />
+          <TreeView entries={treeEntries} {basePath} nodeHrefFn={basePath ? undefined : treeNodeHrefFn} onmove={handleTreeMove} onreorder={reorderSafe ? handleTreeReorder : undefined} bind:showHidden {isHiddenType} />
         </div>
       {:else}
         <div class="p-4">

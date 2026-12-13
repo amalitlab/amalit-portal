@@ -1,12 +1,13 @@
 import type { GraphQLClient } from 'graphql-request';
-import { AGENT_NODES_QUERY, AGENT_NODES_SCOPE_QUERY, AGENT_SYSTEM_NODES_QUERY, AGENT_SYSTEM_NODE_BODY_QUERY } from '$lib/server/queries';
+import { AGENT_NODES_LEGACY_QUERY, AGENT_NODES_QUERY, AGENT_NODES_SCOPE_QUERY, AGENT_SYSTEM_NODES_QUERY, AGENT_SYSTEM_NODE_BODY_QUERY } from '$lib/server/queries';
 import { drainFindNodes } from '$lib/server/paginate';
+import { lacksAllNodeTypes } from '$lib/server/all-node-types';
 import type { Memory, MemoryNode } from '$lib/types';
 
 /**
  * portal#3064: the Agent page's node reads, made when a tab that shows them opens (never in the loader).
  *
- * Nodes tab: a slim `findNodes` selection (`AGENT_NODES_QUERY`), one memory at a time in `loc` order. Ties on `loc` are
+ * Nodes tab: a slim `findNodes` selection (`AGENT_NODES_QUERY`) of every node type, one memory at a time in `loc` order. Ties on `loc` are
  * possible across memories and not inside one, so a page that spans memories could repeat or skip a row; reading each
  * memory on its own is the same rule `drainFindNodes` follows. The position is an opaque cursor, `<memory index>.<offset>`.
  *
@@ -43,7 +44,8 @@ export function parseCursor(raw: string | null): { index: number; offset: number
   return m ? { index: Number(m[1]), offset: Number(m[2]) } : null;
 }
 
-export type NodesPage = { nodes: Row[]; nextCursor: string | null; total?: number | null };
+/** `typesLimited` is set only when the server has no `allNodeTypes`, so `system` and `chat-message` nodes are missing. */
+export type NodesPage = { nodes: Row[]; nextCursor: string | null; total?: number | null; typesLimited?: true };
 
 export async function readNodesPage(
   client: GraphQLClient,
@@ -56,8 +58,19 @@ export async function readNodesPage(
   const totals = new Map<number, number | null>();
   const nodes: Row[] = [];
   let { index, offset } = cursor;
-  const read = (i: number, want: number, at: number) =>
-    client.request<{ findNodes?: Page }>(AGENT_NODES_QUERY, { memoryIds: [memoryIds[i]], limit: want, offset: at });
+  let typesLimited = false;
+  const read = async (i: number, want: number, at: number) => {
+    const vars = { memoryIds: [memoryIds[i]], limit: want, offset: at };
+    if (!typesLimited) {
+      try {
+        return await client.request<{ findNodes?: Page }>(AGENT_NODES_QUERY, vars);
+      } catch (error) {
+        if (!lacksAllNodeTypes(error)) throw error;
+        typesLimited = true;
+      }
+    }
+    return client.request<{ findNodes?: Page }>(AGENT_NODES_LEGACY_QUERY, vars);
+  };
   const reached = (i: number, at: number) => {
     const t = totals.get(i);
     return t != null && at >= t;
@@ -78,6 +91,7 @@ export async function readNodesPage(
   const nextCursor = index < memoryIds.length ? `${index}.${offset}` : null;
   const out: NodesPage = { nodes, nextCursor };
   if (cursor.index === 0 && cursor.offset === 0) out.total = await firstPageTotal(read, memoryIds.length, totals, index, nodes.length, nextCursor);
+  if (typesLimited) out.typesLimited = true;
   return out;
 }
 
