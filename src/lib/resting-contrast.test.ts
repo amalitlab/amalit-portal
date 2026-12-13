@@ -46,8 +46,14 @@ const has = (f: Fill, token: RegExp) => f.classes.split(/\s+/).some((c) => token
 const darkInk = (f: Fill) => /\bdark:bg-/.test(f.at) && has(f, /^dark:text-zinc-950$/);
 // Element opacity dims the label and the fill together toward the page, in any spelling: a step, `[0.5]` or
 // `(--var)`, under `dark:` or a breakpoint. A hover, focus, active or disabled variant is not the resting state.
+// Only the variants are read for a state: `(--inactive-opacity)` names a value, not `active:`.
+const OPACITY = /^((?:[a-z0-9-]+:)*)(opacity-(?:\d+|\[[^\]]*\]|\([^)]*\)))$/;
+const FULL = /^opacity-(?:100|\[(?:1|100%)\])$/;
 const dimmed = (f: Fill) =>
-  has(f, /^(?!(?:[^:]*:)*[^:]*(?:hover|focus|active|disabled))(?:[a-z0-9-]+:)*opacity-(?!100$)(?:\d+|\[[^\]]*\]|\([^)]*\))$/);
+  f.classes.split(/\s+/).some((c) => {
+    const [, variants, utility] = c.match(OPACITY) ?? [];
+    return utility !== undefined && !/hover|focus|active|disabled/.test(variants) && !FULL.test(utility);
+  });
 
 const whiteLabelled = (all: Fill[]) => all.filter((f) => /\btext-white\b/.test(f.text) && !darkInk(f));
 // A translucent fill blends toward whatever is behind it, which the source does not say, so it is refused.
