@@ -78,7 +78,7 @@ describe('text on filled chips and buttons (#3160 rows 1, 2, 3, 5, 12)', () => {
 
   it('row 2: each verdict badge', () => {
     const file = `${lib}/agent-tester/VerdictBadge.svelte`;
-    const badge = source(file).match(/const badgeClass = \$derived\(([\s\S]*?)\);/)![1];
+    const badge = site(file, /const badgeClass = \$derived\(([\s\S]*?)\);/);
     const values = [...badge.matchAll(/'(bg-[^']+)'/g)].map((m) => m[1]);
     expect(values).toHaveLength(3);
     for (const v of values) expect(ratio(colour(v, 'text'), colour(v, 'bg'))).toBeGreaterThanOrEqual(4.5);
@@ -144,7 +144,8 @@ describe('menu, JSON view and status icons (#3160 rows 4, 6, 7, 8)', () => {
 });
 
 // Row 9. The light colour is one unlayered rule in app.css, which beats every placeholder utility on an input or
-// textarea; dark has no rule, so each site's own class decides it.
+// textarea; dark has no rule, so each site's own class decides it. This holds the project's one pair of classes;
+// what a browser paints from them is measured by scripts/test-low-contrast-layout.mjs.
 describe('placeholders (#3160 row 9)', () => {
   const files = (readdirSync('src', { recursive: true }) as string[])
     .filter((f) => /\.(svelte|ts)$/.test(f) && !/\.test\.ts$/.test(f))
@@ -152,22 +153,12 @@ describe('placeholders (#3160 row 9)', () => {
   // CommandBar picks its theme in script, so it has no `dark:` variants; it is pinned below.
   const used = files
     .filter((f) => !f.endsWith('/CommandBar.svelte'))
-    .flatMap((f) => [...source(f).matchAll(/(?<![\w-])((?:dark:)?placeholder(?:-|:text-)zinc-\d+)/g)].map((m) => `${f} ${m[1]}`));
+    .flatMap((f) => [...source(f).matchAll(/(?<![\w-])((?:dark:)?placeholder(?:-|:text-)(?!disabled)[a-z[][^\s"'`]*)/g)].map((m) => `${f} ${m[1]}`));
 
   it('every placeholder utility is zinc-500 in light and zinc-400 in dark', () => {
     expect(used.length).toBeGreaterThan(100);
     expect(
       used.filter((u) => !/ (placeholder(-|:text-)zinc-500|dark:placeholder(-|:text-)zinc-400)$/.test(u)),
-    ).toEqual([]);
-  });
-
-  it('a site that names a light placeholder colour names the dark one too', () => {
-    const lines = files.flatMap((f) => source(f).split('\n').map((line) => ({ f, line })));
-    expect(
-      lines
-        .filter(({ f, line }) => !f.endsWith('/CommandBar.svelte') && /(?<![:\w-])placeholder(-|:text-)zinc-/.test(line))
-        .filter(({ line }) => !/dark:placeholder/.test(line))
-        .map(({ f }) => f),
     ).toEqual([]);
   });
 
@@ -191,17 +182,18 @@ describe('command bar (#3160 rows 11, 13, 14)', () => {
   // The lightest and darkest fills the bar and its list take: idle, activated, the five tints and the selected row.
   const lightFills = ['white', 'zinc-100', 'blue-50', 'violet-50', 'emerald-50', 'amber-50', 'rose-50'];
   const darkFills = ['zinc-800', 'zinc-900', 'blue-950', 'violet-950', 'emerald-950', 'amber-950', 'rose-950'];
-  const onEveryFill = ([dark, light]: [string, string], min: number) => {
+  // Listed opaque fills only; the bar's own translucent fills are composited by scripts/test-low-contrast-layout.mjs.
+  const onListedFills = ([dark, light]: [string, string], min: number) => {
     for (const fill of lightFills) expect(ratio(colour(light, 'text'), fill), `light on ${fill}`).toBeGreaterThanOrEqual(min);
     for (const fill of darkFills) expect(ratio(colour(dark, 'text'), fill), `dark on ${fill}`).toBeGreaterThanOrEqual(min);
   };
 
-  it('row 13: the argument hint', () => onEveryFill(pair(/<span class="invisible">\{value\}<\/span>/), 4.5));
+  it('row 13: the argument hint', () => onListedFills(pair(/<span class="invisible">\{value\}<\/span>/), 4.5));
 
   it('row 11: the row description, and the "current" and "no organizations" notes beside it', () => {
     const notes = [...text.matchAll(/text-xs \{dark \? '([^']+)' : '([^']+)'\}/g)];
     expect(notes).toHaveLength(3);
-    for (const [, dark, light] of notes) onEveryFill([dark, light], 4.5);
+    for (const [, dark, light] of notes) onListedFills([dark, light], 4.5);
   });
 
   it('row 13: the placeholder (dark from its class, light from the global rule)', () => {
@@ -210,8 +202,8 @@ describe('command bar (#3160 rows 11, 13, 14)', () => {
   });
 
   it('row 14: the clear and run icons (non-text)', () => {
-    onEveryFill(pair(/onclick=\{clear\}[\s\S]*?class="flex shrink-0/), 3);
-    onEveryFill(pair(/type="submit"[\s\S]*?disabled:opacity-40/), 3);
+    onListedFills(pair(/onclick=\{clear\}[\s\S]*?class="flex shrink-0/), 3);
+    onListedFills(pair(/type="submit"[\s\S]*?disabled:opacity-40/), 3);
   });
 });
 
