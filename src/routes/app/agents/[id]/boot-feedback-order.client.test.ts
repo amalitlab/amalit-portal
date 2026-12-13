@@ -4,7 +4,7 @@ import { superValidate } from 'sveltekit-superforms';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { mountComponent, tick } from '$lib/test/mountComponent';
 import { setStubPage, resetStubPage } from '$lib/test/stubs/app-stores';
-import Source from './BootPromptSource.svelte';
+import Source from './BootSourceWithApprove.svelte';
 import { bootCompileSchema, bootApproveSchema } from './schema';
 let cleanup: (() => void) | undefined;
 afterEach(() => { cleanup?.(); vi.unstubAllGlobals(); resetStubPage(); });

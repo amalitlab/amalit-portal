@@ -11,8 +11,8 @@ import { SvelteSet } from 'svelte/reactivity';
  *   to the surface's status region (given `tabindex="-1"` so it can take focus).
  * - Focus the reader moved elsewhere while the read ran is left where it is.
  *
- * A form submit (portal#3111) passes `keepControl`: kit resets focus to <body> when it applies a successful action, so
- * the control can still be there and no longer focused, and focus goes back to it. Leaving is focus that moved to another
+ * A form submit (portal#3111) passes `restoreAfterFormSubmit`: kit resets focus to <body> when it applies a successful
+ * action, so the control can still be there and no longer focused, and focus goes back to it. Leaving is focus that moved to another
  * element, or a COMPLETED press elsewhere (even on plain text); a touch scroll (`pointercancel`) or a drag is not. Kit's
  * reset also blurs the element the reader moved to, so it gets focus back, or the target when it is gone or disabled
  * (portal#3134). A stale `#fragment` does not take focus afterwards.
@@ -71,7 +71,7 @@ export class RetryFocus {
     target: () => MaybePromise<HTMLElement | null | undefined>,
     region: () => MaybePromise<HTMLElement | null | undefined>,
     key = '',
-    { keepControl = false }: { keepControl?: boolean } = {},
+    { restoreAfterFormSubmit = false }: { restoreAfterFormSubmit?: boolean } = {},
   ): Promise<void> {
     if (this.active.has(key)) return;
     const generation = this.generation;
@@ -84,7 +84,7 @@ export class RetryFocus {
     // The element the address's `#fragment` named when the write began (portal#3134). Kit's reset after a successful
     // action focuses it on a timer, at a moment this code cannot pin down, so a focus landing on it is not the reader's
     // move. Following a link to a fragment during the write changes the address (`hashchange`), and that is.
-    let stale: HTMLElement | null = keepControl ? fragmentTarget() : null;
+    let stale: HTMLElement | null = restoreAfterFormSubmit ? fragmentTarget() : null;
     // Matched by id, not by node: a render may replace the element with another of the same id before kit's timer runs.
     const staleId = stale?.id ?? null;
     const isStale = (el: Element | null) => stale !== null && staleId !== null && el !== null && (el as HTMLElement).id === staleId;
@@ -119,7 +119,7 @@ export class RetryFocus {
       // <body> taking focus is kit's reset after an action, never the reader's move; a read has no such reset, so there
       // an explicit move to <body> stays the reader's.
       if (at === document.body) {
-        if (!keepControl) { movedAway = true; movedTo = null; intent++; }
+        if (!restoreAfterFormSubmit) { movedAway = true; movedTo = null; intent++; }
         // portal#3191: kit's reset can come after the focus was parked. It goes straight back.
         else if (held?.isConnected && generation === this.generation) { const place = held; holding = true; place.focus({ preventScroll: true }); holding = false; }
         return;
@@ -153,7 +153,7 @@ export class RetryFocus {
       if (document.activeElement !== movedTo) movedTo = null;
     };
     document.addEventListener('focusin', onFocusIn);
-    if (keepControl) {
+    if (restoreAfterFormSubmit) {
       window.addEventListener('hashchange', onHashChange);
       document.addEventListener('pointerdown', onPointerDown, true);
       document.addEventListener('keydown', onGesture, true);
@@ -188,7 +188,7 @@ export class RetryFocus {
       if (movedAway) {
         // `movedTo` is assigned by the listeners, which the compiler cannot see.
         const to = movedTo as HTMLElement | null;
-        if (!keepControl || to === null || !free()) return;
+        if (!restoreAfterFormSubmit || to === null || !free()) return;
         if (to.isConnected && isShown(to) && !to.matches(':disabled')) {
           to.focus({ preventScroll: true });
           if (document.activeElement === to) return;
@@ -196,7 +196,7 @@ export class RetryFocus {
         candidates = [target, region];
       }
       // Still in the document: the read failed (or left the control), and it kept its own focus.
-      if (control.isConnected && !keepControl) return;
+      if (control.isConnected && !restoreAfterFormSubmit) return;
       // Decide once, right before the handoff. Focus on <body> is eligible however Retry was activated: Safari does not
       // focus a button on a mouse click, and #3074 moves focus on success all the same. Focus anywhere else is the reader's.
       if (!free()) return;
@@ -209,7 +209,7 @@ export class RetryFocus {
         const to = await find();
         // The surface may have been replaced while the lookup waited: its target belongs to the old one. So may the
         // reader's decision (a tap elsewhere, a Tab) have been.
-        if (generation !== this.generation || (movedAway && !keepControl) || intent !== seen) return;
+        if (generation !== this.generation || (movedAway && !restoreAfterFormSubmit) || intent !== seen) return;
         if (!free()) return;
         if (!to || !isShown(to)) continue;
         if (!to.hasAttribute('tabindex') && !isNativelyFocusable(to)) to.setAttribute('tabindex', '-1');

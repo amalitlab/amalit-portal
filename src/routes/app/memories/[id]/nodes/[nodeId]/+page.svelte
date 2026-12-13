@@ -1176,7 +1176,7 @@
         () => document.querySelector<HTMLElement>('[data-testid=approve-revision]') ?? approveHeading(),
         () => null,
         '',
-        { keepControl: true },
+        { restoreAfterFormSubmit: true },
       );
       // The write is over when superforms says it is no longer submitting: that is after kit applied the result.
       let stop: (() => void) | undefined;

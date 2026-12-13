@@ -11,7 +11,7 @@ import { flushSync } from 'svelte';
 import { captureUnhandledRejections, mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
 import { reactiveProps } from '$lib/test/reactiveProps.svelte';
 import { page, setStubPage, resetStubPage } from '$lib/test/stubs/app-stores';
-import { beginEnhanced, submitEnhanced, submitEnhancedWithResult, resetKitAppliedResults } from '$lib/test/stubs/app-forms';
+import { beginEnhanced, lastRequestSignal, submitEnhanced, submitEnhancedWithResult, resetKitAppliedResults } from '$lib/test/stubs/app-forms';
 import { navigationCalls, navigationHooks, resetNavigationCalls } from '$lib/test/stubs/app-navigation';
 import type { BootSourceView, CompiledView } from '$lib/server/boot-source';
 import Page from './+page.svelte';
@@ -311,6 +311,230 @@ describe('portal#3152: the refusal outlasts the reload', () => {
     await land(result(409, MISMATCH));
     await goTo(root, 'Boot prompt');
     await press(root, props, result(403, DENIED));
+    expect(alerts(root, DENIED)).toHaveLength(1);
+  });
+});
+
+/**
+ * portal#3182: a press still out when the tab leaves source mode. The Approve form belongs to the page, so the answer
+ * is read when it arrives, and the refusal or the approved state shows where the reader now is.
+ */
+describe('portal#3182: a held Approve answer outlasts a change of source mode', () => {
+  const compileForm = (root: HTMLElement) => root.querySelector<HTMLFormElement>('form[action="?/compileBootPrompt"]');
+  const unreadable = { mode: 'source-unreadable' } as unknown as BootSourceView;
+  const compiledOnly = { mode: 'compiled-only', compiled: compiled(5) } as unknown as BootSourceView;
+
+  it.each([
+    ['409', 409, MISMATCH, 1],
+    ['403', 403, DENIED, 0],
+    ['404', 404, GONE, 0],
+  ])('a %s that arrives after the mode left source is shown once, with the reload only for a 409', async (_n, status, text, reloads) => {
+    const { root, props, reload } = await open();
+    const land = await beginEnhanced(approveForm(root)!);
+    await reload(unreadable);
+    expect(approveForm(root)).toBeNull();
+    const refused = result(status, text);
+    await land(refused);
+    props.form = refused.data;
+    await settle();
+    expect(alerts(root, text)).toHaveLength(1);
+    expect(navigationCalls.filter((c) => c.fn === 'invalidateAll')).toHaveLength(reloads);
+  });
+
+  it('a refusal that arrives in compiled-only mode is shown there', async () => {
+    const { root, props, reload } = await open();
+    const land = await beginEnhanced(approveForm(root)!);
+    await reload(compiledOnly);
+    const refused = result(409, MISMATCH);
+    await land(refused);
+    props.form = refused.data;
+    await settle();
+    expect(alerts(root, MISMATCH)).toHaveLength(1);
+  });
+
+  it('a success that arrives after the mode left source reloads, and the approved state shows on return', async () => {
+    const { root, props, reload } = await open();
+    const land = await beginEnhanced(approveForm(root)!);
+    await reload(unreadable);
+    const ok = result(200, 'Revision 5 approved.', 'success');
+    await land(ok);
+    props.form = ok.data;
+    await settle();
+    expect(navigationCalls.filter((c) => c.fn === 'invalidateAll')).toHaveLength(1);
+    expect(root.textContent).not.toContain(MISMATCH);
+    await reload(view(compiled(5, { pending: false, approvedRevision: 5 })));
+    expect(step(root)!.textContent).toContain('Revision 5 is approved.');
+    expect(approveForm(root)).toBeNull();
+  });
+
+  it('a late refusal is never resubmitted: no request follows it, and the next press names the revision on screen', async () => {
+    const { root, props, reload } = await open();
+    const { vi } = await import('vitest');
+    const posts: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') posts.push(String((init.body as FormData).get('revision')));
+      return { ok: false, json: async () => ({}) };
+    }));
+    try {
+      const land = await beginEnhanced(approveForm(root)!);
+      await reload(unreadable);
+      const refused = result(409, MISMATCH);
+      await land(refused);
+      props.form = refused.data;
+      await settle();
+      await reload(view(compiled(6)));
+      expect(posts).toEqual([]);
+      expect(hidden(root, 'revision')).toBe('6');
+      expect(alerts(root, MISMATCH)).toHaveLength(1);
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('a press made before the reader left for another Agent has no answer applied, even after the mode left source', async () => {
+    const { root, reload } = await open();
+    const land = await beginEnhanced(approveForm(root)!);
+    await reload(unreadable);
+    await reload(view(compiled(5)), { agentId: 'b' });
+    await land(result(409, MISMATCH));
+    await settle();
+    expect(root.textContent).not.toContain(MISMATCH);
+  });
+
+  it('a late Compile answer is not shown as the result of the next visit to source mode', async () => {
+    const { root, props, reload } = await open();
+    const land = await beginEnhanced(compileForm(root)!);
+    await reload(unreadable);
+    await reload(view(compiled(5)));
+    const done = { type: 'success' as const, status: 200, data: { form: { id: 'bootCompile:a', valid: true, posted: true, errors: {}, data: { _kind: 'bootCompile' }, message: { type: 'success', text: 'Compiled revision 9.' } } } };
+    await land(done);
+    props.form = done.data;
+    await settle();
+    expect(root.textContent).not.toContain('Compiled revision 9.');
+  });
+
+  it('an Approve whose POST got no answer after the mode left source says so once, where the reader is', async () => {
+    const { root, reload } = await open();
+    const land = await beginEnhanced(approveForm(root)!);
+    await reload(unreadable);
+    await land({ type: 'error', status: 500, error: { message: 'boom' } } as never);
+    await settle();
+    expect(alerts(root, 'the revision was approved')).toHaveLength(1);
+  });
+
+  it('leaving the Agent aborts the request and neither applies nor reloads its answer', async () => {
+    const { root, reload } = await open();
+    const form = approveForm(root)!;
+    const land = await beginEnhanced(form);
+    const signal = lastRequestSignal(form);
+    await reload(view(compiled(5)), { agentId: 'b' });
+    expect(signal.aborted).toBe(true);
+    await land(result(409, MISMATCH));
+    await settle();
+    expect(navigationCalls.filter((c) => c.fn === 'invalidateAll')).toHaveLength(0);
+  });
+
+  it('Approve stays disabled, and a second press is cancelled, when the tab returns to source mode with the first press out', async () => {
+    const { root, props, reload } = await open();
+    const first = await beginEnhanced(approveForm(root)!);
+    await reload(unreadable);
+    await reload(view(compiled(5)));
+    expect(approveForm(root)!.querySelector('button')!.disabled).toBe(true);
+    expect((await submitEnhanced(approveForm(root)!)).cancelled).toBe(true);
+    // The first press's refusal is the only outcome, and it re-enables Approve.
+    const refused = result(403, DENIED);
+    await first(refused);
+    props.form = refused.data;
+    await settle();
+    expect(alerts(root, DENIED)).toHaveLength(1);
+    expect(approveForm(root)!.querySelector('button')!.disabled).toBe(false);
+  });
+
+  it('Approve is usable again after a press whose POST got no answer', async () => {
+    const { root } = await open();
+    const land = await beginEnhanced(approveForm(root)!);
+    await land({ type: 'error', status: 500, error: { message: 'boom' } } as never);
+    await settle();
+    expect(approveForm(root)!.querySelector('button')!.disabled).toBe(false);
+  });
+
+  it('Approve stays locked while the refresh after a success is still out, and unlocks when it ends', async () => {
+    const { root, props, reload } = await open();
+    let release!: () => void;
+    navigationHooks.onInvalidateAll = () => new Promise<void>((r) => (release = r));
+    const land = await beginEnhanced(approveForm(root)!);
+    const ok = result(200, 'Revision 5 approved.', 'success');
+    const answered = land(ok);
+    await settle();
+    // The tab leaves source mode and returns while the old revision is still displayed.
+    await reload(unreadable);
+    await reload(view(compiled(5)));
+    expect(approveForm(root)!.querySelector('button')!.disabled).toBe(true);
+    expect((await submitEnhanced(approveForm(root)!)).cancelled).toBe(true);
+    release();
+    await answered;
+    props.form = ok.data;
+    await settle();
+    expect(approveForm(root)!.querySelector('button')!.disabled).toBe(false);
+  });
+
+  it('the next press after a refusal and a reload sends the revision now on screen, once', async () => {
+    const { root, props, reload } = await open();
+    const first = await beginEnhanced(approveForm(root)!);
+    await reload(unreadable);
+    const refused = result(409, MISMATCH);
+    await first(refused);
+    props.form = refused.data;
+    await reload(view(compiled(6)));
+    const sent: string[] = [];
+    await beginEnhanced(approveForm(root)!, { onSend: (b) => sent.push(`${b.get('nodeId')}@${b.get('revision')}`) });
+    expect(sent).toEqual(['c1@6']);
+  });
+
+  const goTab = async (root: HTMLElement, name: string) => { [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === name)!.click(); await settle(); };
+  const btn = (root: HTMLElement) => approveForm(root)!.querySelector('button')!;
+
+  it('Approve stays locked while the reload after a 409 is still out, and unlocks when it ends', async () => {
+    const { root, props, reload } = await open();
+    let release!: () => void;
+    navigationHooks.onInvalidateAll = () => new Promise<void>((r) => (release = r));
+    const land = await beginEnhanced(approveForm(root)!);
+    const refused = result(409, MISMATCH);
+    const answered = land(refused);
+    props.form = refused.data;
+    await settle();
+    await reload(unreadable);
+    await reload(view(compiled(5)));
+    expect(btn(root).disabled).toBe(true);
+    release();
+    await answered;
+    await settle();
+    expect(btn(root).disabled).toBe(false);
+  });
+
+  it('Approve stays locked while the reload after a hidden-tab answer is still out, and unlocks when it ends', async () => {
+    const { root } = await open();
+    let release!: () => void;
+    navigationHooks.onInvalidateAll = () => new Promise<void>((r) => (release = r));
+    const land = await beginEnhanced(approveForm(root)!);
+    await goTab(root, 'Profile');
+    const answered = land(result(409, MISMATCH));
+    await settle();
+    await goTab(root, 'Boot prompt');
+    expect(btn(root).disabled).toBe(true);
+    release();
+    await answered;
+    await settle();
+    expect(btn(root).disabled).toBe(false);
+  });
+
+  it('a press still out survives a reload in which the loader returns no boot source, and its refusal is shown', async () => {
+    const { root, props, reload } = await open();
+    const land = await beginEnhanced(approveForm(root)!);
+    await reload(undefined as unknown as BootSourceView);
+    await reload(view(compiled(5)));
+    const refused = result(403, DENIED);
+    await land(refused);
+    props.form = refused.data;
+    await settle();
     expect(alerts(root, DENIED)).toHaveLength(1);
   });
 });

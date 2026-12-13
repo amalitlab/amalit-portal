@@ -205,12 +205,22 @@ export function inspectSource(file: string, source: string, colors: readonly str
       const codeRanges: Array<[number, number]> = [];
       const commentRanges: Array<[number, number]> = [...source.matchAll(/<!--[\s\S]*?-->/g)].map((match) => [match.index, match.index + match[0].length]);
       let unmappedCode = false;
+      // marked normalizes CRLF and lone CR to LF, so a code token's raw text is
+      // searched in the normalized view and its ranges mapped back to source
+      // offsets. A token found in neither view stays unmapped and fails closed.
+      const normalized = source.replace(/\r\n?/g, '\n');
+      const toSource: number[] = [];
+      for (let i = 0; i < source.length; i++) {
+        toSource.push(i);
+        if (source[i] === '\r' && source[i + 1] === '\n') i++;
+      }
+      toSource.push(source.length);
       marked.walkTokens(tokens, (token) => {
         if (token.type !== 'code' && token.type !== 'codespan') return;
-        if (!source.includes(token.raw)) unmappedCode = true;
+        if (!normalized.includes(token.raw)) { unmappedCode = true; return; }
         let start = 0;
-        while ((start = source.indexOf(token.raw, start)) >= 0) {
-          codeRanges.push([start, start + token.raw.length]);
+        while ((start = normalized.indexOf(token.raw, start)) >= 0) {
+          codeRanges.push([toSource[start], toSource[start + token.raw.length]]);
           start += token.raw.length;
         }
       });
