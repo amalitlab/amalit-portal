@@ -1,5 +1,6 @@
 // The Approve form of the Boot prompt tab (portal#3182). It is a factory so the page can create the form above the
 // tab's source-mode branch: an answer to a press still out must be read after the tab has left source mode.
+import { get, writable } from 'svelte/store';
 import { superForm, type Infer, type SuperValidated } from 'sveltekit-superforms';
 import { invalidateAll } from '$app/navigation';
 import { t } from '$lib/i18n/t';
@@ -18,13 +19,22 @@ export type BootApproveHooks = {
 };
 
 export function createBootApprove(initial: ApproveForm, hooks: BootApproveHooks) {
+  // Superforms marks the form idle when its element is torn down, so a press still out would read as finished after a
+  // remount and Approve would send a second request. The in-flight state lives here, with the held form, until the
+  // answer or an error arrives (portal#3182, security F1).
+  const inFlight = writable(false);
   const unconfirmed = postFailureText({ kind: 'change', what: t('form.boot-approve.unconfirmed', 'the revision was approved') });
   const approve = superForm(initial, {
-    onSubmit: ({ controller }) => hooks.onPress(controller),
+    onSubmit: ({ controller, cancel }) => {
+      if (get(inFlight)) { cancel(); return; }
+      inFlight.set(true);
+      hooks.onPress(controller);
+    },
     resetForm: false, clearOnSubmit: 'none', invalidateAll: 'force',
     // portal#2751: the POST may have gone through, so the copy says it is unconfirmed and that trying again is safe.
     // The outcome is also handed to the page: after the tab leaves source mode no step 4 reads this form's message.
     onError: (event?: unknown) => {
+      inFlight.set(false);
       postFailureOnError((): MessageSink => approve.message, unconfirmed)(event);
       hooks.onRefusal(unconfirmed);
     },
@@ -32,6 +42,7 @@ export function createBootApprove(initial: ApproveForm, hooks: BootApproveHooks)
     // superForm from the fresh loader form and clears its message, so the refusal is handed to the page first
     // (hrn:node:hadronmemory.com:hadron-portal:findings:invalidateall-drops-failed-action-form).
     onResult: ({ result, cancel }) => {
+      inFlight.set(false);
       // An answer that arrives while the tab is hidden is not applied at all, so no message waits there and the
       // reader is not pulled back. The server may have acted, so the panel still reads it back. A redirect (the
       // session ended) is left to kit.
@@ -43,5 +54,5 @@ export function createBootApprove(initial: ApproveForm, hooks: BootApproveHooks)
       if (result.status === 409) invalidateAll().catch(() => {});
     },
   });
-  return approve;
+  return { ...approve, inFlight };
 }

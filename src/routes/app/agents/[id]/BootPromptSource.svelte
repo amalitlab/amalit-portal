@@ -48,7 +48,7 @@
   // the form store: the store is seeded once, so it would keep the revision from before a
   // reload and the panel would show one revision while Approve submitted another.
   const compileMessage = compile.message, compileSubmitting = compile.submitting, compileEnhance = compile.enhance;
-  const approveMessage = approve.message, approveSubmitting = approve.submitting, approveEnhance = approve.enhance;
+  const approveMessage = approve.message, approveSubmitting = approve.submitting, approveInFlight = approve.inFlight, approveEnhance = approve.enhance;
   const approveOutcome = $derived(refusal !== null ? ({ type: 'error', text: refusal } as const) : $approveMessage);
 
   // Step 1: the source was edited in another tab; Refresh reads it, and the compiled
@@ -168,7 +168,7 @@
                   <input type="hidden" name="_kind" value="bootApprove" />
                   <input type="hidden" name="nodeId" value={compiled.id} />
                   <input type="hidden" name="revision" value={compiled.revision} />
-                  <button type="submit" disabled={$approveSubmitting} class="rounded-lg bg-amber-500 px-4 py-2 text-sm font-medium text-zinc-950 disabled:opacity-50">{$approveSubmitting ? t('boot.approve.running', 'Approving...') : t('boot.approve.button', 'Approve')}</button>
+                  <button type="submit" disabled={$approveSubmitting || $approveInFlight} class="rounded-lg bg-amber-500 px-4 py-2 text-sm font-medium text-zinc-950 disabled:opacity-50">{$approveSubmitting || $approveInFlight ? t('boot.approve.running', 'Approving...') : t('boot.approve.button', 'Approve')}</button>
                 </form>
               {/if}
             </section>

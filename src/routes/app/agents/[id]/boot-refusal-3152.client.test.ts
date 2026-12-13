@@ -431,4 +431,28 @@ describe('portal#3182: a held Approve answer outlasts a change of source mode', 
     await settle();
     expect(navigationCalls.filter((c) => c.fn === 'invalidateAll')).toHaveLength(0);
   });
+
+  it('Approve stays disabled, and a second press is cancelled, when the tab returns to source mode with the first press out', async () => {
+    const { root, props, reload } = await open();
+    const first = await beginEnhanced(approveForm(root)!);
+    await reload(unreadable);
+    await reload(view(compiled(5)));
+    expect(approveForm(root)!.querySelector('button')!.disabled).toBe(true);
+    expect((await submitEnhanced(approveForm(root)!)).cancelled).toBe(true);
+    // The first press's refusal is the only outcome, and it re-enables Approve.
+    const refused = result(403, DENIED);
+    await first(refused);
+    props.form = refused.data;
+    await settle();
+    expect(alerts(root, DENIED)).toHaveLength(1);
+    expect(approveForm(root)!.querySelector('button')!.disabled).toBe(false);
+  });
+
+  it('Approve is usable again after a press whose POST got no answer', async () => {
+    const { root } = await open();
+    const land = await beginEnhanced(approveForm(root)!);
+    await land({ type: 'error', status: 500, error: { message: 'boom' } } as never);
+    await settle();
+    expect(approveForm(root)!.querySelector('button')!.disabled).toBe(false);
+  });
 });
