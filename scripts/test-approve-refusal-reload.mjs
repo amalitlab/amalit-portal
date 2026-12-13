@@ -58,13 +58,12 @@ const api = createHttpServer((req, res) => {
     res.end(JSON.stringify(answer(name)));
   });
 });
-await new Promise((done) => api.listen(0, '127.0.0.1', done));
-process.env.LOCAL_SERVER_URL = process.env.PUBLIC_SERVER_URL = `http://127.0.0.1:${api.address().port}`;
-
 const jwt = `x.${Buffer.from(JSON.stringify({ sub: 'u1', exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url')}.x`;
-const server = await createServer({ server: { host: '127.0.0.1', port: 0 }, logLevel: 'silent' });
-let browser;
+let server, browser;
 try {
+  await new Promise((done) => api.listen(0, '127.0.0.1', done));
+  process.env.LOCAL_SERVER_URL = process.env.PUBLIC_SERVER_URL = `http://127.0.0.1:${api.address().port}`;
+  server = await createServer({ server: { host: '127.0.0.1', port: 0 }, logLevel: 'silent' });
   await server.listen();
   const origin = server.resolvedUrls.local[0].replace(/\/$/, '');
   browser = await chromium.launch({ headless: true });
@@ -106,39 +105,53 @@ try {
     console.log(`ok - ${label}`);
     await context.close();
   }
+  // A full-page departure while the reload is still out leaves no copy behind for a later visit.
+  {
+    const label = 'panel, a full-page departure';
+    asQuestion = false; approvals = 0;
+    const { context, page } = await open(1280, false);
+    await page.route('**/__data.json*', () => {});
+    await page.getByTestId('approve-revision').click();
+    await page.waitForFunction(() => sessionStorage.getItem('portal:approve-refusal') !== null);
+    await page.goto(`${origin}/app/dashboard`);
+    await page.waitForFunction(() => sessionStorage.getItem('portal:approve-refusal') === null, null, { timeout: 15_000 });
+    console.log(`ok - ${label}`);
+    await context.close();
+  }
   for (const card of [false, true]) {
     for (const failure of ['abort', '500']) {
-      for (const times of ['every', 'first']) {
-        const label = `${card ? 'card' : 'panel'}, __data.json ${failure}, ${times} request`;
+      for (const [intercept, fallback] of [['every', 'new-document'], ['first', 'error-page']]) {
+        const label = `${card ? 'card' : 'panel'}, __data.json ${failure}, ${intercept} request`;
         asQuestion = card; approvals = 0;
-        const { context, page } = await open(times === 'first' ? 390 : 1280, failure === '500');
+        const { context, page } = await open(intercept === 'first' ? 390 : 1280, failure === '500');
         let failed = 0;
         await page.route('**/__data.json*', (route) => {
-          if (times === 'first' && failed > 0) return route.continue();
+          if (intercept === 'first' && failed > 0) return route.continue();
           failed++;
           return failure === 'abort' ? route.abort() : route.fulfill({ status: 500, contentType: 'text/plain', body: 'synthetic' });
         });
         let documents = 0;
         page.on('request', (r) => { if (r.isNavigationRequest()) documents++; });
         // The old page says it too, until kit's new document replaces it: look only after that one has arrived.
-        const arrived = times === 'every' ? page.waitForEvent('load') : null;
+        const arrived = fallback === 'new-document' ? page.waitForEvent('load') : null;
         await page.getByTestId('approve-revision').click();
         await arrived;
         // By attribute, not by role: the status popup's copy is `aria-hidden` (the page's announcer says it instead).
         const alert = page.locator('[role=alert]').filter({ hasText: REFUSAL });
+        if (fallback === 'error-page') await page.getByTestId('approve-refusal-page').filter({ hasText: REFUSAL }).waitFor({ timeout: 15_000 });
         await alert.waitFor({ timeout: 15_000 });
         await page.waitForLoadState('networkidle');
         await page.waitForTimeout(500);
         assert.equal(await alert.count(), 1, `${label}: said once`);
         assert.ok(failed > 0, `${label}: the reload did fail`);
         assert.equal(await alert.isVisible(), true, `${label}: on screen`);
-        if (!card && times === 'every') assert.equal(await page.getByTestId('status-outcome-announcer').textContent(), REFUSAL, `${label}: announced`);
+        if (!card && fallback === 'new-document') assert.equal(await page.getByTestId('status-outcome-announcer').textContent(), REFUSAL, `${label}: announced`);
         assert.equal(approvals, 1, `${label}: one approveNode request`);
         // Which of kit's two fallbacks this was, so the check cannot pass on a reload that never failed.
-        assert.equal(documents, times === 'every' ? 1 : 0, `${label}: new document`);
-        assert.equal(await page.getByTestId('approve-revision').count(), times === 'every' ? 1 : 0, `${label}: the page, or the error page`);
-        if (card && times === 'every') assert.equal(await page.getByTestId('question-approval-error').textContent(), REFUSAL, `${label}: in the card`);
-        if (shots) await alert.scrollIntoViewIfNeeded().then(() => page.screenshot({ path: `${shots}/${card ? 'card' : 'panel'}-${failure}-${times}.png` }));
+        assert.equal(documents, fallback === 'new-document' ? 1 : 0, `${label}: new document`);
+        assert.equal(await page.getByTestId('approve-revision').count(), fallback === 'new-document' ? 1 : 0, `${label}: the page, or the error page`);
+        if (card && fallback === 'new-document') assert.equal(await page.getByTestId('question-approval-error').textContent(), REFUSAL, `${label}: in the card`);
+        if (shots) await alert.scrollIntoViewIfNeeded().then(() => page.screenshot({ path: `${shots}/${card ? 'card' : 'panel'}-${failure}-${intercept}.png` }));
         // One document only. Nothing is left to show, which also holds before the next document has hydrated.
         assert.equal(await page.evaluate(() => sessionStorage.getItem('portal:approve-refusal')), null, `${label}: read once`);
         await page.unroute('**/__data.json*');
@@ -155,7 +168,5 @@ try {
   }
 } finally {
   if (unanswered.size) console.log(`fixture left unanswered: ${[...unanswered].sort().join(', ')}`);
-  await browser?.close();
-  await server.close();
-  api.close();
+  await Promise.allSettled([browser?.close(), server?.close(), new Promise((done) => api.close(done))]);
 }

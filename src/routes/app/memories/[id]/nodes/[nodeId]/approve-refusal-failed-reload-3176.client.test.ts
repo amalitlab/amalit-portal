@@ -19,6 +19,7 @@ import Page from './+page.svelte';
 import AppError from '../../../../+error.svelte';
 import RootError from '../../../../../+error.svelte';
 import { load } from './+page.server';
+import { dropApproveRefusalElsewhere } from '$lib/approve-refusal-marker';
 
 const mockRequest = vi.fn();
 vi.mock('$lib/server/api', () => ({ gqlClient: () => ({ request: mockRequest }) }));
@@ -150,13 +151,12 @@ async function errorPage(Boundary: unknown, pathname = PATH) {
   await settle();
   return m;
 }
-/** A client-side navigation, or (`willUnload`) the browser leaving the document, as kit reports each. */
-function leave(to: string | null, willUnload: boolean) {
-  const url = new URL(`http://localhost${to ?? PATH}`);
-  for (const g of navigationGuards) {
-    if (g.fn !== 'beforeNavigate') continue;
-    (g.callback as (n: unknown) => void)({ type: willUnload ? 'leave' : 'link', willUnload, from: { url: new URL(`http://localhost${PATH}`) }, to: to === null ? null : { url }, cancel: () => {} });
-  }
+/** Kit's two navigation callbacks: `beforeNavigate` for an ATTEMPT, `afterNavigate` once a client-side one commits. */
+function navigate(to: string | null, { willUnload = false, committed = true } = {}) {
+  const nav = { type: willUnload ? 'leave' : 'link', willUnload, from: { url: new URL(`http://localhost${PATH}`) }, to: to === null ? null : { url: new URL(`http://localhost${to}`) }, cancel: () => {} };
+  const call = (fn: string) => { for (const g of navigationGuards) if (g.fn === fn) (g.callback as (n: unknown) => void)(nav); };
+  call('beforeNavigate');
+  if (committed && !willUnload) call('afterNavigate');
 }
 const takeDown = () => { while (mounted.length) mounted.pop()!.unmount(); };
 
@@ -295,17 +295,33 @@ describe('portal#3176: the refusal outlasts a reload that fails', () => {
     expect(window.sessionStorage.getItem(KEY)).toBeNull();
   });
 
-  it('leaving for another page discards it; the browser leaving the document does not', async () => {
-    // Kit names no destination when the document just unloads, which is how the failed reload arrives.
-    for (const [to, willUnload, kept] of [[null, true, true], ['/app/dashboard', false, false], ['/signin', true, false]] as const) {
+  it('a committed client-side navigation discards it; a cancelled one, the same page or the document unloading does not', async () => {
+    for (const [name, to, how, kept] of [
+      ['committed', '/app/dashboard', {}, false],
+      ['cancelled by another guard', '/app/dashboard', { committed: false }, true],
+      ['same page', PATH, {}, true],
+      ['the failed reload unloading', null, { willUnload: true }, true],
+    ] as const) {
       const { target } = await mountPage();
       const form = await waitForApprove(target);
       holdInvalidateAll();
       await press(form, refusal(409, REFUSAL));
-      leave(to, willUnload);
-      expect(window.sessionStorage.getItem(KEY) !== null, `to ${to}, willUnload ${willUnload}`).toBe(kept);
+      navigate(to, how);
+      expect(window.sessionStorage.getItem(KEY) !== null, name).toBe(kept);
       takeDown();
+      resetNavigationGuards();
     }
+  });
+
+  it('a new document at another path discards it; one at the same path does not', async () => {
+    await refusedThenReloadFails();
+    dropApproveRefusalElsewhere(PATH);
+    expect(window.sessionStorage.getItem(KEY)).not.toBeNull();
+    dropApproveRefusalElsewhere('/app/dashboard');
+    expect(window.sessionStorage.getItem(KEY)).toBeNull();
+    window.sessionStorage.setItem(KEY, '{');
+    dropApproveRefusalElsewhere(PATH);
+    expect(window.sessionStorage.getItem(KEY)).toBeNull();
   });
 
   it('storage that throws changes nothing: the page holds the refusal as before', async () => {

@@ -10,7 +10,7 @@
   import CappedNotice from '$lib/components/CappedNotice.svelte';
   import { formatPortalDate, formatPortalDateTime } from '$lib/format-portal-date';
   import { deleteNodeStrings } from '$lib/i18n/delete-node-strings';
-  import { invalidateAll, goto, beforeNavigate } from '$app/navigation';
+  import { invalidateAll, goto, afterNavigate } from '$app/navigation';
   import { dropApproveRefusal, keepApproveRefusal, takeApproveRefusal } from '$lib/approve-refusal-marker';
   import { page } from '$app/stores';
   import NodeClassSwitch from '$lib/components/NodeClassSwitch.svelte';
@@ -1119,13 +1119,13 @@
   let heldApprove = $state<{ nodeId: string; text: string } | null>(null);
   let approveSentFrom: string | null = null;
   // portal#3176: that reload can FAIL, and then kit drops this page (a new document, or an error page), so a copy of a
-  // 409 or 403 refusal is also kept in the tab's storage. It goes as soon as fresh data reaches this page, when the
-  // next press starts, and when the reader leaves for another page. Kit names no destination when the document just
-  // unloads, which is how the failed reload itself arrives, so that keeps it.
-  let keptAgainst: typeof data | null = null;
-  const dropKept = () => { if (keptAgainst) { keptAgainst = null; dropApproveRefusal(); } };
-  $effect(() => { if (data !== keptAgainst) untrack(dropKept); });
-  beforeNavigate((navigation) => { if (navigation.to && navigation.to.url.pathname !== navigation.from?.url.pathname) dropKept(); });
+  // 409 or 403 refusal is also kept in the tab's storage. It goes as soon as fresh data reaches this page (kit replaces
+  // `data` only for a load or navigation that committed), when the next press starts, and once a navigation to another
+  // page has committed. Not before: another guard may cancel it. A full-page departure is the root layout's to drop.
+  let dataBeforeApproveReload: typeof data | null = null;
+  const dropKept = () => { if (dataBeforeApproveReload) { dataBeforeApproveReload = null; dropApproveRefusal(); } };
+  $effect(() => { if (data !== dataBeforeApproveReload) untrack(dropKept); });
+  afterNavigate(({ from, to }) => { if (from && to && to.url.pathname !== from.url.pathname) dropKept(); });
   onMount(() => {
     const text = takeApproveRefusal({ viewer: data.user?.id, node: node.id });
     if (text) heldApprove = { nodeId: node.id, text };
@@ -1210,7 +1210,7 @@
         if (said?.type === 'error' && !said.unconfirmed && approveSentFrom !== null && approveSentFrom === untrack(() => node.id)) {
           heldApprove = { nodeId: approveSentFrom, text: said.text };
           if (data.user?.id) {
-            keptAgainst = data;
+            dataBeforeApproveReload = data;
             keepApproveRefusal({ viewer: data.user.id, node: approveSentFrom, path: $page.url.pathname, text: said.text });
           }
         }

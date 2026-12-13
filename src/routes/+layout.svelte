@@ -3,6 +3,7 @@
   import NavigationFeedback from '$lib/components/NavigationFeedback.svelte';
   import Nav from '$lib/components/Nav.svelte';
   import { onMount } from 'svelte';
+  import { dropApproveRefusalElsewhere } from '$lib/approve-refusal-marker';
   import { readStoredTheme, resolveDark, writeStoredTheme, type ThemePreference } from '$lib/theme';
   import type { LayoutData } from './$types';
 
@@ -15,6 +16,8 @@
   const dark = $derived(resolveDark(theme, systemDark));
 
   onMount(() => {
+    // portal#3176: runs once per document, after the page's own mount has taken any copy that was its.
+    dropApproveRefusalElsewhere(location.pathname);
     theme = readStoredTheme(localStorage);
     const query = window.matchMedia('(prefers-color-scheme: dark)');
     systemDark = query.matches;

@@ -35,6 +35,23 @@ export function dropApproveRefusal(): void {
   }
 }
 
+/** For a document that has just loaded: a copy about some other path was left behind by a full-page departure. */
+export function dropApproveRefusalElsewhere(path: string): void {
+  try {
+    const raw = sessionStorage.getItem(KEY);
+    if (raw === null) return;
+    let kept: Partial<ApproveRefusal> | null = null;
+    try {
+      kept = JSON.parse(raw) as Partial<ApproveRefusal> | null;
+    } catch {
+      // malformed: nothing to keep
+    }
+    if (kept?.path !== path) sessionStorage.removeItem(KEY);
+  } catch {
+    // nothing was kept
+  }
+}
+
 /** The kept text, if it is this viewer's and about this node (or this page). Removes whatever is stored. */
 export function takeApproveRefusal(on: { viewer: string | null | undefined } & ({ node: string } | { path: string }), now: number = Date.now()): string | null {
   try {
