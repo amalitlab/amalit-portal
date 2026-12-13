@@ -149,6 +149,7 @@ describe.each([['node page', false], ['question card', true]])('portal#3134: App
     await settle();
     expect(submits).toEqual([1]);
     expect(target.querySelector('[data-testid=approve-revision-status]')?.textContent).toBe('Approving...');
+    expect(button.querySelector('[data-testid=approve-revision-pending]:not(.invisible)')?.textContent).toBe('Approving...');
     await land();
     // Once it is over the same press goes through, once (the reload put a new button in its place).
     approveButton(target).click();

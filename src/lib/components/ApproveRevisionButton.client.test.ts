@@ -15,6 +15,13 @@ function mountButton(props: Record<string, unknown>) {
   return m.target.querySelector<HTMLButtonElement>('[data-testid="approve-revision"]')!;
 }
 
+/** What the button is called: its text, less what is hidden from assistive technology. */
+const nameOf = (b: HTMLElement) => {
+  const copy = b.cloneNode(true) as HTMLElement;
+  copy.querySelectorAll('[aria-hidden="true"], .invisible, .hidden').forEach((el) => el.remove());
+  return copy.textContent!.replace(/\s+/g, ' ').trim();
+};
+
 // Tailwind v4 emerald fills the button may use, with their sRGB hex.
 const EMERALD: Record<string, string> = { '600': '#059669', '700': '#047857', '800': '#065f46', '900': '#064e3b' };
 const lum = (hex: string) => {
@@ -80,5 +87,35 @@ describe('ApproveRevisionButton (#1002)', () => {
     expect(status.getAttribute('role')).toBe('status');
     expect(status.textContent).toBe('Approving...');
     expect(mountButton({ revision: 7 }).parentElement!.querySelector('[data-testid=approve-revision-status]')!.textContent).toBe('');
+  });
+
+  // portal#3187: the pending state is visible, and the status region stays the only thing that announces it. A change to
+  // the focused button's name would be read out a second time, so the name does not change.
+  it('while submitting it visibly reads "Approving..." without changing its name', () => {
+    const b = mountButton({ revision: 7, submitting: true });
+    const shown = b.querySelector('[data-testid=approve-revision-pending]')!;
+    expect(shown.textContent).toBe('Approving...');
+    expect(shown.getAttribute('aria-hidden')).toBe('true');
+    const label = b.querySelector('[data-testid=approve-revision-label]')!;
+    // opacity, not `hidden`/`invisible`: those would take the text out of the accessible name.
+    expect(label.classList.contains('opacity-0')).toBe(true);
+    expect(label.classList.contains('invisible')).toBe(false);
+    expect(label.classList.contains('hidden')).toBe(false);
+    expect(label.getAttribute('aria-hidden')).toBeNull();
+    expect(nameOf(b)).toBe('Approve revision 7');
+  });
+
+  it('at rest only the label shows, and the two share one cell so the button does not change width', () => {
+    const rest = mountButton({ revision: 7 });
+    const label = rest.querySelector('[data-testid=approve-revision-label]')!;
+    expect(label.classList.contains('opacity-0')).toBe(false);
+    // The pending text holds its width at rest without being seen or read.
+    const held = rest.querySelector('[data-testid=approve-revision-pending]')!;
+    expect(held.classList.contains('invisible')).toBe(true);
+    for (const el of [label, held]) expect(el.classList.contains('col-start-1') && el.classList.contains('row-start-1')).toBe(true);
+    expect(label.parentElement).toBe(held.parentElement);
+    expect(label.parentElement!.classList.contains('grid')).toBe(true);
+    const busy = mountButton({ revision: 7, submitting: true });
+    expect(busy.querySelector('[data-testid=approve-revision-pending]')!.classList.contains('invisible')).toBe(false);
   });
 });
