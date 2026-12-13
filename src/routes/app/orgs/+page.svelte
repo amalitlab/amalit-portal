@@ -138,7 +138,7 @@
     </div>
     <a
       href="/app/orgs/new"
-      class="rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+      class="rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-700"
     >{t('orgs.new', 'New organization')}</a>
   </div>
 
@@ -153,7 +153,7 @@
       <p class="text-sm text-zinc-600 dark:text-zinc-400">{t('orgs.empty', 'No organizations yet.')}</p>
       <a
         href="/app/orgs/new"
-        class="mt-4 inline-block rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+        class="mt-4 inline-block rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
       >{t('orgs.empty-cta', 'Create your first organization')}</a>
     </div>
   {:else}

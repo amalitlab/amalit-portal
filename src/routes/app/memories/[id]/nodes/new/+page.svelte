@@ -373,7 +373,7 @@
         type="submit"
         aria-disabled={$submitting || !!submitDisabledReason}
         aria-describedby={submitDisabledReason && !$submitting ? 'submit-disabled-reason' : undefined}
-        class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-indigo-600"
+        class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-indigo-600"
       >
         {$submitting ? createNodeStrings.submitting() : createNodeStrings.submit()}
       </button>

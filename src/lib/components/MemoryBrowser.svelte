@@ -1191,6 +1191,23 @@
     return remapDomains(() => 'all', () => 'all');
   });
 
+  // #3219: the graph builds its datasets once, in onMount, and the memory layout
+  // keeps this component mounted while `nodes` is replaced (memory switch,
+  // invalidation). The key therefore has to follow what the canvas is BUILT FROM,
+  // not a proxy for it: a count misses a same-sized swap, and ids miss a rename or
+  // a changed relationship on the same node. Fingerprint the graph data itself,
+  // with each list sorted so a pure reorder of the same nodes does not remount and
+  // lose the viewport. JSON, so no id alphabet can make two different sets collide.
+  const graphDataKey = $derived.by(() => {
+    const byJson = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+    const sorted = (xs: unknown[]) => xs.map((x) => JSON.stringify(x)).sort(byJson);
+    return JSON.stringify([
+      sorted(graphViewData.topics),
+      sorted(graphViewData.folderNodes),
+      sorted(graphViewData.hierEdges),
+    ]);
+  });
+
   // ── Memory colors ─────────────────────────────────────────────────────
   const memoryColors = ['#58a6ff', '#3fb950', '#d29922', '#bc8cff', '#f97583', '#56d4dd'];
   const memoryColorMap = $derived.by(() => {
@@ -1800,7 +1817,7 @@
                this term the count, tree and table update while the canvas keeps
                its old nodes. Same trap as #616, same file, caught by the same
                reviewer. -->
-          {#key resultsVersion + ':' + filteredNodes.length + ':' + showHidden + ':' + [...activeMemoryUrns].join(',') + ':' + [...activeNodeTypes].join(',') + ':' + [...activeTags].join(',') + ':' + keyword}
+          {#key resultsVersion + ':' + filteredNodes.length + ':' + graphDataKey + ':' + showHidden + ':' + [...activeMemoryUrns].join(',') + ':' + [...activeNodeTypes].join(',') + ':' + [...activeTags].join(',') + ':' + keyword}
             <TopicGraph data={graphViewData} {focusId} {basePath} />
           {/key}
         </div>

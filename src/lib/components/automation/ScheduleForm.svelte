@@ -258,7 +258,7 @@
 
   <div class="flex flex-wrap items-center gap-3">
     <button type="submit" disabled={!canSubmit || submitting} aria-disabled={!canSubmit || submitting}
-      class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50">
+      class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50">
       {submitLabel}
     </button>
     {#if blockedReason}<p class="text-sm text-zinc-600 dark:text-zinc-400" data-testid="schedule-form-blocked">{blockedReason}</p>{/if}

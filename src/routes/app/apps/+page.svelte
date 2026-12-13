@@ -63,7 +63,7 @@
     </div>
     <a
       href="/app/apps/new"
-      class="rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+      class="rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-700"
     >{t('my-apps.new', 'New app')}</a>
   </div>
 
@@ -74,7 +74,7 @@
   {:else if rows.length === 0}
     <div class="rounded-xl border border-dashed border-zinc-300 bg-white p-10 text-center dark:border-zinc-700 dark:bg-zinc-900">
       <p class="text-sm text-zinc-600 dark:text-zinc-400">{t('my-apps.empty', "You don't have any personal apps yet.")}</p>
-      <a href="/app/apps/new" class="mt-4 inline-block rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500">{t('my-apps.empty-cta', 'Create your first app')}</a>
+      <a href="/app/apps/new" class="mt-4 inline-block rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">{t('my-apps.empty-cta', 'Create your first app')}</a>
     </div>
   {:else}
     <DataTable

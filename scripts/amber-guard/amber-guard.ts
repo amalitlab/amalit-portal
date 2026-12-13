@@ -255,32 +255,32 @@ export function inspectSource(file: string, source: string, colors: readonly str
     };
     visitJson(JSON.parse(source), '$');
   }
-  const inspectScript = (script: string, offset: number): void => {
+  const inspectScript = (script: string, offset: number, colourOnly = false): void => {
     const ast = ts.createSourceFile(file, script, ts.ScriptTarget.Latest, true, file.endsWith('.tsx') || file.endsWith('.jsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
     if ((ast as ts.SourceFile & { parseDiagnostics?: readonly ts.Diagnostic[] }).parseDiagnostics?.length) throw new Error(`Unparseable script in ${file}`);
-    const closedTs = (node: ts.Expression): boolean => {
+    const closedTs = (node: ts.Expression, unwrapTypes = false): boolean => {
       if (ts.isStringLiteralLike(node) || ts.isNumericLiteral(node) || node.kind === ts.SyntaxKind.TrueKeyword || node.kind === ts.SyntaxKind.FalseKeyword || node.kind === ts.SyntaxKind.NullKeyword) return true;
-      if (ts.isParenthesizedExpression(node)) return closedTs(node.expression);
-      if (ts.isConditionalExpression(node)) return closedTs(node.whenTrue) && closedTs(node.whenFalse);
-      if (ts.isBinaryExpression(node)) return node.operatorToken.kind === ts.SyntaxKind.PlusToken && staticTsString(node) !== null;
+      if (ts.isParenthesizedExpression(node) || (unwrapTypes && (ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isNonNullExpression(node)))) return closedTs(node.expression, unwrapTypes);
+      if (ts.isConditionalExpression(node)) return closedTs(node.whenTrue, unwrapTypes) && closedTs(node.whenFalse, unwrapTypes);
+      if (ts.isBinaryExpression(node)) return node.operatorToken.kind === ts.SyntaxKind.PlusToken && staticTsString(node, unwrapTypes) !== null;
       return false;
     };
-    const weakBranch = (node: ts.Expression): boolean => {
-      if (ts.isParenthesizedExpression(node)) return weakBranch(node.expression);
-      const literal = staticTsString(node);
+    const weakBranch = (node: ts.Expression, unwrapTypes = false): boolean => {
+      if (ts.isParenthesizedExpression(node) || (unwrapTypes && (ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isNonNullExpression(node)))) return weakBranch(node.expression, unwrapTypes);
+      const literal = staticTsString(node, unwrapTypes);
       if (literal !== null) return isWeakColor(literal);
-      return ts.isConditionalExpression(node) && (weakBranch(node.whenTrue) || weakBranch(node.whenFalse));
+      return ts.isConditionalExpression(node) && (weakBranch(node.whenTrue, unwrapTypes) || weakBranch(node.whenFalse, unwrapTypes));
     };
-    const staticTsString = (node: ts.Expression): string | null => {
+    const staticTsString = (node: ts.Expression, unwrapTypes = false): string | null => {
       if (ts.isStringLiteralLike(node)) return node.text;
-      if (ts.isParenthesizedExpression(node)) return staticTsString(node.expression);
+      if (ts.isParenthesizedExpression(node) || (unwrapTypes && (ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isNonNullExpression(node)))) return staticTsString(node.expression, unwrapTypes);
       if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
-        const left = staticTsString(node.left);
-        const right = staticTsString(node.right);
+        const left = staticTsString(node.left, unwrapTypes);
+        const right = staticTsString(node.right, unwrapTypes);
         return left === null || right === null ? null : left + right;
       }
       if (ts.isTemplateExpression(node)) {
-        const parts = node.templateSpans.map((span) => staticTsString(span.expression));
+        const parts = node.templateSpans.map((span) => staticTsString(span.expression, unwrapTypes));
         return parts.some((part) => part === null) ? null : node.head.text + node.templateSpans.map((span, i) => parts[i] + span.literal.text).join('');
       }
       return null;
@@ -292,7 +292,7 @@ export function inspectSource(file: string, source: string, colors: readonly str
       return (ts.isBinaryExpression(parent) && parent.operatorToken.kind === ts.SyntaxKind.PlusToken && staticTsString(parent) !== null) || (ts.isTemplateSpan(parent) && ts.isTemplateExpression(parent.parent) && staticTsString(parent.parent) !== null);
     };
     const visit = (node: ts.Node): void => {
-      if (ts.isVariableDeclaration(node) && node.initializer && ts.isVariableDeclarationList(node.parent) && (node.parent.flags & ts.NodeFlags.Const) && ts.isVariableStatement(node.parent.parent) && ts.isSourceFile(node.parent.parent.parent)) {
+      if (!colourOnly && ts.isVariableDeclaration(node) && node.initializer && ts.isVariableDeclarationList(node.parent) && (node.parent.flags & ts.NodeFlags.Const) && ts.isVariableStatement(node.parent.parent) && ts.isSourceFile(node.parent.parent.parent)) {
         const value = staticTsString(node.initializer);
         // A known but incomplete token can still be extended elsewhere.
         const incomplete = value !== null && (['text-amber-50', ...[1,2,3,4,5,6,7].map((n) => `text-amber-${n}00`)].some((token) =>
@@ -301,14 +301,14 @@ export function inspectSource(file: string, source: string, colors: readonly str
           staticRanges.push([offset + node.initializer.getStart(ast), offset + node.initializer.end]);
         }
       }
-      if (ts.isStringLiteralLike(node)) {
+      if (!colourOnly && ts.isStringLiteralLike(node)) {
         if (!enclosedInStatic(node)) encodedTokens(node.text, offset + node.getStart(ast), offset + node.end);
       }
-      if (ts.isPropertyAssignment(node) && ((ts.isIdentifier(node.name) && node.name.text === 'color') || (ts.isStringLiteralLike(node.name) && node.name.text === 'color')) && weakBranch(node.initializer)) {
+      if (ts.isPropertyAssignment(node) && ((ts.isIdentifier(node.name) && node.name.text === 'color') || (ts.isStringLiteralLike(node.name) && node.name.text === 'color')) && weakBranch(node.initializer, true)) {
         findings.push(withPosition({ file, kind: 'weak', signature: `object color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` }, offset + node.getStart(ast)));
-        if (!closedTs(node.initializer)) findings.push({ file, kind: 'unresolved', signature: `dynamic object color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
+        if (!closedTs(node.initializer, true)) findings.push({ file, kind: 'unresolved', signature: `dynamic object color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
       }
-      if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+      if (!colourOnly && ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
         const value = staticTsString(node);
         if (value !== null) {
           if (!enclosedInStatic(node)) encodedTokens(value, offset + node.getStart(ast), offset + node.end);
@@ -322,15 +322,18 @@ export function inspectSource(file: string, source: string, colors: readonly str
           findings.push({ file, kind: 'unresolved', signature: `dynamic style color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
         }
       }
-      if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isPropertyAccessExpression(node.left) && node.left.name.text === 'cssText' && ts.isPropertyAccessExpression(node.left.expression) && node.left.expression.name.text === 'style' && !closedTs(node.right)) {
-        findings.push({ file, kind: 'unresolved', signature: `dynamic cssText @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
-      }
       if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'setProperty' && ts.isPropertyAccessExpression(node.expression.expression) && node.expression.expression.name.text === 'style' && node.arguments.length >= 2 && (!ts.isStringLiteralLike(node.arguments[0]) || node.arguments[0].text.toLowerCase() === 'color') && !closedTs(node.arguments[1])) {
         findings.push({ file, kind: 'unresolved', signature: `dynamic style property @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
       }
       if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'setProperty' && ts.isPropertyAccessExpression(node.expression.expression) && node.expression.expression.name.text === 'style' && node.arguments.length >= 2 && ts.isStringLiteralLike(node.arguments[0]) && node.arguments[0].text.toLowerCase() === 'color' && weakBranch(node.arguments[1])) {
         findings.push(withPosition({ file, kind: 'weak', signature: `style color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` }, offset + node.getStart(ast)));
       }
+      if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isPropertyAccessExpression(node.left) && node.left.name.text === 'cssText' && ts.isPropertyAccessExpression(node.left.expression) && node.left.expression.name.text === 'style' && !closedTs(node.right)) {
+        findings.push({ file, kind: 'unresolved', signature: `dynamic cssText @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
+      }
+      // The new Svelte sites are gated for colour and cssText only; other
+      // script checks remain with their existing expression-site coverage.
+      if (colourOnly) { ts.forEachChild(node, visit); return; }
       if (ts.isTemplateExpression(node)) {
         const parts = node.templateSpans.map((span) => staticTsString(span.expression));
         if (parts.every((part) => part !== null)) {
@@ -390,12 +393,29 @@ export function inspectSource(file: string, source: string, colors: readonly str
       if (!value || typeof value !== 'object') return;
       if (Array.isArray(value)) { value.forEach(walk); return; }
       const node = value as Node;
-      const inspectExpression = (expression: Node | undefined) => {
+      const inspectExpression = (expression: Node | undefined, colourOnly = false) => {
         if (!expression || typeof expression.start !== 'number' || typeof expression.end !== 'number') return;
         const start = expression.start;
-        inspectScript(`(${source.slice(start, expression.end)})`, start - 1);
+        inspectScript(`(${source.slice(start, expression.end)})`, start - 1, colourOnly);
+      };
+      const inspectPatternDefaults = (pattern: Node | undefined): void => {
+        if (!pattern) return;
+        if (pattern.type === 'AssignmentPattern') {
+          inspectExpression(pattern.right as Node | undefined, true);
+          inspectPatternDefaults(pattern.left as Node | undefined);
+        } else if (pattern.type === 'ObjectPattern') {
+          for (const property of (pattern.properties as Node[] ?? [])) inspectPatternDefaults(property);
+        } else if (pattern.type === 'ArrayPattern') {
+          for (const element of (pattern.elements as (Node | null)[] ?? [])) inspectPatternDefaults(element ?? undefined);
+        } else if (pattern.type === 'Property') inspectPatternDefaults(pattern.value as Node | undefined);
+        else if (pattern.type === 'RestElement') inspectPatternDefaults(pattern.argument as Node | undefined);
       };
       if (['ExpressionTag', 'OnDirective', 'UseDirective', 'AttachTag', 'SpreadAttribute', 'RenderTag', 'EachBlock', 'AwaitBlock'].includes(node.type ?? '')) inspectExpression(node.expression);
+      if (['KeyBlock', 'ClassDirective', 'TransitionDirective', 'AnimateDirective'].includes(node.type ?? '')) inspectExpression(node.expression, true);
+      if (node.type === 'BindDirective' && (node.expression as Node | undefined)?.type === 'SequenceExpression') inspectExpression(node.expression, true);
+      if (node.type === 'SvelteElement') inspectExpression(node.tag as Node | undefined, true);
+      if (node.type === 'EachBlock') inspectPatternDefaults(node.context as Node | undefined);
+      if (node.type === 'SnippetBlock') for (const parameter of (node.parameters as Node[] ?? [])) inspectPatternDefaults(parameter);
       if (node.type === 'IfBlock') inspectExpression(node.test as Node);
       if (node.type === 'EachBlock') inspectExpression(node.key as Node);
       if (node.type === 'ConstTag') {
@@ -406,7 +426,7 @@ export function inspectSource(file: string, source: string, colors: readonly str
         const parts = Array.isArray(node.value) ? node.value as Node[] : [node.value as Node];
         if (parts.some((part) => part?.type === 'ExpressionTag' && !closed(part.expression))) findings.push({ file, kind: 'unresolved', signature: `dynamic style @ ${normalize(source.slice(node.start, node.end))}` });
         const raw = source.slice(node.start, node.end);
-        if (node.type === 'StyleDirective' && weakColorPart.test(raw)) findings.push(withPosition({ file, kind: 'weak', signature: `style color @ ${normalize(raw)}` }, node.start!));
+        if (node.type === 'StyleDirective' && (weakColorPart.test(raw) || parts.some((part) => part?.type === 'ExpressionTag' && weakSvelteBranch(part.expression)))) findings.push(withPosition({ file, kind: 'weak', signature: `style color @ ${normalize(raw)}` }, node.start!));
         if (node.type === 'Attribute' && parts.some((part) => part?.type === 'ExpressionTag' && typeof part.expression?.start === 'number' && /(?<![\w-])color\s*:[^;]*$/i.test(source.slice(node.start, part.expression.start)) && weakSvelteBranch(part.expression))) findings.push(withPosition({ file, kind: 'weak', signature: `style color @ ${normalize(raw)}` }, node.start!));
       }
       // Inspect a real element's own attributes, including literal hexes in

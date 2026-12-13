@@ -14,6 +14,7 @@
     "test:team-chat-avatar-contrast": "node scripts/test-team-chat-avatar-contrast.mjs",
     "test:node-phone-layout": "node scripts/test-node-phone-layout.mjs",
     "test:low-contrast": "node scripts/test-low-contrast-layout.mjs",
+    "test:command-bar-hint": "node scripts/test-command-bar-hint-layout.mjs",
     "test:node-alert-layout": "node scripts/test-node-alert-layout.mjs",
     "test:usage-toolbar-layout": "node scripts/test-usage-toolbar-layout.mjs",
     "test:worker-title-row-layout": "node scripts/test-worker-title-row-layout.mjs",

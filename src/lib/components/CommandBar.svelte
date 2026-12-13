@@ -291,17 +291,6 @@
        the highlighted command's color. -->
   <div class={containerClass}>
     <div class="relative min-w-0 flex-1">
-      {#if argHint}
-        <div
-          aria-hidden="true"
-          class="pointer-events-none absolute inset-0 flex items-center overflow-hidden whitespace-pre px-3 py-1.5 text-sm"
-        >
-          <span class="invisible">{value}</span><span
-            class={dark ? 'text-zinc-400' : 'text-zinc-600'}>{argHint}</span
-          >
-        </div>
-      {/if}
-
       <input
         bind:this={inputEl}
         bind:value
@@ -330,6 +319,18 @@
         class="relative w-full bg-transparent px-3 py-1.5 text-sm focus:outline-none
           {dark ? 'text-zinc-100 placeholder-zinc-400' : 'text-zinc-900 placeholder-zinc-500'}"
       />
+
+      <!-- After the input, so it paints above it: app.css gives the input a white fill in light (#3207). -->
+      {#if argHint}
+        <div
+          aria-hidden="true"
+          class="pointer-events-none absolute inset-0 flex items-center overflow-hidden whitespace-pre px-3 py-1.5 text-sm"
+        >
+          <span class="invisible">{value}</span><span
+            class={dark ? 'text-zinc-400' : 'text-zinc-600'}>{argHint}</span
+          >
+        </div>
+      {/if}
     </div>
 
     {#if mounted && !activated && !value && !showSwitch}

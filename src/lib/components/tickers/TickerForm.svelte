@@ -274,7 +274,7 @@
       {/if}
     </LiveRegion>
     <TaskWarnings warnings={warnings} more={moreWarnings} />
-    <button type="submit" disabled={submitting} class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50">
+    <button type="submit" disabled={submitting} class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
       {#if submitting}{t('app.tickers.write.saving', 'Saving…')}{:else if editing}{t('app.tickers.write.save', 'Save')}{:else}{t('app.tickers.write.create', 'Create')}{/if}
     </button>
   </form>

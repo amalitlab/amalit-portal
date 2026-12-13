@@ -75,7 +75,7 @@
       </p>
     </div>
     <!-- Offered to everyone: the server decides who may create (an organization admin), and the refusal is in plain words. -->
-    <a href="{basePath}/automations/new-schedule" class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500">{t('app.automations.new-schedule', 'New schedule')}</a>
+    <a href="{basePath}/automations/new-schedule" class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700">{t('app.automations.new-schedule', 'New schedule')}</a>
   </div>
 
   {#if rows.length === 0}

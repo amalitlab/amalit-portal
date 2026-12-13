@@ -136,7 +136,7 @@
                 type="submit"
                 disabled={$runSubmitting}
                 onclick={() => prepareRun(flow.entry.urn)}
-                class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+                class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
               >▶ {t('flows.run', 'Run')}</button>
             </form>
           </li>
