@@ -170,7 +170,7 @@
                       type="button"
                       onclick={() => select(row.original)}
                       aria-label={pickerStrings.selectNamed(row.original.name)}
-                      class="rounded bg-indigo-500 px-3 py-1 text-xs font-medium text-white pointer-coarse:min-h-11 hover:bg-indigo-600 dark:bg-indigo-600 dark:hover:bg-indigo-700"
+                      class="rounded bg-indigo-600 px-3 py-1 text-xs font-medium text-white pointer-coarse:min-h-11 hover:bg-indigo-700"
                     >
                       {pickerStrings.select()}
                     </button>

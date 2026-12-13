@@ -65,17 +65,19 @@ describe('SelectMemory remote: a click on a stale row attaches nothing', () => {
 });
 
 describe('SelectMemory remote: a stale row looks disabled', () => {
-  it('reads dimmed with no hover or active colour while loading, and normal when settled', () => {
+  it('reads greyed with no hover or active colour while loading, and normal when settled', () => {
     const { props, remote } = open({ loading: true });
     const stale = row('Atlas KB');
     expect(stale.getAttribute('aria-disabled')).toBe('true');
-    expect(stale.classList.contains('opacity-50')).toBe(true);
+    // #3253: greyed with an opaque fill, so the label stays readable; opacity dimmed it to about 2:1.
+    expect(stale.classList.contains('bg-zinc-600')).toBe(true);
+    expect(stale.classList.contains('opacity-50')).toBe(false);
     expect(stale.classList.contains('cursor-not-allowed')).toBe(true);
-    expect(stale.className).not.toContain('hover:bg-indigo-600');
+    expect(stale.className).not.toContain('hover:bg-indigo-700');
     props.remote = { ...remote, loading: false }; flushSync();
     const settled = row('Atlas KB');
-    expect(settled.classList.contains('opacity-50')).toBe(false);
-    expect(settled.className).toContain('hover:bg-indigo-600');
+    expect(settled.classList.contains('bg-zinc-600')).toBe(false);
+    expect(settled.className).toContain('hover:bg-indigo-700');
   });
 });
 

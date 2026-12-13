@@ -1247,7 +1247,7 @@
         <button onclick={() => toggleDropdown('memory')}
           class="flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition
             {activeMemoryUrns.size > 0 ? 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-700 dark:bg-indigo-950 dark:text-indigo-300' : 'border-zinc-300 text-zinc-600 hover:border-zinc-400 dark:border-zinc-700 dark:text-zinc-400 dark:hover:border-zinc-600'}">
-          Memories {#if activeMemoryUrns.size > 0}<span class="rounded-full bg-indigo-500 px-1.5 text-[10px] text-white">{activeMemoryUrns.size}</span>{/if}
+          Memories {#if activeMemoryUrns.size > 0}<span class="rounded-full bg-indigo-600 px-1.5 text-[10px] text-white">{activeMemoryUrns.size}</span>{/if}
           <svg width="10" height="10" viewBox="0 0 10 10" class="transition-transform {openDropdown === 'memory' ? 'rotate-180' : ''}"><path d="M2 4 L5 7 L8 4" stroke="currentColor" fill="none" stroke-width="1.5"/></svg>
         </button>
         {#if openDropdown === 'memory'}
@@ -1275,7 +1275,7 @@
           aria-describedby={refinementHintId}
           class="flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-50
             {activeNodeTypes.size > 0 ? 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-700 dark:bg-indigo-950 dark:text-indigo-300' : 'border-zinc-300 text-zinc-600 hover:border-zinc-400 dark:border-zinc-700 dark:text-zinc-400 dark:hover:border-zinc-600'}">
-          Node Types {#if activeNodeTypes.size > 0}<span class="rounded-full bg-indigo-500 px-1.5 text-[10px] text-white">{activeNodeTypes.size}</span>{/if}
+          Node Types {#if activeNodeTypes.size > 0}<span class="rounded-full bg-indigo-600 px-1.5 text-[10px] text-white">{activeNodeTypes.size}</span>{/if}
           <svg width="10" height="10" viewBox="0 0 10 10" class="transition-transform {openDropdown === 'type' ? 'rotate-180' : ''}"><path d="M2 4 L5 7 L8 4" stroke="currentColor" fill="none" stroke-width="1.5"/></svg>
         </button>
         {#if openDropdown === 'type' && !refinementsOff}
@@ -1319,7 +1319,7 @@
           aria-describedby={refinementHintId}
           class="flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition disabled:cursor-not-allowed disabled:opacity-50
             {activeTags.size > 0 ? 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-700 dark:bg-indigo-950 dark:text-indigo-300' : 'border-zinc-300 text-zinc-600 hover:border-zinc-400 dark:border-zinc-700 dark:text-zinc-400 dark:hover:border-zinc-600'}">
-          Tags {#if activeTags.size > 0}<span class="rounded-full bg-indigo-500 px-1.5 text-[10px] text-white">{activeTags.size}</span>{/if}
+          Tags {#if activeTags.size > 0}<span class="rounded-full bg-indigo-600 px-1.5 text-[10px] text-white">{activeTags.size}</span>{/if}
           <svg width="10" height="10" viewBox="0 0 10 10" class="transition-transform {openDropdown === 'tags' ? 'rotate-180' : ''}"><path d="M2 4 L5 7 L8 4" stroke="currentColor" fill="none" stroke-width="1.5"/></svg>
         </button>
         {#if openDropdown === 'tags' && !refinementsOff}
@@ -1379,7 +1379,7 @@
           title="Scope the search to specific fields (ranking weight, not a hard filter)"
           class="flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition
             {searchFields.size > 0 ? 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-700 dark:bg-indigo-950 dark:text-indigo-300' : 'border-zinc-300 text-zinc-600 hover:border-zinc-400 dark:border-zinc-700 dark:text-zinc-400 dark:hover:border-zinc-600'}">
-          Fields {#if searchFields.size > 0}<span class="rounded-full bg-indigo-500 px-1.5 text-[10px] text-white">{searchFields.size}</span>{/if}
+          Fields {#if searchFields.size > 0}<span class="rounded-full bg-indigo-600 px-1.5 text-[10px] text-white">{searchFields.size}</span>{/if}
           <svg width="10" height="10" viewBox="0 0 10 10" class="transition-transform {openDropdown === 'fields' ? 'rotate-180' : ''}"><path d="M2 4 L5 7 L8 4" stroke="currentColor" fill="none" stroke-width="1.5"/></svg>
         </button>
         {#if openDropdown === 'fields'}
@@ -1407,7 +1407,7 @@
         title="Filter and sort by structured properties"
         class="flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition
           {structuredActiveCount > 0 ? 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-700 dark:bg-indigo-950 dark:text-indigo-300' : 'border-zinc-300 text-zinc-600 hover:border-zinc-400 dark:border-zinc-700 dark:text-zinc-400 dark:hover:border-zinc-600'}">
-        Properties {#if structuredActiveCount > 0}<span class="rounded-full bg-indigo-500 px-1.5 text-[10px] text-white">{structuredActiveCount}</span>{/if}
+        Properties {#if structuredActiveCount > 0}<span class="rounded-full bg-indigo-600 px-1.5 text-[10px] text-white">{structuredActiveCount}</span>{/if}
         <svg width="10" height="10" viewBox="0 0 10 10" class="transition-transform {openDropdown === 'properties' ? 'rotate-180' : ''}"><path d="M2 4 L5 7 L8 4" stroke="currentColor" fill="none" stroke-width="1.5"/></svg>
       </button>
       {#if openDropdown === 'properties'}
