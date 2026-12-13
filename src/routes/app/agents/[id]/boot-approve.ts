@@ -26,7 +26,7 @@ export type ApproveSubject = { id: string; revision: number; pending: boolean };
 export const READ_BACK_TIMEOUT_MS = 15_000;
 
 /** A read that shows what is there. A failed boot prompt read comes back as data too, and does not count. */
-const answeredRead = (source: BootSourceView | undefined) =>
+const isUsableBootSource = (source: BootSourceView | undefined) =>
   !!source && source.mode !== 'unknown'
   && !(source.mode === 'source' && !source.compiled && !source.noPointer)
   && !(source.mode === 'source-missing' && !source.compiled && source.canStart);
@@ -56,7 +56,9 @@ export function createBootApprove(initial: ApproveForm, hooks: BootApproveHooks)
   // stands in for the second. It is over when a read of the tab arrives, not when the promise ends.
   const readBackFailed = writable(false);
   const readingBack = writable(false);
-  let readDue = false;
+  let awaitingUsableRead = false;
+  // The press a retry was made for. A usable read releases it, never the retry's promise, which may end without a load.
+  let retried: Press | null = null;
   let latestRead = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const settleRead = (failed: boolean) => {
@@ -64,16 +66,15 @@ export function createBootApprove(initial: ApproveForm, hooks: BootApproveHooks)
     readingBack.set(false);
     readBackFailed.set(failed);
   };
-  /** Resolves true when the reload did not reject. */
-  function readBack(): Promise<boolean> {
+  function readBack(): Promise<void> {
     const read = ++latestRead;
-    readDue = true;
+    awaitingUsableRead = true;
     readingBack.set(true);
     clearTimeout(timer);
     timer = setTimeout(() => settleRead(true), READ_BACK_TIMEOUT_MS);
-    return invalidateAll().then(() => true, () => {
-      if (read === latestRead) settleRead(true);
-      return false;
+    // A rejection says nothing once a newer read-back is out, or a usable read has already arrived.
+    return invalidateAll().then(() => {}, () => {
+      if (read === latestRead && awaitingUsableRead) settleRead(true);
     });
   }
   const unconfirmed = postFailureText({ kind: 'change', what: t('form.boot-approve.unconfirmed', 'the revision was approved') });
@@ -130,15 +131,18 @@ export function createBootApprove(initial: ApproveForm, hooks: BootApproveHooks)
     /** The reader asks for the failed read-back again. It only re-reads: nothing is sent to the server's mutations. */
     retryReadBack() {
       if (get(readingBack)) return;
-      const press = answered;
-      void readBack().then((ok) => { if (ok) release(press); });
+      retried = answered;
+      void readBack();
     },
     /** A load of the tab arrived. */
     onTabRead(source: BootSourceView | undefined) {
-      if (!readDue && !get(readBackFailed)) return;
-      const answeredNow = answeredRead(source);
-      if (answeredNow) readDue = false;
-      settleRead(!answeredNow);
+      if (!awaitingUsableRead && !get(readBackFailed)) return;
+      const usable = isUsableBootSource(source);
+      if (usable) {
+        awaitingUsableRead = false;
+        release(retried);
+      }
+      settleRead(!usable);
     },
     dispose() { clearTimeout(timer); },
     /** A read of the panel arrived. Releases the lock if it shows that the pressed revision is no longer the one waiting. */

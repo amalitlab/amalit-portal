@@ -1001,6 +1001,21 @@ describe('portal#3238: a failed read-back after an Approve answer is shown, with
     expect(notice(page.root)).toHaveLength(0);
   });
 
+  it('an older read-back that rejects while the retry is out leaves the retry running', async () => {
+    const page = await open();
+    fakeTimers();
+    let rejectFirst!: (e: Error) => void;
+    navigationHooks.onInvalidateAll = () => new Promise<void>((_r, no) => (rejectFirst = no));
+    await hiddenAnswer(page);
+    await elapse(15_000);
+    navigationHooks.onInvalidateAll = hung;
+    retry(page.root)!.click();
+    await settle();
+    rejectFirst(new Error('late'));
+    await settle();
+    expect(retry(page.root)!.getAttribute('aria-disabled')).toBe('true');
+  });
+
   it('a retry that succeeds unlocks an Approve still held by a read-back that never settled', async () => {
     const page = await open();
     fakeTimers();

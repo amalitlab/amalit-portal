@@ -16,7 +16,8 @@
   $effect(() => approveForm.readBackFailed.subscribe((now) => {
     if (now || !region?.contains(document.activeElement)) return;
     const panel = region.closest<HTMLElement>('[data-boot-panel]');
-    void tick().then(() => panel?.focus({ preventScroll: true }));
+    // Only if focus is still lost: something else may have taken it by the time the button is gone.
+    void tick().then(() => { if (document.activeElement === document.body) panel?.focus({ preventScroll: true }); });
   }));
 </script>
 
