@@ -10,6 +10,7 @@ import TopicGraph from './TopicGraph.svelte';
 // it makes on the network. Clicking is driven through that captured handler,
 // the same entry a real canvas click takes.
 const clickHandlers: Array<(p: { nodes: string[] }) => void> = [];
+const unselectAll = vi.fn();
 vi.mock('vis-network/standalone', () => {
   class DataSet {
     update() {}
@@ -23,7 +24,9 @@ vi.mock('vis-network/standalone', () => {
     once() {}
     focus() {}
     selectNodes() {}
-    unselectAll() {}
+    unselectAll() {
+      unselectAll();
+    }
     setOptions() {}
     fit() {}
     destroy() {}
@@ -49,6 +52,7 @@ afterEach(() => {
   m?.unmount();
   m = undefined;
   clickHandlers.length = 0;
+  unselectAll.mockClear();
   graphState.selectedNodeId = null;
 });
 
@@ -99,5 +103,53 @@ describe('TopicGraph selected topic follows the loaded data (#3178)', () => {
 
     expect(panel()?.textContent).toContain('Rewritten');
     expect(panel()?.textContent).not.toContain('About a');
+  });
+});
+
+describe('TopicGraph clearing effect branches (#3222)', () => {
+  // A shared id that is not the gone topic ('folder-x') is set before the swap:
+  // after a plain click the clearing effect's own null write masks items 2 and 3.
+  async function swapAwayWithOtherShared() {
+    const props = await mountGraph(page(topic('a', 'alpha'), topic('b', 'beta')));
+    clickHandlers[clickHandlers.length - 1]!({ nodes: ['a'] });
+    await tick(2);
+    graphState.selectedNodeId = 'folder-x';
+    await tick(2);
+    unselectAll.mockClear();
+    props.data = page(topic('c', 'gamma'), topic('d', 'delta'));
+    await tick(3);
+    return props;
+  }
+
+  it('leaves a different shared selection alone when the selected topic goes away', async () => {
+    await swapAwayWithOtherShared();
+    expect(graphState.selectedNodeId).toBe('folder-x');
+  });
+
+  it('does not reopen the panel when the dropped topic returns', async () => {
+    const props = await swapAwayWithOtherShared();
+    expect(panel()).toBeNull();
+    props.data = page(topic('a', 'alpha'), topic('c', 'gamma'));
+    await tick(3);
+    expect(panel()).toBeNull();
+  });
+
+  it('clears the canvas selection when the selected topic goes away', async () => {
+    await swapAwayWithOtherShared();
+    expect(unselectAll).toHaveBeenCalled();
+  });
+
+  it('clears a tree-driven selection when its topic is no longer loaded', async () => {
+    const props = await mountGraph(page(topic('a', 'alpha'), topic('b', 'beta')));
+    graphState.selectedNodeId = 'b';
+    await tick(3);
+    expect(panel()?.textContent).toContain('Topic b');
+
+    props.data = page(topic('c', 'gamma'), topic('d', 'delta'));
+    await tick(3);
+
+    expect(panel()).toBeNull();
+    expect(graphState.selectedNodeId).toBeNull();
+    expect(unselectAll).toHaveBeenCalled();
   });
 });
