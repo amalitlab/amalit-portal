@@ -158,7 +158,7 @@ export function inspectSource(file: string, source: string, colors: readonly str
   if (/\.(?:html|svg|md)$/.test(file)) {
     type MarkupNode = { tagName?: string; namespaceURI?: string; childNodes?: MarkupNode[]; content?: MarkupNode; attrs?: { name: string; value: string }[]; sourceCodeLocation?: { attrs?: Record<string, { startOffset: number; endOffset: number }> } };
     const seenAttributes = new Set<number>();
-    const scanMarkup = (markup: string, offset: number | null, excluded: Array<[number, number]> = [], unmappedCode = false) => {
+    const scanMarkup = (markup: string, offset: number | null, excluded: Array<[number, number]> = []) => {
       const errors: string[] = [];
       const tree = parseFragment(markup, { sourceCodeLocationInfo: true, onParseError: (error) => errors.push(error.code) });
       if (errors.some((error) => error !== 'missing-semicolon-after-character-reference')) findings.push({ file, kind: 'unresolved', signature: `unparseable markup @ ${normalize(markup)}` });
@@ -177,8 +177,10 @@ export function inspectSource(file: string, source: string, colors: readonly str
           if (!/&(?:#|[a-z])/i.test(attrRaw)) continue;
           // marked normalizes CRLF and strips block/list prefixes. Only map an
           // attribute back when its spelling is unique; ambiguity fails closed.
+          // An unlocatable code token needs no special case here: a code
+          // occurrence of the same spelling makes it non-unique anyway.
           const first = offset === null ? source.indexOf(attrRaw) : offset + loc.startOffset;
-          if (first < 0 || (offset === null && (unmappedCode || /[\r\n]/.test(attrRaw) || source.indexOf(attrRaw, first + 1) >= 0 || excluded.some(([left, right]) => first >= left && first < right)))) {
+          if (first < 0 || (offset === null && (/[\r\n]/.test(attrRaw) || source.indexOf(attrRaw, first + 1) >= 0 || excluded.some(([left, right]) => first >= left && first < right)))) {
             findings.push({ file, kind: 'unresolved', signature: `ambiguous Markdown class @ ${normalize(attrRaw)}` });
             continue;
           }
@@ -223,7 +225,7 @@ export function inspectSource(file: string, source: string, colors: readonly str
         while (offset >= 0 && (codeRanges.some(([left, right]) => offset >= left && offset < right) || (!isComment && commentRanges.some(([left, right]) => offset >= left && offset < right)))) offset = source.indexOf(token.raw, offset + 1);
         if (unmappedCode && offset >= 0 && source.indexOf(token.raw, offset + 1) >= 0) offset = -1;
         if (offset >= 0) offsets.set(token.raw, offset + token.raw.length);
-        scanMarkup(token.raw, offset < 0 ? null : offset, [...codeRanges, ...commentRanges], unmappedCode);
+        scanMarkup(token.raw, offset < 0 ? null : offset, [...codeRanges, ...commentRanges]);
       });
     } else scanMarkup(source, 0);
   }
