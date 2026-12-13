@@ -491,27 +491,33 @@ export function inspectSource(file: string, source: string, colors: readonly str
         const start = expression.start;
         inspectScript(`(${source.slice(start, expression.end)})`, start - 1, colourOnly);
       };
-      const inspectPatternDefaults = (pattern: Node | undefined): void => {
+      const inspectBindingPattern = (pattern: Node | undefined): void => {
         if (!pattern) return;
         if (pattern.type === 'AssignmentPattern') {
           inspectExpression(pattern.right as Node | undefined, true);
-          inspectPatternDefaults(pattern.left as Node | undefined);
+          inspectBindingPattern(pattern.left as Node | undefined);
         } else if (pattern.type === 'ObjectPattern') {
-          for (const property of (pattern.properties as Node[] ?? [])) inspectPatternDefaults(property);
+          for (const property of (pattern.properties as Node[] ?? [])) inspectBindingPattern(property);
         } else if (pattern.type === 'ArrayPattern') {
-          for (const element of (pattern.elements as (Node | null)[] ?? [])) inspectPatternDefaults(element ?? undefined);
-        } else if (pattern.type === 'Property') inspectPatternDefaults(pattern.value as Node | undefined);
-        else if (pattern.type === 'RestElement') inspectPatternDefaults(pattern.argument as Node | undefined);
+          for (const element of (pattern.elements as (Node | null)[] ?? [])) inspectBindingPattern(element ?? undefined);
+        } else if (pattern.type === 'Property') {
+          // A plain key is a name, and may be a reserved word; only a computed one runs.
+          if (pattern.computed) inspectExpression(pattern.key as Node | undefined, true);
+          inspectBindingPattern(pattern.value as Node | undefined);
+        } else if (pattern.type === 'RestElement') inspectBindingPattern(pattern.argument as Node | undefined);
       };
       if (['ExpressionTag', 'OnDirective', 'UseDirective', 'AttachTag', 'SpreadAttribute', 'RenderTag', 'EachBlock', 'AwaitBlock'].includes(node.type ?? '')) inspectExpression(node.expression);
       if (['KeyBlock', 'ClassDirective', 'TransitionDirective', 'AnimateDirective'].includes(node.type ?? '')) inspectExpression(node.expression, true);
       if (node.type === 'BindDirective' && (node.expression as Node | undefined)?.type === 'SequenceExpression') inspectExpression(node.expression, true);
       if (node.type === 'SvelteElement') inspectExpression(node.tag as Node | undefined, true);
-      if (node.type === 'EachBlock') inspectPatternDefaults(node.context as Node | undefined);
-      if (node.type === 'SnippetBlock') for (const parameter of (node.parameters as Node[] ?? [])) inspectPatternDefaults(parameter);
+      if (node.type === 'EachBlock') inspectBindingPattern(node.context as Node | undefined);
+      if (node.type === 'AwaitBlock') for (const pattern of [node.value, node.error]) inspectBindingPattern(pattern as Node | undefined);
+      // A `let:` pattern is parsed as an expression, so it is read whole.
+      if (node.type === 'LetDirective') inspectExpression(node.expression as Node | undefined, true);
+      if (node.type === 'SnippetBlock') for (const parameter of (node.parameters as Node[] ?? [])) inspectBindingPattern(parameter);
       if (node.type === 'IfBlock') inspectExpression(node.test as Node);
       if (node.type === 'EachBlock') inspectExpression(node.key as Node);
-      if (node.type === 'ConstTag') {
+      if (node.type === 'ConstTag' || node.type === 'DeclarationTag') {
         const declaration = node.declaration as Node | undefined;
         if (declaration && typeof declaration.start === 'number' && typeof declaration.end === 'number') inspectScript(source.slice(declaration.start, declaration.end), declaration.start);
       }
