@@ -325,7 +325,7 @@
 
   {#if !canWrite}
     <p class="text-sm text-zinc-500 dark:text-zinc-400" data-testid="task-actions-off">
-      {t('app.tasks.write.impersonating', 'Viewing as {name}: changes are switched off in a support session.', { name: impersonating ?? '—' })}
+      {t('app.tasks.write.impersonating', 'Viewing as {name}: changes are switched off in a support session.', { name: impersonating })}
     </p>
   {:else if actions.length === 0}
     <!-- portal#2161: an ended task can't be changed, but it can still be cloned into a new one. -->
