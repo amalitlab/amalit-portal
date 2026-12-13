@@ -11,7 +11,7 @@
     organization: { label: 'Org', cls: 'bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300' },
     memory: { label: 'Memory', cls: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300' },
     node: { label: 'Node', cls: 'bg-sky-100 text-sky-700 dark:bg-sky-900/40 dark:text-sky-300' },
-    agent: { label: 'Agent', cls: 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300' },
+    agent: { label: 'Agent', cls: 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300' },
     app: { label: 'App', cls: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' },
     aiServiceConfig: { label: 'AI Config', cls: 'bg-rose-100 text-rose-700 dark:bg-rose-900/40 dark:text-rose-300' },
     agentTask: { label: t('app.search.type.task', 'Task'), cls: 'bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300' },
@@ -95,7 +95,7 @@
       value={data.q}
       placeholder={t('app.search.placeholder', 'Search by name, URN, or id…')}
       autocomplete="off"
-      class="w-full max-w-xl rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:border-zinc-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+      class="w-full max-w-xl rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-500 dark:placeholder-zinc-400 focus:border-zinc-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
     />
     <button
       type="submit"

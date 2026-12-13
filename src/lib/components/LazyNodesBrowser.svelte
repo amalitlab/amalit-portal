@@ -944,7 +944,7 @@
       <input
         type="search"
         data-testid="nodes-search"
-        class="min-w-[10rem] max-w-sm flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-500 pointer-coarse:min-h-11"
+        class="min-w-[10rem] max-w-sm flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400 pointer-coarse:min-h-11"
         placeholder={t('nodes-tab.search-placeholder', 'Search this memory')}
         aria-label={t('nodes-tab.search-label', 'Search the content of every node in this memory')}
         maxlength={SEARCH_MAX}
@@ -1035,7 +1035,7 @@
       <input
         type="text"
         data-testid="nodes-tag-input"
-        class="w-40 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs text-zinc-900 placeholder-zinc-400 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white pointer-coarse:min-h-11"
+        class="w-40 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs text-zinc-900 placeholder-zinc-500 dark:placeholder-zinc-400 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white pointer-coarse:min-h-11"
         placeholder={t('nodes-tab.tag-placeholder', 'Filter by tag')}
         aria-label={t('nodes-tab.tag-label', 'Filter by a tag')}
         maxlength={TAG_MAX}
@@ -1090,7 +1090,7 @@
         <input
           type="text"
           data-testid="nodes-object-type-input"
-          class="w-40 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs text-zinc-900 placeholder-zinc-400 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white pointer-coarse:min-h-11"
+          class="w-40 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs text-zinc-900 placeholder-zinc-500 dark:placeholder-zinc-400 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white pointer-coarse:min-h-11"
           placeholder={t('nodes-tab.object-type-placeholder', 'Filter by object type')}
           aria-label={t('nodes-tab.object-type-label', 'Filter by an object type')}
           maxlength={OBJECT_TYPE_MAX}
@@ -1125,7 +1125,7 @@
               <input
                 type="text"
                 data-testid="nodes-property-add-input"
-                class="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-2 py-1.5 font-mono text-xs text-zinc-900 placeholder-zinc-400 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white pointer-coarse:min-h-11"
+                class="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-2 py-1.5 font-mono text-xs text-zinc-900 placeholder-zinc-500 dark:placeholder-zinc-400 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white pointer-coarse:min-h-11"
                 placeholder={t('nodes-tab.property-add-placeholder', 'Field name')}
                 aria-label={t('nodes-tab.property-add-label', 'Add a column for a field')}
                 maxlength={200}

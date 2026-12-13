@@ -37,7 +37,7 @@
     },
   });
 
-  const inputClass = "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-500";
+  const inputClass = "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400";
 
   function currentHandle() {
     return user?.handle ?? user?.githubUsername ?? '';
@@ -130,7 +130,7 @@
               aria-invalid={!!handleError}
               aria-describedby={handleError ? 'editHandleError' : 'editHandleHelp'}
               {...$profileConstraints.handle}
-              class="w-full rounded-r-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-500 {handleError ? 'border-red-500 focus:border-red-500' : ''}" />
+              class="w-full rounded-r-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400 {handleError ? 'border-red-500 focus:border-red-500' : ''}" />
           </div>
           {#if handleError}
             <p id="editHandleError" class="mt-1 text-xs text-red-600 dark:text-red-400">{handleError}</p>
@@ -305,7 +305,7 @@
             spellcheck="false"
             bind:value={deleteConfirmText}
             placeholder={DELETE_CONFIRMATION_TOKEN}
-            class="w-full rounded-lg border border-red-300 bg-white px-3 py-2 font-mono text-sm text-zinc-900 placeholder-zinc-400 focus:border-red-500 focus:outline-none dark:border-red-800 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-600"
+            class="w-full rounded-lg border border-red-300 bg-white px-3 py-2 font-mono text-sm text-zinc-900 placeholder-zinc-500 focus:border-red-500 focus:outline-none dark:border-red-800 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400"
           />
           <div class="flex items-center gap-3">
             <!-- The disabled-until-typed gate is a JS-only enhancement: it must

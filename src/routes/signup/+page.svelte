@@ -128,7 +128,7 @@
           aria-invalid={!!emailError}
           aria-describedby={emailError ? 'signupEmailError' : undefined}
           {...$emailConstraints.email}
-          class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-500 {emailError ? 'border-red-500 focus:border-red-500' : ''}"
+          class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400 {emailError ? 'border-red-500 focus:border-red-500' : ''}"
         />
         {#if emailError}
           <p id="signupEmailError" class="mt-2 text-sm text-red-500">{emailError}</p>

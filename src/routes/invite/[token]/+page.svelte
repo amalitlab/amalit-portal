@@ -147,7 +147,7 @@
                   aria-invalid={!!emailError}
                   aria-describedby={emailError ? 'inviteEmailError' : undefined}
                   {...$emailConstraints.email}
-                  class="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white placeholder-zinc-500 focus:border-indigo-500 focus:outline-none {emailError ? 'border-red-500 focus:border-red-500' : ''}" />
+                  class="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white placeholder-zinc-500 dark:placeholder-zinc-400 focus:border-indigo-500 focus:outline-none {emailError ? 'border-red-500 focus:border-red-500' : ''}" />
                 {#if emailError}
                   <p id="inviteEmailError" class="mt-1 text-xs text-red-400">{emailError}</p>
                 {/if}

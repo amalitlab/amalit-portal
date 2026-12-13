@@ -3,6 +3,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { taskStateChipClass } from '$lib/agent-tasks/status';
+import { statusChipClass } from '$lib/flow/runs';
 
 const appCss = readFileSync('src/app.css', 'utf8');
 const tailwind = readFileSync('node_modules/tailwindcss/theme.css', 'utf8');
@@ -93,6 +94,16 @@ describe('text on filled chips and buttons (#3160 rows 1, 2, 3, 5, 12)', () => {
     const chip = site(`${lib}/agent-tester/FixtureList.svelte`, /return '(bg-zinc-100 [^']+)';/);
     expect(ratio(colour(chip, 'text'), colour(chip, 'bg'))).toBeGreaterThanOrEqual(4.5);
     expect(ratio(colour(chip, 'text', 'dark:'), colour(chip, 'bg', 'dark:'))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  // Measured 4.496:1 on all three real routes, a rounding step under the bar.
+  it('row 10: the PUBLIC, Agent and completed-run chips', () => {
+    const chips = [
+      site('src/routes/app/orgs/[id]/memories/+page.svelte', /row\.badge === 'PUBLIC'\s*\n\s*\? '([^']+)'/),
+      site('src/routes/app/search/+page.svelte', /agent: \{ label: 'Agent', cls: '([^']+)'/),
+      statusChipClass('COMPLETED'),
+    ];
+    for (const chip of chips) expect(ratio(colour(chip, 'text'), colour(chip, 'bg'))).toBeGreaterThanOrEqual(4.6);
   });
 
   it('row 12: the cancelled task chip', () => {

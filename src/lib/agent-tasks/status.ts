@@ -71,7 +71,7 @@ export function taskStateChipClass(state: TaskDisplayState): string {
     case 'finished':
       return `${CHIP} bg-green-100 text-green-800 dark:bg-green-900/50 dark:text-green-200`;
     case 'cancelled':
-      return `${CHIP} bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400`;
+      return `${CHIP} bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400`;
     case 'unknown':
       return `${CHIP} border border-zinc-300 text-zinc-600 dark:border-zinc-600 dark:text-zinc-300`;
   }
