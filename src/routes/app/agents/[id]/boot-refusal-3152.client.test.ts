@@ -723,8 +723,10 @@ describe('portal#3235: a reload that never settles does not keep Approve locked 
   it('after a success whose own refresh hung, a Refresh that reads the same revision unlocks it', async () => {
     const { root, props, reload } = await open();
     await pressAndHang(root, props, OK());
-    navigationHooks.onInvalidateAll = () => reload(view(compiled(5)));
+    let reloaded: Promise<void> | undefined;
+    navigationHooks.onInvalidateAll = () => (reloaded = reload(view(compiled(5))));
     clickRefresh(root);
+    await reloaded;
     await settle();
     expect(btn(root).disabled).toBe(false);
   });
