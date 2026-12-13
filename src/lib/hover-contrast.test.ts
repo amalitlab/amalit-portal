@@ -2,6 +2,7 @@
 // against white on hover, and hover must differ from the resting fill.
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
+import { parse } from 'svelte/compiler';
 import { describe, expect, it } from 'vitest';
 
 const ROOT = join(__dirname, '..');
@@ -53,38 +54,51 @@ const isDisabled = (variants: string) => tokens(variants).some((v) => v === 'dis
 // A variant list as tokens; an arbitrary variant stays one token even if it holds a colon.
 const tokens = (variants: string): string[] => variants.match(/\[[^\]]*\]|[^:]+/g) ?? [];
 
-// The value of one attribute starting at `from` (just after `class=`): a quoted
-// string, or a `{...}` expression read with quote and brace tracking so a `>`
-// or `<` inside it cannot end it early. Returns the end offset (exclusive).
-function valueEnd(src: string, from: number): number {
-  const open = src[from];
-  if (open === '"' || open === "'") {
-    const close = src.indexOf(open, from + 1);
-    return close < 0 ? src.length : close + 1;
+// Every `class` attribute value in a .svelte source, as [start, end) ranges,
+// read from the parsed template (svelte/compiler), so text that merely looks
+// like `class="..."` inside another attribute's value is never a class value
+// (#3270). A hover class outside any of them (a .ts class map, a script
+// string) falls back to its own line. A source that does not parse is an
+// error naming the file.
+type Ast = { type: string; name?: string; start: number; end: number; value?: unknown; attributes?: Ast[]; [k: string]: unknown };
+function parseSvelte(file: string, src: string): Ast {
+  try {
+    return parse(src, { modern: true }) as unknown as Ast;
+  } catch (e) {
+    throw new Error(`hover-contrast: cannot parse ${file}: ${(e as Error).message}`);
   }
-  if (open !== '{') return from;
-  let depth = 0;
-  let quote = '';
-  for (let i = from; i < src.length; i++) {
-    const c = src[i];
-    if (quote) {
-      if (c === '\\') i++;
-      else if (c === quote) quote = '';
-    } else if (c === '"' || c === "'" || c === '`') quote = c;
-    else if (c === '{') depth++;
-    else if (c === '}' && --depth === 0) return i + 1;
-  }
-  return src.length;
 }
-
-// Every `class=...` attribute value in the source, as [start, end) ranges. A
-// hover class outside any of them (a .ts class map, a script string) falls
-// back to its own line.
-function classRanges(src: string): [number, number][] {
-  return [...src.matchAll(/(?<![\w-])class\s*=\s*/g)].map((m) => {
-    const from = m.index! + m[0].length;
-    return [from, valueEnd(src, from)] as [number, number];
-  });
+function elementsOf(root: Ast): Ast[] {
+  const out: Ast[] = [];
+  const walk = (n: unknown) => {
+    if (!n || typeof n !== 'object') return;
+    if (Array.isArray(n)) return n.forEach(walk);
+    const node = n as Ast;
+    if (Array.isArray(node.attributes) && typeof node.type === 'string' && node.type !== 'Script') out.push(node);
+    for (const v of Object.values(node)) if (v && typeof v === 'object') walk(v);
+  };
+  walk(root);
+  return out;
+}
+// The [start, end) of an attribute's value, or null for a valueless one.
+function valueRange(a: Ast): [number, number] | null {
+  const v = a.value;
+  if (Array.isArray(v) && v.length) return [(v[0] as Ast).start, (v[v.length - 1] as Ast).end];
+  if (v && typeof v === 'object' && !Array.isArray(v)) return [(v as Ast).start, (v as Ast).end];
+  return null;
+}
+const attrOf = (el: Ast, name: string) => (el.attributes ?? []).find((a) => a.type === 'Attribute' && a.name === name);
+// A class-carrying attribute is `class` or a component class prop (`inputClass`).
+const isClassProp = (name: string | undefined) => !!name && /^class$|[a-z]Class$/.test(name);
+function attrRanges(file: string, src: string): { classes: [number, number][]; other: [number, number][] } {
+  const out = { classes: [] as [number, number][], other: [] as [number, number][] };
+  if (!file.endsWith('.svelte')) return out;
+  for (const el of elementsOf(parseSvelte(file, src)))
+    for (const a of el.attributes ?? []) {
+      const r = a.type === 'Attribute' ? valueRange(a) : null;
+      if (r) (isClassProp(a.name) ? out.classes : out.other).push(r);
+    }
+  return out;
 }
 
 const lineOf = (src: string, idx: number) => ({
@@ -94,12 +108,14 @@ const lineOf = (src: string, idx: number) => ({
 
 function scanSource(file: string, src: string): Site[] {
   const out: Site[] = [];
-  const ranges = classRanges(src);
+  const { classes: ranges, other } = attrRanges(file, src);
   // A whole utility token: it must start at a boundary, so the part of
   // `[&>svg]:bg-indigo-600` after the colon is not read as a bare fill.
   const fillRe = new RegExp(String.raw`(?<![^\s'"\`{(])((?:${VARIANT})*)bg-indigo-(\d+)(?![\d/[\w-])`, 'g');
   for (const m of src.matchAll(HOVER)) {
     const idx = m.index! + (m[0].length - m[0].trimStart().length);
+    // Text inside some other attribute's value (a title, a data- attribute) is not a class.
+    if (other.some(([a, b]) => idx >= a && idx < b)) continue;
     const range = ranges.find(([a, b]) => idx >= a && idx < b);
     const { start, end } = range ? { start: range[0], end: range[1] } : lineOf(src, idx);
     const text = src.slice(start, end);
@@ -148,8 +164,10 @@ const translucentSites = (xs: Site[]) => xs.filter((s) => s.opacity);
 // A translucent fill blends toward its backdrop (white here, the worst case for
 // white text), so the contrast that matters is the composited colour's.
 const alphaOf = (opacity: string) => {
+  // `/50` is a percentage; `/[...]` is a CSS value, so a bare number is a fraction.
+  const bracketed = opacity.slice(1).startsWith('[');
   const raw = opacity.slice(1).replace(/^\[|\]$/g, '');
-  return raw.startsWith('.') || raw.startsWith('0.') ? parseFloat(raw) : parseFloat(raw) / 100;
+  return !bracketed || raw.endsWith('%') ? parseFloat(raw) / 100 : parseFloat(raw);
 };
 const compositedOnWhite = (s: Site) => {
   const hex = stop(s.stop);
@@ -160,23 +178,28 @@ const compositedOnWhite = (s: Site) => {
 const sitesBelowAA = (xs: Site[]) => xs.filter((s) => compositedOnWhite(s) < 4.5);
 
 // `hover:bg-indigo-500` is not AA with white text. It may appear only on the
-// unlabelled resize handle (no text to contrast): the exact utility, inside the
-// one class attribute that also carries `cursor-col-resize` in MemoryBrowser,
-// however the list is wrapped. Anywhere else is a regression.
+// unlabelled resize handle (no text to contrast): the element in MemoryBrowser
+// whose class carries `cursor-col-resize` and that is wired to `startDrag` by
+// `onmousedown`. The handler is the handle's stable identity, so a stray
+// `cursor-col-resize` element, wherever it sits in the file, is not exempt.
+// Anywhere else is a regression.
 const INDIGO_500 = /(?<![\w-])hover:bg-indigo-500(?![\w-])/g;
-// The exact file, and only the first such handle in it: a second
-// `cursor-col-resize` element with the same fill is not the handle.
 const HANDLE_FILE = 'lib/components/MemoryBrowser.svelte';
+function handleRanges(file: string, src: string): [number, number][] {
+  if (file !== HANDLE_FILE) return [];
+  return elementsOf(parseSvelte(file, src)).flatMap((el) => {
+    const c = attrOf(el, 'class');
+    const r = c && valueRange(c);
+    const drag = attrOf(el, 'onmousedown');
+    const wired = !!drag && /^\{\s*startDrag\s*\}$/.test(src.slice(drag.start, drag.end).replace(/^onmousedown=/, ''));
+    return r && wired && /(?<![\w-])cursor-col-resize(?![\w-])/.test(src.slice(r[0], r[1])) ? [r] : [];
+  });
+}
 const strayIndigo500 = (files: Record<string, string>) =>
   Object.entries(files).flatMap(([file, src]) => {
-    const ranges = classRanges(src);
-    let handles = 0;
+    const handles = handleRanges(file, src);
     return [...src.matchAll(INDIGO_500)]
-      .filter((m) => {
-        const r = ranges.find(([a, b]) => m.index! >= a && m.index! < b);
-        const isHandle = file === HANDLE_FILE && !!r && /(?<![\w-])cursor-col-resize(?![\w-])/.test(src.slice(r[0], r[1]));
-        return !(isHandle && ++handles === 1);
-      })
+      .filter((m) => !handles.some(([a, b]) => m.index! >= a && m.index! < b))
       .map((m) => `${file}:${src.slice(0, m.index!).split('\n').length}`);
   });
 const btn = (cls: string) => `<button class="${cls}">Go</button>`;
@@ -262,7 +285,7 @@ describe('hover-contrast scanner controls (#3254)', () => {
     expect(scanSource('x.svelte', btn('bg-indigo-600 text-white hover:bg-indigo-700'))).toHaveLength(1);
   });
   it('flags hover:bg-indigo-500 anywhere but the resize handle', () => {
-    const handle = '<div class="cursor-col-resize bg-zinc-200 dark:hover:bg-indigo-500"></div>';
+    const handle = '<div class="cursor-col-resize bg-zinc-200 dark:hover:bg-indigo-500" onmousedown={startDrag}></div>';
     const mb = HANDLE_FILE;
     expect(strayIndigo500({ [mb]: handle })).toEqual([]);
     expect(strayIndigo500({ 'src/lib/components/Other.svelte': handle })).toHaveLength(1);
@@ -271,9 +294,9 @@ describe('hover-contrast scanner controls (#3254)', () => {
   it('scopes the resize-handle exception to that handle, however the source is laid out', () => {
     const mb = HANDLE_FILE;
     // wrapped across lines: still the handle
-    expect(strayIndigo500({ [mb]: '<div\n  class="w-1 cursor-col-resize\n    dark:hover:bg-indigo-500"\n></div>' })).toEqual([]);
+    expect(strayIndigo500({ [mb]: '<div\n  class="w-1 cursor-col-resize\n    dark:hover:bg-indigo-500"\n  onmousedown={startDrag}\n></div>' })).toEqual([]);
     // a different element on the same line does not inherit the exception
-    const shared = '<div class="cursor-col-resize"></div><button class="bg-indigo-600 text-white hover:bg-indigo-500">Go</button>';
+    const shared = '<div class="cursor-col-resize" onmousedown={startDrag}></div><button class="bg-indigo-600 text-white hover:bg-indigo-500">Go</button>';
     expect(strayIndigo500({ [mb]: shared })).toHaveLength(1);
   });
   it('matches the whole utility name, with or without an opacity', () => {
@@ -302,9 +325,8 @@ describe('hover-contrast scanner controls (#3254)', () => {
     const [v] = scanSource('x.svelte', btn('bg-indigo-600 text-white [&>svg]:hover:bg-indigo-700'));
     expect(v).toMatchObject({ variants: '[&>svg]:', rest: 600 });
   });
-  it('exempts only the first resize handle in the exact file', () => {
-    const handle = '<div class="cursor-col-resize dark:hover:bg-indigo-500"></div>';
-    expect(strayIndigo500({ [HANDLE_FILE]: handle + handle })).toHaveLength(1);
+  it('exempts the wired resize handle only in the exact file', () => {
+    const handle = '<div class="cursor-col-resize dark:hover:bg-indigo-500" onmousedown={startDrag}></div>';
     expect(strayIndigo500({ ['x/' + HANDLE_FILE]: handle })).toHaveLength(1);
   });
   it('measures a translucent fill by its composited colour, an opaque one by its stop', () => {
@@ -334,6 +356,8 @@ describe('hover-contrast scanner reads real attributes (#3270)', () => {
     const handle = '<div class="cursor-col-resize dark:hover:bg-indigo-500" onmousedown={startDrag}></div>';
     expect(strayIndigo500({ [HANDLE_FILE]: stray + handle })).toHaveLength(1);
     expect(strayIndigo500({ [HANDLE_FILE]: handle })).toEqual([]);
+    const other = '<div class="cursor-col-resize hover:bg-indigo-500" onmousedown={somethingElse}></div>';
+    expect(strayIndigo500({ [HANDLE_FILE]: other })).toHaveLength(1);
     // the real handle losing its identifier is reported, not silently exempt
     expect(strayIndigo500({ [HANDLE_FILE]: stray + stray })).toHaveLength(2);
   });
