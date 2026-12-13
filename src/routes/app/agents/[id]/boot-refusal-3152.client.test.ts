@@ -647,6 +647,41 @@ describe('portal#3235: a reload that never settles does not keep Approve locked 
     expect(await nextPress(root)).toEqual([]);
   });
 
+  const clickRefresh = (root: HTMLElement) => [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Refresh')!.click();
+
+  it('a Refresh that finishes late does not unlock a later press', async () => {
+    const { root, props, reload } = await open();
+    await pressAndHang(root, props, result(409, MISMATCH));
+    let finishRefresh!: () => void;
+    navigationHooks.onInvalidateAll = () => new Promise<void>((r) => (finishRefresh = r));
+    clickRefresh(root);
+    await settle();
+    // Another read releases the first press, and the next one is answered while the Refresh is still out.
+    await reload(next6);
+    await pressAndHang(root, props, result(409, MISMATCH));
+    finishRefresh();
+    await settle();
+    expect(btn(root).disabled).toBe(true);
+    expect(await nextPress(root)).toEqual([]);
+  });
+
+  it('a Refresh that began before the answer does not unlock it when it finishes', async () => {
+    const { root, props } = await open();
+    let finishRefresh!: () => void;
+    navigationHooks.onInvalidateAll = () => new Promise<void>((r) => (finishRefresh = r));
+    const land = await beginEnhanced(approveForm(root)!);
+    clickRefresh(root);
+    await settle();
+    navigationHooks.onInvalidateAll = hung;
+    const refused = result(409, MISMATCH);
+    void land(refused);
+    props.form = refused.data;
+    await settle();
+    finishRefresh();
+    await settle();
+    expect(btn(root).disabled).toBe(true);
+  });
+
   it('a reload that settles late does not unlock the next press', async () => {
     const { root, props, reload } = await open();
     let settleFirst!: () => void;
