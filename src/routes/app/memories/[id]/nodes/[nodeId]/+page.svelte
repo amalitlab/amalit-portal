@@ -10,7 +10,7 @@
   import CappedNotice from '$lib/components/CappedNotice.svelte';
   import { formatPortalDate, formatPortalDateTime } from '$lib/format-portal-date';
   import { deleteNodeStrings } from '$lib/i18n/delete-node-strings';
-  import { invalidateAll, goto, afterNavigate } from '$app/navigation';
+  import { invalidateAll, goto } from '$app/navigation';
   import { dropApproveRefusal, keepApproveRefusal, takeApproveRefusal } from '$lib/approve-refusal-marker';
   import { page } from '$app/stores';
   import NodeClassSwitch from '$lib/components/NodeClassSwitch.svelte';
@@ -1120,12 +1120,11 @@
   let approveSentFrom: string | null = null;
   // portal#3176: that reload can FAIL, and then kit drops this page (a new document, or an error page), so a copy of a
   // 409 or 403 refusal is also kept in the tab's storage. It goes as soon as fresh data reaches this page (kit replaces
-  // `data` only for a load or navigation that committed), when the next press starts, and once a navigation to another
-  // page has committed. Not before: another guard may cancel it. A full-page departure is the root layout's to drop.
+  // `data` only for a load or navigation that committed) and when the next press starts. Leaving for another page,
+  // client-side or with a new document, is the root layout's to drop.
   let dataBeforeApproveReload: typeof data | null = null;
   const dropKept = () => { if (dataBeforeApproveReload) { dataBeforeApproveReload = null; dropApproveRefusal(); } };
   $effect(() => { if (data !== dataBeforeApproveReload) untrack(dropKept); });
-  afterNavigate(({ from, to }) => { if (from && to && to.url.pathname !== from.url.pathname) dropKept(); });
   onMount(() => {
     const text = takeApproveRefusal({ viewer: data.user?.id, node: node.id });
     if (text) heldApprove = { nodeId: node.id, text };

@@ -38,6 +38,11 @@ export function dropApproveRefusal(): void {
   }
 }
 
+/** After a client-side navigation committed: leaving for another page discards the copy. */
+export function dropApproveRefusalOnLeave({ from, to }: { from: { url: URL } | null; to: { url: URL } | null }): void {
+  if (from && to && to.url.pathname !== from.url.pathname) dropApproveRefusal();
+}
+
 /** For a document that has just loaded: a copy about some other path was left behind by a full-page departure. */
 export function dropApproveRefusalElsewhere(path: string): void {
   try {

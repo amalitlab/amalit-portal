@@ -74,7 +74,9 @@ try {
     await context.addInitScript((theme) => localStorage.setItem('theme', theme), dark ? 'dark' : 'light');
     await context.addCookies([{ name: 'hadron_token', value: jwt, url: origin }]);
     const page = await context.newPage();
-    await page.goto(origin + NODE_PATH, { timeout: firstPaint });
+    const response = await page.goto(origin + NODE_PATH, { timeout: firstPaint });
+    // Telling kit's reload fallback from any other arrival needs the same-origin referrer this policy keeps.
+    assert.equal(response.headers()['referrer-policy'], 'strict-origin-when-cross-origin');
     await page.waitForLoadState('networkidle', { timeout: firstPaint });
     // Off a question node, Approve sits in the header's status popup: open it, as a reader would.
     if (!asQuestion) await page.getByTestId('status-icon-approval').click();
@@ -115,6 +117,23 @@ try {
     await page.waitForFunction(() => sessionStorage.getItem('portal:approve-refusal') !== null);
     await page.goto(`${origin}/app/dashboard`);
     await page.waitForFunction(() => sessionStorage.getItem('portal:approve-refusal') === null, null, { timeout: 15_000 });
+    console.log(`ok - ${label}`);
+    await context.close();
+  }
+  // A client-side departure destroys the node page, and with it anything the page itself registered.
+  {
+    const label = 'panel, a client-side departure';
+    asQuestion = false; approvals = 0;
+    const { context, page } = await open(1280, false);
+    await page.route('**/nodes/leaf-pk/__data.json*', () => {});
+    let documents = 0;
+    page.on('request', (r) => { if (r.isNavigationRequest()) documents++; });
+    await page.getByTestId('approve-revision').click();
+    await page.waitForFunction(() => sessionStorage.getItem('portal:approve-refusal') !== null);
+    await page.getByRole('link', { name: 'Apps', exact: true }).first().click();
+    await page.waitForURL(`${origin}/app/apps`);
+    await page.waitForFunction(() => sessionStorage.getItem('portal:approve-refusal') === null, null, { timeout: 10_000 });
+    assert.equal(documents, 0, `${label}: client-side`);
     console.log(`ok - ${label}`);
     await context.close();
   }

@@ -12,14 +12,14 @@ import { mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
 import { reactiveProps } from '$lib/test/reactiveProps.svelte';
 import { page, setStubPage } from '$lib/test/stubs/app-stores';
 import { submitEnhancedWithResult, beginEnhanced } from '$lib/test/stubs/app-forms';
-import { holdInvalidateAll, navigationGuards, resetNavigationGuards } from '$lib/test/stubs/app-navigation';
+import { holdInvalidateAll, resetNavigationGuards } from '$lib/test/stubs/app-navigation';
 import { NODE_BY_ID_QUERY, NODE_QUERY, NODE_REVISIONS_PAGE_QUERY, NODE_APPROVAL_QUERY, QUESTION_BY_REF_QUERY } from '$lib/server/queries';
 import { COMMENT_THREADS_QUERY, NODE_COMMENT_SUMMARY_QUERY, SELF_MEMORY_ACCESS_QUERY } from '$lib/server/comments';
 import Page from './+page.svelte';
 import AppError from '../../../../+error.svelte';
 import RootError from '../../../../../+error.svelte';
 import { load } from './+page.server';
-import { dropApproveRefusalElsewhere } from '$lib/approve-refusal-marker';
+import { dropApproveRefusalElsewhere, dropApproveRefusalOnLeave } from '$lib/approve-refusal-marker';
 
 const mockRequest = vi.fn();
 vi.mock('$lib/server/api', () => ({ gqlClient: () => ({ request: mockRequest }) }));
@@ -157,13 +157,6 @@ async function errorPage(Boundary: unknown, pathname = PATH) {
   mounted.push(m);
   await settle();
   return m;
-}
-/** Kit's two navigation callbacks: `beforeNavigate` for an ATTEMPT, `afterNavigate` once a client-side one commits. */
-function navigate(to: string | null, { willUnload = false, committed = true } = {}) {
-  const nav = { type: willUnload ? 'leave' : 'link', willUnload, from: { url: new URL(`http://localhost${PATH}`) }, to: to === null ? null : { url: new URL(`http://localhost${to}`) }, cancel: () => {} };
-  const call = (fn: string) => { for (const g of navigationGuards) if (g.fn === fn) (g.callback as (n: unknown) => void)(nav); };
-  call('beforeNavigate');
-  if (committed && !willUnload) call('afterNavigate');
 }
 const takeDown = () => { while (mounted.length) mounted.pop()!.unmount(); };
 
@@ -319,22 +312,15 @@ describe('portal#3176: the refusal outlasts a reload that fails', () => {
     expect(window.sessionStorage.getItem(KEY)).toBeNull();
   });
 
-  it('a committed client-side navigation discards it; a cancelled one, the same page or the document unloading does not', async () => {
-    for (const [name, to, how, kept] of [
-      ['committed', '/app/dashboard', {}, false],
-      ['cancelled by another guard', '/app/dashboard', { committed: false }, true],
-      ['same page', PATH, {}, true],
-      ['the failed reload unloading', null, { willUnload: true }, true],
-    ] as const) {
-      const { target } = await mountPage();
-      const form = await waitForApprove(target);
-      holdInvalidateAll();
-      await press(form, refusal(409, REFUSAL));
-      navigate(to, how);
-      expect(window.sessionStorage.getItem(KEY) !== null, name).toBe(kept);
-      takeDown();
-      resetNavigationGuards();
-    }
+  it('a committed navigation to another page discards it; the first one of a document and the same page do not', async () => {
+    const at = (path: string) => ({ url: new URL(`http://localhost${path}`) });
+    await refusedThenReloadFails();
+    dropApproveRefusalOnLeave({ from: null, to: at(PATH) });
+    dropApproveRefusalOnLeave({ from: at(PATH), to: at(`${PATH}?tab=edges`) });
+    dropApproveRefusalOnLeave({ from: at(PATH), to: null });
+    expect(window.sessionStorage.getItem(KEY)).not.toBeNull();
+    dropApproveRefusalOnLeave({ from: at(PATH), to: at('/app/dashboard') });
+    expect(window.sessionStorage.getItem(KEY)).toBeNull();
   });
 
   it('a new document at another path discards it; one at the same path does not', async () => {
