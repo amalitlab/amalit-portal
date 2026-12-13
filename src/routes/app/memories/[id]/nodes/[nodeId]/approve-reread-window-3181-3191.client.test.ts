@@ -29,6 +29,7 @@ let questionState = 'ANSWERED_UNCONFIRMED';
 let canWrite = true;
 /** Held open, the approval read stays pending, as the streamed read does on a slow reload. */
 let approvalGate: Promise<void> | null = null;
+let approvalFails = false;
 /** Every POST the page's forms sent, as kit's enhance would: the stub form driver sends none itself, so `post()` stands in for it. */
 let posts: string[] = [];
 
@@ -57,7 +58,7 @@ const QUESTION = () => ({
 });
 
 beforeEach(() => {
-  revision = 4; approvalState = 'NOT_APPROVED'; asQuestion = false; questionState = 'ANSWERED_UNCONFIRMED'; canWrite = true; posts = [];
+  revision = 4; approvalState = 'NOT_APPROVED'; asQuestion = false; questionState = 'ANSWERED_UNCONFIRMED'; canWrite = true; posts = []; approvalFails = false;
   vi.stubGlobal('fetch', vi.fn(async (url: unknown, init?: { method?: string }) => { if (init?.method === 'POST') posts.push(String(url)); return new Response('{}'); }));
   mockRequest.mockReset();
   vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -69,8 +70,11 @@ beforeEach(() => {
     if (doc === NODE_COMMENT_SUMMARY_QUERY) return { node: { id: 'leaf-pk', revision, memory: { id: 'mem-A', urn: PARENT.graph.urn }, commentSummary: { openThreads: 0, resolvedThreads: 0, comments: 0, viewerOpenThreadId: null } } };
     if (doc === SELF_MEMORY_ACCESS_QUERY) return { effectiveAccess: { canWrite, canManage: false } };
     if (doc === QUESTION_BY_REF_QUERY) return { question: QUESTION() };
-    if (doc === NODE_APPROVAL_QUERY) { if (approvalGate) await approvalGate; } 
-    if (doc === NODE_APPROVAL_QUERY) return { node: { id: 'leaf-pk', revision, approvalStatus: { state: approvalState, approval: null } } };
+    if (doc === NODE_APPROVAL_QUERY) {
+      if (approvalGate) await approvalGate;
+      if (approvalFails) throw new Error('approval read failed');
+      return { node: { id: 'leaf-pk', revision, approvalStatus: { state: approvalState, approval: null } } };
+    }
     return { memories: { items: [], total: 0 }, node: null, nodeRevisions: [] };
   });
 });
@@ -190,7 +194,8 @@ describe.each([['node page', false], ['question card', true]])('portal#3191: foc
       await intoWindow(target);
       other.focus();
       await applyAction({ type: 'success', status: 200, data: {} });
-      expect(document.activeElement).not.toBe(title(target));
+      // Kit's reset leaves <body>; the handoff after the read gives the reader's element back.
+      expect(document.activeElement).toBe(document.body);
     } finally {
       other.remove();
     }
@@ -246,6 +251,15 @@ describe('portal#3181: the question card while the status is read again', () => 
     expect(badge(target)).toBeNull();
     expect(loading(target)?.textContent).toBe('Loading approval status…');
     expect(block(target).querySelector('[role=alert]')).toBe(alert);
+  });
+
+  it('a re-read that fails ends the loading line: the card says the status is unavailable', async () => {
+    const { target } = await mountPage();
+    const { release } = await intoWindow(target);
+    approvalFails = true;
+    await release();
+    expect(loading(target)).toBeNull();
+    expect(badge(target)?.dataset.state).toBe('UNAVAILABLE');
   });
 
   it.each(['APPROVED', 'NOT_APPROVED'] as const)('the badge then comes from the read (%s), never from the write', async (answer) => {
