@@ -70,9 +70,20 @@ describe('the other write spellings', () => {
   ];
   it.each(spellings)('reads style writes in %s', (_name, render) => {
     const colour = render("(el.style.color = '#c46700')");
-    expect(scan(colour)).toEqual([weak("color @ el.style.color = '#c46700'")]);
+    expect(scan(colour)).toEqual([weak("style color @ el.style.color = '#c46700'")]);
     const css = render('(el.style.cssText = value)');
     expect(scan(css)).toEqual([unresolved('dynamic cssText @ el.style.cssText = value')]);
+  });
+});
+
+// Like each and snippet pattern defaults, these sites get the colour read only.
+describe('the read at a pattern site stays colour-only', () => {
+  it.each([
+    '<C let:item={{ b: a = () => el.classList.add(cls) }}><p>{a}</p></C>',
+    '{#await p then { a = () => el.classList.add(cls) }}<p>{a}</p>{/await}',
+    "{#each items as { [(el.classList.add(cls), 'k')]: a }}<p>{a}</p>{/each}",
+  ])('leaves a class write alone in %s', (source) => {
+    expect(scan(source)).toEqual([]);
   });
 });
 
@@ -85,6 +96,8 @@ describe('a binding is not a write', () => {
     "<C let:item={{ color: c = '#c46700' }}><p>{c}</p></C>",
     "{#await p then { color: c = '#c46700' }}<p>{c}</p>{/await}",
     '{#await p then { color }}<p>{color}</p>{/await}',
+    // A plain key that is a reserved word is not handed to the script parser.
+    '{#each items as { default: a, class: c }}<p>{a}{c}</p>{/each}',
   ])('reports nothing for %s', (source) => {
     expect(scan(source)).toEqual([]);
   });
