@@ -121,7 +121,7 @@ export class RetryFocus {
       if (at === document.body) {
         if (!keepControl) { movedAway = true; movedTo = null; intent++; }
         // portal#3191: kit's reset can come after the focus was parked. It goes straight back.
-        else if (held?.isConnected) { const place = held; holding = true; place.focus({ preventScroll: true }); holding = false; }
+        else if (held?.isConnected && generation === this.generation) { const place = held; holding = true; place.focus({ preventScroll: true }); holding = false; }
         return;
       }
       if (holding) return;
