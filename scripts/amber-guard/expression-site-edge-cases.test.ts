@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { compile } from 'svelte/compiler';
 import { inspectSource } from './amber-guard';
 import { fixtureColors } from './test-palette';
 
@@ -7,24 +8,29 @@ const weak = (signature: string) => ({ file: 'src/example.svelte', kind: 'weak',
 const unresolved = (signature: string) => ({ file: 'src/example.svelte', kind: 'unresolved', signature });
 const OBJ = "{ color: '#c46700' }";
 const OBJ_SIG = "object color @ color: '#c46700'";
+const OPEN = "{ color: flag ? '#c46700' : outside }";
+const OPEN_SIG = "object color @ color: flag ? '#c46700' : outside";
+const patternSites = [
+  ['each object rest beside a default', (v: string) => `{#each items as { a = ${v}, ...rest }}<p>{a}</p>{/each}`],
+  ['each array rest default', (v: string) => `{#each items as [first, ...[x = ${v}]]}<p>{x}</p>{/each}`],
+  ['each arrow default', (v: string) => `{#each items as { fn = () => (${v}, 1) }}<p>{fn}</p>{/each}`],
+  ['snippet array default', (v: string) => `{#snippet render([x = ${v}])}<p>{x}</p>{/snippet}`],
+  ['snippet arrow default', (v: string) => `{#snippet render({ fn = () => (${v}, 1) })}<p>{fn}</p>{/snippet}`],
+  ['snippet typed default', (v: string) => `<script lang="ts"></script>{#snippet render({ x = ${v} }: { x?: object })}<p>{x}</p>{/snippet}`],
+] as const;
 
 describe('expression-site edge cases from the #3246 review', () => {
-  it.each([
-    ['each object rest beside a default', `{#each items as { a = ${OBJ}, ...rest }}<p>{a}</p>{/each}`],
-    ['each array rest default', `{#each items as [first, ...[x = ${OBJ}]]}<p>{x}</p>{/each}`],
-    ['snippet array rest default', `{#snippet render(first, ...[x = ${OBJ}])}<p>{x}</p>{/snippet}`],
-    ['each arrow default', `{#each items as { fn = () => (${OBJ}, 1) }}<p>{fn}</p>{/each}`],
-    ['snippet arrow default', `{#snippet render({ fn = () => (${OBJ}, 1) })}<p>{fn}</p>{/snippet}`],
-    ['snippet typed default', `<script lang="ts"></script>{#snippet render({ x = ${OBJ} }: { x?: object })}<p>{x}</p>{/snippet}`],
-  ])('reports the write in %s exactly once', (_name, source) => {
-    expect(scan(source)).toEqual([weak(OBJ_SIG)]);
+  it.each(patternSites)('reports the write in %s exactly once', (_name, render) => {
+    expect(scan(render(OBJ))).toEqual([weak(OBJ_SIG)]);
   });
-  it.each([
-    ['each object rest beside a default', "{#each items as { a = { color: '#111111' }, ...rest }}<p>{a}</p>{/each}"],
-    ['each arrow default', "{#each items as { fn = () => ({ color: '#111111' }, 1) }}<p>{fn}</p>{/each}"],
-    ['snippet typed default', "<script lang=\"ts\"></script>{#snippet render({ x = { color: '#111111' } }: { x?: object })}<p>{x}</p>{/snippet}"],
-  ])('stays clean for a safe literal in %s', (_name, source) => {
-    expect(scan(source)).toEqual([]);
+  it.each(patternSites)('retains the unresolved alternative in %s exactly once', (_name, render) => {
+    expect(scan(render(OPEN))).toEqual([weak(OPEN_SIG), unresolved(`dynamic ${OPEN_SIG}`)]);
+  });
+  it.each(patternSites)('stays clean for a safe literal in %s', (_name, render) => {
+    expect(scan(render("{ color: '#111111' }"))).toEqual([]);
+  });
+  it('compiles every fixture, so the parser alone cannot admit an impossible form', () => {
+    for (const [, render] of patternSites) expect(() => compile(render(OBJ), { generate: false })).not.toThrow();
   });
   it.each([
     ['getter', `<input bind:value={() => ((${OBJ}, 1), current), v => (current = v)} />`],
@@ -48,5 +54,6 @@ describe('expression-site edge cases from the #3246 review', () => {
     const source = render("el.style.cssText = 'color:#c46700'");
     expect(scan(source)).toEqual([weak(`color:#c46700 @ ${source}`)]);
     expect(scan(render("el.style.cssText = 'x'"))).toEqual([]);
+    expect(scan(render("el.style.cssText = 'color:#111111'"))).toEqual([]);
   });
 });
