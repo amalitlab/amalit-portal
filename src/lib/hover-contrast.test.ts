@@ -318,3 +318,35 @@ describe('hover-contrast scanner controls (#3254)', () => {
     }
   });
 });
+
+// #3270: the three shapes #3268's BLIND delta found, none present in src/ today.
+describe('hover-contrast scanner reads real attributes (#3270)', () => {
+  it('does not read another attribute\'s class="..." text as a class value', () => {
+    const src = `<button title='class="bg-indigo-600 text-white hover:bg-indigo-600"' class="text-black">Go</button>`;
+    expect(scanSource('x.svelte', src)).toEqual([]);
+  });
+  it('still reads the real class value of the same tag', () => {
+    const src = `<button title="x" class="bg-indigo-600 text-white hover:bg-indigo-600">Go</button>`;
+    expect(sitesWithFlatHover(scanSource('x.svelte', src))).toHaveLength(1);
+  });
+  it('keys the handle exemption on the element, not on source order', () => {
+    const stray = '<div class="cursor-col-resize hover:bg-indigo-500"></div>';
+    const handle = '<div class="cursor-col-resize dark:hover:bg-indigo-500" onmousedown={startDrag}></div>';
+    expect(strayIndigo500({ [HANDLE_FILE]: stray + handle })).toHaveLength(1);
+    expect(strayIndigo500({ [HANDLE_FILE]: handle })).toEqual([]);
+    // the real handle losing its identifier is reported, not silently exempt
+    expect(strayIndigo500({ [HANDLE_FILE]: stray + stray })).toHaveLength(2);
+  });
+  it('fails loudly, naming the file, on a source that does not parse', () => {
+    expect(() => scanSource('broken.svelte', '<div class="a"')).toThrow(/hover-contrast: cannot parse broken\.svelte/);
+  });
+  it('reads a bracketed unitless opacity as a fraction', () => {
+    expect(alphaOf('/[1]')).toBe(1);
+    expect(alphaOf('/[0.5]')).toBe(0.5);
+    expect(alphaOf('/[.5]')).toBe(0.5);
+    expect(alphaOf('/[50%]')).toBe(0.5);
+    expect(alphaOf('/50')).toBe(0.5);
+    expect(alphaOf('/100')).toBe(1);
+  });
+});
+
