@@ -68,6 +68,16 @@ describe('numeric markup class references', () => {
     const repeated = `> <div>\n> ${tag}\n> ${tag}\n> </div>`;
     expect(inspectSource('src/x.md', repeated).some((x) => x.signature.startsWith('ambiguous Markdown class @'))).toBe(true);
   });
+  it('maps the live encoded attribute instead of its identical comment copy', () => {
+    const tag = '<span class="hover&#58;text-amber-600">x</span>';
+    const comment = `<!-- Example ${tag} -->`;
+    const expected = [
+      { file: 'src/x.md', kind: 'weak', signature: 'encoded text-amber-600 @ class="hover&#58;text-amber-600"' },
+      { file: 'src/x.md', kind: 'weak', signature: `text-amber-600 @ ${comment}` },
+    ];
+    expect(weak('src/x.md', `${comment}\n\nLive ${tag}`)).toEqual(expected);
+    expect(weak('src/x.md', `Live ${tag}\n\n${comment}`)).toEqual(expected);
+  });
   it.each([
     '> <div class="row">\r\n> <span class="row">x</span>\r\n> </div>',
     '- ```html\n  example\n  ```\n\n  <div class="row">\n  <br><br>\n  </div>',
