@@ -536,7 +536,9 @@ describe('writes still out, and reads that say nothing (portal#3109)', () => {
     expect(rowText(m)).not.toContain('Answered');
   });
   describe('an undone row that reads cannot yet speak for', () => {
-    const others = Array.from({ length: 200 }, (_, i) => row({ id: `o${i}`, urn: `hrn:node:acme.com:m:o${i}`, code: `O${i}` }));
+    // `total` 240 is what makes these reads capped, not the row count. Every re-read renders each row again, so three
+    // rows keep the block well inside the time limit on a CI runner (portal#3269).
+    const others = Array.from({ length: 3 }, (_, i) => row({ id: `o${i}`, urn: `hrn:node:acme.com:m:o${i}`, code: `O${i}` }));
     const reread = async (m: Mounted<any>, waiting: unknown) => { m.props.data = { waiting, impersonating: null }; await tick(4); };
     const mine = (m: Mounted<any>) => m.target.querySelectorAll(`[data-testid=waiting-answer][data-question-id="${row().id}"]`).length;
     const undoneOnCappedRead = async () => {
