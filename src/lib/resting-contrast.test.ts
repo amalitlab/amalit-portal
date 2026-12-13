@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 const ROOT = join(__dirname, '..');
 const css = readFileSync(join(ROOT, 'app.css'), 'utf8');
 
-function onWhite(stop: number): number {
+function contrastWithWhite(stop: number): number {
   const hex = css.match(new RegExp(`--color-indigo-${stop}:\\s*(#[0-9a-fA-F]{6})`))?.[1];
   if (!hex) throw new Error(`indigo-${stop} not found in app.css`);
   const [r, g, b] = [1, 3, 5]
@@ -26,22 +26,26 @@ function walk(dir: string, out: string[] = []): string[] {
 }
 
 // Every indigo fill that is not a hover, focus or active one, with the line it is written on.
-type Fill = { at: string; text: string; stop: number };
+// `classes` is the quoted string the fill is written in, which is what belongs to the one element (or branch).
+type Fill = { at: string; text: string; classes: string; stop: number; opacity: string | undefined };
 const fillsIn = (where: string, text: string): Fill[] =>
-  [...text.matchAll(/(?<![\w-])((?:[a-z0-9-]+:)*)bg-indigo-(\d+)/g)]
-    .filter(([, variants]) => !/hover|focus|active/.test(variants))
-    .map((m) => ({ at: `${where} ${m[0]}`, text, stop: Number(m[2]) }));
+  text.split(/["'`]/).flatMap((classes) =>
+    [...classes.matchAll(/(?<![\w-])((?:[a-z0-9-]+:)*)bg-indigo-(\d+)(\/(?:[\d.]+|\[[^\]]*\]))?/g)]
+      .filter(([, variants]) => !/hover|focus|active/.test(variants))
+      .map((m) => ({ at: `${where} ${m[0]}`, text, classes, stop: Number(m[2]), opacity: m[3] }))
+  );
 const fills: Fill[] = walk(ROOT).flatMap((file) =>
   readFileSync(file, 'utf8')
     .split('\n')
     .flatMap((text, i) => fillsIn(`${relative(ROOT, file)}:${i + 1}`, text))
 );
 
-// A dark fill whose line gives the label its own near-black dark colour carries no white text in that theme.
-const darkInk = (f: Fill) => /\bdark:bg-/.test(f.at) && /\bdark:text-zinc-950\b/.test(f.text);
+// A dark fill whose own class string gives the label its own near-black dark colour carries no white text in that theme.
+const darkInk = (f: Fill) => /\bdark:bg-/.test(f.at) && /\bdark:text-zinc-950\b/.test(f.classes);
 
 const whiteLabelled = (all: Fill[]) => all.filter((f) => /\btext-white\b/.test(f.text) && !darkInk(f));
-const unreadable = (all: Fill[]) => whiteLabelled(all).filter((f) => onWhite(f.stop) < 4.5);
+// A translucent fill blends toward whatever is behind it, which the source does not say, so it is refused.
+const unreadable = (all: Fill[]) => whiteLabelled(all).filter((f) => f.opacity !== undefined || contrastWithWhite(f.stop) < 4.5);
 
 // The elements that may hold a mid-ramp fill because they paint no text: column resize handles, the
 // MemoryBrowser drag handle's state directive, the small status dots and the navigation progress bar.
@@ -52,7 +56,7 @@ describe('resting indigo fills (#3253)', () => {
 
   it('finds the fills', () => expect(labelled.length).toBeGreaterThan(50));
 
-  it('every resting fill written beside a white label meets 4.5:1', () => {
+  it('every resting fill written beside a white label is opaque and meets 4.5:1', () => {
     expect(unreadable(fills).map((f) => f.at)).toEqual([]);
   });
 
