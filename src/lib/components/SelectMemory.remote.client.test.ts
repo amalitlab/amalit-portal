@@ -65,7 +65,7 @@ describe('SelectMemory remote: a click on a stale row attaches nothing', () => {
 });
 
 describe('SelectMemory remote: a stale row looks disabled', () => {
-  it('reads dimmed with no hover or active colour while loading, and normal when settled', () => {
+  it('reads greyed with no hover or active colour while loading, and normal when settled', () => {
     const { props, remote } = open({ loading: true });
     const stale = row('Atlas KB');
     expect(stale.getAttribute('aria-disabled')).toBe('true');
