@@ -580,6 +580,17 @@ describe('portal#3235: a reload that never settles does not keep Approve locked 
     expect(await nextPress(root)).toEqual(['c1@6']);
   });
 
+  it('after a success: a re-read that goes straight to a newer pending revision keeps the same form usable', async () => {
+    const { root, props, reload } = await open();
+    await pressAndHang(root, props, OK());
+    const form = approveForm(root);
+    await reload(next6);
+    // The form element was never replaced, so superforms still counts the first press as submitting.
+    expect(approveForm(root)).toBe(form);
+    expect(btn(root).disabled).toBe(false);
+    expect(await nextPress(root)).toEqual(['c1@6']);
+  });
+
   it('after a 409: the re-read unlocks it, and the next press names the revision on screen', async () => {
     const { root, props, reload } = await open();
     await pressAndHang(root, props, result(409, MISMATCH));
@@ -614,8 +625,10 @@ describe('portal#3235: a reload that never settles does not keep Approve locked 
     void land(result(403, DENIED));
     await settle();
     await tabTo(root, 'Boot prompt');
-    navigationHooks.onInvalidateAll = () => reload(view(compiled(5)));
+    let reloaded: Promise<void> | undefined;
+    navigationHooks.onInvalidateAll = () => (reloaded = reload(view(compiled(5))));
     [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Refresh')!.click();
+    await reloaded;
     await settle();
     expect(btn(root).disabled).toBe(false);
     expect(await nextPress(root)).toEqual(['c1@5']);
@@ -625,8 +638,10 @@ describe('portal#3235: a reload that never settles does not keep Approve locked 
     const { root, reload } = await open();
     await beginEnhanced(approveForm(root)!);
     await reload(next6);
-    navigationHooks.onInvalidateAll = () => reload(next6);
+    let reloaded: Promise<void> | undefined;
+    navigationHooks.onInvalidateAll = () => (reloaded = reload(next6));
     [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Refresh')!.click();
+    await reloaded;
     await settle();
     expect(btn(root).disabled).toBe(true);
     expect(await nextPress(root)).toEqual([]);

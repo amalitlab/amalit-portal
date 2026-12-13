@@ -1071,7 +1071,7 @@
       <!-- portal#3182: the Approve form is held here, above the source-mode branch, so an answer to a press still out is
            read after the tab leaves source mode. Keyed on the Agent's form id: leaving the Agent drops the press. -->
       {#key data.bootApproveForm.id}
-      <BootApproveOwner initial={data.bootApproveForm} submitted={bootApproveSubmission} isBootTabActive={activeTab === 'boot'} onPress={() => (bootRefusal = null)} onApprovalError={(text) => (bootRefusal = text)}>
+      <BootApproveOwner initial={data.bootApproveForm} submitted={bootApproveSubmission} compiled={data.bootSource && 'compiled' in data.bootSource ? data.bootSource.compiled ?? undefined : undefined} isBootTabActive={activeTab === 'boot'} onPress={() => (bootRefusal = null)} onApprovalError={(text) => (bootRefusal = text)}>
       {#snippet children(heldApprove)}
   {#if data.bootSource}
     <div hidden={activeTab !== 'boot'}>
