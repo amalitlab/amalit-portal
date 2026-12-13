@@ -669,7 +669,7 @@ describe('portal#3235: a reload that never settles does not keep Approve locked 
 
   // portal#3256: Refresh gives up waiting after 15 s. That is not a read, so it releases nothing.
   it('a Refresh that only timed out releases nothing; a slow one that then completes does', async () => {
-    const { root, props } = await open();
+    const { root, props, reload } = await open();
     await pressAndHang(root, props, result(409, MISMATCH));
     let finishRefresh!: () => void;
     navigationHooks.onInvalidateAll = () => new Promise<void>((r) => (finishRefresh = r));
@@ -679,6 +679,7 @@ describe('portal#3235: a reload that never settles does not keep Approve locked 
       await vi.advanceTimersByTimeAsync(15_000);
       await settle();
       expect(btn(root).disabled).toBe(true);
+      await reload(view(compiled(5)));
       finishRefresh();
       await vi.advanceTimersByTimeAsync(0);
       await settle();
@@ -704,6 +705,19 @@ describe('portal#3235: a reload that never settles does not keep Approve locked 
       await settle();
       expect(btn(root).disabled).toBe(true);
     } finally { vi.useRealTimers(); }
+  });
+
+  // portal#3256 review: kit also resolves a Refresh that another reload superseded, and a torn-down panel's Refresh still
+  // ends. Neither brought anything to read, so the promise releases nothing; an arriving read does.
+  it('a Refresh that ends without a load releases nothing; the read that then arrives does', async () => {
+    const { root, props, reload } = await open();
+    await pressAndHang(root, props, result(409, MISMATCH));
+    navigationHooks.onInvalidateAll = undefined;
+    clickRefresh(root);
+    await settle();
+    expect(btn(root).disabled).toBe(true);
+    await reload(view(compiled(5)));
+    expect(btn(root).disabled).toBe(false);
   });
 
   it('a Refresh that began before the answer does not unlock it when it finishes', async () => {
