@@ -215,6 +215,34 @@ describe('RetryFocus', () => {
     expect(document.activeElement).toBe(document.body);
   });
 
+  it('hold moves only a focus that fell to <body>, and only while a run is in flight', async () => {
+    const rf = new RetryFocus();
+    const button = el();
+    const place = el('div');
+    button.focus();
+    rf.hold(place);
+    expect(document.activeElement).toBe(button);
+    let release!: () => void;
+    const running = rf.run(button, () => new Promise<void>((r) => (release = r)), () => null, () => null);
+    rf.hold(place);
+    expect(document.activeElement).toBe(button);
+    button.blur();
+    rf.hold(place);
+    expect(document.activeElement).toBe(place);
+    // A surface that moved on takes its run with it.
+    button.focus();
+    button.blur();
+    place.blur();
+    rf.invalidate();
+    rf.hold(place);
+    expect(document.activeElement).toBe(document.body);
+    release();
+    await running;
+    place.blur();
+    rf.hold(place);
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it('firstShownOf prefers an earlier selector over document order', () => {
     const root = el('div');
     const row = document.createElement('a');

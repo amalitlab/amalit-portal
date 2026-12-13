@@ -1134,7 +1134,7 @@
   // portal#3191: the status read that follows a press takes Approve off the page until it answers, on either surface.
   // Focus waits on the heading meanwhile, never on <body>; the handoff above still ends where it did.
   const parkApproveFocus = () => {
-    if (!approval && !document.querySelector('[data-testid=approve-revision]')) approveFocus.hold(approveHeading());
+    if (!approval) approveFocus.hold(approveHeading());
   };
   const initialApproveForm = untrack(() => submittedForm<NodeApproveForm>(form, 'approveNode') as NodeApproveSuperform | null ?? data.approveForm);
   const {
@@ -1156,7 +1156,7 @@
         event.submitter ?? event.formElement,
         // The reload streams the approval status, and the Approve button goes when it says approved: wait for that read
         // too, or the handoff would land on a button that is about to leave.
-        () => written.then(() => tick()).then(parkApproveFocus).then(() => approveReload).then(() => Promise.resolve(untrack(() => data.approval)).then(() => tick(), () => {}).then(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))),
+        () => written.then(() => approveReload).then(() => Promise.resolve(untrack(() => data.approval)).then(() => tick(), () => {}).then(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))),
         // The reload withdraws Approve while the status is read again, and a refusal puts a new one back: that is where
         // focus belongs; when approval took it away for good, the card's heading, else the page's h1.
         () => document.querySelector<HTMLElement>('[data-testid=approve-revision]') ?? approveHeading(),
@@ -2573,7 +2573,7 @@
     });
   });
   const approvalState = $derived(approval ? approvalView(approval) : null);
-  // A refusal's write is over before its reload reads the status again: park when that read goes out, too.
+  // The read going out is what takes Approve away: park once that has rendered.
   $effect(() => { if (!approval) void tick().then(() => untrack(parkApproveFocus)); });
   // portal#3144: while a re-read is pending `approval` is null. The question card keeps its approval block, and so its
   // one alert node, mounted through that gap, with Approve withdrawn until the read answers; it never crosses nodes.

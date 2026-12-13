@@ -163,7 +163,7 @@ export class RetryFocus {
       document.addEventListener('pointerup', onPointerUp, true);
     }
     const park = (place: HTMLElement) => {
-      if (generation !== this.generation || movedAway || !free() || !isShown(place)) return;
+      if (movedAway || !free() || !isShown(place)) return;
       if (!place.hasAttribute('tabindex') && !isNativelyFocusable(place)) place.setAttribute('tabindex', '-1');
       holding = true;
       place.focus({ preventScroll: true });

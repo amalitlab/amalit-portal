@@ -183,6 +183,36 @@ describe.each([['node page', false], ['question card', true]])('portal#3191: foc
     }
   });
 
+  it('a reset from another answer does not pull a reader who moved on back to the heading', async () => {
+    const other = document.body.appendChild(document.createElement('button'));
+    try {
+      const { target } = await mountPage();
+      await intoWindow(target);
+      other.focus();
+      await applyAction({ type: 'success', status: 200, data: {} });
+      expect(document.activeElement).not.toBe(title(target));
+    } finally {
+      other.remove();
+    }
+  });
+
+  it('a tap on plain text during the write dismisses focus, and it is not parked', async () => {
+    const { target } = await mountPage();
+    const { land, button } = await startHeld(target, structuredClone(success));
+    let release!: () => void;
+    approvalGate = new Promise<void>((resolve) => (release = resolve));
+    const text = title(target).parentElement!;
+    text.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, pointerId: 1 }));
+    button.blur();
+    text.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, pointerId: 1 }));
+    await land();
+    await new Promise((r) => setTimeout(r, 20));
+    await settle();
+    expect(document.activeElement).toBe(document.body);
+    approvalGate = null;
+    release();
+  });
+
   it('a reader who left the heading and came back to it is not moved to the returning Approve', async () => {
     const other = document.body.appendChild(document.createElement('button'));
     try {
