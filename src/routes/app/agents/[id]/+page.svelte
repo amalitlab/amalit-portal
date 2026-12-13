@@ -152,7 +152,7 @@
   let openSubTabs = $state<ChatbotSubTab[]>([{ id: 'index', label: 'Overview' }]);
   let activeSubTab = $state<string>('index');
 
-  function openConversationTab(loc: string, label: string) {
+  function openConversatiisBootTabActive(loc: string, label: string) {
     const tabId = `conv:${loc}`;
     if (!openSubTabs.find((t) => t.id === tabId)) {
       openSubTabs = [...openSubTabs, { id: tabId, label, kind: 'conversation', loc }];
@@ -1073,7 +1073,7 @@
       <!-- portal#3182: the Approve form is held here, above the source-mode branch, so an answer to a press still out is
            read after the tab leaves source mode. Keyed on the Agent's form id: leaving the Agent drops the press. -->
       {#key data.bootApproveForm.id}
-      <BootApproveOwner initial={data.bootApproveForm} submitted={bootApproveSubmission} onTab={activeTab === 'boot'} onPress={() => (bootRefusal = null)} onRefusal={(text) => (bootRefusal = text)}>
+      <BootApproveOwner initial={data.bootApproveForm} submitted={bootApproveSubmission} isBootTabActive={activeTab === 'boot'} onPress={() => (bootRefusal = null)} onApprovalError={(text) => (bootRefusal = text)}>
       {#snippet children(heldApprove)}
       <!-- portal#2376: the two "not available" notes of the boot tab share one persistent region
            (each is the only thing its branch shows), so a note that arrives after the page is
@@ -1688,7 +1688,7 @@
               nodes={conversationRows}
               searchPlaceholder="Search conversations..."
               emptyLabel="No conversations yet. Use the conversation editor to add one."
-              onselect={(row) => openConversationTab(row.loc, row.name)}
+              onselect={(row) => openConversatiisBootTabActive(row.loc, row.name)}
             />
             {/if}
           </section>

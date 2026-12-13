@@ -5,20 +5,20 @@
   import { onDestroy, untrack, type Snippet } from 'svelte';
   import { createBootApprove, type ApproveForm } from './boot-approve';
 
-  let { initial, submitted, onTab, onPress, onRefusal, children }: {
-    initial: ApproveForm; submitted?: ApproveForm | null; onTab: boolean;
-    onPress: () => void; onRefusal: (text: string) => void;
+  let { initial, submitted, isBootTabActive, onPress, onApprovalError, children }: {
+    initial: ApproveForm; submitted?: ApproveForm | null; isBootTabActive: boolean;
+    onPress: () => void; onApprovalError: (text: string) => void;
     children: Snippet<[ReturnType<typeof createBootApprove>]>;
   } = $props();
   let pending: AbortController | null = null;
   onDestroy(() => pending?.abort());
   const approve = untrack(() => createBootApprove(submitted ?? initial, {
-    shown: () => onTab,
+    shown: () => isBootTabActive,
     onPress: (controller) => { pending = controller; onPress(); },
-    onRefusal: (text) => onRefusal(text),
+    onApprovalError: (text) => onApprovalError(text),
   }));
   // A message does not stay for the reader's next visit to the tab; a 403 or 404 reloads nothing, so it is still here.
-  $effect(() => { if (!onTab) untrack(() => approve.message.set(undefined)); });
+  $effect(() => { if (!isBootTabActive) untrack(() => approve.message.set(undefined)); });
 </script>
 
 {@render children(approve)}

@@ -14,7 +14,7 @@
   let refusal = $state<string | null>(null);
 </script>
 
-<BootApproveOwner initial={approveInitial} submitted={approveSubmitted} onTab={shown} onPress={() => (refusal = null)} onRefusal={(text) => (refusal = text)}>
+<BootApproveOwner initial={approveInitial} submitted={approveSubmitted} isBootTabActive={shown} onPress={() => (refusal = null)} onApprovalError={(text) => (refusal = text)}>
   {#snippet children(approveForm)}
     <BootPromptSource {agentId} {shown} {source} {compiled} {compileInitial} {compileSubmitted} {canManage} {noPointer} {showProvenance} {refusal} {approveForm} />
   {/snippet}

@@ -455,4 +455,37 @@ describe('portal#3182: a held Approve answer outlasts a change of source mode', 
     await settle();
     expect(approveForm(root)!.querySelector('button')!.disabled).toBe(false);
   });
+
+  it('Approve stays locked while the refresh after a success is still out, and unlocks when it ends', async () => {
+    const { root, props, reload } = await open();
+    let release!: () => void;
+    navigationHooks.onInvalidateAll = () => new Promise<void>((r) => (release = r));
+    const land = await beginEnhanced(approveForm(root)!);
+    const ok = result(200, 'Revision 5 approved.', 'success');
+    const answered = land(ok);
+    await settle();
+    // The tab leaves source mode and returns while the old revision is still displayed.
+    await reload(unreadable);
+    await reload(view(compiled(5)));
+    expect(approveForm(root)!.querySelector('button')!.disabled).toBe(true);
+    expect((await submitEnhanced(approveForm(root)!)).cancelled).toBe(true);
+    release();
+    await answered;
+    props.form = ok.data;
+    await settle();
+    expect(approveForm(root)!.querySelector('button')!.disabled).toBe(false);
+  });
+
+  it('the next press after a refusal and a reload sends the revision now on screen, once', async () => {
+    const { root, props, reload } = await open();
+    const first = await beginEnhanced(approveForm(root)!);
+    await reload(unreadable);
+    const refused = result(409, MISMATCH);
+    await first(refused);
+    props.form = refused.data;
+    await reload(view(compiled(6)));
+    const sent: string[] = [];
+    await beginEnhanced(approveForm(root)!, { onSend: (b) => sent.push(`${b.get('nodeId')}@${b.get('revision')}`) });
+    expect(sent).toEqual(['c1@6']);
+  });
 });
