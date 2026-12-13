@@ -7,8 +7,18 @@ import selectorParser from 'postcss-selector-parser';
 import { localClassConstants } from './local-class-constants';
 export { parseAmberPalette } from './palette';
 
+// Support evidence is process-local and tied to collector object identity;
+// copied or serialized findings cannot prove an anchor and fail closed.
 export type Finding = { file: string; kind: 'weak' | 'unresolved'; signature: string };
-export type Exception = Finding & { reason: string; count?: number };
+export type SupportAnchor = { theme: 'light'; ancestorStartTag: string; backgroundClass: string };
+export type Exception = Finding & { reason: string; count?: number; support?: SupportAnchor };
+
+type ProvenAnchor = { startTag: string; classes: string[]; unambiguous: boolean };
+const supportedBackgroundClasses = new Set(['bg-white', 'bg-amber-50', 'bg-amber-100']);
+const evidence = new WeakMap<Finding, ProvenAnchor[]>();
+// Null means the collector could not locate that finding and cannot rule it
+// out as a second descendant of a supported anchor.
+const possibleAncestors = new WeakMap<Finding, string[] | null>();
 
 type Node = { type?: string; start?: number; end?: number; name?: string; value?: unknown; expression?: Node; [key: string]: unknown };
 
@@ -63,6 +73,9 @@ export function inspectSource(file: string, source: string, colors: readonly str
     return expression.type === 'ConditionalExpression' && (weakSvelteBranch(expression.consequent as Node) || weakSvelteBranch(expression.alternate as Node));
   };
   const findings: Finding[] = [];
+  const positions = new WeakMap<Finding, number>();
+  const withPosition = (finding: Finding, position: number): Finding => { positions.set(finding, position); return finding; };
+  let svelteFragment: unknown;
   const rawWeak: { start: number; finding: Finding }[] = [];
   const decodedMarkupRanges: Array<[number, number]> = [];
   const staticRanges: Array<[number, number]> = [];
@@ -81,7 +94,7 @@ export function inspectSource(file: string, source: string, colors: readonly str
       const key = prefix + token[0];
       const count = rawCounts.get(key) ?? 0;
       if (count) { rawCounts.set(key, count - 1); continue; }
-      findings.push({ file, kind: 'weak', signature: `encoded ${token[0]} @ ${normalize(source.slice(start, end))}` });
+      findings.push(withPosition({ file, kind: 'weak', signature: `encoded ${token[0]} @ ${normalize(source.slice(start, end))}` }, start));
     }
   };
   // Scan whole source, including script-built classes and light-mode variants.
@@ -89,7 +102,7 @@ export function inspectSource(file: string, source: string, colors: readonly str
   for (const match of (file.endsWith('.json') ? [] : source.matchAll(/(?<![\w-])text-amber-(?:50|[1-7]00)(?![\w-])/g))) {
     const prefix = source.slice(source.lastIndexOf('\n', match.index - 1) + 1, match.index).match(/([^\s"'`{}]+:)$/)?.[1] ?? '';
     if (prefix.split(':').includes('dark')) continue;
-    rawWeak.push({ start: match.index, finding: { file, kind: 'weak', signature: `${match[0]} @ ${signature(source, match.index)}` } });
+    rawWeak.push({ start: match.index, finding: withPosition({ file, kind: 'weak', signature: `${match[0]} @ ${signature(source, match.index)}` }, match.index) });
   }
   const darkRanges: Array<[number, number]> = [];
   const inspectCss = (css: string, offset: number): void => {
@@ -134,11 +147,11 @@ export function inspectSource(file: string, source: string, colors: readonly str
     visitStyles(parseFragment(source, { sourceCodeLocationInfo: true }) as StyleNode);
   }
   for (const match of source.matchAll(new RegExp(`(?<![\\w-])color\\s*:\\s*(?:var\\(\\s*--color-amber-(?:50|[1-7]00)(?:\\s*,[^)]*)?\\s*\\)|#(?:${hex})(?![\\da-f]))`, 'gi'))) {
-    if (!darkRanges.some(([start, end]) => match.index >= start && match.index < end)) findings.push({ file, kind: 'weak', signature: `${normalize(match[0])} @ ${signature(source, match.index)}` });
+    if (!darkRanges.some(([start, end]) => match.index >= start && match.index < end)) findings.push(withPosition({ file, kind: 'weak', signature: `${normalize(match[0])} @ ${signature(source, match.index)}` }, match.index));
   }
   for (const match of source.matchAll(new RegExp(`(?<![\\w-])text-(?:\\[#(?:${hex})\\]|\\[var\\(--color-amber-(?:50|[1-7]00)\\)\\]|\\(--color-amber-(?:50|[1-7]00)\\))`, 'gi'))) {
     const prefix = source.slice(source.lastIndexOf('\n', match.index - 1) + 1, match.index).match(/([^\s"'`{}]+:)$/)?.[1] ?? '';
-    if (!prefix.split(':').includes('dark')) findings.push({ file, kind: 'weak', signature: `${match[0]} @ ${signature(source, match.index)}` });
+    if (!prefix.split(':').includes('dark')) findings.push(withPosition({ file, kind: 'weak', signature: `${match[0]} @ ${signature(source, match.index)}` }, match.index));
   }
   // A partial dynamically built text class cannot be proven safe from tokens.
   const partials = [...source.matchAll(/(?<![\w-])(?:text-(?:amber-)?(?=\$\{|\{|['"`]\s*\+)|['"`]text['"`]\s*\+|text\$\{)/g)];
@@ -282,7 +295,7 @@ export function inspectSource(file: string, source: string, colors: readonly str
         if (!enclosedInStatic(node)) encodedTokens(node.text, offset + node.getStart(ast), offset + node.end);
       }
       if (ts.isPropertyAssignment(node) && ((ts.isIdentifier(node.name) && node.name.text === 'color') || (ts.isStringLiteralLike(node.name) && node.name.text === 'color')) && weakBranch(node.initializer)) {
-        findings.push({ file, kind: 'weak', signature: `object color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
+        findings.push(withPosition({ file, kind: 'weak', signature: `object color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` }, offset + node.getStart(ast)));
         if (!closedTs(node.initializer)) findings.push({ file, kind: 'unresolved', signature: `dynamic object color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
       }
       if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
@@ -293,7 +306,7 @@ export function inspectSource(file: string, source: string, colors: readonly str
       }
       if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isPropertyAccessExpression(node.left) && node.left.name.text === 'color' && ts.isPropertyAccessExpression(node.left.expression) && node.left.expression.name.text === 'style') {
         if (weakBranch(node.right)) {
-          findings.push({ file, kind: 'weak', signature: `style color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
+          findings.push(withPosition({ file, kind: 'weak', signature: `style color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` }, offset + node.getStart(ast)));
         }
         if (!closedTs(node.right)) {
           findings.push({ file, kind: 'unresolved', signature: `dynamic style color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
@@ -306,7 +319,7 @@ export function inspectSource(file: string, source: string, colors: readonly str
         findings.push({ file, kind: 'unresolved', signature: `dynamic style property @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
       }
       if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'setProperty' && ts.isPropertyAccessExpression(node.expression.expression) && node.expression.expression.name.text === 'style' && node.arguments.length >= 2 && ts.isStringLiteralLike(node.arguments[0]) && node.arguments[0].text.toLowerCase() === 'color' && weakBranch(node.arguments[1])) {
-        findings.push({ file, kind: 'weak', signature: `style color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
+        findings.push(withPosition({ file, kind: 'weak', signature: `style color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` }, offset + node.getStart(ast)));
       }
       if (ts.isTemplateExpression(node)) {
         const parts = node.templateSpans.map((span) => staticTsString(span.expression));
@@ -322,7 +335,7 @@ export function inspectSource(file: string, source: string, colors: readonly str
           const allStatic = parts.every(ts.isStringLiteralLike) && (!separator || ts.isStringLiteralLike(separator));
           const joined = allStatic ? parts.map((part) => (part as ts.StringLiteralLike).text).join(separator ? (separator as ts.StringLiteralLike).text : ',') : null;
           if (joined === null || /(?:^|\s)text-amber-(?:50|[1-7]00)(?:\s|$)/.test(joined)) {
-            findings.push({ file, kind: joined === null ? 'unresolved' : 'weak', signature: `assembled class @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
+            findings.push(withPosition({ file, kind: joined === null ? 'unresolved' : 'weak', signature: `assembled class @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` }, offset + node.getStart(ast)));
           }
         }
       }
@@ -352,6 +365,7 @@ export function inspectSource(file: string, source: string, colors: readonly str
   };
   if (file.endsWith('.svelte')) {
     const ast = parse(source, { modern: true }); // parse errors fail closed
+    svelteFragment = ast.fragment;
     const resolveLocalClass = localClassConstants(source, ast);
     for (const script of [ast.instance, ast.module]) {
       if (script) {
@@ -382,8 +396,8 @@ export function inspectSource(file: string, source: string, colors: readonly str
         const parts = Array.isArray(node.value) ? node.value as Node[] : [node.value as Node];
         if (parts.some((part) => part?.type === 'ExpressionTag' && !closed(part.expression))) findings.push({ file, kind: 'unresolved', signature: `dynamic style @ ${normalize(source.slice(node.start, node.end))}` });
         const raw = source.slice(node.start, node.end);
-        if (node.type === 'StyleDirective' && weakColorPart.test(raw)) findings.push({ file, kind: 'weak', signature: `style color @ ${normalize(raw)}` });
-        if (node.type === 'Attribute' && parts.some((part) => part?.type === 'ExpressionTag' && typeof part.expression?.start === 'number' && /(?<![\w-])color\s*:[^;]*$/i.test(source.slice(node.start, part.expression.start)) && weakSvelteBranch(part.expression))) findings.push({ file, kind: 'weak', signature: `style color @ ${normalize(raw)}` });
+        if (node.type === 'StyleDirective' && weakColorPart.test(raw)) findings.push(withPosition({ file, kind: 'weak', signature: `style color @ ${normalize(raw)}` }, node.start!));
+        if (node.type === 'Attribute' && parts.some((part) => part?.type === 'ExpressionTag' && typeof part.expression?.start === 'number' && /(?<![\w-])color\s*:[^;]*$/i.test(source.slice(node.start, part.expression.start)) && weakSvelteBranch(part.expression))) findings.push(withPosition({ file, kind: 'weak', signature: `style color @ ${normalize(raw)}` }, node.start!));
       }
       // Inspect a real element's own attributes, including literal hexes in
       // expressions that the previous scanner already reported. A component's
@@ -392,7 +406,7 @@ export function inspectSource(file: string, source: string, colors: readonly str
         for (const attr of (node.attributes as Node[] ?? [])) {
           if (attr.type !== 'Attribute' || attr.name !== 'fill') continue;
           const raw = source.slice(attr.start, attr.end);
-          if (weakFillPart.test(raw)) findings.push({ file, kind: 'weak', signature: `fill @ ${normalize(raw)}` });
+          if (weakFillPart.test(raw)) findings.push(withPosition({ file, kind: 'weak', signature: `fill @ ${normalize(raw)}` }, attr.start!));
         }
       }
       if (node.type === 'Attribute' && node.name === 'class') {
@@ -436,7 +450,7 @@ export function inspectSource(file: string, source: string, colors: readonly str
             findings.push({ file, kind: 'unresolved', signature: `dynamic class @ ${normalize(source.slice(node.start, node.end))}` });
           }
         }
-        for (const [token, count] of weak) for (let i = 0; i < count; i++) findings.push({ file, kind: 'weak', signature: `resolved ${token} @ ${normalize(source.slice(node.start, node.end))}` });
+        for (const [token, count] of weak) for (let i = 0; i < count; i++) findings.push(withPosition({ file, kind: 'weak', signature: `resolved ${token} @ ${normalize(source.slice(node.start, node.end))}` }, node.start!));
         const scanValues = (value: unknown): void => {
           if (!value || typeof value !== 'object') return;
           if (Array.isArray(value)) { value.forEach(scanValues); return; }
@@ -468,18 +482,123 @@ export function inspectSource(file: string, source: string, colors: readonly str
       findings.push({ file, kind: 'unresolved', signature: `partial text class @ ${signature(source, match.index)}` });
     }
   }
+  if (svelteFragment) attachSupportEvidence(svelteFragment, source, findings, positions);
   return findings;
+}
+
+// Evidence is attached only to physical collector findings inside static
+// attributes of ordinary Svelte elements. Conditional blocks, components and
+// dynamic target attributes never acquire proof by source-range coincidence.
+function attachSupportEvidence(fragment: unknown, source: string, findings: Finding[], positions: WeakMap<Finding, number>): void {
+  type Element = Node & { attributes?: Node[]; fragment?: { nodes?: Node[] } };
+  type Tag = ProvenAnchor & { node: Element; start: number; end: number; background: boolean };
+  const allTags: Tag[] = [];
+  const tagFor = (node: Element): Tag | null => {
+    if (node.type !== 'RegularElement' || typeof node.start !== 'number' || typeof node.name !== 'string' || !Array.isArray(node.attributes)) return null;
+    if (node.attributes.some((a) => a.type !== 'Attribute' || (a.value !== true && (!Array.isArray(a.value) || (a.value as Node[]).some((v) => v.type !== 'Text'))))) return null;
+    let end = node.attributes.length ? node.attributes[node.attributes.length - 1].end : node.start + 1 + node.name.length;
+    if (typeof end !== 'number') return null;
+    while (/\s/.test(source[end] ?? '')) end++;
+    if (source[end] !== '>' && !(source[end] === '/' && source[end + 1] === '>')) return null;
+    end += source[end] === '/' ? 2 : 1;
+    const classAttrs = node.attributes.filter((a) => a.name === 'class');
+    const value = classAttrs.length === 1 && Array.isArray(classAttrs[0].value) ? (classAttrs[0].value as Node[]).map((v) => typeof v.data === 'string' ? v.data : '').join('') : '';
+    const classes = value.split(/\s+/).filter(Boolean);
+    const backgrounds = classes.filter((token) => /(?:^|:)!?(?:bg-|\[background(?:-[a-z-]+)?:)/i.test(token));
+    const inlineBackground = node.attributes.some((a) => {
+      if (a.name !== 'style' || !Array.isArray(a.value)) return false;
+      try {
+        let found = false;
+        postcss.parse((a.value as Node[]).map((part) => typeof part.data === 'string' ? part.data : '').join('')).walkDecls((decl) => {
+          if (/^background(?:-|$)/i.test(decl.prop)) found = true;
+        });
+        return found;
+      } catch { return true; } // A malformed inline style cannot prove support.
+    });
+    return { node, start: node.start, end, startTag: normalize(source.slice(node.start, end)), classes, background: backgrounds.length > 0 || inlineBackground, unambiguous: backgrounds.length === 1 && !inlineBackground };
+  };
+  // Count identical openings across the entire fragment, including branches;
+  // an otherwise unprovable duplicate must still make an anchor ambiguous.
+  const collect = (value: unknown): void => {
+    if (!value || typeof value !== 'object') return;
+    if (Array.isArray(value)) { value.forEach(collect); return; }
+    const node = value as Element;
+    const tag = tagFor(node);
+    if (tag) allTags.push(tag);
+    for (const [key, child] of Object.entries(node)) if (key !== 'metadata' && key !== 'loc' && key !== 'expression') collect(child);
+  };
+  collect(fragment);
+  const counts = new Map<string, number>();
+  for (const tag of allTags) counts.set(tag.startTag, (counts.get(tag.startTag) ?? 0) + 1);
+  const byNode = new WeakMap<object, Tag>();
+  for (const tag of allTags) byNode.set(tag.node, tag);
+  for (const finding of findings) {
+    const position = positions.get(finding);
+    possibleAncestors.set(finding, position === undefined ? null : allTags.filter((tag) => counts.get(tag.startTag) === 1 && position >= tag.end && typeof tag.node.end === 'number' && position < tag.node.end).map((tag) => tag.startTag));
+  }
+  // The weak color can be inherited by descendants of the finding element.
+  // Refuse backgrounds and anything whose rendered subtree is not statically
+  // known; ordinary text and text expressions remain in scope.
+  const safeContents = (nodes: Node[]): boolean => nodes.every((item) => {
+    if (item.type === 'Text' || item.type === 'Comment' || item.type === 'ExpressionTag') return true;
+    const child = byNode.get(item);
+    return !!child && !child.background && safeContents(child.node.fragment?.nodes ?? []);
+  });
+  const walk = (nodes: Node[], ancestors: Tag[]): void => {
+    for (const item of nodes) {
+      const node = item as Element;
+      const tag = byNode.get(node);
+      if (!tag) continue;
+      // A finding's location must be within a static attribute on this
+      // descendant; scripts, comments and expressions cannot borrow a parent.
+      for (const attr of node.attributes ?? []) {
+        if (typeof attr.start !== 'number' || typeof attr.end !== 'number') continue;
+        for (const finding of findings) {
+          const position = positions.get(finding);
+          if (position === undefined || position < attr.start || position >= attr.end) continue;
+          const proven = safeContents(node.fragment?.nodes ?? []) ? ancestors.filter((a, i) => counts.get(a.startTag) === 1 && ![...ancestors.slice(i + 1), tag].some((descendant) => descendant.background)).map(({ startTag, classes, unambiguous }) => ({ startTag, classes, unambiguous })) : [];
+          evidence.set(finding, proven);
+        }
+      }
+      walk(node.fragment?.nodes ?? [], [...ancestors, tag]);
+    }
+  };
+  walk((fragment as { nodes?: Node[] }).nodes ?? [], []);
 }
 
 /** Exceptions are exact, counted, reasoned and must still match a finding. */
 export function validateFindings(findings: Finding[], exceptions: Exception[]): string[] {
   const errors: string[] = [];
   const key = (x: Finding) => JSON.stringify([x.file, x.kind, x.signature]);
-  const remaining = new Map<string, number>();
-  for (const finding of findings) remaining.set(key(finding), (remaining.get(key(finding)) ?? 0) + 1);
-  for (const exception of exceptions) {
+  const consumed = new Set<number>();
+  // Anchored entries must select and reserve their one physical occurrence
+  // before ordinary counts can consume any matching signatures.
+  for (const exception of exceptions.filter((entry) => entry.support !== undefined)) {
     const k = key(exception);
-    if (!exception.reason.trim()) { errors.push(`Missing reason: ${k}`); continue; }
+    const support = exception.support;
+    if (!exception.reason?.trim()) { errors.push(`Missing reason: ${k}`); continue; }
+    if (exception.kind !== 'weak' || !exception.file.endsWith('.svelte') || exception.count !== undefined && exception.count !== 1 ||
+        !support || support.theme !== 'light' || typeof support.ancestorStartTag !== 'string' || !support.ancestorStartTag ||
+        support.ancestorStartTag !== normalize(support.ancestorStartTag) || typeof support.backgroundClass !== 'string' || !supportedBackgroundClasses.has(support.backgroundClass)) {
+      errors.push(`Invalid support anchor: ${k}`); continue;
+    }
+    const matches: number[] = [];
+    let unknown = false;
+    findings.forEach((finding, i) => {
+      if (key(finding) !== k) return;
+      const possible = possibleAncestors.get(finding);
+      if (possible == null) { unknown = true; return; }
+      if (possible.includes(support.ancestorStartTag)) matches.push(i);
+    });
+    const proven = matches.length === 1 && evidence.get(findings[matches[0]])?.some((anchor) => anchor.startTag === support.ancestorStartTag && anchor.unambiguous && anchor.classes.includes(support.backgroundClass));
+    if (unknown || !proven || consumed.has(matches[0])) { errors.push(`Stale, ambiguous or reused support anchor: ${k}`); continue; }
+    consumed.add(matches[0]);
+  }
+  const remaining = new Map<string, number>();
+  findings.forEach((finding, i) => { if (!consumed.has(i)) remaining.set(key(finding), (remaining.get(key(finding)) ?? 0) + 1); });
+  for (const exception of exceptions.filter((entry) => entry.support === undefined)) {
+    const k = key(exception);
+    if (!exception.reason?.trim()) { errors.push(`Missing reason: ${k}`); continue; }
     const needed = exception.count ?? 1;
     if (!Number.isSafeInteger(needed) || needed < 1) { errors.push(`Invalid count: ${k}`); continue; }
     const count = remaining.get(k) ?? 0;

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { inspectRepository } from './repository';
+import { validateFindings } from './amber-guard';
 import { fixtureCss } from './test-palette';
 
 let root = '';
@@ -27,6 +28,21 @@ describe('repository discovery', () => {
     writeFileSync(join(root, 'static', 'page.html'), '<p class="text-amber-600">static</p>');
     const found = inspectRepository(root);
     expect(found.filter((x) => x.kind === 'weak').map((x) => x.file).sort()).toEqual(['src/nested/color.ts', 'src/nested/new.svelte', 'static/page.html']);
+  });
+
+  it('carries real source-occurrence evidence into anchored repository validation', () => {
+    const dir = fixture();
+    const path = join(dir, 'support.svelte');
+    const opening = '<div class="bg-amber-50">';
+    const text = '<span class="text-amber-700">A</span>';
+    writeFileSync(path, `${opening}\n${text}\n</div>`);
+    const first = inspectRepository(root);
+    const finding = first.find((item) => item.file === 'src/nested/support.svelte' && item.kind === 'weak')!;
+    expect(finding).toBeDefined();
+    const exception = { ...finding, reason: 'Existing fixture', support: { theme: 'light' as const, ancestorStartTag: opening, backgroundClass: 'bg-amber-50' } };
+    expect(validateFindings(first, [exception])).toEqual([]);
+    writeFileSync(path, `${opening}</div>\n${text}`);
+    expect(validateFindings(inspectRepository(root), [exception])).not.toEqual([]);
   });
 
   it('refuses symlinks in source instead of silently omitting their contents', () => {
