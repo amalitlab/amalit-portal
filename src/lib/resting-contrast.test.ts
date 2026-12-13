@@ -44,8 +44,10 @@ const fills: Fill[] = walk(ROOT).flatMap((file) =>
 // Whole tokens only: `hover:dark:text-zinc-950` leaves the resting label white.
 const has = (f: Fill, token: RegExp) => f.classes.split(/\s+/).some((c) => token.test(c));
 const darkInk = (f: Fill) => /\bdark:bg-/.test(f.at) && has(f, /^dark:text-zinc-950$/);
-// Element opacity dims the label and the fill together toward the page. State variants (`disabled:`) are not at rest.
-const dimmed = (f: Fill) => has(f, /^(dark:)?opacity-(?!100$)\d+$/);
+// Element opacity dims the label and the fill together toward the page, in any spelling: a step, `[0.5]` or
+// `(--var)`, under `dark:` or a breakpoint. A hover, focus, active or disabled variant is not the resting state.
+const dimmed = (f: Fill) =>
+  has(f, /^(?!(?:[^:]*:)*[^:]*(?:hover|focus|active|disabled))(?:[a-z0-9-]+:)*opacity-(?!100$)(?:\d+|\[[^\]]*\]|\([^)]*\))$/);
 
 const whiteLabelled = (all: Fill[]) => all.filter((f) => /\btext-white\b/.test(f.text) && !darkInk(f));
 // A translucent fill blends toward whatever is behind it, which the source does not say, so it is refused.
