@@ -38,6 +38,7 @@ import {
   APP_ORG_AGENT_GRANTS_QUERY,
   PUBLISH_AGENT_IMPORT_WITH_REPORT_MUTATION,
 } from '$lib/server/queries';
+import { BOOT_SELECTIONS, SERVING_OR_SIGNING, operationName, selectedFields } from './boot-read-pins';
 
 // ── Mocks ──────────────────────────────────────────────────────────────────
 
@@ -1375,8 +1376,17 @@ describe('/app/agents/[id] loader — portal#3158 pin 8', () => {
     const result = await (await importLoad())(ev({ agentId: personalAgent.id })) as { bootSource: { mode: string; compiled: { approvedRevision: number } | null } };
     expect(result.bootSource.mode).toBe('source');
     expect(result.bootSource.compiled?.approvedRevision).toBe(3);
-    // Any document that names a boot prompt or signing, comments aside, must be one of the four.
-    const about = mockRequest.mock.calls.map(([q]) => q as string).filter((q) => /boot|signing|signature/i.test(q.replace(/#.*$/gm, '')));
-    expect(new Set(about)).toEqual(new Set([AGENT_BOOT_POINTER_QUERY, BOOT_SOURCE_QUERY, BOOT_SOURCE_APPROVAL_QUERY, BOOT_COMPILED_QUERY]));
+    // portal#3194: the whole request list, page setup included, with repeats. Order is not a contract.
+    const documents = mockRequest.mock.calls.map(([q]) => q as string);
+    expect(documents.map(operationName).sort()).toEqual([
+      'Agent', 'AgentApps', 'AgentBase', 'AgentBootPointer', 'AgentExtensions', 'AgentOwnedApps', 'AgentProcessList',
+      'AgentRegisterDefaults', 'AgentResetContext', 'AgentSystemMemoryIdentity', 'AgentTaskList', 'AgentTickerTemplates',
+      'AiServiceConfigs', 'BootCompiled', 'BootSource', 'BootSourceApproval', 'MyAgents', 'PersonalMemoriesLite',
+    ]);
+    // Only the four boot reads select a field named like serving or signing, and they select exactly these.
+    const boot = documents.filter((q) => selectedFields(q).some((f) => SERVING_OR_SIGNING.test(f)) || operationName(q) in BOOT_SELECTIONS);
+    expect(Object.fromEntries(boot.map((q) => [operationName(q), selectedFields(q)]))).toEqual(
+      Object.fromEntries(['AgentBootPointer', 'BootSource', 'BootSourceApproval', 'BootCompiled'].map((name) => [name, BOOT_SELECTIONS[name]])),
+    );
   });
 });
