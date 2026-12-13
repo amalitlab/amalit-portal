@@ -1025,4 +1025,68 @@ describe('portal#3238: a failed read-back after an Approve answer is shown, with
     expect(notice(page.root)).toHaveLength(0);
     expect(document.activeElement).toBe(link);
   });
+
+  /** A 409 whose read-back never settled, past the timeout, with Approve still held. */
+  async function heldAfterTimeout() {
+    const page = await open();
+    fakeTimers();
+    navigationHooks.onInvalidateAll = hung;
+    await shownConflict(page);
+    await elapse(15_000);
+    const approveDisabled = () => approveForm(page.root)!.querySelector('button')!.disabled;
+    expect(approveDisabled()).toBe(true);
+    return { page, approveDisabled };
+  }
+
+  it('a retry that resolves but brings no load keeps Approve held', async () => {
+    const { page, approveDisabled } = await heldAfterTimeout();
+    navigationHooks.onInvalidateAll = () => {};
+    retry(page.root)!.click();
+    await settle();
+    expect(notice(page.root)).toHaveLength(1);
+    expect(approveDisabled()).toBe(true);
+  });
+
+  it('a good load releases the Approve a retry was for, though the retry never settles', async () => {
+    const { page, approveDisabled } = await heldAfterTimeout();
+    retry(page.root)!.click();
+    await settle();
+    await page.reload(view(compiled(5)));
+    expect(notice(page.root)).toHaveLength(0);
+    expect(approveDisabled()).toBe(false);
+  });
+
+  it('a good load releases nothing when no retry was made', async () => {
+    const { page, approveDisabled } = await heldAfterTimeout();
+    await page.reload(view(compiled(5)));
+    expect(notice(page.root)).toHaveLength(0);
+    expect(approveDisabled()).toBe(true);
+  });
+
+  it('a read-back that rejects after a good load does not bring the notice back', async () => {
+    const page = await open();
+    let reject!: (e: Error) => void;
+    navigationHooks.onInvalidateAll = () => new Promise<void>((_r, no) => (reject = no));
+    await hiddenAnswer(page);
+    await page.reload(view(compiled(6)));
+    reject(new Error('late'));
+    await settle();
+    expect(notice(page.root)).toHaveLength(0);
+  });
+
+  it('does not take focus from a control that gained it as the notice went', async () => {
+    const page = await open();
+    navigationHooks.onInvalidateAll = rejected;
+    await shownConflict(page);
+    const link = page.root.querySelector<HTMLAnchorElement>('[data-boot-edit]')!;
+    const button = retry(page.root)!;
+    button.focus();
+    // Focus moves the instant the notice leaves the page, before the deferred focus of the tab runs.
+    const box = button.parentElement!;
+    const remove = box.remove.bind(box);
+    box.remove = () => { remove(); link.focus(); };
+    await page.reload(view(compiled(6)));
+    expect(notice(page.root)).toHaveLength(0);
+    expect(document.activeElement).toBe(link);
+  });
 });
