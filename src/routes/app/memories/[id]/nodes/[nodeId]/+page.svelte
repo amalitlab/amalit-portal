@@ -1129,6 +1129,13 @@
   $effect(() => { void approveNodeId; untrack(() => approveFocus.invalidate()); });
   onDestroy(() => approveFocus.invalidate());
   const endApprove = () => { settleApprove?.(); settleApprove = null; };
+  // The heading that stands in while there is no Approve: the card's, else the page's h1.
+  const approveHeading = () => document.getElementById('question-card-title') ?? document.querySelector<HTMLElement>('h1');
+  // portal#3191: the status read that follows a press takes Approve off the page until it answers, on either surface.
+  // Focus waits on the heading meanwhile, never on <body>; the handoff above still ends where it did.
+  const parkApproveFocus = () => {
+    if (!approval && !document.querySelector('[data-testid=approve-revision]')) approveFocus.hold(approveHeading());
+  };
   const initialApproveForm = untrack(() => submittedForm<NodeApproveForm>(form, 'approveNode') as NodeApproveSuperform | null ?? data.approveForm);
   const {
     form: approveFormData,
@@ -1149,10 +1156,10 @@
         event.submitter ?? event.formElement,
         // The reload streams the approval status, and the Approve button goes when it says approved: wait for that read
         // too, or the handoff would land on a button that is about to leave.
-        () => written.then(() => approveReload).then(() => Promise.resolve(untrack(() => data.approval)).then(() => tick(), () => {}).then(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))),
+        () => written.then(() => tick()).then(parkApproveFocus).then(() => approveReload).then(() => Promise.resolve(untrack(() => data.approval)).then(() => tick(), () => {}).then(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))),
         // The reload withdraws Approve while the status is read again, and a refusal puts a new one back: that is where
         // focus belongs; when approval took it away for good, the card's heading, else the page's h1.
-        () => document.querySelector<HTMLElement>('[data-testid=approve-revision]') ?? document.getElementById('question-card-title') ?? document.querySelector<HTMLElement>('h1'),
+        () => document.querySelector<HTMLElement>('[data-testid=approve-revision]') ?? approveHeading(),
         () => null,
         '',
         { keepControl: true },
@@ -2566,6 +2573,8 @@
     });
   });
   const approvalState = $derived(approval ? approvalView(approval) : null);
+  // A refusal's write is over before its reload reads the status again: park when that read goes out, too.
+  $effect(() => { if (!approval) void tick().then(() => untrack(parkApproveFocus)); });
   // portal#3144: while a re-read is pending `approval` is null. The question card keeps its approval block, and so its
   // one alert node, mounted through that gap, with Approve withdrawn until the read answers; it never crosses nodes.
   let lastApproval = $state<{ nodeId: string; view: NonNullable<typeof approvalState> } | null>(null);
@@ -3441,7 +3450,7 @@
         <!-- portal#2234: the question card, above the node's content. A failed read is said so, never an empty card. -->
         <div class="mt-3">
           {#if data.question?.kind === 'ok'}
-            <QuestionCard question={data.question.value} canAct={data.question.value.viewerMayAnswer} result={questionResult} approval={cardApproval ? { view: cardApproval, submitting: $approveSubmitting, enhance: approveEnhance, error: approveActionError, success: approveActionSuccess } : null} />
+            <QuestionCard question={data.question.value} canAct={data.question.value.viewerMayAnswer} result={questionResult} approval={cardApproval ? { view: cardApproval, pending: !approvalState, submitting: $approveSubmitting, enhance: approveEnhance, error: approveActionError, success: approveActionSuccess } : null} />
           {:else}
             <p role="alert" data-testid="question-read-failed" class="rounded border border-red-300 p-2 text-sm text-red-800 dark:border-red-800 dark:text-red-200">{t('question.card.read-failed', 'This question could not be loaded. Reload the page to try again.')}</p>
           {/if}

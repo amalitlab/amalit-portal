@@ -127,7 +127,9 @@ async function startHeld(target: HTMLElement, result: { type: 'success' | 'failu
 }
 
 /** Hold the approval read, deliver `result`, and leave the page in the pending window. */
-async function intoWindow(target: HTMLElement, result: Parameters<typeof startHeld>[1] = success) {
+async function intoWindow(target: HTMLElement, answer: typeof success | ReturnType<typeof refusal> = success) {
+  // A fresh object each time: superforms applies one answer object only once, across mounts too.
+  const result = structuredClone(answer);
   const { land } = await startHeld(target, result);
   let release!: () => void;
   approvalGate = new Promise<void>((resolve) => (release = resolve));
