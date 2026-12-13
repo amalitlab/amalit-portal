@@ -61,7 +61,8 @@
   // Pressing Refresh again is the retry.
   async function refresh() {
     refreshing = true; refreshFailed = false;
-    try { await invalidateAll(); approve.reread(); } catch { refreshFailed = true; } finally { refreshing = false; }
+    const reread = approve.rereading();
+    try { await invalidateAll(); reread(); } catch { refreshFailed = true; } finally { refreshing = false; }
   }
 
   const stepClass = 'rounded-lg border border-zinc-200 p-4 dark:border-zinc-800';

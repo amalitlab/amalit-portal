@@ -90,7 +90,10 @@ export function createBootApprove(initial: ApproveForm, hooks: BootApproveHooks)
       if (!answered || !subject) return;
       if (subject.id !== answered.nodeId || String(subject.revision) !== answered.revision || !subject.pending) release(answered);
     },
-    /** The reader's Refresh completed: the panel is re-read, whatever it shows. */
-    reread() { release(answered); },
+    /**
+     * The reader starts a Refresh. Call the returned function when it completes: the panel is then re-read, whatever it
+     * shows. It releases only the press that was answered when the Refresh began, never a later one (Jamir, F1).
+     */
+    rereading() { const press = answered; return () => release(press); },
   };
 }
