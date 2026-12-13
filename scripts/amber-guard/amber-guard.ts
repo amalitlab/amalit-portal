@@ -501,12 +501,14 @@ function attachSupportEvidence(fragment: unknown, source: string, findings: Find
     while (/\s/.test(source[end] ?? '')) end++;
     if (source[end] !== '>' && !(source[end] === '/' && source[end + 1] === '>')) return null;
     end += source[end] === '/' ? 2 : 1;
-    const classAttrs = node.attributes.filter((a) => a.name === 'class');
-    const value = classAttrs.length === 1 && Array.isArray(classAttrs[0].value) ? (classAttrs[0].value as Node[]).map((v) => typeof v.data === 'string' ? v.data : '').join('') : '';
+    // HTML attribute names are case-insensitive, and Svelte renders CLASS and
+    // Style as real attributes, so every spelling counts.
+    const classAttrs = node.attributes.filter((a) => a.type === 'Attribute' && typeof a.name === 'string' && a.name.toLowerCase() === 'class');
+    const value = classAttrs.map((a) => Array.isArray(a.value) ? (a.value as Node[]).map((v) => typeof v.data === 'string' ? v.data : '').join('') : '').join(' ');
     const classes = value.split(/\s+/).filter(Boolean);
     const backgrounds = classes.filter((token) => /(?:^|:)!?(?:bg-|\[background(?:-[a-z-]+)?:)/i.test(token));
     const inlineBackground = node.attributes.some((a) => {
-      if (a.name !== 'style' || !Array.isArray(a.value)) return false;
+      if (a.type !== 'Attribute' || typeof a.name !== 'string' || a.name.toLowerCase() !== 'style' || !Array.isArray(a.value)) return false;
       try {
         let found = false;
         postcss.parse((a.value as Node[]).map((part) => typeof part.data === 'string' ? part.data : '').join('')).walkDecls((decl) => {
@@ -515,14 +517,17 @@ function attachSupportEvidence(fragment: unknown, source: string, findings: Find
         return found;
       } catch { return true; } // A malformed inline style cannot prove support.
     });
-    return { node, start: node.start, end, startTag: normalize(source.slice(node.start, end)), classes, background: backgrounds.length > 0 || inlineBackground, unambiguous: backgrounds.length === 1 && !inlineBackground };
+    return { node, start: node.start, end, startTag: normalize(source.slice(node.start, end)), classes, background: backgrounds.length > 0 || inlineBackground, unambiguous: classAttrs.length === 1 && backgrounds.length === 1 && !inlineBackground };
   };
   // Count identical openings across the entire fragment, including branches;
   // an otherwise unprovable duplicate must still make an anchor ambiguous.
+  let literalStyle = false;
   const collect = (value: unknown): void => {
     if (!value || typeof value !== 'object') return;
     if (Array.isArray(value)) { value.forEach(collect); return; }
     const node = value as Element;
+    // A literal stylesheet applies to the whole document, wherever it sits.
+    if (node.type === 'RegularElement' && typeof node.name === 'string' && node.name.toLowerCase() === 'style') literalStyle = true;
     const tag = tagFor(node);
     if (tag) allTags.push(tag);
     for (const [key, child] of Object.entries(node)) if (key !== 'metadata' && key !== 'loc' && key !== 'expression') collect(child);
@@ -541,6 +546,8 @@ function attachSupportEvidence(fragment: unknown, source: string, findings: Find
   // known; ordinary text and text expressions remain in scope.
   const safeContents = (nodes: Node[]): boolean => nodes.every((item) => {
     if (item.type === 'Text' || item.type === 'Comment' || item.type === 'ExpressionTag') return true;
+    // A literal stylesheet can restyle the whole subtree and is not modelled.
+    if (item.type === 'RegularElement' && typeof item.name === 'string' && item.name.toLowerCase() === 'style') return false;
     const child = byNode.get(item);
     return !!child && !child.background && safeContents(child.node.fragment?.nodes ?? []);
   });
@@ -556,7 +563,7 @@ function attachSupportEvidence(fragment: unknown, source: string, findings: Find
         for (const finding of findings) {
           const position = positions.get(finding);
           if (position === undefined || position < attr.start || position >= attr.end) continue;
-          const proven = safeContents(node.fragment?.nodes ?? []) ? ancestors.filter((a, i) => counts.get(a.startTag) === 1 && ![...ancestors.slice(i + 1), tag].some((descendant) => descendant.background)).map(({ startTag, classes, unambiguous }) => ({ startTag, classes, unambiguous })) : [];
+          const proven = !literalStyle && safeContents(node.fragment?.nodes ?? []) ? ancestors.filter((a, i) => counts.get(a.startTag) === 1 && ![...ancestors.slice(i + 1), tag].some((descendant) => descendant.background)).map(({ startTag, classes, unambiguous }) => ({ startTag, classes, unambiguous })) : [];
           evidence.set(finding, proven);
         }
       }
