@@ -17,6 +17,16 @@ const assembled = [
   ['plus with a trailing identifier', "'#c4' + x"],
   ['plus with a leading identifier', "x + '#c4'"],
   ['parenthesised plus', "('#c4' + x)"],
+  // A numeric sum cannot be told from a string one without type inference, so it
+  // reports too. Documented in the README; see #3286.
+  ['numeric sum', '(+x) + (+y)'],
+] as const;
+// `as`, `satisfies` and `!` are TypeScript syntax: a Svelte site without
+// lang="ts" would not parse them, so they are pinned in a .ts file only.
+const tsWrapped = [
+  ['plus under an as cast', "('#c4' + x) as string"],
+  ['plus under satisfies', "('#c4' + x) satisfies string"],
+  ['plus under a non-null assertion', "('#c4' + x)!"],
 ] as const;
 const silent = [
   ['a bare identifier', 'outside'],
@@ -44,5 +54,14 @@ describe('an assembled object colour the guard cannot resolve', () => {
         { file, kind: 'unresolved', signature: `dynamic object color @ color: ${value}` },
       ]);
     });
+  });
+});
+
+describe('an assembled object colour under a TypeScript-only wrapper', () => {
+  it.each(tsWrapped)('reports %s exactly once, as unresolved only', (_name, value) => {
+    const file = 'src/example.ts';
+    expect(scanAt(file, `export const style = { color: ${value} };`)).toEqual([
+      { file, kind: 'unresolved', signature: `dynamic object color @ color: ${value}` },
+    ]);
   });
 });
