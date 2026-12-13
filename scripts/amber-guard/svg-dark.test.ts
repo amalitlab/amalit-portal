@@ -100,6 +100,37 @@ describe('CSS offsets and selector alternatives', () => {
 });
 
 describe('fail-closed selector proof', () => {
+  it('keeps a bare dark selector as a candidate', () => {
+    const source = '.dark { color: #c46700; }';
+    expect(weak('src/example.css', source)).toEqual([
+      { file: 'src/example.css', kind: 'weak', signature: `color: #c46700 @ ${source}` },
+    ]);
+  });
+  it('ignores CSS selector comments without exempting light alternatives', () => {
+    const dark = '.dark/**/ > .x { color: #c46700; }';
+    const mixed = '.dark/**/ > .x, .light .x { color: #c46700; }';
+    expect(weak('src/example.css', dark)).toEqual([]);
+    expect(weak('src/example.css', mixed)).toEqual([
+      { file: 'src/example.css', kind: 'weak', signature: `color: #c46700 @ ${mixed}` },
+    ]);
+    expect(() => scan('src/example.svelte', `<style>${dark}</style>`)).toThrow('Expected a valid CSS identifier');
+  });
+  it('preserves light candidates before and after a dark style after Unicode and newlines', () => {
+    const before = '<p style="color: #c46700">é😀</p>';
+    const styles = '<style>.dark > .x { color: #c46700; } .light { color: #c46700; }</style>';
+    const after = '<p style="color: #c46700">after</p>';
+    expect(weak('src/example.svelte', [before, styles, after].join('\n'))).toEqual([
+      { file: 'src/example.svelte', kind: 'weak', signature: `color: #c46700 @ ${before}` },
+      { file: 'src/example.svelte', kind: 'weak', signature: `color: #c46700 @ ${styles}` },
+      { file: 'src/example.svelte', kind: 'weak', signature: `color: #c46700 @ ${after}` },
+    ]);
+  });
+  it('retains a weak fill candidate when the listed color occurs only in a Svelte expression comment', () => {
+    const source = "<svg><text fill={/* #c46700 */ 'currentColor'}>x</text></svg>";
+    expect(weak('src/example.svelte', source)).toEqual([
+      { file: 'src/example.svelte', kind: 'weak', signature: "fill @ fill={/* #c46700 */ 'currentColor'}" },
+    ]);
+  });
   it('does not exempt a nested selector even when its own text starts at .dark', () => {
     expect(weak('src/example.css', '.container { .dark .x { color: #c46700 } }')).toHaveLength(1);
   });
