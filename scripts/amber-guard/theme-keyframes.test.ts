@@ -15,8 +15,11 @@ describe('plain theme with nested keyframes', () => {
   ])('returns the five theme overrides with keyframes: %s', (css) => {
     expect(parseAmberPalette(css)).toEqual(colors);
   });
-  it.each([String.raw`foo\{bar`, String.raw`foo\}bar`, String.raw`foo\;bar`, String.raw`p\75 lse`])('accepts a valid escaped keyframe name %s', (name) => {
+  it.each([String.raw`foo\{bar`, String.raw`foo\}bar`, String.raw`foo\;bar`, String.raw`p\75 lse`, 'x\\a\u00a0y'])('accepts a valid escaped keyframe name %s', (name) => {
     expect(parseAmberPalette(`@theme { ${stops.join(' ')} @keyframes ${name} { from { opacity: 0; } } }`)).toEqual(colors);
+  });
+  it.each([String.raw`foo\{bar`, String.raw`foo\}bar`])('accepts escaped braces in a keyframe declaration value: %s', (value) => {
+    expect(parseAmberPalette(`@theme { ${stops.join(' ')} @keyframes x { from { --marker: ${value}; } } }`)).toEqual(colors);
   });
   it('accepts comments around the keyframes prelude', () => {
     expect(parseAmberPalette(`@theme { ${stops.join(' ')} /* before */ @keyframes /* name */ pulse { from { opacity: 0; } } }`)).toEqual(colors);
@@ -54,18 +57,41 @@ describe('plain theme with nested keyframes', () => {
 });
 
 describe('malformed keyframe names', () => {
-  it('refuses a long invalid escaped name without stalling the guard', async () => {
+  it.each(['\\aaaaaa'.repeat(14), ('\\a' + '\u00a0').repeat(30)])('refuses a long invalid escaped name without stalling the guard', async (escaped) => {
     const { spawnSync } = await import('node:child_process');
     const { pathToFileURL } = await import('node:url');
     const { resolve } = await import('node:path');
     const moduleUrl = pathToFileURL(resolve('scripts/amber-guard/palette.ts')).href;
-    const css = `@theme { ${stops.join(' ')} @keyframes x${'\\aaaaaa'.repeat(14)}! { from { opacity: 0; } } }`;
-    const script = `import { parseAmberPalette } from ${JSON.stringify(moduleUrl)}; try { parseAmberPalette(process.argv[1]); process.exitCode = 1; } catch { process.exitCode = 0; }`;
+    const css = `@theme { ${stops.join(' ')} @keyframes x${escaped}! { from { opacity: 0; } } }`;
+    const script = `import { parseAmberPalette } from ${JSON.stringify(moduleUrl)}; try { parseAmberPalette(process.argv[1]); process.exitCode = 1; } catch (error) { process.exitCode = error.message.includes('Malformed or unsupported @keyframes') ? 0 : 2; }`;
     const result = spawnSync(process.execPath, ['--experimental-strip-types', '--input-type=module', '-e', script, css], { timeout: 5000, encoding: 'utf8' });
     expect(result.error?.message).toBeUndefined();
     expect(result.status).toBe(0);
   }, 10000);
   it.each(['default', 'none'])('refuses reserved keyframe name %s', (name) => {
     expect(() => parseAmberPalette(`@theme { ${stops.join(' ')} @keyframes ${name} { from { opacity: 0; } } }`)).toThrow('Malformed or unsupported @keyframes');
+  });
+});
+
+describe('escaped declaration delimiters', () => {
+  it('does not count an amber-like substring inside another declaration value', () => {
+    const css = `@theme { --x: a\\; --color-amber-300: #ffd166; ${stops.slice(1).join(' ')} }`;
+    expect(() => parseAmberPalette(css)).toThrow('Missing or duplicated amber-300 override (found 0)');
+  });
+  it('accepts a real override after an escaped semicolon in an unrelated value', () => {
+    const css = `@theme { --x: a\\; b; ${stops.join(' ')} }`;
+    expect(parseAmberPalette(css)).toEqual(colors);
+  });
+  it('treats a semicolon after an escaped backslash as a delimiter', () => {
+    const css = `@theme { --x: a\\\\; ${stops.join(' ')} }`;
+    expect(parseAmberPalette(css)).toEqual(colors);
+  });
+  it('does not treat an escaped semicolon as an override in a modified theme', () => {
+    const css = `@theme { ${stops.join(' ')} } @theme inline { --x: a\\; --color-amber-300: #111111; }`;
+    expect(parseAmberPalette(css)).toEqual(colors);
+  });
+  it('still rejects a real override after an escaped semicolon in a modified theme', () => {
+    const css = `@theme { ${stops.join(' ')} } @theme inline { --x: a\\; b; --color-amber-300: #111111; }`;
+    expect(() => parseAmberPalette(css)).toThrow('Amber override in modified @theme block is unsupported');
   });
 });

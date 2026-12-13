@@ -20,7 +20,17 @@ export function parseAmberPalette(css: string): string[] {
   // Check balance for the whole CSS input, including stray closing braces.
   // The existing masked scan below remains the authority for theme overrides.
   postcss.parse(css);
-  const themes: string[] = [];
+  const splitDeclarations = (body: string): string[] => {
+    const declarations: string[] = [];
+    let start = 0;
+    for (let i = 0; i < body.length; i++) {
+      if (body[i] === '\\') { i++; continue; }
+      if (body[i] === ';') { declarations.push(body.slice(start, i)); start = i + 1; }
+    }
+    declarations.push(body.slice(start));
+    return declarations;
+  };
+  const themes: string[][] = [];
   let coveredUntil = 0;
   for (const match of code.matchAll(/@theme\b([^{}]*)\{/gi)) {
     if (match.index < coveredUntil) continue;
@@ -59,7 +69,7 @@ export function parseAmberPalette(css: string): string[] {
       // Keyframe names are one CSS identifier or quoted string. Keep this
       // conservative; malformed multi-token names must not make a theme pass.
       const name = rule?.type === 'atrule' ? rule.params.trim() : '';
-      const escape = String.raw`\\(?:(?:[\da-f]{6}|[\da-f]{1,5}(?![\da-f]))\s?|[^\r\n\da-f])`;
+      const escape = String.raw`\\(?:(?:[\da-f]{6}|[\da-f]{1,5}(?![\da-f]))(?:\r\n|[ \t\r\n\f])?|[^\r\n\da-f])`;
       const ident = new RegExp(String.raw`^(?:--|-?(?:[_a-z\u0080-\uffff]|${escape}))(?:[-_a-z\d\u0080-\uffff]|${escape})*$`, 'i');
       const quoted = /^(?:"(?:[^"\\\r\n]|\\[^\r\n])*"|'(?:[^'\\\r\n]|\\[^\r\n])*')$/;
       const validName = (ident.test(name) && !/^(?:none|default|initial|inherit|unset|revert|revert-layer)$/i.test(name)) || quoted.test(name);
@@ -71,13 +81,14 @@ export function parseAmberPalette(css: string): string[] {
       segment = cursor = end;
     }
     if (!ended) throw new Error('Malformed or unsupported @theme block');
+    const declarations = splitDeclarations(body);
     if (match[1].trim()) {
-      if (/(?:^|;)\s*--color-amber-(?:300|400|500|600|700)\s*:/i.test(body)) throw new Error('Amber override in modified @theme block is unsupported');
-    } else themes.push(body);
+      if (declarations.some((declaration) => /^\s*--color-amber-(?:300|400|500|600|700)\s*:/i.test(declaration))) throw new Error('Amber override in modified @theme block is unsupported');
+    } else themes.push(declarations);
   }
   if (!themes.length) throw new Error('Missing @theme block');
   return [300, 400, 500, 600, 700].map((stop) => {
-    const values = themes.flatMap((theme) => theme.split(';').map((declaration) => declaration.match(new RegExp(`^\\s*--color-amber-${stop}\\s*:\\s*([^{}]+?)\\s*$`, 'i'))?.[1]).filter((value): value is string => value !== undefined));
+    const values = themes.flatMap((theme) => theme.map((declaration) => declaration.match(new RegExp(`^\\s*--color-amber-${stop}\\s*:\\s*([^{}]+?)\\s*$`, 'i'))?.[1]).filter((value): value is string => value !== undefined));
     if (values.length !== 1) throw new Error(`Missing or duplicated amber-${stop} override (found ${values.length})`);
     if (!/^#[\da-f]{6}$/i.test(values[0].trim())) throw new Error(`Malformed amber-${stop} override`);
     return values[0].trim().toLowerCase();
