@@ -182,7 +182,7 @@
         {/each}
       </dl>
       <p class="text-xs text-zinc-500 dark:text-zinc-400">
-        {t('app.tasks.write.impersonating', 'Viewing as {name}: changes are switched off in a support session.', { name: impersonating ?? '—' })}
+        {t('app.tasks.write.impersonating', 'Viewing as {name}: changes are switched off in a support session.', { name: impersonating })}
       </p>
     {/if}
   {/if}
