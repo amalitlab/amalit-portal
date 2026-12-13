@@ -1355,7 +1355,7 @@
 
     <!-- Search (issue #355): one box, server-backed node-content search -->
     <input type="text" placeholder="Search content…" bind:value={keyword}
-      class="w-48 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-500" />
+      class="w-48 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400" />
 
     <!-- Search mode (#431): Exact = keyword FTS (whole-word, ranked);
          Regex = pattern / substring match (foo matches foobar); Fuzzy =
@@ -1432,7 +1432,7 @@
               </select>
             {:else}
               <input id="structured-object-type" bind:this={collectionControl} type="text" bind:value={objectTypeFilter} oninput={() => changeCollection(true)} placeholder="e.g. competitor"
-                class="w-full rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-xs text-zinc-900 placeholder-zinc-400 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white dark:placeholder-zinc-500" />
+                class="w-full rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-xs text-zinc-900 placeholder-zinc-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white dark:placeholder-zinc-400" />
             {/if}
           </div>
 
@@ -1458,7 +1458,7 @@
                 oninput={syncSortCastFromSchema}
                 list={declaredFieldNames.length > 0 ? 'structured-field-suggestions' : undefined}
                 placeholder="path, e.g. fundingUsd"
-                class="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-2 py-1.5 font-mono text-xs text-zinc-900 placeholder-zinc-400 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white dark:placeholder-zinc-500" />
+                class="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-2 py-1.5 font-mono text-xs text-zinc-900 placeholder-zinc-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white dark:placeholder-zinc-400" />
               <select bind:value={sortPropDir} aria-label="Sort direction"
                 class="rounded-lg border border-zinc-300 bg-white px-1.5 py-1.5 text-xs text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white">
                 <option value="asc">asc</option>

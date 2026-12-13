@@ -38,7 +38,7 @@ import {
   APP_ORG_AGENT_GRANTS_QUERY,
   PUBLISH_AGENT_IMPORT_WITH_REPORT_MUTATION,
 } from '$lib/server/queries';
-import { BOOT_SELECTIONS, SERVING_OR_SIGNING, operationName, selectedFields } from './boot-read-pins';
+import { BOOT_SELECTIONS, SERVING_OR_SIGNING, namesIn, operationName, selectedFields } from './boot-read-pins';
 
 // ── Mocks ──────────────────────────────────────────────────────────────────
 
@@ -1383,10 +1383,15 @@ describe('/app/agents/[id] loader — portal#3158 pin 8', () => {
       'AgentRegisterDefaults', 'AgentResetContext', 'AgentSystemMemoryIdentity', 'AgentTaskList', 'AgentTickerTemplates',
       'AiServiceConfigs', 'BootCompiled', 'BootSource', 'BootSourceApproval', 'MyAgents', 'PersonalMemoriesLite',
     ]);
-    // Only the four boot reads select a field named like serving or signing, and they select exactly these.
-    const boot = documents.filter((q) => selectedFields(q).some((f) => SERVING_OR_SIGNING.test(f)) || operationName(q) in BOOT_SELECTIONS);
+    // The boot reads are picked by operation name and select exactly these. Only AgentBootPointer has a
+    // field named like serving or signing, so a name filter would not find the other three.
+    const boot = documents.filter((q) => operationName(q) in BOOT_SELECTIONS);
     expect(Object.fromEntries(boot.map((q) => [operationName(q), selectedFields(q)]))).toEqual(
       Object.fromEntries(['AgentBootPointer', 'BootSource', 'BootSourceApproval', 'BootCompiled'].map((name) => [name, BOOT_SELECTIONS[name]])),
     );
+    // portal#3209: no other page setup document writes such a name anywhere, variables, arguments and
+    // fragment names included.
+    const others = documents.filter((q) => !(operationName(q) in BOOT_SELECTIONS));
+    expect(others.flatMap((q) => namesIn(q).filter((n) => SERVING_OR_SIGNING.test(n)).map((n) => `${operationName(q)}: ${n}`))).toEqual([]);
   });
 });

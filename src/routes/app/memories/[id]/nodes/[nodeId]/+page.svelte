@@ -1129,6 +1129,13 @@
   $effect(() => { void approveNodeId; untrack(() => approveFocus.invalidate()); });
   onDestroy(() => approveFocus.invalidate());
   const endApprove = () => { settleApprove?.(); settleApprove = null; };
+  // The heading that stands in while there is no Approve: the card's, else the page's h1.
+  const approveHeading = () => document.getElementById('question-card-title') ?? document.querySelector<HTMLElement>('h1');
+  // portal#3191: the status read that follows a press takes Approve off the page until it answers, on either surface.
+  // Focus waits on the heading meanwhile, never on <body>; the handoff above still ends where it did.
+  const parkApproveFocus = () => {
+    if (!approval) approveFocus.hold(approveHeading());
+  };
   const initialApproveForm = untrack(() => submittedForm<NodeApproveForm>(form, 'approveNode') as NodeApproveSuperform | null ?? data.approveForm);
   const {
     form: approveFormData,
@@ -1152,7 +1159,7 @@
         () => written.then(() => approveReload).then(() => Promise.resolve(untrack(() => data.approval)).then(() => tick(), () => {}).then(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))),
         // The reload withdraws Approve while the status is read again, and a refusal puts a new one back: that is where
         // focus belongs; when approval took it away for good, the card's heading, else the page's h1.
-        () => document.querySelector<HTMLElement>('[data-testid=approve-revision]') ?? document.getElementById('question-card-title') ?? document.querySelector<HTMLElement>('h1'),
+        () => document.querySelector<HTMLElement>('[data-testid=approve-revision]') ?? approveHeading(),
         () => null,
         '',
         { keepControl: true },
@@ -1746,13 +1753,13 @@
   type JsonTokenType = 'key' | 'string' | 'number' | 'boolean' | 'null' | 'punct' | 'plain';
   const jsonTokenClass: Record<JsonTokenType, string> = {
     key: 'text-indigo-600 dark:text-indigo-400',
-    string: 'text-emerald-600 dark:text-emerald-400',
+    string: 'text-emerald-700 dark:text-emerald-400',
     number: 'text-amber-800 dark:text-amber-400',
     // true / false / null are the three JSON literals — color them together,
     // distinct from the de-emphasized structural punctuation.
     boolean: 'text-purple-600 dark:text-purple-400',
     null: 'text-purple-600 dark:text-purple-400',
-    punct: 'text-zinc-400 dark:text-zinc-500',
+    punct: 'text-zinc-500 dark:text-zinc-400',
     plain: '',
   };
   // Tokenize pretty-printed JSON. Gaps between matches (the indentation /
@@ -2566,6 +2573,8 @@
     });
   });
   const approvalState = $derived(approval ? approvalView(approval) : null);
+  // The read going out is what takes Approve away: park once that has rendered.
+  $effect(() => { if (!approval) void tick().then(() => untrack(parkApproveFocus)); });
   // portal#3144: while a re-read is pending `approval` is null. The question card keeps its approval block, and so its
   // one alert node, mounted through that gap, with Approve withdrawn until the read answers; it never crosses nodes.
   let lastApproval = $state<{ nodeId: string; view: NonNullable<typeof approvalState> } | null>(null);
@@ -3220,7 +3229,7 @@
     if (!availableTabs.includes(activeTab)) activeTab = 'content';
   });
 
-  const inputClass = "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-500";
+  const inputClass = "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400";
 </script>
 
 <svelte:window onkeydown={(e) => {
@@ -3441,7 +3450,7 @@
         <!-- portal#2234: the question card, above the node's content. A failed read is said so, never an empty card. -->
         <div class="mt-3">
           {#if data.question?.kind === 'ok'}
-            <QuestionCard question={data.question.value} canAct={data.question.value.viewerMayAnswer} result={questionResult} approval={cardApproval ? { view: cardApproval, submitting: $approveSubmitting, enhance: approveEnhance, error: approveActionError, success: approveActionSuccess } : null} />
+            <QuestionCard question={data.question.value} canAct={data.question.value.viewerMayAnswer} result={questionResult} approval={cardApproval ? { view: cardApproval, pending: !approvalState, submitting: $approveSubmitting, enhance: approveEnhance, error: approveActionError, success: approveActionSuccess } : null} />
           {:else}
             <p role="alert" data-testid="question-read-failed" class="rounded border border-red-300 p-2 text-sm text-red-800 dark:border-red-800 dark:text-red-200">{t('question.card.read-failed', 'This question could not be loaded. Reload the page to try again.')}</p>
           {/if}
@@ -5252,7 +5261,7 @@
                 <div class="flex items-stretch">
                   <span class="inline-flex items-center rounded-l-lg border border-r-0 border-zinc-300 bg-zinc-100 px-3 text-sm text-zinc-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400">{data.graph.urn}:</span>
                   <input id="editLoc" name="loc" type="text" bind:value={$updateMetaFormData.loc}
-                    class="w-full rounded-r-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-500" />
+                    class="w-full rounded-r-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400" />
                 </div>
                 {#if ($updateMetaFormData.loc ?? '') !== node.loc}
                   <p data-testid="node-loc-move-warning" class="mt-2 text-xs text-zinc-600 dark:text-zinc-400">{t('node.meta.loc-move-warning', 'Saving moves this node and its children to the new URN. Links written as the old URN are not updated and may stop working.')}</p>

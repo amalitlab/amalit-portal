@@ -12,6 +12,7 @@ export function servedNowText(value: Serve, owner: CompileOwner, nodeId: string)
       BOOT_PROMPT_NOT_SET: t('boot.install.not-set', 'no prompt is set'),
       BOOT_PROMPT_TARGET_DELETED: t('boot.install.removed', 'the prompt it points at was removed'),
       BOOT_PROMPT_NOT_SIGNED: t('boot.install.not-signed', 'no signed revision is available'),
+      BOOT_PROMPT_INSTALL_LICENSE_INACTIVE: t('boot.install.license-inactive', 'the licence for this installation is not active'),
     };
     return Object.hasOwn(reasons, value.refusal) ? t('boot.install.serve-refused', 'Right now it would be refused: {reason}.', { reason: reasons[value.refusal] }) : unknown();
   }
@@ -33,4 +34,4 @@ export const PROVENANCE_PAGE_SIZE = 20;
 export type ProvenanceRow = { name: string | null; urn: string | null; omitted: boolean; kind: string; order: number; depth: number; revNo: number; selection: { rev: number | null; approved: boolean; signed: boolean }; pruned: boolean | null };
 export type ProvenancePage = { items: ProvenanceRow[]; total: number; hasMore: boolean; pruned: boolean; offset: number };
 export type InstallCompiled = { id: string; urn: string; revision: number; content: string; pending: boolean; lint: { items: { kind: string; position: number; text: string }[]; total: number } | null };
-export type InstallCompileView = { key: string; compiled: InstallCompiled | null; compiledReadFailed?: boolean; source: { id: string; urn: string; name: string; memoryId: string } | null; canStart: boolean; pointerMatches: boolean | null };
+export type InstallCompileView = { key: string; serve: Serve; compiled: InstallCompiled | null; compiledReadFailed?: boolean; source: { id: string; urn: string; name: string; memoryId: string } | null; canStart: boolean; pointerMatches: boolean | null };
