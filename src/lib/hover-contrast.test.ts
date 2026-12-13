@@ -42,13 +42,16 @@ function walk(dir: string, out: string[] = []): string[] {
 // fill, and a `text-white` that is a label or another attribute rather than a
 // class. The controls below run `scanSource` on fixtures and fail on a mutant
 // of each guard.
-const HOVER = /(?:^|[\s'"`])((?:[a-z-]+:)*)hover:bg-indigo-(\d+)(\/(?:\d+|\[[^\]]*\]))?/g;
+// One variant: a word (`dark`, `aria-disabled`) or an arbitrary variant (`[&>svg]`).
+const VARIANT = String.raw`(?:\[[^\]\s]*\]|[a-z-]+):`;
+const HOVER = new RegExp(String.raw`(?:^|[\s'"\`])((?:${VARIANT})*)hover:bg-indigo-(\d+)(\/(?:\d+|\[[^\]]*\]))?`, 'g');
 type Site = { file: string; line: number; variants: string; stop: number; opacity: string | undefined; rest: number | null };
 // A `disabled:` / `aria-disabled:` control deliberately keeps its fill;
 // `not-disabled:` is the opposite (it applies when enabled), so only an exact
 // variant token exempts, never a substring.
-const isDisabled = (variants: string) => variants.split(':').some((v) => v === 'disabled' || v === 'aria-disabled');
-const tokens = (variants: string) => variants.split(':').filter(Boolean);
+const isDisabled = (variants: string) => tokens(variants).some((v) => v === 'disabled' || v === 'aria-disabled');
+// A variant list as tokens; an arbitrary variant stays one token even if it holds a colon.
+const tokens = (variants: string) => variants.match(/\[[^\]]*\]|[^:]+/g) ?? [];
 
 // The value of one attribute starting at `from` (just after `class=`): a quoted
 // string, or a `{...}` expression read with quote and brace tracking so a `>`
@@ -78,7 +81,7 @@ function valueEnd(src: string, from: number): number {
 // hover class outside any of them (a .ts class map, a script string) falls
 // back to its own line.
 function classRanges(src: string): [number, number][] {
-  return [...src.matchAll(/(?<![\w-])class=/g)].map((m) => {
+  return [...src.matchAll(/(?<![\w-])class\s*=\s*/g)].map((m) => {
     const from = m.index! + m[0].length;
     return [from, valueEnd(src, from)] as [number, number];
   });
@@ -92,7 +95,9 @@ const lineOf = (src: string, idx: number) => ({
 function scanSource(file: string, src: string): Site[] {
   const out: Site[] = [];
   const ranges = classRanges(src);
-  const fillRe = /(?<![\w-])((?:[a-z-]+:)*)bg-indigo-(\d+)(?![\d/[\w-])/g;
+  // A whole utility token: it must start at a boundary, so the part of
+  // `[&>svg]:bg-indigo-600` after the colon is not read as a bare fill.
+  const fillRe = new RegExp(String.raw`(?<![^\s'"\`{(])((?:${VARIANT})*)bg-indigo-(\d+)(?![\d/[\w-])`, 'g');
   for (const m of src.matchAll(HOVER)) {
     const idx = m.index! + (m[0].length - m[0].trimStart().length);
     const range = ranges.find(([a, b]) => idx >= a && idx < b);
@@ -140,21 +145,37 @@ const sitesWithFlatHover = (xs: Site[]) =>
     .filter((s) => !isDisabled(s.variants)) // a disabled control deliberately keeps its fill
     .filter((s) => s.rest !== null && pairRatio(stop(s.rest), stop(s.stop)) < 1.2);
 const translucentSites = (xs: Site[]) => xs.filter((s) => s.opacity);
-const sitesBelowAA = (xs: Site[]) => xs.filter((s) => onWhite(stop(s.stop)) < 4.5);
+// A translucent fill blends toward its backdrop (white here, the worst case for
+// white text), so the contrast that matters is the composited colour's.
+const alphaOf = (opacity: string) => {
+  const raw = opacity.slice(1).replace(/^\[|\]$/g, '');
+  return raw.startsWith('.') || raw.startsWith('0.') ? parseFloat(raw) : parseFloat(raw) / 100;
+};
+const compositedOnWhite = (s: Site) => {
+  const hex = stop(s.stop);
+  const a = s.opacity ? alphaOf(s.opacity) : 1;
+  const ch = [1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * a + 255 * (1 - a)).toString(16).padStart(2, '0'));
+  return onWhite('#' + ch.join(''));
+};
+const sitesBelowAA = (xs: Site[]) => xs.filter((s) => compositedOnWhite(s) < 4.5);
 
 // `hover:bg-indigo-500` is not AA with white text. It may appear only on the
 // unlabelled resize handle (no text to contrast): the exact utility, inside the
 // one class attribute that also carries `cursor-col-resize` in MemoryBrowser,
 // however the list is wrapped. Anywhere else is a regression.
 const INDIGO_500 = /(?<![\w-])hover:bg-indigo-500(?![\w-])/g;
+// The exact file, and only the first such handle in it: a second
+// `cursor-col-resize` element with the same fill is not the handle.
+const HANDLE_FILE = 'lib/components/MemoryBrowser.svelte';
 const strayIndigo500 = (files: Record<string, string>) =>
   Object.entries(files).flatMap(([file, src]) => {
     const ranges = classRanges(src);
+    let handles = 0;
     return [...src.matchAll(INDIGO_500)]
       .filter((m) => {
         const r = ranges.find(([a, b]) => m.index! >= a && m.index! < b);
-        const handle = file.endsWith('MemoryBrowser.svelte') && r && /(?<![\w-])cursor-col-resize(?![\w-])/.test(src.slice(r[0], r[1]));
-        return !handle;
+        const isHandle = file === HANDLE_FILE && !!r && /(?<![\w-])cursor-col-resize(?![\w-])/.test(src.slice(r[0], r[1]));
+        return !(isHandle && ++handles === 1);
       })
       .map((m) => `${file}:${src.slice(0, m.index!).split('\n').length}`);
   });
@@ -242,13 +263,13 @@ describe('hover-contrast scanner controls (#3254)', () => {
   });
   it('flags hover:bg-indigo-500 anywhere but the resize handle', () => {
     const handle = '<div class="cursor-col-resize bg-zinc-200 dark:hover:bg-indigo-500"></div>';
-    const mb = 'src/lib/components/MemoryBrowser.svelte';
+    const mb = HANDLE_FILE;
     expect(strayIndigo500({ [mb]: handle })).toEqual([]);
     expect(strayIndigo500({ 'src/lib/components/Other.svelte': handle })).toHaveLength(1);
     expect(strayIndigo500({ [mb]: btn('text-white hover:bg-indigo-500') })).toHaveLength(1);
   });
   it('scopes the resize-handle exception to that handle, however the source is laid out', () => {
-    const mb = 'src/lib/components/MemoryBrowser.svelte';
+    const mb = HANDLE_FILE;
     // wrapped across lines: still the handle
     expect(strayIndigo500({ [mb]: '<div\n  class="w-1 cursor-col-resize\n    dark:hover:bg-indigo-500"\n></div>' })).toEqual([]);
     // a different element on the same line does not inherit the exception
@@ -265,5 +286,35 @@ describe('hover-contrast scanner controls (#3254)', () => {
   });
   it('finds no stray hover:bg-indigo-500 in the app source', () => {
     expect(strayIndigo500(sources)).toEqual([]);
+  });
+  it('reads class = "..." with whitespace around the equals sign', () => {
+    const label = '<button class = "bg-indigo-500 hover:bg-indigo-700">text-white</button>';
+    expect(scanSource('x.svelte', label)).toEqual([]);
+    const wrapped = '<button\n  class\n    =\n    "bg-indigo-600 px-3\n    text-white\n    hover:bg-indigo-600"\n>Go</button>';
+    const [s] = scanSource('x.svelte', wrapped);
+    expect(s).toMatchObject({ stop: 600, rest: 600, line: 6 });
+    expect(sitesWithFlatHover([s])).toHaveLength(1);
+  });
+  it('does not read the tail of an arbitrary variant as a bare fill', () => {
+    const [s] = scanSource('x.svelte', btn('bg-indigo-700 text-white [&>svg]:bg-indigo-600 hover:bg-indigo-700'));
+    expect(s.rest).toBe(700);
+    expect(sitesWithFlatHover([s])).toHaveLength(1);
+    const [v] = scanSource('x.svelte', btn('bg-indigo-600 text-white [&>svg]:hover:bg-indigo-700'));
+    expect(v).toMatchObject({ variants: '[&>svg]:', rest: 600 });
+  });
+  it('exempts only the first resize handle in the exact file', () => {
+    const handle = '<div class="cursor-col-resize dark:hover:bg-indigo-500"></div>';
+    expect(strayIndigo500({ [HANDLE_FILE]: handle + handle })).toHaveLength(1);
+    expect(strayIndigo500({ ['x/' + HANDLE_FILE]: handle })).toHaveLength(1);
+  });
+  it('measures a translucent fill by its composited colour, an opaque one by its stop', () => {
+    const [opaque] = scanSource('x.svelte', btn('bg-indigo-600 text-white hover:bg-indigo-700'));
+    expect(compositedOnWhite(opaque)).toBeGreaterThanOrEqual(4.5);
+    expect(sitesBelowAA([opaque])).toEqual([]);
+    for (const op of ['/50', '/[.5]', '/[0.5]']) {
+      const [clear] = scanSource('x.svelte', btn(`bg-indigo-600 text-white hover:bg-indigo-700${op}`));
+      expect(compositedOnWhite(clear)).toBeLessThan(4.5);
+      expect(sitesBelowAA([clear])).toHaveLength(1);
+    }
   });
 });
