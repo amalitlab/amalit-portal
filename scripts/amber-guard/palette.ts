@@ -1,5 +1,25 @@
 import postcss from 'postcss';
 
+/**
+ * Throws unless `source` is exactly one well-formed `@keyframes` rule, besides
+ * comments. Keyframe step selector grammar is not checked.
+ */
+function assertThemeKeyframes(source: string): void {
+  const nodes = postcss.parse(source).nodes.filter((node) => node.type !== 'comment');
+  const atRule = nodes.length === 1 && nodes[0].type === 'atrule' ? nodes[0] : undefined;
+  // Keyframe names are one CSS identifier or quoted string. Keep this
+  // conservative; malformed multi-token names must not make a theme pass.
+  const name = atRule?.params.trim() ?? '';
+  const escape = String.raw`\\(?:(?:[\da-f]{6}|[\da-f]{1,5}(?![\da-f]))(?:\r\n|[ \t\r\n\f])?|[^\r\n\da-f])`;
+  const ident = new RegExp(String.raw`^(?:--|-?(?:[_a-z\u0080-\uffff]|${escape}))(?:[-_a-z\d\u0080-\uffff]|${escape})*$`, 'i');
+  const quoted = /^(?:"(?:[^"\\\r\n]|\\[^\r\n])*"|'(?:[^'\\\r\n]|\\[^\r\n])*')$/;
+  const validName = (ident.test(name) && !/^(?:none|default|initial|inherit|unset|revert|revert-layer)$/i.test(name)) || quoted.test(name);
+  if (atRule?.name.toLowerCase() !== 'keyframes' || !validName || !atRule.nodes ||
+      atRule.nodes.some((node) => node.type !== 'comment' && (node.type !== 'rule' || node.nodes.some((child) => child.type !== 'decl' && child.type !== 'comment')))) {
+    throw new Error('Malformed or unsupported @keyframes block');
+  }
+}
+
 /** Parse the five overridden light amber hex stops, failing closed on drift. */
 export function parseAmberPalette(css: string): string[] {
   // Mask comments and strings before looking for declarations. Text in either
@@ -68,20 +88,7 @@ export function parseAmberPalette(css: string): string[] {
         end++;
       }
       if (depth !== 0) throw new Error('Malformed or unsupported @theme block');
-      const parsed = postcss.parse(css.slice(segment, end));
-      const nodes = parsed.nodes.filter((node) => node.type !== 'comment');
-      const rule = nodes[0];
-      // Keyframe names are one CSS identifier or quoted string. Keep this
-      // conservative; malformed multi-token names must not make a theme pass.
-      const name = rule?.type === 'atrule' ? rule.params.trim() : '';
-      const escape = String.raw`\\(?:(?:[\da-f]{6}|[\da-f]{1,5}(?![\da-f]))(?:\r\n|[ \t\r\n\f])?|[^\r\n\da-f])`;
-      const ident = new RegExp(String.raw`^(?:--|-?(?:[_a-z\u0080-\uffff]|${escape}))(?:[-_a-z\d\u0080-\uffff]|${escape})*$`, 'i');
-      const quoted = /^(?:"(?:[^"\\\r\n]|\\[^\r\n])*"|'(?:[^'\\\r\n]|\\[^\r\n])*')$/;
-      const validName = (ident.test(name) && !/^(?:none|default|initial|inherit|unset|revert|revert-layer)$/i.test(name)) || quoted.test(name);
-      if (nodes.length !== 1 || rule?.type !== 'atrule' || rule.name.toLowerCase() !== 'keyframes' || !validName ||
-          !rule.nodes || rule.nodes.some((node) => node.type !== 'comment' && (node.type !== 'rule' || node.nodes.some((child) => child.type !== 'decl' && child.type !== 'comment')))) {
-        throw new Error('Malformed or unsupported @keyframes block');
-      }
+      assertThemeKeyframes(css.slice(segment, end));
       body += ' '.repeat(end - segment);
       segment = cursor = end;
     }

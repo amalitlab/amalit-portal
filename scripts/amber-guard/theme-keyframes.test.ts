@@ -88,6 +88,10 @@ describe('escaped declaration delimiters', () => {
   it.each(['(a]', '[a)', '(a'])('rejects malformed groups: %s', (value) => {
     expect(() => parseAmberPalette(`@theme { --x: ${value}; ${stops.join(' ')} }`)).toThrow();
   });
+  it('refuses a stray closing parenthesis after the five stops with the splitter error', () => {
+    // PostCSS accepts this one, so only the declaration splitter can refuse it.
+    expect(() => parseAmberPalette(`@theme { ${stops.join(' ')} --x: a); }`)).toThrow('Malformed @theme declaration');
+  });
   it('does not count an amber-like substring inside another declaration value', () => {
     const css = `@theme { --x: a\\; --color-amber-300: #ffd166; ${stops.slice(1).join(' ')} }`;
     expect(() => parseAmberPalette(css)).toThrow('Missing or duplicated amber-300 override (found 0)');
