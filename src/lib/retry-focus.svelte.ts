@@ -26,6 +26,8 @@ export class RetryFocus {
   private active = new SvelteSet<string>();
   /** Bumped by `invalidate()`: a read that started under an older generation no longer owns the surface. */
   private generation = 0;
+  /** portal#3191: per key, how the run in flight takes a place for focus to wait in (see `hold`). */
+  private holders = new Map<string, (place: HTMLElement) => void>();
 
   /** A read for `key` is in flight (any read when no key is given). */
   isPending(key?: string): boolean {
@@ -48,6 +50,16 @@ export class RetryFocus {
   invalidate(): void {
     this.generation++;
     this.active.clear();
+    this.holders.clear();
+  }
+
+  /**
+   * portal#3191: the read has taken the control off the page, so focus waits on `place` until it answers. Only a focus
+   * that fell to <body> is moved, and `place` still counts as free: the handoff after the read goes where it would have.
+   * A reader who moved meanwhile keeps their place. No-op with no run in flight for `key`.
+   */
+  hold(place: HTMLElement | null | undefined, key = ''): void {
+    if (place) this.holders.get(key)?.(place);
   }
 
   /**
@@ -94,6 +106,13 @@ export class RetryFocus {
     };
     // Bumped whenever the reader's position changes, so a handoff waiting on a lookup can tell it has been overtaken.
     let intent = 0;
+    // portal#3191: where `hold` parked focus, while the reader has not moved since. `holding` marks our own focus call.
+    let held: HTMLElement | null = null;
+    let holding = false;
+    const free = () => {
+      const at = document.activeElement;
+      return !at || at === document.body || at === held || isStale(at);
+    };
     // Coming back to the control ends the departure: that focus is the control's again.
     const onFocusIn = (e: FocusEvent) => {
       const at = e.target as HTMLElement;
@@ -101,12 +120,16 @@ export class RetryFocus {
       // an explicit move to <body> stays the reader's.
       if (at === document.body) {
         if (!keepControl) { movedAway = true; movedTo = null; intent++; }
+        // portal#3191: kit's reset can come after the focus was parked. It goes straight back.
+        else if (held?.isConnected && generation === this.generation) { const place = held; holding = true; place.focus({ preventScroll: true }); holding = false; }
         return;
       }
+      if (holding) return;
       // The first focus change after the gesture is the reader's; a later one in the same window is kit's.
       const own = inGesture;
       inGesture = false;
       if (isStale(at) && !own) return;
+      held = null;
       movedAway = at !== control;
       movedTo = movedAway ? at : null;
       intent++;
@@ -139,6 +162,15 @@ export class RetryFocus {
       document.addEventListener('pointercancel', onPointerCancel, true);
       document.addEventListener('pointerup', onPointerUp, true);
     }
+    const park = (place: HTMLElement) => {
+      if (movedAway || !free() || !isShown(place)) return;
+      if (!place.hasAttribute('tabindex') && !isNativelyFocusable(place)) place.setAttribute('tabindex', '-1');
+      holding = true;
+      place.focus({ preventScroll: true });
+      holding = false;
+      if (document.activeElement === place) held = place;
+    };
+    this.holders.set(key, park);
     try {
       try {
         await read();
@@ -150,10 +182,6 @@ export class RetryFocus {
       // Without a fragment nothing waits.
       if (stale) await new Promise<void>((resolve) => setTimeout(resolve, 0));
       if (generation !== this.generation) return;
-      const free = () => {
-        const at = document.activeElement;
-        return !at || at === document.body || isStale(at);
-      };
       // The reader moved on during a form write: kit's reset left <body> in their place, so put focus back on what they
       // chose; when that is gone or disabled, the heading below. A tap on plain text dismissed focus, and stays so.
       let candidates: Array<() => MaybePromise<HTMLElement | null | undefined>> = [() => (control.isConnected ? control : null), target, region];
@@ -189,6 +217,7 @@ export class RetryFocus {
         if (document.activeElement === to) return;
       }
     } finally {
+      if (this.holders.get(key) === park) this.holders.delete(key);
       stale = null;
       window.removeEventListener('hashchange', onHashChange);
       document.removeEventListener('focusin', onFocusIn);

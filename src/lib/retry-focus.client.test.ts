@@ -215,6 +215,55 @@ describe('RetryFocus', () => {
     expect(document.activeElement).toBe(document.body);
   });
 
+  it('hold moves only a focus that fell to <body>, and only while a run is in flight', async () => {
+    const rf = new RetryFocus();
+    const button = el();
+    const place = el('div');
+    button.focus();
+    rf.hold(place);
+    expect(document.activeElement).toBe(button);
+    let release!: () => void;
+    const running = rf.run(button, () => new Promise<void>((r) => (release = r)), () => null, () => null);
+    rf.hold(place);
+    expect(document.activeElement).toBe(button);
+    button.blur();
+    rf.hold(place);
+    expect(document.activeElement).toBe(place);
+    // A surface that moved on takes its run with it.
+    button.focus();
+    button.blur();
+    place.blur();
+    rf.invalidate();
+    rf.hold(place);
+    expect(document.activeElement).toBe(document.body);
+    release();
+    await running;
+    place.blur();
+    rf.hold(place);
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('a reset after the surface moved on does not pull focus back to the old parking place', async () => {
+    const rf = new RetryFocus();
+    const button = el();
+    const place = el('div');
+    let release!: () => void;
+    button.focus();
+    const running = rf.run(button, () => new Promise<void>((r) => (release = r)), () => null, () => null, '', { keepControl: true });
+    button.blur();
+    rf.hold(place);
+    expect(document.activeElement).toBe(place);
+    rf.invalidate();
+    place.blur();
+    // Kit's reset on the new surface: it makes <body> focusable for the moment, which fires focusin on it.
+    document.body.setAttribute('tabindex', '-1');
+    document.body.focus();
+    expect(document.activeElement).toBe(document.body);
+    document.body.removeAttribute('tabindex');
+    release();
+    await running;
+  });
+
   it('firstShownOf prefers an earlier selector over document order', () => {
     const root = el('div');
     const row = document.createElement('a');

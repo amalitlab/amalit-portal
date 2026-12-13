@@ -38,7 +38,7 @@
    * form. `view` is the node's approval of record, `enhance` the page's superforms action for it.
    * No `approval` prop, no approval block. There is no Sign here: signature evidence is deferred in the epic.
    */
-  type ApprovalProp = { view: ApprovalView; submitting: boolean; enhance: Action<HTMLFormElement>; error?: string | null; success?: string | null };
+  type ApprovalProp = { view: ApprovalView; pending?: boolean; submitting: boolean; enhance: Action<HTMLFormElement>; error?: string | null; success?: string | null };
   /**
    * portal#3091: `actionRef` is for a page with no node route to name the question (the "Waiting on me" list). When given, every
    * form posts it as a hidden `ref`; the node page gives none, and its actions read the ref from the route. `withdraw={false}` leaves
@@ -282,7 +282,12 @@
   {#if showApproval && approval}
     <div class="mt-3 flex flex-col gap-2 text-sm" data-testid="question-approval">
       <h3 class="text-xs font-semibold uppercase text-zinc-500">{t('question.card.approval', 'Approval')}</h3>
-      <NodeApprovalBadge view={approval.view} currentRevision={question.revSeq} />
+      <!-- portal#3181: while the status is read again `view` is the last answer, which may no longer be true. -->
+      {#if approval.pending}
+        <span class="text-xs text-zinc-600 dark:text-zinc-400" aria-busy="true">{t('node.approval.loading', 'Loading approval status…')}</span>
+      {:else}
+        <NodeApprovalBadge view={approval.view} currentRevision={question.revSeq} />
+      {/if}
       {#if mayApprove}
         <form method="POST" action="?/approveNode" use:approval.enhance novalidate class="flex items-center">
           <input type="hidden" name="_kind" value="approveNode" />
