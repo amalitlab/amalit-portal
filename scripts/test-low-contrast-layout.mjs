@@ -52,7 +52,13 @@ barTheme.dark.fills.push(...pick(['bg-zinc-800'], /./).filter((f) => !barTheme.d
 barTheme.light.fills.push(...pick(['bg-zinc-100'], /./).filter((f) => !barTheme.light.fills.includes(f)));
 for (const theme of Object.values(barTheme)) assert.ok(theme.fills.length >= 7, `command bar fills: ${theme.fills}`);
 
-const server = await createServer({ server: { host: '127.0.0.1', port: 0 }, optimizeDeps: { noDiscovery: true, include: [] } });
+// Its own cache: only a stylesheet is read here, and rewriting the shared one makes a later check in CI re-optimize
+// and reload under its mounted page.
+const server = await createServer({
+  cacheDir: 'node_modules/.vite-low-contrast',
+  server: { host: '127.0.0.1', port: 0 },
+  optimizeDeps: { noDiscovery: true, include: [] },
+});
 let browser;
 try {
   await server.listen();
