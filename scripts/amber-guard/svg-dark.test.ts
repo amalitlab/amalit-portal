@@ -128,7 +128,12 @@ describe('fail-closed selector proof', () => {
     }
   });
   it('refuses a Svelte style selector with a comment before its combinator', () => {
-    expect(() => scan('src/example.svelte', '<style>.dark/**/ > .x { color: #c46700; }</style>')).toThrow();
+    // The code identifies Svelte's own selector refusal without pinning its message wording.
+    expect(() => scan('src/example.svelte', '<style>.dark/**/ > .x { color: #c46700; }</style>')).toThrow(expect.objectContaining({ code: 'css_expected_identifier' }));
+  });
+  it('scans the same Svelte selector without the comment and does not throw', () => {
+    // Pairs with the refusal above: the comment is what the parser refuses, not any scanner failure.
+    expect(() => scan('src/example.svelte', '<style>.dark > .x { color: #c46700; }</style>')).not.toThrow();
   });
   it('preserves light candidates before and after a dark style after Unicode and newlines', () => {
     const before = `<p style="color: #c46700">${'é😀'.repeat(32)}</p>`;
