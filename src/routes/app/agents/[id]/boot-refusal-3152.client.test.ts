@@ -314,3 +314,100 @@ describe('portal#3152: the refusal outlasts the reload', () => {
     expect(alerts(root, DENIED)).toHaveLength(1);
   });
 });
+
+/**
+ * portal#3182: a press still out when the tab leaves source mode. The Approve form belongs to the page, so the answer
+ * is read when it arrives, and the refusal or the approved state shows where the reader now is.
+ */
+describe('portal#3182: a held Approve answer outlasts a change of source mode', () => {
+  const compileForm = (root: HTMLElement) => root.querySelector<HTMLFormElement>('form[action="?/compileBootPrompt"]');
+  const unreadable = { mode: 'source-unreadable' } as unknown as BootSourceView;
+  const compiledOnly = { mode: 'compiled-only', compiled: compiled(5) } as unknown as BootSourceView;
+
+  it.each([
+    ['409', 409, MISMATCH, 1],
+    ['403', 403, DENIED, 0],
+    ['404', 404, GONE, 0],
+  ])('a %s that arrives after the mode left source is shown once, with the reload only for a 409', async (_n, status, text, reloads) => {
+    const { root, props, reload } = await open();
+    const land = await beginEnhanced(approveForm(root)!);
+    await reload(unreadable);
+    expect(approveForm(root)).toBeNull();
+    const refused = result(status, text);
+    await land(refused);
+    props.form = refused.data;
+    await settle();
+    expect(alerts(root, text)).toHaveLength(1);
+    expect(navigationCalls.filter((c) => c.fn === 'invalidateAll')).toHaveLength(reloads);
+  });
+
+  it('a refusal that arrives in compiled-only mode is shown there', async () => {
+    const { root, props, reload } = await open();
+    const land = await beginEnhanced(approveForm(root)!);
+    await reload(compiledOnly);
+    const refused = result(409, MISMATCH);
+    await land(refused);
+    props.form = refused.data;
+    await settle();
+    expect(alerts(root, MISMATCH)).toHaveLength(1);
+  });
+
+  it('a success that arrives after the mode left source reloads, and the approved state shows on return', async () => {
+    const { root, props, reload } = await open();
+    const land = await beginEnhanced(approveForm(root)!);
+    await reload(unreadable);
+    const ok = result(200, 'Revision 5 approved.', 'success');
+    await land(ok);
+    props.form = ok.data;
+    await settle();
+    expect(navigationCalls.filter((c) => c.fn === 'invalidateAll')).toHaveLength(1);
+    expect(root.textContent).not.toContain(MISMATCH);
+    await reload(view(compiled(5, { pending: false, approvedRevision: 5 })));
+    expect(step(root)!.textContent).toContain('Revision 5 is approved.');
+    expect(approveForm(root)).toBeNull();
+  });
+
+  it('a late refusal is never resubmitted: no request follows it, and the next press names the revision on screen', async () => {
+    const { root, props, reload } = await open();
+    const { vi } = await import('vitest');
+    const posts: string[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method === 'POST') posts.push(String((init.body as FormData).get('revision')));
+      return { ok: false, json: async () => ({}) };
+    }));
+    try {
+      const land = await beginEnhanced(approveForm(root)!);
+      await reload(unreadable);
+      const refused = result(409, MISMATCH);
+      await land(refused);
+      props.form = refused.data;
+      await settle();
+      await reload(view(compiled(6)));
+      expect(posts).toEqual([]);
+      expect(hidden(root, 'revision')).toBe('6');
+      expect(alerts(root, MISMATCH)).toHaveLength(1);
+    } finally { vi.unstubAllGlobals(); }
+  });
+
+  it('a press made before the reader left for another Agent has no answer applied, even after the mode left source', async () => {
+    const { root, reload } = await open();
+    const land = await beginEnhanced(approveForm(root)!);
+    await reload(unreadable);
+    await reload(view(compiled(5)), { agentId: 'b' });
+    await land(result(409, MISMATCH));
+    await settle();
+    expect(root.textContent).not.toContain(MISMATCH);
+  });
+
+  it('a late Compile answer is not shown as the result of the next visit to source mode', async () => {
+    const { root, props, reload } = await open();
+    const land = await beginEnhanced(compileForm(root)!);
+    await reload(unreadable);
+    await reload(view(compiled(5)));
+    const done = { type: 'success' as const, status: 200, data: { form: { id: 'bootCompile:a', valid: true, posted: true, errors: {}, data: { _kind: 'bootCompile' }, message: { type: 'success', text: 'Compiled revision 9.' } } } };
+    await land(done);
+    props.form = done.data;
+    await settle();
+    expect(root.textContent).not.toContain('Compiled revision 9.');
+  });
+});
