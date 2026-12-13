@@ -46,8 +46,14 @@ const has = (f: Fill, token: RegExp) => f.classes.split(/\s+/).some((c) => token
 const darkInk = (f: Fill) => /\bdark:bg-/.test(f.at) && has(f, /^dark:text-zinc-950$/);
 // Element opacity dims the label and the fill together toward the page, in any spelling: a step, `[0.5]` or
 // `(--var)`, under `dark:` or a breakpoint. A hover, focus, active or disabled variant is not the resting state.
+// Only the variants are read for a state: `(--inactive-opacity)` names a value, not `active:`.
+const OPACITY = /^((?:[a-z0-9-]+:)*)(opacity-(?:\d+|\[[^\]]*\]|\([^)]*\)))$/;
+const FULL = /^opacity-(?:100|\[(?:1|100%)\])$/;
 const dimmed = (f: Fill) =>
-  has(f, /^(?!(?:[^:]*:)*[^:]*(?:hover|focus|active|disabled))(?:[a-z0-9-]+:)*opacity-(?!100$)(?:\d+|\[[^\]]*\]|\([^)]*\))$/);
+  f.classes.split(/\s+/).some((c) => {
+    const [, variants, utility] = c.match(OPACITY) ?? [];
+    return utility !== undefined && !/hover|focus|active|disabled/.test(variants) && !FULL.test(utility);
+  });
 
 const whiteLabelled = (all: Fill[]) => all.filter((f) => /\btext-white\b/.test(f.text) && !darkInk(f));
 // A translucent fill blends toward whatever is behind it, which the source does not say, so it is refused.
@@ -105,5 +111,18 @@ describe('resting indigo fills (#3253)', () => {
     for (const token of ['opacity-[0.5]', 'dark:opacity-[0.5]', 'opacity-[50%]', 'opacity-(--dim)', 'sm:opacity-50'])
       expect(flagged(`<b class="bg-indigo-600 text-white ${token}">`), token).toHaveLength(1);
     expect(flagged('<b class="bg-indigo-600 text-white hover:opacity-[0.5] disabled:sm:opacity-50">')).toEqual([]);
+  });
+
+  // `inactive` contains `active`: only a variant names a state, never the value.
+  it('flags opacity whose value contains a state name', () => {
+    for (const token of ['opacity-(--inactive-opacity)', 'dark:opacity-[var(--hover-dim)]'])
+      expect(flagged(`<b class="bg-indigo-600 text-white ${token}">`), token).toHaveLength(1);
+  });
+
+  it('accepts literal full opacity in any spelling, and nothing that only starts like it', () => {
+    for (const token of ['opacity-100', 'opacity-[1]', 'dark:opacity-[100%]'])
+      expect(flagged(`<b class="bg-indigo-600 text-white ${token}">`), token).toEqual([]);
+    for (const token of ['opacity-1', 'opacity-[1%]', 'opacity-[10%]', 'opacity-[0.1]'])
+      expect(flagged(`<b class="bg-indigo-600 text-white ${token}">`), token).toHaveLength(1);
   });
 });
