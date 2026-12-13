@@ -194,7 +194,7 @@ describe('RetryFocus', () => {
     button.focus();
     await rf.run(button, async () => {
       document.body.tabIndex = -1; document.body.focus(); document.body.removeAttribute('tabindex');
-    }, () => target, () => null, '', { keepControl: true });
+    }, () => target, () => null, '', { restoreAfterFormSubmit: true });
     expect(document.activeElement).toBe(button);
   });
 
@@ -205,7 +205,7 @@ describe('RetryFocus', () => {
     button.focus();
     let release!: (e: HTMLElement) => void;
     const lookup = new Promise<HTMLElement>((resolve) => (release = resolve));
-    const running = rf.run(button, async () => { button.remove(); }, () => lookup, () => null, '', { keepControl: true });
+    const running = rf.run(button, async () => { button.remove(); }, () => lookup, () => null, '', { restoreAfterFormSubmit: true });
     // The handoff is now inside its lookup.
     await new Promise((r) => setTimeout(r, 0));
     document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
@@ -249,7 +249,7 @@ describe('RetryFocus', () => {
     const place = el('div');
     let release!: () => void;
     button.focus();
-    const running = rf.run(button, () => new Promise<void>((r) => (release = r)), () => null, () => null, '', { keepControl: true });
+    const running = rf.run(button, () => new Promise<void>((r) => (release = r)), () => null, () => null, '', { restoreAfterFormSubmit: true });
     button.blur();
     rf.hold(place);
     expect(document.activeElement).toBe(place);

@@ -140,7 +140,7 @@
       () => section?.querySelector<HTMLElement>('#question-card-title'),
       () => null,
       '',
-      { keepControl: true },
+      { restoreAfterFormSubmit: true },
     );
     return async ({ update, result: r }) => {
       try {
