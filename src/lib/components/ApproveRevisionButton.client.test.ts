@@ -89,26 +89,24 @@ describe('ApproveRevisionButton (#1002)', () => {
     expect(mountButton({ revision: 7 }).parentElement!.querySelector('[data-testid=approve-revision-status]')!.textContent).toBe('');
   });
 
-  // portal#3187: the pending state is visible, and the status region stays the only thing that announces it. A change to
-  // the focused button's name would be read out a second time, so the name does not change.
-  it('while submitting it visibly reads "Approving..." without changing its name', () => {
+  // portal#3187 (ruled on PR #3232): the visible pending text is the button's name too (WCAG 2.5.3, label in name).
+  it('while submitting it reads "Approving...", to the eye and as its name', () => {
     const b = mountButton({ revision: 7, submitting: true });
     const shown = b.querySelector('[data-testid=approve-revision-pending]')!;
     expect(shown.textContent).toBe('Approving...');
-    expect(shown.getAttribute('aria-hidden')).toBe('true');
+    expect(shown.getAttribute('aria-hidden')).toBeNull();
+    // `invisible`, not `opacity-0`: the resting label must leave the name and still hold its width.
     const label = b.querySelector('[data-testid=approve-revision-label]')!;
-    // opacity, not `hidden`/`invisible`: those would take the text out of the accessible name.
-    expect(label.classList.contains('opacity-0')).toBe(true);
-    expect(label.classList.contains('invisible')).toBe(false);
+    expect(label.classList.contains('invisible')).toBe(true);
     expect(label.classList.contains('hidden')).toBe(false);
-    expect(label.getAttribute('aria-hidden')).toBeNull();
-    expect(nameOf(b)).toBe('Approve revision 7');
+    expect(nameOf(b)).toBe('Approving...');
+    expect(nameOf(mountButton({ revision: 7 }))).toBe('Approve revision 7');
   });
 
   it('at rest only the label shows, and the two share one cell so the button does not change width', () => {
     const rest = mountButton({ revision: 7 });
     const label = rest.querySelector('[data-testid=approve-revision-label]')!;
-    expect(label.classList.contains('opacity-0')).toBe(false);
+    expect(label.classList.contains('invisible')).toBe(false);
     // The pending text holds its width at rest without being seen or read.
     const held = rest.querySelector('[data-testid=approve-revision-pending]')!;
     expect(held.classList.contains('invisible')).toBe(true);

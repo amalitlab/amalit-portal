@@ -243,6 +243,7 @@ describe('question card', () => {
       expect(b.disabled).toBe(false);
       expect(b.getAttribute('aria-disabled')).toBe('true');
       expect(b.querySelector('[data-testid=approve-revision-pending]:not(.invisible)')?.textContent).toBe('Approving...');
+      expect([...el.querySelectorAll('[role=status], [role=alert], [aria-live]')].filter((r) => r.textContent?.includes('Approving'))).toHaveLength(1);
       expect(mountCard(answered, true, null, view('NOT_APPROVED', true)).querySelector('[data-testid=approve-revision]')!.getAttribute('aria-disabled')).toBeNull();
     });
     it('an open question has no approval block', () => {
