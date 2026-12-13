@@ -8,6 +8,9 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
+import { superValidate } from 'sveltekit-superforms';
+import { zod4 } from 'sveltekit-superforms/adapters';
+import { bootStartSchema } from './schema';
 import { captureUnhandledRejections, mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
 import { reactiveProps } from '$lib/test/reactiveProps.svelte';
 import { page, setStubPage, resetStubPage } from '$lib/test/stubs/app-stores';
@@ -39,6 +42,8 @@ async function open(first: BootSourceView = view(compiled(5))) {
   setStubPage('http://localhost/app/agents/a', { id: 'a' });
   const load = async (agentId: string, next: BootSourceView, canManageAgent: boolean | null) => ({
     ...(await pageData(agentId, { mentionOnly: false })), canManageAgent, bootSource: next,
+    // portal#3238: source-missing with a Start offered renders the start form.
+    bootStartForm: await superValidate({}, zod4(bootStartSchema), { id: `bootStart:${agentId}`, errors: false }),
   });
   const data = await load('a', first, true);
   page.update((p) => ({ ...p, data }));
@@ -758,6 +763,12 @@ describe('portal#3238: a failed read-back after an Approve answer is shown, with
   const unknown = { mode: 'unknown' } as unknown as BootSourceView;
   const tabTo = async (root: HTMLElement, name: string) => { [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === name)!.click(); await settle(); };
   const notice = (root: HTMLElement) => alerts(root, FAILED);
+  /** The next read-back brings `next`; await the returned function to see it land. */
+  function readBackReturns(page: Opened, next: BootSourceView) {
+    let landed: Promise<void> | undefined;
+    navigationHooks.onInvalidateAll = () => (landed = page.reload(next));
+    return async () => { await landed; await settle(); };
+  }
   const retry = (root: HTMLElement) => root.querySelector<HTMLButtonElement>('[data-boot-readback] button');
   const reads = () => navigationCalls.filter((c) => c.fn === 'invalidateAll').length;
   afterEach(() => { vi.useRealTimers(); });
@@ -823,8 +834,9 @@ describe('portal#3238: a failed read-back after an Approve answer is shown, with
   it('a read-back that brings the panel back shows nothing, then or later', async () => {
     const page = await open();
     fakeTimers();
-    navigationHooks.onInvalidateAll = () => page.reload(view(compiled(5, { pending: false, approvedRevision: 5 })));
+    const landed = readBackReturns(page, view(compiled(5, { pending: false, approvedRevision: 5 })));
     await hiddenAnswer(page, result(200, 'Revision 5 approved.', 'success'));
+    await landed();
     await elapse(60_000);
     expect(notice(page.root)).toHaveLength(0);
   });
@@ -876,10 +888,10 @@ describe('portal#3238: a failed read-back after an Approve answer is shown, with
     const page = await open();
     navigationHooks.onInvalidateAll = rejected;
     await shownConflict(page);
-    navigationHooks.onInvalidateAll = () => page.reload(next);
+    const landed = readBackReturns(page, next);
     retry(page.root)!.focus();
     retry(page.root)!.click();
-    await settle();
+    await landed();
     expect(notice(page.root)).toHaveLength(0);
     expect((document.activeElement as HTMLElement).hasAttribute('data-boot-panel')).toBe(true);
   });
@@ -904,10 +916,12 @@ describe('portal#3238: a failed read-back after an Approve answer is shown, with
   it.each([
     ['nothing loaded', unknown],
     ['the compiled prompt unread', { ...view(compiled(5)), compiled: null } as BootSourceView],
+    ['the seed of a missing source unread', { mode: 'source-missing', compiled: null, canStart: true } as BootSourceView],
   ])('a read-back that answers with %s is still a failed one', async (_n, next) => {
     const page = await open();
-    navigationHooks.onInvalidateAll = () => page.reload(next);
+    const landed = readBackReturns(page, next);
     await hiddenAnswer(page);
+    await landed();
     expect(notice(page.root)).toHaveLength(1);
     await page.reload(view(compiled(6)));
     expect(notice(page.root)).toHaveLength(0);
@@ -946,5 +960,69 @@ describe('portal#3238: a failed read-back after an Approve answer is shown, with
     await elapse(60_000);
     expect(notice(page.root)).toHaveLength(0);
     expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('the page going away leaves no timer behind', async () => {
+    const page = await open();
+    fakeTimers();
+    navigationHooks.onInvalidateAll = hung;
+    await hiddenAnswer(page);
+    expect(vi.getTimerCount()).toBe(1);
+    mounted!.unmount();
+    mounted = null;
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('an unread boot prompt with no read-back due says nothing, before or after one', async () => {
+    const page = await open();
+    await page.reload(unknown);
+    expect(notice(page.root)).toHaveLength(0);
+    await page.reload(view(compiled(5)));
+    const landed = readBackReturns(page, view(compiled(6)));
+    await hiddenAnswer(page);
+    await landed();
+    await page.reload(unknown);
+    expect(notice(page.root)).toHaveLength(0);
+  });
+
+  it('an older read-back that rejects late does not bring the notice back', async () => {
+    const page = await open();
+    fakeTimers();
+    let rejectFirst!: (e: Error) => void;
+    navigationHooks.onInvalidateAll = () => new Promise<void>((_r, reject) => (rejectFirst = reject));
+    await hiddenAnswer(page);
+    await elapse(15_000);
+    const landed = readBackReturns(page, view(compiled(6)));
+    retry(page.root)!.click();
+    await landed();
+    expect(notice(page.root)).toHaveLength(0);
+    rejectFirst(new Error('late'));
+    await settle();
+    expect(notice(page.root)).toHaveLength(0);
+  });
+
+  it('a retry that succeeds unlocks an Approve still held by a read-back that never settled', async () => {
+    const page = await open();
+    fakeTimers();
+    navigationHooks.onInvalidateAll = hung;
+    await shownConflict(page);
+    await elapse(15_000);
+    const btn = () => approveForm(page.root)!.querySelector('button')!;
+    expect(btn().disabled).toBe(true);
+    const landed = readBackReturns(page, view(compiled(5)));
+    retry(page.root)!.click();
+    await landed();
+    expect(btn().disabled).toBe(false);
+  });
+
+  it('clearing it does not take focus from where the reader has gone', async () => {
+    const page = await open();
+    navigationHooks.onInvalidateAll = rejected;
+    await shownConflict(page);
+    const link = page.root.querySelector<HTMLAnchorElement>('[data-boot-edit]')!;
+    link.focus();
+    await page.reload(view(compiled(6)));
+    expect(notice(page.root)).toHaveLength(0);
+    expect(document.activeElement).toBe(link);
   });
 });

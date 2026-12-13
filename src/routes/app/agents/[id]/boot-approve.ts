@@ -5,6 +5,7 @@ import { superForm, type Infer, type SuperValidated } from 'sveltekit-superforms
 import { invalidateAll } from '$app/navigation';
 import { t } from '$lib/i18n/t';
 import { postFailureOnError, postFailureText, type MessageSink } from '$lib/forms/post-failure';
+import type { BootSourceView } from '$lib/server/boot-source';
 import type { bootApproveSchema } from './schema';
 
 export type ApproveForm = SuperValidated<Infer<typeof bootApproveSchema, 'zod4'>, App.Superforms.Message>;
@@ -20,6 +21,15 @@ export type BootApproveHooks = {
 
 /** What the panel reads of the compiled prompt: enough to tell whether it moved on from the one that was pressed. */
 export type ApproveSubject = { id: string; revision: number; pending: boolean };
+
+/** portal#3238: how long a read-back may take before the tab says it has not arrived. */
+export const READ_BACK_TIMEOUT_MS = 15_000;
+
+/** A read that shows what is there. A failed boot prompt read comes back as data too, and does not count. */
+const answeredRead = (source: BootSourceView | undefined) =>
+  !!source && source.mode !== 'unknown'
+  && !(source.mode === 'source' && !source.compiled && !source.noPointer)
+  && !(source.mode === 'source-missing' && !source.compiled && source.canStart);
 
 export function createBootApprove(initial: ApproveForm, hooks: BootApproveHooks) {
   // Superforms marks the form idle when its element is torn down, so a press still out would read as finished after a
@@ -42,6 +52,30 @@ export function createBootApprove(initial: ApproveForm, hooks: BootApproveHooks)
     answered = null;
     inFlight.set(false);
   };
+  // portal#3238: the read-back after an answer. `invalidateAll()` may reject, or never settle (portal#3235), so a timer
+  // stands in for the second. It is over when a read of the tab arrives, not when the promise ends.
+  const readBackFailed = writable(false);
+  const readingBack = writable(false);
+  let readDue = false;
+  let latestRead = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const settleRead = (failed: boolean) => {
+    clearTimeout(timer);
+    readingBack.set(false);
+    readBackFailed.set(failed);
+  };
+  /** Resolves true when the reload did not reject. */
+  function readBack(): Promise<boolean> {
+    const read = ++latestRead;
+    readDue = true;
+    readingBack.set(true);
+    clearTimeout(timer);
+    timer = setTimeout(() => settleRead(true), READ_BACK_TIMEOUT_MS);
+    return invalidateAll().then(() => true, () => {
+      if (read === latestRead) settleRead(true);
+      return false;
+    });
+  }
   const unconfirmed = postFailureText({ kind: 'change', what: t('form.boot-approve.unconfirmed', 'the revision was approved') });
   const approve = superForm(initial, {
     onSubmit: ({ controller, cancel, formData }) => {
@@ -80,17 +114,33 @@ export function createBootApprove(initial: ApproveForm, hooks: BootApproveHooks)
       // An answer that arrives while the tab is hidden is not applied at all, so no message waits there and the
       // reader is not pulled back. The server may have acted, so the panel still reads it back. A redirect (the
       // session ended) is left to kit.
-      if (!hooks.shown() && result.type !== 'redirect') { cancel(); const press = answered; invalidateAll().catch(() => {}).finally(() => release(press)); return; }
+      if (!hooks.shown() && result.type !== 'redirect') { cancel(); const press = answered; readBack().finally(() => release(press)); return; }
       if (result.type !== 'failure') return;
       const message = said?.form?.message;
       if (message?.type === 'error') hooks.onApprovalError(message.text);
-      // A reload that fails leaves the refusal and the old revision on screen; Refresh is the retry.
-      if (result.status === 409) reload = invalidateAll().catch(() => {});
+      // A reload that fails leaves the refusal and the old revision on screen, and says so (portal#3238).
+      if (result.status === 409) reload = readBack();
     },
   });
   return {
     ...approve,
     inFlight,
+    readBackFailed,
+    readingBack,
+    /** The reader asks for the failed read-back again. It only re-reads: nothing is sent to the server's mutations. */
+    retryReadBack() {
+      if (get(readingBack)) return;
+      const press = answered;
+      void readBack().then((ok) => { if (ok) release(press); });
+    },
+    /** A load of the tab arrived. */
+    onTabRead(source: BootSourceView | undefined) {
+      if (!readDue && !get(readBackFailed)) return;
+      const answeredNow = answeredRead(source);
+      if (answeredNow) readDue = false;
+      settleRead(!answeredNow);
+    },
+    dispose() { clearTimeout(timer); },
     /** A read of the panel arrived. Releases the lock if it shows that the pressed revision is no longer the one waiting. */
     onPanelRead(subject: ApproveSubject | undefined) {
       if (!answered || !subject) return;

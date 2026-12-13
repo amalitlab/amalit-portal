@@ -2,6 +2,7 @@
  * #1173: the Bundled agents tab can add an agent. Mounted, not rendered: the
  * tab is chosen by a click and the result lands through the `form` prop.
  */
+import { announcedAlertText } from '$lib/test/announcedAlertText';
 import { firstPopulatedStatusText } from '$lib/test/firstPopulatedStatusText';
 import { afterEach, describe, expect, it } from 'vitest';
 import { mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
@@ -71,7 +72,7 @@ describe('Bundled agents tab — add (#1173)', () => {
     const refused = await open({ bundleCandidates: [helper] }, { bundleError: 'Imports are one level deep.' });
     refused.tab!.click();
     await tick();
-    expect(refused.root.querySelector('[role="alert"]')?.textContent).toContain('one level deep');
+    expect(announcedAlertText(refused.root)).toContain('one level deep');
 
     const added = await open({ bundleCandidates: [helper] }, { bundleAdded: true });
     added.tab!.click();
@@ -86,7 +87,7 @@ describe('Bundled agents tab — add (#1173)', () => {
     expect(tab).toBeDefined();
     tab!.click();
     await tick();
-    expect(root.querySelector('[role="alert"]')?.textContent).toContain('could not be loaded');
+    expect(announcedAlertText(root)).toContain('could not be loaded');
     expect(root.querySelector('form[action="?/addBundledAgent"]')).toBeNull();
   });
 
@@ -98,7 +99,7 @@ describe('Bundled agents tab — add (#1173)', () => {
     });
     tab!.click();
     await tick();
-    expect(root.querySelector('[role="alert"]')?.textContent).toContain('could not be loaded');
+    expect(announcedAlertText(root)).toContain('could not be loaded');
     expect(root.querySelector('form[action="?/addBundledAgent"]')).toBeNull();
   });
 });
