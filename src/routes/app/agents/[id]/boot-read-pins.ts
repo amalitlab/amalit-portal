@@ -3,7 +3,7 @@
  * Comparing a request with the production constant it was built from cannot see a field added to
  * that constant: both sides change together.
  */
-import { Kind, parse, type DocumentNode, type FragmentDefinitionNode, type OperationDefinitionNode, type SelectionSetNode } from 'graphql';
+import { Kind, parse, visit, type DocumentNode, type FragmentDefinitionNode, type OperationDefinitionNode, type SelectionSetNode } from 'graphql';
 
 export function operationName(document: string): string {
   const operation = parse(document).definitions.find((d): d is OperationDefinitionNode => d.kind === Kind.OPERATION_DEFINITION);
@@ -22,18 +22,39 @@ export function selectedFields(document: string): string[] {
         if (selection.selectionSet) walk(selection.selectionSet, `${path}.`);
         else paths.push(path);
       } else if (selection.kind === Kind.INLINE_FRAGMENT) walk(selection.selectionSet, prefix);
-      else walk(fragments.get(selection.name.value)!, prefix);
+      else {
+        const fragment = fragments.get(selection.name.value);
+        if (!fragment) throw new Error(`Fragment "${selection.name.value}" is not defined in this document`);
+        walk(fragment, prefix);
+      }
     }
   };
   for (const d of definitions) if (d.kind === Kind.OPERATION_DEFINITION) walk(d.selectionSet, '');
   return paths;
 }
 
+/** Every name a document writes (fields, aliases, variables, arguments, fragments, types) and its string and enum values. */
+export function namesIn(document: string): string[] {
+  const names: string[] = [];
+  const add = ({ value }: { value: string }) => void names.push(value);
+  visit(parse(document), { Name: add, StringValue: add, EnumValue: add });
+  return names;
+}
+
+const SERVING_OR_SIGNING_WORDS = new Set([
+  'boot', 'serve', 'serves', 'served', 'serving',
+  'sign', 'signs', 'signed', 'unsigned', 'signing', 'signer', 'signers', 'signature', 'signatures',
+]);
+
 /**
- * A field NAME that reads as the served prompt or as signing. It cannot know a field it does not
- * match, so the boot documents are also pinned field by field below.
+ * A name that reads as the served prompt or as signing: one of its camelCase (or snake_case) words is
+ * in the list above, so `assigned` and `observed` are not. It cannot know a word it does not list, so
+ * the boot documents are also pinned field by field below.
  */
-export const SERVING_OR_SIGNING = /boot|served|serving|signing|signature|signed/i;
+export const SERVING_OR_SIGNING = {
+  test: (name: string): boolean =>
+    (name.match(/[A-Z]+(?![a-z])|[A-Z]?[a-z]+/g) ?? []).some((word) => SERVING_OR_SIGNING_WORDS.has(word.toLowerCase())),
+};
 
 const approval = ['node.approvalStatus.state', 'node.approvalStatus.approval.revision'];
 const lint = (at: string, fields: string[]) => [...fields.map((f) => `${at}.items.${f}`), `${at}.total`, `${at}.nextCursor`];
