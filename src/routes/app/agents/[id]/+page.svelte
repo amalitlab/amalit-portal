@@ -7,6 +7,7 @@
   import BootProvenance from '$lib/components/BootProvenance.svelte';
   import AgentMemberRolesEditor from './AgentMemberRolesEditor.svelte';
   import BootPromptSource from './BootPromptSource.svelte';
+  import BootApproveOwner from './BootApproveOwner.svelte';
   import StartBootSource from './StartBootSource.svelte';
   import AgentInheritanceSettings from '$lib/components/AgentInheritanceSettings.svelte';
   import AgentExtendedBy from '$lib/components/AgentExtendedBy.svelte';
@@ -611,8 +612,9 @@
   // portal#3152: a refused Approve is held here, above the boot tab, so the reload that follows it (and a
   // tab that leaves source mode) cannot take it away. It belongs to one Agent's Boot prompt tab: leaving either
   // drops it, and nothing is restored on return.
-  // A late answer cannot put one here: a torn-down tab's handlers are emptied, and the next Agent's form has
-  // another id, so superforms does not apply the result to it either.
+  // portal#3182: the Approve form is held above the source-mode branch, so the answer to a press still out reaches
+  // this when the tab has left source mode. A press made before the reader left the Agent is dropped with its form,
+  // and the next Agent's form has another id, so superforms does not apply the result to it either.
   let bootRefusal = $state<string | null>(null);
   const bootAgentId = $derived(data.agent.id);
   $effect.pre(() => {
@@ -1068,6 +1070,11 @@
   {/if}
   {#if data.bootSource}
     <div hidden={activeTab !== 'boot'}>
+      <!-- portal#3182: the Approve form is held here, above the source-mode branch, so an answer to a press still out is
+           read after the tab leaves source mode. Keyed on the Agent's form id: leaving the Agent drops the press. -->
+      {#key data.bootApproveForm.id}
+      <BootApproveOwner initial={data.bootApproveForm} submitted={bootApproveSubmission} onTab={activeTab === 'boot'} onPress={() => (bootRefusal = null)} onRefusal={(text) => (bootRefusal = text)}>
+      {#snippet children(heldApprove)}
       <!-- portal#2376: the two "not available" notes of the boot tab share one persistent region
            (each is the only thing its branch shows), so a note that arrives after the page is
            open is announced. -->
@@ -1087,7 +1094,7 @@
         <!-- portal#3152: keyed on the Agent's forms and the source node, not its revision: a reload after a refused
              Approve must not replace the region that announced it. The lint keys on the revision itself. -->
         {#key `${data.bootCompileForm.id}:${data.bootSource.node.id}`}
-          <BootPromptSource refusal={bootRefusal} onApproveRefusal={(text) => (bootRefusal = text)} showProvenance={activeTab === 'boot'} agentId={agent.id} shown={activeTab === 'boot'} canManage={data.canManageAgent} source={data.bootSource.node} compiled={data.bootSource.compiled} compileInitial={data.bootCompileForm} approveInitial={data.bootApproveForm} noPointer={data.bootSource.noPointer} compileSubmitted={bootCompileSubmission} approveSubmitted={bootApproveSubmission} />
+          <BootPromptSource refusal={bootRefusal} heldApprove={heldApprove} showProvenance={activeTab === 'boot'} agentId={agent.id} shown={activeTab === 'boot'} canManage={data.canManageAgent} source={data.bootSource.node} compiled={data.bootSource.compiled} compileInitial={data.bootCompileForm} noPointer={data.bootSource.noPointer} compileSubmitted={bootCompileSubmission} />
         {/key}
       {:else if data.bootSource.mode === 'compiled-only'}
         <section data-boot-compiled-only>
@@ -1110,6 +1117,9 @@
       {#if activeTab === 'boot'}
         <div role="alert">{#if bootRefusal !== null && data.bootSource.mode !== 'source'}<p class="mt-3 text-sm text-red-600 dark:text-red-400">{bootRefusal}</p>{/if}</div>
       {/if}
+      {/snippet}
+      </BootApproveOwner>
+      {/key}
     </div>
   {/if}
   {#if activeTab === 'profile'}

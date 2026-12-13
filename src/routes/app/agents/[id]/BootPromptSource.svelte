@@ -10,20 +10,22 @@
   import { approvalText } from '$lib/node-approval';
   import type { CompiledView, SourceView } from '$lib/server/boot-source';
   import BootSourceLint from './BootSourceLint.svelte';
-  import { bootApproveSchema, bootCompileSchema } from './schema';
+  import type { bootCompileSchema } from './schema';
+  import { createBootApprove, type ApproveForm } from './boot-approve';
 
   // portal#1485: the tab explains the boot prompt and walks its workflow. The source is
   // edited on its own node page, like any other node; Compile and Approve stay here.
   type CompileForm = SuperValidated<Infer<typeof bootCompileSchema, 'zod4'>, App.Superforms.Message>;
-  type ApproveForm = SuperValidated<Infer<typeof bootApproveSchema, 'zod4'>, App.Superforms.Message>;
-  let { agentId, shown = true, source, compiled, compileInitial, approveInitial, compileSubmitted, approveSubmitted, canManage = null, noPointer = false, showProvenance = true, refusal = null, onApproveRefusal }: {
+  let { agentId, shown = true, source, compiled, compileInitial, approveInitial, compileSubmitted, approveSubmitted, canManage = null, noPointer = false, showProvenance = true, refusal = null, heldApprove }: {
     agentId: string; shown?: boolean;
     source: SourceView; compiled: CompiledView | null;
-    compileInitial: CompileForm; approveInitial: ApproveForm;
-    compileSubmitted?: CompileForm | null; approveSubmitted?: ApproveForm | null;
+    compileInitial: CompileForm;
+    compileSubmitted?: CompileForm | null;
+    // Without a held form (a component mounted on its own) it makes its own, which dies with it.
+    approveInitial?: ApproveForm; approveSubmitted?: ApproveForm | null;
     canManage?: boolean | null; noPointer?: boolean; showProvenance?: boolean;
-    // portal#3152: a refused Approve is held by the page, which outlives the reload. A new press clears it.
-    refusal?: string | null; onApproveRefusal?: (text: string | null) => void;
+    // portal#3152/#3182: the page holds the Approve form and a refused Approve, both of which outlive this component.
+    refusal?: string | null; heldApprove?: ReturnType<typeof createBootApprove>;
   } = $props();
   const approvedRevision = $derived(compiled?.approvedRevision ?? null);
   const nodeHref = (memoryId: string, id: string) => `/app/memories/${encodeURIComponent(memoryId)}/nodes/${encodeURIComponent(id)}`;
@@ -33,42 +35,23 @@
   const outdated = $derived(canManage !== false && !!compiled?.lint?.items.some((w) => w.kind === 'RECOMPILE_AVAILABLE'));
 
   const compile = superForm(untrack(() => compileSubmitted ?? compileInitial), {
+    onSubmit: ({ controller }) => { pendingCompile = controller; },
     resetForm: false, clearOnSubmit: 'none', invalidateAll: 'force',
     // portal#2751: the POST may have gone through, so the copy says it is unconfirmed and that trying again is safe.
     onError: postFailureOnError((): MessageSink => compile.message, postFailureText({ kind: 'change', what: t('form.boot-compile.unconfirmed', 'the prompt was compiled') })),
   });
-  // A press still out when this tab is torn down is dropped: superforms would apply its answer to the page, where
-  // the next tab for the same Agent (same form id) picks it up. Kit ignores an aborted request's result.
-  let pendingApprove: AbortController | null = null;
-  onDestroy(() => pendingApprove?.abort());
-  const approve = superForm(untrack(() => approveSubmitted ?? approveInitial), {
-    onSubmit: ({ controller }) => { pendingApprove = controller; onApproveRefusal?.(null); },
-    resetForm: false, clearOnSubmit: 'none', invalidateAll: 'force',
-    // portal#2751: the POST may have gone through, so the copy says it is unconfirmed and that trying again is safe.
-    onError: postFailureOnError((): MessageSink => approve.message, postFailureText({ kind: 'change', what: t('form.boot-approve.unconfirmed', 'the revision was approved') })),
-    // A revision that moved on under the manager: the page reloads with the newest one. The reload rebinds
-    // superForm from the fresh loader form and clears its message, so the refusal is handed to the page first
-    // (hrn:node:hadronmemory.com:hadron-portal:findings:invalidateall-drops-failed-action-form).
-    onResult: ({ result, cancel }) => {
-      // An answer that arrives while the tab is hidden is not applied at all, so no message waits there and the
-      // reader is not pulled back. The server may have acted, so the panel still reads it back. A redirect (the
-      // session ended) is left to kit.
-      if (!shown && result.type !== 'redirect') { cancel(); invalidateAll().catch(() => {}); return; }
-      if (result.type !== 'failure') return;
-      const said = (result.data as { form?: { message?: App.Superforms.Message } } | undefined)?.form?.message;
-      if (said?.type === 'error') onApproveRefusal?.(said.text);
-      // A reload that fails leaves the refusal and the old revision on screen; Refresh is the retry.
-      if (result.status === 409) invalidateAll().catch(() => {});
-    },
-  });
+  // A Compile press still out when this tab is torn down is dropped: superforms would apply its answer to the page,
+  // where the next visit to source mode for the same Agent (same form id) picks it up as its own result. Kit ignores
+  // an aborted request's result. (Approve is held by the page, not here: portal#3182.)
+  let pendingCompile: AbortController | null = null;
+  onDestroy(() => pendingCompile?.abort());
+  const approve = untrack(() => heldApprove ?? createBootApprove((approveSubmitted ?? approveInitial)!, { shown: () => shown, onPress: () => {}, onRefusal: () => {} }));
   // Approve's node id and revision are read from the displayed compiled view, never from
   // the form store: the store is seeded once, so it would keep the revision from before a
   // reload and the panel would show one revision while Approve submitted another.
   const compileMessage = compile.message, compileSubmitting = compile.submitting, compileEnhance = compile.enhance;
   const approveMessage = approve.message, approveSubmitting = approve.submitting, approveEnhance = approve.enhance;
   const approveOutcome = $derived(refusal !== null ? ({ type: 'error', text: refusal } as const) : $approveMessage);
-  // A message does not stay for the reader's next visit to the tab; a 403 or 404 reloads nothing, so it is still here.
-  $effect(() => { if (!shown) untrack(() => approve.message.set(undefined)); });
 
   // Step 1: the source was edited in another tab; Refresh reads it, and the compiled
   // prompt's status, again.
