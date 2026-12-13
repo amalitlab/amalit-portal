@@ -258,29 +258,29 @@ export function inspectSource(file: string, source: string, colors: readonly str
   const inspectScript = (script: string, offset: number): void => {
     const ast = ts.createSourceFile(file, script, ts.ScriptTarget.Latest, true, file.endsWith('.tsx') || file.endsWith('.jsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
     if ((ast as ts.SourceFile & { parseDiagnostics?: readonly ts.Diagnostic[] }).parseDiagnostics?.length) throw new Error(`Unparseable script in ${file}`);
-    const closedTs = (node: ts.Expression): boolean => {
+    const closedTs = (node: ts.Expression, unwrapTypes = false): boolean => {
       if (ts.isStringLiteralLike(node) || ts.isNumericLiteral(node) || node.kind === ts.SyntaxKind.TrueKeyword || node.kind === ts.SyntaxKind.FalseKeyword || node.kind === ts.SyntaxKind.NullKeyword) return true;
-      if (ts.isParenthesizedExpression(node)) return closedTs(node.expression);
-      if (ts.isConditionalExpression(node)) return closedTs(node.whenTrue) && closedTs(node.whenFalse);
-      if (ts.isBinaryExpression(node)) return node.operatorToken.kind === ts.SyntaxKind.PlusToken && staticTsString(node) !== null;
+      if (ts.isParenthesizedExpression(node) || (unwrapTypes && (ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isNonNullExpression(node)))) return closedTs(node.expression, unwrapTypes);
+      if (ts.isConditionalExpression(node)) return closedTs(node.whenTrue, unwrapTypes) && closedTs(node.whenFalse, unwrapTypes);
+      if (ts.isBinaryExpression(node)) return node.operatorToken.kind === ts.SyntaxKind.PlusToken && staticTsString(node, unwrapTypes) !== null;
       return false;
     };
-    const weakBranch = (node: ts.Expression): boolean => {
-      if (ts.isParenthesizedExpression(node)) return weakBranch(node.expression);
-      const literal = staticTsString(node);
+    const weakBranch = (node: ts.Expression, unwrapTypes = false): boolean => {
+      if (ts.isParenthesizedExpression(node) || (unwrapTypes && (ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isNonNullExpression(node)))) return weakBranch(node.expression, unwrapTypes);
+      const literal = staticTsString(node, unwrapTypes);
       if (literal !== null) return isWeakColor(literal);
-      return ts.isConditionalExpression(node) && (weakBranch(node.whenTrue) || weakBranch(node.whenFalse));
+      return ts.isConditionalExpression(node) && (weakBranch(node.whenTrue, unwrapTypes) || weakBranch(node.whenFalse, unwrapTypes));
     };
-    const staticTsString = (node: ts.Expression): string | null => {
+    const staticTsString = (node: ts.Expression, unwrapTypes = false): string | null => {
       if (ts.isStringLiteralLike(node)) return node.text;
-      if (ts.isParenthesizedExpression(node)) return staticTsString(node.expression);
+      if (ts.isParenthesizedExpression(node) || (unwrapTypes && (ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isNonNullExpression(node)))) return staticTsString(node.expression, unwrapTypes);
       if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
-        const left = staticTsString(node.left);
-        const right = staticTsString(node.right);
+        const left = staticTsString(node.left, unwrapTypes);
+        const right = staticTsString(node.right, unwrapTypes);
         return left === null || right === null ? null : left + right;
       }
       if (ts.isTemplateExpression(node)) {
-        const parts = node.templateSpans.map((span) => staticTsString(span.expression));
+        const parts = node.templateSpans.map((span) => staticTsString(span.expression, unwrapTypes));
         return parts.some((part) => part === null) ? null : node.head.text + node.templateSpans.map((span, i) => parts[i] + span.literal.text).join('');
       }
       return null;
@@ -304,9 +304,9 @@ export function inspectSource(file: string, source: string, colors: readonly str
       if (ts.isStringLiteralLike(node)) {
         if (!enclosedInStatic(node)) encodedTokens(node.text, offset + node.getStart(ast), offset + node.end);
       }
-      if (ts.isPropertyAssignment(node) && ((ts.isIdentifier(node.name) && node.name.text === 'color') || (ts.isStringLiteralLike(node.name) && node.name.text === 'color')) && weakBranch(node.initializer)) {
+      if (ts.isPropertyAssignment(node) && ((ts.isIdentifier(node.name) && node.name.text === 'color') || (ts.isStringLiteralLike(node.name) && node.name.text === 'color')) && weakBranch(node.initializer, true)) {
         findings.push(withPosition({ file, kind: 'weak', signature: `object color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` }, offset + node.getStart(ast)));
-        if (!closedTs(node.initializer)) findings.push({ file, kind: 'unresolved', signature: `dynamic object color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
+        if (!closedTs(node.initializer, true)) findings.push({ file, kind: 'unresolved', signature: `dynamic object color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
       }
       if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
         const value = staticTsString(node);
@@ -406,7 +406,7 @@ export function inspectSource(file: string, source: string, colors: readonly str
         const parts = Array.isArray(node.value) ? node.value as Node[] : [node.value as Node];
         if (parts.some((part) => part?.type === 'ExpressionTag' && !closed(part.expression))) findings.push({ file, kind: 'unresolved', signature: `dynamic style @ ${normalize(source.slice(node.start, node.end))}` });
         const raw = source.slice(node.start, node.end);
-        if (node.type === 'StyleDirective' && weakColorPart.test(raw)) findings.push(withPosition({ file, kind: 'weak', signature: `style color @ ${normalize(raw)}` }, node.start!));
+        if (node.type === 'StyleDirective' && (weakColorPart.test(raw) || parts.some((part) => part?.type === 'ExpressionTag' && weakSvelteBranch(part.expression)))) findings.push(withPosition({ file, kind: 'weak', signature: `style color @ ${normalize(raw)}` }, node.start!));
         if (node.type === 'Attribute' && parts.some((part) => part?.type === 'ExpressionTag' && typeof part.expression?.start === 'number' && /(?<![\w-])color\s*:[^;]*$/i.test(source.slice(node.start, part.expression.start)) && weakSvelteBranch(part.expression))) findings.push(withPosition({ file, kind: 'weak', signature: `style color @ ${normalize(raw)}` }, node.start!));
       }
       // Inspect a real element's own attributes, including literal hexes in

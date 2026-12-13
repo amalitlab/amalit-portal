@@ -38,7 +38,7 @@ describe('colour writes and split classes', () => {
   it('fails closed when literal-only class alternatives exceed the bound', () => {
     const extras = Array.from({ length: 7 }, (_, i) => `{x${i} ? 'a' : 'b'}`).join('');
     const source = `<p class="text-amber-6{x ? '00' : '01'} ${extras}">x</p>`;
-    expect(scan(source).some((x) => x.kind === 'unresolved')).toBe(true);
+    expect(scan(source)).toContainEqual({ file: 'src/example.svelte', kind: 'unresolved', signature: `dynamic class @ class="text-amber-6{x ? '00' : '01'} ${extras}"` });
   });
   it.each([
     `<p style="color: {x ? '#c46700' : '#111'}">x</p>`,
