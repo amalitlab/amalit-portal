@@ -38,14 +38,29 @@ describe('direct colour writes at additional Svelte expression sites', () => {
       { file: 'src/example.svelte', kind: 'weak', signature: "style color @ el.style.color = '#c46700'" },
     ]);
   });
+  it.each(sites)('retains an unresolved dynamic cssText write in %s', (_name, render) => {
+    expect(scan(render('el.style.cssText = value'))).toEqual([
+      { file: 'src/example.svelte', kind: 'unresolved', signature: 'dynamic cssText @ el.style.cssText = value' },
+    ]);
+  });
   it.each(sites)('does not report a safe literal at %s', (_name, render) => {
     expect(scan(render("{ color: '#111111' }"))).toEqual([]);
   });
-  it('does not expand class-write or html-expression coverage in this colour-only slice', () => {
-    expect(scan('{#key (el.classList.add(classes), key)}<p>x</p>{/key}')).toEqual([]);
+  it.each(sites)('does not expand class-write coverage in %s', (_name, render) => {
+    expect(scan(render('el.classList.add(classes)'))).toEqual([]);
+  });
+  it('leaves html-expression coverage unchanged', () => {
     expect(scan("{@html ({ color: '#c46700' }, html)}")).toEqual([
       { file: 'src/example.svelte', kind: 'unresolved', signature: "dynamic HTML @ {@html ({ color: '#c46700' }, html)}" },
     ]);
+  });
+  it('accepts shorthand class directives, ordinary bindings, and static element tags without findings', () => {
+    for (const source of [
+      '<div class:active></div>',
+      '<input bind:value={current} />',
+      '<div bind:this={element}></div>',
+      '<svelte:element this="div"></svelte:element>',
+    ]) expect(scan(source), source).toEqual([]);
   });
   it('inspects both function binding expressions without duplicating either write', () => {
     const source = `<input bind:value={() => ({ color: '#c46700' }, current), v => (consume({ color: '#fb8500' }), current = v)} />`;
