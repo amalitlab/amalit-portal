@@ -343,24 +343,35 @@ export function inspectSource(file: string, source: string, colors: readonly str
     // #3263: that regex needs `+` straight after the closing quote, so anything
     // between them hid the literal. Parentheses and type wrappers change nothing
     // at runtime, so find the literal that ends a left operand through them.
-    const lastPiece = (node: ts.Expression): ts.LiteralLikeNode | null => {
-      if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isNonNullExpression(node) || ts.isTypeAssertionExpression(node)) return lastPiece(node.expression);
-      if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) return lastPiece(node.right);
+    const trailingLiteral = (node: ts.Expression): ts.LiteralLikeNode | null => {
+      if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isNonNullExpression(node) || ts.isTypeAssertionExpression(node)) return trailingLiteral(node.expression);
+      if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) return trailingLiteral(node.right);
       if (ts.isTemplateExpression(node)) return node.templateSpans[node.templateSpans.length - 1].literal;
       return ts.isStringLiteralLike(node) ? node : null;
     };
+    // Where the last `length` characters of a literal's value start in its raw
+    // spelling: an escape is one character there, a line continuation none.
+    const trailingStart = (raw: string, length: number): number => {
+      const units = [...raw.slice(0, -1).matchAll(/\\(?:u\{[\da-fA-F]+\}|u[\da-fA-F]{4}|x[\da-fA-F]{2}|\r\n|[\s\S])|[\s\S]/g)];
+      let i = units.length;
+      while (length > 0 && i > 0) if (!/^\\[\r\n\u2028\u2029]/.test(units[--i][0])) length--;
+      return units[i]?.index ?? 0;
+    };
     const addPartial = (literal: ts.LiteralLikeNode): void => {
-      if (literal.text !== 'text' && !/(?<![\w-])text-(?:amber-)?$/.test(literal.text)) return;
-      const start = offset + literal.getStart(ast), end = offset + literal.end;
-      // One finding per literal, whether the regex or an earlier visit saw it.
-      if (partials.some(({ index }) => index >= start && index < end)) return;
-      const index = start + Math.max(0, source.slice(start, end).lastIndexOf('text'));
+      const prefix = literal.text === 'text' ? 'text' : /(?<![\w-])text-(?:amber-)?$/.exec(literal.text)?.[0];
+      if (!prefix) return;
+      const end = offset + literal.end;
+      const start = offset + literal.getStart(ast);
+      const index = start + trailingStart(source.slice(start, end), prefix.length);
+      // The regex, or an earlier visit, may have counted this very prefix.
+      // An earlier one in the same literal is a separate occurrence.
+      if (partials.some((partial) => partial.index < end && partial.index + partial.length > index)) return;
       partials.push({ index, length: end - index });
     };
     const visit = (node: ts.Node): void => {
       // Ahead of the colour-only return: the regex covers every site too.
       if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
-        const literal = lastPiece(node.left);
+        const literal = trailingLiteral(node.left);
         if (literal) addPartial(literal);
       }
       if (!colourOnly && ts.isVariableDeclaration(node) && node.initializer && ts.isVariableDeclarationList(node.parent) && (node.parent.flags & ts.NodeFlags.Const) && ts.isVariableStatement(node.parent.parent) && ts.isSourceFile(node.parent.parent.parent)) {
