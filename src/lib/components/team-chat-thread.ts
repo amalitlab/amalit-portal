@@ -336,13 +336,15 @@ export function bodyOverflows(scrollHeight: number, clientHeight: number): boole
  * and so the colour survives paging, where the set of ids on screen changes but
  * the names do not.
  */
+// Each fill carries a 12px white initial, so each must clear 4.5:1 at rest and
+// under the linked avatar's hover (avatar-contrast.test.ts, #3155).
 const AVATAR_COLORS = [
-  'bg-indigo-500',
-  'bg-teal-600',
-  'bg-amber-600',
-  'bg-rose-500',
-  'bg-sky-600',
-  'bg-violet-500',
+  'bg-indigo-700',
+  'bg-teal-700',
+  'bg-amber-800',
+  'bg-rose-700',
+  'bg-sky-700',
+  'bg-violet-700',
 ] as const;
 
 export function avatarColorOf(label: string): string {
