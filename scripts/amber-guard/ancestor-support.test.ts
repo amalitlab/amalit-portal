@@ -178,3 +178,15 @@ describe('supported light background classes', () => {
     expect(check(input, [entry])).toContainEqual(expect.stringContaining('Invalid support anchor'));
   });
 });
+
+describe('important and arbitrary background utilities', () => {
+  it.each(['!bg-black', 'dark:!bg-black', '[background:black]', '[background-color:black]', 'hover:![background:black]'])('refuses %s on a nearer descendant', (token) => {
+    const input = `${anchor}\n<div class="${token}">\n${child}\n</div>\n</div>`;
+    expect(check(input)).toContainEqual(expect.stringContaining('Stale, ambiguous or reused support anchor'));
+  });
+  it.each(['!bg-black', 'dark:!bg-black', '[background:black]', '[background-color:black]', 'hover:![background:black]'])('refuses %s as a competing anchor class', (token) => {
+    const opening = `<div class="bg-amber-50 ${token}">`;
+    const input = `${opening}\n${child}\n</div>`;
+    expect(check(input, [{ ...exception, support: { ...support, ancestorStartTag: opening } }])).toContainEqual(expect.stringContaining('Stale, ambiguous or reused support anchor'));
+  });
+});

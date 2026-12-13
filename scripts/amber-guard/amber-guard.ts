@@ -504,7 +504,7 @@ function attachSupportEvidence(fragment: unknown, source: string, findings: Find
     const classAttrs = node.attributes.filter((a) => a.name === 'class');
     const value = classAttrs.length === 1 && Array.isArray(classAttrs[0].value) ? (classAttrs[0].value as Node[]).map((v) => typeof v.data === 'string' ? v.data : '').join('') : '';
     const classes = value.split(/\s+/).filter(Boolean);
-    const backgrounds = classes.filter((token) => /(?:^|:)bg-/.test(token));
+    const backgrounds = classes.filter((token) => /(?:^|:)!?(?:bg-|\[background(?:-[a-z-]+)?:)/i.test(token));
     const inlineBackground = node.attributes.some((a) => {
       if (a.name !== 'style' || !Array.isArray(a.value)) return false;
       try {
