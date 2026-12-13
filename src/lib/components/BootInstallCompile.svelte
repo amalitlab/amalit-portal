@@ -2,7 +2,7 @@
   import { t } from '$lib/i18n/t';
   import { onDestroy, untrack } from 'svelte';
   import { bestEffortInvalidateAll } from '$lib/best-effort-invalidate-all';
-  import { compileOwnerKey, type CompileOwner, type InstallCompileView } from '$lib/boot-install';
+  import { compileOwnerKey, servedNowText, type CompileOwner, type InstallCompileView } from '$lib/boot-install';
   import Urn from './Urn.svelte';
   import BootProvenance from './BootProvenance.svelte';
   let { owner, canManage, impersonating = false, title = t('boot.install.heading', 'Boot prompt'), onClose }: { title?: string; owner: CompileOwner; canManage: boolean | null | undefined; impersonating?: boolean; onClose?: () => void } = $props();
@@ -70,6 +70,8 @@
 <section data-install-compile={key} class="space-y-3 rounded-lg border border-zinc-200 bg-white p-4 text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100" aria-label={title}>
   <h3 bind:this={heading} tabindex="-1" class="font-semibold">{title}</h3>
   <p role="alert" class={failed || view?.compiledReadFailed ? errorStyle : ''}>{failed || view?.compiledReadFailed ? t("boot.install.fb477751c1", "Couldn’t read this prompt. Reload the page before trying again.") : ''}</p>
+  <!-- portal#3174: what a bind would get right now. One sentence, always mounted so a change after a write is announced; a refusal is state, not an alert. -->
+  <p role="status" data-serve-line class="text-sm font-medium">{view ? servedNowText(view.serve ?? null, owner, view.compiled?.id ?? '') : ''}</p>
   {#if view}
     {#if view.source}
       <div><a class="underline" href={`/app/memories/${encodeURIComponent(view.source.memoryId)}/nodes/${encodeURIComponent(view.source.id)}`}>{view.source.name}</a><div class="mt-1"><Urn value={view.source.urn} type="node" /></div></div>

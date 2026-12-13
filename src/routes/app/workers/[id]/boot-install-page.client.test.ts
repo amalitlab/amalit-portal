@@ -134,14 +134,14 @@ describe('portal#1666 real worker page', () => {
     [...root.querySelectorAll<HTMLButtonElement>('[data-install-compile] button')].find(b => b.textContent === 'Update the prompt')!.click();
     await tick(12);
     expect(writes).toHaveLength(1);
-    expect(root.querySelector('[data-install-compile] [role=status]')!.textContent).toBe('Built revision 3.');
+    expect(root.querySelector('[data-install-compile] [role=status]:not([data-serve-line])')!.textContent).toBe('Built revision 3.');
     setStubPage('https://example.test/app/workers/w-b?tab=briefing', { id: 'w-b' });
     props.data = { ...(await dataFor(worker('w-b', null), true)), bootPointerKey: 'w-b' };
     flushSync();
     await tick(12);
     const panel = root.querySelector('[data-install-compile]')!;
     expect(panel.getAttribute('data-install-compile')).toBe(KEY('w-b'));
-    expect(panel.querySelector('[role=status]')!.textContent).toBe('');
+    expect(panel.querySelector('[role=status]:not([data-serve-line])')!.textContent).toBe('');
     expect(panel.textContent).toContain('prompt w-b');
     expect(panel.textContent).not.toContain('prompt w-a');
     expect(buttons(root)).toContain('Update the prompt');
@@ -171,7 +171,7 @@ describe('portal#1666 real worker page', () => {
     await tick(10);
     const panel = root.querySelector('[data-install-compile]')!;
     expect(panel.getAttribute('data-install-compile')).toBe(KEY('w-b'));
-    expect(panel.querySelector('[role=status]')!.textContent).toBe('');
+    expect(panel.querySelector('[role=status]:not([data-serve-line])')!.textContent).toBe('');
     expect(buttons(root)).toContain('Update the prompt');
     expect(root.querySelector('[data-install-compile] button:disabled')).toBeNull();
   });
