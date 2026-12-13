@@ -98,4 +98,10 @@ describe('resting indigo fills (#3253)', () => {
     expect(flagged('<b class="bg-indigo-600 text-white dark:opacity-75">')).toHaveLength(1);
     expect(flagged('<b class="bg-indigo-600 text-white disabled:opacity-50 opacity-100">')).toEqual([]);
   });
+
+  it('flags arbitrary, variable and responsive element opacity', () => {
+    for (const token of ['opacity-[0.5]', 'dark:opacity-[0.5]', 'opacity-[50%]', 'opacity-(--dim)', 'sm:opacity-50'])
+      expect(flagged(`<b class="bg-indigo-600 text-white ${token}">`), token).toHaveLength(1);
+    expect(flagged('<b class="bg-indigo-600 text-white hover:opacity-[0.5] disabled:sm:opacity-50">')).toEqual([]);
+  });
 });
