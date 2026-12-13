@@ -201,7 +201,8 @@ export function inspectSource(file: string, source: string, colors: readonly str
     if (!prefix.split(':').includes('dark')) findings.push(withPosition({ file, kind: 'weak', signature: `${match[0]} @ ${signature(source, match.index)}` }, match.index));
   }
   // A partial dynamically built text class cannot be proven safe from tokens.
-  const partials = [...source.matchAll(/(?<![\w-])(?:text-(?:amber-)?(?=\$\{|\{|['"`]\s*\+)|['"`]text['"`]\s*\+|text\$\{)/g)];
+  const partials = [...source.matchAll(/(?<![\w-])(?:text-(?:amber-)?(?=\$\{|\{|['"`]\s*\+)|['"`]text['"`]\s*\+|text\$\{)/g)]
+    .map((match) => ({ index: match.index, length: match[0].length }));
   if (/\.(?:html|svg|md)$/.test(file)) {
     type MarkupNode = { tagName?: string; namespaceURI?: string; childNodes?: MarkupNode[]; content?: MarkupNode; attrs?: { name: string; value: string }[]; sourceCodeLocation?: { attrs?: Record<string, { startOffset: number; endOffset: number }> } };
     const seenAttributes = new Set<number>();
@@ -339,7 +340,29 @@ export function inspectSource(file: string, source: string, colors: readonly str
       const parent = current.parent;
       return (ts.isBinaryExpression(parent) && parent.operatorToken.kind === ts.SyntaxKind.PlusToken && staticTsString(parent) !== null) || (ts.isTemplateSpan(parent) && ts.isTemplateExpression(parent.parent) && staticTsString(parent.parent) !== null);
     };
+    // #3263: that regex needs `+` straight after the closing quote, so anything
+    // between them hid the literal. Parentheses and type wrappers change nothing
+    // at runtime, so find the literal that ends a left operand through them.
+    const lastPiece = (node: ts.Expression): ts.LiteralLikeNode | null => {
+      if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isNonNullExpression(node) || ts.isTypeAssertionExpression(node)) return lastPiece(node.expression);
+      if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) return lastPiece(node.right);
+      if (ts.isTemplateExpression(node)) return node.templateSpans[node.templateSpans.length - 1].literal;
+      return ts.isStringLiteralLike(node) ? node : null;
+    };
+    const addPartial = (literal: ts.LiteralLikeNode): void => {
+      if (literal.text !== 'text' && !/(?<![\w-])text-(?:amber-)?$/.test(literal.text)) return;
+      const start = offset + literal.getStart(ast), end = offset + literal.end;
+      // One finding per literal, whether the regex or an earlier visit saw it.
+      if (partials.some(({ index }) => index >= start && index < end)) return;
+      const index = start + Math.max(0, source.slice(start, end).lastIndexOf('text'));
+      partials.push({ index, length: end - index });
+    };
     const visit = (node: ts.Node): void => {
+      // Ahead of the colour-only return: the regex covers every site too.
+      if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+        const literal = lastPiece(node.left);
+        if (literal) addPartial(literal);
+      }
       if (!colourOnly && ts.isVariableDeclaration(node) && node.initializer && ts.isVariableDeclarationList(node.parent) && (node.parent.flags & ts.NodeFlags.Const) && ts.isVariableStatement(node.parent.parent) && ts.isSourceFile(node.parent.parent.parent)) {
         const value = staticTsString(node.initializer);
         // A known but incomplete token can still be extended elsewhere.
@@ -557,7 +580,7 @@ export function inspectSource(file: string, source: string, colors: readonly str
     inspectScript(source, 0);
   }
   for (const match of partials) {
-    const contained = ([start,end]: [number,number]) => start <= match.index && end >= match.index + match[0].length;
+    const contained = ([start,end]: [number,number]) => start <= match.index && end >= match.index + match.length;
     if (!staticRanges.some(contained) || dynamicRanges.some(contained)) {
       findings.push({ file, kind: 'unresolved', signature: `partial text class @ ${signature(source, match.index)}` });
     }
