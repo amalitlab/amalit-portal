@@ -477,7 +477,7 @@
         {:else}
           <input id="objectType" name="objectType" type="text" bind:value={$formData.objectType}
             placeholder="e.g. competitor"
-            class="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white placeholder-zinc-500 focus:border-indigo-500 focus:outline-none" />
+            class="w-full rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-sm text-white placeholder-zinc-500 dark:placeholder-zinc-400 focus:border-indigo-500 focus:outline-none" />
           <p class="mt-1 text-xs text-zinc-500">{createNodeStrings.objectTypeHintFreeform()}</p>
         {/if}
       </div>

@@ -149,7 +149,7 @@
   });
 
   const inputClass =
-    'w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-500';
+    'w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400';
 </script>
 
 {#if declared}
@@ -227,7 +227,7 @@
       aria-invalid={!!freeformError}
       aria-describedby={freeformError ? `${idPrefix}-error` : `${idPrefix}-hint`}
       placeholder={'{\n  "key": "value"\n}'}
-      class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-xs text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-white dark:placeholder-zinc-600 {freeformError ? 'border-red-500 focus:border-red-500' : ''}"
+      class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-xs text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-950 dark:text-white dark:placeholder-zinc-400 {freeformError ? 'border-red-500 focus:border-red-500' : ''}"
       style="resize: vertical;"></textarea>
     {#if freeformError}
       <p id="{idPrefix}-error" class="mt-1 text-xs text-red-600 dark:text-red-400">{freeformError}</p>

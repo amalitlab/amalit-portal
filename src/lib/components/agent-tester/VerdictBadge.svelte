@@ -42,7 +42,7 @@
 
   const badgeClass = $derived(
     tone === 'pass'
-      ? 'bg-emerald-600 text-white'
+      ? 'bg-emerald-700 text-white'
       : tone === 'fail'
         ? 'bg-red-600 text-white'
         : 'bg-zinc-500 text-white',
@@ -62,7 +62,7 @@
     <span class="rounded px-1.5 py-0.5 text-xs font-semibold uppercase tracking-wide {badgeClass}">
       {badgeLabel}
     </span>
-    <span class="text-xs text-zinc-500 dark:text-zinc-400">
+    <span class="text-xs text-zinc-600 dark:text-zinc-400">
       {#if assertion.mode === 'literal-contains'}{t('agent-tester.assert.literal-contains', 'Literal contains')}{/if}
       {#if assertion.mode === 'regex'}{t('agent-tester.assert.regex', 'Regex')}{/if}
       {#if assertion.mode === 'llm-judge'}{t('agent-tester.assert.llm-judge', 'LLM-judge')}{/if}
@@ -79,7 +79,7 @@
   {/if}
   {#if assertion.mode === 'llm-judge' && assertion.judgeRationale}
     <details class="mt-2 text-xs">
-      <summary class="cursor-pointer text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-300">
+      <summary class="cursor-pointer text-zinc-600 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-300">
         {t('agent-tester.verdict.judge-rationale', 'Judge rationale')}
       </summary>
       <p class="mt-1 text-zinc-600 dark:text-zinc-400">{assertion.judgeRationale}</p>

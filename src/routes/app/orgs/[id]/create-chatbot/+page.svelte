@@ -52,7 +52,7 @@
       : (submitAttempted ? ($allErrors[0]?.messages[0] ?? null) : null),
   );
 
-  const inputClass = "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-500";
+  const inputClass = "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400";
 
   function canProceed(): boolean {
     if (step === 1) return $formData.agentName.trim().length > 0 && $formData.agentSlug.trim().length > 0 && !agentNameError && !agentSlugError;
@@ -163,7 +163,7 @@
                 aria-invalid={!!agentSlugError}
                 aria-describedby={agentSlugError ? 'agentSlugError' : undefined}
                 {...$constraints.agentSlug}
-                class="min-w-0 w-full rounded-r-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-500 {agentSlugError ? 'border-red-500 focus:border-red-500' : ''}" />
+                class="min-w-0 w-full rounded-r-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400 {agentSlugError ? 'border-red-500 focus:border-red-500' : ''}" />
             </div>
             {#if agentSlugError}
               <p id="agentSlugError" class="mt-1 text-xs text-red-600 dark:text-red-400">{agentSlugError}</p>
@@ -210,7 +210,7 @@
                     aria-invalid={!!systemSlugError}
                     aria-describedby={systemSlugError ? 'systemSlugError' : undefined}
                     {...$constraints.systemMemorySlug}
-                    class="min-w-0 w-full rounded-r-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-500 {systemSlugError ? 'border-red-500 focus:border-red-500' : ''}" />
+                    class="min-w-0 w-full rounded-r-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400 {systemSlugError ? 'border-red-500 focus:border-red-500' : ''}" />
                 </div>
                 {#if systemSlugError}
                   <p id="systemSlugError" class="mt-1 text-xs text-red-600 dark:text-red-400">{systemSlugError}</p>
@@ -255,7 +255,7 @@
                       oninput={() => { knowledgeSlugEdited = true; }}
                       aria-invalid={!!knowledgeSlugError}
                       aria-describedby={knowledgeSlugError ? 'knowledgeSlugError' : undefined}
-                      class="min-w-0 w-full rounded-r-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-500 {knowledgeSlugError ? 'border-red-500 focus:border-red-500' : ''}" />
+                      class="min-w-0 w-full rounded-r-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400 {knowledgeSlugError ? 'border-red-500 focus:border-red-500' : ''}" />
                   </div>
                   {#if knowledgeSlugError}
                     <p id="knowledgeSlugError" class="mt-1 text-xs text-red-600 dark:text-red-400">{knowledgeSlugError}</p>
