@@ -6,7 +6,11 @@ import { fixtureColors } from './test-palette';
 // #3274: await patterns, computed pattern keys, `let:` patterns and declaration
 // tags are compiled into the output, so a colour written there must be read.
 // Every case compares the whole finding list: a duplicate fails it too.
-const scan = (source: string) => inspectSource('src/example.svelte', source, fixtureColors);
+// Each scanned source is compiled first, so the parser alone cannot admit an impossible form.
+const scan = (source: string) => {
+  compile(source, { generate: false });
+  return inspectSource('src/example.svelte', source, fixtureColors);
+};
 const weak = (signature: string): Finding => ({ file: 'src/example.svelte', kind: 'weak', signature });
 const unresolved = (signature: string): Finding => ({ file: 'src/example.svelte', kind: 'unresolved', signature });
 const OBJ = "{ color: '#c46700' }";
@@ -104,14 +108,13 @@ describe('a binding is not a write', () => {
 });
 
 describe('a declaration tag is read like {@const}', () => {
-  it.each(['el.classList.add(cls)', "{ color: '#c46700' }", "'text-amber-' + shade", "'text-amber-600'"])('%s', (value) => {
-    const atConst = scan(`{#if flag}{@const value = ${value}}<p>{value}</p>{/if}`);
-    const tag = scan(`{#if flag}{const value = ${value}}<p>{value}</p>{/if}`);
-    const shape = (findings: Finding[]) => findings.map((finding) => `${finding.kind} ${finding.signature.replace('{@const', '{const')}`);
-    expect(shape(tag)).toEqual(shape(atConst));
+  const source = (tag: string, value: string) => `{#if flag}{${tag} value = ${value}}<p>{value}</p>{/if}`;
+  it.each<[value: string, expected: (tag: string) => Finding[]]>([
+    ['el.classList.add(cls)', () => [unresolved('dynamic classList @ el.classList.add(cls)')]],
+    [OBJ, () => [weak(OBJ_SIG)]],
+    ["'text-amber-' + shade", (tag) => [unresolved(`partial text class @ ${source(tag, "'text-amber-' + shade")}`)]],
+    ["'text-amber-600'", (tag) => [weak(`text-amber-600 @ ${source(tag, "'text-amber-600'")}`)]],
+  ])('%s', (value, expected) => {
+    for (const tag of ['@const', 'const']) expect(scan(source(tag, value)), tag).toEqual(expected(tag));
   });
-});
-
-it('compiles every fixture, so the parser alone cannot admit an impossible form', () => {
-  for (const [name, render] of sites) expect(() => compile(render(OBJ), { generate: false }), name).not.toThrow();
 });
