@@ -334,6 +334,11 @@ export function inspectSource(file: string, source: string, colors: readonly str
       }
       return null;
     };
+    const openAssembled = (node: ts.Expression): boolean => {
+      if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isNonNullExpression(node)) return openAssembled(node.expression);
+      if (ts.isTemplateExpression(node)) return staticTsString(node, true) === null;
+      return ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken && staticTsString(node, true) === null;
+    };
     const enclosedInStatic = (node: ts.Node): boolean => {
       let current = node;
       while (ts.isParenthesizedExpression(current.parent)) current = current.parent;
@@ -389,6 +394,12 @@ export function inspectSource(file: string, source: string, colors: readonly str
       if (ts.isPropertyAssignment(node) && ((ts.isIdentifier(node.name) && node.name.text === 'color') || (ts.isStringLiteralLike(node.name) && node.name.text === 'color')) && weakBranch(node.initializer, true)) {
         findings.push(withPosition({ file, kind: 'weak', signature: `object color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` }, offset + node.getStart(ast)));
         if (!closedTs(node.initializer, true)) findings.push({ file, kind: 'unresolved', signature: `dynamic object color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
+      }
+      // An object colour assembled from a template literal or `+` with a part
+      // that cannot be resolved may still become a weak colour (#3281). A bare
+      // identifier or member stays silent, as it always has.
+      else if (ts.isPropertyAssignment(node) && ((ts.isIdentifier(node.name) && node.name.text === 'color') || (ts.isStringLiteralLike(node.name) && node.name.text === 'color')) && openAssembled(node.initializer)) {
+        findings.push({ file, kind: 'unresolved', signature: `dynamic object color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
       }
       if (!colourOnly && ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
         const value = staticTsString(node);
