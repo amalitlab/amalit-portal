@@ -119,6 +119,10 @@ jobs:
       - name: Check team chat chip target sizes
         run: pnpm test:team-chat-chips-layout
 
+      # portal#3155: painted avatar-initial contrast, at rest and hovered, both themes.
+      - name: Check team chat avatar contrast
+        run: pnpm test:team-chat-avatar-contrast
+
       # portal#2088: App agent chat panes at 320-1440px, Back control and focus.
       - name: Check App agent chat phone layout
         run: pnpm test:agent-chat-phone-layout

@@ -1246,7 +1246,7 @@
                 ? t('app.team-chat.avatar.worker.link', 'Open {name}’s worker profile', { name: label })
                 : t('app.team-chat.avatar.human.link', 'Open {name}’s profile', { name: label })}
               data-testid="team-chat-avatar-link"
-              class="mt-1 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full hover:opacity-80 {avatarColorOf(label)}"
+              class="mt-1 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full hover:brightness-90 {avatarColorOf(label)}"
             >
               <span class="text-xs font-semibold text-white">{authorInitialOf(label)}</span>
             </a>
