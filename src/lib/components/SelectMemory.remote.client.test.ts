@@ -71,11 +71,11 @@ describe('SelectMemory remote: a stale row looks disabled', () => {
     expect(stale.getAttribute('aria-disabled')).toBe('true');
     expect(stale.classList.contains('opacity-50')).toBe(true);
     expect(stale.classList.contains('cursor-not-allowed')).toBe(true);
-    expect(stale.className).not.toContain('hover:bg-indigo-600');
+    expect(stale.className).not.toContain('hover:bg-indigo-700');
     props.remote = { ...remote, loading: false }; flushSync();
     const settled = row('Atlas KB');
     expect(settled.classList.contains('opacity-50')).toBe(false);
-    expect(settled.className).toContain('hover:bg-indigo-600');
+    expect(settled.className).toContain('hover:bg-indigo-700');
   });
 });
 
