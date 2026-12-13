@@ -67,9 +67,24 @@ describe.each(wrappers)('style:color with a %s wrapper', (_name, wrap) => {
     expect(scan(markup(weakExpression))).toEqual([weakOf(weakExpression)]);
     expect(scan(markup(wrap("(flag ? '#111111' : '#222222')")))).toEqual([]);
   });
+  it.each(['||', '&&', '??'])('a wrapped weak concatenation under %s is weak, never clean', (operator) => {
+    const left = wrap(CONCAT);
+    const onLeft = `${left} ${operator} '#111111'`;
+    expect(scan(markup(onLeft))).toEqual([weakOf(onLeft)]);
+    const onRight = `flag ${operator} ${left}`;
+    expect(scan(markup(onRight))).toEqual([weakOf(onRight)]);
+    expect(scan(markup(`${wrap("('#1111' + '11')")} ${operator} '#222222'`))).toEqual([]);
+  });
   it('counts a wrapped weak value once', () => {
     const expression = wrap("flag ? '#c46700' : '#c467' + '00'");
     expect(scan(markup(expression)).filter((finding) => finding.kind === 'weak')).toHaveLength(1);
+  });
+});
+
+describe('style:color logical expressions without a wrapper', () => {
+  it.each(['||', '&&', '??'])('an unwrapped weak concatenation under %s is weak', (operator) => {
+    const expression = `('#c467' + '00') ${operator} '#111111'`;
+    expect(scan(markup(expression))).toEqual([weakOf(expression)]);
   });
 });
 
