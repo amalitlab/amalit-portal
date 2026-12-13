@@ -1,5 +1,6 @@
 <script lang="ts">
   import ErrorPage from '$lib/components/ErrorPage.svelte';
+  import ApproveRefusalNote from '$lib/components/ApproveRefusalNote.svelte';
   import ApplyRefreshFailedNote from '$lib/components/tickers/ApplyRefreshFailedNote.svelte';
   import TickerRefreshFailedNote from '$lib/components/tickers/TickerRefreshFailedNote.svelte';
   import { t } from '$lib/i18n/t';
@@ -13,6 +14,7 @@
      portal#1497: the ticker note rides the same way — a ticker route's failed LAYOUT load lands here —
      and no-ops off ticker routes. -->
 <ErrorPage homeHref="/app/dashboard" homeLabel={t('app.error.dashboard', 'Go to dashboard')}>
+  <ApproveRefusalNote />
   <ApplyRefreshFailedNote />
   <TickerRefreshFailedNote />
 </ErrorPage>

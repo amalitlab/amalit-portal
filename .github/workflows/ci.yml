@@ -272,6 +272,11 @@ jobs:
       - name: Install grant report layout
         run: pnpm test:install-grant-report-layout
 
+      # portal#3176: a refused Approve survives a reload whose `__data.json` fails. Only real kit shows the fallback
+      # (new document, or error page); the real portal in vite dev against a synthetic GraphQL server.
+      - name: Check a refused Approve survives a failed reload
+        run: pnpm test:approve-refusal-reload
+
       # portal#3114: a forced Vite reload is named as one, and a broken layout still fails as itself.
       - name: Check install grant report failure controls
         env:
