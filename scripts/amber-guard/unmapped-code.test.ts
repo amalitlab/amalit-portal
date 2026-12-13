@@ -43,6 +43,8 @@ describe('controls stay unresolved beside an unmappable code token', () => {
   });
   it('a code token that cannot be located in the source at all', () => {
     const source = '- item\r\n\r\n\t```js\r\n\tconst a = 1;\r\n\t```\r\n\r\n<p class="text&#45;sm">x</p>\r\n';
-    expect(kinds(source)).toContain('unresolved');
+    // The live tag is CRLF, so its token cannot be located and only the
+    // attribute fallback (and its unmapped-code refusal) can judge it.
+    expect(inspectSource('src/x.md', source).map((finding) => finding.signature)).toEqual([expect.stringMatching(/^ambiguous Markdown class @ .*text&#45;sm/)]);
   });
 });
