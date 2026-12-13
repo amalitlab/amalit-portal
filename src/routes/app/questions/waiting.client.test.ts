@@ -586,3 +586,65 @@ describe('writes still out, and reads that say nothing (portal#3109)', () => {
     expect(bodyRows(m).length).toBe(1);
   });
 });
+
+describe('a cancelled submit keeps nothing (portal#3166)', () => {
+  const cancelled = async (m: Mounted<any>, selector: string) => {
+    const form = m.target.querySelector<HTMLFormElement>(selector)!;
+    form.addEventListener('submit', (e) => e.preventDefault(), { once: true });
+    const button = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
+    // The card cancels a press on a control that is aria-disabled: one click, one request.
+    button.setAttribute('aria-disabled', 'true');
+    button.focus();
+    form.requestSubmit(button);
+    await tick(2);
+    button.removeAttribute('aria-disabled');
+  };
+  it('does not keep or hold a row for a submit the card cancelled', async () => {
+    const m = await mount(ok([row(), second()]));
+    await open(m);
+    await cancelled(m, '[data-testid=question-options] form');
+    m.props.data = { waiting: ok([second()]), impersonating: null };
+    await tick(4);
+    expect(bodyRows(m).length).toBe(1);
+  });
+  it('still keeps the row of a submit that is sent', async () => {
+    const m = await mount(ok([row(), second()]));
+    await open(m);
+    await send(m, ok([second()]), { kind: 'answerQuestion', ok: true, message: 'Answered A', ref: row().urn, question: answeredRow() });
+    m.props.data = { waiting: ok([second()]), impersonating: null };
+    await tick(4);
+    expect(bodyRows(m).length).toBe(2);
+  });
+});
+
+describe('an impersonated empty read (portal#3173)', () => {
+  it('shows the notice alone, inside the live region, and never says nothing is waiting', async () => {
+    const m = await mount(ok([]), { impersonating: 'Bob' });
+    const region = m.target.querySelector('[role=status]')!;
+    expect(region.textContent).toContain('Questions are not shown while viewing as Bob.');
+    expect(text(m)).not.toContain('Nothing is waiting on you.');
+    expect(m.target.querySelector('[data-testid=waiting-empty]')).toBeNull();
+  });
+  it('keeps the ordinary empty state for a viewer who is not impersonating', async () => {
+    const m = await mount(ok([]));
+    expect(text(m)).toContain('Nothing is waiting on you.');
+    expect(text(m)).not.toContain('not shown while');
+  });
+});
+
+describe('a capped read that lists a refused question (portal#3180)', () => {
+  it('clears "No longer waiting" and brings the card back; a capped read that leaves it out changes nothing', async () => {
+    const m = await mount(ok([row()]));
+    await open(m);
+    await (await refuse(m, ok([])))();
+    expect(rowText(m)).toContain('No longer waiting');
+    const others = Array.from({ length: 200 }, (_, i) => row({ id: `o${i}`, urn: `hrn:node:acme.com:m:o${i}`, code: `O${i}` }));
+    m.props.data = { waiting: ok([...others], 240), impersonating: null };
+    await tick(4);
+    expect(rowText(m)).toContain('No longer waiting');
+    m.props.data = { waiting: ok([row({ revSeq: 6 }), ...others.slice(1)], 240), impersonating: null };
+    await tick(4);
+    expect(rowText(m)).not.toContain('No longer waiting');
+    expect(m.target.querySelector('[data-testid=question-card]')).not.toBeNull();
+  });
+});
