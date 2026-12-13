@@ -1240,6 +1240,19 @@ describe('portal#3259: a success whose reload never settles is shown, with a ret
     expect(notice(root)).toHaveLength(0);
   });
 
+  // Neither reloads anything, so no read is due and there is nothing to report.
+  it.each([403, 404])('a %s answer starts no bound', async (status) => {
+    const { root, props } = await open();
+    fakeTimers();
+    const land = await beginEnhanced(approveForm(root)!);
+    const refused = result(status, 'No.');
+    await land(refused);
+    props.form = refused.data;
+    await settle();
+    await elapse(60_000);
+    expect(notice(root)).toHaveLength(0);
+  });
+
   it('a slow reload that arrives after the bound clears the notice and unlocks', async () => {
     const { root, reload } = await open();
     fakeTimers();
