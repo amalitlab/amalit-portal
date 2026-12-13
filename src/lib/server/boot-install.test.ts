@@ -6,13 +6,13 @@ import { PROVENANCE_PAGE_SIZE } from '$lib/boot-install';
 const owner = { level: 'worker' as const, worker: 'w', app: 'a', agent: 'g' };
 const worker = { worker: { id: 'w', app: { id: 'a' }, agent: { id: 'g' }, bootPromptRef: null } };
 describe('portal#1666 install compile boundary', () => {
-  it('worker compile explicitly never moves the pointer, then independently reads serving', async () => {
-    const request = vi.fn().mockResolvedValueOnce(worker).mockResolvedValueOnce({ compileWorkerBootPrompt: { node: { id: 'c' }, revNo: 3 } }).mockResolvedValueOnce({ worker: { bootPromptServe: null } });
+  it('worker compile explicitly never moves the pointer and leaves what is served to the card line', async () => {
+    const request = vi.fn().mockResolvedValueOnce(worker).mockResolvedValueOnce({ compileWorkerBootPrompt: { node: { id: 'c' }, revNo: 3 } });
     const result = await writeInstallPrompt({ request } as never, owner, { intent: 'compile' });
     expect(request.mock.calls[1][1]).toEqual({ workerRef: 'w', setPointer: false });
-    expect(request.mock.calls[2][0]).toContain('bootPromptServe');
+    expect(request.mock.calls.some(([doc]) => String(doc).includes('bootPromptServe'))).toBe(false);
     expect(result.text).toContain('Built revision 3');
-    expect(result.text).toContain('Couldn’t read');
+    expect(result.text).not.toContain('Couldn’t read');
   });
   it.each([
     ['worker', { id: 'other' }],
@@ -136,22 +136,22 @@ describe('compile and approval outcomes', () => {
     expect(request.mock.calls.some(([doc]) => String(doc).includes('approveNode'))).toBe(false);
   });
   it('approval sends the exact displayed revision and states open sessions keep theirs', async () => {
-    const request = approvalClient().mockResolvedValueOnce({ approveNode: {} }).mockResolvedValueOnce({ worker: { bootPromptServe: { served: { compiledNodeId: 'c', servedRevSeq: 3, pointerLevel: 'WORKER' }, refusal: null } } });
+    const request = approvalClient().mockResolvedValueOnce({ approveNode: {} });
     const result = await writeInstallPrompt({ request } as never, owner, { intent: 'approve', nodeId: 'c', revision: 3 });
     expect(result.ok).toBe(true); expect(request.mock.calls[6][1]).toEqual({ nodeRef: 'c', revision: 3 });
     expect(result.text).toContain('Sessions already open keep the revision');
     expect(result.text).not.toMatch(/sign(?!ed in| in)/i);
-    expect(result.text).toContain('next bind would get revision 3');
+    expect(result.text).not.toContain('next bind would get');
   });
 });
 
 describe('App scope and source reads', () => {
   it('App compile uses only the installed row identity; no setPointer option is sent', async () => {
-    const request = vi.fn().mockResolvedValueOnce({ app: { id: 'a', appAgents: [{ agent: { id: 'g' }, bootPromptRef: null }] } }).mockResolvedValueOnce({ compileAppAgentBootPrompt: { node: { id: 'c', revision: 2, approvalStatus: { state: 'NOT_APPROVED' } }, revNo: 2 } }).mockResolvedValueOnce({ app: { appAgents: [{ agent: { id: 'g' }, bootPromptServe: { refusal: 'BOOT_PROMPT_NOT_APPROVED', served: null } }] } });
+    const request = vi.fn().mockResolvedValueOnce({ app: { id: 'a', appAgents: [{ agent: { id: 'g' }, bootPromptRef: null }] } }).mockResolvedValueOnce({ compileAppAgentBootPrompt: { node: { id: 'c', revision: 2, approvalStatus: { state: 'NOT_APPROVED' } }, revNo: 2 } });
     const result = await writeInstallPrompt({ request } as never, { level: 'app', app: 'a', agent: 'g' }, { intent: 'compile' });
     expect(request.mock.calls[1][1]).toEqual({ appRef: 'a', agentRef: 'g' });
     expect(result.text).toContain('Built revision 2. It isn’t approved yet.');
-    expect(result.text).toContain('no approved revision is available');
+    expect(result.text).not.toContain('no approved revision is available');
   });
   it('a changed App identity refuses before compile', async () => {
     const request = vi.fn().mockResolvedValueOnce({ app: { id: 'other', appAgents: [{ agent: { id: 'g' }, bootPromptRef: null }] } });
@@ -176,7 +176,7 @@ describe('App scope and source reads', () => {
   it('failed existence read never offers a start', async () => {
     const { readInstallPrompt } = await import('./boot-install');
     const request = vi.fn().mockResolvedValueOnce(worker).mockResolvedValueOnce({ installMemory: { id: 'm' } }).mockRejectedValueOnce(new Error('unreadable')).mockResolvedValueOnce({ installMemory: null });
-    const view = await readInstallPrompt({ request } as never, owner);
+    const view = await readInstallPrompt({ request } as never, owner, false);
     expect(view.canStart).toBe(false); expect(view.source).toBeNull();
   });
 });
@@ -188,12 +188,12 @@ describe('compiled read availability and approval preflight', () => {
   it('distinguishes a failed compiled read from an absent compiled node', async () => {
     const failed = vi.fn().mockResolvedValueOnce(identity).mockRejectedValueOnce(new Error('private transport failure'));
     const absent = vi.fn().mockResolvedValueOnce(identity).mockResolvedValueOnce({ installMemory: null });
-    expect(await readInstallPrompt({ request: failed } as never, app)).toMatchObject({ compiled: null, compiledReadFailed: true });
-    expect(await readInstallPrompt({ request: absent } as never, app)).toMatchObject({ compiled: null, compiledReadFailed: false });
+    expect(await readInstallPrompt({ request: failed } as never, app, false)).toMatchObject({ compiled: null, compiledReadFailed: true });
+    expect(await readInstallPrompt({ request: absent } as never, app, false)).toMatchObject({ compiled: null, compiledReadFailed: false });
   });
   it('reports an unavailable known compiled node honestly even when readCompiled returns null', async () => {
     const request = vi.fn().mockResolvedValueOnce(identity).mockResolvedValueOnce({ installMemory: { id: 'm' } }).mockResolvedValueOnce({ node: { id: 'c' } }).mockRejectedValueOnce(new Error('private'));
-    expect(await readInstallPrompt({ request } as never, app)).toMatchObject({ compiled: null, compiledReadFailed: true });
+    expect(await readInstallPrompt({ request } as never, app, false)).toMatchObject({ compiled: null, compiledReadFailed: true });
   });
   it.each(['identity', 'compiled'])('a failed %s approval preflight says no request sent and never approves', async stage => {
     const request = vi.fn().mockResolvedValueOnce(identity);
@@ -237,10 +237,10 @@ describe('portal#1754 not visible answers like missing', () => {
   ])('GET: a null %s is absent, never unavailable', async (_n, reads) => {
     const request = vi.fn().mockResolvedValueOnce(identity);
     for (const r of reads) request.mockResolvedValueOnce(r);
-    const view = await readInstallPrompt({ request } as never, app);
+    const view = await readInstallPrompt({ request } as never, app, false);
     expect(view).toMatchObject({ compiled: null, compiledReadFailed: false });
-    // Every case answers the one same view, not just the two fields above.
-    expect(view).toEqual({ key: 'appCompile:a:g', source: null, canStart: false, compiled: null, compiledReadFailed: false, pointerMatches: null });
+    // Every case answers the one same view, not just the two fields above (the serve read is off here: it has its own pins).
+    expect(view).toEqual({ key: 'appCompile:a:g', serve: null, source: null, canStart: false, compiled: null, compiledReadFailed: false, pointerMatches: null });
   });
   it('approve: a null install memory and a null compiled node answer the same "changed" 409', async () => {
     const run = async (reads: unknown[]) => {
@@ -255,7 +255,7 @@ describe('portal#1754 not visible answers like missing', () => {
   });
   it('a thrown read is unavailable on both surfaces, never absent or changed', async () => {
     const get = vi.fn().mockResolvedValueOnce(identity).mockRejectedValueOnce(new Error('private'));
-    expect(await readInstallPrompt({ request: get } as never, app)).toMatchObject({ compiledReadFailed: true });
+    expect(await readInstallPrompt({ request: get } as never, app, false)).toMatchObject({ compiledReadFailed: true });
     const approve = vi.fn().mockResolvedValueOnce(identity).mockResolvedValueOnce(identity).mockRejectedValueOnce(new Error('private'));
     expect(await writeInstallPrompt({ request: approve } as never, app, { intent: 'approve', nodeId: 'c', revision: 3 })).toMatchObject({ ok: false, status: 502 });
   });
@@ -336,5 +336,59 @@ describe('portal#2970 install compile pins and cleanups', () => {
     const view = await readInstallPrompt({ request } as never, owner);
     expect(view).toMatchObject({ source: null, canStart: false, compiledReadFailed: false });
     expect(view.compiled).toMatchObject({ id: 'c', revision: 3 });
+  });
+});
+
+// portal#3174: the load read carries what would be served now, beside the identity and install reads.
+describe('portal#3174 load-time serve read', () => {
+  const app = { level: 'app' as const, app: 'a', agent: 'g' };
+  const appIdentity = { app: { id: 'a', appAgents: [{ agent: { id: 'g' }, bootPromptRef: null }] } };
+  const servedOk = { refusal: null, served: { compiledNodeId: 'c', servedRevSeq: 3, pointerLevel: 'APP_AGENT' } };
+  const route = (serve: () => unknown) => vi.fn(async (query: string) => {
+    if (query.includes('CompileWorkerServe') || query.includes('CompileAppServe')) return serve();
+    if (query.includes('CompileWorkerIdentity')) return worker;
+    if (query.includes('CompileInstallIdentity')) return appIdentity;
+    if (query === INSTALL_MEMORY_QUERY) return { installMemory: null };
+    return { node: null };
+  });
+  it('an App view carries the serve answer for its own Agent row only', async () => {
+    const request = route(() => ({ app: { appAgents: [{ agent: { id: 'other' }, bootPromptServe: { refusal: 'BOOT_PROMPT_NOT_SET', served: null } }, { agent: { id: 'g' }, bootPromptServe: servedOk }] } }));
+    expect((await readInstallPrompt({ request } as never, app)).serve).toEqual(servedOk);
+  });
+  it('a worker view carries the worker serve answer', async () => {
+    const request = route(() => ({ worker: { bootPromptServe: servedOk } }));
+    expect((await readInstallPrompt({ request } as never, owner)).serve).toEqual(servedOk);
+  });
+  it.each(['BOOT_PROMPT_NOT_APPROVED', 'BOOT_PROMPT_NOT_SET', 'BOOT_PROMPT_TARGET_DELETED', 'BOOT_PROMPT_NOT_SIGNED', 'BOOT_PROMPT_INSTALL_LICENSE_INACTIVE'])('a typed refusal %s travels as the answer', async refusal => {
+    const answer = { refusal, served: null };
+    const request = route(() => ({ app: { appAgents: [{ agent: { id: 'g' }, bootPromptServe: answer }] } }));
+    expect((await readInstallPrompt({ request } as never, app)).serve).toEqual(answer);
+  });
+  it('a throwing serve read is a null answer: the load still succeeds and every other read is kept', async () => {
+    const request = route(() => { throw new Error('private'); });
+    const view = await readInstallPrompt({ request } as never, app);
+    expect(view).toMatchObject({ key: 'appCompile:a:g', serve: null, compiled: null, compiledReadFailed: false });
+  });
+  it('a withheld or missing row is the same null answer as a failed read, revealing nothing', async () => {
+    const withheld = await readInstallPrompt({ request: route(() => ({ app: null })) } as never, app);
+    const noRow = await readInstallPrompt({ request: route(() => ({ app: { appAgents: [] } })) } as never, app);
+    const failed = await readInstallPrompt({ request: route(() => { throw new Error('private'); }) } as never, app);
+    expect(withheld).toEqual(failed); expect(noRow).toEqual(failed);
+  });
+  it('asks for it beside the identity read, not after the install reads', async () => {
+    const order: string[] = [];
+    const request = vi.fn(async (query: string) => {
+      if (query.includes('CompileAppServe')) { order.push('serve'); return { app: { appAgents: [] } }; }
+      if (query.includes('CompileInstallIdentity')) { order.push('identity'); return appIdentity; }
+      if (query === INSTALL_MEMORY_QUERY) { order.push('memory'); return { installMemory: null }; }
+      return { node: null };
+    });
+    await readInstallPrompt({ request } as never, app);
+    expect(order.indexOf('serve')).toBeLessThan(order.indexOf('memory'));
+  });
+  it('never reads the organisation signing switch', async () => {
+    const request = route(() => ({ app: { appAgents: [] } }));
+    await readInstallPrompt({ request } as never, app);
+    expect(request.mock.calls.some(([q]) => /signing|requireSigned/i.test(String(q)))).toBe(false);
   });
 });

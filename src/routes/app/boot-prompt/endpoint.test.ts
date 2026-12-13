@@ -49,7 +49,7 @@ describe('compile endpoint', () => {
     });
   });
   it('marks viewer-specific reads private and uncacheable', async () => {
-    request.mockResolvedValueOnce({ app: { id: 'a', appAgents: [{ agent: { id: 'g' }, bootPromptRef: null }] } }).mockResolvedValueOnce({ installMemory: null });
+    request.mockResolvedValueOnce({ app: { appAgents: [] } }).mockResolvedValueOnce({ app: { id: 'a', appAgents: [{ agent: { id: 'g' }, bootPromptRef: null }] } }).mockResolvedValueOnce({ installMemory: null });
     const setHeaders = vi.fn();
     const response = await GET({ url: new URL('https://portal.invalid/app/boot-prompt?level=app&app=a&agent=g'), locals: { token: 'viewer' }, setHeaders } as never);
     expect(response.status).toBe(200);

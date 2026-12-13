@@ -1,7 +1,7 @@
 import { t } from '$lib/i18n/t';
 import { INSTRUCTION_NODE_TYPE, ROLE_BOOT_PROMPT_SOURCE } from '$lib/definition-nodes';
 import type { GraphQLClient } from 'graphql-request';
-import { PROVENANCE_PAGE_SIZE, compileOwnerKey, servedNowText, type CompileOwner, type InstallCompileView, type ProvenancePage, type Serve } from '$lib/boot-install';
+import { PROVENANCE_PAGE_SIZE, compileOwnerKey, type CompileOwner, type InstallCompileView, type ProvenancePage, type Serve } from '$lib/boot-install';
 import { compileRefusalStatus, compileRefusalText } from '$lib/boot-compile';
 import { approvalRefusalStatus, approveRefusalText } from '$lib/node-approval';
 import { customisationRefusalLead } from '$lib/install-customisation';
@@ -34,8 +34,12 @@ async function serve(client: Client, owner: CompileOwner): Promise<Serve> {
     return r.app?.appAgents.find(r => r.agent?.id === owner.agent)?.bootPromptServe ?? null;
   } catch { return null; }
 }
-export async function readInstallPrompt(client: Client, owner: CompileOwner): Promise<InstallCompileView> {
+/** `withServe` is false where only the compiled prompt matters (approval): the serve read is optional context, never a precondition. */
+export async function readInstallPrompt(client: Client, owner: CompileOwner, withServe = true): Promise<InstallCompileView> {
   const key = compileOwnerKey(owner);
+  // portal#3174: what would be served now, read beside the identity and install reads. `serve` never throws: a failed or
+  // withheld read is null and the card says it could not read it, without failing the load or hiding the card.
+  const served = withServe ? serve(client, owner) : Promise.resolve<Serve>(null);
   const { pointer } = await installIdentity(client, owner);
   let source: InstallCompileView['source'] = null;
   let canStart = false;
@@ -69,7 +73,7 @@ export async function readInstallPrompt(client: Client, owner: CompileOwner): Pr
       }
     } catch { compiledReadFailed = true; }
   }
-  return { key, source, canStart, compiled, compiledReadFailed, pointerMatches: compiled ? pointer === compiled.id || pointer === compiled.urn : null };
+  return { key, serve: await served, source, canStart, compiled, compiledReadFailed, pointerMatches: compiled ? pointer === compiled.id || pointer === compiled.urn : null };
 }
 export type InstallIntent = { intent: 'compile' | 'approve' | 'start'; nodeId?: string; revision?: number };
 export async function writeInstallPrompt(client: Client, owner: CompileOwner, input: InstallIntent) {
@@ -93,7 +97,7 @@ export async function writeInstallPrompt(client: Client, owner: CompileOwner, in
     // A forged node/revision must belong to this owner, not merely be approvable elsewhere.
     const notSent = () => refused(t('boot.install.approve-read-failed', 'Couldn’t read this prompt for approval. No approval request was sent. Reload the page before trying again.'), 502);
     let view: InstallCompileView;
-    try { view = await readInstallPrompt(client, owner); } catch { return notSent(); }
+    try { view = await readInstallPrompt(client, owner, false); } catch { return notSent(); }
     if (view.compiledReadFailed) return notSent();
     if (!view.compiled || view.compiled.id !== input.nodeId || view.compiled.revision !== input.revision) return refused(t('boot.install.2fc00c74cf', 'This prompt changed. Reload the page and review the current revision before approving it.'), 409);
     try {
@@ -103,7 +107,7 @@ export async function writeInstallPrompt(client: Client, owner: CompileOwner, in
       const status = approvalRefusalStatus(code);
       return refused(status === 500 ? t('boot.install.58bfd955cf', 'Couldn’t confirm the approval. Reload the page to check before trying again.') : code === 'BOOT_PROMPT_APPROVAL_FORBIDDEN' ? t('boot.install.e0d5c4e475', 'Only whoever manages this App, signed in as themselves, can approve this boot prompt.') : approveRefusalText(code), status);
     }
-    return { ok: true, key: compileOwnerKey(owner), text: `${t('boot.install.approved', 'Revision {n} approved. Sessions already open keep the revision they were bound with.', { n: input.revision! })} ${servedNowText(await serve(client, owner), owner, input.nodeId!)}${owner.level === 'worker' ? ` ${t('boot.install.pointer-unchanged', 'The worker’s pointer wasn’t changed.')}` + (view.pointerMatches === false ? ` ${t('boot.install.not-pointed', 'This worker isn’t pointed at it yet.')}` : '') : ''}` };
+    return { ok: true, key: compileOwnerKey(owner), text: `${t('boot.install.approved', 'Revision {n} approved. Sessions already open keep the revision they were bound with.', { n: input.revision! })}${owner.level === 'worker' ? ` ${t('boot.install.pointer-unchanged', 'The worker’s pointer wasn’t changed.')}` + (view.pointerMatches === false ? ` ${t('boot.install.not-pointed', 'This worker isn’t pointed at it yet.')}` : '') : ''}` };
   }
   let result: { node: { id: string; urn?: string; revision?: number; approvalStatus?: { state: string } | null }; revNo: number };
   try {
@@ -114,10 +118,8 @@ export async function writeInstallPrompt(client: Client, owner: CompileOwner, in
     const code = extractGqlErrorCode(e);
     const text = compileRefusalText(code, extractGqlErrorExtensions(e)?.position, undefined, owner.level === 'app' ? 'App' : 'worker');
     const status = compileRefusalStatus(code);
-    const state = status !== 500 && code !== 'CONFLICT' ? await serve(client, owner) : null;
-    return refused(state ? `${text} ${servedNowText(state, owner, '')}` : text, status);
+    return refused(text, status);
   }
-  const state = await serve(client, owner);
   let pointer = '';
   if (owner.level === 'worker') {
     pointer = ` ${t('boot.install.pointer-unchanged', 'The worker’s pointer wasn’t changed.')}`;
@@ -131,7 +133,7 @@ export async function writeInstallPrompt(client: Client, owner: CompileOwner, in
     : approvalState === 'NOT_APPROVED' || approvalState === 'SUPERSEDED'
       ? t('boot.install.not-approved', 'It isn’t approved yet.')
       : t('boot.install.approval-state-unknown', 'Couldn’t confirm its approval state. Reload the page to check.');
-  return { ok: true, key: compileOwnerKey(owner), text: `${t('boot.install.built-revision', 'Built revision {n}.', { n: result.revNo })} ${approvalText} ${servedNowText(state, owner, result.node.id)}${pointer}` };
+  return { ok: true, key: compileOwnerKey(owner), text: `${t('boot.install.built-revision', 'Built revision {n}.', { n: result.revNo })} ${approvalText}${pointer}` };
 }
 export const PROVENANCE = /* GraphQL */ `query CompileProvenance($nodeRef: ID!, $revNo: Int!, $offset: Int!, $limit: Int!) { compiledPromptProvenance(nodeRef: $nodeRef, revNo: $revNo, offset: $offset, limit: $limit) { items { nodeId kind order depth revNo selection { rev approved signed } pruned } total hasMore pruned } }`;
 const NAMES = /* GraphQL */ `query CompileProvenanceNames($refs: [ID!]!) { nodeBatch(refs: $refs) { nodes { id urn name } unavailable omitted } }`;
