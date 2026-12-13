@@ -5,7 +5,7 @@ import { mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
 import { setStubPage, resetStubPage } from '$lib/test/stubs/app-stores';
 import { submitEnhancedWithResult, resetKitAppliedResults } from '$lib/test/stubs/app-forms';
 import { emptyRegions, liveRegions, regionHolding } from '$lib/test/liveRegionPin';
-import Source from './BootPromptSource.svelte';
+import Source from './BootSourceWithApprove.svelte';
 import StartBootSource from './StartBootSource.svelte';
 import { bootCompileSchema, bootApproveSchema, bootStartSchema } from './schema';
 

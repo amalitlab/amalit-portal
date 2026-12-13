@@ -18,11 +18,16 @@ export type BootApproveHooks = {
 };
 
 export function createBootApprove(initial: ApproveForm, hooks: BootApproveHooks) {
+  const unconfirmed = postFailureText({ kind: 'change', what: t('form.boot-approve.unconfirmed', 'the revision was approved') });
   const approve = superForm(initial, {
     onSubmit: ({ controller }) => hooks.onPress(controller),
     resetForm: false, clearOnSubmit: 'none', invalidateAll: 'force',
     // portal#2751: the POST may have gone through, so the copy says it is unconfirmed and that trying again is safe.
-    onError: postFailureOnError((): MessageSink => approve.message, postFailureText({ kind: 'change', what: t('form.boot-approve.unconfirmed', 'the revision was approved') })),
+    // The outcome is also handed to the page: after the tab leaves source mode no step 4 reads this form's message.
+    onError: (event?: unknown) => {
+      postFailureOnError((): MessageSink => approve.message, unconfirmed)(event);
+      hooks.onRefusal(unconfirmed);
+    },
     // A revision that moved on under the manager: the page reloads with the newest one. The reload rebinds
     // superForm from the fresh loader form and clears its message, so the refusal is handed to the page first
     // (hrn:node:hadronmemory.com:hadron-portal:findings:invalidateall-drops-failed-action-form).

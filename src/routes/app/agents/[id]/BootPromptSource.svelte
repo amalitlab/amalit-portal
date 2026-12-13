@@ -11,21 +11,19 @@
   import type { CompiledView, SourceView } from '$lib/server/boot-source';
   import BootSourceLint from './BootSourceLint.svelte';
   import type { bootCompileSchema } from './schema';
-  import { createBootApprove, type ApproveForm } from './boot-approve';
+  import type { createBootApprove } from './boot-approve';
 
   // portal#1485: the tab explains the boot prompt and walks its workflow. The source is
   // edited on its own node page, like any other node; Compile and Approve stay here.
   type CompileForm = SuperValidated<Infer<typeof bootCompileSchema, 'zod4'>, App.Superforms.Message>;
-  let { agentId, shown = true, source, compiled, compileInitial, approveInitial, compileSubmitted, approveSubmitted, canManage = null, noPointer = false, showProvenance = true, refusal = null, heldApprove }: {
+  let { agentId, shown = true, source, compiled, compileInitial, compileSubmitted, canManage = null, noPointer = false, showProvenance = true, refusal = null, approveForm }: {
     agentId: string; shown?: boolean;
     source: SourceView; compiled: CompiledView | null;
     compileInitial: CompileForm;
     compileSubmitted?: CompileForm | null;
-    // Without a held form (a component mounted on its own) it makes its own, which dies with it.
-    approveInitial?: ApproveForm; approveSubmitted?: ApproveForm | null;
     canManage?: boolean | null; noPointer?: boolean; showProvenance?: boolean;
     // portal#3152/#3182: the page holds the Approve form and a refused Approve, both of which outlive this component.
-    refusal?: string | null; heldApprove?: ReturnType<typeof createBootApprove>;
+    refusal?: string | null; approveForm: ReturnType<typeof createBootApprove>;
   } = $props();
   const approvedRevision = $derived(compiled?.approvedRevision ?? null);
   const nodeHref = (memoryId: string, id: string) => `/app/memories/${encodeURIComponent(memoryId)}/nodes/${encodeURIComponent(id)}`;
@@ -45,7 +43,7 @@
   // an aborted request's result. (Approve is held by the page, not here: portal#3182.)
   let pendingCompile: AbortController | null = null;
   onDestroy(() => pendingCompile?.abort());
-  const approve = untrack(() => heldApprove ?? createBootApprove((approveSubmitted ?? approveInitial)!, { shown: () => shown, onPress: () => {}, onRefusal: () => {} }));
+  const approve = approveForm;
   // Approve's node id and revision are read from the displayed compiled view, never from
   // the form store: the store is seeded once, so it would keep the revision from before a
   // reload and the panel would show one revision while Approve submitted another.

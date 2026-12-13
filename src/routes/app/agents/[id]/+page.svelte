@@ -1094,7 +1094,7 @@
         <!-- portal#3152: keyed on the Agent's forms and the source node, not its revision: a reload after a refused
              Approve must not replace the region that announced it. The lint keys on the revision itself. -->
         {#key `${data.bootCompileForm.id}:${data.bootSource.node.id}`}
-          <BootPromptSource refusal={bootRefusal} heldApprove={heldApprove} showProvenance={activeTab === 'boot'} agentId={agent.id} shown={activeTab === 'boot'} canManage={data.canManageAgent} source={data.bootSource.node} compiled={data.bootSource.compiled} compileInitial={data.bootCompileForm} noPointer={data.bootSource.noPointer} compileSubmitted={bootCompileSubmission} />
+          <BootPromptSource refusal={bootRefusal} approveForm={heldApprove} showProvenance={activeTab === 'boot'} agentId={agent.id} shown={activeTab === 'boot'} canManage={data.canManageAgent} source={data.bootSource.node} compiled={data.bootSource.compiled} compileInitial={data.bootCompileForm} noPointer={data.bootSource.noPointer} compileSubmitted={bootCompileSubmission} />
         {/key}
       {:else if data.bootSource.mode === 'compiled-only'}
         <section data-boot-compiled-only>

@@ -11,7 +11,7 @@ import { flushSync } from 'svelte';
 import { captureUnhandledRejections, mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
 import { reactiveProps } from '$lib/test/reactiveProps.svelte';
 import { page, setStubPage, resetStubPage } from '$lib/test/stubs/app-stores';
-import { beginEnhanced, submitEnhanced, submitEnhancedWithResult, resetKitAppliedResults } from '$lib/test/stubs/app-forms';
+import { beginEnhanced, lastRequestSignal, submitEnhanced, submitEnhancedWithResult, resetKitAppliedResults } from '$lib/test/stubs/app-forms';
 import { navigationCalls, navigationHooks, resetNavigationCalls } from '$lib/test/stubs/app-navigation';
 import type { BootSourceView, CompiledView } from '$lib/server/boot-source';
 import Page from './+page.svelte';
@@ -409,5 +409,26 @@ describe('portal#3182: a held Approve answer outlasts a change of source mode', 
     props.form = done.data;
     await settle();
     expect(root.textContent).not.toContain('Compiled revision 9.');
+  });
+
+  it('an Approve whose POST got no answer after the mode left source says so once, where the reader is', async () => {
+    const { root, reload } = await open();
+    const land = await beginEnhanced(approveForm(root)!);
+    await reload(unreadable);
+    await land({ type: 'error', status: 500, error: { message: 'boom' } } as never);
+    await settle();
+    expect(alerts(root, 'the revision was approved')).toHaveLength(1);
+  });
+
+  it('leaving the Agent aborts the request and neither applies nor reloads its answer', async () => {
+    const { root, reload } = await open();
+    const form = approveForm(root)!;
+    const land = await beginEnhanced(form);
+    const signal = lastRequestSignal(form);
+    await reload(view(compiled(5)), { agentId: 'b' });
+    expect(signal.aborted).toBe(true);
+    await land(result(409, MISMATCH));
+    await settle();
+    expect(navigationCalls.filter((c) => c.fn === 'invalidateAll')).toHaveLength(0);
   });
 });
