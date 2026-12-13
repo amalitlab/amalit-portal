@@ -350,8 +350,12 @@ jobs:
       - name: Check impersonation banner layout script treats a reload as unsound
         run: |
           for mode in 1 error; do
-            set +e; BANNER_INJECT_RELOAD=$mode node scripts/test-impersonation-banner-layout.mjs >/dev/null 2>&1; code=$?; set -e
-            test "$code" -eq 3 || { echo "BANNER_INJECT_RELOAD=$mode exited $code, wanted 3"; exit 1; }
+            set +e; out=$(BANNER_INJECT_RELOAD=$mode node scripts/test-impersonation-banner-layout.mjs 2>&1); code=$?; set -e
+            if [ "$code" -ne 3 ] || ! printf '%s\n' "$out" | grep -q 'UNSOUND: .*full reload(s) under the mounted fixture'; then
+              printf '%s\n' "$out"
+              echo "BANNER_INJECT_RELOAD=$mode exited $code, wanted 3 with the reload-specific UNSOUND message"
+              exit 1
+            fi
           done
 
       - name: Check disabled AI config row menu pointer access
