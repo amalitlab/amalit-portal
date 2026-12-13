@@ -265,3 +265,19 @@ describe('a literal <style> element in the finding element', () => {
     expect(run('<span class="rounded">A</span>')).toEqual([]);
   });
 });
+
+describe('a literal <style> element elsewhere in the fragment', () => {
+  const refused = expect.stringContaining('Stale, ambiguous or reused support anchor');
+  it.each([
+    `${anchor}\n${child}\n</div>\n<style>.x{background:black}</style>`,
+    `<style>.x{background:black}</style>\n${anchor}\n${child}\n</div>`,
+    `${anchor}\n<style>.x{background:black}</style>\n${child}\n</div>`,
+    `${anchor}\n${child}\n</div>\n{#if flag}<style>.x{background:black}</style>{/if}`,
+  ])('refuses support for %s', (input) => {
+    expect(check(input)).toContainEqual(refused);
+  });
+  it('accepts a non-lowercase anchor class spelling', () => {
+    const opening = '<div CLASS="bg-amber-50">';
+    expect(check(`${opening}\n${child}\n</div>`, [{ ...exception, support: { ...support, ancestorStartTag: opening } }])).toEqual([]);
+  });
+});
