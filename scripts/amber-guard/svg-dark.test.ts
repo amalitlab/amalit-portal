@@ -85,6 +85,13 @@ describe('Svelte fill regression controls', () => {
   it('retains a candidate when a listed hex in the expression is not the resulting fill', () => {
     expect(weak('src/example.svelte', `<svg><text fill={flag ? lookup('#c46700') : 'currentColor'}>x</text></svg>`)).toHaveLength(1);
   });
+  it('conservatively retains a palette hex in a fill expression comment', () => {
+    expect(weak('src/example.svelte', "<svg><text fill={'currentColor'}>x</text></svg>")).toEqual([]);
+    const source = "<svg><text fill={/* #c46700 */ 'currentColor'}>x</text></svg>";
+    expect(weak('src/example.svelte', source)).toEqual([
+      { file: 'src/example.svelte', kind: 'weak', signature: "fill @ fill={/* #c46700 */ 'currentColor'}" },
+    ]);
+  });
 });
 
 describe('CSS offsets and selector alternatives', () => {
@@ -100,6 +107,41 @@ describe('CSS offsets and selector alternatives', () => {
 });
 
 describe('fail-closed selector proof', () => {
+  it('keeps a bare dark selector as a candidate', () => {
+    // A bare class can style the theme root itself; only rooted descendants are exempt.
+    const source = '.dark { color: #c46700; }';
+    expect(weak('src/example.css', source)).toEqual([
+      { file: 'src/example.css', kind: 'weak', signature: `color: #c46700 @ ${source}` },
+    ]);
+  });
+  it('ignores CSS selector comments without exempting light alternatives', () => {
+    const dark = '.dark/**/ > .x { color: #c46700; }';
+    const mixed = '.dark/**/ > .x, .light .x { color: #c46700; }';
+    expect(weak('src/example.css', dark)).toEqual([]);
+    expect(weak('src/example.css', mixed)).toEqual([
+      { file: 'src/example.css', kind: 'weak', signature: `color: #c46700 @ ${mixed}` },
+    ]);
+    for (const light of ['/* .dark > */ .x { color: #c46700; }', '.light /* , .dark */ .x { color: #c46700; }']) {
+      expect(weak('src/example.css', light)).toEqual([
+        { file: 'src/example.css', kind: 'weak', signature: `color: #c46700 @ ${light}` },
+      ]);
+    }
+  });
+  it('refuses a Svelte style selector with a comment before its combinator', () => {
+    expect(() => scan('src/example.svelte', '<style>.dark/**/ > .x { color: #c46700; }</style>')).toThrow();
+  });
+  it('preserves light candidates before and after a dark style after Unicode and newlines', () => {
+    const before = `<p style="color: #c46700">${'é😀'.repeat(32)}</p>`;
+    const dark = '.dark > .x { color: #c46700; }';
+    const light = '.light { color: #c46700; }';
+    const styles = ['<style>', dark, light, '</style>'].join('\n');
+    const after = '<p style="color: #c46700">after</p>';
+    expect(weak('src/example.svelte', [before, styles, after].join('\n'))).toEqual([
+      { file: 'src/example.svelte', kind: 'weak', signature: `color: #c46700 @ ${before}` },
+      { file: 'src/example.svelte', kind: 'weak', signature: `color: #c46700 @ ${light}` },
+      { file: 'src/example.svelte', kind: 'weak', signature: `color: #c46700 @ ${after}` },
+    ]);
+  });
   it('does not exempt a nested selector even when its own text starts at .dark', () => {
     expect(weak('src/example.css', '.container { .dark .x { color: #c46700 } }')).toHaveLength(1);
   });
