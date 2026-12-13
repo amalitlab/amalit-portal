@@ -90,13 +90,17 @@ function valueRange(a: Ast): [number, number] | null {
 const attrOf = (el: Ast, name: string) => (el.attributes ?? []).find((a) => a.type === 'Attribute' && a.name === name);
 // A class-carrying attribute is `class` or a component class prop (`inputClass`).
 const isClassProp = (name: string | undefined) => !!name && /^class$|[a-z]Class$/.test(name);
-function attrRanges(file: string, src: string): { classes: [number, number][]; other: [number, number][] } {
-  const out = { classes: [] as [number, number][], other: [] as [number, number][] };
+// Only attributes that carry prose are skipped; every other attribute (`classes=`,
+// `className=`, an object prop) keeps the line fallback, so the guard fails closed.
+const isProseAttr = (name: string | undefined) => !!name && /^(title|alt|placeholder|label|aria-.+|data-.+)$/.test(name);
+function attrRanges(file: string, src: string): { classes: [number, number][]; prose: [number, number][] } {
+  const out = { classes: [] as [number, number][], prose: [] as [number, number][] };
   if (!file.endsWith('.svelte')) return out;
   for (const el of elementsOf(parseSvelte(file, src)))
     for (const a of el.attributes ?? []) {
       const r = a.type === 'Attribute' ? valueRange(a) : null;
-      if (r) (isClassProp(a.name) ? out.classes : out.other).push(r);
+      if (r && isClassProp(a.name)) out.classes.push(r);
+      else if (r && isProseAttr(a.name)) out.prose.push(r);
     }
   return out;
 }
@@ -108,14 +112,14 @@ const lineOf = (src: string, idx: number) => ({
 
 function scanSource(file: string, src: string): Site[] {
   const out: Site[] = [];
-  const { classes: ranges, other } = attrRanges(file, src);
+  const { classes: ranges, prose } = attrRanges(file, src);
   // A whole utility token: it must start at a boundary, so the part of
   // `[&>svg]:bg-indigo-600` after the colon is not read as a bare fill.
   const fillRe = new RegExp(String.raw`(?<![^\s'"\`{(])((?:${VARIANT})*)bg-indigo-(\d+)(?![\d/[\w-])`, 'g');
   for (const m of src.matchAll(HOVER)) {
     const idx = m.index! + (m[0].length - m[0].trimStart().length);
-    // Text inside some other attribute's value (a title, a data- attribute) is not a class.
-    if (other.some(([a, b]) => idx >= a && idx < b)) continue;
+    // Text inside a prose attribute's value (a title, a data- attribute) is not a class.
+    if (prose.some(([a, b]) => idx >= a && idx < b)) continue;
     const range = ranges.find(([a, b]) => idx >= a && idx < b);
     const { start, end } = range ? { start: range[0], end: range[1] } : lineOf(src, idx);
     const text = src.slice(start, end);
@@ -167,7 +171,9 @@ const alphaOf = (opacity: string) => {
   // `/50` is a percentage; `/[...]` is a CSS value, so a bare number is a fraction.
   const bracketed = opacity.slice(1).startsWith('[');
   const raw = opacity.slice(1).replace(/^\[|\]$/g, '');
-  return !bracketed || raw.endsWith('%') ? parseFloat(raw) / 100 : parseFloat(raw);
+  const n = !bracketed || raw.endsWith('%') ? parseFloat(raw) / 100 : parseFloat(raw);
+  if (Number.isNaN(n)) throw new Error(`hover-contrast: cannot read opacity ${opacity}`); // never let NaN pass as AA
+  return n;
 };
 const compositedOnWhite = (s: Site) => {
   const hex = stop(s.stop);
@@ -187,13 +193,17 @@ const INDIGO_500 = /(?<![\w-])hover:bg-indigo-500(?![\w-])/g;
 const HANDLE_FILE = 'lib/components/MemoryBrowser.svelte';
 function handleRanges(file: string, src: string): [number, number][] {
   if (file !== HANDLE_FILE) return [];
-  return elementsOf(parseSvelte(file, src)).flatMap((el) => {
+  const found = elementsOf(parseSvelte(file, src)).flatMap((el) => {
     const c = attrOf(el, 'class');
     const r = c && valueRange(c);
     const drag = attrOf(el, 'onmousedown');
-    const wired = !!drag && /^\{\s*startDrag\s*\}$/.test(src.slice(drag.start, drag.end).replace(/^onmousedown=/, ''));
+    const v = drag?.value as Ast | undefined;
+    const e = v && !Array.isArray(v) && v.type === 'ExpressionTag' ? (v.expression as Ast | undefined) : undefined;
+    const wired = e?.type === 'Identifier' && e.name === 'startDrag';
     return r && wired && /(?<![\w-])cursor-col-resize(?![\w-])/.test(src.slice(r[0], r[1])) ? [r] : [];
   });
+  if (found.length > 1) throw new Error(`hover-contrast: ${file} has ${found.length} resize handles wired to startDrag; expected one`);
+  return found;
 }
 const strayIndigo500 = (files: Record<string, string>) =>
   Object.entries(files).flatMap(([file, src]) => {
@@ -371,6 +381,29 @@ describe('hover-contrast scanner reads real attributes (#3270)', () => {
     expect(alphaOf('/[50%]')).toBe(0.5);
     expect(alphaOf('/50')).toBe(0.5);
     expect(alphaOf('/100')).toBe(1);
+    expect(() => alphaOf('/[var(--a)]')).toThrow(/cannot read opacity/);
+  });
+  it('reads hover classes in non-prose attributes (the guard fails closed)', () => {
+    for (const attr of ['classes', 'className', 'inputClass']) {
+      const src = `<Foo ${attr}="bg-indigo-600 text-white hover:bg-indigo-600" />`;
+      expect(sitesWithFlatHover(scanSource('x.svelte', src))).toHaveLength(1);
+    }
+    const expr = `<Foo variant={cond ? 'bg-indigo-600 text-white hover:bg-indigo-600' : ''} />`;
+    expect(sitesWithFlatHover(scanSource('x.svelte', expr))).toHaveLength(1);
+    expect(scanSource('x.svelte', `<a aria-label="text-white hover:bg-indigo-600 bg-indigo-600" class="x">Go</a>`)).toEqual([]);
+  });
+  it('recognises the handle wiring from the AST, whatever the spacing', () => {
+    const h = '<div class="cursor-col-resize hover:bg-indigo-500" onmousedown = { startDrag }></div>';
+    expect(strayIndigo500({ [HANDLE_FILE]: h })).toEqual([]);
+  });
+  it('refuses a second wired resize handle', () => {
+    const h = '<div class="cursor-col-resize" onmousedown={startDrag}></div>';
+    expect(() => strayIndigo500({ [HANDLE_FILE]: h + h })).toThrow(/2 resize handles/);
+  });
+  it('reads a hover class at the start of a quoted value and in a ternary class', () => {
+    const first = '<button class="hover:bg-indigo-600 bg-indigo-600 text-white">Go</button>';
+    expect(sitesWithFlatHover(scanSource('x.svelte', first))).toHaveLength(1);
+    const tern = `<button class={ok ? 'bg-indigo-600 text-white hover:bg-indigo-600' : 'x'}>Go</button>`;
+    expect(sitesWithFlatHover(scanSource('x.svelte', tern))).toHaveLength(1);
   });
 });
-
