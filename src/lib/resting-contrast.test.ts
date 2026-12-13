@@ -1,0 +1,63 @@
+// #3253: a resting indigo fill under a white label must reach 4.5:1. #3210 (hover-contrast.test.ts) judges
+// hover fills only, so indigo-500 (3.96:1) stayed at rest on buttons, filter badges and the chat bubble.
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { describe, expect, it } from 'vitest';
+
+const ROOT = join(__dirname, '..');
+const css = readFileSync(join(ROOT, 'app.css'), 'utf8');
+
+function onWhite(stop: number): number {
+  const hex = css.match(new RegExp(`--color-indigo-${stop}:\\s*(#[0-9a-fA-F]{6})`))?.[1];
+  if (!hex) throw new Error(`indigo-${stop} not found in app.css`);
+  const [r, g, b] = [1, 3, 5]
+    .map((i) => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05);
+}
+
+function walk(dir: string, out: string[] = []): string[] {
+  for (const e of readdirSync(dir)) {
+    const p = join(dir, e);
+    if (statSync(p).isDirectory()) walk(p, out);
+    else if (p.endsWith('.svelte') || (p.endsWith('.ts') && !/\.test\.ts$/.test(p))) out.push(p);
+  }
+  return out;
+}
+
+// Every indigo fill that is not a hover, focus or active one, with the line it is written on.
+type Fill = { at: string; text: string; stop: number };
+const fills: Fill[] = walk(ROOT).flatMap((file) =>
+  readFileSync(file, 'utf8')
+    .split('\n')
+    .flatMap((text, i) =>
+      [...text.matchAll(/(?<![\w-])((?:[a-z0-9-]+:)*)bg-indigo-(\d+)/g)]
+        .filter(([, variants]) => !/hover|focus|active/.test(variants))
+        .map((m) => ({ at: `${relative(ROOT, file)}:${i + 1} ${m[0]}`, text, stop: Number(m[2]) }))
+    )
+);
+
+// A dark fill whose line gives the label its own near-black dark colour carries no white text in that theme.
+const darkInk = (f: Fill) => /\bdark:bg-/.test(f.at) && /\bdark:text-zinc-950\b/.test(f.text);
+
+// The elements that may hold a mid-ramp fill because they paint no text: column resize handles, the
+// MemoryBrowser drag handle's state directive, the small status dots and the navigation progress bar.
+const TEXTLESS = [/cursor-col-resize/, /^\s*class:(dark:)?bg-indigo-\d+=\{dragging\}\s*$/, /\bh-(1\.5|2) w-\1 rounded-full\b/, /\banimate-pulse bg-indigo-/];
+
+describe('resting indigo fills (#3253)', () => {
+  const labelled = fills.filter((f) => /\btext-white\b/.test(f.text) && !darkInk(f));
+
+  it('finds the fills', () => expect(labelled.length).toBeGreaterThan(50));
+
+  it('every resting fill written beside a white label meets 4.5:1', () => {
+    expect(labelled.filter((f) => onWhite(f.stop) < 4.5).map((f) => f.at)).toEqual([]);
+  });
+
+  // The check above reads one line at a time, so a label set on another line would pass it. A mid-ramp
+  // fill is therefore allowed only on the textless shapes, whatever its line says about text.
+  it('a fill white cannot be read on (indigo 300 to 500) is used only on textless elements', () => {
+    const mid = fills.filter((f) => f.stop >= 300 && f.stop <= 500 && !darkInk(f));
+    expect(mid.length).toBeGreaterThan(0);
+    expect(mid.filter((f) => !TEXTLESS.some((shape) => shape.test(f.text))).map((f) => f.at)).toEqual([]);
+  });
+});
