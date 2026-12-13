@@ -6,7 +6,7 @@
 //
 // Run:   pnpm test:impersonation-banner-layout
 // Knobs: BANNER_MUTANT=<name> (apply one source mutant; the run must FAIL), BANNER_SHOTS=<dir>,
-//        BANNER_INJECT_RELOAD=1|error (end-to-end control: send the client a full reload during the first leg, with no
+//        BANNER_INJECT_RELOAD=1|error (any other value exits 3; end-to-end control: send the client a full reload during the first leg, with no
 //        navigation, and with `error` also throw; the run must exit 3, never pass and never report a kill).
 // Exit codes: 0 pass; 1 an assertion failed (with a mutant: KILLED, the wanted result); 2 a mutant
 // SURVIVED; 3 the run itself is unsound (bad knob, a mutant that did not apply, a reload under a leg).
@@ -52,6 +52,9 @@ const SPACED_HEIGHT = { 640: 63 };
 const UNSOUND = 3;
 const unsound = (msg) => { console.error(`UNSOUND: ${msg}`); process.exit(UNSOUND); };
 if (mutantName && !MUTANTS[mutantName]) unsound(`BANNER_MUTANT must be one of ${Object.keys(MUTANTS).join(', ')}`);
+// A knob set to anything else (0, a typo) is not "off": it would inject a reload for the wrong reason.
+const injectReload = process.env.BANNER_INJECT_RELOAD ?? null;
+if (injectReload !== null && !['1', 'error'].includes(injectReload)) unsound(`BANNER_INJECT_RELOAD must be 1 or error, got ${JSON.stringify(injectReload)}`);
 let mutantApplied = false;
 let mutantFailure = null;
 
@@ -169,10 +172,10 @@ try {
     }, { harness: HARNESS, name, ms });
     await page.locator('#fixture > div').waitFor();
     await settle(page);
-    if (process.env.BANNER_INJECT_RELOAD && !injected) {
+    if (injectReload && !injected) {
       injected = true;
       server.environments.client.hot.send({ type: 'full-reload' });
-      if (process.env.BANNER_INJECT_RELOAD === 'error') throw new Error('injected error under a reload');
+      if (injectReload === 'error') throw new Error('injected error under a reload');
     }
     if (process.env.BANNER_SHOTS) await page.screenshot({ path: `${process.env.BANNER_SHOTS}/banner-${leg.replaceAll('/', '-')}.png` });
     const m = await page.evaluate(measure);
