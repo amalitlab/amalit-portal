@@ -1169,3 +1169,86 @@ describe('portal#3238: a failed read-back after an Approve answer is shown, with
     expect(document.activeElement).toBe(link);
   });
 });
+
+/**
+ * portal#3259: superforms awaits its own `invalidateAll()` before it applies a success, so a reload that never settles
+ * leaves the tab on the old state with Approve locked. The same bound and notice as #3238 cover it.
+ */
+describe('portal#3259: a success whose reload never settles is shown, with a retry', () => {
+  const FAILED = 'The refresh after your Approve didn’t complete, so this tab may be out of date.';
+  const OK = () => result(200, 'Revision 5 approved.', 'success');
+  const approved5 = view(compiled(5, { pending: false, approvedRevision: 5 }));
+  const next6 = view(compiled(6, { approvedRevision: 5 }));
+  const hung = () => new Promise<void>(() => {});
+  const notice = (root: HTMLElement) => alerts(root, FAILED);
+  const retry = (root: HTMLElement) => root.querySelector<HTMLButtonElement>('[data-boot-readback] button');
+  const reads = () => navigationCalls.filter((c) => c.fn === 'invalidateAll').length;
+  afterEach(() => { vi.useRealTimers(); });
+  const fakeTimers = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const elapse = async (ms: number) => { await vi.advanceTimersByTimeAsync(ms); await settle(); };
+  /** A success answered while the reader is on the tab; superforms' own reload runs `onInvalidateAll`. */
+  async function succeed(root: HTMLElement) {
+    const land = await beginEnhanced(approveForm(root)!);
+    void land(OK());
+    await settle();
+  }
+
+  it('shows the notice at the bound, not before, with Approve still locked', async () => {
+    const { root } = await open();
+    fakeTimers();
+    navigationHooks.onInvalidateAll = hung;
+    await succeed(root);
+    await elapse(14_000);
+    expect(notice(root)).toHaveLength(0);
+    await elapse(1_000);
+    expect(notice(root)).toHaveLength(1);
+    expect(retry(root)?.textContent?.trim()).toBe('Try again');
+    expect(approveForm(root)!.querySelector('button')!.disabled).toBe(true);
+    // Superforms' own reload is the only one: the bound starts no second request.
+    expect(reads()).toBe(1);
+  });
+
+  it('the retry only re-reads, clears the notice and unlocks Approve for the newer revision', async () => {
+    const { root, reload } = await open();
+    const submits: Event[] = [];
+    fakeTimers();
+    navigationHooks.onInvalidateAll = hung;
+    await succeed(root);
+    await elapse(15_000);
+    root.addEventListener('submit', (e) => submits.push(e), true);
+    let landed: Promise<void> | undefined;
+    navigationHooks.onInvalidateAll = () => (landed = reload(next6));
+    retry(root)!.click();
+    await landed;
+    await settle();
+    await elapse(60_000);
+    expect(notice(root)).toHaveLength(0);
+    expect(approveForm(root)!.querySelector('button')!.disabled).toBe(false);
+    expect(reads()).toBe(2);
+    expect(submits).toEqual([]);
+  });
+
+  it.each([['approved', approved5], ['with a newer revision pending', next6]])('a normal success that reads back %s leaves no notice', async (_n, next) => {
+    const { root, reload } = await open();
+    fakeTimers();
+    let landed: Promise<void> | undefined;
+    navigationHooks.onInvalidateAll = () => (landed = reload(next));
+    await succeed(root);
+    await landed;
+    await settle();
+    await elapse(60_000);
+    expect(notice(root)).toHaveLength(0);
+  });
+
+  it('a slow reload that arrives after the bound clears the notice and unlocks', async () => {
+    const { root, reload } = await open();
+    fakeTimers();
+    navigationHooks.onInvalidateAll = hung;
+    await succeed(root);
+    await elapse(15_000);
+    expect(notice(root)).toHaveLength(1);
+    await reload(next6);
+    expect(notice(root)).toHaveLength(0);
+    expect(approveForm(root)!.querySelector('button')!.disabled).toBe(false);
+  });
+});
