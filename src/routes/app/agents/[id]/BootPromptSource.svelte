@@ -69,13 +69,13 @@
   async function refresh() {
     const press = ++latestRefresh;
     refreshing = true; refreshFailed = false;
-    const releaseApprove = approve.onRefreshStart();
+    // Approve follows the data this brings, not this promise (`boot-approve.ts`).
+    approve.onRefreshStart();
     refreshTimer = setTimeout(() => endRefresh(true), READ_BACK_TIMEOUT_MS);
     try {
       await invalidateAll();
-      // Kit resolves a superseded call without delivering a load, so an older press says nothing.
-      if (press !== latestRefresh) return;
-      releaseApprove(); endRefresh(false);
+      // An older press that ends late says nothing about a newer one.
+      if (press === latestRefresh) endRefresh(false);
     } catch { if (press === latestRefresh) endRefresh(true); }
   }
   onDestroy(() => clearTimeout(refreshTimer));

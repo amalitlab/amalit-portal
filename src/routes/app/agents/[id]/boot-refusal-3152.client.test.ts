@@ -720,6 +720,15 @@ describe('portal#3235: a reload that never settles does not keep Approve locked 
     expect(btn(root).disabled).toBe(false);
   });
 
+  it('after a success whose own refresh hung, a Refresh that reads the same revision unlocks it', async () => {
+    const { root, props, reload } = await open();
+    await pressAndHang(root, props, OK());
+    navigationHooks.onInvalidateAll = () => reload(view(compiled(5)));
+    clickRefresh(root);
+    await settle();
+    expect(btn(root).disabled).toBe(false);
+  });
+
   it('a Refresh that began before the answer does not unlock it when it finishes', async () => {
     const { root, props } = await open();
     let finishRefresh!: () => void;
