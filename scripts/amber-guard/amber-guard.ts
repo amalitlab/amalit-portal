@@ -201,7 +201,8 @@ export function inspectSource(file: string, source: string, colors: readonly str
     if (!prefix.split(':').includes('dark')) findings.push(withPosition({ file, kind: 'weak', signature: `${match[0]} @ ${signature(source, match.index)}` }, match.index));
   }
   // A partial dynamically built text class cannot be proven safe from tokens.
-  const partials = [...source.matchAll(/(?<![\w-])(?:text-(?:amber-)?(?=\$\{|\{|['"`]\s*\+)|['"`]text['"`]\s*\+|text\$\{)/g)];
+  const partials = [...source.matchAll(/(?<![\w-])(?:text-(?:amber-)?(?=\$\{|\{|['"`]\s*\+)|['"`]text['"`]\s*\+|text\$\{)/g)]
+    .map((match) => ({ index: match.index, length: match[0].length }));
   if (/\.(?:html|svg|md)$/.test(file)) {
     type MarkupNode = { tagName?: string; namespaceURI?: string; childNodes?: MarkupNode[]; content?: MarkupNode; attrs?: { name: string; value: string }[]; sourceCodeLocation?: { attrs?: Record<string, { startOffset: number; endOffset: number }> } };
     const seenAttributes = new Set<number>();
@@ -344,7 +345,40 @@ export function inspectSource(file: string, source: string, colors: readonly str
       const parent = current.parent;
       return (ts.isBinaryExpression(parent) && parent.operatorToken.kind === ts.SyntaxKind.PlusToken && staticTsString(parent) !== null) || (ts.isTemplateSpan(parent) && ts.isTemplateExpression(parent.parent) && staticTsString(parent.parent) !== null);
     };
+    // #3263: that regex needs `+` straight after the closing quote, so anything
+    // between them hid the literal. Parentheses and type wrappers change nothing
+    // at runtime, so find the literal that ends a left operand through them.
+    const trailingLiteral = (node: ts.Expression): ts.LiteralLikeNode | null => {
+      if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isNonNullExpression(node) || ts.isTypeAssertionExpression(node)) return trailingLiteral(node.expression);
+      if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) return trailingLiteral(node.right);
+      if (ts.isTemplateExpression(node)) return node.templateSpans[node.templateSpans.length - 1].literal;
+      return ts.isStringLiteralLike(node) ? node : null;
+    };
+    // Where the last `length` characters of a literal's value start in its raw
+    // spelling: an escape is one character there, a line continuation none.
+    const trailingStart = (raw: string, length: number): number => {
+      const units = [...raw.slice(0, -1).matchAll(/\\(?:u\{[\da-fA-F]+\}|u[\da-fA-F]{4}|x[\da-fA-F]{2}|\r\n|[\s\S])|[\s\S]/g)];
+      let i = units.length;
+      while (length > 0 && i > 0) if (!/^\\[\r\n\u2028\u2029]/.test(units[--i][0])) length--;
+      return units[i]?.index ?? 0;
+    };
+    const addPartial = (literal: ts.LiteralLikeNode): void => {
+      const prefix = literal.text === 'text' ? 'text' : /(?<![\w-])text-(?:amber-)?$/.exec(literal.text)?.[0];
+      if (!prefix) return;
+      const end = offset + literal.end;
+      const start = offset + literal.getStart(ast);
+      const index = start + trailingStart(source.slice(start, end), prefix.length);
+      // The regex, or an earlier visit, may have counted this very prefix.
+      // An earlier one in the same literal is a separate occurrence.
+      if (partials.some((partial) => partial.index < end && partial.index + partial.length > index)) return;
+      partials.push({ index, length: end - index });
+    };
     const visit = (node: ts.Node): void => {
+      // Ahead of the colour-only return: the regex covers every site too.
+      if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+        const literal = trailingLiteral(node.left);
+        if (literal) addPartial(literal);
+      }
       if (!colourOnly && ts.isVariableDeclaration(node) && node.initializer && ts.isVariableDeclarationList(node.parent) && (node.parent.flags & ts.NodeFlags.Const) && ts.isVariableStatement(node.parent.parent) && ts.isSourceFile(node.parent.parent.parent)) {
         const value = staticTsString(node.initializer);
         // A known but incomplete token can still be extended elsewhere.
@@ -568,7 +602,7 @@ export function inspectSource(file: string, source: string, colors: readonly str
     inspectScript(source, 0);
   }
   for (const match of partials) {
-    const contained = ([start,end]: [number,number]) => start <= match.index && end >= match.index + match[0].length;
+    const contained = ([start,end]: [number,number]) => start <= match.index && end >= match.index + match.length;
     if (!staticRanges.some(contained) || dynamicRanges.some(contained)) {
       findings.push({ file, kind: 'unresolved', signature: `partial text class @ ${signature(source, match.index)}` });
     }
