@@ -34,12 +34,19 @@ async function serve(client: Client, owner: CompileOwner): Promise<Serve> {
     return r.app?.appAgents.find(r => r.agent?.id === owner.agent)?.bootPromptServe ?? null;
   } catch { return null; }
 }
+/** portal#3174 (BLIND F1): the serve read is optional context, so a slow or stalled one is a null answer at this deadline, never a held card. */
+export const SERVE_DEADLINE_MS = 4000;
+function withDeadline<T>(read: Promise<T | null>, ms: number): Promise<T | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), ms); });
+  return Promise.race([read, expired]).finally(() => clearTimeout(timer));
+}
 /** `withServe` is false where only the compiled prompt matters (approval): the serve read is optional context, never a precondition. */
 export async function readInstallPrompt(client: Client, owner: CompileOwner, withServe = true): Promise<InstallCompileView> {
   const key = compileOwnerKey(owner);
   // portal#3174: what would be served now, read beside the identity and install reads. `serve` never throws: a failed or
   // withheld read is null and the card says it could not read it, without failing the load or hiding the card.
-  const served = withServe ? serve(client, owner) : Promise.resolve<Serve>(null);
+  const served = withServe ? withDeadline(serve(client, owner), SERVE_DEADLINE_MS) : Promise.resolve<Serve>(null);
   const { pointer } = await installIdentity(client, owner);
   let source: InstallCompileView['source'] = null;
   let canStart = false;

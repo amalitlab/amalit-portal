@@ -16,7 +16,7 @@ const response = (value: unknown) => ({ ok: true, json: async () => value });
 async function settle() { for (let i = 0; i < 8; i++) { await Promise.resolve(); flushSync(); } }
 const mount = (owner: typeof worker | typeof app, canManage: boolean | null = true) => { const m = mountComponent(BootInstallCompile, { owner, canManage }); mounted.push(m); return m; };
 const line = (root: HTMLElement) => root.querySelector<HTMLElement>('[data-serve-line]')!;
-const served = (level: string, pointerLevel = 'APP_AGENT', compiledNodeId = 'other') => ({ refusal: null, served: { compiledNodeId, servedRevSeq: 4, pointerLevel: level === 'x' ? 'WORKER' : pointerLevel } });
+const served = (pointerLevel: 'WORKER' | 'APP_AGENT', compiledNodeId = 'other') => ({ refusal: null, served: { compiledNodeId, servedRevSeq: 4, pointerLevel } });
 const SERVED_APP = 'A worker without its own prompt, a chat or a run started now would get revision 4 of the App’s prompt.';
 const SERVED_WORKER = 'This worker’s next bind would get revision 4 of the worker’s own prompt.';
 const refused = (reason: string) => `Right now it would be refused: ${reason}.`;
@@ -85,28 +85,45 @@ describe('portal#3174 load-time serve line', () => {
     expect(el.querySelector('svg, img')).toBeNull();
   });
   it('sits above the write controls and before the provenance table', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(viewOf(app, served('x')))));
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(response(viewOf(app, served('WORKER')))));
     const m = mount(app); await settle();
     const el = line(m.target);
     const update = [...m.target.querySelectorAll('button')].find(b => b.textContent === 'Update the prompt')!;
     expect(el.compareDocumentPosition(update) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    const provenance = m.target.querySelector('[aria-label="Compiled prompt provenance"]');
-    if (provenance) expect(el.compareDocumentPosition(provenance) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const provenance = await vi.waitFor(() => { const p = m.target.querySelector('[aria-label="Compiled prompt provenance"]'); expect(p).not.toBeNull(); return p!; });
+    expect(el.compareDocumentPosition(provenance) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
   it('updates in place after a write and the served sentence appears once on screen', async () => {
     let n = 0;
     const fetcher = vi.fn().mockImplementation(async (_i: unknown, init?: { method?: string }) => {
       if (init?.method === 'POST') return response({ ok: true, key: keyOf(worker), text: 'Built revision 4. It isn’t approved yet. The worker’s pointer wasn’t changed.' });
       n++;
-      return response(viewOf(worker, n === 1 ? { refusal: 'BOOT_PROMPT_NOT_APPROVED', served: null } : served('x')));
+      return response(viewOf(worker, n === 1 ? { refusal: 'BOOT_PROMPT_NOT_APPROVED', served: null } : served('WORKER')));
     });
     vi.stubGlobal('fetch', fetcher);
     const m = mount(worker); await settle();
-    expect(line(m.target).textContent).toBe(refused('no approved revision is available'));
+    const before = line(m.target);
+    expect(before.textContent).toBe(refused('no approved revision is available'));
     [...m.target.querySelectorAll('button')].find(b => b.textContent === 'Update the prompt')!.click(); await settle();
-    expect(line(m.target).textContent).toBe(SERVED_WORKER);
+    expect(line(m.target)).toBe(before);
+    expect(before.textContent).toBe(SERVED_WORKER);
     expect(m.target.textContent!.split('next bind would get').length - 1).toBe(1);
     expect(m.target.textContent).toContain('Built revision 4.');
     expect(m.target.textContent).not.toContain('Right now it would be refused');
+  });
+  it('a refused write reloads the card, so the line follows the changed serve answer and the refusal stays in the notice', async () => {
+    let n = 0;
+    const fetcher = vi.fn().mockImplementation(async (_i: unknown, init?: { method?: string }) => {
+      if (init?.method === 'POST') return response({ ok: false, key: keyOf(app), text: 'The prompt couldn’t be built right now. Try again.' });
+      n++;
+      return response(viewOf(app, n === 1 ? served('APP_AGENT') : { refusal: 'BOOT_PROMPT_INSTALL_LICENSE_INACTIVE', served: null }));
+    });
+    vi.stubGlobal('fetch', fetcher);
+    const m = mount(app); await settle();
+    expect(line(m.target).textContent).toBe(SERVED_APP);
+    [...m.target.querySelectorAll('button')].find(b => b.textContent === 'Update the prompt')!.click(); flushSync();
+    [...m.target.querySelectorAll('button')].find(b => b.textContent === 'Build and point App')!.click(); await settle();
+    expect(line(m.target).textContent).toBe(refused('the licence for this installation is not active'));
+    expect([...m.target.querySelectorAll('[role=alert]')].map(el => el.textContent)).toContain('The prompt couldn’t be built right now. Try again.');
   });
 });

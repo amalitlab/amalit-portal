@@ -1,6 +1,6 @@
 import { INSTRUCTION_NODE_TYPE, ROLE_BOOT_PROMPT_SOURCE } from '$lib/definition-nodes';
 import { describe, it, expect, vi } from 'vitest';
-import { PROVENANCE, readInstallPrompt, readProvenance, writeInstallPrompt } from './boot-install';
+import { PROVENANCE, SERVE_DEADLINE_MS, readInstallPrompt, readProvenance, writeInstallPrompt } from './boot-install';
 import { INSTALL_MEMORY_QUERY } from './queries';
 import { PROVENANCE_PAGE_SIZE } from '$lib/boot-install';
 const owner = { level: 'worker' as const, worker: 'w', app: 'a', agent: 'g' };
@@ -375,16 +375,45 @@ describe('portal#3174 load-time serve read', () => {
     const failed = await readInstallPrompt({ request: route(() => { throw new Error('private'); }) } as never, app);
     expect(withheld).toEqual(failed); expect(noRow).toEqual(failed);
   });
-  it('asks for it beside the identity read, not after the install reads', async () => {
-    const order: string[] = [];
+  it('asks for it beside the identity read: both start before the serve read resolves', async () => {
+    const started: string[] = [];
+    let release!: (v: unknown) => void;
+    const held = new Promise(r => { release = r; });
     const request = vi.fn(async (query: string) => {
-      if (query.includes('CompileAppServe')) { order.push('serve'); return { app: { appAgents: [] } }; }
-      if (query.includes('CompileInstallIdentity')) { order.push('identity'); return appIdentity; }
-      if (query === INSTALL_MEMORY_QUERY) { order.push('memory'); return { installMemory: null }; }
+      if (query.includes('CompileAppServe')) { started.push('serve'); return held; }
+      if (query.includes('CompileInstallIdentity')) { started.push('identity'); return appIdentity; }
+      if (query === INSTALL_MEMORY_QUERY) { started.push('memory'); return { installMemory: null }; }
       return { node: null };
     });
-    await readInstallPrompt({ request } as never, app);
-    expect(order.indexOf('serve')).toBeLessThan(order.indexOf('memory'));
+    const pending = readInstallPrompt({ request } as never, app);
+    await vi.waitFor(() => expect(started).toEqual(['serve', 'identity', 'memory']));
+    release({ app: { appAgents: [{ agent: { id: 'g' }, bootPromptServe: servedOk }] } });
+    expect((await pending).serve).toEqual(servedOk);
+  });
+  it('a serve read that never answers is a null answer at the deadline: the card is not held', async () => {
+    vi.useFakeTimers();
+    try {
+      const request = vi.fn(async (query: string) => {
+        if (query.includes('CompileAppServe')) return new Promise(() => {});
+        if (query.includes('CompileInstallIdentity')) return appIdentity;
+        if (query === INSTALL_MEMORY_QUERY) return { installMemory: null };
+        return { node: null };
+      });
+      let view: Awaited<ReturnType<typeof readInstallPrompt>> | undefined;
+      const pending = readInstallPrompt({ request } as never, app).then(v => { view = v; });
+      await vi.advanceTimersByTimeAsync(SERVE_DEADLINE_MS - 1);
+      expect(view).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(1); await pending;
+      expect(view).toMatchObject({ serve: null, compiled: null, compiledReadFailed: false });
+    } finally { vi.useRealTimers(); }
+  });
+  it('a serve read that answers before the deadline leaves no timer behind', async () => {
+    vi.useFakeTimers();
+    try {
+      const request = route(() => ({ app: { appAgents: [{ agent: { id: 'g' }, bootPromptServe: servedOk }] } }));
+      expect((await readInstallPrompt({ request } as never, app)).serve).toEqual(servedOk);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally { vi.useRealTimers(); }
   });
   it('never reads the organisation signing switch', async () => {
     const request = route(() => ({ app: { appAgents: [] } }));
