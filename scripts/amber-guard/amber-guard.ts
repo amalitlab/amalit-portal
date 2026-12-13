@@ -501,12 +501,14 @@ function attachSupportEvidence(fragment: unknown, source: string, findings: Find
     while (/\s/.test(source[end] ?? '')) end++;
     if (source[end] !== '>' && !(source[end] === '/' && source[end + 1] === '>')) return null;
     end += source[end] === '/' ? 2 : 1;
-    const classAttrs = node.attributes.filter((a) => a.name === 'class');
-    const value = classAttrs.length === 1 && Array.isArray(classAttrs[0].value) ? (classAttrs[0].value as Node[]).map((v) => typeof v.data === 'string' ? v.data : '').join('') : '';
+    // HTML attribute names are case-insensitive, and Svelte renders CLASS and
+    // Style as real attributes, so every spelling counts.
+    const classAttrs = node.attributes.filter((a) => typeof a.name === 'string' && a.name.toLowerCase() === 'class');
+    const value = classAttrs.map((a) => Array.isArray(a.value) ? (a.value as Node[]).map((v) => typeof v.data === 'string' ? v.data : '').join('') : '').join(' ');
     const classes = value.split(/\s+/).filter(Boolean);
     const backgrounds = classes.filter((token) => /(?:^|:)!?(?:bg-|\[background(?:-[a-z-]+)?:)/i.test(token));
     const inlineBackground = node.attributes.some((a) => {
-      if (a.name !== 'style' || !Array.isArray(a.value)) return false;
+      if (typeof a.name !== 'string' || a.name.toLowerCase() !== 'style' || !Array.isArray(a.value)) return false;
       try {
         let found = false;
         postcss.parse((a.value as Node[]).map((part) => typeof part.data === 'string' ? part.data : '').join('')).walkDecls((decl) => {
@@ -515,7 +517,7 @@ function attachSupportEvidence(fragment: unknown, source: string, findings: Find
         return found;
       } catch { return true; } // A malformed inline style cannot prove support.
     });
-    return { node, start: node.start, end, startTag: normalize(source.slice(node.start, end)), classes, background: backgrounds.length > 0 || inlineBackground, unambiguous: backgrounds.length === 1 && !inlineBackground };
+    return { node, start: node.start, end, startTag: normalize(source.slice(node.start, end)), classes, background: backgrounds.length > 0 || inlineBackground, unambiguous: classAttrs.length === 1 && backgrounds.length === 1 && !inlineBackground };
   };
   // Count identical openings across the entire fragment, including branches;
   // an otherwise unprovable duplicate must still make an anchor ambiguous.
@@ -541,6 +543,8 @@ function attachSupportEvidence(fragment: unknown, source: string, findings: Find
   // known; ordinary text and text expressions remain in scope.
   const safeContents = (nodes: Node[]): boolean => nodes.every((item) => {
     if (item.type === 'Text' || item.type === 'Comment' || item.type === 'ExpressionTag') return true;
+    // A literal stylesheet can restyle the whole subtree and is not modelled.
+    if (item.type === 'RegularElement' && typeof item.name === 'string' && item.name.toLowerCase() === 'style') return false;
     const child = byNode.get(item);
     return !!child && !child.background && safeContents(child.node.fragment?.nodes ?? []);
   });
