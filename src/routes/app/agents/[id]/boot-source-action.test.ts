@@ -1,6 +1,7 @@
 import { INSTRUCTION_NODE_TYPE, ROLE_BOOT_PROMPT_SOURCE } from '$lib/definition-nodes';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AGENT_BOOT_POINTER_QUERY, AGENT_BOOT_START_QUERY, APPROVE_NODE_MUTATION, BOOT_COMPILED_QUERY, CREATE_NODE_MUTATION, COMPILE_AGENT_BOOT_PROMPT_MUTATION } from '$lib/server/queries';
+import { BOOT_SELECTIONS, SERVING_OR_SIGNING, operationName, selectedFields } from './boot-read-pins';
 const request = vi.fn();
 vi.mock('$lib/server/api', () => ({ gqlClient: () => ({ request }) }));
 beforeEach(() => { request.mockReset(); request.mockResolvedValue({}); });
@@ -147,5 +148,15 @@ describe('portal#3158 pin 8: the actions read neither the served prompt nor the 
     }
     await actions[action]!({ request: { formData: async () => fd }, params: { id: 'agent-1' }, locals: { token: 'tok' } } as never);
     expect(request.mock.calls.map(([q]) => q)).toEqual(documents);
+    // portal#3194: what each of those documents selects, so a field added to one fails here.
+    for (const [q] of request.mock.calls as [string][]) {
+      const name = operationName(q);
+      // The write echoes the shared node fragment, which is not listed here: only that no field in it
+      // is named like serving or signing. `createNode.role` shows the fragment was expanded.
+      if (name === 'CreateNode') {
+        expect(selectedFields(q)).toContain('createNode.role');
+        expect(selectedFields(q).filter((f) => SERVING_OR_SIGNING.test(f))).toEqual([]);
+      } else expect(selectedFields(q), name).toEqual(BOOT_SELECTIONS[name]);
+    }
   });
 });
