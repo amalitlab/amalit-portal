@@ -24,13 +24,14 @@ type Node = { type?: string; start?: number; end?: number; name?: string; value?
 
 // A class expression is statically closed only if all of its possible output
 // fragments are literals. Conditions choose branches; they do not supply text.
-function closed(expression: Node | undefined): boolean {
+function closed(expression: Node | undefined, look = false): boolean {
+  if (look) expression = unwrapTs(expression);
   if (!expression) return false;
   switch (expression.type) {
     case 'Literal': return typeof expression.value === 'string' || typeof expression.value === 'boolean' || expression.value === null;
-    case 'ConditionalExpression': return closed(expression.consequent as Node) && closed(expression.alternate as Node);
-    case 'LogicalExpression': return closed(expression.left as Node) && closed(expression.right as Node);
-    case 'BinaryExpression': return expression.operator === '+' && staticSvelteString(expression) !== null;
+    case 'ConditionalExpression': return closed(expression.consequent as Node, look) && closed(expression.alternate as Node, look);
+    case 'LogicalExpression': return closed(expression.left as Node, look) && closed(expression.right as Node, look);
+    case 'BinaryExpression': return expression.operator === '+' && staticSvelteString(expression, look) !== null;
     // Interpolation can assemble tokens across several fragments. Keep it
     // unresolved rather than treating each fragment as a complete class.
     case 'TemplateLiteral': return (expression.expressions as Node[]).length === 0;
@@ -38,7 +39,17 @@ function closed(expression: Node | undefined): boolean {
   }
 }
 
-function staticSvelteString(expression: Node | undefined): string | null {
+// #3244: TypeScript wrappers carry no value of their own. Only `style:color`
+// directives look through them; every other caller keeps its conservative read.
+const TS_WRAPPERS = new Set(['TSAsExpression', 'TSSatisfiesExpression', 'TSNonNullExpression']);
+function unwrapTs(expression: Node | undefined): Node | undefined {
+  let current = expression;
+  while (current && TS_WRAPPERS.has(current.type ?? '')) current = current.expression;
+  return current;
+}
+
+function staticSvelteString(expression: Node | undefined, look = false): string | null {
+  if (look) expression = unwrapTs(expression);
   if (!expression) return null;
   if (expression.type === 'Literal' && typeof expression.value === 'string') return expression.value;
   if (expression.type === 'TemplateLiteral' && Array.isArray(expression.expressions) && expression.expressions.length === 0 && Array.isArray(expression.quasis)) {
@@ -46,8 +57,8 @@ function staticSvelteString(expression: Node | undefined): string | null {
     return typeof quasi?.value?.cooked === 'string' ? quasi.value.cooked : null;
   }
   if (expression.type === 'BinaryExpression' && expression.operator === '+') {
-    const left = staticSvelteString(expression.left as Node);
-    const right = staticSvelteString(expression.right as Node);
+    const left = staticSvelteString(expression.left as Node, look);
+    const right = staticSvelteString(expression.right as Node, look);
     return left === null || right === null ? null : left + right;
   }
   return null;
@@ -66,11 +77,12 @@ export function inspectSource(file: string, source: string, colors: readonly str
   const weakFillPart = new RegExp(`#(?:${hex})(?![\\da-f])`, 'i');
   const isWeakFill = (value: string) => literalFill.test(value.trim());
   const weakColorPart = new RegExp(`(?:#(?:${hex})(?![\\da-f])|--color-amber-(?:50|[1-7]00)\\b)`, 'i');
-  const weakSvelteBranch = (expression: Node | undefined): boolean => {
+  const weakSvelteBranch = (expression: Node | undefined, look = false): boolean => {
+    if (look) expression = unwrapTs(expression);
     if (!expression) return false;
-    const literal = staticSvelteString(expression);
+    const literal = staticSvelteString(expression, look);
     if (literal !== null) return isWeakColor(literal);
-    return expression.type === 'ConditionalExpression' && (weakSvelteBranch(expression.consequent as Node) || weakSvelteBranch(expression.alternate as Node));
+    return expression.type === 'ConditionalExpression' && (weakSvelteBranch(expression.consequent as Node, look) || weakSvelteBranch(expression.alternate as Node, look));
   };
   const findings: Finding[] = [];
   const positions = new WeakMap<Finding, number>();
@@ -404,9 +416,10 @@ export function inspectSource(file: string, source: string, colors: readonly str
       }
       if ((node.type === 'Attribute' && node.name === 'style') || (node.type === 'StyleDirective' && node.name === 'color')) {
         const parts = Array.isArray(node.value) ? node.value as Node[] : [node.value as Node];
-        if (parts.some((part) => part?.type === 'ExpressionTag' && !closed(part.expression))) findings.push({ file, kind: 'unresolved', signature: `dynamic style @ ${normalize(source.slice(node.start, node.end))}` });
+        const look = node.type === 'StyleDirective';
+        if (parts.some((part) => part?.type === 'ExpressionTag' && !closed(part.expression, look))) findings.push({ file, kind: 'unresolved', signature: `dynamic style @ ${normalize(source.slice(node.start, node.end))}` });
         const raw = source.slice(node.start, node.end);
-        if (node.type === 'StyleDirective' && (weakColorPart.test(raw) || parts.some((part) => part?.type === 'ExpressionTag' && weakSvelteBranch(part.expression)))) findings.push(withPosition({ file, kind: 'weak', signature: `style color @ ${normalize(raw)}` }, node.start!));
+        if (node.type === 'StyleDirective' && (weakColorPart.test(raw) || parts.some((part) => part?.type === 'ExpressionTag' && weakSvelteBranch(part.expression, true)))) findings.push(withPosition({ file, kind: 'weak', signature: `style color @ ${normalize(raw)}` }, node.start!));
         if (node.type === 'Attribute' && parts.some((part) => part?.type === 'ExpressionTag' && typeof part.expression?.start === 'number' && /(?<![\w-])color\s*:[^;]*$/i.test(source.slice(node.start, part.expression.start)) && weakSvelteBranch(part.expression))) findings.push(withPosition({ file, kind: 'weak', signature: `style color @ ${normalize(raw)}` }, node.start!));
       }
       // Inspect a real element's own attributes, including literal hexes in
