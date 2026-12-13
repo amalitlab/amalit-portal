@@ -44,7 +44,7 @@ try {
         if (attempt >= 5 || !/Execution context was destroyed|navigation/i.test(String(e))) throw e;
       }
     }
-    assert.equal(fills, 6, 'the fixture must reach all six fills');
+    assert.equal(fills.length, 6, 'the fixture must reach all six fills');
     const rows = page.locator('div.group.flex.gap-3');
     await rows.first().waitFor();
     assert.equal(await rows.count(), 12);
@@ -71,13 +71,14 @@ try {
       }, png);
     };
 
-    let linkedCount = 0;
+    // What each form actually painted: the class it rendered and its resting pixel.
+    const painted = { linked: [], unlinked: [] };
     for (let i = 0; i < 12; i++) {
       const avatar = rows.nth(i).locator(':scope > :first-child');
       const { linked, name } = await avatar.evaluate((e) => ({ linked: e.tagName === 'A', name: e.className.match(/bg-\S+/)?.[0] }));
-      if (linked) linkedCount++;
       await page.mouse.move(0, 0);
       const rest = await paint(avatar);
+      painted[linked ? 'linked' : 'unlinked'].push({ name, pixel: rest.fill.join() });
       await avatar.hover();
       const hover = await paint(avatar);
       // A link whose paint never changes was not measured under hover at all.
@@ -89,7 +90,10 @@ try {
         assert(ratio >= 4.5, `below 4.5:1: ${where}`);
       }
     }
-    assert.equal(linkedCount, 6);
+    for (const [form, avatars] of Object.entries(painted)) {
+      assert.deepEqual(avatars.map((a) => a.name).sort(), fills, `${theme} ${form}: every fill, once`);
+      assert.equal(new Set(avatars.map((a) => a.pixel)).size, 6, `${theme} ${form}: six different painted fills`);
+    }
     if (process.env.CHAT_AVATAR_SHOTS) {
       await mkdir(process.env.CHAT_AVATAR_SHOTS, { recursive: true });
       await page.screenshot({ path: `${process.env.CHAT_AVATAR_SHOTS}/${theme}.png` });
