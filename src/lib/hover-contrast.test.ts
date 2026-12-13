@@ -383,6 +383,12 @@ describe('hover-contrast scanner reads real attributes (#3270)', () => {
     expect(alphaOf('/100')).toBe(1);
     expect(() => alphaOf('/[var(--a)]')).toThrow(/cannot read opacity/);
   });
+  it('names the site when its opacity cannot be read', () => {
+    const src = `<div>\n<button class="bg-indigo-600 text-white hover:bg-indigo-600/[var(--a)]">Go</button>\n</div>`;
+    const found = scanSource('x.svelte', src);
+    expect(found).toHaveLength(1);
+    expect(() => sitesBelowAA(found)).toThrow(/cannot read opacity \/\[var\(--a\)\].*x\.svelte:2/);
+  });
   it('reads hover classes in non-prose attributes (the guard fails closed)', () => {
     for (const attr of ['classes', 'className', 'inputClass']) {
       const src = `<Foo ${attr}="bg-indigo-600 text-white hover:bg-indigo-600" />`;
