@@ -11,7 +11,7 @@ import { mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
 import { resetStubPage, setStubPage } from '$lib/test/stubs/app-stores';
 import { resetNavigationGuards } from '$lib/test/stubs/app-navigation';
 import { submitEnhanced, submitEnhancedWithResult, resetKitAppliedResults } from '$lib/test/stubs/app-forms';
-import BootSource from './agents/[id]/BootPromptSource.svelte';
+import BootSource from './agents/[id]/BootSourceWithApprove.svelte';
 import { bootCompileSchema, bootApproveSchema } from './agents/[id]/schema';
 import StorageForm from './memories/[id]/nodes/[nodeId]/NodeStorageForm.harness.svelte';
 import { NODE_STORAGE_FORM_ID, nodeStorageSchema } from './memories/[id]/nodes/[nodeId]/storage-schema';
