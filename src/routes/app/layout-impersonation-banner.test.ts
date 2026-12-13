@@ -37,6 +37,8 @@ describe('app layout impersonation banner (portal#3169)', () => {
     const body = html({ sessionId: 's', expiresAt: now + 90 * 60_000 });
     expect(body).toMatch(/<strong[^>]*>Ada Lovelace<\/strong>/);
     expect(body).toMatch(/expires in\s+1h 30m/);
+    // Control for the absence check below: the banner does carry this text.
+    expect(body).toContain('Stop impersonating');
   });
 
   it('shows no banner outside a support session', () => {
