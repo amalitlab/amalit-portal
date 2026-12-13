@@ -82,7 +82,7 @@ describe('team-chat avatar initials contrast', () => {
   });
 
   it.each(fills)('%s clears 4.5:1 while the linked avatar is hovered', (fill) => {
-    const [utility] = hoverUtilities;
+    const utility = hoverUtilities[0] ?? ''; // '' throws in underHover
     const ratio = contrast(underHover(WHITE, utility), underHover(token(fill.replace(/^bg-/, '')), utility));
     expect(ratio).toBeGreaterThanOrEqual(4.5);
   });
