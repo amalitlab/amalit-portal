@@ -45,7 +45,7 @@
         href="{$page.url.pathname}{$page.url.search}"
         data-sveltekit-reload
         aria-disabled={retrying}
-        class="inline-flex rounded-md bg-indigo-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-indigo-500 aria-disabled:cursor-wait aria-disabled:opacity-50"
+        class="inline-flex rounded-md bg-indigo-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 aria-disabled:cursor-wait aria-disabled:opacity-50"
         onclick={retry}
       >{retrying ? t('public-organization.error.retrying', 'Retrying…') : t('public-organization.error.retry', 'Retry')}</a>
       {#if retryFailed}

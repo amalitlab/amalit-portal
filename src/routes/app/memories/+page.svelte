@@ -141,7 +141,7 @@
     {#if !impersonating}
       <a
         href="/app/memories/new"
-        class="rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+        class="rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-700"
       >{t('my-memories.new', 'New memory')}</a>
     {/if}
   </div>
@@ -170,7 +170,7 @@
             <p class="text-sm text-zinc-600 dark:text-zinc-400">{t('my-memories.empty.support-session', 'Personal memories aren’t shown in a support session, so this list is always empty here, whether or not this account has any.')}</p>
           {:else}
             <p class="text-sm text-zinc-600 dark:text-zinc-400">{t('my-memories.empty', "You don't have any memories yet.")}</p>
-            <a href="/app/memories/new" class="mt-4 inline-block rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500">{t('my-memories.empty-cta', 'Create your first memory')}</a>
+            <a href="/app/memories/new" class="mt-4 inline-block rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">{t('my-memories.empty-cta', 'Create your first memory')}</a>
           {/if}
         </div>
       {:else}

@@ -168,7 +168,7 @@
       aria-describedby={tooShort ? 'team-chat-search-short' : undefined}
       class="min-w-0 flex-1 rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
     />
-    <button type="submit" disabled={busy} class="rounded-md bg-indigo-600 px-3 py-1 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-60">
+    <button type="submit" disabled={busy} class="rounded-md bg-indigo-600 px-3 py-1 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60">
       {s.submit()}
     </button>
   </form>

@@ -111,7 +111,7 @@
         type="button"
         onclick={() => download(host)}
         disabled={pendingHost !== null}
-        class="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+        class="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
       >
         {pendingHost === host
           ? t('node.skill-export.preparing', 'Preparing…')

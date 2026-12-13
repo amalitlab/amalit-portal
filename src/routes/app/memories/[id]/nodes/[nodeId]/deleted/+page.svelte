@@ -48,7 +48,7 @@
     <button
       type="submit"
       disabled={restoring}
-      class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+      class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
     >{restoring ? t('node.deleted.restoring', 'Restoring...') : t('node.deleted.restore', 'Restore node')}</button>
     <a href="{basePath}/nodes" class="text-sm text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300">{t('node.deleted.back', 'Back to nodes')}</a>
   </form>

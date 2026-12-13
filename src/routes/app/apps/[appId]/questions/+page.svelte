@@ -188,7 +188,7 @@
         </select>
       </div>
       <!-- A select that submits on change reloads the page once per arrow key (WCAG 3.2.2), so the choice is applied with this button. -->
-      <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500">{t('app.questions.filter.apply', 'Apply')}</button>
+      <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">{t('app.questions.filter.apply', 'Apply')}</button>
     </form>
   {/if}
 
@@ -280,7 +280,7 @@
                 : t('app.questions.setup.deciders-help-withheld', 'Only you can be named here, because the member list is not shown to you. You need write access to the memory.'))
               : t('app.questions.setup.deciders-help', 'Choose at least one. They need write access to the memory.')}</p>
           </fieldset>
-          <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500">{t('app.questions.setup.submit', 'Create question log')}</button>
+          <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">{t('app.questions.setup.submit', 'Create question log')}</button>
         </form>
       {/if}
     </section>

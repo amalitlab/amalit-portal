@@ -84,7 +84,7 @@
     {/if}
     {#if controls}
       {#if owner.level === 'app'}<p class="text-sm">{t("boot.install.66d70b0aa7", "This also points the App at the built prompt. Workers without their own prompt, chats and runs then get it once it can be served, and are refused until then. Serving needs a revision that is approved and, where the organisation requires signing, also signed. Workers with their own prompt keep it.")}</p>{/if}
-      <button type="button" class="rounded bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50" disabled={busy} onclick={() => { if (owner.level === 'app') confirmAppCompile = true; else void write('compile'); }}>{busy ? t('boot.install.working', 'Working…') : t('boot.install.update', 'Update the prompt')}</button>
+      <button type="button" class="rounded bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50" disabled={busy} onclick={() => { if (owner.level === 'app') confirmAppCompile = true; else void write('compile'); }}>{busy ? t('boot.install.working', 'Working…') : t('boot.install.update', 'Update the prompt')}</button>
       {#if owner.level === 'app' && confirmAppCompile}
         <section class="space-y-2 rounded border border-amber-400 p-3" aria-label={t('boot.install.confirm-app', 'Confirm App prompt update')}>
           <p>{t('boot.install.confirm-app-copy', 'Build this prompt and point the App at it? Workers without their own prompt, chats and runs can be refused until a revision of this prompt can be served.')}</p>

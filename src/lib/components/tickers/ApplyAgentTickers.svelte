@@ -245,7 +245,7 @@
         bind:this={button}
         aria-disabled={submitting ? 'true' : undefined}
         aria-describedby="apply-tickers-result"
-        class="rounded-md bg-indigo-600 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-500 aria-disabled:opacity-50"
+        class="rounded-md bg-indigo-600 px-3 py-2 text-xs font-medium text-white hover:bg-indigo-700 aria-disabled:opacity-50"
       >{submitting ? t('worker.apply.pending', 'Applying…') : t('worker.apply.button', 'Apply the Agent’s tickers')}</button>
     </form>
 

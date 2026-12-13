@@ -338,7 +338,7 @@
       <p bind:this={statusLine} tabindex="-1" class="text-sm font-medium text-green-700 dark:text-green-300">{status}</p>
     {/if}
   </LiveRegion>
-  <button type="submit" bind:this={submitBtn} disabled={submitting || reloading || refreshFailed} class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50">
+  <button type="submit" bind:this={submitBtn} disabled={submitting || reloading || refreshFailed} class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
     {#if submitting}{t('agent.tickers.write.saving', 'Saving…')}{:else if editing}{t('agent.tickers.write.save', 'Save')}{:else}{t('agent.tickers.write.add', 'Add')}{/if}
   </button>
 </form>

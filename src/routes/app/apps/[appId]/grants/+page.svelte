@@ -926,7 +926,7 @@
             <button
               type="submit"
               disabled={creating || reading || rowWrites > 0 || (askChoice === "memories" && !askPicked.length)}
-              class="min-h-11 rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+              class="min-h-11 rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
               >{t("grants.ask.submit", "Ask")}</button
             >
           </form>
@@ -1136,7 +1136,7 @@
               {#if chosenAction && grantableAction(chosenAction)}<button
                 aria-describedby={missingChoices.length ? "grant-create-needs" : undefined}
                 disabled={chosenAction.parameters.some((p) => !Object.hasOwn(parameterNodes, p.name)) || creating || reading || rowWrites > 0}
-                class="min-h-11 rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+                class="min-h-11 rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
                 >{t("grants.create", "Create")}</button
               >{/if}
             </form>

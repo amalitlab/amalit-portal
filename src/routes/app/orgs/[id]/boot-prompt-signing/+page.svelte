@@ -212,7 +212,7 @@
       >
         <!-- The token of THIS preview (the first page's, R3). The action posts `required` itself. -->
         <input type="hidden" name="previewToken" value={preview.previewToken} />
-        <button type="submit" disabled={submitting} class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50">{t('org.signing.switch-on-confirm', 'Switch on')}</button>
+        <button type="submit" disabled={submitting} class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">{t('org.signing.switch-on-confirm', 'Switch on')}</button>
       </form>
     {/if}
   </section>

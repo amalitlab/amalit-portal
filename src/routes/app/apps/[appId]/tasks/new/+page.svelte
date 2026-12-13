@@ -537,7 +537,7 @@
       {/if}
 
       <div class="flex flex-wrap items-center gap-3">
-        <button type="submit" disabled={submitting} class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50">
+        <button type="submit" disabled={submitting} class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
           {submitting
             ? (data.clone ? t('app.tasks.clone.submitting', 'Cloning…') : t('app.tasks.new.creating', 'Creating…'))
             : (data.clone ? t('app.tasks.clone.submit', 'Clone task') : t('app.tasks.new.submit', 'Create task'))}

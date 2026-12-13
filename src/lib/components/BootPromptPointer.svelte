@@ -100,7 +100,7 @@
         {/if}
       </LiveRegion>
       <div class="flex flex-wrap items-center gap-2">
-        <button type="submit" name="intent" value="set" disabled={submitting} class="rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-50">
+        <button type="submit" name="intent" value="set" disabled={submitting} class="rounded-md bg-indigo-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
           {t('boot-pointer.set', 'Set pointer')}
         </button>
         <button type="submit" name="intent" value="clear" disabled={submitting} class="rounded-md border border-zinc-300 px-3 py-1.5 text-xs font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800">

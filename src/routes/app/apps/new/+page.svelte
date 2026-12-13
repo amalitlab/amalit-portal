@@ -110,7 +110,7 @@
   {:else if agents.length === 0}
     <div class="rounded-xl border border-dashed border-zinc-300 bg-white p-10 text-center dark:border-zinc-700 dark:bg-zinc-900">
       <p class="text-sm text-zinc-600 dark:text-zinc-400">{t('my-apps.new.no-agents', "You don't have any agents to install yet.")}</p>
-      <a href="/app/agents/new" class="mt-4 inline-block rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500">{t('my-apps.new.create-agent', 'Create an agent first')}</a>
+      <a href="/app/agents/new" class="mt-4 inline-block rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">{t('my-apps.new.create-agent', 'Create an agent first')}</a>
     </div>
   {:else}
     {#if loadFailed}

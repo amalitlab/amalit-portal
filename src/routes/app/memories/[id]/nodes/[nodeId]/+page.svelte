@@ -3602,7 +3602,7 @@
                 <button
                   type="submit"
                   disabled={!$testFlowFormData.appId || !testFlowPayloadValid || $testFlowSubmitting}
-                  class="w-full rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+                  class="w-full rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >{$testFlowSubmitting
                   ? t('node-actions.test-flow.starting', 'Starting...')
                   : 'Start test run'}</button>
@@ -3700,7 +3700,7 @@
               type="button"
               onclick={runDownload}
               disabled={!dlCanDownload || dlBusy}
-              class="w-full rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+              class="w-full rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {dlBusy ? 'Exporting…' : `Download .${dlFormat.toLowerCase()}`}
             </button>
@@ -3831,7 +3831,7 @@
                 <button
                   type="submit"
                   disabled={writeLocked || !$moveFormData.target.trim() || $moveFormData.target.trim() === fullUrn || $moveSubmitting}
-                  class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+                  class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >{$moveSubmitting ? t('node-actions.move.moving', 'Moving...') : 'Move node'}</button>
                 <button type="button" onclick={() => (moveOpen = false)} class="text-sm text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300">Cancel</button>
               </div>
@@ -4144,7 +4144,7 @@
           {#if canEditContent}
           <button
             onclick={() => showSource = true}
-            class="mt-3 rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500"
+            class="mt-3 rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700"
           >{createNodeStrings.contentEmptyCta()}</button>
           {/if}
         </div>
@@ -4236,7 +4236,7 @@
           </p>
           <button
             onclick={() => showAbstractSource = true}
-            class="mt-3 rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500"
+            class="mt-3 rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700"
           >Write an abstract</button>
         </div>
       {/if}
@@ -4330,7 +4330,7 @@
           <p class="text-sm text-zinc-500 dark:text-zinc-400">No structured data. Node.data holds a free-form JSON object.</p>
           <button
             onclick={() => showDataSource = true}
-            class="mt-3 rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500"
+            class="mt-3 rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700"
           >Add data</button>
         </div>
       {/if}

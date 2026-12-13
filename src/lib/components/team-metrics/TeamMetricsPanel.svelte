@@ -44,7 +44,7 @@
       <label for="metrics-until" class="block text-xs font-medium text-zinc-600 dark:text-zinc-400">{t('team-metrics.window.until', 'Until')}</label>
       <input id="metrics-until" name="until" type="date" value={until} class="mt-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white" />
     </div>
-    <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 focus-visible:outline-2 focus-visible:outline-indigo-500">{t('team-metrics.window.apply', 'Apply')}</button>
+    <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 focus-visible:outline-2 focus-visible:outline-indigo-500">{t('team-metrics.window.apply', 'Apply')}</button>
     <p class="basis-full text-xs text-zinc-500 dark:text-zinc-400">{t('team-metrics.window.help', 'The window only applies to Flow. It runs from the first day up to, not including, the last day, and is at most 31 days.')}</p>
   </form>
   {#if view.kind === 'invalid'}

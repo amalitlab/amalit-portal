@@ -321,7 +321,7 @@
               : t('app.channels.register.readonly.org-role', 'Changing the organization’s attendance needs contributor rights in the organization.')}>{t('app.channels.readonly', 'Read-only')}</span>
           {:else if editingRow === row.id}
             <div class="flex gap-2">
-              <button type="submit" form="edit-attendance-{row.id}" disabled={$savingEdit} class="rounded-md bg-indigo-600 px-3 py-1 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-50">{t('app.channels.rename.save', 'Save')}</button>
+              <button type="submit" form="edit-attendance-{row.id}" disabled={$savingEdit} class="rounded-md bg-indigo-600 px-3 py-1 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50">{t('app.channels.rename.save', 'Save')}</button>
               <button type="button" onclick={() => (editingRow = null)} class="rounded-md px-3 py-1 text-xs text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800">{t('app.channels.cancel', 'Cancel')}</button>
             </div>
           {:else if confirmingRemove === row.id}
@@ -439,7 +439,7 @@
           <input name="description" bind:value={$addData.description} maxlength={REGISTER_DESCRIPTION_MAX} placeholder={t('app.channels.register.note.placeholder', 'Why they take part (optional)')} class="mt-1 {inputClass}" />
         </label>
         <div class="sm:col-span-2">
-          <button type="submit" disabled={$adding} class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50">{t('app.channels.register.add', 'Add')}</button>
+          <button type="submit" disabled={$adding} class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">{t('app.channels.register.add', 'Add')}</button>
         </div>
       </form>
     </div>
