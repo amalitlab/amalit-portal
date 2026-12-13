@@ -38,7 +38,8 @@ try {
     const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     await page.route('**/__command_bar_fixture', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Command bar fixture</title>' }));
-    await page.goto(new URL('/__command_bar_fixture', origin).href);
+    const response = await page.goto(new URL('/__command_bar_fixture', origin).href);
+    assert.equal(response?.status(), 200, `${theme}: the inert fixture document did not load`);
     await page.evaluate(async ({ css, dark, harness }) => {
       document.head.innerHTML = `<style>${css}</style>`;
       document.documentElement.classList.toggle('dark', dark);
