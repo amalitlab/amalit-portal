@@ -51,7 +51,7 @@ type Site = { file: string; line: number; variants: string; stop: number; opacit
 // variant token exempts, never a substring.
 const isDisabled = (variants: string) => tokens(variants).some((v) => v === 'disabled' || v === 'aria-disabled');
 // A variant list as tokens; an arbitrary variant stays one token even if it holds a colon.
-const tokens = (variants: string) => variants.match(/\[[^\]]*\]|[^:]+/g) ?? [];
+const tokens = (variants: string): string[] => variants.match(/\[[^\]]*\]|[^:]+/g) ?? [];
 
 // The value of one attribute starting at `from` (just after `class=`): a quoted
 // string, or a `{...}` expression read with quote and brace tracking so a `>`
