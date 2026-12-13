@@ -151,6 +151,10 @@ jobs:
       - name: Check placeholder and command bar contrast
         run: pnpm test:low-contrast
 
+      # portal#3207: the command bar's argument hint is painted in both themes (real Chromium, pixel check).
+      - name: Check command bar argument hint
+        run: pnpm test:command-bar-hint
+
       # portal#2959: the unknown-outcome alert must not cover the node page's Actions button (real Chromium).
       - name: Check node alert layout
         run: pnpm test:node-alert-layout
