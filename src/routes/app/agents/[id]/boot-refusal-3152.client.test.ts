@@ -667,6 +667,45 @@ describe('portal#3235: a reload that never settles does not keep Approve locked 
     expect(await nextPress(root)).toEqual([]);
   });
 
+  // portal#3256: Refresh gives up waiting after 15 s. That is not a read, so it releases nothing.
+  it('a Refresh that only timed out releases nothing; a slow one that then completes does', async () => {
+    const { root, props } = await open();
+    await pressAndHang(root, props, result(409, MISMATCH));
+    let finishRefresh!: () => void;
+    navigationHooks.onInvalidateAll = () => new Promise<void>((r) => (finishRefresh = r));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      clickRefresh(root);
+      await vi.advanceTimersByTimeAsync(15_000);
+      await settle();
+      expect(btn(root).disabled).toBe(true);
+      finishRefresh();
+      await vi.advanceTimersByTimeAsync(0);
+      await settle();
+      expect(btn(root).disabled).toBe(false);
+    } finally { vi.useRealTimers(); }
+  });
+
+  // portal#3256: kit resolves a superseded `invalidateAll()` without delivering a load.
+  it('an older Refresh that settles late releases nothing while a newer one is out', async () => {
+    const { root, props } = await open();
+    await pressAndHang(root, props, result(409, MISMATCH));
+    const finish: (() => void)[] = [];
+    navigationHooks.onInvalidateAll = () => new Promise<void>((r) => finish.push(r));
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      clickRefresh(root);
+      await vi.advanceTimersByTimeAsync(15_000);
+      await settle();
+      clickRefresh(root);
+      await settle();
+      finish[0]();
+      await vi.advanceTimersByTimeAsync(0);
+      await settle();
+      expect(btn(root).disabled).toBe(true);
+    } finally { vi.useRealTimers(); }
+  });
+
   it('a Refresh that began before the answer does not unlock it when it finishes', async () => {
     const { root, props } = await open();
     let finishRefresh!: () => void;
