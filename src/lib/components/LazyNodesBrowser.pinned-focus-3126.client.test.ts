@@ -70,9 +70,13 @@ it('Load more: scrolled out of the window while it reads, the same button is sti
 });
 
 it('Load more: a failure after scrolling away leaves the same button focused', async () => {
-  const control = await loadMoreScrolledAway(failure());
+  const d = deferred();
+  const control = await loadMoreScrolledAway(d.promise);
   control.click();
-  await vi.waitFor(() => expect(control.getAttribute('aria-disabled')).not.toBe('true'));
+  // A read has started: the pending state is what proves it, so the failure below is a real one resolved later.
+  await vi.waitFor(() => expect(control.getAttribute('aria-disabled')).toBe('true'));
+  d.resolve(failure());
+  await vi.waitFor(() => expect(control.hasAttribute('aria-disabled')).toBe(false));
   await new Promise((r) => setTimeout(r, 0));
   expect(control.isConnected).toBe(true);
   expect(active()).toBe(control);
@@ -87,13 +91,65 @@ it('Load more: a success after scrolling away focuses the first item the read ad
   await vi.waitFor(() => expect(active()?.closest('li')?.textContent).toContain('r120'));
 });
 
-it('Shift+Tab from the pinned Load more reaches the row above it, Tab from it leaves the tree to the browser', async () => {
+it('Shift+Tab from the pinned Load more reaches the row above it', async () => {
   const control = await loadMoreScrolledAway(page([]));
   const shift = tab(control, true);
   expect(shift).toBe(false); // preventDefault: we moved focus ourselves
   await vi.waitFor(() => expect(active()?.closest('li')?.textContent).toContain('r119'));
   const prev = active()!;
   expect(prev.getAttribute('aria-label')).toBe('Expand');
+});
+
+it('Tab from the pinned last row is left to the browser, and the row keeps focus', async () => {
+  const control = await loadMoreScrolledAway(page([]));
+  expect(tab(control)).toBe(true); // nothing follows it: not cancelled
+  await new Promise((r) => setTimeout(r, 0));
+  expect(active()).toBe(control);
+});
+
+/** 120 rows then a folder that opened empty, last in the tree: its Expand is focused, then scrolled far from the window. */
+async function emptyFolderScrolledAway() {
+  queue('', null, page([...rows(120), segment(OWN, 'zfolder')]));
+  queue('zfolder', null, page([]));
+  mount();
+  await vi.waitFor(() => expect(root().querySelector('[data-testid="tree-list"] > li')).not.toBeNull());
+  await scrollTo(121 * 32);
+  const expand = [...root().querySelectorAll<HTMLButtonElement>('button[aria-label="Expand"]')].find((b) => b.closest('li')?.textContent?.includes('zfolder'))!;
+  expand.click();
+  await vi.waitFor(() => expect(root().textContent).toContain('No child nodes.'));
+  const control = [...root().querySelectorAll<HTMLButtonElement>('button[aria-label="Collapse"]')].find((b) => b.closest('li')?.textContent?.includes('zfolder'))!;
+  control.focus();
+  expect(active()).toBe(control);
+  await scrollTo(0);
+  return control;
+}
+
+it('Tab from a pinned row whose only followers render no control is left to the browser, and the row keeps focus', async () => {
+  const control = await emptyFolderScrolledAway();
+  expect(tab(control)).toBe(true);
+  await new Promise((r) => setTimeout(r, 0));
+  // The probe never remounted the focused row: it is the very same node, still focused, and no probe row is left behind.
+  expect(control.isConnected).toBe(true);
+  expect(active()).toBe(control);
+  expect(root().querySelectorAll('[data-testid="tree-list"] > li').length).toBeLessThan(40);
+  expect([...root().querySelectorAll('[data-testid="tree-list"] > li')].some((li) => li.textContent?.includes('No child nodes.'))).toBe(false);
+});
+
+it('Shift+Tab from the pinned folder steps over a row that renders no control to the one above', async () => {
+  queue('', null, page([segment(OWN, 'afolder'), ...rows(120)]));
+  queue('afolder', null, page([]));
+  mount();
+  await vi.waitFor(() => expect(root().querySelector('button[aria-label="Expand"]')).not.toBeNull());
+  root().querySelector<HTMLButtonElement>('button[aria-label="Expand"]')!.click();
+  await vi.waitFor(() => expect(root().textContent).toContain('No child nodes.'));
+  const second = [...root().querySelectorAll<HTMLButtonElement>('button[aria-label="Expand"]')].find((b) => b.closest('li')?.textContent?.includes('r000'))!;
+  second.focus();
+  await scrollTo(100 * 32);
+  expect(second.isConnected).toBe(true);
+  // The row above r000 is "No child nodes." (no control); the Collapse of afolder is the target.
+  expect(tab(second, true)).toBe(false);
+  await vi.waitFor(() => expect(active()?.closest('li')?.textContent).toContain('afolder'));
+  expect(active()?.getAttribute('aria-label')).toBe('Collapse');
 });
 
 it('Retry: scrolled out of the window it stays mounted and focused, and Tab from it reaches the next row', async () => {
