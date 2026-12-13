@@ -29,28 +29,48 @@ function walk(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-// Light-theme hover utilities (no dark: prefix) on a line that paints white text.
-const HOVER = /(?<![:\w-])hover:bg-indigo-(\d+)/g;
-const sites: { file: string; line: number; stop: number; rest: number | null }[] = [];
+// Every hover indigo fill (light, `dark:` and other stacked variants, with an
+// optional opacity modifier) on a line that paints white text, or the one
+// ternary branch that carries only a fill. Light and dark both count: the ramp
+// override is not theme-scoped, so a dark: hover fill is judged the same way.
+const HOVER = /(?:^|[\s'"`])((?:[a-z-]+:)*)hover:bg-indigo-(\d+)(\/\d+)?/g;
+type Site = { file: string; line: number; variants: string; stop: number; opacity: string | undefined; rest: number | null };
+const sites: Site[] = [];
 for (const file of walk(ROOT)) {
   readFileSync(file, 'utf8').split('\n').forEach((text, i) => {
     if (!/text-white/.test(text) && !/bg-indigo-600 hover:bg-indigo/.test(text)) return;
     for (const m of text.matchAll(HOVER)) {
-      const rest = text.match(/(?<![:\w-])bg-indigo-(\d+)/);
-      sites.push({ file: file.replace(ROOT + '/', ''), line: i + 1, stop: +m[1], rest: rest ? +rest[1] : null });
+      // The resting fill is the unprefixed (or same-variant) bg-indigo on the line.
+      const variants = /disabled/.test(m[1]) ? '' : m[1];
+      const re = new RegExp(`(?:^|[\\s'"\`])${variants.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}bg-indigo-(\\d+)(?![\\d/])`);
+      const rest = text.match(re);
+      sites.push({ file: file.replace(ROOT + '/', ''), line: i + 1, variants: m[1], stop: +m[2], opacity: m[3], rest: rest ? +rest[1] : null });
     }
   });
 }
+const name = (s: Site) => `${s.file}:${s.line} ${s.variants}hover:bg-indigo-${s.stop}${s.opacity ?? ''}`;
+const pairRatio = (a: string, b: string) => {
+  const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+  return (x + 0.05) / (y + 0.05);
+};
 
 describe('white-label indigo hover fills (#3210)', () => {
   it('finds the sites', () => expect(sites.length).toBeGreaterThan(50));
   it('every hover stop meets 4.5:1 against white', () => {
-    const bad = sites.filter((s) => onWhite(stop(s.stop)) < 4.5).map((s) => `${s.file}:${s.line} hover indigo-${s.stop} = ${onWhite(stop(s.stop)).toFixed(2)}`);
+    const bad = sites.filter((s) => onWhite(stop(s.stop)) < 4.5).map((s) => `${name(s)} = ${onWhite(stop(s.stop)).toFixed(2)}`);
     expect(bad).toEqual([]);
   });
-  it('hover differs from the resting fill', () => {
-    const same = sites.filter((s) => s.rest === s.stop).map((s) => `${s.file}:${s.line}`);
-    expect(same).toEqual([]);
+  it('no hover fill is translucent (an opacity modifier would blend it toward the page)', () => {
+    expect(sites.filter((s) => s.opacity).map(name)).toEqual([]);
+  });
+  it('every site has a resting fill, and hover is perceptibly different from it', () => {
+    const missing = sites.filter((s) => s.rest === null).map(name);
+    expect(missing).toEqual([]);
+    const flat = sites
+      .filter((s) => !/disabled/.test(s.variants)) // a disabled control deliberately keeps its fill
+      .filter((s) => s.rest !== null && pairRatio(stop(s.rest), stop(s.stop)) < 1.2)
+      .map((s) => `${name(s)} vs rest indigo-${s.rest}`);
+    expect(flat).toEqual([]);
   });
   it('the shipped hover stop is darker than rest and still passes', () => {
     expect(onWhite(stop(600))).toBeGreaterThanOrEqual(4.5);
