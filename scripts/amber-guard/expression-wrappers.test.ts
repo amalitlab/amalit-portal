@@ -99,6 +99,16 @@ describe('type wrappers are read for object colours only', () => {
   ])('leaves a script colour write unresolved: %s, %s', (label, statement) => {
     expect(ts(`${statement};`)).toEqual([finding('ts', 'unresolved', `${label} @ ${statement}`)]);
   });
+  // The values are safe on purpose: reading the wrapper would close the write,
+  // and the one unresolved finding would be gone.
+  it.each([
+    ['dynamic cssText', "el.style.cssText = 'color: #111111' as string"],
+    ['dynamic className', "el.className = 'text-slate-900' as string"],
+    ['dynamic classList', "el.classList.add('text-slate-900' satisfies string)"],
+    ['dynamic setAttribute', "el.setAttribute('class', 'text-slate-900'!)"],
+  ])('leaves a script class or style write unresolved: %s, %s', (label, statement) => {
+    expect(ts(`${statement};`)).toEqual([finding('ts', 'unresolved', `${label} @ ${statement}`)]);
+  });
   it('does not read a wrapper inside a class template', () => {
     const source = "const x = `text-amber-${'600' as string}`;";
     expect(ts(source)).toEqual([finding('ts', 'unresolved', `partial text class @ ${source}`)]);
