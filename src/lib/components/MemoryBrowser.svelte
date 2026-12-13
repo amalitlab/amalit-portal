@@ -1027,6 +1027,15 @@
     })
   );
 
+  // #3219: the graph builds its datasets once, in onMount, and the memory layout
+  // keeps this component mounted while `nodes` is replaced (memory switch,
+  // invalidation). A count says nothing about WHICH nodes, so a different set of
+  // the same size kept the old canvas. Key on the ids (sorted, so a reorder of the
+  // same nodes does not remount and lose the viewport).
+  const loadedNodesKey = $derived(
+    filteredNodes.map((n) => n.id).sort().join(','),
+  );
+
   // Whether the current (memory/type/tag-filtered) pool still contains hidden
   // nodes — gates the "Show hidden" control in the filter bar. That control is
   // the SINGLE toggle for all three panes; #706 removed TreeView's own
@@ -1800,7 +1809,7 @@
                this term the count, tree and table update while the canvas keeps
                its old nodes. Same trap as #616, same file, caught by the same
                reviewer. -->
-          {#key resultsVersion + ':' + filteredNodes.length + ':' + showHidden + ':' + [...activeMemoryUrns].join(',') + ':' + [...activeNodeTypes].join(',') + ':' + [...activeTags].join(',') + ':' + keyword}
+          {#key resultsVersion + ':' + filteredNodes.length + ':' + loadedNodesKey + ':' + showHidden + ':' + [...activeMemoryUrns].join(',') + ':' + [...activeNodeTypes].join(',') + ':' + [...activeTags].join(',') + ':' + keyword}
             <TopicGraph data={graphViewData} {focusId} {basePath} />
           {/key}
         </div>
