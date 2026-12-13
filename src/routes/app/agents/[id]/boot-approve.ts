@@ -22,7 +22,7 @@ export type BootApproveHooks = {
 /** What the panel reads of the compiled prompt: enough to tell whether it moved on from the one that was pressed. */
 export type ApproveSubject = { id: string; revision: number; pending: boolean };
 
-/** portal#3238: how long a read-back may take before the tab says it has not arrived. */
+/** portal#3238, portal#3256: how long a reload of the tab (read-back or Refresh) may take before it says it has not arrived. */
 export const READ_BACK_TIMEOUT_MS = 15_000;
 
 /** A read that shows what is there. A failed boot prompt read comes back as data too, and does not count. */

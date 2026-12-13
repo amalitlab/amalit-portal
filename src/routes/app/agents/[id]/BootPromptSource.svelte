@@ -11,7 +11,7 @@
   import type { CompiledView, SourceView } from '$lib/server/boot-source';
   import BootSourceLint from './BootSourceLint.svelte';
   import type { bootCompileSchema } from './schema';
-  import type { createBootApprove } from './boot-approve';
+  import { READ_BACK_TIMEOUT_MS, type createBootApprove } from './boot-approve';
 
   // portal#1485: the tab explains the boot prompt and walks its workflow. The source is
   // edited on its own node page, like any other node; Compile and Approve stay here.
@@ -58,12 +58,27 @@
   let refreshFailed = $state(false);
   // invalidateAll() can reject (SvelteKit's _invalidate has no catch of its own), and
   // this handler is never awaited, so a rejection would be unhandled and silent (#1912).
+  // It may also never settle (portal#3235), so a timer ends the busy state (portal#3256).
   // Pressing Refresh again is the retry.
+  let latestRefresh = 0;
+  let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+  function endRefresh(failed: boolean) {
+    clearTimeout(refreshTimer);
+    refreshing = false; refreshFailed = failed;
+  }
   async function refresh() {
+    const press = ++latestRefresh;
     refreshing = true; refreshFailed = false;
     const releaseApprove = approve.onRefreshStart();
-    try { await invalidateAll(); releaseApprove(); } catch { refreshFailed = true; } finally { refreshing = false; }
+    refreshTimer = setTimeout(() => endRefresh(true), READ_BACK_TIMEOUT_MS);
+    try {
+      await invalidateAll();
+      // Kit resolves a superseded call without delivering a load, so an older press says nothing.
+      if (press !== latestRefresh) return;
+      releaseApprove(); endRefresh(false);
+    } catch { if (press === latestRefresh) endRefresh(true); }
   }
+  onDestroy(() => clearTimeout(refreshTimer));
 
   const stepClass = 'rounded-lg border border-zinc-200 p-4 dark:border-zinc-800';
   const stepTitle = 'text-sm font-semibold text-zinc-900 dark:text-white';
