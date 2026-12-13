@@ -255,7 +255,7 @@ export function inspectSource(file: string, source: string, colors: readonly str
     };
     visitJson(JSON.parse(source), '$');
   }
-  const inspectScript = (script: string, offset: number): void => {
+  const inspectScript = (script: string, offset: number, colourOnly = false): void => {
     const ast = ts.createSourceFile(file, script, ts.ScriptTarget.Latest, true, file.endsWith('.tsx') || file.endsWith('.jsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);
     if ((ast as ts.SourceFile & { parseDiagnostics?: readonly ts.Diagnostic[] }).parseDiagnostics?.length) throw new Error(`Unparseable script in ${file}`);
     const closedTs = (node: ts.Expression, unwrapTypes = false): boolean => {
@@ -292,7 +292,7 @@ export function inspectSource(file: string, source: string, colors: readonly str
       return (ts.isBinaryExpression(parent) && parent.operatorToken.kind === ts.SyntaxKind.PlusToken && staticTsString(parent) !== null) || (ts.isTemplateSpan(parent) && ts.isTemplateExpression(parent.parent) && staticTsString(parent.parent) !== null);
     };
     const visit = (node: ts.Node): void => {
-      if (ts.isVariableDeclaration(node) && node.initializer && ts.isVariableDeclarationList(node.parent) && (node.parent.flags & ts.NodeFlags.Const) && ts.isVariableStatement(node.parent.parent) && ts.isSourceFile(node.parent.parent.parent)) {
+      if (!colourOnly && ts.isVariableDeclaration(node) && node.initializer && ts.isVariableDeclarationList(node.parent) && (node.parent.flags & ts.NodeFlags.Const) && ts.isVariableStatement(node.parent.parent) && ts.isSourceFile(node.parent.parent.parent)) {
         const value = staticTsString(node.initializer);
         // A known but incomplete token can still be extended elsewhere.
         const incomplete = value !== null && (['text-amber-50', ...[1,2,3,4,5,6,7].map((n) => `text-amber-${n}00`)].some((token) =>
@@ -301,14 +301,14 @@ export function inspectSource(file: string, source: string, colors: readonly str
           staticRanges.push([offset + node.initializer.getStart(ast), offset + node.initializer.end]);
         }
       }
-      if (ts.isStringLiteralLike(node)) {
+      if (!colourOnly && ts.isStringLiteralLike(node)) {
         if (!enclosedInStatic(node)) encodedTokens(node.text, offset + node.getStart(ast), offset + node.end);
       }
       if (ts.isPropertyAssignment(node) && ((ts.isIdentifier(node.name) && node.name.text === 'color') || (ts.isStringLiteralLike(node.name) && node.name.text === 'color')) && weakBranch(node.initializer, true)) {
         findings.push(withPosition({ file, kind: 'weak', signature: `object color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` }, offset + node.getStart(ast)));
         if (!closedTs(node.initializer, true)) findings.push({ file, kind: 'unresolved', signature: `dynamic object color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
       }
-      if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+      if (!colourOnly && ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
         const value = staticTsString(node);
         if (value !== null) {
           if (!enclosedInStatic(node)) encodedTokens(value, offset + node.getStart(ast), offset + node.end);
@@ -322,14 +322,15 @@ export function inspectSource(file: string, source: string, colors: readonly str
           findings.push({ file, kind: 'unresolved', signature: `dynamic style color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
         }
       }
-      if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isPropertyAccessExpression(node.left) && node.left.name.text === 'cssText' && ts.isPropertyAccessExpression(node.left.expression) && node.left.expression.name.text === 'style' && !closedTs(node.right)) {
-        findings.push({ file, kind: 'unresolved', signature: `dynamic cssText @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
-      }
       if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'setProperty' && ts.isPropertyAccessExpression(node.expression.expression) && node.expression.expression.name.text === 'style' && node.arguments.length >= 2 && (!ts.isStringLiteralLike(node.arguments[0]) || node.arguments[0].text.toLowerCase() === 'color') && !closedTs(node.arguments[1])) {
         findings.push({ file, kind: 'unresolved', signature: `dynamic style property @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
       }
       if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression) && node.expression.name.text === 'setProperty' && ts.isPropertyAccessExpression(node.expression.expression) && node.expression.expression.name.text === 'style' && node.arguments.length >= 2 && ts.isStringLiteralLike(node.arguments[0]) && node.arguments[0].text.toLowerCase() === 'color' && weakBranch(node.arguments[1])) {
         findings.push(withPosition({ file, kind: 'weak', signature: `style color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` }, offset + node.getStart(ast)));
+      }
+      if (colourOnly) { ts.forEachChild(node, visit); return; }
+      if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken && ts.isPropertyAccessExpression(node.left) && node.left.name.text === 'cssText' && ts.isPropertyAccessExpression(node.left.expression) && node.left.expression.name.text === 'style' && !closedTs(node.right)) {
+        findings.push({ file, kind: 'unresolved', signature: `dynamic cssText @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
       }
       if (ts.isTemplateExpression(node)) {
         const parts = node.templateSpans.map((span) => staticTsString(span.expression));
@@ -390,12 +391,29 @@ export function inspectSource(file: string, source: string, colors: readonly str
       if (!value || typeof value !== 'object') return;
       if (Array.isArray(value)) { value.forEach(walk); return; }
       const node = value as Node;
-      const inspectExpression = (expression: Node | undefined) => {
+      const inspectExpression = (expression: Node | undefined, colourOnly = false) => {
         if (!expression || typeof expression.start !== 'number' || typeof expression.end !== 'number') return;
         const start = expression.start;
-        inspectScript(`(${source.slice(start, expression.end)})`, start - 1);
+        inspectScript(`(${source.slice(start, expression.end)})`, start - 1, colourOnly);
+      };
+      const inspectPatternDefaults = (pattern: Node | undefined): void => {
+        if (!pattern) return;
+        if (pattern.type === 'AssignmentPattern') {
+          inspectExpression(pattern.right as Node | undefined, true);
+          inspectPatternDefaults(pattern.left as Node | undefined);
+        } else if (pattern.type === 'ObjectPattern') {
+          for (const property of (pattern.properties as Node[] ?? [])) inspectPatternDefaults(property);
+        } else if (pattern.type === 'ArrayPattern') {
+          for (const element of (pattern.elements as (Node | null)[] ?? [])) inspectPatternDefaults(element ?? undefined);
+        } else if (pattern.type === 'Property') inspectPatternDefaults(pattern.value as Node | undefined);
+        else if (pattern.type === 'RestElement') inspectPatternDefaults(pattern.argument as Node | undefined);
       };
       if (['ExpressionTag', 'OnDirective', 'UseDirective', 'AttachTag', 'SpreadAttribute', 'RenderTag', 'EachBlock', 'AwaitBlock'].includes(node.type ?? '')) inspectExpression(node.expression);
+      if (['KeyBlock', 'ClassDirective', 'TransitionDirective', 'AnimateDirective'].includes(node.type ?? '')) inspectExpression(node.expression, true);
+      if (node.type === 'BindDirective' && (node.expression as Node | undefined)?.type === 'SequenceExpression') inspectExpression(node.expression, true);
+      if (node.type === 'SvelteElement') inspectExpression(node.tag as Node | undefined, true);
+      if (node.type === 'EachBlock') inspectPatternDefaults(node.context as Node | undefined);
+      if (node.type === 'SnippetBlock') for (const parameter of (node.parameters as Node[] ?? [])) inspectPatternDefaults(parameter);
       if (node.type === 'IfBlock') inspectExpression(node.test as Node);
       if (node.type === 'EachBlock') inspectExpression(node.key as Node);
       if (node.type === 'ConstTag') {
