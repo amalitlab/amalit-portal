@@ -280,7 +280,7 @@
                       onclick={() => select(row.original)}
                       aria-disabled={addedIds?.has(row.original.id) || stale ? 'true' : undefined}
                       aria-label={addedIds?.has(row.original.id) ? t('select-memory.added-named', 'Added {name}', { name: row.original.name }) : pickerStrings.selectNamed(row.original.name)}
-                      class="rounded px-3 py-1 text-xs font-medium pointer-coarse:min-h-11 {addedIds?.has(row.original.id) ? 'border border-zinc-300 text-zinc-600 dark:border-zinc-700 dark:text-zinc-300' : stale ? 'cursor-not-allowed bg-indigo-600 text-white opacity-50' : 'bg-indigo-600 text-white hover:bg-indigo-700'}"
+                      class="rounded px-3 py-1 text-xs font-medium pointer-coarse:min-h-11 {addedIds?.has(row.original.id) ? 'border border-zinc-300 text-zinc-600 dark:border-zinc-700 dark:text-zinc-300' : stale ? 'cursor-not-allowed bg-zinc-600 text-white' : 'bg-indigo-600 text-white hover:bg-indigo-700'}"
                     >
                       {addedIds?.has(row.original.id) ? t('select-memory.added', 'Added') : pickerStrings.select()}
                     </button>

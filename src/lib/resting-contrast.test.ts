@@ -41,11 +41,15 @@ const fills: Fill[] = walk(ROOT).flatMap((file) =>
 );
 
 // A dark fill whose own class string gives the label its own near-black dark colour carries no white text in that theme.
-const darkInk = (f: Fill) => /\bdark:bg-/.test(f.at) && /\bdark:text-zinc-950\b/.test(f.classes);
+// Whole tokens only: `hover:dark:text-zinc-950` leaves the resting label white.
+const has = (f: Fill, token: RegExp) => f.classes.split(/\s+/).some((c) => token.test(c));
+const darkInk = (f: Fill) => /\bdark:bg-/.test(f.at) && has(f, /^dark:text-zinc-950$/);
+// Element opacity dims the label and the fill together toward the page. State variants (`disabled:`) are not at rest.
+const dimmed = (f: Fill) => has(f, /^(dark:)?opacity-(?!100$)\d+$/);
 
 const whiteLabelled = (all: Fill[]) => all.filter((f) => /\btext-white\b/.test(f.text) && !darkInk(f));
 // A translucent fill blends toward whatever is behind it, which the source does not say, so it is refused.
-const unreadable = (all: Fill[]) => whiteLabelled(all).filter((f) => f.opacity !== undefined || contrastWithWhite(f.stop) < 4.5);
+const unreadable = (all: Fill[]) => whiteLabelled(all).filter((f) => f.opacity !== undefined || dimmed(f) || contrastWithWhite(f.stop) < 4.5);
 
 // The elements that may hold a mid-ramp fill because they paint no text: column resize handles, the
 // MemoryBrowser drag handle's state directive, the small status dots and the navigation progress bar.
