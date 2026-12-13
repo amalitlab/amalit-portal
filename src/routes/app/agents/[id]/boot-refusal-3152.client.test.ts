@@ -538,3 +538,211 @@ describe('portal#3182: a held Approve answer outlasts a change of source mode', 
     expect(alerts(root, DENIED)).toHaveLength(1);
   });
 });
+
+/**
+ * portal#3235: a reload that answers 200 with a body that does not parse leaves SvelteKit's `invalidateAll()` unsettled
+ * for good (kit's `load_data` throws inside a `new Promise(async …)` executor), so nothing that awaits it ever runs.
+ * The never-settling promise below is that. The lock must then follow what the panel reads.
+ */
+describe('portal#3235: a reload that never settles does not keep Approve locked once the panel is re-read', () => {
+  const hung = () => new Promise<void>(() => {});
+  const btn = (root: HTMLElement) => approveForm(root)!.querySelector('button')!;
+  const tabTo = async (root: HTMLElement, name: string) => { [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === name)!.click(); await settle(); };
+  const OK = () => result(200, 'Revision 5 approved.', 'success');
+  const approved5 = view(compiled(5, { pending: false, approvedRevision: 5 }));
+  const next6 = view(compiled(6, { approvedRevision: 5 }));
+  /** Press and let `answer` land; its handler is not awaited, because superforms awaits the reload that never settles. */
+  async function pressAndHang(root: HTMLElement, props: Record<string, unknown>, answer: ReturnType<typeof result>) {
+    navigationHooks.onInvalidateAll = hung;
+    const land = await beginEnhanced(approveForm(root)!);
+    void land(answer);
+    if (answer.type === 'failure') props.form = answer.data;
+    await settle();
+  }
+  /** The next press: what kit would send, and whether superforms cancelled it. */
+  async function nextPress(root: HTMLElement) {
+    const sent: string[] = [];
+    let cancelled = false;
+    await beginEnhanced(approveForm(root)!, { onCancel: () => (cancelled = true), onSend: (b) => sent.push(`${b.get('nodeId')}@${b.get('revision')}`) });
+    return cancelled ? [] : sent;
+  }
+
+  it('after a success: the re-read shows it approved, and the next revision can be approved', async () => {
+    const { root, props, reload } = await open();
+    await pressAndHang(root, props, OK());
+    expect(btn(root).disabled).toBe(true);
+    await reload(approved5);
+    expect(approveForm(root)).toBeNull();
+    await reload(next6);
+    expect(btn(root).disabled).toBe(false);
+    expect(btn(root).textContent?.trim()).toBe('Approve');
+    expect(root.textContent).not.toContain('Revision 5 approved.');
+    expect(await nextPress(root)).toEqual(['c1@6']);
+  });
+
+  it('after a success: a re-read that goes straight to a newer pending revision keeps the same form usable', async () => {
+    const { root, props, reload } = await open();
+    await pressAndHang(root, props, OK());
+    const form = approveForm(root);
+    await reload(next6);
+    // The form element was never replaced, so superforms still counts the first press as submitting.
+    expect(approveForm(root)).toBe(form);
+    expect(btn(root).disabled).toBe(false);
+    expect(await nextPress(root)).toEqual(['c1@6']);
+  });
+
+  it('after a 409: the re-read unlocks it, and the next press names the revision on screen', async () => {
+    const { root, props, reload } = await open();
+    await pressAndHang(root, props, result(409, MISMATCH));
+    expect(btn(root).disabled).toBe(true);
+    await reload(next6);
+    expect(btn(root).disabled).toBe(false);
+    expect(btn(root).textContent?.trim()).toBe('Approve');
+    expect(alerts(root, MISMATCH)).toHaveLength(1);
+    expect(navigationCalls.filter((c) => c.fn === 'invalidateAll')).toHaveLength(1);
+    expect(await nextPress(root)).toEqual(['c1@6']);
+  });
+
+  it('after an answer that arrived while the tab was hidden', async () => {
+    const { root, reload } = await open();
+    navigationHooks.onInvalidateAll = hung;
+    const land = await beginEnhanced(approveForm(root)!);
+    await tabTo(root, 'Profile');
+    void land(result(409, MISMATCH));
+    await settle();
+    await tabTo(root, 'Boot prompt');
+    expect(btn(root).disabled).toBe(true);
+    await reload(next6);
+    expect(btn(root).disabled).toBe(false);
+    expect(await nextPress(root)).toEqual(['c1@6']);
+  });
+
+  it('a Refresh that completes unlocks it even when the revision on screen is the same', async () => {
+    const { root, reload } = await open();
+    navigationHooks.onInvalidateAll = hung;
+    const land = await beginEnhanced(approveForm(root)!);
+    await tabTo(root, 'Profile');
+    void land(result(403, DENIED));
+    await settle();
+    await tabTo(root, 'Boot prompt');
+    let reloaded: Promise<void> | undefined;
+    navigationHooks.onInvalidateAll = () => (reloaded = reload(view(compiled(5))));
+    [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Refresh')!.click();
+    await reloaded;
+    await settle();
+    expect(btn(root).disabled).toBe(false);
+    expect(await nextPress(root)).toEqual(['c1@5']);
+  });
+
+  it('a read that arrives while the answer is still out does not unlock it, by Refresh or otherwise', async () => {
+    const { root, reload } = await open();
+    await beginEnhanced(approveForm(root)!);
+    await reload(next6);
+    let reloaded: Promise<void> | undefined;
+    navigationHooks.onInvalidateAll = () => (reloaded = reload(next6));
+    [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Refresh')!.click();
+    await reloaded;
+    await settle();
+    expect(btn(root).disabled).toBe(true);
+    expect(await nextPress(root)).toEqual([]);
+  });
+
+  const clickRefresh = (root: HTMLElement) => [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Refresh')!.click();
+
+  it('a Refresh that finishes late does not unlock a later press', async () => {
+    const { root, props, reload } = await open();
+    await pressAndHang(root, props, result(409, MISMATCH));
+    let finishRefresh!: () => void;
+    navigationHooks.onInvalidateAll = () => new Promise<void>((r) => (finishRefresh = r));
+    clickRefresh(root);
+    await settle();
+    // Another read releases the first press, and the next one is answered while the Refresh is still out.
+    await reload(next6);
+    await pressAndHang(root, props, result(409, MISMATCH));
+    finishRefresh();
+    await settle();
+    expect(btn(root).disabled).toBe(true);
+    expect(await nextPress(root)).toEqual([]);
+  });
+
+  it('a Refresh that began before the answer does not unlock it when it finishes', async () => {
+    const { root, props } = await open();
+    let finishRefresh!: () => void;
+    navigationHooks.onInvalidateAll = () => new Promise<void>((r) => (finishRefresh = r));
+    const land = await beginEnhanced(approveForm(root)!);
+    clickRefresh(root);
+    await settle();
+    navigationHooks.onInvalidateAll = hung;
+    const refused = result(409, MISMATCH);
+    void land(refused);
+    props.form = refused.data;
+    await settle();
+    finishRefresh();
+    await settle();
+    expect(btn(root).disabled).toBe(true);
+  });
+
+  it('an earlier success whose refresh settles late does not unlock a later answered press', async () => {
+    const { root, props, reload } = await open();
+    let settleFirst!: () => void;
+    navigationHooks.onInvalidateAll = () => new Promise<void>((r) => (settleFirst = r));
+    const first = await beginEnhanced(approveForm(root)!);
+    void first(OK());
+    await settle();
+    await reload(next6);
+    await pressAndHang(root, props, result(200, 'Revision 6 approved.', 'success'));
+    settleFirst();
+    await settle();
+    expect(btn(root).disabled).toBe(true);
+    expect(await nextPress(root)).toEqual([]);
+  });
+
+  it('after the answer, a read of the same revision still pending keeps it locked', async () => {
+    const { root, props, reload } = await open();
+    await pressAndHang(root, props, OK());
+    await reload(view(compiled(5)));
+    expect(btn(root).disabled).toBe(true);
+  });
+
+  it.each([
+    ['nothing pending at the same revision', compiled(5, { pending: false })],
+    ['another compiled node at the same revision', compiled(5, { id: 'c2' })],
+  ])('after the answer, a read showing %s unlocks it', async (_n, next) => {
+    const { root, props, reload } = await open();
+    await pressAndHang(root, props, OK());
+    await reload(view(next));
+    // A pending read brings the button back; one with nothing pending removes the panel, so show the same form again.
+    if (!next.pending) await reload(view(compiled(5)));
+    expect(btn(root).disabled).toBe(false);
+  });
+
+  it('a reload that settles late does not unlock the next press', async () => {
+    const { root, props, reload } = await open();
+    let settleFirst!: () => void;
+    navigationHooks.onInvalidateAll = () => new Promise<void>((r) => (settleFirst = r));
+    const first = await beginEnhanced(approveForm(root)!);
+    const refused = result(409, MISMATCH);
+    void first(refused);
+    props.form = refused.data;
+    await settle();
+    await reload(next6);
+    await beginEnhanced(approveForm(root)!);
+    settleFirst();
+    await settle();
+    expect(btn(root).disabled).toBe(true);
+    expect(await nextPress(root)).toEqual([]);
+  });
+
+  it('the press after a hung 409 unlocks on its own reload as usual', async () => {
+    const { root, props, reload } = await open();
+    await pressAndHang(root, props, result(409, MISMATCH));
+    await reload(next6);
+    navigationHooks.onInvalidateAll = undefined;
+    const land = await beginEnhanced(approveForm(root)!);
+    const ok = result(200, 'Revision 6 approved.', 'success');
+    await land(ok);
+    props.form = ok.data;
+    await settle();
+    expect(btn(root).disabled).toBe(false);
+  });
+});
