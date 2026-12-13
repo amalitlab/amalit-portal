@@ -1753,13 +1753,13 @@
   type JsonTokenType = 'key' | 'string' | 'number' | 'boolean' | 'null' | 'punct' | 'plain';
   const jsonTokenClass: Record<JsonTokenType, string> = {
     key: 'text-indigo-600 dark:text-indigo-400',
-    string: 'text-emerald-600 dark:text-emerald-400',
+    string: 'text-emerald-700 dark:text-emerald-400',
     number: 'text-amber-800 dark:text-amber-400',
     // true / false / null are the three JSON literals — color them together,
     // distinct from the de-emphasized structural punctuation.
     boolean: 'text-purple-600 dark:text-purple-400',
     null: 'text-purple-600 dark:text-purple-400',
-    punct: 'text-zinc-400 dark:text-zinc-500',
+    punct: 'text-zinc-500 dark:text-zinc-400',
     plain: '',
   };
   // Tokenize pretty-printed JSON. Gaps between matches (the indentation /
@@ -3229,7 +3229,7 @@
     if (!availableTabs.includes(activeTab)) activeTab = 'content';
   });
 
-  const inputClass = "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-500";
+  const inputClass = "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400";
 </script>
 
 <svelte:window onkeydown={(e) => {
@@ -5261,7 +5261,7 @@
                 <div class="flex items-stretch">
                   <span class="inline-flex items-center rounded-l-lg border border-r-0 border-zinc-300 bg-zinc-100 px-3 text-sm text-zinc-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400">{data.graph.urn}:</span>
                   <input id="editLoc" name="loc" type="text" bind:value={$updateMetaFormData.loc}
-                    class="w-full rounded-r-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-500" />
+                    class="w-full rounded-r-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400" />
                 </div>
                 {#if ($updateMetaFormData.loc ?? '') !== node.loc}
                   <p data-testid="node-loc-move-warning" class="mt-2 text-xs text-zinc-600 dark:text-zinc-400">{t('node.meta.loc-move-warning', 'Saving moves this node and its children to the new URN. Links written as the old URN are not updated and may stop working.')}</p>
