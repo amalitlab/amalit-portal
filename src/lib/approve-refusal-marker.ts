@@ -6,6 +6,9 @@
  * It holds the fixed refusal copy and what is needed to match it, nothing that could approve: no revision, no form
  * (hrn:node:hadronmemory.com:specs:cor:dmo:120:02). Read once: the first taker removes it, shown or not, so another
  * node or viewer discards it. Every access is guarded: storage that is blocked or full must change nothing.
+ *
+ * A node page shows it only when its document is kit's reload fallback, a plain navigation from that same page. Back,
+ * a user reload, a typed address or a return from elsewhere is the reader coming back, not the reload failing.
  */
 const KEY = 'portal:approve-refusal';
 /** The new document follows the failed reload at once; after this a leftover copy says nothing. */
@@ -52,6 +55,14 @@ export function dropApproveRefusalElsewhere(path: string): void {
   }
 }
 
+function isReloadFallback(): boolean {
+  const [entry] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
+  if (entry && entry.type !== 'navigate') return false;
+  if (!document.referrer) return false;
+  const from = new URL(document.referrer);
+  return from.origin === location.origin && from.pathname === location.pathname;
+}
+
 /** The kept text, if it is this viewer's and about this node (or this page). Removes whatever is stored. */
 export function takeApproveRefusal(on: { viewer: string | null | undefined } & ({ node: string } | { path: string }), now: number = Date.now()): string | null {
   try {
@@ -63,6 +74,7 @@ export function takeApproveRefusal(on: { viewer: string | null | undefined } & (
     const age = now - kept.at;
     if (age < 0 || age > APPROVE_REFUSAL_WINDOW_MS) return null;
     if (!on.viewer || kept.viewer !== on.viewer) return null;
+    if ('node' in on && !isReloadFallback()) return null;
     return ('node' in on ? kept.node === on.node : kept.path === on.path) ? kept.text : null;
   } catch {
     return null;

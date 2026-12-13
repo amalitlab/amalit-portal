@@ -137,8 +137,15 @@ async function refusedThenReloadFails(status = 409, text = REFUSAL, then: () => 
   await press(form, refusal(status, text));
   first.unmount(); mounted.pop();
 }
-/** The document kit loads in place of the failed reload. */
-async function newDocument() {
+/** How the next document says it arrived. Kit's fallback is a plain navigation from the page it replaces. */
+function arrival(referrer: string, type = 'navigate') {
+  vi.spyOn(document, 'referrer', 'get').mockReturnValue(referrer);
+  vi.spyOn(performance, 'getEntriesByType').mockImplementation((kind: string) => (kind === 'navigation' ? [{ type } as never] : []));
+}
+/** The document kit loads in place of the failed reload, unless `arrived` says it came some other way. */
+async function newDocument(arrived: () => void = () => arrival(window.location.href)) {
+  window.history.replaceState(null, '', PATH);
+  arrived();
   resetNavigationGuards();
   const m = await mountPage();
   await settle();
@@ -222,6 +229,23 @@ describe('portal#3176: the refusal outlasts a reload that fails', () => {
     expect(announcer.getAttribute('role')).toBe('alert');
     expect(announcer.textContent).toBe('');
     expect(announcer.className).not.toContain('empty:hidden');
+  });
+
+  it('only the reload fallback shows it: not a back button, a user reload, a typed address or a return from elsewhere', async () => {
+    for (const [name, referrer, type] of [
+      ['back button', `${window.location.origin}${PATH}`, 'back_forward'],
+      ['user reload', `${window.location.origin}${PATH}`, 'reload'],
+      ['typed address', '', 'navigate'],
+      ['from another site', 'https://elsewhere.invalid/', 'navigate'],
+      ['the same path on another site', `https://elsewhere.invalid${PATH}`, 'navigate'],
+      ['from another portal page', `${window.location.origin}/app/apps`, 'navigate'],
+    ]) {
+      await refusedThenReloadFails();
+      const { target } = await newDocument(() => arrival(referrer, type));
+      expect(alertsWith(target, REFUSAL), name).toHaveLength(0);
+      expect(window.sessionStorage.getItem(KEY), name).toBeNull();
+      takeDown();
+    }
   });
 
   it('keeps only the refusal copy and what matches it: nothing that could approve', async () => {

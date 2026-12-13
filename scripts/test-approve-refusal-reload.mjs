@@ -69,20 +69,20 @@ try {
   browser = await chromium.launch({ headless: true });
   const shots = process.env.SHOTS_DIR;
 
-  async function open(width, dark) {
+  async function open(width, dark, firstPaint = 30_000) {
     const context = await browser.newContext({ viewport: { width, height: 900 } });
     await context.addInitScript((theme) => localStorage.setItem('theme', theme), dark ? 'dark' : 'light');
     await context.addCookies([{ name: 'hadron_token', value: jwt, url: origin }]);
     const page = await context.newPage();
-    await page.goto(origin + NODE_PATH);
-    await page.waitForLoadState('networkidle');
+    await page.goto(origin + NODE_PATH, { timeout: firstPaint });
+    await page.waitForLoadState('networkidle', { timeout: firstPaint });
     // Off a question node, Approve sits in the header's status popup: open it, as a reader would.
     if (!asQuestion) await page.getByTestId('status-icon-approval').click();
-    await page.getByTestId('approve-revision').waitFor();
+    await page.getByTestId('approve-revision').waitFor({ timeout: firstPaint });
     return { context, page };
   }
   // Warm vite's dependency scan: its first pass reloads the page under the test.
-  for (const q of [false, true]) { asQuestion = q; const { context } = await open(1280, false); await context.close(); }
+  for (const q of [false, true]) { asQuestion = q; const { context } = await open(1280, false, 180_000); await context.close(); }
 
   // The control: a reload that succeeds keeps the refusal on the page and leaves no copy behind.
   for (const card of [false, true]) {
@@ -115,6 +115,26 @@ try {
     await page.waitForFunction(() => sessionStorage.getItem('portal:approve-refusal') !== null);
     await page.goto(`${origin}/app/dashboard`);
     await page.waitForFunction(() => sessionStorage.getItem('portal:approve-refusal') === null, null, { timeout: 15_000 });
+    console.log(`ok - ${label}`);
+    await context.close();
+  }
+  // Leaving the site while the reload is out, then coming back to the node, is not the reload's own new document.
+  for (const back of ['the back button', 'the address']) {
+    const label = `panel, away and back by ${back}`;
+    asQuestion = false; approvals = 0;
+    const { context, page } = await open(1280, false);
+    await page.route('**/__data.json*', () => {});
+    await page.getByTestId('approve-revision').click();
+    await page.waitForFunction(() => sessionStorage.getItem('portal:approve-refusal') !== null);
+    await page.goto('about:blank');
+    await page.unroute('**/__data.json*');
+    if (back === 'the address') await page.goto(origin + NODE_PATH);
+    else await page.goBack();
+    await page.getByTestId('approve-revision').waitFor({ state: 'attached' });
+    await page.waitForFunction(() => sessionStorage.getItem('portal:approve-refusal') === null, null, { timeout: 15_000 });
+    await page.waitForLoadState('networkidle');
+    await page.waitForTimeout(500);
+    assert.equal(await page.getByText(REFUSAL).count(), 0, `${label}: not shown`);
     console.log(`ok - ${label}`);
     await context.close();
   }
