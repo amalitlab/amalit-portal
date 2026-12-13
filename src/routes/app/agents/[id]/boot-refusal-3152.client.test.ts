@@ -6,7 +6,7 @@
  * and updates only the `data` prop passes on the broken page, so `reload()` here pushes both
  * (hrn:node:hadronmemory.com:hadron-portal:findings:invalidateall-drops-failed-action-form).
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import { captureUnhandledRejections, mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
 import { reactiveProps } from '$lib/test/reactiveProps.svelte';
@@ -96,7 +96,6 @@ describe('portal#3152: the refusal outlasts the reload', () => {
 
   it('a new source revision still re-reads the source lint', async () => {
     const urls: string[] = [];
-    const { vi } = await import('vitest');
     vi.stubGlobal('fetch', vi.fn(async (url: string) => { urls.push(String(url)); return { ok: true, json: async () => ({ id: 'n1', revision: 3, page: { items: [], total: 0, nextCursor: null } }) }; }));
     try {
       const { reload } = await open();
@@ -225,7 +224,6 @@ describe('portal#3152: the refusal outlasts the reload', () => {
 
   it('one request per press: none from a second press while it is out, none from the refusal or the reload', async () => {
     const { root, props, reload } = await open();
-    const { vi } = await import('vitest');
     const posts: string[] = [];
     let answer: ((r: ReturnType<typeof result>) => Promise<void>) | undefined;
     const post = (url: string, body?: FormData) => posts.push(`${String(url).split('?/')[1]} ${body?.get('nodeId')}@${body?.get('revision')}`);
@@ -369,7 +367,6 @@ describe('portal#3182: a held Approve answer outlasts a change of source mode', 
 
   it('a late refusal is never resubmitted: no request follows it, and the next press names the revision on screen', async () => {
     const { root, props, reload } = await open();
-    const { vi } = await import('vitest');
     const posts: string[] = [];
     vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
       if (init?.method === 'POST') posts.push(String((init.body as FormData).get('revision')));
@@ -744,5 +741,210 @@ describe('portal#3235: a reload that never settles does not keep Approve locked 
     props.form = ok.data;
     await settle();
     expect(btn(root).disabled).toBe(false);
+  });
+});
+
+/**
+ * portal#3238: the read-back after an Approve answer can fail. It is shown on the tab, with a retry that only re-reads.
+ * SvelteKit 2.55 rarely rejects `invalidateAll()` (a failed data request replaces the page), but it never settles when
+ * the answer does not parse (portal#3235), so both a rejection and a read that does not arrive are pinned.
+ */
+describe('portal#3238: a failed read-back after an Approve answer is shown, with a retry', () => {
+  const FAILED = 'The refresh after your Approve didn’t complete, so this tab may be out of date.';
+  const hung = () => new Promise<void>(() => {});
+  const rejected = () => Promise.reject(new Error('read-back failed'));
+  const unreadable = { mode: 'source-unreadable' } as unknown as BootSourceView;
+  const compiledOnly = { mode: 'compiled-only', compiled: compiled(5) } as unknown as BootSourceView;
+  const unknown = { mode: 'unknown' } as unknown as BootSourceView;
+  const tabTo = async (root: HTMLElement, name: string) => { [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === name)!.click(); await settle(); };
+  const notice = (root: HTMLElement) => alerts(root, FAILED);
+  const retry = (root: HTMLElement) => root.querySelector<HTMLButtonElement>('[data-boot-readback] button');
+  const reads = () => navigationCalls.filter((c) => c.fn === 'invalidateAll').length;
+  afterEach(() => { vi.useRealTimers(); });
+  const fakeTimers = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const elapse = async (ms: number) => { await vi.advanceTimersByTimeAsync(ms); await settle(); };
+
+  type Opened = Awaited<ReturnType<typeof open>>;
+  /** Press, leave the tab, let the answer land there, and come back. */
+  async function hiddenAnswer({ root }: Opened, answer = result(409, MISMATCH)) {
+    const land = await beginEnhanced(approveForm(root)!);
+    await tabTo(root, 'Profile');
+    void land(answer);
+    await settle();
+    await tabTo(root, 'Boot prompt');
+  }
+  /** A 409 answered while the reader is on the tab. */
+  async function shownConflict({ root, props }: Opened) {
+    const land = await beginEnhanced(approveForm(root)!);
+    const refused = result(409, MISMATCH);
+    void land(refused);
+    props.form = refused.data;
+    await settle();
+  }
+
+  it.each([
+    ['an answer read in a hidden tab', hiddenAnswer],
+    ['a 409', shownConflict],
+  ])('%s: a rejected read-back is shown once, with a retry', async (_n, answer) => {
+    const page = await open();
+    navigationHooks.onInvalidateAll = rejected;
+    const unhandled = await captureUnhandledRejections(() => answer(page));
+    expect(notice(page.root)).toHaveLength(1);
+    expect(retry(page.root)?.textContent?.trim()).toBe('Try again');
+    expect(retry(page.root)?.type).toBe('button');
+    expect(retry(page.root)?.closest('form')).toBeNull();
+    expect(unhandled).toEqual([]);
+    // Approve still names the revision on screen.
+    expect(hidden(page.root, 'revision')).toBe('5');
+  });
+
+  it.each([
+    ['an answer read in a hidden tab', hiddenAnswer],
+    ['a 409', shownConflict],
+  ])('%s: a read-back that never settles is shown after a while', async (_n, answer) => {
+    const page = await open();
+    fakeTimers();
+    navigationHooks.onInvalidateAll = hung;
+    await answer(page);
+    await elapse(14_000);
+    expect(notice(page.root)).toHaveLength(0);
+    await elapse(1_000);
+    expect(notice(page.root)).toHaveLength(1);
+  });
+
+  it('keeps the 409 refusal beside it', async () => {
+    const page = await open();
+    navigationHooks.onInvalidateAll = rejected;
+    await shownConflict(page);
+    expect(alerts(page.root, MISMATCH)).toHaveLength(1);
+    expect(notice(page.root)).toHaveLength(1);
+  });
+
+  it('a read-back that brings the panel back shows nothing, then or later', async () => {
+    const page = await open();
+    fakeTimers();
+    navigationHooks.onInvalidateAll = () => page.reload(view(compiled(5, { pending: false, approvedRevision: 5 })));
+    await hiddenAnswer(page, result(200, 'Revision 5 approved.', 'success'));
+    await elapse(60_000);
+    expect(notice(page.root)).toHaveLength(0);
+  });
+
+  it('the retry only re-reads: one read per press of it, and no form is submitted', async () => {
+    const page = await open();
+    navigationHooks.onInvalidateAll = rejected;
+    await shownConflict(page);
+    const submits: Event[] = [];
+    page.root.addEventListener('submit', (e) => submits.push(e), true);
+    const before = reads();
+    navigationHooks.onInvalidateAll = hung;
+    retry(page.root)!.focus();
+    retry(page.root)!.click();
+    await settle();
+    // While it is out the button stays, focused, and a second activation starts nothing.
+    expect(retry(page.root)!.getAttribute('aria-disabled')).toBe('true');
+    expect(retry(page.root)!.textContent?.trim()).toBe('Trying again…');
+    expect(document.activeElement).toBe(retry(page.root));
+    retry(page.root)!.click();
+    await settle();
+    expect(reads()).toBe(before + 1);
+    expect(submits).toEqual([]);
+    expect(notice(page.root)).toHaveLength(1);
+  });
+
+  it.each([['rejects', rejected], ['never settles', hung]])('a retry whose read %s leaves it shown and can be pressed again', async (_n, next) => {
+    const page = await open();
+    navigationHooks.onInvalidateAll = rejected;
+    await shownConflict(page);
+    fakeTimers();
+    navigationHooks.onInvalidateAll = next;
+    retry(page.root)!.click();
+    await settle();
+    await elapse(15_000);
+    expect(notice(page.root)).toHaveLength(1);
+    expect(retry(page.root)!.getAttribute('aria-disabled')).toBe('false');
+    const before = reads();
+    retry(page.root)!.click();
+    await settle();
+    expect(reads()).toBe(before + 1);
+  });
+
+  it.each([
+    ['source', view(compiled(6))],
+    ['compiled-only', compiledOnly],
+    ['source-unreadable', unreadable],
+  ])('a retry that brings back %s clears it and leaves focus on the tab', async (_n, next) => {
+    const page = await open();
+    navigationHooks.onInvalidateAll = rejected;
+    await shownConflict(page);
+    navigationHooks.onInvalidateAll = () => page.reload(next);
+    retry(page.root)!.focus();
+    retry(page.root)!.click();
+    await settle();
+    expect(notice(page.root)).toHaveLength(0);
+    expect((document.activeElement as HTMLElement).hasAttribute('data-boot-panel')).toBe(true);
+  });
+
+  it.each([
+    ['compiled-only', compiledOnly],
+    ['source-unreadable', unreadable],
+    ['unknown', unknown],
+  ])('the retry is there when the tab has left source mode (%s)', async (_n, next) => {
+    const page = await open();
+    navigationHooks.onInvalidateAll = rejected;
+    const land = await beginEnhanced(approveForm(page.root)!);
+    await tabTo(page.root, 'Profile');
+    await page.reload(next);
+    void land(result(409, MISMATCH));
+    await settle();
+    await tabTo(page.root, 'Boot prompt');
+    expect(notice(page.root)).toHaveLength(1);
+    expect(retry(page.root)).not.toBeNull();
+  });
+
+  it.each([
+    ['nothing loaded', unknown],
+    ['the compiled prompt unread', { ...view(compiled(5)), compiled: null } as BootSourceView],
+  ])('a read-back that answers with %s is still a failed one', async (_n, next) => {
+    const page = await open();
+    navigationHooks.onInvalidateAll = () => page.reload(next);
+    await hiddenAnswer(page);
+    expect(notice(page.root)).toHaveLength(1);
+    await page.reload(view(compiled(6)));
+    expect(notice(page.root)).toHaveLength(0);
+  });
+
+  it('a later read clears it, after a read that was only slow', async () => {
+    const page = await open();
+    fakeTimers();
+    navigationHooks.onInvalidateAll = hung;
+    await hiddenAnswer(page);
+    await elapse(15_000);
+    expect(notice(page.root)).toHaveLength(1);
+    await page.reload(view(compiled(6)));
+    expect(notice(page.root)).toHaveLength(0);
+  });
+
+  it('never appears on another Agent, nor on the way back', async () => {
+    const page = await open();
+    navigationHooks.onInvalidateAll = rejected;
+    await shownConflict(page);
+    await page.reload(view(compiled(5)), { agentId: 'b' });
+    await tabTo(page.root, 'Boot prompt');
+    expect(notice(page.root)).toHaveLength(0);
+    await page.reload(view(compiled(5)));
+    await tabTo(page.root, 'Boot prompt');
+    expect(notice(page.root)).toHaveLength(0);
+  });
+
+  it('a read-back still out when the reader leaves the Agent says nothing on the next one', async () => {
+    const page = await open();
+    fakeTimers();
+    navigationHooks.onInvalidateAll = hung;
+    await hiddenAnswer(page);
+    await page.reload(view(compiled(5)), { agentId: 'b' });
+    await tabTo(page.root, 'Boot prompt');
+    await elapse(60_000);
+    expect(notice(page.root)).toHaveLength(0);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
