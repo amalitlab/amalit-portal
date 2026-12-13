@@ -51,7 +51,7 @@ describe('the slim Nodes-tab read', () => {
   // The contract table on the issue: each tab's read selects exactly the fields it shows.
   it('selects exactly the fields the Nodes tab reads, and no body field', () => {
     expect(nodeSelection(AGENT_NODES_QUERY)).toEqual(
-      ['description', 'id', 'isRunnable', 'loc', 'memoryId', 'name', 'nodeType', 'outgoingEdges', 'seq', 'tags'].sort(),
+      ['description', 'id', 'isRunnable', 'loc', 'memoryId', 'name', 'nodeType', 'outgoingEdges', 'seq', 'tags', 'urn'].sort(),
     );
     for (const body of ['content', 'abstract', 'data', 'tokens']) expect(AGENT_NODES_QUERY).not.toMatch(new RegExp(`\\b${body}\\b`));
   });

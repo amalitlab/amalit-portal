@@ -16,6 +16,8 @@ export class AgentNodesFeed {
   cursor = $state<string | null>(null);
   loadingMore = $state(false);
   moreFailed = $state(false);
+  /** portal#3096: the server cannot list every node type, so `system` and `chat-message` nodes are not here. */
+  typesLimited = $state(false);
 
   constructor(
     private readonly agentRef: string,
@@ -28,15 +30,16 @@ export class AgentNodesFeed {
     return `/api/agent-nodes?${q}`;
   }
 
-  private async page(cursor: string | null): Promise<{ nodes: MemoryNode[]; nextCursor: string | null; total?: number | null }> {
+  private async page(cursor: string | null): Promise<{ nodes: MemoryNode[]; nextCursor: string | null; total?: number | null; typesLimited: boolean }> {
     const res = await fetch(this.url(cursor), { headers: { accept: 'application/json' } });
     if (!res.ok) throw new Error(`agent-nodes ${res.status}`);
-    const body = (await res.json()) as { nodes?: unknown; nextCursor?: unknown; total?: unknown };
+    const body = (await res.json()) as { nodes?: unknown; nextCursor?: unknown; total?: unknown; typesLimited?: unknown };
     if (!Array.isArray(body.nodes)) throw new Error('agent-nodes answered no node list');
     return {
       nodes: body.nodes as MemoryNode[],
       nextCursor: typeof body.nextCursor === 'string' ? body.nextCursor : null,
       total: typeof body.total === 'number' ? body.total : null,
+      typesLimited: body.typesLimited === true,
     };
   }
 
@@ -48,6 +51,7 @@ export class AgentNodesFeed {
       this.nodes = p.nodes;
       this.cursor = p.nextCursor;
       this.total = p.total ?? null;
+      this.typesLimited = p.typesLimited;
       this.status = 'ready';
     } catch {
       this.status = 'error';
@@ -70,6 +74,7 @@ export class AgentNodesFeed {
       const seen = new Set(this.nodes.map((n) => n.id));
       this.nodes = [...this.nodes, ...p.nodes.filter((n) => !seen.has(n.id))];
       this.cursor = p.nextCursor;
+      this.typesLimited ||= p.typesLimited;
     } catch {
       this.moreFailed = true;
     } finally {

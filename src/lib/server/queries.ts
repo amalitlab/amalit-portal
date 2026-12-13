@@ -3379,12 +3379,40 @@ export const GRAPH_NODES_QUERY = /* GraphQL */ `
 // lexical query, not a projection, so the narrowing is done here, by what is selected.) `memory` is not selected: the
 // route attaches the agent's own memory item, as the loader did. This is `findNodes`, not `memoryNodes`/`memoryEdges`,
 // which GRAPH_VIEW_DISABLED empties (#2990); it must not be reused to fill the views that switch empties (portal#1524).
+// portal#3096: the Nodes tab is one list of every node type (hrn:node:hadronmemory.com:specs:cor:api:090:02); comments
+// stay out through the content scope. The LEGACY document is the same read for a server without the field.
 export const AGENT_NODES_QUERY = /* GraphQL */ `
   query AgentNodes($limit: Int, $offset: Int, $memoryIds: [ID!]) {
+    findNodes(filter: { memoryRefs: $memoryIds, allNodeTypes: true }, limit: $limit, offset: $offset) {
+      hits {
+        node {
+          id
+          urn
+          memoryId
+          nodeType
+          loc
+          name
+          description
+          tags
+          seq
+          isRunnable
+          outgoingEdges {
+            id name loc isRunnable
+            target { id loc name description tags memory { id urn } }
+          }
+        }
+      }
+      total
+    }
+  }
+`;
+export const AGENT_NODES_LEGACY_QUERY = /* GraphQL */ `
+  query AgentNodesLegacy($limit: Int, $offset: Int, $memoryIds: [ID!]) {
     findNodes(filter: { memoryRefs: $memoryIds }, limit: $limit, offset: $offset) {
       hits {
         node {
           id
+          urn
           memoryId
           nodeType
           loc
@@ -4083,6 +4111,117 @@ export const NODE_FIND_QUERY = /* GraphQL */ `
       offset: $offset
       filter: {
         memoryRefs: $memoryIds
+        createdBy: $createdBy
+        updatedAfter: $updatedAfter
+        updatedBefore: $updatedBefore
+        # #433: surface soft-deleted nodes (admin/audit/restore); default false.
+        includeDeleted: $includeDeleted
+        # #589 (server #725/#719): collection facet + structured predicate
+        # over the properties/data JSONB.
+        objectType: $objectType
+        where: $where
+        # #992 (server #1591): approval state, filtered by the server so no
+        # list ever selects Node.approvalStatus per row.
+        approvalState: $approvalState
+        # portal#1015 (server #1608/#1674, hrn:node:hadronmemory.com:specs:cor:dmo:110:08): content, comments or
+        # both, applied by the server BEFORE ranking, paging and the result cap.
+        # Null is the server default, CONTENT.
+        contentScope: $contentScope
+        nodeTypes: $nodeTypes
+        tags: $tags
+      }
+    ) {
+      hits {
+        node {
+          ...NodeFields
+          # portal#1014 (Jane on #1025): the open-feedback cue must survive a
+          # search or filter replacing the list, so result rows carry the count
+          # too (hrn:node:hadronmemory.com:specs:cor:dmo:110:07). Batched per request server-side.
+          commentSummary { openThreads }
+          # portal#1015: this hit AS a comment (null for content), so a
+          # Comments or All result renders as feedback with its author, target
+          # and anchor revision (hrn:node:hadronmemory.com:specs:cor:dmo:110:08), never as content.
+          asComment {
+            id
+            isTopLevel
+            state
+            anchorRevision
+            deleted
+            author {
+              kind
+              user { id handle name urn }
+              agent { id handle name urn }
+              worker { id handle name urn }
+              app { id handle name urn }
+            }
+            target { id name nodeType revSeq urn }
+          }
+        }
+        # #432: per-hit relevance + vector metadata. score is null for an
+        # unscored (no-query) filtered list; vector is present only when the
+        # hit came from the vector index (fuzzy / hybrid).
+        score
+        vector {
+          similarity
+          model
+          abstractStale
+          source
+        }
+      }
+      # #430: matching-passage snippets (granularity:chunk, mode:vector only).
+      passages {
+        parentNodeId
+        text
+        score
+      }
+      total
+      reason
+      degraded
+    }
+  }
+`;
+// portal#3096: the Agent page's search covers every node type, as its list does. NODE_FIND_QUERY plus that one filter
+// field, on its own document because a server without the field refuses any document that names it. A test keeps the
+// two identical otherwise.
+export const NODE_FIND_ALL_TYPES_QUERY = /* GraphQL */ `
+  ${NODE_FIELDS}
+  query NodeFindAllTypes(
+    $query: String
+    $mode: FindNodesMode
+    $sort: NodeSort
+    $granularity: SearchGranularity
+    $fields: [NodeField!]
+    $memoryIds: [ID!]
+    $createdBy: String
+    $updatedAfter: String
+    $updatedBefore: String
+    $includeDeleted: Boolean
+    $objectType: String
+    $where: NodeWhereInput
+    $approvalState: NodeApprovalState
+    $contentScope: NodeContentScope
+    $nodeTypes: [String!]
+    $tags: [String!]
+    $sortProperty: NodePropertySort
+    $limit: Int
+    $offset: Int
+  ) {
+    findNodes(
+      query: $query
+      mode: $mode
+      sort: $sort
+      # #589 (server #719): order by a properties/data JSON path; overrides
+      # the sort enum when present. Missing/unparseable values sort last.
+      sortProperty: $sortProperty
+      granularity: $granularity
+      # #433: fields is a lexical scoring weight-mask (hrn:node:hadronmemory.com:specs:cor:api:090:03), not a
+      # hard filter; ignored by the server for vector/hybrid retrieval.
+      fields: $fields
+      limit: $limit
+      offset: $offset
+      filter: {
+        memoryRefs: $memoryIds
+        allNodeTypes: true
         createdBy: $createdBy
         updatedAfter: $updatedAfter
         updatedBefore: $updatedBefore

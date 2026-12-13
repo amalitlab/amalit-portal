@@ -186,6 +186,11 @@
   // Keyed on primitives: the agent's id and the memories each read covers. A reload of the same agent (any form action
   // invalidates the page) hands over new objects and must not discard what was read; adding or removing a memory, or
   // changing the system memory, changes what a read covers and does.
+  // portal#3096: the tab lists the system memory even when it is not a memory item, so its search covers it too, also
+  // while none of that memory's rows are loaded.
+  const nodesSearchMemoryIds = $derived([
+    ...new Set([...(agent.memoryItems ?? []).map((item) => item.memory.id), ...(agent.systemMemoryId ? [agent.systemMemoryId] : [])]),
+  ]);
   const nodesScopeKey = $derived(JSON.stringify([agent.id, agent.systemMemoryId ?? null, (agent.memoryItems ?? []).map((m) => m.memory.id).sort()]));
   const systemScopeKey = $derived(JSON.stringify([agent.id, agent.systemMemoryId ?? null]));
   const nodesFeed = $derived.by(() => { void nodesScopeKey; return new AgentNodesFeed(untrack(() => agent.id), 'nodes'); });
@@ -1624,7 +1629,7 @@
   <!-- NODES TAB — browse the agent's memory nodes (was "Memory") (#352)   -->
   <!-- ═══════════════════════════════════════════════════════════════════ -->
   {#if activeTab === 'nodes'}
-    <AgentNodesTab feed={nodesFeed} multiMemory={(agent.memoryItems ?? []).length > 1} {writableMemoryIds} scopeMemoryIds={(agent.memoryItems ?? []).map((item) => item.memory.id)} />
+    <AgentNodesTab feed={nodesFeed} multiMemory={(agent.memoryItems ?? []).length > 1} {writableMemoryIds} scopeMemoryIds={nodesSearchMemoryIds} />
   {/if}
 
   <!-- ═══════════════════════════════════════════════════════════════════ -->

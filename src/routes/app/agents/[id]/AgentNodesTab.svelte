@@ -42,6 +42,9 @@
   {:else if feed.status === 'ready' && feed.nodes.length === 0}
     <p class="mb-3 text-sm text-zinc-500 dark:text-zinc-400">{t('agent.nodes.empty', 'No nodes')}</p>
   {/if}
+  {#if feed.status === 'ready' && feed.typesLimited}
+    <p class="mb-3 text-sm text-amber-800 dark:text-amber-400" data-testid="agent-nodes-limited">{t('agent.nodes.types-limited', 'This server does not list system and chat-message nodes, so they are missing here and from search.')}</p>
+  {/if}
 </LiveRegion>
 <div class="mb-3 flex flex-wrap items-center gap-3 empty:m-0">
   <p role="alert" class="empty:hidden rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200" data-testid="agent-nodes-error">{#if feed.status === 'error'}{t('agent.nodes.load-failed', 'Could not load this agent’s nodes.')}{/if}</p>
@@ -52,7 +55,7 @@
 </div>
 
 {#if feed.status === 'ready' && feed.nodes.length > 0}
-  <MemoryBrowser nodes={feed.nodes} nodesTotal={feed.total} {multiMemory} {writableMemoryIds} {scopeMemoryIds} />
+  <MemoryBrowser nodes={feed.nodes} nodesTotal={feed.total} {multiMemory} {writableMemoryIds} {scopeMemoryIds} allNodeTypes />
   <div class="mt-3 flex flex-wrap items-center gap-3">
     <!-- The browser quotes "N of M" only when it has an exact M. With none, the cut still has to be said. -->
     {#if feed.cursor !== null && feed.total === null}
