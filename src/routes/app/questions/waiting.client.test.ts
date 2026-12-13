@@ -587,33 +587,42 @@ describe('writes still out, and reads that say nothing (portal#3109)', () => {
   });
 });
 
-describe('a cancelled submit keeps nothing (portal#3166)', () => {
-  const cancelled = async (m: Mounted<any>, selector: string) => {
-    const form = m.target.querySelector<HTMLFormElement>(selector)!;
+describe('a cancelled submit keeps nothing (portal#3166, #3217)', () => {
+  const others = Array.from({ length: 200 }, (_, i) => row({ id: `o${i}`, urn: `hrn:node:acme.com:m:o${i}`, code: `O${i}` }));
+  const mine = (m: Mounted<any>) => m.target.querySelectorAll(`[data-testid=waiting-answer][data-question-id="${row().id}"]`).length;
+  it('lets a whole read drop an undone row after a press the card really cancelled', async () => {
+    const m = await mount(ok([row()]));
+    await open(m);
+    await (await send(m, ok(others, 240), { kind: 'answerQuestion', ok: true, message: 'Answered A', ref: row().urn, question: answeredRow() }))();
+    await (await sendFrom(m, '[data-testid=question-undo-form]', ok(others, 240), { kind: 'retractQuestionAnswer', ok: true, message: 'Answer taken back', ref: row().urn, question: row({ revSeq: 5 }) }))();
+    // The row is undone: open again, held past a capped read.
+    expect(mine(m)).toBe(1);
+    // A press on a control the card has marked aria-disabled: the card's own `guarded` cancels it, so no request starts.
+    const form = m.target.querySelector<HTMLFormElement>('[data-testid=question-options] form')!;
     form.addEventListener('submit', (e) => e.preventDefault(), { once: true });
     const button = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
-    // The card cancels a press on a control that is aria-disabled: one click, one request.
     button.setAttribute('aria-disabled', 'true');
-    button.focus();
     form.requestSubmit(button);
-    await tick(2);
+    await expect(beginEnhanced(form)).rejects.toThrow('no result handler');
     button.removeAttribute('aria-disabled');
-  };
-  it('does not keep or hold a row for a submit the card cancelled', async () => {
-    const m = await mount(ok([row(), second()]));
-    await open(m);
-    await cancelled(m, '[data-testid=question-options] form');
+    await tick(2);
+    // Nothing was sent, so the row is still only undone: a read of the whole list that leaves it out takes it off.
     m.props.data = { waiting: ok([second()]), impersonating: null };
     await tick(4);
-    expect(bodyRows(m).length).toBe(1);
+    expect(mine(m)).toBe(0);
   });
-  it('still keeps the row of a submit that is sent', async () => {
+  it('keeps the row of a write that is sent, while it is still out', async () => {
     const m = await mount(ok([row(), second()]));
     await open(m);
-    await send(m, ok([second()]), { kind: 'answerQuestion', ok: true, message: 'Answered A', ref: row().urn, question: answeredRow() });
+    const finish = await send(m, ok([second()]), { kind: 'answerQuestion', ok: true, message: 'Answered A', ref: row().urn, question: answeredRow() });
+    // The response is held. A read that omits the row lands first, as kit's update() does.
     m.props.data = { waiting: ok([second()]), impersonating: null };
     await tick(4);
+    expect(mine(m)).toBe(1);
     expect(bodyRows(m).length).toBe(2);
+    await finish();
+    expect(mine(m)).toBe(1);
+    expect(bodyRows(m)[0].textContent).toContain('Answered');
   });
 });
 

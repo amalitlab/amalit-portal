@@ -238,5 +238,10 @@ it('a failed read whose button was scrolled out of the window leaves the same bu
   await new Promise((r) => setTimeout(r, 0));
   expect(control.isConnected).toBe(true);
   expect(active()).toBe(control);
+  // The intended feedback: the failure is said, beside the retained focus, in the alert region and on the row's own status.
+  const alert = mounted!.target.querySelector('[data-testid="tree-failed"]');
+  expect(alert?.getAttribute('role')).toBe('alert');
+  expect(alert?.textContent).toBe('Could not load this page.');
+  expect(control.closest('li')?.textContent).toContain('Could not load this page.');
   expect(mounted!.target.textContent).not.toContain('No nodes were added.');
 });
