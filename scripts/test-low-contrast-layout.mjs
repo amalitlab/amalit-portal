@@ -14,7 +14,8 @@ const sources = readdirSync('src', { recursive: true })
 const isCommandBar = (file) => file.endsWith('/CommandBar.svelte');
 
 // Every class string that names a placeholder colour: a `class="…"` attribute, which may span lines, or a one-line
-// string in script. `{…}` expressions are dropped. An occurrence inside neither fails the run.
+// string in script. `{…}` expressions are dropped, so one that changes a fill or a colour fails the run, as does an
+// occurrence inside neither.
 const utility = /(?<![\w-])placeholder(?:-|:text-)(?!disabled)[a-z[]/g;
 const strings = /class="((?:[^"{}]|\{[^{}]*\})*)"|"([^"\n]*)"|'([^'\n]*)'|`([^`\n]*)`/g;
 const fields = new Map();
@@ -25,6 +26,8 @@ for (const [file, text] of sources) {
     const value = m[1] ?? m[2] ?? m[3] ?? m[4];
     if (!value.match(utility)) continue;
     covered.push([m.index, m.index + m[0].length]);
+    for (const [expression] of value.matchAll(/\{[^}]*\}/g))
+      assert.doesNotMatch(expression, /(?<![\w-])(bg|text|placeholder|opacity)-/, `${file}: a conditional colour is not measured: ${expression}`);
     fields.set(value.replace(/\{[^}]*\}/g, ' ').replace(/\s+/g, ' ').trim(), file);
   }
   for (const m of text.matchAll(utility)) {
@@ -41,16 +44,22 @@ const pairs = [
   ...bar.matchAll(/dark: '([^']+)', light: '([^']+)'/g),
   ...bar.matchAll(/dark \? (?:'[^']*' : )?'([^']+)' : ''\) : '([^']+)'/g),
 ];
-const themed = (i) => pairs.flatMap((p) => p[i].split(/\s+/));
-const pick = (classes, pattern) => [...new Set(classes.filter((c) => pattern.test(c)))];
-const barTheme = {
-  dark: { fills: pick(themed(1), /^bg-[a-z]+-\d+(\/\d+)?$|^bg-white$/), classes: themed(1) },
-  light: { fills: pick(themed(2), /^bg-[a-z]+-\d+(\/\d+)?$|^bg-white$/), classes: themed(2) },
-};
-// The "run" selection marks in the list are the only fills not written as a pair.
-barTheme.dark.fills.push(...pick(['bg-zinc-800'], /./).filter((f) => !barTheme.dark.fills.includes(f)));
-barTheme.light.fills.push(...pick(['bg-zinc-100'], /./).filter((f) => !barTheme.light.fills.includes(f)));
-for (const theme of Object.values(barTheme)) assert.ok(theme.fills.length >= 7, `command bar fills: ${theme.fills}`);
+// An icon button's colours need 3:1; every other colour is text and needs 4.5:1.
+const icons = [...bar.matchAll(/<button[\s\S]*?<\/button>/g)]
+  .filter((m) => /onclick=\{clear\}|type="submit"/.test(m[0]))
+  .map((m) => [m.index, m.index + m[0].length]);
+assert.equal(icons.length, 2, 'the command bar clear and run buttons');
+const words = (s) => s.split(/\s+/);
+const fill = /^bg-([a-z]+-\d+(\/\d+)?|white)$/;
+const barTheme = Object.fromEntries(['dark', 'light'].map((name, i) => {
+  const sides = pairs.map((p) => ({ classes: words(p[i + 1]), icon: icons.some(([from, to]) => p.index >= from && p.index < to) }));
+  // A pair that names its own text and fill (the key hint, the error row) is measured on that fill only; the other
+  // fills are the bar's and its list's, and any uncoloured-fill text may be drawn on each of them.
+  const own = (side) => side.classes.some((c) => fill.test(c)) && side.classes.some((c) => c.startsWith('text-'));
+  const fills = [...new Set(sides.filter((side) => !own(side)).flatMap((side) => side.classes.filter((c) => fill.test(c))))];
+  assert.ok(fills.length >= 7, `command bar ${name} fills: ${fills}`);
+  return [name, { fills, sides: sides.map((side) => ({ ...side, on: own(side) ? side.classes.filter((c) => fill.test(c)) : fills })) }];
+}));
 
 // Its own cache: only a stylesheet is read here, and rewriting the shared one makes a later check in CI re-optimize
 // and reload under its mounted page.
@@ -112,20 +121,15 @@ try {
       ['input', 'textarea'].map((tag) => ({ tag, classes, pseudo: '::placeholder', label: `${name} ${file} ${tag}` })));
     check(await measure({ dark, surfaces, cases }), 4.5);
 
-    const { fills, classes } = barTheme[name];
     const under = dark ? ['bg-zinc-900', 'bg-zinc-950'] : ['bg-white', 'bg-zinc-50'];
-    for (const [pattern, min, pseudo] of [
-      [/^text-[a-z]+-\d+$/, 3, null],
-      [/^placeholder-[a-z]+-\d+$/, 4.5, '::placeholder'],
-    ]) {
-      // Icons need 3:1; the notes and the hint need 4.5:1, which the node test pins by site.
-      const colours = pick([...classes, ...(dark ? ['placeholder-zinc-400'] : ['placeholder-zinc-500'])], pattern)
-        .filter((c) => !/-(100|900)$/.test(c));
-      assert.ok(colours.length, `command bar ${name}: no ${pattern} colours`);
-      const barCases = fills.flatMap((fill) =>
-        colours.map((colour) => ({ tag: 'input', wrap: fill, classes: `bg-transparent ${colour}`, pseudo, label: `${name} command bar ${colour} on ${fill}` })));
-      // In light the global rule forces the bar's input white, so the fill behind it is measured on a span.
-      check(await measure({ dark, surfaces: under, cases: barCases.map((c) => (pseudo ? c : { ...c, tag: 'span' })) }), min);
+    for (const { classes, icon, on } of barTheme[name].sides) {
+      for (const colour of classes.filter((c) => /^(text|placeholder)-[a-z]+-\d+$/.test(c))) {
+        const placeholder = colour.startsWith('placeholder-');
+        // In light the global rule forces the bar's input white, so the fill behind a text colour is measured on a span.
+        const barCases = on.map((wrap) => ({ tag: placeholder ? 'input' : 'span', wrap, classes: `bg-transparent ${colour}`,
+          pseudo: placeholder ? '::placeholder' : null, label: `${name} command bar ${colour} on ${wrap}` }));
+        check(await measure({ dark, surfaces: under, cases: barCases }), icon ? 3 : 4.5);
+      }
     }
   }
 
