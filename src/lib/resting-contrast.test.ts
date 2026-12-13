@@ -83,4 +83,15 @@ describe('resting indigo fills (#3253)', () => {
   it("flags a white label beside a sibling's dark text colour", () => {
     expect(flagged('<b class="dark:bg-indigo-500 text-white"></b><i class="dark:text-zinc-950">')).toHaveLength(1);
   });
+
+  it('flags a white label whose dark text colour applies on hover only', () => {
+    expect(flagged('<b class="dark:bg-indigo-500 text-white hover:dark:text-zinc-950">')).toHaveLength(1);
+  });
+
+  // The stale Select button in SelectMemory: white on indigo-600 at half opacity is about 2:1 on a white dialog.
+  it('flags element-level opacity on the fill, but not on a state variant', () => {
+    expect(flagged('<b class="bg-indigo-600 text-white opacity-50">')).toHaveLength(1);
+    expect(flagged('<b class="bg-indigo-600 text-white dark:opacity-75">')).toHaveLength(1);
+    expect(flagged('<b class="bg-indigo-600 text-white disabled:opacity-50 opacity-100">')).toEqual([]);
+  });
 });
