@@ -536,6 +536,14 @@ function attachSupportEvidence(fragment: unknown, source: string, findings: Find
     const position = positions.get(finding);
     possibleAncestors.set(finding, position === undefined ? null : allTags.filter((tag) => counts.get(tag.startTag) === 1 && position >= tag.end && typeof tag.node.end === 'number' && position < tag.node.end).map((tag) => tag.startTag));
   }
+  // The weak color can be inherited by descendants of the finding element.
+  // Refuse backgrounds and anything whose rendered subtree is not statically
+  // known; ordinary text and text expressions remain in scope.
+  const safeContents = (nodes: Node[]): boolean => nodes.every((item) => {
+    if (item.type === 'Text' || item.type === 'Comment' || item.type === 'ExpressionTag') return true;
+    const child = byNode.get(item);
+    return !!child && !child.background && safeContents(child.node.fragment?.nodes ?? []);
+  });
   const walk = (nodes: Node[], ancestors: Tag[]): void => {
     for (const item of nodes) {
       const node = item as Element;
@@ -548,7 +556,7 @@ function attachSupportEvidence(fragment: unknown, source: string, findings: Find
         for (const finding of findings) {
           const position = positions.get(finding);
           if (position === undefined || position < attr.start || position >= attr.end) continue;
-          const proven = ancestors.filter((a, i) => counts.get(a.startTag) === 1 && ![...ancestors.slice(i + 1), tag].some((descendant) => descendant.background)).map(({ startTag, classes, unambiguous }) => ({ startTag, classes, unambiguous }));
+          const proven = safeContents(node.fragment?.nodes ?? []) ? ancestors.filter((a, i) => counts.get(a.startTag) === 1 && ![...ancestors.slice(i + 1), tag].some((descendant) => descendant.background)).map(({ startTag, classes, unambiguous }) => ({ startTag, classes, unambiguous })) : [];
           evidence.set(finding, proven);
         }
       }

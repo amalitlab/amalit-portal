@@ -190,3 +190,28 @@ describe('important and arbitrary background utilities', () => {
     expect(check(input, [{ ...exception, support: { ...support, ancestorStartTag: opening } }])).toContainEqual(expect.stringContaining('Stale, ambiguous or reused support anchor'));
   });
 });
+
+describe('the finding element subtree', () => {
+  const checkContents = (contents: string) => {
+    const input = `${anchor}\n<div class="text-amber-700">${contents}</div>\n</div>`;
+    const found = findings(input);
+    const entry = { ...found.find((item) => item.kind === 'weak')!, reason: 'Existing fixture', support } as Exception;
+    return validateFindings(found, [entry]);
+  };
+  it.each([
+    '<div class="bg-slate-900">A</div>',
+    '<section><div class="bg-slate-900">A</div></section>',
+    '<span style="background: black">A</span>',
+    '<span class="dark:!bg-black">A</span>',
+    '<span class="[background-color:black]">A</span>',
+    '{@html value}',
+    '<Component/>',
+    '{#if flag}<span>A</span>{/if}',
+    '<span onclick={handler}>A</span>',
+  ])('refuses background or unprovable subtree %s', (contents) => {
+    expect(checkContents(contents)).toContainEqual(expect.stringContaining('Stale, ambiguous or reused support anchor'));
+  });
+  it.each(['A', '<span class="rounded">A</span>', '{value}', '<span>{value}</span>'])('accepts a neutral static or text subtree %s', (contents) => {
+    expect(checkContents(contents)).toEqual([]);
+  });
+});
