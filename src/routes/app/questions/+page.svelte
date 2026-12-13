@@ -92,12 +92,15 @@
     });
   });
   // Only the whole list says a question is no longer waiting. An answer accepted from here leaves the list too, and is not this case.
+  // A read that lists the question says it is waiting, whole or capped (portal#3180); a capped one that leaves it out says nothing.
   $effect(() => {
-    const items = wholeList(data.waiting);
-    if (!items) return;
+    const whole = wholeList(data.waiting);
+    const items = whole ?? fresh;
     const listed = new Set(items.map((r) => r.id));
     for (const id of Object.keys(refusals)) {
-      if (!writing[id] && !answeredHere[id]) stopped[id] = !listed.has(id);
+      if (writing[id] || answeredHere[id]) continue;
+      if (listed.has(id)) stopped[id] = false;
+      else if (whole) stopped[id] = true;
     }
   });
   // The read came back: its rows, with the rows kept here put back where they were.
@@ -119,18 +122,19 @@
     });
   });
 
-  // Keep a row the moment a write is sent from its card: the capture phase runs before the request starts.
-  function onPanelSubmit(e: SubmitEvent) {
-    const ref = (e.target as HTMLFormElement).querySelector<HTMLInputElement>('input[name=ref]')?.value;
-    const row = shown.find((r) => r.urn === ref);
+  // Keep a row the moment a write is sent from its card. The card calls this only once its own cancel guards have passed
+  // (portal#3166), so a press that sends nothing keeps nothing, and the request has not yet started.
+  function keep(id: string) {
+    const row = shown.find((r) => r.id === id);
     if (!row) return;
-    kept[row.id] = $state.snapshot(row) as WaitingRow;
+    kept[id] = $state.snapshot(row) as WaitingRow;
     // Tried again: from here it is kept like any other tried row, whatever the reads say.
-    delete undone[row.id];
+    delete undone[id];
   }
   // Counted where the request starts and ends (the card's enhance), never from the DOM: a press that sends nothing, or a
   // request that brings no result back, would otherwise leave the row "in flight" for good.
   function sending(id: string) {
+    keep(id);
     writing[id] = (writing[id] ?? 0) + 1;
     return () => void writing[id]--;
   }
@@ -243,9 +247,11 @@
   <LiveRegion class="space-y-1 text-sm text-zinc-600 dark:text-zinc-300">
     {#if data.waiting.kind === 'ok'}
       {#if shown.length === 0}
-        <p data-testid="waiting-empty">{t('waiting.empty', 'Nothing is waiting on you.')}</p>
+        <!-- Under impersonation the server answers an empty page that means "not shown", never "nothing waiting" (portal#3173). -->
         {#if data.impersonating !== null}
           <p class="text-amber-800 dark:text-amber-300">{t('waiting.impersonating', 'Questions are not shown while viewing as {user}.', { user: data.impersonating })}</p>
+        {:else}
+          <p data-testid="waiting-empty">{t('waiting.empty', 'Nothing is waiting on you.')}</p>
         {/if}
       {:else}
         <!-- Rows answered here stay on screen after the server stops counting them. -->
@@ -324,7 +330,7 @@
   {/if}
 
   {#if selected}
-    <div id="waiting-panel" data-testid="waiting-panel" onsubmitcapture={onPanelSubmit}>
+    <div id="waiting-panel" data-testid="waiting-panel">
       <div class="mb-2 flex justify-end">
         <button
           type="button"
