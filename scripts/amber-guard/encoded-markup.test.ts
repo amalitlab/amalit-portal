@@ -68,15 +68,20 @@ describe('numeric markup class references', () => {
     const repeated = `> <div>\n> ${tag}\n> ${tag}\n> </div>`;
     expect(inspectSource('src/x.md', repeated).some((x) => x.signature.startsWith('ambiguous Markdown class @'))).toBe(true);
   });
-  it('maps the live encoded attribute instead of its identical comment copy', () => {
+  it('suppresses the live raw token instead of the identical comment copy', () => {
     const tag = '<span class="hover&#58;text-amber-600">x</span>';
     const comment = `<!-- Example ${tag} -->`;
     const expected = [
       { file: 'src/x.md', kind: 'weak', signature: 'encoded text-amber-600 @ class="hover&#58;text-amber-600"' },
       { file: 'src/x.md', kind: 'weak', signature: `text-amber-600 @ ${comment}` },
     ];
-    expect(weak('src/x.md', `${comment}\n\nLive ${tag}`)).toEqual(expected);
-    expect(weak('src/x.md', `Live ${tag}\n\n${comment}`)).toEqual(expected);
+    // The encoded signature has no position. The surviving raw comment line
+    // shows which source occurrence was suppressed, indirectly testing mapping.
+    for (const source of [`${comment}\n\nLive ${tag}`, `Live ${tag}\n\n${comment}`]) {
+      const findings = weak('src/x.md', source);
+      expect(findings).toHaveLength(expected.length);
+      expect(findings).toEqual(expect.arrayContaining(expected));
+    }
   });
   it.each([
     '> <div class="row">\r\n> <span class="row">x</span>\r\n> </div>',

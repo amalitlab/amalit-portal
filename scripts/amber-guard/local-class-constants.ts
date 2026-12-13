@@ -2,8 +2,13 @@ import ts from 'typescript';
 
 type SvelteNode = { type?: string; start?: number; end?: number; name?: string; [key: string]: unknown };
 type SvelteAst = { instance: unknown; module: unknown; fragment: unknown };
-/** Per-character mask marks text supplied by a file-local constant. */
-export type Variant = { text: string; localOriginMask: boolean[]; emptyBoundaries: number[] };
+export type Variant = {
+  text: string;
+  /** Per-character mask marks text supplied by a file-local constant. */
+  localOriginMask: boolean[];
+  /** Positions where an empty local value can join two pieces of a token. */
+  emptyBoundaries: number[];
+};
 type Value = { values: string[]; usedLocal: boolean; variants: Variant[] };
 const LIMIT = 128;
 
