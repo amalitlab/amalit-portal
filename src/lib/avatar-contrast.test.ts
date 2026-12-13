@@ -54,7 +54,8 @@ const fills = [...new Set(Array.from({ length: 200 }, (_, i) => avatarColorOf(`a
 const thread = readFileSync('src/lib/components/TeamChatThread.svelte', 'utf8');
 const avatarClasses = thread.match(/class="[^"]*\{avatarColorOf\(label\)\}"/g) ?? [];
 // The two avatar forms apart: a hover effect belongs to the link alone.
-const linkedClass = thread.match(/data-testid="team-chat-avatar-link"\s+(class="[^"]*\{avatarColorOf\(label\)\}")/)?.[1];
+const linkElement = thread.split(/<(?=a\b)/).find((s) => s.includes('data-testid="team-chat-avatar-link"'))?.split('</a>')[0];
+const linkedClass = avatarClasses.find((c) => linkElement?.includes(c));
 const unlinkedClasses = avatarClasses.filter((c) => c !== linkedClass);
 const hoverIn = (c: string) => c.match(/(?<=hover:)[^\s"]+/g) ?? [];
 const hoverUtilities = hoverIn(linkedClass ?? '');
