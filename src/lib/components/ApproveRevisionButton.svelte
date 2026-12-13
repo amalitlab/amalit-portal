@@ -3,6 +3,9 @@
   button that becomes disabled), and a press then does nothing, so nothing is approved twice. "Approving..." is said
   through a status region that is always mounted, so it is announced once without moving focus.
 
+  portal#3187: the button also shows "Approving..." in place of its label. Its accessible name does not change (the label
+  is only made transparent): a screen reader reads a focused button's new name too, which would say it twice.
+
   #1002 — the node page's Approve control. It is the one action on the approval
   row, so it is a filled button with a checkmark, and `inline-flex items-center`
   keeps icon and label on one centre line. White text needs >= 4.5:1 (it is
@@ -25,6 +28,10 @@
   <svg data-testid="approve-check" aria-hidden="true" viewBox="0 0 20 20" fill="currentColor" class="h-4 w-4 shrink-0">
     <path fill-rule="evenodd" clip-rule="evenodd" d="M16.7 5.3a1 1 0 0 1 0 1.4l-7.5 7.5a1 1 0 0 1-1.4 0L3.3 9.7a1 1 0 1 1 1.4-1.4l3.8 3.8 6.8-6.8a1 1 0 0 1 1.4 0Z" />
   </svg>
-  {t('node.approval.approve', 'Approve revision {rev}', { rev: revision ?? '' })}
+  <!-- Both labels share one cell, so the button keeps its width. -->
+  <span class="grid justify-items-center">
+    <span data-testid="approve-revision-label" class="col-start-1 row-start-1" class:opacity-0={submitting}>{t('node.approval.approve', 'Approve revision {rev}', { rev: revision ?? '' })}</span>
+    <span data-testid="approve-revision-pending" aria-hidden="true" class="col-start-1 row-start-1" class:invisible={!submitting}>{t('node.approval.approving', 'Approving...')}</span>
+  </span>
 </button>
 <span data-testid="approve-revision-status" role="status" class="sr-only">{submitting ? t('node.approval.approving', 'Approving...') : ''}</span>
