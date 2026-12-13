@@ -488,4 +488,41 @@ describe('portal#3182: a held Approve answer outlasts a change of source mode', 
     await beginEnhanced(approveForm(root)!, { onSend: (b) => sent.push(`${b.get('nodeId')}@${b.get('revision')}`) });
     expect(sent).toEqual(['c1@6']);
   });
+
+  const goTab = async (root: HTMLElement, name: string) => { [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === name)!.click(); await settle(); };
+  const btn = (root: HTMLElement) => approveForm(root)!.querySelector('button')!;
+
+  it('Approve stays locked while the reload after a 409 is still out, and unlocks when it ends', async () => {
+    const { root, props, reload } = await open();
+    let release!: () => void;
+    navigationHooks.onInvalidateAll = () => new Promise<void>((r) => (release = r));
+    const land = await beginEnhanced(approveForm(root)!);
+    const refused = result(409, MISMATCH);
+    const answered = land(refused);
+    props.form = refused.data;
+    await settle();
+    await reload(unreadable);
+    await reload(view(compiled(5)));
+    expect(btn(root).disabled).toBe(true);
+    release();
+    await answered;
+    await settle();
+    expect(btn(root).disabled).toBe(false);
+  });
+
+  it('Approve stays locked while the reload after a hidden-tab answer is still out, and unlocks when it ends', async () => {
+    const { root } = await open();
+    let release!: () => void;
+    navigationHooks.onInvalidateAll = () => new Promise<void>((r) => (release = r));
+    const land = await beginEnhanced(approveForm(root)!);
+    await goTab(root, 'Profile');
+    const answered = land(result(409, MISMATCH));
+    await settle();
+    await goTab(root, 'Boot prompt');
+    expect(btn(root).disabled).toBe(true);
+    release();
+    await answered;
+    await settle();
+    expect(btn(root).disabled).toBe(false);
+  });
 });

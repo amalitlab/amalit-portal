@@ -152,7 +152,7 @@
   let openSubTabs = $state<ChatbotSubTab[]>([{ id: 'index', label: 'Overview' }]);
   let activeSubTab = $state<string>('index');
 
-  function openConversatiisBootTabActive(loc: string, label: string) {
+  function openConversationTab(loc: string, label: string) {
     const tabId = `conv:${loc}`;
     if (!openSubTabs.find((t) => t.id === tabId)) {
       openSubTabs = [...openSubTabs, { id: tabId, label, kind: 'conversation', loc }];
@@ -1688,7 +1688,7 @@
               nodes={conversationRows}
               searchPlaceholder="Search conversations..."
               emptyLabel="No conversations yet. Use the conversation editor to add one."
-              onselect={(row) => openConversatiisBootTabActive(row.loc, row.name)}
+              onselect={(row) => openConversationTab(row.loc, row.name)}
             />
             {/if}
           </section>
