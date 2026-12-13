@@ -183,7 +183,7 @@
   });
 
   const inputClass =
-    'w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-500';
+    'w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400';
 </script>
 
 <svelte:head><title>{t('install.page.title-prefix', 'Install')} {agent.name} · {org.name} · Hadron</title></svelte:head>
@@ -316,7 +316,7 @@
             aria-invalid={!!urnError}
             aria-describedby={urnError ? 'installUrnError installUrnHelp' : 'installUrnHelp'}
             {...$installConstraints.urn}
-            class="w-full rounded-r-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-500 {urnError ? 'border-red-500 focus:border-red-500' : ''}"
+            class="w-full rounded-r-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400 {urnError ? 'border-red-500 focus:border-red-500' : ''}"
           />
         </div>
         <p id="installUrnHelp" class="mt-1 text-xs text-zinc-400">

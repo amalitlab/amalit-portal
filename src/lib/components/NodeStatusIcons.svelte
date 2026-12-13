@@ -72,7 +72,7 @@
       ? DONE[kind]
       : look === 'attention'
         ? 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
-        : 'text-zinc-400 hover:bg-zinc-100 dark:text-zinc-500 dark:hover:bg-zinc-800';
+        : 'text-zinc-500 hover:bg-zinc-100 dark:text-zinc-500 dark:hover:bg-zinc-800';
 
   function toggle(kind: Kind) {
     if (pinned === kind) hovered = null; // a click that unpins closes it even under the pointer

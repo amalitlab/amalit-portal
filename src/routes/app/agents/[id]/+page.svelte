@@ -506,7 +506,7 @@
   }));
   let confirmDelete = $state(untrack(() => !!submittedForm<DeleteAgentForm>(form, 'deleteAgent')));
 
-  const inputClass = "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-500";
+  const inputClass = "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400";
 
   function urnSlug(urn: string): string {
     // The agent slug is the LAST ':'-segment. `Agent.urn` is server-canonicalized
@@ -1893,7 +1893,7 @@
                   aria-invalid={!!agentUrnError}
                   aria-describedby={agentUrnError ? 'editUrnError' : undefined}
                   {...$agentSettingsConstraints.urnSlug}
-                  class="w-full rounded-r-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-500 {agentUrnError ? 'border-red-500 focus:border-red-500' : ''}" />
+                  class="w-full rounded-r-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400 {agentUrnError ? 'border-red-500 focus:border-red-500' : ''}" />
               </div>
               {#if agentUrnError}
                 <p id="editUrnError" role="alert" class="mt-1 text-xs text-red-600 dark:text-red-400">{agentUrnError}</p>

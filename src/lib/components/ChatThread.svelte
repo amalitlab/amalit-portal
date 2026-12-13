@@ -244,10 +244,10 @@
   // Professional avatar colors for different senders
   function getSenderColor(index: number) {
     const colors = [
-      { avatar: 'bg-slate-400 dark:bg-slate-500', avatar_text: 'text-white dark:text-white' },
-      { avatar: 'bg-slate-500 dark:bg-slate-600', avatar_text: 'text-white dark:text-white' },
-      { avatar: 'bg-slate-600 dark:bg-slate-700', avatar_text: 'text-white dark:text-white' },
-      { avatar: 'bg-slate-700 dark:bg-slate-800', avatar_text: 'text-white dark:text-white' },
+      { avatar: 'bg-slate-500 dark:bg-slate-500', avatar_text: 'text-white dark:text-white' },
+      { avatar: 'bg-slate-600 dark:bg-slate-600', avatar_text: 'text-white dark:text-white' },
+      { avatar: 'bg-slate-700 dark:bg-slate-700', avatar_text: 'text-white dark:text-white' },
+      { avatar: 'bg-slate-800 dark:bg-slate-800', avatar_text: 'text-white dark:text-white' },
     ];
     return colors[index % colors.length];
   }
@@ -415,12 +415,12 @@
           disabled={$sendSubmitting}
           onkeydown={handleKeydown}
           aria-invalid={!!sendError}
-          class="flex-1 resize-none rounded-lg border border-zinc-300 bg-white px-4 py-3 text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-white dark:placeholder-zinc-500"
+          class="flex-1 resize-none rounded-lg border border-zinc-300 bg-white px-4 py-3 text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-white dark:placeholder-zinc-400"
         ></textarea>
         <button
           type="submit"
           disabled={!$sendFormData.content.trim() || $sendSubmitting}
-          class="self-end rounded-lg bg-indigo-600 px-4 py-3 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50 disabled:cursor-not-allowed dark:bg-indigo-500 dark:hover:bg-indigo-600"
+          class="self-end rounded-lg bg-indigo-600 px-4 py-3 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed dark:bg-indigo-600 dark:hover:bg-indigo-700"
         >
           {$sendSubmitting ? 'Sending...' : 'Send'}
         </button>

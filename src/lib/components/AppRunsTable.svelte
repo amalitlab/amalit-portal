@@ -74,7 +74,7 @@
   const ACTIVE = ['PENDING', 'RUNNING'];
   const allPressed = $derived(controls.statuses.length === 0);
   const activePressed = $derived(controls.statuses.length === ACTIVE.length && ACTIVE.every(x => controls.statuses.includes(x as never)));
-  const pressedClass = (on: boolean) => on ? 'border-indigo-600 bg-indigo-600 text-white dark:border-indigo-400 dark:bg-indigo-500' : 'border-zinc-300 bg-white text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100';
+  const pressedClass = (on: boolean) => on ? 'border-indigo-600 bg-indigo-600 text-white dark:border-indigo-400 dark:bg-indigo-600' : 'border-zinc-300 bg-white text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100';
   function query(change: Partial<RunsQuery>): RunsQuery { return { page: controls.page, statuses: controls.statuses, sort: controls.sort, dir: controls.dir, ...change }; }
   async function navigate(next: RunsQuery, replaceState = false) {
     const id = ++epoch, ref = appRef;
