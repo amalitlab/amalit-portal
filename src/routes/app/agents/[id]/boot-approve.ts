@@ -67,12 +67,16 @@ export function createBootApprove(initial: ApproveForm, hooks: BootApproveHooks)
     readingBack.set(false);
     readBackFailed.set(failed);
   };
-  function readBack(): Promise<void> {
-    const read = ++latestRead;
+  /** Starts the bound on a read that is out, whoever asked for it. Returns its number. */
+  function awaitRead(): number {
     awaitingUsableRead = true;
     readingBack.set(true);
     clearTimeout(timer);
     timer = setTimeout(() => settleRead(true), READ_BACK_TIMEOUT_MS);
+    return ++latestRead;
+  }
+  function readBack(): Promise<void> {
+    const read = awaitRead();
     // A rejection says nothing once a newer read-back is out, or a usable read has already arrived.
     return invalidateAll().then(() => {}, () => {
       if (read === latestRead && awaitingUsableRead) settleRead(true);
@@ -117,6 +121,8 @@ export function createBootApprove(initial: ApproveForm, hooks: BootApproveHooks)
       // reader is not pulled back. The server may have acted, so the panel still reads it back. A redirect (the
       // session ended) is left to kit.
       if (!hooks.shown() && result.type !== 'redirect') { cancel(); const press = answered; readBack().finally(() => release(press)); return; }
+      // portal#3259: superforms awaits its own refresh before it applies a success, so only the bound is added here.
+      if (result.type === 'success') { awaitRead(); return; }
       if (result.type !== 'failure') return;
       const message = said?.form?.message;
       if (message?.type === 'error') hooks.onApprovalError(message.text);
