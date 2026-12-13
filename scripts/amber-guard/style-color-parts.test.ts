@@ -86,4 +86,10 @@ describe('style:color assembled across parts', () => {
     const d = `style:color="#${pick.repeat(7)}"`;
     expect(scan(el(d))).toEqual([unresolvedOf(d)]);
   });
+  it('a step whose raw product passes the cap but whose distinct results fit is still assessed', () => {
+    const zeros = `{x ? '' : '0'}`.repeat(8);
+    const wide = `{a ? '' : b ? '0' : c ? '00' : d ? '000' : e ? '0000' : f ? '00000' : g ? '000000' : '0000000'}`;
+    const d = `style:color="#c467${zeros}${wide}"`;
+    expect(scan(el(d))).toEqual([weakOf(d)]);
+  });
 });

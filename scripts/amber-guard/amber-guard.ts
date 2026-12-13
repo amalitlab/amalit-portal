@@ -111,8 +111,11 @@ export function inspectSource(file: string, source: string, colors: readonly str
     for (const part of parts) {
       const options = part?.type === 'Text' ? { values: [String(part.data ?? '')], open: false } : part?.type === 'ExpressionTag' ? colorValues(part.expression) : { values: [], open: true };
       open ||= options.open;
-      if (acc.length * options.values.length > MAX_ASSEMBLED) return { weak: false, open: true };
-      acc = [...new Set(acc.flatMap((prefix) => options.values.map((option) => prefix + option)))];
+      const distinct = [...new Set(options.values)];
+      // Bound the work before enumerating, then judge the cap on distinct results.
+      if (acc.length * distinct.length > MAX_ASSEMBLED * MAX_ASSEMBLED) return { weak: false, open: true };
+      acc = [...new Set(acc.flatMap((prefix) => distinct.map((option) => prefix + option)))];
+      if (acc.length > MAX_ASSEMBLED) return { weak: false, open: true };
     }
     return { weak: acc.some((value) => isWeakColor(value) || weakColorPart.test(value)), open };
   };
