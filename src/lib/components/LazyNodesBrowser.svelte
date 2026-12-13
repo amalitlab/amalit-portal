@@ -336,7 +336,15 @@
   const focusedAt = $derived(focusedKey === null ? -1 : flatRows.findIndex((r) => rowKey(r) === focusedKey));
   const pinned = $derived(focusedAt !== -1 && (focusedAt < first || focusedAt >= last) ? { row: flatRows[focusedAt], at: focusedAt, above: focusedAt < first } : null);
   // One keyed list, so a row that scrolls out of the window while it holds focus is the same DOM node, never a remount.
-  const renderedRows = $derived(pinned ? (pinned.above ? [pinned.row, ...windowed] : [...windowed, pinned.row]) : windowed);
+  // A Tab probe mounts one more row beside the pinned one (never in place of it), so the focused row is not remounted.
+  let probeKey = $state<string | null>(null);
+  const probeAt = $derived(probeKey === null ? -1 : flatRows.findIndex((r) => rowKey(r) === probeKey));
+  const probe = $derived(probeAt !== -1 && (probeAt < first || probeAt >= last) && rowKey(flatRows[probeAt]) !== focusedKey ? { row: flatRows[probeAt], at: probeAt, above: probeAt < first } : null);
+  const renderedRows = $derived.by(() => {
+    // The probe sits on its own side of the window, where it would be pinned: if it takes focus it never moves in the DOM.
+    const rows = pinned ? (pinned.above ? [pinned.row, ...windowed] : [...windowed, pinned.row]) : windowed;
+    return probe ? (probe.above ? [probe.row, ...rows] : [...rows, probe.row]) : rows;
+  });
   const rowTabbables = (li: Element) => [...li.querySelectorAll<HTMLElement>('a[href], button')].filter((el) => el.tabIndex >= 0);
   let treeList = $state<HTMLElement>();
   function trackFocus(e: FocusEvent) {
@@ -349,30 +357,31 @@
   }
   // A pinned row is first or last in the DOM, so the browser's Tab from it would skip the rows between it and the window.
   // From its edge control, move focus to the neighbouring row in tree order ourselves; the window follows the scroll.
-  // The target is what the neighbour actually renders: a row with no focusable control is stepped over, and when no row
-  // that way has one, focus goes back to where it was and the browser's own Tab runs (Tab is only cancelled once a target took focus).
+  // The target is what the neighbour actually renders: each candidate is mounted beside the pinned row (which stays
+  // put, so the focused control is never remounted) and the first one with a focusable control takes focus. Tab is
+  // cancelled only once a target has focus; with none, nothing moves and the browser's own Tab runs.
   function tabFromPinned(e: KeyboardEvent) {
     if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey || !pinned || !treeList) return;
     const li = rowEl(e.target);
     if (!li || rowKeys.get(li) !== focusedKey) return;
     const own = rowTabbables(li);
-    const from = own.indexOf(e.target as HTMLElement);
-    if (from === -1 || from !== (e.shiftKey ? 0 : own.length - 1)) return;
-    const home = focusedKey;
+    if (own.indexOf(e.target as HTMLElement) !== (e.shiftKey ? 0 : own.length - 1)) return;
     const step = e.shiftKey ? -1 : 1;
-    for (let next = pinned.at + step; next >= 0 && next < flatRows.length; next += step) {
-      focusedKey = rowKey(flatRows[next]);
+    try {
+      for (let next = pinned.at + step; next >= 0 && next < flatRows.length; next += step) {
+        const key = rowKey(flatRows[next]);
+        probeKey = key;
+        flushSync();
+        const nextLi = [...treeList.querySelectorAll<HTMLElement>('li')].find((el) => rowKeys.get(el) === key);
+        const theirs = nextLi ? rowTabbables(nextLi) : [];
+        const target = e.shiftKey ? theirs[theirs.length - 1] : theirs[0];
+        target?.focus();
+        if (target && document.activeElement === target) { e.preventDefault(); return; }
+      }
+    } finally {
+      probeKey = null;
       flushSync();
-      const nextLi = [...treeList.querySelectorAll<HTMLElement>('li')].find((el) => rowKeys.get(el) === focusedKey);
-      const theirs = nextLi ? rowTabbables(nextLi) : [];
-      const target = e.shiftKey ? theirs[theirs.length - 1] : theirs[0];
-      if (target) { e.preventDefault(); target.focus(); return; }
     }
-    // Nothing focusable that way: the pinned row is mounted again and takes its focus back, then the browser tabs on.
-    focusedKey = home;
-    flushSync();
-    const homeLi = [...treeList.querySelectorAll<HTMLElement>('li')].find((el) => rowKeys.get(el) === home);
-    homeLi && rowTabbables(homeLi)[from]?.focus();
   }
 
   const nodeHref = (n: TreeRow) => `/app/memories/${n.memoryId}/nodes/${n.id}`;
@@ -942,7 +951,7 @@
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
       <ul data-testid="tree-list" bind:this={treeList} onfocusin={trackFocus} onfocusout={releaseFocus} onkeydown={tabFromPinned} aria-label={t('nodes-tab.tree', 'Tree')} style:position="relative" style:height="{flatRows.length * rowHeight}px" style:padding-top="{first * rowHeight}px" style:box-sizing="border-box">
         {#each renderedRows as row (rowKey(row))}
-          {@render treeRow(row, pinned && rowKey(row) === focusedKey ? pinned.at : null)}
+          {@render treeRow(row, pinned && rowKey(row) === focusedKey ? pinned.at : probe && rowKey(row) === probeKey ? probe.at : null)}
         {/each}
       </ul>
     </div>

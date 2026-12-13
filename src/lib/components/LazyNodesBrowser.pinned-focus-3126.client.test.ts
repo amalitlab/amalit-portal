@@ -128,8 +128,11 @@ it('Tab from a pinned row whose only followers render no control is left to the 
   const control = await emptyFolderScrolledAway();
   expect(tab(control)).toBe(true);
   await new Promise((r) => setTimeout(r, 0));
-  expect(active()?.getAttribute('aria-label')).toBe('Collapse');
-  expect(active()?.closest('li')?.textContent).toContain('zfolder');
+  // The probe never remounted the focused row: it is the very same node, still focused, and no probe row is left behind.
+  expect(control.isConnected).toBe(true);
+  expect(active()).toBe(control);
+  expect(root().querySelectorAll('[data-testid="tree-list"] > li').length).toBeLessThan(40);
+  expect([...root().querySelectorAll('[data-testid="tree-list"] > li')].some((li) => li.textContent?.includes('No child nodes.'))).toBe(false);
 });
 
 it('Shift+Tab from the pinned folder steps over a row that renders no control to the one above', async () => {
