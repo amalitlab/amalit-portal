@@ -22,7 +22,7 @@ export type BootApproveHooks = {
 /** What the panel reads of the compiled prompt: enough to tell whether it moved on from the one that was pressed. */
 export type ApproveSubject = { id: string; revision: number; pending: boolean };
 
-/** portal#3238: how long a read-back may take before the tab says it has not arrived. */
+/** portal#3238, portal#3256: how long a reload of the tab (read-back or Refresh) may take before it says it has not arrived. */
 export const READ_BACK_TIMEOUT_MS = 15_000;
 
 /** A read that shows what is there. A failed boot prompt read comes back as data too, and does not count. */
@@ -57,8 +57,9 @@ export function createBootApprove(initial: ApproveForm, hooks: BootApproveHooks)
   const readBackFailed = writable(false);
   const readingBack = writable(false);
   let awaitingUsableRead = false;
-  // The press a retry was made for. A usable read releases it, never the retry's promise, which may end without a load.
-  let retried: Press | null = null;
+  // The press a retry or a Refresh was made for. A usable read releases it, never their promise: kit resolves a
+  // superseded `invalidateAll()` without applying a load, and the panel that asked may be gone (portal#3256).
+  let rereading: Press | null = null;
   let latestRead = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const settleRead = (failed: boolean) => {
@@ -131,17 +132,15 @@ export function createBootApprove(initial: ApproveForm, hooks: BootApproveHooks)
     /** The reader asks for the failed read-back again. It only re-reads: nothing is sent to the server's mutations. */
     retryReadBack() {
       if (get(readingBack)) return;
-      retried = answered;
+      rereading = answered;
       void readBack();
     },
     /** A load of the tab arrived. */
     onTabRead(source: BootSourceView | undefined) {
-      if (!awaitingUsableRead && !get(readBackFailed)) return;
       const usable = isUsableBootSource(source);
-      if (usable) {
-        awaitingUsableRead = false;
-        release(retried);
-      }
+      if (usable) release(rereading);
+      if (!awaitingUsableRead && !get(readBackFailed)) return;
+      if (usable) awaitingUsableRead = false;
       settleRead(!usable);
     },
     dispose() { clearTimeout(timer); },
@@ -151,9 +150,9 @@ export function createBootApprove(initial: ApproveForm, hooks: BootApproveHooks)
       if (subject.id !== answered.nodeId || String(subject.revision) !== answered.revision || !subject.pending) release(answered);
     },
     /**
-     * The reader starts a Refresh. Call the returned function when it completes: the panel is then re-read, whatever it
-     * shows. It releases only the press that was answered when the Refresh began, never a later one (Jamir, F1).
+     * The reader starts a Refresh. The next usable read re-reads the panel, so it releases the press that is answered
+     * now, whatever it shows, and never a later one (Jamir, F1).
      */
-    onRefreshStart() { const press = answered; return () => release(press); },
+    onRefreshStart() { rereading = answered; },
   };
 }
