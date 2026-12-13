@@ -224,3 +224,43 @@ it('row 15: the assertion mode label and rationale summary on each verdict fill'
       expect(ratio(colour(classes, 'text', 'dark:'), fill)).toBeGreaterThanOrEqual(4.5);
   }
 });
+
+// The sites added to the issue after its first freeze: the same two pairs at eleven more places.
+describe('more sites of rows 3 and 10 (#3160)', () => {
+  it('row 10: every other green-100 chip, and no light green-700 on green-100 is left', () => {
+    const files = [
+      `${lib}/flow/FlowNodeCard.svelte`,
+      `${lib}/flow/ConversationGroupCard.svelte`,
+      `${lib}/AiServiceConfigManager.svelte`,
+      'src/routes/app/orgs/[id]/memories/+page.svelte',
+      'src/routes/app/orgs/[id]/agents/+page.svelte',
+      'src/routes/app/agents/[id]/conversations/+page.svelte',
+      'src/routes/app/orgs/[id]/integrations/+page.svelte',
+    ];
+    for (const file of files) {
+      const chips = source(file)
+        .split('\n')
+        .filter((l) => /(?<![\w:-])bg-green-100(?![\w/])/.test(l));
+      expect(chips.length, file).toBeGreaterThan(0);
+      for (const line of chips) {
+        expect(line, file).toMatch(/(?<![\w:-])text-green-800/);
+        expect(line, file).not.toMatch(/(?<![\w:-])text-green-700/);
+      }
+    }
+    expect(ratio('green-800', 'green-100')).toBeGreaterThanOrEqual(4.6);
+  });
+
+  for (const file of [
+    `${lib}/ChatThread.svelte`,
+    `${lib}/TeamChatThread.svelte`,
+    `${lib}/agent-tasks/TaskFindings.svelte`,
+    `${lib}/WorklogTable.svelte`,
+  ]) {
+    it(`row 3: white on the primary button of ${file.split('/').pop()}, at rest and hovered, in both themes`, () => {
+      const button = site(file, /class="([^"]*dark:bg-indigo-\d00[^"]*text-white[^"]*|[^"]*text-white[^"]*dark:bg-indigo-\d00[^"]*)"/);
+      for (const prefix of ['', 'hover:', 'dark:', 'dark:hover:']) {
+        expect(ratio('white', colour(button, 'bg', prefix)), `${prefix}bg`).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+  }
+});
