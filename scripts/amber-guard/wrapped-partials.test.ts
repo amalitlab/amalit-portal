@@ -57,6 +57,15 @@ describe('a partial text class under a wrapper is reported', () => {
   });
 });
 
+describe('outside a const, parentheses get what the bare form gets', () => {
+  it.each(["use('text-amber-' + '600');", "use(('text-amber-') + '600');"])('reports weak and partial for %s', (source) => {
+    expect(ts(source)).toEqual([
+      { file: 'src/example.ts', kind: 'weak', signature: `encoded text-amber-600 @ ${source.slice(4, -2)}` },
+      partial('ts', source),
+    ]);
+  });
+});
+
 describe('what the wrapper read leaves alone', () => {
   it('keeps a parenthesised literal that completes in a const as one weak finding', () => {
     const source = "const x = ('text-amber-') + '600';";
