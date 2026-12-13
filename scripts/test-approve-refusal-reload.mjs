@@ -120,7 +120,10 @@ try {
         });
         let documents = 0;
         page.on('request', (r) => { if (r.isNavigationRequest()) documents++; });
+        // The old page says it too, until kit's new document replaces it: look only after that one has arrived.
+        const arrived = times === 'every' ? page.waitForEvent('load') : null;
         await page.getByTestId('approve-revision').click();
+        await arrived;
         // By attribute, not by role: the status popup's copy is `aria-hidden` (the page's announcer says it instead).
         const alert = page.locator('[role=alert]').filter({ hasText: REFUSAL });
         await alert.waitFor({ timeout: 15_000 });
@@ -136,7 +139,8 @@ try {
         assert.equal(await page.getByTestId('approve-revision').count(), times === 'every' ? 1 : 0, `${label}: the page, or the error page`);
         if (card && times === 'every') assert.equal(await page.getByTestId('question-approval-error').textContent(), REFUSAL, `${label}: in the card`);
         if (shots) await alert.scrollIntoViewIfNeeded().then(() => page.screenshot({ path: `${shots}/${card ? 'card' : 'panel'}-${failure}-${times}.png` }));
-        // One document only.
+        // One document only. Nothing is left to show, which also holds before the next document has hydrated.
+        assert.equal(await page.evaluate(() => sessionStorage.getItem('portal:approve-refusal')), null, `${label}: read once`);
         await page.unroute('**/__data.json*');
         await page.reload();
         await page.getByTestId('approve-revision').waitFor({ state: 'attached' });
