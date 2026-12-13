@@ -682,6 +682,40 @@ describe('portal#3235: a reload that never settles does not keep Approve locked 
     expect(btn(root).disabled).toBe(true);
   });
 
+  it('an earlier success whose refresh settles late does not unlock a later answered press', async () => {
+    const { root, props, reload } = await open();
+    let settleFirst!: () => void;
+    navigationHooks.onInvalidateAll = () => new Promise<void>((r) => (settleFirst = r));
+    const first = await beginEnhanced(approveForm(root)!);
+    void first(OK());
+    await settle();
+    await reload(next6);
+    await pressAndHang(root, props, result(200, 'Revision 6 approved.', 'success'));
+    settleFirst();
+    await settle();
+    expect(btn(root).disabled).toBe(true);
+    expect(await nextPress(root)).toEqual([]);
+  });
+
+  it('after the answer, a read of the same revision still pending keeps it locked', async () => {
+    const { root, props, reload } = await open();
+    await pressAndHang(root, props, OK());
+    await reload(view(compiled(5)));
+    expect(btn(root).disabled).toBe(true);
+  });
+
+  it.each([
+    ['nothing pending at the same revision', compiled(5, { pending: false })],
+    ['another compiled node at the same revision', compiled(5, { id: 'c2' })],
+  ])('after the answer, a read showing %s unlocks it', async (_n, next) => {
+    const { root, props, reload } = await open();
+    await pressAndHang(root, props, OK());
+    await reload(view(next));
+    // A pending read brings the button back; one with nothing pending removes the panel, so show the same form again.
+    if (!next.pending) await reload(view(compiled(5)));
+    expect(btn(root).disabled).toBe(false);
+  });
+
   it('a reload that settles late does not unlock the next press', async () => {
     const { root, props, reload } = await open();
     let settleFirst!: () => void;
