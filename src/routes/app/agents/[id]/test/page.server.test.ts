@@ -66,11 +66,13 @@ const inheritedFromOrg: Resolution = { ownerType: 'ORGANIZATION' };
 
 const readinessCalls: unknown[] = [];
 
+/** What the Tester's find-one read returns for an Agent: its organization is stated, never inferred. */
+type AgentLookupResult = { id: string; organizationId: string | null; [field: string]: unknown };
 /**
- * `lookupAgents`, when given, is what the find-one read answers, on its own: an Agent the caller can
+ * `agentLookupResults`, when given, is what the find-one read answers, on its own: an Agent the caller can
  * read but that the lists do not carry. Omitted, the read is derived from the lists (the usual case).
  */
-function routeMyOrgs(data: { organizations: unknown[]; ownedAgents?: unknown[]; lookupAgents?: Array<{ id: string }> }, resolution: Resolution = { ownerType: 'AGENT' }) {
+function routeMyOrgs(data: { organizations: unknown[]; ownedAgents?: unknown[]; agentLookupResults?: AgentLookupResult[] }, resolution: Resolution = { ownerType: 'AGENT' }) {
   readinessCalls.length = 0;
   mockRequest.mockImplementation(async (query: string, vars: unknown) => {
     // portal#3063: the Tester finds the Agent by ref, then reads that Agent's one organization.
@@ -78,7 +80,7 @@ function routeMyOrgs(data: { organizations: unknown[]; ownedAgents?: unknown[]; 
     const orgs = data.organizations as Array<{ id: string; name: string; agents?: Array<{ id: string }> }>;
     if (query === TESTER_AGENT_QUERY) {
       const ref = (vars as { ref: string }).ref;
-      if (data.lookupAgents) return { agent: data.lookupAgents.find((x) => x.id === ref) ?? null };
+      if (data.agentLookupResults) return { agent: data.agentLookupResults.find((x) => x.id === ref) ?? null };
       for (const o of orgs) {
         const a = (o.agents ?? []).find((x) => x.id === ref);
         if (a) return { agent: { ...a, organizationId: o.id } };
@@ -449,7 +451,7 @@ describe('/app/agents/[id]/test loader', () => {
 
   it('portal#3262: an Agent the lookup resolves but no applicable list carries is the same 404', async () => {
     // The find-one read succeeds (agent-aaa, org-a), yet org-a's list omits it and the caller owns nothing.
-    routeMyOrgs({ organizations: [{ ...orgA, agents: [] }], lookupAgents: [agentConfigured] });
+    routeMyOrgs({ organizations: [{ ...orgA, agents: [] }], agentLookupResults: [agentConfigured] });
     const load = await importLoad();
     await expect(load(ev({ agentId: 'agent-aaa' }))).rejects.toMatchObject({ status: 404 });
     const queries = mockRequest.mock.calls.map(([query]) => query);
@@ -458,10 +460,24 @@ describe('/app/agents/[id]/test loader', () => {
     expect(queries).not.toContain(AI_CONFIG_READINESS_QUERY);
   });
 
-  it('portal#3262: an org-less Agent the lookup resolves is admitted only through the caller\'s own list', async () => {
-    routeMyOrgs({ organizations: [], ownedAgents: [], lookupAgents: [personalAgent] });
+  it('portal#3262: an org-less Agent the lookup resolves is a 404 when the caller\'s own list lacks it', async () => {
+    routeMyOrgs({ organizations: [], ownedAgents: [], agentLookupResults: [personalAgent] });
     const load = await importLoad();
     await expect(load(ev({ agentId: 'agent-personal' }))).rejects.toMatchObject({ status: 404 });
+    const lookups = mockRequest.mock.calls.filter(([q]) => q === TESTER_AGENT_QUERY);
+    expect(lookups.map(([, v]) => v)).toEqual([{ ref: 'agent-personal' }]);
+    const queries = mockRequest.mock.calls.map(([q]) => q);
+    expect(queries).toContain(MY_AGENTS_QUERY);
+    expect(queries).not.toContain(ORG_LISTED_AGENTS_QUERY);
+    expect(queries).not.toContain(AI_CONFIG_READINESS_QUERY);
+  });
+
+  it('portal#3262: the same org-less lookup is admitted once the caller\'s own list carries the Agent', async () => {
+    routeMyOrgs({ organizations: [], ownedAgents: [personalAgent], agentLookupResults: [personalAgent] });
+    const load = await importLoad();
+    const result = (await load(ev({ agentId: 'agent-personal' }))) as { agent: { id: string }; org: unknown };
+    expect(result.agent.id).toBe('agent-personal');
+    expect(result.org).toBeNull();
   });
 
   it('lets an agent or organization read error propagate (no silent 404)', async () => {

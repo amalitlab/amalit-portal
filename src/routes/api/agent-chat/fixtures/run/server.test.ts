@@ -453,10 +453,16 @@ describe('POST /api/agent-chat/fixtures/run', () => {
 
   it('portal#3262: 404 when the lookup resolves the agent but the scope check excludes it, and no chat starts', async () => {
     const outsider = { id: 'agent-other', name: 'O', urn: 'hrn:agent:o', organizationId: 'org-x', systemMemoryId: 'sys-mem-x' };
-    mockRequest.mockImplementation(async (query: string, vars?: unknown) => {
-      if (query === TESTER_AGENT_QUERY) return { agent: (vars as { ref?: string }).ref === 'agent-other' ? outsider : null };
+    mockRequest.mockImplementation(async (query: string, vars?: { ref?: string }) => {
+      if (query === TESTER_AGENT_QUERY) {
+        if (vars?.ref !== 'agent-other') throw new Error(`Unexpected Agent ref: ${String(vars?.ref)}`);
+        return { agent: outsider };
+      }
       // The caller is in no list that carries it: org-x's agents omit it, and the caller owns nothing.
-      if (query === ORG_LISTED_AGENTS_QUERY) return { organization: { id: 'org-x', name: 'X', agents: [] } };
+      if (query === ORG_LISTED_AGENTS_QUERY) {
+        if (vars?.ref !== 'org-x') throw new Error(`Unexpected organization ref: ${String(vars?.ref)}`);
+        return { organization: { id: 'org-x', name: 'X', agents: [] } };
+      }
       if (query === MY_AGENTS_QUERY) return { agents: { items: [], total: 0 } };
       throw new Error('unexpected ' + query);
     });
