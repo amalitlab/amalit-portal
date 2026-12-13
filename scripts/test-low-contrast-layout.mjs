@@ -122,6 +122,7 @@ try {
     check(await measure({ dark, surfaces, cases }), 4.5);
 
     const under = dark ? ['bg-zinc-900', 'bg-zinc-950'] : ['bg-white', 'bg-zinc-50'];
+    const measured = [];
     for (const { classes, icon, on } of barTheme[name].sides) {
       for (const colour of classes.filter((c) => /^(text|placeholder)-[a-z]+-\d+$/.test(c))) {
         const placeholder = colour.startsWith('placeholder-');
@@ -129,8 +130,13 @@ try {
         const barCases = on.map((wrap) => ({ tag: placeholder ? 'input' : 'span', wrap, classes: `bg-transparent ${colour}`,
           pseudo: placeholder ? '::placeholder' : null, label: `${name} command bar ${colour} on ${wrap}` }));
         check(await measure({ dark, surfaces: under, cases: barCases }), icon ? 3 : 4.5);
+        measured.push(...on.map((wrap) => ({ colour, wrap })));
       }
     }
+    // A rewrite the pair regexes miss measures nothing, so say which cases must have run (#3229).
+    assert.ok(measured.some(({ colour }) => colour.startsWith('placeholder-')), `${name}: no command bar placeholder case ran`);
+    assert.ok(measured.some(({ colour, wrap }) => colour.startsWith('text-red-') && wrap.startsWith('bg-red-')),
+      `${name}: the command bar error row was not measured on its own fill`);
   }
 
   // The measurement must see a failing pair: an always-dark field keeps its own fill in dark, where no rule overrides.
