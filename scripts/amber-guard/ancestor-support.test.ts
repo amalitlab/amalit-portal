@@ -215,3 +215,69 @@ describe('the finding element subtree', () => {
     expect(checkContents(contents)).toEqual([]);
   });
 });
+
+describe('attribute names are case-insensitive', () => {
+  const refused = expect.stringContaining('Stale, ambiguous or reused support anchor');
+  const entryFor = (input: string) => {
+    const found = findings(input);
+    return { found, entry: { ...found.find((item) => item.kind === 'weak')!, reason: 'Existing fixture', support } as Exception };
+  };
+  const backgrounds = ['CLASS="bg-black"', 'Class="bg-black"', 'Style="background:black"', 'STYLE="background-color: black"'];
+  it.each(backgrounds)('refuses %s on an intermediate element', (attr) => {
+    const input = `${anchor}\n<div ${attr}>\n${child}\n</div>\n</div>`;
+    expect(check(input)).toContainEqual(refused);
+  });
+  it.each(backgrounds)('refuses %s on the finding element itself', (attr) => {
+    const { found, entry } = entryFor(`${anchor}\n<span class="text-amber-700" ${attr}>A</span>\n</div>`);
+    expect(validateFindings(found, [entry])).toContainEqual(refused);
+  });
+  it.each(backgrounds)('refuses %s within the finding element', (attr) => {
+    const input = `${anchor}\n<div class="text-amber-700"><span ${attr}>A</span></div>\n</div>`;
+    const { found, entry } = entryFor(input);
+    expect(validateFindings(found, [entry])).toContainEqual(refused);
+  });
+  it.each(backgrounds)('refuses %s as a competing background on the anchor', (attr) => {
+    const opening = `<div class="bg-amber-50" ${attr}>`;
+    const input = `${opening}\n${child}\n</div>`;
+    expect(check(input, [{ ...exception, support: { ...support, ancestorStartTag: opening } }])).toContainEqual(refused);
+  });
+  it('refuses an anchor carrying two class attributes as ambiguous', () => {
+    const opening = '<div class="bg-amber-50" CLASS="rounded">';
+    expect(check(`${opening}\n${child}\n</div>`, [{ ...exception, support: { ...support, ancestorStartTag: opening } }])).toContainEqual(refused);
+  });
+  it('keeps neutral and lowercase controls unchanged', () => {
+    expect(check(`${anchor}\n<div CLASS="rounded">\n${child}\n</div>\n</div>`)).toEqual([]);
+    expect(check(`${anchor}\n<div Style="color: black">\n${child}\n</div>\n</div>`)).toEqual([]);
+    expect(check(`${anchor}\n<div class="bg-black">\n${child}\n</div>\n</div>`)).toContainEqual(refused);
+  });
+});
+
+describe('a literal <style> element in the finding element', () => {
+  const refused = expect.stringContaining('Stale, ambiguous or reused support anchor');
+  const run = (contents: string) => {
+    const found = findings(`${anchor}\n<div class="text-amber-700">${contents}</div>\n</div>`);
+    return validateFindings(found, [{ ...found.find((item) => item.kind === 'weak')!, reason: 'Existing fixture', support } as Exception]);
+  };
+  it.each(['<style>.x{background:black}</style>A', '<section><style>.x{background:black}</style>A</section>'])('refuses %s', (contents) => {
+    expect(run(contents)).toContainEqual(refused);
+  });
+  it('still accepts a neutral static child', () => {
+    expect(run('<span class="rounded">A</span>')).toEqual([]);
+  });
+});
+
+describe('a literal <style> element elsewhere in the fragment', () => {
+  const refused = expect.stringContaining('Stale, ambiguous or reused support anchor');
+  it.each([
+    `${anchor}\n${child}\n</div>\n<section><style>.x{background:black}</style></section>`,
+    `<section><style>.x{background:black}</style></section>\n${anchor}\n${child}\n</div>`,
+    `${anchor}\n<style>.x{background:black}</style>\n${child}\n</div>`,
+    `${anchor}\n${child}\n</div>\n{#if flag}<style>.x{background:black}</style>{/if}`,
+  ])('refuses support for %s', (input) => {
+    expect(check(input)).toContainEqual(refused);
+  });
+  it('accepts a non-lowercase anchor class spelling', () => {
+    const opening = '<div CLASS="bg-amber-50">';
+    expect(check(`${opening}\n${child}\n</div>`, [{ ...exception, support: { ...support, ancestorStartTag: opening } }])).toEqual([]);
+  });
+});
