@@ -158,7 +158,7 @@ export function inspectSource(file: string, source: string, colors: readonly str
   if (/\.(?:html|svg|md)$/.test(file)) {
     type MarkupNode = { tagName?: string; namespaceURI?: string; childNodes?: MarkupNode[]; content?: MarkupNode; attrs?: { name: string; value: string }[]; sourceCodeLocation?: { attrs?: Record<string, { startOffset: number; endOffset: number }> } };
     const seenAttributes = new Set<number>();
-    const scanMarkup = (markup: string, offset: number | null, excluded: Array<[number, number]> = []) => {
+    const scanMarkup = (markup: string, offset: number | null, excluded: Array<[number, number]> = [], unmappedCode = false) => {
       const errors: string[] = [];
       const tree = parseFragment(markup, { sourceCodeLocationInfo: true, onParseError: (error) => errors.push(error.code) });
       if (errors.some((error) => error !== 'missing-semicolon-after-character-reference')) findings.push({ file, kind: 'unresolved', signature: `unparseable markup @ ${normalize(markup)}` });
@@ -177,10 +177,8 @@ export function inspectSource(file: string, source: string, colors: readonly str
           if (!/&(?:#|[a-z])/i.test(attrRaw)) continue;
           // marked normalizes CRLF and strips block/list prefixes. Only map an
           // attribute back when its spelling is unique; ambiguity fails closed.
-          // An unlocatable code token needs no special case here: a code
-          // occurrence of the same spelling makes it non-unique anyway.
           const first = offset === null ? source.indexOf(attrRaw) : offset + loc.startOffset;
-          if (first < 0 || (offset === null && (/[\r\n]/.test(attrRaw) || source.indexOf(attrRaw, first + 1) >= 0 || excluded.some(([left, right]) => first >= left && first < right)))) {
+          if (first < 0 || (offset === null && (unmappedCode || /[\r\n]/.test(attrRaw) || source.indexOf(attrRaw, first + 1) >= 0 || excluded.some(([left, right]) => first >= left && first < right)))) {
             findings.push({ file, kind: 'unresolved', signature: `ambiguous Markdown class @ ${normalize(attrRaw)}` });
             continue;
           }
@@ -207,12 +205,22 @@ export function inspectSource(file: string, source: string, colors: readonly str
       const codeRanges: Array<[number, number]> = [];
       const commentRanges: Array<[number, number]> = [...source.matchAll(/<!--[\s\S]*?-->/g)].map((match) => [match.index, match.index + match[0].length]);
       let unmappedCode = false;
+      // marked normalizes CRLF and lone CR to LF, so a code token's raw text is
+      // searched in the normalized view and its ranges mapped back to source
+      // offsets. A token found in neither view stays unmapped and fails closed.
+      const normalized = source.replace(/\r\n?/g, '\n');
+      const toSource: number[] = [];
+      for (let i = 0; i < source.length; i++) {
+        toSource.push(i);
+        if (source[i] === '\r' && source[i + 1] === '\n') i++;
+      }
+      toSource.push(source.length);
       marked.walkTokens(tokens, (token) => {
         if (token.type !== 'code' && token.type !== 'codespan') return;
-        if (!source.includes(token.raw)) unmappedCode = true;
+        if (!normalized.includes(token.raw)) { unmappedCode = true; return; }
         let start = 0;
-        while ((start = source.indexOf(token.raw, start)) >= 0) {
-          codeRanges.push([start, start + token.raw.length]);
+        while ((start = normalized.indexOf(token.raw, start)) >= 0) {
+          codeRanges.push([toSource[start], toSource[start + token.raw.length]]);
           start += token.raw.length;
         }
       });
@@ -225,7 +233,7 @@ export function inspectSource(file: string, source: string, colors: readonly str
         while (offset >= 0 && (codeRanges.some(([left, right]) => offset >= left && offset < right) || (!isComment && commentRanges.some(([left, right]) => offset >= left && offset < right)))) offset = source.indexOf(token.raw, offset + 1);
         if (unmappedCode && offset >= 0 && source.indexOf(token.raw, offset + 1) >= 0) offset = -1;
         if (offset >= 0) offsets.set(token.raw, offset + token.raw.length);
-        scanMarkup(token.raw, offset < 0 ? null : offset, [...codeRanges, ...commentRanges]);
+        scanMarkup(token.raw, offset < 0 ? null : offset, [...codeRanges, ...commentRanges], unmappedCode);
       });
     } else scanMarkup(source, 0);
   }

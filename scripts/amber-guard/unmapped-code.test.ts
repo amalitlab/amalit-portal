@@ -25,15 +25,24 @@ describe('controls stay unresolved beside an unmappable code token', () => {
   it('a spelling that occurs more than once', () => {
     expect(kinds(crlf(`${tag}\n\n${tag}\n\n${fence}\n`))).toContain('unresolved');
   });
-  it('a spelling found only inside code', () => {
+  it('a duplicated spelling inside code', () => {
     expect(kinds(crlf(`> \`\`\`html\n> ${tag}\n> \`\`\`\n>\n> <div>\n> ${tag}\n> </div>\n\n${fence}\n`))).toContain('unresolved');
     expect(kinds(crlf(`> \`\`\`html\n> ${tag}\n> \`\`\`\n>\n> ${tag}\n\n${fence}\n`))).toContain('unresolved');
   });
-  it('a spelling found only inside a comment', () => {
+  it('a duplicated spelling inside a comment', () => {
     expect(kinds(crlf(`<!-- ${tag} -->\n\n${tag}\n\n${fence}\n`))).toContain('unresolved');
   });
   it('a multi-line attribute', () => {
     expect(kinds(crlf(`<p class="text-\n&#97;mber-600">x</p>\n\n${fence}\n`))).toContain('unresolved');
     expect(kinds(crlf(`<!-- class="text-\n&#97;mber-600" -->\n\n> <p class="text-\n> &#97;mber-600">x</p>\n\n${fence}\n`))).toContain('unresolved');
+  });
+  it('a unique spelling that only matches inside a CRLF fence (tab-expanded live attribute)', () => {
+    const source = crlf('- item\n\n\t<p class\t=\t"text&#45;sm">x</p>\n\n' + 'filler paragraph\n\n'.repeat(80) + '```js\n<p class    =    "text&#45;sm">y</p>\n```\n');
+    const found = inspectSource('src/x.md', source);
+    expect(found.map((finding) => finding.signature)).toEqual([expect.stringMatching(/^ambiguous Markdown class @ .*text&#45;sm/)]);
+  });
+  it('a code token that cannot be located in the source at all', () => {
+    const source = '- item\r\n\r\n\t```js\r\n\tconst a = 1;\r\n\t```\r\n\r\n<p class="text&#45;sm">x</p>\r\n';
+    expect(kinds(source)).toContain('unresolved');
   });
 });
