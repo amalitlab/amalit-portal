@@ -37,10 +37,11 @@ for (const [file, text] of sources) {
 }
 assert.ok(fields.size > 10, `only ${fields.size} placeholder class strings found`);
 
-// The command bar picks its theme in script: every `dark ? 'a' : 'b'` pair and `dark: 'a', light: 'b'` tone.
+// The command bar picks its theme in script: every `dark ? 'a' : 'b'` pair, on one line or several, and `dark: 'a',
+// light: 'b'` tone.
 const bar = sources.find(([file]) => isCommandBar(file))[1];
 const pairs = [
-  ...bar.matchAll(/dark \? '([^']+)' : '([^']+)'/g),
+  ...bar.matchAll(/dark\s+\?\s+'([^']+)'\s+:\s+'([^']+)'/g),
   ...bar.matchAll(/dark: '([^']+)', light: '([^']+)'/g),
   ...bar.matchAll(/dark \? (?:'[^']*' : )?'([^']+)' : ''\) : '([^']+)'/g),
 ];
