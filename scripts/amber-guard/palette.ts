@@ -27,6 +27,8 @@ export function parseAmberPalette(css: string): string[] {
     const start = match.index + match[0].length;
     let cursor = start, segment = start, body = '', ended = false;
     while (cursor < code.length) {
+      // Escaped punctuation belongs to an identifier or value, not structure.
+      if (code[cursor] === '\\') { cursor += 2; continue; }
       if (code[cursor] === ';') {
         body += code.slice(segment, cursor + 1);
         segment = ++cursor;
@@ -45,6 +47,7 @@ export function parseAmberPalette(css: string): string[] {
       if (match[1].trim() || !/^@keyframes(?:\s|$)/i.test(prelude)) throw new Error('Malformed or unsupported @theme block');
       let depth = 1, end = cursor + 1;
       while (end < code.length && depth > 0) {
+        if (code[end] === '\\') { end += 2; continue; }
         if (code[end] === '{') depth++;
         else if (code[end] === '}') depth--;
         end++;
@@ -56,10 +59,10 @@ export function parseAmberPalette(css: string): string[] {
       // Keyframe names are one CSS identifier or quoted string. Keep this
       // conservative; malformed multi-token names must not make a theme pass.
       const name = rule?.type === 'atrule' ? rule.params.trim() : '';
-      const escape = String.raw`\\(?:[\da-f]{1,6}\s?|[^\r\n\da-f])`;
+      const escape = String.raw`\\(?:(?:[\da-f]{6}|[\da-f]{1,5}(?![\da-f]))\s?|[^\r\n\da-f])`;
       const ident = new RegExp(String.raw`^(?:--|-?(?:[_a-z\u0080-\uffff]|${escape}))(?:[-_a-z\d\u0080-\uffff]|${escape})*$`, 'i');
       const quoted = /^(?:"(?:[^"\\\r\n]|\\[^\r\n])*"|'(?:[^'\\\r\n]|\\[^\r\n])*')$/;
-      const validName = (ident.test(name) && !/^(?:none|initial|inherit|unset|revert|revert-layer)$/i.test(name)) || quoted.test(name);
+      const validName = (ident.test(name) && !/^(?:none|default|initial|inherit|unset|revert|revert-layer)$/i.test(name)) || quoted.test(name);
       if (nodes.length !== 1 || rule?.type !== 'atrule' || rule.name.toLowerCase() !== 'keyframes' || !validName ||
           !rule.nodes || rule.nodes.some((node) => node.type !== 'comment' && (node.type !== 'rule' || node.nodes.some((child) => child.type !== 'decl' && child.type !== 'comment')))) {
         throw new Error('Malformed or unsupported @keyframes block');
