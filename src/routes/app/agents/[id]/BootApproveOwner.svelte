@@ -18,7 +18,7 @@
     onApprovalError: (text) => onApprovalError(text),
   }));
   // portal#3235: each read of the compiled prompt, so the lock can follow the page when a reload never settles.
-  $effect(() => { const subject = compiled; untrack(() => approve.read(subject)); });
+  $effect(() => { const subject = compiled; untrack(() => approve.onPanelRead(subject)); });
   // A message does not stay for the reader's next visit to the tab; a 403 or 404 reloads nothing, so it is still here.
   $effect(() => { if (!isBootTabActive) untrack(() => approve.message.set(undefined)); });
 </script>

@@ -34,6 +34,9 @@ export function createBootApprove(initial: ApproveForm, hooks: BootApproveHooks)
   type Press = { nodeId: string; revision: string };
   let pressed: Press | null = null;
   let answered: Press | null = null;
+  // Superforms calls `onUpdated` only after its own refresh, when a later press may be the answered one. So each
+  // answer's form is tied to its press when the result arrives (Juniper, F1).
+  const pressOfAnswer = new WeakMap<object, Press>();
   const release = (press: Press | null) => {
     if (!press || press !== answered) return;
     answered = null;
@@ -56,7 +59,7 @@ export function createBootApprove(initial: ApproveForm, hooks: BootApproveHooks)
     // portal#2751: the POST may have gone through, so the copy says it is unconfirmed and that trying again is safe.
     // The outcome is also handed to the page: after the tab leaves source mode no step 4 reads this form's message.
     // Applied answers (success or failure) end here, once superforms has applied them and its own refresh is done.
-    onUpdated: async () => { const press = answered; await reload; release(press); },
+    onUpdated: async (event) => { const press = pressOfAnswer.get(event.form) ?? null; await reload; release(press); },
     onError: (event?: unknown) => {
       answered = null;
       inFlight.set(false);
@@ -71,13 +74,16 @@ export function createBootApprove(initial: ApproveForm, hooks: BootApproveHooks)
       // old revision is still on screen until then. It is released by onUpdated, onError, or a path below.
       if (result.type === 'redirect') inFlight.set(false);
       else answered = pressed;
+      const said = (result.type === 'success' || result.type === 'failure' ? result.data : undefined) as
+        { form?: { message?: App.Superforms.Message } } | undefined;
+      if (answered && said?.form) pressOfAnswer.set(said.form, answered);
       // An answer that arrives while the tab is hidden is not applied at all, so no message waits there and the
       // reader is not pulled back. The server may have acted, so the panel still reads it back. A redirect (the
       // session ended) is left to kit.
       if (!hooks.shown() && result.type !== 'redirect') { cancel(); const press = answered; invalidateAll().catch(() => {}).finally(() => release(press)); return; }
       if (result.type !== 'failure') return;
-      const said = (result.data as { form?: { message?: App.Superforms.Message } } | undefined)?.form?.message;
-      if (said?.type === 'error') hooks.onApprovalError(said.text);
+      const message = said?.form?.message;
+      if (message?.type === 'error') hooks.onApprovalError(message.text);
       // A reload that fails leaves the refusal and the old revision on screen; Refresh is the retry.
       if (result.status === 409) reload = invalidateAll().catch(() => {});
     },
@@ -86,7 +92,7 @@ export function createBootApprove(initial: ApproveForm, hooks: BootApproveHooks)
     ...approve,
     inFlight,
     /** A read of the panel arrived. Releases the lock if it shows that the pressed revision is no longer the one waiting. */
-    read(subject: ApproveSubject | undefined) {
+    onPanelRead(subject: ApproveSubject | undefined) {
       if (!answered || !subject) return;
       if (subject.id !== answered.nodeId || String(subject.revision) !== answered.revision || !subject.pending) release(answered);
     },
@@ -94,6 +100,6 @@ export function createBootApprove(initial: ApproveForm, hooks: BootApproveHooks)
      * The reader starts a Refresh. Call the returned function when it completes: the panel is then re-read, whatever it
      * shows. It releases only the press that was answered when the Refresh began, never a later one (Jamir, F1).
      */
-    rereading() { const press = answered; return () => release(press); },
+    onRefreshStart() { const press = answered; return () => release(press); },
   };
 }
