@@ -199,7 +199,15 @@ describe('approveNode action', () => {
     mockRequest.mockRejectedValue(gqlError('INTERNAL_SERVER_ERROR'));
     const r = await runAction('approveNode', { _kind: 'approveNode', revision: '4' });
     expect(r.status).toBe(500);
-    expect(messageOf(r)).toEqual({ type: 'error', text: "The approval didn't go through. Try again." });
+    // #3227: the portal cannot know the outcome, so it must not say "try again".
+    expect(messageOf(r)).toEqual({ type: 'error', text: 'Couldn’t confirm the approval. Reload the page to check before trying again.' });
+  });
+
+  it('a failure with no code at all reads as unconfirmed too (#3227)', async () => {
+    mockRequest.mockRejectedValue(new TypeError('fetch failed'));
+    const r = await runAction('approveNode', { _kind: 'approveNode', revision: '4' });
+    expect(r.status).toBe(500);
+    expect((messageOf(r) as { text: string }).text).toMatch(/Reload the page to check before trying again/);
   });
 });
 
