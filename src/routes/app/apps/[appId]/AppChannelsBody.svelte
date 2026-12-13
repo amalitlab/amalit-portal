@@ -350,7 +350,7 @@
               <input aria-label={t('app.channels.rename.description', 'Description')} name="description" bind:value={$renameData.description} maxlength={CHANNEL_DESCRIPTION_MAX} placeholder={t('app.channels.description.placeholder', 'What this channel is for (optional)')} class={inputClass} />
               {#if renameError}<p role="alert" class="text-xs text-red-600 dark:text-red-400">{renameError}</p>{/if}
               <div class="flex gap-2">
-                <button type="submit" disabled={$renaming} class="rounded-md bg-indigo-600 px-3 py-1 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-50">{t('app.channels.rename.save', 'Save')}</button>
+                <button type="submit" disabled={$renaming} class="rounded-md bg-indigo-600 px-3 py-1 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50">{t('app.channels.rename.save', 'Save')}</button>
                 <button type="button" onclick={() => (editing = null)} class="rounded-md px-3 py-1 text-xs text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800">{t('app.channels.cancel', 'Cancel')}</button>
               </div>
             </form>
@@ -462,7 +462,7 @@
           <input name="description" bind:value={$createData.description} maxlength={CHANNEL_DESCRIPTION_MAX} placeholder={t('app.channels.description.placeholder', 'What this channel is for (optional)')} class="mt-1 {inputClass}" />
         </label>
         <div class="sm:col-span-2">
-          <button type="submit" disabled={$creating} class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50">{t('app.channels.create.submit', 'Create channel')}</button>
+          <button type="submit" disabled={$creating} class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">{t('app.channels.create.submit', 'Create channel')}</button>
         </div>
       </form>
     {/if}

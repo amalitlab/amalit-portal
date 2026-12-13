@@ -234,7 +234,7 @@
                   <button
                     type="submit"
                     aria-label={t('marketplace.adopt.submit.named', 'Add {memory} to agent', { memory: memory.name })}
-                    class="w-full rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+                    class="w-full rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700"
                   >
                     {t('marketplace.adopt.submit', 'Add to agent')}
                   </button>

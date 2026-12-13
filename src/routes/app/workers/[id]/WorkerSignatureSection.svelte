@@ -320,7 +320,7 @@
           <button
             type="submit"
             disabled={$submitting || !dirty}
-            class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+            class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
             {$submitting ? t('worker.signature.saving', 'Saving…') : t('worker.signature.save', 'Save')}
           </button>

@@ -406,7 +406,7 @@
               <option value="writer">{roleLabel('writer')}</option>
             </select>
             <button type="submit" disabled={!$createForm.granteeRef || $createSubmitting}
-              class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50">
+              class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50">
               {$createSubmitting ? t('memory-share.add.sharing', 'Sharing…') : t('memory-share.add.submit', 'Share')}
             </button>
           </div>

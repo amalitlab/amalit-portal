@@ -292,7 +292,7 @@
               bind:this={confirmButton}
               type="submit"
               disabled={submitting}
-              class="rounded-md bg-indigo-600 px-3 py-1.5 font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+              class="rounded-md bg-indigo-600 px-3 py-1.5 font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
             >{submitting ? t('app.ticker.controls.add.submitting', 'Subscribing…') : t('app.ticker.controls.add.confirm-button', 'Subscribe')}</button>
             <button
               type="button"

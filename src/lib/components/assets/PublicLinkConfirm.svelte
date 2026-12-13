@@ -106,7 +106,7 @@
       onclick={confirm}
       disabled={busy}
       class="whitespace-nowrap rounded-md px-2 py-1 text-xs font-medium text-white disabled:opacity-50 {enabling
-        ? 'bg-indigo-600 hover:bg-indigo-500'
+        ? 'bg-indigo-600 hover:bg-indigo-700'
         : 'bg-red-600 hover:bg-red-500'}"
     >{enabling ? t('assets.public-link.on.confirm', 'Turn on') : t('assets.public-link.off.confirm', 'Turn off')}</button>
     <button

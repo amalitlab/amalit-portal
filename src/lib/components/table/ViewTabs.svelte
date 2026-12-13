@@ -186,7 +186,7 @@
     <button type="button" onclick={() => ctrl.reset()}
       class="shrink-0 rounded-md px-3 py-1 text-sm text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200">{s.reset()}</button>
     <button type="button" onclick={() => run(ctrl.save())}
-      class="shrink-0 rounded-md bg-indigo-600 px-3 py-1 text-sm font-medium text-white hover:bg-indigo-500">{s.save()}</button>
+      class="shrink-0 rounded-md bg-indigo-600 px-3 py-1 text-sm font-medium text-white hover:bg-indigo-700">{s.save()}</button>
   {/if}
 
   <button
