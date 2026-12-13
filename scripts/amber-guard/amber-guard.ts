@@ -86,6 +86,39 @@ export function inspectSource(file: string, source: string, colors: readonly str
     if (look && expression.type === 'LogicalExpression') return weakSvelteBranch(expression.left as Node, look) || weakSvelteBranch(expression.right as Node, look);
     return expression.type === 'ConditionalExpression' && (weakSvelteBranch(expression.consequent as Node, look) || weakSvelteBranch(expression.alternate as Node, look));
   };
+  // #3242: the strings a `style:color` expression can render. `open` marks an
+  // alternative that cannot be enumerated; the known ones are still assessed.
+  type Values = { values: string[]; open: boolean };
+  const colorValues = (expression: Node | undefined): Values => {
+    expression = unwrapTs(expression);
+    if (!expression) return { values: [], open: true };
+    const literal = staticSvelteString(expression, true);
+    if (literal !== null) return { values: [literal], open: false };
+    if (expression.type === 'Literal') {
+      if (expression.value === null) return { values: [''], open: false };
+      return typeof expression.value === 'boolean' ? { values: [String(expression.value)], open: false } : { values: [], open: true };
+    }
+    const both = (a: Node, b: Node): Values => { const x = colorValues(a); const y = colorValues(b); return { values: [...x.values, ...y.values], open: x.open || y.open }; };
+    if (expression.type === 'ConditionalExpression') return both(expression.consequent as Node, expression.alternate as Node);
+    if (expression.type === 'LogicalExpression') return both(expression.left as Node, expression.right as Node);
+    return { values: [], open: true };
+  };
+  const MAX_ASSEMBLED = 64;
+  /** Assemble a multipart value: whether any known combination is weak, and whether any part is unproven. */
+  const assembledColor = (parts: Node[]): { weak: boolean; open: boolean } => {
+    let acc: string[] = [''];
+    let open = false;
+    for (const part of parts) {
+      const options = part?.type === 'Text' ? { values: [String(part.data ?? '')], open: false } : part?.type === 'ExpressionTag' ? colorValues(part.expression) : { values: [], open: true };
+      open ||= options.open;
+      const distinct = [...new Set(options.values)];
+      // Bound the work before enumerating, then judge the cap on distinct results.
+      if (acc.length * distinct.length > MAX_ASSEMBLED * MAX_ASSEMBLED) return { weak: false, open: true };
+      acc = [...new Set(acc.flatMap((prefix) => distinct.map((option) => prefix + option)))];
+      if (acc.length > MAX_ASSEMBLED) return { weak: false, open: true };
+    }
+    return { weak: acc.some((value) => isWeakColor(value) || weakColorPart.test(value)), open };
+  };
   const findings: Finding[] = [];
   const positions = new WeakMap<Finding, number>();
   const withPosition = (finding: Finding, position: number): Finding => { positions.set(finding, position); return finding; };
@@ -439,9 +472,9 @@ export function inspectSource(file: string, source: string, colors: readonly str
       if ((node.type === 'Attribute' && node.name === 'style') || (node.type === 'StyleDirective' && node.name === 'color')) {
         const parts = Array.isArray(node.value) ? node.value as Node[] : [node.value as Node];
         const look = node.type === 'StyleDirective';
-        if (parts.some((part) => part?.type === 'ExpressionTag' && !closed(part.expression, look))) findings.push({ file, kind: 'unresolved', signature: `dynamic style @ ${normalize(source.slice(node.start, node.end))}` });
+        if (parts.some((part) => part?.type === 'ExpressionTag' && !closed(part.expression, look)) || (node.type === 'StyleDirective' && parts.length > 1 && parts.some((part) => part?.type === 'ExpressionTag') && assembledColor(parts).open)) findings.push({ file, kind: 'unresolved', signature: `dynamic style @ ${normalize(source.slice(node.start, node.end))}` });
         const raw = source.slice(node.start, node.end);
-        if (node.type === 'StyleDirective' && (weakColorPart.test(raw) || parts.some((part) => part?.type === 'ExpressionTag' && weakSvelteBranch(part.expression, true)))) findings.push(withPosition({ file, kind: 'weak', signature: `style color @ ${normalize(raw)}` }, node.start!));
+        if (node.type === 'StyleDirective' && (weakColorPart.test(raw) || parts.some((part) => part?.type === 'ExpressionTag' && weakSvelteBranch(part.expression, true)) || (parts.length > 1 && assembledColor(parts).weak))) findings.push(withPosition({ file, kind: 'weak', signature: `style color @ ${normalize(raw)}` }, node.start!));
         if (node.type === 'Attribute' && parts.some((part) => part?.type === 'ExpressionTag' && typeof part.expression?.start === 'number' && /(?<![\w-])color\s*:[^;]*$/i.test(source.slice(node.start, part.expression.start)) && weakSvelteBranch(part.expression))) findings.push(withPosition({ file, kind: 'weak', signature: `style color @ ${normalize(raw)}` }, node.start!));
       }
       // Inspect a real element's own attributes, including literal hexes in
