@@ -336,9 +336,8 @@
   const focusedAt = $derived(focusedKey === null ? -1 : flatRows.findIndex((r) => rowKey(r) === focusedKey));
   const pinned = $derived(focusedAt !== -1 && (focusedAt < first || focusedAt >= last) ? { row: flatRows[focusedAt], at: focusedAt, above: focusedAt < first } : null);
   // One keyed list, so a row that scrolls out of the window while it holds focus is the same DOM node, never a remount.
-  const mounted = $derived(pinned ? (pinned.above ? [pinned.row, ...windowed] : [...windowed, pinned.row]) : windowed);
+  const renderedRows = $derived(pinned ? (pinned.above ? [pinned.row, ...windowed] : [...windowed, pinned.row]) : windowed);
   const rowTabbables = (li: Element) => [...li.querySelectorAll<HTMLElement>('a[href], button')].filter((el) => el.tabIndex >= 0);
-  const rowHasControl = (row: FlatRow) => row.kind === 'node' ? row.node.loc !== '' || row.node.hasNode : row.status === 'failed' || row.status === 'more';
   let treeList = $state<HTMLElement>();
   function trackFocus(e: FocusEvent) {
     const li = rowEl(e.target);
@@ -350,21 +349,30 @@
   }
   // A pinned row is first or last in the DOM, so the browser's Tab from it would skip the rows between it and the window.
   // From its edge control, move focus to the neighbouring row in tree order ourselves; the window follows the scroll.
+  // The target is what the neighbour actually renders: a row with no focusable control is stepped over, and when no row
+  // that way has one, focus goes back to where it was and the browser's own Tab runs (Tab is only cancelled once a target took focus).
   function tabFromPinned(e: KeyboardEvent) {
     if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey || !pinned || !treeList) return;
     const li = rowEl(e.target);
     if (!li || rowKeys.get(li) !== focusedKey) return;
     const own = rowTabbables(li);
-    if (e.target !== (e.shiftKey ? own[0] : own[own.length - 1])) return;
-    let next = pinned.at + (e.shiftKey ? -1 : 1);
-    while (next >= 0 && next < flatRows.length && !rowHasControl(flatRows[next])) next += e.shiftKey ? -1 : 1;
-    if (next < 0 || next >= flatRows.length) return;
-    e.preventDefault();
-    focusedKey = rowKey(flatRows[next]);
+    const from = own.indexOf(e.target as HTMLElement);
+    if (from === -1 || from !== (e.shiftKey ? 0 : own.length - 1)) return;
+    const home = focusedKey;
+    const step = e.shiftKey ? -1 : 1;
+    for (let next = pinned.at + step; next >= 0 && next < flatRows.length; next += step) {
+      focusedKey = rowKey(flatRows[next]);
+      flushSync();
+      const nextLi = [...treeList.querySelectorAll<HTMLElement>('li')].find((el) => rowKeys.get(el) === focusedKey);
+      const theirs = nextLi ? rowTabbables(nextLi) : [];
+      const target = e.shiftKey ? theirs[theirs.length - 1] : theirs[0];
+      if (target) { e.preventDefault(); target.focus(); return; }
+    }
+    // Nothing focusable that way: the pinned row is mounted again and takes its focus back, then the browser tabs on.
+    focusedKey = home;
     flushSync();
-    const nextLi = [...treeList.querySelectorAll<HTMLElement>('li')].find((el) => rowKeys.get(el) === focusedKey);
-    const theirs = nextLi ? rowTabbables(nextLi) : [];
-    (e.shiftKey ? theirs[theirs.length - 1] : theirs[0])?.focus();
+    const homeLi = [...treeList.querySelectorAll<HTMLElement>('li')].find((el) => rowKeys.get(el) === home);
+    homeLi && rowTabbables(homeLi)[from]?.focus();
   }
 
   const nodeHref = (n: TreeRow) => `/app/memories/${n.memoryId}/nodes/${n.id}`;
@@ -933,7 +941,7 @@
       {/snippet}
       <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
       <ul data-testid="tree-list" bind:this={treeList} onfocusin={trackFocus} onfocusout={releaseFocus} onkeydown={tabFromPinned} aria-label={t('nodes-tab.tree', 'Tree')} style:position="relative" style:height="{flatRows.length * rowHeight}px" style:padding-top="{first * rowHeight}px" style:box-sizing="border-box">
-        {#each mounted as row (rowKey(row))}
+        {#each renderedRows as row (rowKey(row))}
           {@render treeRow(row, pinned && rowKey(row) === focusedKey ? pinned.at : null)}
         {/each}
       </ul>
