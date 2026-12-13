@@ -71,7 +71,7 @@ describe.each(wrappers)('style:color with a %s wrapper', (_name, wrap) => {
     const left = wrap(CONCAT);
     const onLeft = `${left} ${operator} '#111111'`;
     expect(scan(markup(onLeft))).toEqual([weakOf(onLeft)]);
-    const onRight = `flag ${operator} ${left}`;
+    const onRight = `'#222222' ${operator} ${left}`;
     expect(scan(markup(onRight))).toEqual([weakOf(onRight)]);
     expect(scan(markup(`${wrap("('#1111' + '11')")} ${operator} '#222222'`))).toEqual([]);
   });

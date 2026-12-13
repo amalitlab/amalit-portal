@@ -82,6 +82,8 @@ export function inspectSource(file: string, source: string, colors: readonly str
     if (!expression) return false;
     const literal = staticSvelteString(expression, look);
     if (literal !== null) return isWeakColor(literal);
+    // #3244: closed() accepts a logical expression, so its operands must be read for weak values too.
+    if (look && expression.type === 'LogicalExpression') return weakSvelteBranch(expression.left as Node, look) || weakSvelteBranch(expression.right as Node, look);
     return expression.type === 'ConditionalExpression' && (weakSvelteBranch(expression.consequent as Node, look) || weakSvelteBranch(expression.alternate as Node, look));
   };
   const findings: Finding[] = [];
