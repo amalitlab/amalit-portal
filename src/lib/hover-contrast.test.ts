@@ -30,54 +30,87 @@ function walk(dir: string, out: string[] = []): string[] {
 }
 
 // Every hover indigo fill (light, `dark:` and other stacked variants, with an
-// optional opacity modifier) on an element that paints white text, or the one
+// optional opacity modifier) in a class list that paints white text, or the one
 // ternary branch that carries only a fill. Light and dark both count: the ramp
 // override is not theme-scoped, so a dark: hover fill is judged the same way.
 //
-// The scan reads class strings, so it is hardened against four ways to slip
-// past a naive per-line read (#3254): an arbitrary opacity (`/[.5]`), a
+// The scan reads class strings, so it is hardened against the ways a naive
+// per-line read slips (#3254): an arbitrary opacity (`/[.5]`), a
 // `not-disabled:` variant mistaken for the `disabled:` exemption, a `dark:`
-// hover that inherits its resting fill from the base class, and a hover class
-// on a different line from its fill. The controls below run `scanSource` on
-// fixtures and fail on a mutant of each guard.
+// hover that inherits its resting fill from the base class (or from an
+// intermediate stacked variant), a hover class on a different line from its
+// fill, and a `text-white` that is a label or another attribute rather than a
+// class. The controls below run `scanSource` on fixtures and fail on a mutant
+// of each guard.
 const HOVER = /(?:^|[\s'"`])((?:[a-z-]+:)*)hover:bg-indigo-(\d+)(\/(?:\d+|\[[^\]]*\]))?/g;
 type Site = { file: string; line: number; variants: string; stop: number; opacity: string | undefined; rest: number | null };
-const esc = (v: string) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 // A `disabled:` / `aria-disabled:` control deliberately keeps its fill;
 // `not-disabled:` is the opposite (it applies when enabled), so only an exact
 // variant token exempts, never a substring.
 const isDisabled = (variants: string) => variants.split(':').some((v) => v === 'disabled' || v === 'aria-disabled');
+const tokens = (variants: string) => variants.split(':').filter(Boolean);
 
-// The element around `idx`: from the last `<` before it to the next `<` after
-// it, so a class list wrapped across lines is read as one. Source with no tag
-// before it (a .ts class map) falls back to the line.
-function windowAround(src: string, idx: number): { start: number; text: string } {
-  const lt = src.lastIndexOf('<', idx);
-  if (lt >= 0 && idx - lt < 2000) {
-    const next = src.indexOf('<', idx);
-    return { start: lt, text: src.slice(lt, next >= 0 ? next : src.length) };
+// The value of one attribute starting at `from` (just after `class=`): a quoted
+// string, or a `{...}` expression read with quote and brace tracking so a `>`
+// or `<` inside it cannot end it early. Returns the end offset (exclusive).
+function valueEnd(src: string, from: number): number {
+  const open = src[from];
+  if (open === '"' || open === "'") {
+    const close = src.indexOf(open, from + 1);
+    return close < 0 ? src.length : close + 1;
   }
-  const start = src.lastIndexOf('\n', idx) + 1;
-  const nl = src.indexOf('\n', idx);
-  return { start, text: src.slice(start, nl >= 0 ? nl : src.length) };
+  if (open !== '{') return from;
+  let depth = 0;
+  let quote = '';
+  for (let i = from; i < src.length; i++) {
+    const c = src[i];
+    if (quote) {
+      if (c === '\\') i++;
+      else if (c === quote) quote = '';
+    } else if (c === '"' || c === "'" || c === '`') quote = c;
+    else if (c === '{') depth++;
+    else if (c === '}' && --depth === 0) return i + 1;
+  }
+  return src.length;
 }
+
+// Every `class=...` attribute value in the source, as [start, end) ranges. A
+// hover class outside any of them (a .ts class map, a script string) falls
+// back to its own line.
+function classRanges(src: string): [number, number][] {
+  return [...src.matchAll(/(?<![\w-])class=/g)].map((m) => {
+    const from = m.index! + m[0].length;
+    return [from, valueEnd(src, from)] as [number, number];
+  });
+}
+
+const lineOf = (src: string, idx: number) => ({
+  start: src.lastIndexOf('\n', idx) + 1,
+  end: src.indexOf('\n', idx) < 0 ? src.length : src.indexOf('\n', idx)
+});
 
 function scanSource(file: string, src: string): Site[] {
   const out: Site[] = [];
+  const ranges = classRanges(src);
+  const fillRe = /(?<![\w-])((?:[a-z-]+:)*)bg-indigo-(\d+)(?![\d/[\w-])/g;
   for (const m of src.matchAll(HOVER)) {
-    const { start, text } = windowAround(src, m.index!);
-    if (!/text-white/.test(text) && !/bg-indigo-600 hover:bg-indigo/.test(text)) continue;
-    // Resting fill: the same-variant bg-indigo nearest the hover; a variant
-    // with none of its own (a bare `dark:hover:`) inherits the base fill.
-    const variants = isDisabled(m[1]) ? '' : m[1];
-    const fills = (v: string) =>
-      [...text.matchAll(new RegExp(`(?:^|[\\s'"\`])${esc(v)}bg-indigo-(\\d+)(?![\\d/\\[])`, 'g'))].map((f) => ({ at: f.index!, stop: +f[1] }));
-    const at = m.index! - start;
-    const nearest = (xs: { at: number; stop: number }[]) => xs.sort((p, q) => Math.abs(p.at - at) - Math.abs(q.at - at))[0];
-    const rest = nearest(fills(variants)) ?? (variants ? nearest(fills('')) : undefined);
+    const idx = m.index! + (m[0].length - m[0].trimStart().length);
+    const range = ranges.find(([a, b]) => idx >= a && idx < b);
+    const { start, end } = range ? { start: range[0], end: range[1] } : lineOf(src, idx);
+    const text = src.slice(start, end);
+    if (!/(?<![\w-])text-white(?![\w-])/.test(text) && !/bg-indigo-600 hover:bg-indigo/.test(text)) continue;
+    // Resting fill: the most specific non-hover fill whose variants are all
+    // active at this site (a bare `dark:hover:` inherits the base fill; a
+    // `dark:focus:hover:` is judged against `dark:` before the base). Ties go
+    // to the fill nearest the hover, which keeps a ternary's branches apart.
+    const active = new Set(isDisabled(m[1]) ? [] : tokens(m[1]));
+    const rest = [...text.matchAll(fillRe)]
+      .map((f) => ({ at: f.index!, vs: tokens(f[1]), stop: +f[2] }))
+      .filter((f) => !f.vs.includes('hover') && f.vs.every((v) => active.has(v)))
+      .sort((p, q) => q.vs.length - p.vs.length || Math.abs(p.at - (idx - start)) - Math.abs(q.at - (idx - start)))[0];
     out.push({
       file,
-      line: src.slice(0, m.index! + (m[0].length - m[0].trimStart().length)).split('\n').length,
+      line: src.slice(0, idx).split('\n').length,
       variants: m[1],
       stop: +m[2],
       opacity: m[3],
@@ -86,40 +119,60 @@ function scanSource(file: string, src: string): Site[] {
   }
   return out;
 }
-const sites: Site[] = walk(ROOT).flatMap((f) => scanSource(f.replace(ROOT + '/', ''), readFileSync(f, 'utf8')));
+// A failed read names the file, so a broken source tree is not a bare ENOENT
+// from test collection.
+function readSource(f: string): string {
+  try {
+    return readFileSync(f, 'utf8');
+  } catch (e) {
+    throw new Error(`hover-contrast: cannot read ${f}: ${(e as Error).message}`);
+  }
+}
+const sources = Object.fromEntries(walk(ROOT).map((f) => [f.replace(ROOT + '/', ''), readSource(f)]));
+const sites: Site[] = Object.entries(sources).flatMap(([f, src]) => scanSource(f, src));
 const name = (s: Site) => `${s.file}:${s.line} ${s.variants}hover:bg-indigo-${s.stop}${s.opacity ?? ''}`;
 const pairRatio = (a: string, b: string) => {
   const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
   return (x + 0.05) / (y + 0.05);
 };
-
-const flatSites = (xs: Site[]) =>
+const sitesWithFlatHover = (xs: Site[]) =>
   xs
     .filter((s) => !isDisabled(s.variants)) // a disabled control deliberately keeps its fill
     .filter((s) => s.rest !== null && pairRatio(stop(s.rest), stop(s.stop)) < 1.2);
+const translucentSites = (xs: Site[]) => xs.filter((s) => s.opacity);
+const sitesBelowAA = (xs: Site[]) => xs.filter((s) => onWhite(stop(s.stop)) < 4.5);
+
 // `hover:bg-indigo-500` is not AA with white text. It may appear only on the
-// unlabelled resize handle (no text to contrast); anywhere else is a regression.
+// unlabelled resize handle (no text to contrast): the exact utility, inside the
+// one class attribute that also carries `cursor-col-resize` in MemoryBrowser,
+// however the list is wrapped. Anywhere else is a regression.
+const INDIGO_500 = /(?<![\w-])hover:bg-indigo-500(?![\w-])/g;
 const strayIndigo500 = (files: Record<string, string>) =>
-  Object.entries(files).flatMap(([file, src]) =>
-    src.split('\n').flatMap((l, i) =>
-      /hover:bg-indigo-500/.test(l) && !(file.endsWith('MemoryBrowser.svelte') && /cursor-col-resize/.test(l)) ? [`${file}:${i + 1}`] : []
-    )
-  );
+  Object.entries(files).flatMap(([file, src]) => {
+    const ranges = classRanges(src);
+    return [...src.matchAll(INDIGO_500)]
+      .filter((m) => {
+        const r = ranges.find(([a, b]) => m.index! >= a && m.index! < b);
+        const handle = file.endsWith('MemoryBrowser.svelte') && r && /(?<![\w-])cursor-col-resize(?![\w-])/.test(src.slice(r[0], r[1]));
+        return !handle;
+      })
+      .map((m) => `${file}:${src.slice(0, m.index!).split('\n').length}`);
+  });
 const btn = (cls: string) => `<button class="${cls}">Go</button>`;
 
 describe('white-label indigo hover fills (#3210)', () => {
   it('finds the sites', () => expect(sites.length).toBeGreaterThan(50));
   it('every hover stop meets 4.5:1 against white', () => {
-    const bad = sites.filter((s) => onWhite(stop(s.stop)) < 4.5).map((s) => `${name(s)} = ${onWhite(stop(s.stop)).toFixed(2)}`);
+    const bad = sitesBelowAA(sites).map((s) => `${name(s)} = ${onWhite(stop(s.stop)).toFixed(2)}`);
     expect(bad).toEqual([]);
   });
   it('no hover fill is translucent (an opacity modifier would blend it toward the page)', () => {
-    expect(sites.filter((s) => s.opacity).map(name)).toEqual([]);
+    expect(translucentSites(sites).map(name)).toEqual([]);
   });
   it('every site has a resting fill, and hover is perceptibly different from it', () => {
     const missing = sites.filter((s) => s.rest === null).map(name);
     expect(missing).toEqual([]);
-    const flat = flatSites(sites).map((s) => `${name(s)} vs rest indigo-${s.rest}`);
+    const flat = sitesWithFlatHover(sites).map((s) => `${name(s)} vs rest indigo-${s.rest}`);
     expect(flat).toEqual([]);
   });
   it('the shipped hover stop is darker than rest and still passes', () => {
@@ -138,11 +191,18 @@ describe('hover-contrast scanner controls (#3254)', () => {
       expect(s.opacity).toBe(op);
     }
   });
+  it('a translucent hover fill fails the translucency check, an opaque one passes', () => {
+    const opaque = scanSource('x.svelte', btn('bg-indigo-600 text-white hover:bg-indigo-700'));
+    const clear = scanSource('x.svelte', btn('bg-indigo-600 text-white hover:bg-indigo-700/[.5]'));
+    expect(sitesBelowAA(opaque)).toEqual([]);
+    expect(translucentSites(opaque)).toEqual([]);
+    expect(translucentSites(clear)).toHaveLength(1);
+  });
   it('does not exempt not-disabled: as if it were disabled:', () => {
     expect(isDisabled('disabled:')).toBe(true);
     expect(isDisabled('aria-disabled:')).toBe(true);
     expect(isDisabled('not-disabled:')).toBe(false);
-    const flat = flatSites(scanSource('x.svelte', btn('bg-indigo-600 text-white not-disabled:hover:bg-indigo-600')));
+    const flat = sitesWithFlatHover(scanSource('x.svelte', btn('bg-indigo-600 text-white not-disabled:hover:bg-indigo-600')));
     expect(flat).toHaveLength(1);
   });
   it('judges a dark:hover: site against the inherited base fill', () => {
@@ -154,19 +214,56 @@ describe('hover-contrast scanner controls (#3254)', () => {
     const [none] = scanSource('x.svelte', btn('text-white dark:hover:bg-indigo-700'));
     expect(none.rest).toBeNull();
   });
+  it('resolves the resting fill from every variant active at a stacked hover', () => {
+    const src = btn('dark:bg-indigo-700 text-white bg-indigo-600 dark:focus:hover:bg-indigo-700');
+    const [s] = scanSource('x.svelte', src);
+    expect(s.rest).toBe(700); // dark: fill, not the base 600
+    expect(sitesWithFlatHover([s])).toHaveLength(1);
+    // a fill under a variant that is not active at the hover does not count
+    const [t] = scanSource('x.svelte', btn('bg-indigo-600 md:bg-indigo-800 text-white dark:hover:bg-indigo-700'));
+    expect(t.rest).toBe(600);
+  });
   it('sees a hover class on a different line from its fill and its text-white', () => {
     const src = '<button\n  class="bg-indigo-600 px-3\n    text-white\n    hover:bg-indigo-600/50"\n>Go</button>';
     const [s] = scanSource('x.svelte', src);
     expect(s).toMatchObject({ stop: 600, opacity: '/50', rest: 600, line: 4 });
   });
+  it('does not stop at a < inside a class expression', () => {
+    const src = `<button class={count < 3 ? 'bg-indigo-600 text-white hover:bg-indigo-600' : 'x'}>Go</button>`;
+    expect(sitesWithFlatHover(scanSource('x.svelte', src))).toHaveLength(1);
+    const arrow = `<button class={items.some((i) => i.a > 1) ? 'bg-indigo-600 text-white hover:bg-indigo-600' : ''}>Go</button>`;
+    expect(sitesWithFlatHover(scanSource('x.svelte', arrow))).toHaveLength(1);
+  });
+  it('takes text-white only from the class attribute, not a label or another attribute', () => {
+    // (a `bg-indigo-600 hover:bg-indigo-*` pair is always scanned: the original ternary-branch rule)
+    expect(scanSource('x.svelte', '<button class="bg-indigo-500 hover:bg-indigo-700">text-white</button>')).toEqual([]);
+    expect(scanSource('x.svelte', '<button data-tone="text-white" class="bg-indigo-500 hover:bg-indigo-700">Go</button>')).toEqual([]);
+    expect(scanSource('x.svelte', btn('bg-indigo-600 text-white hover:bg-indigo-700'))).toHaveLength(1);
+  });
   it('flags hover:bg-indigo-500 anywhere but the resize handle', () => {
-    const handle = 'class="cursor-col-resize bg-zinc-200 dark:hover:bg-indigo-500"';
-    expect(strayIndigo500({ 'src/lib/components/MemoryBrowser.svelte': handle })).toEqual([]);
+    const handle = '<div class="cursor-col-resize bg-zinc-200 dark:hover:bg-indigo-500"></div>';
+    const mb = 'src/lib/components/MemoryBrowser.svelte';
+    expect(strayIndigo500({ [mb]: handle })).toEqual([]);
     expect(strayIndigo500({ 'src/lib/components/Other.svelte': handle })).toHaveLength(1);
-    expect(strayIndigo500({ 'src/lib/components/MemoryBrowser.svelte': btn('text-white hover:bg-indigo-500') })).toHaveLength(1);
+    expect(strayIndigo500({ [mb]: btn('text-white hover:bg-indigo-500') })).toHaveLength(1);
+  });
+  it('scopes the resize-handle exception to that handle, however the source is laid out', () => {
+    const mb = 'src/lib/components/MemoryBrowser.svelte';
+    // wrapped across lines: still the handle
+    expect(strayIndigo500({ [mb]: '<div\n  class="w-1 cursor-col-resize\n    dark:hover:bg-indigo-500"\n></div>' })).toEqual([]);
+    // a different element on the same line does not inherit the exception
+    const shared = '<div class="cursor-col-resize"></div><button class="bg-indigo-600 text-white hover:bg-indigo-500">Go</button>';
+    expect(strayIndigo500({ [mb]: shared })).toHaveLength(1);
+  });
+  it('matches the whole utility name, with or without an opacity', () => {
+    expect(strayIndigo500({ 'x.svelte': btn('text-white hover:bg-indigo-5000') })).toEqual([]);
+    expect(strayIndigo500({ 'x.svelte': btn('text-white hover:bg-indigo-500/50') })).toHaveLength(1);
+    expect(strayIndigo500({ 'x.svelte': btn('text-white hover:bg-indigo-500') })).toHaveLength(1);
+  });
+  it('names the file when a source read fails', () => {
+    expect(() => readSource('/nonexistent/x.svelte')).toThrow(/cannot read \/nonexistent\/x\.svelte/);
   });
   it('finds no stray hover:bg-indigo-500 in the app source', () => {
-    const files = Object.fromEntries(walk(ROOT).map((f) => [f.replace(ROOT + '/', ''), readFileSync(f, 'utf8')]));
-    expect(strayIndigo500(files)).toEqual([]);
+    expect(strayIndigo500(sources)).toEqual([]);
   });
 });
