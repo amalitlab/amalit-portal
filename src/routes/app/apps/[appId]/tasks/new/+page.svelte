@@ -264,7 +264,7 @@
 
   {#if !data.canWrite}
     <p class="text-sm text-zinc-500 dark:text-zinc-400">
-      {t('app.tasks.write.impersonating', 'Viewing as {name}: changes are switched off in a support session.', { name: data.impersonating ?? '—' })}
+      {t('app.tasks.write.impersonating', 'Viewing as {name}: changes are switched off in a support session.', { name: data.impersonating })}
     </p>
   {:else if created}
     <section class="space-y-3 rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900" data-testid="task-created">
@@ -537,7 +537,7 @@
       {/if}
 
       <div class="flex flex-wrap items-center gap-3">
-        <button type="submit" disabled={submitting} class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50">
+        <button type="submit" disabled={submitting} class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
           {submitting
             ? (data.clone ? t('app.tasks.clone.submitting', 'Cloning…') : t('app.tasks.new.creating', 'Creating…'))
             : (data.clone ? t('app.tasks.clone.submit', 'Clone task') : t('app.tasks.new.submit', 'Create task'))}

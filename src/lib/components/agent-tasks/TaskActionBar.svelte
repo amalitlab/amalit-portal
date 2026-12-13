@@ -325,7 +325,7 @@
 
   {#if !canWrite}
     <p class="text-sm text-zinc-500 dark:text-zinc-400" data-testid="task-actions-off">
-      {t('app.tasks.write.impersonating', 'Viewing as {name}: changes are switched off in a support session.', { name: impersonating ?? '—' })}
+      {t('app.tasks.write.impersonating', 'Viewing as {name}: changes are switched off in a support session.', { name: impersonating })}
     </p>
   {:else if actions.length === 0}
     <!-- portal#2161: an ended task can't be changed, but it can still be cloned into a new one. -->
@@ -403,7 +403,7 @@
         </ul>
         {@render refusalFor(open, true)}
         <div class="flex flex-wrap items-center gap-3">
-          <button type="submit" disabled={submitting || pickers.kind !== 'ok'} class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50">
+          <button type="submit" disabled={submitting || pickers.kind !== 'ok'} class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
             {submitting ? t('app.tasks.write.assigning', 'Assigning…') : reassigning ? t('app.tasks.write.reassign.submit', 'Reassign') : t('app.tasks.write.assign.submit', 'Assign')}
           </button>
           <button type="button" onclick={closePanel} class="text-sm text-zinc-600 hover:underline dark:text-zinc-300">{t('app.tasks.write.close', 'Cancel')}</button>
@@ -450,7 +450,7 @@
         </div>
         {#if invalid}<p role="alert" class="text-sm text-red-700 dark:text-red-300">{invalid.message}</p>{:else}{@render refusalFor('handBack', true)}{/if}
         <div class="flex flex-wrap items-center gap-3">
-          <button type="submit" disabled={submitting} class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50">
+          <button type="submit" disabled={submitting} class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
             {submitting ? t('app.tasks.write.handing-back', 'Handing back…') : t('app.tasks.write.hand-back.submit', 'Hand back')}
           </button>
           <button type="button" onclick={closePanel} class="text-sm text-zinc-600 hover:underline dark:text-zinc-300">{t('app.tasks.write.close', 'Cancel')}</button>
@@ -474,7 +474,7 @@
         {/if}
         {#if !editInvalid}{@render refusalFor('edit', true)}{/if}
         <div class="flex flex-wrap items-center gap-3">
-          <button type="submit" disabled={submitting || pickers.kind !== 'ok'} class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50">
+          <button type="submit" disabled={submitting || pickers.kind !== 'ok'} class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
             {submitting ? t('app.tasks.write.saving', 'Saving…') : t('app.tasks.write.edit.submit', 'Save details')}
           </button>
           <button type="button" onclick={closePanel} class="text-sm text-zinc-600 hover:underline dark:text-zinc-300">{t('app.tasks.write.close', 'Cancel')}</button>
@@ -497,7 +497,7 @@
         {@render refusalFor('ready', true)}
         <div class="flex flex-wrap items-center gap-3">
           <button type="button" bind:this={defaultButton} onclick={closePanel} class="rounded-md border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-800 dark:border-zinc-700 dark:text-zinc-200">{t('app.tasks.write.ready.no', 'Not yet')}</button>
-          <button type="submit" disabled={submitting} class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50">
+          <button type="submit" disabled={submitting} class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
             {submitting ? t('app.tasks.write.readying', 'Making ready…') : t('app.tasks.write.ready.submit', 'Make ready')}
           </button>
         </div>
@@ -518,7 +518,7 @@
         {@render refusalFor('park', true)}
         <div class="flex flex-wrap items-center gap-3">
           <button type="button" bind:this={defaultButton} onclick={closePanel} class="rounded-md border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-800 dark:border-zinc-700 dark:text-zinc-200">{t('app.tasks.write.park.no', 'Not yet')}</button>
-          <button type="submit" disabled={submitting} class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50">
+          <button type="submit" disabled={submitting} class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
             {submitting ? t('app.tasks.write.parking', 'Parking…') : t('app.tasks.write.park.submit', 'Park task')}
           </button>
         </div>

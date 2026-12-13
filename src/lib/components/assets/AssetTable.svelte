@@ -415,7 +415,7 @@
 
   const scanChipClass: Record<AssetSummary['scanStatus'], string> = {
     CLEAN: 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300',
-    PENDING: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300',
+    PENDING: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
     BLOCKED: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300',
   };
 </script>
@@ -537,7 +537,7 @@
             {#if copied === row.id}
               <span class="text-xs text-emerald-600 dark:text-emerald-400">{t('assets.copied', 'Copied')}</span>
             {:else if linkNote?.id === row.id}
-              <span class="text-xs {linkNote.warn ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-600 dark:text-emerald-400'}">{linkNote.text}</span>
+              <span class="text-xs {linkNote.warn ? 'text-amber-800 dark:text-amber-300' : 'text-emerald-600 dark:text-emerald-400'}">{linkNote.text}</span>
             {/if}
           </LiveRegion>
         </div>

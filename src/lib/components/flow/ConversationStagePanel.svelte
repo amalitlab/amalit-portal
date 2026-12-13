@@ -55,7 +55,7 @@
   } = $props();
 
   const inputClass =
-    'w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-500';
+    'w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400';
 
   const initialPromptForm = untrack(
     () => promptForm ?? conversationPromptDefaults({ loc: stage.promptRef ?? '', content: stage.promptContent }, systemMemoryId),
@@ -277,7 +277,7 @@
               </span>
               <span class="text-zinc-400">→ {rule.targetLabel}</span>
               {#if rule.behavior === 'detour'}
-                <span class="ml-1 rounded bg-amber-100 px-1 text-[10px] text-amber-700 dark:bg-amber-900/30 dark:text-amber-400">
+                <span class="ml-1 rounded bg-amber-100 px-1 text-[10px] text-amber-800 dark:bg-amber-900/30 dark:text-amber-400">
                   {t('conversation.edge.detour', 'detour')}
                 </span>
               {/if}

@@ -180,7 +180,8 @@ export function approveRefusalText(code: string | null | undefined): string {
     case 'NOT_FOUND':
       return t('node.approval.refused.not-found', 'This node no longer exists, or you no longer have access to it.');
     default:
-      return t('node.approval.refused.unknown', "The approval didn't go through. Try again.");
+      // #3227: a failure with no recognised refusal may have been recorded, so don't say "try again".
+      return t('node.approval.refused.unknown', 'Couldn’t confirm the approval. Reload the page to check before trying again.');
   }
 }
 

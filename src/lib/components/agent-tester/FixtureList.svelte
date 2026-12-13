@@ -37,7 +37,7 @@
   function verdictBadgeClass(v: FixtureSummary['capturedVerdict']): string {
     if (v === 'pass') return 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900 dark:text-emerald-300';
     if (v === 'fail') return 'bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300';
-    return 'bg-zinc-100 text-zinc-500 dark:bg-zinc-800 dark:text-zinc-400';
+    return 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400';
   }
 </script>
 

@@ -72,7 +72,7 @@
   } = $props();
 
   const inputClass =
-    'w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-500';
+    'w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400';
 
   const initialGoalsForm = untrack(() => goalsForm);
   const {
@@ -227,7 +227,7 @@
       <p class="truncate font-mono text-[10px] text-zinc-400">{conversation.loc}</p>
       <div class="mt-1 flex gap-1">
         {#if conversation.isSetup}
-          <span class="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-900/50 dark:text-amber-300">
+          <span class="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-800 dark:bg-amber-900/50 dark:text-amber-300">
             {t('conversation.card.setup', 'setup')}
           </span>
         {/if}

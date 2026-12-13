@@ -107,7 +107,7 @@ describe('portal#1485 warnings', () => {
   it('an unapproved compiled revision shows its existing notice once', async () => {
     const { root } = await open(source(compiled({ revision: 5, pending: true, approvedRevision: 2 })));
     const text = tab(root).textContent!;
-    const sentence = 'Revision 5 is ready but not approved. Workers still get revision 2.';
+    const sentence = 'Revision 5 is ready but not approved. Revision 2 is the latest approved revision.';
     expect(text.split(sentence)).toHaveLength(2);
     expect(buttons(step(root, 'approve'))).toContain('Approve');
   });
@@ -129,7 +129,7 @@ describe('portal#1485 warnings', () => {
     expect(outdated(root)).toBeNull();
     expect(tab(root).textContent).not.toContain('ready but not approved');
     expect(tab(root).textContent).not.toContain('No compiled revision is approved yet');
-    expect(step(root, 'approve')!.textContent).toContain('Revision 2 is approved and ready to serve.');
+    expect(step(root, 'approve')!.textContent).toContain('Revision 2 is approved.');
     expect(tab(root).textContent).not.toMatch(/approved.{0,40}(is live|workers get)/i);
   });
   it('other lint kinds are not an outdated warning', async () => {

@@ -181,7 +181,7 @@
   // portal#1174: these columns are read for the displayed page only, so a sort
   // or a text filter over them would be over the pages that happen to have
   // loaded, not over the memory, and must not pretend otherwise. The server
-  // filters (approval, minted) and sorts (updatedAt) stay the whole-memory way
+  // filters (approval) and sorts (updatedAt) stay the whole-memory way
   // to ask those questions.
   const PAGE_ONLY = { enableSorting: false, enableGlobalFilter: false } as const;
 
@@ -535,7 +535,7 @@
                              (hrn:node:hadronmemory.com:hadron-portal:review:diagnostic-message-must-not-guarantee). -->
                         <span
                           title={t('node-list.abstract-stale', 'Preview may not match the node content — the abstract was written against different content, or was never checked against it')}
-                          class="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-950/40 dark:text-amber-400"
+                          class="shrink-0 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 dark:bg-amber-950/40 dark:text-amber-400"
                         >{t('node-list.stale-badge', 'preview may be stale')}</span>
                       {/if}
                     </div>
@@ -561,7 +561,7 @@
                           <span>{t('node-list.comment-on', 'on')} <span data-testid="comment-hit-target" class="font-medium">{n.comment.target.name}</span></span>
                           <Urn value={n.comment.target.urn} type="node" size={8} />
                         </div>
-                        <div data-testid="comment-hit-anchor" class={hit.anchor.current ? '' : 'text-amber-700 dark:text-amber-400'}>{hit.anchor.text}</div>
+                        <div data-testid="comment-hit-anchor" class={hit.anchor.current ? '' : 'text-amber-800 dark:text-amber-400'}>{hit.anchor.text}</div>
                       </div>
                     {/if}
                     {#if snippets?.[n.id]}
@@ -671,7 +671,7 @@
         type="text"
         placeholder="Search nodes..."
         bind:value={globalFilter}
-        class="min-w-[10rem] max-w-sm flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-500"
+        class="min-w-[10rem] max-w-sm flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400"
       />
     {/if}
     <!-- hasViews already implies listKey; the second test only narrows its type for ViewTabs. -->

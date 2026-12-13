@@ -390,7 +390,7 @@
     columnIds = ids;
     void nodeColumns.ensure(ids);
   }
-  // An approval or mint changes what Approved/Signed/Revision say, and the
+  // An approval changes what Approved/Signed/Revision say, and the
   // layout bumps `refreshKey` after those actions; the cached columns are then
   // stale, so forget them and read the page again (Gizelle on #1181).
   let columnsRefreshKey = untrack(() => refreshKey);
@@ -469,10 +469,9 @@
   // #433: include soft-deleted nodes (findNodes filter.includeDeleted) — an
   // audit/restore view; server-only (the slim loaded set excludes deleted).
   let includeDeleted = $state(false);
-  // #992 (server #1591): approval and minting state, both answered by the
-  // server (findNodes filter) so the list never reads approval per row.
+  // #992 (server #1591): approval state, answered by the server (findNodes
+  // filter) so the list never reads approval per row.
   let approvalFilter = $state<'' | 'APPROVED' | 'NOT_APPROVED' | 'SUPERSEDED' | 'NOT_APPLICABLE'>('');
-  let mintedFilter = $state<'any' | 'minted' | 'unminted'>('any');
   // portal#1015 (hrn:node:hadronmemory.com:specs:cor:dmo:110:08): Content / Comments / All. Content is the
   // default (the server's too). The SERVER applies it before ranking, paging and
   // the 500-hit cap, so Comments finds every matching comment, not the comments
@@ -582,7 +581,6 @@
     objectType: objectTypeFilter || null,
     where: whereParse.value,
     approvalState: approvalFilter || null,
-    minted: mintedFilter === 'any' ? null : mintedFilter === 'minted',
     contentScope: contentScope === 'CONTENT' ? null : contentScope,
     // #1058 + #1881: server-side type/tag refinement applies only to CONTENT.
     // Under COMMENTS/ALL it would remove comment hits before the local
@@ -611,7 +609,6 @@
       !!serverFilter.includeDeleted ||
       !!serverFilter.objectType ||
       !!serverFilter.approvalState ||
-      serverFilter.minted !== null ||
       !!serverFilter.contentScope ||
       whereJson.trim() !== '' ||
       sortPropPathSegments.length > 0 ||
@@ -721,7 +718,6 @@
       objectType: string | null;
       where: Record<string, unknown> | null;
       approvalState: string | null;
-      minted: boolean | null;
       contentScope: string | null;
       nodeTypes: string[] | null;
       tags: string[] | null;
@@ -924,7 +920,6 @@
       changedSince !== 'any' ||
       includeDeleted ||
       approvalFilter !== '' ||
-      mintedFilter !== 'any' ||
       contentScope !== 'CONTENT' ||
       searchFields.size > 0 ||
       structuredActiveCount > 0 ||
@@ -964,7 +959,6 @@
     changedSince = 'any';
     includeDeleted = false;
     approvalFilter = '';
-    mintedFilter = 'any';
     contentScope = 'CONTENT';
     searchFields = new Set();
     sortMode = 'loc';
@@ -1197,6 +1191,23 @@
     return remapDomains(() => 'all', () => 'all');
   });
 
+  // #3219: the graph builds its datasets once, in onMount, and the memory layout
+  // keeps this component mounted while `nodes` is replaced (memory switch,
+  // invalidation). The key therefore has to follow what the canvas is BUILT FROM,
+  // not a proxy for it: a count misses a same-sized swap, and ids miss a rename or
+  // a changed relationship on the same node. Fingerprint the graph data itself,
+  // with each list sorted so a pure reorder of the same nodes does not remount and
+  // lose the viewport. JSON, so no id alphabet can make two different sets collide.
+  const graphDataKey = $derived.by(() => {
+    const byJson = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0);
+    const sorted = (xs: unknown[]) => xs.map((x) => JSON.stringify(x)).sort(byJson);
+    return JSON.stringify([
+      sorted(graphViewData.topics),
+      sorted(graphViewData.folderNodes),
+      sorted(graphViewData.hierEdges),
+    ]);
+  });
+
   // ── Memory colors ─────────────────────────────────────────────────────
   const memoryColors = ['#58a6ff', '#3fb950', '#d29922', '#bc8cff', '#f97583', '#56d4dd'];
   const memoryColorMap = $derived.by(() => {
@@ -1286,7 +1297,7 @@
                 <button type="button" onclick={addCustomNodeType} class="rounded px-2 py-1 text-xs text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400 dark:hover:bg-zinc-800">{t('memory-browser.add-filter', 'Add')}</button>
               </div>
               {#if nodeTypeFilterError}
-                <p class="px-2 pb-1 text-[10px] leading-tight text-amber-700 dark:text-amber-300">{nodeTypeFilterError}</p>
+                <p class="px-2 pb-1 text-[10px] leading-tight text-amber-800 dark:text-amber-300">{nodeTypeFilterError}</p>
               {/if}
             {/if}
             {#each availableNodeTypes as t}
@@ -1344,7 +1355,7 @@
 
     <!-- Search (issue #355): one box, server-backed node-content search -->
     <input type="text" placeholder="Search content…" bind:value={keyword}
-      class="w-48 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-500" />
+      class="w-48 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400" />
 
     <!-- Search mode (#431): Exact = keyword FTS (whole-word, ranked);
          Regex = pattern / substring match (foo matches foobar); Fuzzy =
@@ -1421,7 +1432,7 @@
               </select>
             {:else}
               <input id="structured-object-type" bind:this={collectionControl} type="text" bind:value={objectTypeFilter} oninput={() => changeCollection(true)} placeholder="e.g. competitor"
-                class="w-full rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-xs text-zinc-900 placeholder-zinc-400 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white dark:placeholder-zinc-500" />
+                class="w-full rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-xs text-zinc-900 placeholder-zinc-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white dark:placeholder-zinc-400" />
             {/if}
           </div>
 
@@ -1447,7 +1458,7 @@
                 oninput={syncSortCastFromSchema}
                 list={declaredFieldNames.length > 0 ? 'structured-field-suggestions' : undefined}
                 placeholder="path, e.g. fundingUsd"
-                class="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-2 py-1.5 font-mono text-xs text-zinc-900 placeholder-zinc-400 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white dark:placeholder-zinc-500" />
+                class="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-2 py-1.5 font-mono text-xs text-zinc-900 placeholder-zinc-500 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white dark:placeholder-zinc-400" />
               <select bind:value={sortPropDir} aria-label="Sort direction"
                 class="rounded-lg border border-zinc-300 bg-white px-1.5 py-1.5 text-xs text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white">
                 <option value="asc">asc</option>
@@ -1524,7 +1535,7 @@
     </select>
     </label>
 
-    <!-- #992: approval and minting state (server-side findNodes filter) -->
+    <!-- #992: approval state (server-side findNodes filter) -->
     <select bind:value={approvalFilter} data-testid="approval-filter" aria-label={t('memory-browser.approval-filter', 'Filter by approval')} title={t('memory-browser.approval-filter', 'Filter by approval')}
       class="rounded-lg border px-2 py-1.5 text-xs
         {approvalFilter !== '' ? 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-700 dark:bg-indigo-950 dark:text-indigo-300' : 'border-zinc-300 bg-white text-zinc-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400'}">
@@ -1534,13 +1545,6 @@
       <option value="NOT_APPROVED">{t('memory-browser.approval.not-approved', 'Not approved')}</option>
       <!-- portal#1088 (hadron-server#1637): every node of an encrypted memory, and only those. -->
       <option value="NOT_APPLICABLE">{t('memory-browser.approval.not-applicable', 'Not applicable (encrypted memory)')}</option>
-    </select>
-    <select bind:value={mintedFilter} data-testid="minted-filter" aria-label={t('memory-browser.minted-filter', 'Filter by minting')} title={t('memory-browser.minted-filter', 'Filter by minting')}
-      class="rounded-lg border px-2 py-1.5 text-xs
-        {mintedFilter !== 'any' ? 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-700 dark:bg-indigo-950 dark:text-indigo-300' : 'border-zinc-300 bg-white text-zinc-600 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-400'}">
-      <option value="any">{t('memory-browser.minted.any', 'Minted or not')}</option>
-      <option value="minted">{t('memory-browser.minted.minted', 'Minted')}</option>
-      <option value="unminted">{t('memory-browser.minted.unminted', 'Not minted')}</option>
     </select>
 
     <!-- #429: Sort (server-side for updatedAt/relevance; loc is the browse default) -->
@@ -1558,7 +1562,7 @@
     <button type="button" onclick={() => (includeDeleted = !includeDeleted)}
       title="Include soft-deleted nodes (audit / restore)"
       class="rounded-lg border px-3 py-1.5 text-xs font-medium transition
-        {includeDeleted ? 'border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-300' : 'border-zinc-300 text-zinc-600 hover:border-zinc-400 dark:border-zinc-700 dark:text-zinc-400 dark:hover:border-zinc-600'}"
+        {includeDeleted ? 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-300' : 'border-zinc-300 text-zinc-600 hover:border-zinc-400 dark:border-zinc-700 dark:text-zinc-400 dark:hover:border-zinc-600'}"
     >Include deleted</button>
 
     {#if searching}
@@ -1638,7 +1642,7 @@
   <!-- Search status: server error (red) or a degrade note (amber, e.g. fuzzy
        with no vector index → "try Exact"). -->
   {#if serverResults !== null && (searchError || searchNote)}
-    <div class="text-xs {searchError ? 'text-red-500' : 'text-amber-600 dark:text-amber-400'}">
+    <div class="text-xs {searchError ? 'text-red-500' : 'text-amber-800 dark:text-amber-400'}">
       {searchError ?? searchNote}
       {#if !searchError && searchNeedsIndex && !multiMemory && basePath}
         <a class="underline" href={`${basePath}/settings#vector-index`}>{t('search.vector-settings', 'Open vector index settings')}</a>
@@ -1649,7 +1653,7 @@
   <!-- #429: the server result set is capped — say so instead of implying these
        are all the matches. -->
   {#if serverResults !== null && searchCapped}
-    <div class="text-xs text-amber-600 dark:text-amber-400">
+    <div class="text-xs text-amber-800 dark:text-amber-400">
       Showing the first {(serverResults?.length ?? 0).toLocaleString()} matches — narrow the filters to see fewer.
     </div>
   {/if}
@@ -1658,7 +1662,7 @@
        When a search hit record/system nodes that are currently hidden, say so
        and offer to reveal them — otherwise the result reads as a false empty. -->
   {#if hiddenSearchMatchCount > 0}
-    <div class="text-xs text-amber-600 dark:text-amber-400">
+    <div class="text-xs text-amber-800 dark:text-amber-400">
       {hiddenSearchMatchCount}
       {hiddenSearchMatchCount === 1 ? 'match is a record/system node' : 'matches are record/system nodes'}
       hidden by default.
@@ -1670,7 +1674,7 @@
        On a server-paged App, Memory/type/tag filters and text search use the
        server across the full authorized scope; the unfiltered tree/graph stay local. -->
   {#if serverResults === null && isTruncated}
-    <div class="text-xs text-amber-600 dark:text-amber-400">
+    <div class="text-xs text-amber-800 dark:text-amber-400">
       {#if serverPage}
         {t(
           'memory-browser.paged-notice',
@@ -1813,7 +1817,7 @@
                this term the count, tree and table update while the canvas keeps
                its old nodes. Same trap as #616, same file, caught by the same
                reviewer. -->
-          {#key resultsVersion + ':' + filteredNodes.length + ':' + showHidden + ':' + [...activeMemoryUrns].join(',') + ':' + [...activeNodeTypes].join(',') + ':' + [...activeTags].join(',') + ':' + keyword}
+          {#key resultsVersion + ':' + filteredNodes.length + ':' + graphDataKey + ':' + showHidden + ':' + [...activeMemoryUrns].join(',') + ':' + [...activeNodeTypes].join(',') + ':' + [...activeTags].join(',') + ':' + keyword}
             <TopicGraph data={graphViewData} {focusId} {basePath} />
           {/key}
         </div>

@@ -463,7 +463,7 @@ describe('compile panel focus from the real row menu', () => {
     expect(writes).toHaveLength(1);
     expect(JSON.parse(String(writes[0][1]!.body))).toMatchObject({ owner: { level: 'app', app: 'a1', agent: 'ag1' }, intent: 'compile', nodeId: 'c3', revision: 3 });
     expect([...panel.querySelectorAll('[role=alert]')].some(el => el.textContent === 'The prompt couldn’t be built right now. Try again.')).toBe(true);
-    expect(panel.querySelector('[role=status]')?.textContent).toBe('');
+    expect(panel.querySelector('[role=status]:not([data-serve-line])')?.textContent).toBe('');
   });
 });
 

@@ -69,7 +69,7 @@ describe('portal#1666 mounted writes', () => {
     button(m.target, 'Update the prompt').click(); await settle();
     expect(fetcher).toHaveBeenCalledTimes(2);
     expect(m.target.textContent).not.toContain('Wrong owner success');
-    expect(m.target.querySelector('[role=status]')?.textContent).toBe('');
+    expect(m.target.querySelector('[role=status]:not([data-serve-line])')?.textContent).toBe('');
     expect(navigationCalls.filter(call => call.fn === 'invalidateAll')).toEqual([]);
   });
   it('a rejected write is an unknown outcome, never a refusal or success', async () => {
@@ -267,7 +267,7 @@ describe('#2016: a rejecting post-write reload is the guard\'s to hold', () => {
     // mutant (a bare `await invalidateAll()` inside write()'s try) the
     // rejection reaches write()'s own catch and flips the committed success to
     // the unknown-failure text — both assertions below go red there.
-    expect(m.target.querySelector('[role=status]')?.textContent).toContain('Built revision 3.');
+    expect(m.target.querySelector('[role=status]:not([data-serve-line])')?.textContent).toContain('Built revision 3.');
     expect(m.target.textContent).not.toContain('Couldn’t confirm whether the prompt was built');
     expect(button(m.target, 'Update the prompt').disabled).toBe(false);
     // The guard leaves exactly ONE record, scoped, carrying the rejection.

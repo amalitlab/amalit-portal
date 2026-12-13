@@ -115,7 +115,7 @@
         <span class="font-mono">{asset.mimeType}</span>
         &middot; {fmtSize(asset.sizeBytes)}
         {#if asset.scanStatus === 'PENDING'}
-          &middot; <span class="text-amber-600 dark:text-amber-400">{scanLabel(asset.scanStatus)}</span>
+          &middot; <span class="text-amber-800 dark:text-amber-400">{scanLabel(asset.scanStatus)}</span>
         {:else if asset.scanStatus === 'BLOCKED'}
           &middot; <span class="text-red-600 dark:text-red-400">{scanLabel(asset.scanStatus)}</span>
         {/if}
@@ -188,7 +188,7 @@
 
   <LiveRegion>
     {#if linkNote}
-      <p class="mt-2 text-xs {linkNote.warn ? 'text-amber-700 dark:text-amber-300' : 'text-emerald-600 dark:text-emerald-400'}">{linkNote.text}</p>
+      <p class="mt-2 text-xs {linkNote.warn ? 'text-amber-800 dark:text-amber-300' : 'text-emerald-600 dark:text-emerald-400'}">{linkNote.text}</p>
     {/if}
   </LiveRegion>
 

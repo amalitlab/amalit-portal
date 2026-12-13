@@ -80,7 +80,7 @@
     </div>
     <a
       href="/app/agents/new"
-      class="rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+      class="rounded-lg bg-indigo-600 px-3.5 py-2 text-sm font-medium text-white hover:bg-indigo-700"
     >{t('my-agents.new', 'New agent')}</a>
   </div>
 
@@ -91,7 +91,7 @@
   {:else if rows.length === 0}
     <div class="rounded-xl border border-dashed border-zinc-300 bg-white p-10 text-center dark:border-zinc-700 dark:bg-zinc-900">
       <p class="text-sm text-zinc-600 dark:text-zinc-400">{t('my-agents.empty', "You don't have any personal agents yet.")}</p>
-      <a href="/app/agents/new" class="mt-4 inline-block rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500">{t('my-agents.empty-cta', 'Create your first agent')}</a>
+      <a href="/app/agents/new" class="mt-4 inline-block rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">{t('my-agents.empty-cta', 'Create your first agent')}</a>
     </div>
   {:else}
     <DataTable

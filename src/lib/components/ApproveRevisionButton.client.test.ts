@@ -15,6 +15,13 @@ function mountButton(props: Record<string, unknown>) {
   return m.target.querySelector<HTMLButtonElement>('[data-testid="approve-revision"]')!;
 }
 
+/** What the button is called: its text, less what is hidden from assistive technology. */
+const nameOf = (b: HTMLElement) => {
+  const copy = b.cloneNode(true) as HTMLElement;
+  copy.querySelectorAll('[aria-hidden="true"], .invisible, .hidden').forEach((el) => el.remove());
+  return copy.textContent!.replace(/\s+/g, ' ').trim();
+};
+
 // Tailwind v4 emerald fills the button may use, with their sRGB hex.
 const EMERALD: Record<string, string> = { '600': '#059669', '700': '#047857', '800': '#065f46', '900': '#064e3b' };
 const lum = (hex: string) => {
@@ -55,8 +62,58 @@ describe('ApproveRevisionButton (#1002)', () => {
     expect(b.className).not.toMatch(/\bborder-zinc-300\b/);
   });
 
-  it('is disabled while submitting and enabled otherwise', () => {
-    expect(mountButton({ revision: 7, submitting: true }).disabled).toBe(true);
-    expect(mountButton({ revision: 7 }).disabled).toBe(false);
+  // portal#3134
+  it('while submitting it is aria-disabled, not disabled, and a press does not submit', () => {
+    const b = mountButton({ revision: 7, submitting: true });
+    expect(b.disabled).toBe(false);
+    expect(b.getAttribute('aria-disabled')).toBe('true');
+    const press = new MouseEvent('click', { bubbles: true, cancelable: true });
+    b.dispatchEvent(press);
+    expect(press.defaultPrevented).toBe(true);
+  });
+
+  it('at rest it is neither, and a press goes through', () => {
+    const b = mountButton({ revision: 7, submitting: false });
+    expect(b.disabled).toBe(false);
+    expect(b.getAttribute('aria-disabled')).toBeNull();
+    const press = new MouseEvent('click', { bubbles: true, cancelable: true });
+    b.dispatchEvent(press);
+    expect(press.defaultPrevented).toBe(false);
+  });
+
+  it('says "Approving..." through a status region that is always mounted', () => {
+    const b = mountButton({ revision: 7, submitting: true });
+    const status = b.parentElement!.querySelector('[data-testid=approve-revision-status]')!;
+    expect(status.getAttribute('role')).toBe('status');
+    expect(status.textContent).toBe('Approving...');
+    expect(mountButton({ revision: 7 }).parentElement!.querySelector('[data-testid=approve-revision-status]')!.textContent).toBe('');
+  });
+
+  // portal#3187 (ruled on PR #3232): the visible pending text is the button's name too (WCAG 2.5.3, label in name).
+  it('while submitting it reads "Approving...", to the eye and as its name', () => {
+    const b = mountButton({ revision: 7, submitting: true });
+    const shown = b.querySelector('[data-testid=approve-revision-pending]')!;
+    expect(shown.textContent).toBe('Approving...');
+    expect(shown.getAttribute('aria-hidden')).toBeNull();
+    // `invisible`, not `opacity-0`: the resting label must leave the name and still hold its width.
+    const label = b.querySelector('[data-testid=approve-revision-label]')!;
+    expect(label.classList.contains('invisible')).toBe(true);
+    expect(label.classList.contains('hidden')).toBe(false);
+    expect(nameOf(b)).toBe('Approving...');
+    expect(nameOf(mountButton({ revision: 7 }))).toBe('Approve revision 7');
+  });
+
+  it('at rest only the label shows, and the two share one cell so the button does not change width', () => {
+    const rest = mountButton({ revision: 7 });
+    const label = rest.querySelector('[data-testid=approve-revision-label]')!;
+    expect(label.classList.contains('invisible')).toBe(false);
+    // The pending text holds its width at rest without being seen or read.
+    const held = rest.querySelector('[data-testid=approve-revision-pending]')!;
+    expect(held.classList.contains('invisible')).toBe(true);
+    for (const el of [label, held]) expect(el.classList.contains('col-start-1') && el.classList.contains('row-start-1')).toBe(true);
+    expect(label.parentElement).toBe(held.parentElement);
+    expect(label.parentElement!.classList.contains('grid')).toBe(true);
+    const busy = mountButton({ revision: 7, submitting: true });
+    expect(busy.querySelector('[data-testid=approve-revision-pending]')!.classList.contains('invisible')).toBe(false);
   });
 });

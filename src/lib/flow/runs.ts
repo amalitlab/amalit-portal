@@ -160,7 +160,7 @@ export function runDuration(run: Pick<AppRun, 'startedAt' | 'finishedAt'>): stri
 export function statusChipClass(status: ReceivedRunStatus): string {
   switch (runStatusDisplay(status)) {
     case 'COMPLETED':
-      return 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300';
+      return 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300';
     case 'FAILED':
     case 'TIMED_OUT':
       return 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300';
@@ -169,7 +169,7 @@ export function statusChipClass(status: ReceivedRunStatus): string {
     case 'CANCELLED':
       return 'bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400';
     case 'PENDING':
-      return 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300';
+      return 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300';
     case 'unknown':
       return 'border border-zinc-300 text-zinc-600 dark:border-zinc-600 dark:text-zinc-300';
   }

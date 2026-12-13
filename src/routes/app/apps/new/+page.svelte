@@ -76,7 +76,7 @@
   }
 
   const inputClass =
-    'w-full rounded-lg border bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-500';
+    'w-full rounded-lg border bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400';
   const okBorder = 'border-zinc-300 dark:border-zinc-700';
   const errBorder = 'border-red-500! focus:border-red-500!';
 
@@ -110,7 +110,7 @@
   {:else if agents.length === 0}
     <div class="rounded-xl border border-dashed border-zinc-300 bg-white p-10 text-center dark:border-zinc-700 dark:bg-zinc-900">
       <p class="text-sm text-zinc-600 dark:text-zinc-400">{t('my-apps.new.no-agents', "You don't have any agents to install yet.")}</p>
-      <a href="/app/agents/new" class="mt-4 inline-block rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500">{t('my-apps.new.create-agent', 'Create an agent first')}</a>
+      <a href="/app/agents/new" class="mt-4 inline-block rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">{t('my-apps.new.create-agent', 'Create an agent first')}</a>
     </div>
   {:else}
     {#if loadFailed}
@@ -190,7 +190,7 @@
               aria-invalid={!!urnError}
               aria-describedby={urnError ? 'urnError urnHelp' : 'urnHelp'}
               {...$constraints.urn}
-              class="w-full rounded-r-lg border bg-white px-3 py-2 font-mono text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-500 {urnError ? errBorder : okBorder}"
+              class="w-full rounded-r-lg border bg-white px-3 py-2 font-mono text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400 {urnError ? errBorder : okBorder}"
             />
           </div>
           <p id="urnHelp" class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{t('my-apps.new.field.urn.help', 'Must be unique among your apps.')}</p>

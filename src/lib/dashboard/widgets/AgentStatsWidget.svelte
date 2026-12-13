@@ -21,7 +21,7 @@
   </p>
   <a
     href="/app/agents/new"
-    class="mt-4 inline-block rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+    class="mt-4 inline-block rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
   >
     {t('dashboard.widget.agent-stats.create', 'Create new')}
   </a>

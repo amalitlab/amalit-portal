@@ -11,6 +11,7 @@
   import { formatPortalDate, formatPortalDateTime } from '$lib/format-portal-date';
   import { deleteNodeStrings } from '$lib/i18n/delete-node-strings';
   import { invalidateAll, goto } from '$app/navigation';
+  import { dropApproveRefusal, keepApproveRefusal, takeApproveRefusal } from '$lib/approve-refusal-marker';
   import { page } from '$app/stores';
   import NodeClassSwitch from '$lib/components/NodeClassSwitch.svelte';
   import NodeClassBadge from '$lib/components/NodeClassBadge.svelte';
@@ -54,13 +55,12 @@
   import HistoryValidationCell from '$lib/components/HistoryValidationCell.svelte';
   import NodeApprovalBadge from '$lib/components/NodeApprovalBadge.svelte';
   import ApproveRevisionButton from '$lib/components/ApproveRevisionButton.svelte';
-  import NodeMintLabel from '$lib/components/NodeMintLabel.svelte';
+  import { RetryFocus } from '$lib/retry-focus.svelte';
   import NodeStatusIcons from '$lib/components/NodeStatusIcons.svelte';
   import NodeDiscussion from '$lib/components/NodeDiscussion.svelte';
-  import QuestionCard from '$lib/components/questions/QuestionCard.svelte';
+  import QuestionCard, { APPROVABLE_STATES } from '$lib/components/questions/QuestionCard.svelte';
   import { questionResultOf } from '$lib/questions/action-kinds';
   import { COMMENT_NODE_TYPE, discussionCount, isCommentableClass, openFeedbackCue, type CommentSummary, type Discussion } from '$lib/comments';
-  import { mintView, type NodeMintStatus } from '$lib/node-mint';
   import { approvalView, type NodeApprovalStatus, type NodeIntegrityCheck } from '$lib/node-approval';
   import { signaturesView, type NodeSignatureStatus } from '$lib/node-signatures';
   import NodeSignatures from '$lib/components/NodeSignatures.svelte';
@@ -1112,6 +1112,42 @@
   // #992: Approve and Verify. Both forms are `novalidate` and post the DOM's
   // FormData, so Approve sends the revision on screen from its hidden input;
   // the store is kept in step too, so client state never disagrees with it.
+  // portal#3144: a refused approval (409 or 403) is held in page-owned state, keyed by the node it was sent from. The
+  // reload that follows rebinds superForm from the fresh loader form and clears its message, so the text must not
+  // live only there (hrn:node:hadronmemory.com:hadron-portal:findings:invalidateall-drops-failed-action-form).
+  // It is text for the person to read: nothing here resubmits, and the button keeps naming the revision on screen.
+  let heldApprove = $state<{ nodeId: string; text: string } | null>(null);
+  let approveSentFrom: string | null = null;
+  // portal#3176: that reload can FAIL, and then kit drops this page (a new document, or an error page), so a copy of a
+  // 409 or 403 refusal is also kept in the tab's storage. It goes as soon as fresh data reaches this page (kit replaces
+  // `data` only for a load or navigation that committed) and when the next press starts. Leaving for another page,
+  // client-side or with a new document, is the root layout's to drop.
+  let dataBeforeApproveReload: typeof data | null = null;
+  const dropKept = () => { if (dataBeforeApproveReload) { dataBeforeApproveReload = null; dropApproveRefusal(); } };
+  $effect(() => { if (data !== dataBeforeApproveReload) untrack(dropKept); });
+  onMount(() => {
+    const text = takeApproveRefusal({ viewer: data.user?.id, node: node.id });
+    if (text) heldApprove = { nodeId: node.id, text };
+  });
+  // portal#3134: Approve keeps focus across its write. Kit resets focus to <body> when the result is applied, so the
+  // press hands focus back to the button, or to the card's heading (the page's h1 with no card) when the approval
+  // took the button away; where the reader moved meanwhile is theirs. A second press does nothing while one is out (the button says so).
+  const approveFocus = new RetryFocus();
+  let settleApprove: (() => void) | null = null;
+  // The reload a refusal asks for is not awaited by superforms; the handoff waits for it.
+  let approveReload: Promise<unknown> = Promise.resolve();
+  // Another node on screen: what the press would focus belongs to the old one.
+  const approveNodeId = $derived(node.id);
+  $effect(() => { void approveNodeId; untrack(() => approveFocus.invalidate()); });
+  onDestroy(() => approveFocus.invalidate());
+  const endApprove = () => { settleApprove?.(); settleApprove = null; };
+  // The heading that stands in while there is no Approve: the card's, else the page's h1.
+  const approveHeading = () => document.getElementById('question-card-title') ?? document.querySelector<HTMLElement>('h1');
+  // portal#3191: the status read that follows a press takes Approve off the page until it answers, on either surface.
+  // Focus waits on the heading meanwhile, never on <body>; the handoff above still ends where it did.
+  const parkApproveFocus = () => {
+    if (!approval) approveFocus.hold(approveHeading());
+  };
   const initialApproveForm = untrack(() => submittedForm<NodeApproveForm>(form, 'approveNode') as NodeApproveSuperform | null ?? data.approveForm);
   const {
     form: approveFormData,
@@ -1120,8 +1156,44 @@
     submitting: approveSubmitting,
     enhance: approveEnhance,
   } = superForm<NodeApproveForm, App.Superforms.Message, NodeApproveForm>(initialApproveForm, {
-    onSubmit: requests.submit('approve'),
-    onError: ownedOnError((): MessageSink => approveMessage, postFailureText({ kind: 'change', what: t('form.node-approve.unconfirmed', 'the approval was recorded') })),
+    onSubmit: (event) => {
+      // One press, one request: superforms refuses a second while one is out, and so does the button (aria-disabled).
+      if (event.submitter?.getAttribute('aria-disabled') === 'true') return event.cancel();
+      // A handoff still waiting from an earlier press is over: this press owns focus now, and nothing may block it.
+      approveFocus.invalidate();
+      heldApprove = null;
+      dropKept();
+      approveSentFrom = untrack(() => node.id);
+      const written = new Promise<void>((resolve) => (settleApprove = resolve));
+      void approveFocus.run(
+        event.submitter ?? event.formElement,
+        // The reload streams the approval status, and the Approve button goes when it says approved: wait for that read
+        // too, or the handoff would land on a button that is about to leave.
+        () => written.then(() => approveReload).then(() => Promise.resolve(untrack(() => data.approval)).then(() => tick(), () => {}).then(() => new Promise<void>((resolve) => setTimeout(resolve, 0)))),
+        // The reload withdraws Approve while the status is read again, and a refusal puts a new one back: that is where
+        // focus belongs; when approval took it away for good, the card's heading, else the page's h1.
+        () => document.querySelector<HTMLElement>('[data-testid=approve-revision]') ?? approveHeading(),
+        () => null,
+        '',
+        { restoreAfterFormSubmit: true },
+      );
+      // The write is over when superforms says it is no longer submitting: that is after kit applied the result.
+      let stop: (() => void) | undefined;
+      let over = false;
+      stop = approveSubmitting.subscribe((busy) => { if (!busy) { over = true; stop?.(); endApprove(); } });
+      if (over) stop();
+      requests.submit('approve')(event);
+    },
+    onError: (() => {
+      const unconfirmed = postFailureText({ kind: 'change', what: t('form.node-approve.unconfirmed', 'the approval was recorded') });
+      const own = ownedOnError((): MessageSink => approveMessage, unconfirmed);
+      return (event?: unknown): void => {
+        own(event);
+        endApprove();
+        // An unconfirmed outcome is held like a refusal: the reload clears the superform message, the warning must stay.
+        if (approveSentFrom !== null && approveSentFrom === untrack(() => node.id)) heldApprove = { nodeId: approveSentFrom, text: unconfirmed };
+      };
+    })(),
     validators: zod4Client(nodeApproveSchema),
     clearOnSubmit: 'none',
     // portal#2236: a refused approval (403 or 409) means what the card offered is out of date (the node moved, or the
@@ -1129,7 +1201,20 @@
     onResult: (event) => {
       requests.settled('approve')();
       const { result } = event;
-      if (result.type === 'failure' && (result.status === 409 || result.status === 403)) void invalidateAll();
+      // Only a success or a failure is applied to the page (and then reported by `onUpdated`); anything else ends here.
+      if (result.type !== 'success' && result.type !== 'failure') endApprove();
+      if (result.type === 'failure' && (result.status === 409 || result.status === 403)) {
+        // Only for the node the press was made on: an answer that lands after the reader moved on is not theirs to see.
+        const said = (result.data as { form?: { message?: App.Superforms.Message } } | undefined)?.form?.message;
+        if (said?.type === 'error' && !said.unconfirmed && approveSentFrom !== null && approveSentFrom === untrack(() => node.id)) {
+          heldApprove = { nodeId: approveSentFrom, text: said.text };
+          if (data.user?.id) {
+            dataBeforeApproveReload = data;
+            keepApproveRefusal({ viewer: data.user.id, node: approveSentFrom, path: $page.url.pathname, text: said.text });
+          }
+        }
+        approveReload = invalidateAll().catch(() => {});
+      }
     },
   });
   $effect(() => {
@@ -1270,7 +1355,13 @@
     $convertToTaskMessage,
     $convertToTaskErrors,
   ) ?? unconfirmedPostText($convertToTaskMessage));
-  const approveActionError = $derived(scopedActionError<NodeApproveForm>(form, 'approveNode', $approveMessage, $approveErrors, ['_kind', 'revision']) ?? unconfirmedPostText($approveMessage));
+  // The held refusal is hidden once a read shows the node approved (someone else approved it), and never crosses nodes.
+  const heldApproveText = () => (heldApprove && heldApprove.nodeId === node.id && approvalState?.state !== 'APPROVED' ? heldApprove.text : null);
+  const approveActionError = $derived(scopedActionError<NodeApproveForm>(form, 'approveNode', $approveMessage, $approveErrors, ['_kind', 'revision']) ?? unconfirmedPostText($approveMessage) ?? heldApproveText());
+  $effect(() => {
+    // Never crosses nodes, and a read that shows the node approved ends it: approvable again later must not revive it.
+    if (heldApprove && (heldApprove.nodeId !== node.id || approvalState?.state === 'APPROVED')) heldApprove = null;
+  });
   const approveActionSuccess = $derived(scopedActionSuccess<NodeApproveForm>(form, 'approveNode', $approveMessage));
   const verifyActionError = $derived(scopedActionError<NodeVerifyForm>(form, 'verifyNode', $verifyMessage, $verifyErrors) ?? unconfirmedPostText($verifyMessage));
   const verifyActionSuccess = $derived(scopedActionSuccess<NodeVerifyForm>(form, 'verifyNode', $verifyMessage));
@@ -1679,13 +1770,13 @@
   type JsonTokenType = 'key' | 'string' | 'number' | 'boolean' | 'null' | 'punct' | 'plain';
   const jsonTokenClass: Record<JsonTokenType, string> = {
     key: 'text-indigo-600 dark:text-indigo-400',
-    string: 'text-emerald-600 dark:text-emerald-400',
-    number: 'text-amber-600 dark:text-amber-400',
+    string: 'text-emerald-700 dark:text-emerald-400',
+    number: 'text-amber-800 dark:text-amber-400',
     // true / false / null are the three JSON literals — color them together,
     // distinct from the de-emphasized structural punctuation.
     boolean: 'text-purple-600 dark:text-purple-400',
     null: 'text-purple-600 dark:text-purple-400',
-    punct: 'text-zinc-400 dark:text-zinc-500',
+    punct: 'text-zinc-500 dark:text-zinc-400',
     plain: '',
   };
   // Tokenize pretty-printed JSON. Gaps between matches (the indentation /
@@ -2499,16 +2590,15 @@
     });
   });
   const approvalState = $derived(approval ? approvalView(approval) : null);
-  // #992 slice C: mint status, from the same read as the approval.
-  let mintResult = $state<ProvenanceResult<NodeMintStatus> | null>(null);
-  $effect(() => {
-    const p = data.mint;
-    mintResult = null;
-    p.then((res) => {
-      if (data.mint === p) mintResult = res;
-    });
-  });
-  const mintState = $derived(mintResult ? mintView(mintResult, node.revision) : null);
+  // The read going out is what takes Approve away: park once that has rendered.
+  $effect(() => { if (!approval) void tick().then(() => untrack(parkApproveFocus)); });
+  // portal#3144: while a re-read is pending `approval` is null. The question card keeps its approval block, and so its
+  // one alert node, mounted through that gap, with Approve withdrawn until the read answers; it never crosses nodes.
+  let lastApproval = $state<{ nodeId: string; view: NonNullable<typeof approvalState> } | null>(null);
+  $effect(() => { if (approvalState) lastApproval = { nodeId: node.id, view: approvalState }; });
+  const cardApprovalRaw = $derived(approvalState ?? (lastApproval && lastApproval.nodeId === node.id ? { ...lastApproval.view, canApprove: false } : null));
+  // The page panel offers no Approve on a read-only page; the card follows it (the server would refuse the press with 403).
+  const cardApproval = $derived(cardApprovalRaw && readOnly ? { ...cardApprovalRaw, canApprove: false } : cardApprovalRaw);
   // portal#1022: passkey signatures, streamed and checked the same way.
   let signatureResult = $state<ProvenanceResult<NodeSignatureStatus> | null>(null);
   $effect(() => {
@@ -2521,7 +2611,7 @@
   const signatureState = $derived(signaturesView(signatureResult));
   // The header's status panel the page holds open: an outcome (an approval, a refusal, a verify result) is shown, not
   // left behind a shut panel.
-  let statusPinned = $state<'approval' | 'mint' | 'signature' | null>(null);
+  let statusPinned = $state<'approval' | 'signature' | null>(null);
   // Pinned from the superforms message stores, which hold a NEW object per answer: a repeat of the same outcome after
   // the reader shut the panel pins it again, which a check on the message text alone would not.
   $effect(() => {
@@ -2599,7 +2689,8 @@
   // portal#2234: a node whose role is `question` gets the question card.
   const isQuestion = $derived(node.role === 'question');
   // portal#2665: on a question page whose card is showing, the approve result renders inside the card, not here.
-  const approveInCard = $derived(isQuestion && data.question?.kind === 'ok' && !!approvalState);
+  // Only when the card will show its Approval block (a withdrawn question has none): else the page row keeps the refusal.
+  const approveInCard = $derived(isQuestion && data.question?.kind === 'ok' && !!cardApproval && APPROVABLE_STATES.includes(data.question.value.state));
   const pageApproveError = $derived(approveInCard ? null : approveActionError);
   const pageApproveSuccess = $derived(approveInCard ? null : approveActionSuccess);
   const questionResult = $derived(questionResultOf(form));
@@ -3155,7 +3246,7 @@
     if (!availableTabs.includes(activeTab)) activeTab = 'content';
   });
 
-  const inputClass = "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-500";
+  const inputClass = "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400";
 </script>
 
 <svelte:window onkeydown={(e) => {
@@ -3255,9 +3346,6 @@
     {/if}
     {@render approvalOutcome(false)}
   {/snippet}
-  {#snippet mintPanel()}
-    {#if mintState}<NodeMintLabel view={mintState} />{/if}
-  {/snippet}
   {#snippet signaturePanel()}
     <!-- portal#1022: passkey signatures (hadron-server#1864); renders nothing with nothing to report. -->
     <NodeSignatures view={signatureState} />
@@ -3332,12 +3420,12 @@
         <NodeClassBadge nodeType={node.nodeType} />
       </h1>
       {#if !(isComment || isQuestion)}
-        <!-- Approval, mint and signature state as icons beside the name; each opens its detail and controls. -->
+        <!-- Approval and signature state as icons beside the name; each opens its detail and controls. -->
         <div class="mt-0.5">
           <!-- Always mounted, outside the panels: a panel is display:none until it opens, and content that appears inside
                a hidden region is not announced. The panels show the same outcome for sighted readers. -->
           <LiveRegion class="sr-only" data-testid="status-outcome-announcer">{pageApproveError ?? verifyActionError ?? pageApproveSuccess ?? verifyActionSuccess ?? (typeof form?.requestSignatureError === 'string' ? form.requestSignatureError : '')}</LiveRegion>
-          <NodeStatusIcons approval={approvalState} mint={mintState} signatures={signatureState} signingOn={signingOn === true} bind:pinned={statusPinned} {approvalPanel} {mintPanel} {signaturePanel} />
+          <NodeStatusIcons approval={approvalState} signatures={signatureState} signingOn={signingOn === true} bind:pinned={statusPinned} {approvalPanel} {signaturePanel} />
         </div>
       {/if}
       </div>
@@ -3353,7 +3441,7 @@
       {/if}
       {#if isComment || isQuestion}
         <!-- portal#2234: a question is approved one question at a time by a decider (portal slice P3), never by the generic row; the server refuses it until then.
-             portal#1014: a comment is feedback, never approved or minted (hrn:node:hadronmemory.com:specs:cor:dmo:110:06),
+             portal#1014: a comment is feedback, never approved (hrn:node:hadronmemory.com:specs:cor:dmo:110:06),
              so its page offers no approval row at all. portal#1175: and needs no note saying so. -->
       {:else}
       <!-- #1129: content approval, bound to the revision on screen, with Approve / Verify. -->
@@ -3379,7 +3467,7 @@
         <!-- portal#2234: the question card, above the node's content. A failed read is said so, never an empty card. -->
         <div class="mt-3">
           {#if data.question?.kind === 'ok'}
-            <QuestionCard question={data.question.value} canAct={data.question.value.viewerMayAnswer} result={questionResult} approval={approvalState ? { view: approvalState, submitting: $approveSubmitting, enhance: approveEnhance, error: approveActionError, success: approveActionSuccess } : null} />
+            <QuestionCard question={data.question.value} canAct={data.question.value.viewerMayAnswer} result={questionResult} approval={cardApproval ? { view: cardApproval, pending: !approvalState, submitting: $approveSubmitting, enhance: approveEnhance, error: approveActionError, success: approveActionSuccess } : null} />
           {:else}
             <p role="alert" data-testid="question-read-failed" class="rounded border border-red-300 p-2 text-sm text-red-800 dark:border-red-800 dark:text-red-200">{t('question.card.read-failed', 'This question could not be loaded. Reload the page to try again.')}</p>
           {/if}
@@ -3531,7 +3619,7 @@
                 <button
                   type="submit"
                   disabled={!$testFlowFormData.appId || !testFlowPayloadValid || $testFlowSubmitting}
-                  class="w-full rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+                  class="w-full rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >{$testFlowSubmitting
                   ? t('node-actions.test-flow.starting', 'Starting...')
                   : 'Start test run'}</button>
@@ -3629,7 +3717,7 @@
               type="button"
               onclick={runDownload}
               disabled={!dlCanDownload || dlBusy}
-              class="w-full rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+              class="w-full rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {dlBusy ? 'Exporting…' : `Download .${dlFormat.toLowerCase()}`}
             </button>
@@ -3726,7 +3814,7 @@
                     )}
                   </span>
                   {#if moveUrnIsOwnershipChain}
-                    <span class="mt-1 block text-amber-600 dark:text-amber-400">
+                    <span class="mt-1 block text-amber-800 dark:text-amber-400">
                       {t(
                         'node-actions.move-hint-ownership-chain',
                         'This memory is addressed by a legacy ownership chain: keep the :: separators exactly as they are. Flattening them does not fail — it addresses a different node.',
@@ -3760,7 +3848,7 @@
                 <button
                   type="submit"
                   disabled={writeLocked || !$moveFormData.target.trim() || $moveFormData.target.trim() === fullUrn || $moveSubmitting}
-                  class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+                  class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
                 >{$moveSubmitting ? t('node-actions.move.moving', 'Moving...') : 'Move node'}</button>
                 <button type="button" onclick={() => (moveOpen = false)} class="text-sm text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300">Cancel</button>
               </div>
@@ -3806,7 +3894,7 @@
                     class="mt-0.5 rounded border-zinc-300 text-red-600 focus:ring-red-500 dark:border-zinc-600 dark:bg-zinc-800" />
                   <span>
                     {t('node-actions.delete.also-descendants', 'Also delete its descendants')}
-                    <span class="block text-xs text-amber-600 dark:text-amber-400">
+                    <span class="block text-xs text-amber-800 dark:text-amber-400">
                       {t('node-actions.delete.also-descendants.hint',
                         'Deleting this node deletes all {count} descendant node(s) with it.',
                         { count: deleteRefusedDescendants })}
@@ -4073,7 +4161,7 @@
           {#if canEditContent}
           <button
             onclick={() => showSource = true}
-            class="mt-3 rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500"
+            class="mt-3 rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700"
           >{createNodeStrings.contentEmptyCta()}</button>
           {/if}
         </div>
@@ -4165,7 +4253,7 @@
           </p>
           <button
             onclick={() => showAbstractSource = true}
-            class="mt-3 rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500"
+            class="mt-3 rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700"
           >Write an abstract</button>
         </div>
       {/if}
@@ -4259,7 +4347,7 @@
           <p class="text-sm text-zinc-500 dark:text-zinc-400">No structured data. Node.data holds a free-form JSON object.</p>
           <button
             onclick={() => showDataSource = true}
-            class="mt-3 rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500"
+            class="mt-3 rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700"
           >Add data</button>
         </div>
       {/if}
@@ -4268,7 +4356,7 @@
          region that stays mounted across tab switches; the note was the only thing either view showed. -->
     <LiveRegion>
       {#if activeTab === 'data' && (showDataSource ? dataDraft.unavailable : dataUnavailable)}
-        <p class="mt-3 text-sm text-amber-700 dark:text-amber-400">
+        <p class="mt-3 text-sm text-amber-800 dark:text-amber-400">
           {showDataSource
             ? t('node.data.source.unavailable', 'This node’s data is nested too deeply to show or edit as text here.')
             : t('node.data.unavailable', 'This node’s data is nested too deeply to show here.')}
@@ -4399,7 +4487,7 @@
                   {@const text = typedPropertyValueText(row)}
                   <span class="block truncate font-mono text-xs text-zinc-900 dark:text-white" title={text}>
                     {#if !row.present}
-                      <span class="italic text-zinc-400 dark:text-zinc-500 {row.required ? 'text-amber-600 dark:text-amber-400' : ''}">{text}</span>
+                      <span class="italic {row.required ? 'text-amber-800 dark:text-amber-400' : 'text-zinc-400 dark:text-zinc-500'}">{text}</span>
                     {:else}
                       {text}
                     {/if}
@@ -4428,7 +4516,7 @@
          region that stays mounted across tab switches, after the view that would have held the bag. -->
     <LiveRegion>
       {#if activeTab === 'properties' && (showPropertiesSource ? propertiesDraft.unavailable : propertiesUnavailable)}
-        <p class="mt-3 text-sm text-amber-700 dark:text-amber-400">
+        <p class="mt-3 text-sm text-amber-800 dark:text-amber-400">
           {showPropertiesSource
             ? t('node.properties.source.unavailable', 'This node’s properties are nested too deeply to show or edit as text here.')
             : t('node.properties.unavailable', 'This node’s properties are nested too deeply to show here.')}
@@ -4731,7 +4819,7 @@
           >{moreChildrenLoading ? t('node-detail.children-loading-more', 'Loading…') : t('node-detail.children-show-more', 'Show more')}</button>
           <span role="status" class="text-xs text-zinc-500 dark:text-zinc-400">
             {#if moreChildrenFailed}
-              <span data-testid="children-more-failed" class="text-amber-700 dark:text-amber-400">{t('node-detail.children-more-failed', "Couldn't load more children. Try again.")}</span>
+              <span data-testid="children-more-failed" class="text-amber-800 dark:text-amber-400">{t('node-detail.children-more-failed', "Couldn't load more children. Try again.")}</span>
             {:else}
               {t('node-detail.children-showing-first', 'Showing the first {count}', { count: children.length })}
             {/if}
@@ -5190,10 +5278,10 @@
                 <div class="flex items-stretch">
                   <span class="inline-flex items-center rounded-l-lg border border-r-0 border-zinc-300 bg-zinc-100 px-3 text-sm text-zinc-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400">{data.graph.urn}:</span>
                   <input id="editLoc" name="loc" type="text" bind:value={$updateMetaFormData.loc}
-                    class="w-full rounded-r-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-500" />
+                    class="w-full rounded-r-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400" />
                 </div>
                 {#if ($updateMetaFormData.loc ?? '') !== node.loc}
-                  <p data-testid="node-loc-move-warning" class="mt-2 text-xs text-zinc-600 dark:text-zinc-400">{t('node.meta.loc-move-warning', 'Saving moves this node and its children to the new URN. Links written as the old URN are not updated. Old URNs of minted nodes keep working; others may stop working.')}</p>
+                  <p data-testid="node-loc-move-warning" class="mt-2 text-xs text-zinc-600 dark:text-zinc-400">{t('node.meta.loc-move-warning', 'Saving moves this node and its children to the new URN. Links written as the old URN are not updated and may stop working.')}</p>
                 {/if}
               </div>
               <div>
@@ -5320,7 +5408,7 @@
                   <input type="checkbox" name="recursive" value="true" bind:checked={$deleteFormData.recursive}
                     class="rounded border-zinc-300 text-red-600 focus:ring-red-500 dark:border-zinc-600 dark:bg-zinc-800" />
                   {t('node-actions.delete.also-descendants', 'Also delete its descendants')}
-                  <span class="text-xs text-amber-600 dark:text-amber-400">
+                  <span class="text-xs text-amber-800 dark:text-amber-400">
                     {t('node-actions.delete.also-descendants.hint',
                       'Deleting this node deletes all {count} descendant node(s) with it.',
                       { count: deleteRefusedDescendants })}

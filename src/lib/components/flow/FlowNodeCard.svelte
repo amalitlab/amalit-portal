@@ -43,7 +43,7 @@
     </div>
     {#if card.isEntry}
       <span
-        class="shrink-0 rounded-full bg-green-100 px-2 py-0.5 text-[10px] font-medium text-green-700 dark:bg-green-900/50 dark:text-green-300"
+        class="shrink-0 rounded-full bg-green-100 px-2 py-0.5 text-[10px] font-medium text-green-800 dark:bg-green-900/50 dark:text-green-300"
       >
         {t('flow.card.entry', 'entry')}
       </span>
@@ -76,7 +76,7 @@
     <div class="mt-2 flex flex-wrap gap-1">
       {#each card.tools as tool (tool)}
         <span
-          class="rounded bg-amber-50 px-1.5 py-0.5 font-mono text-[10px] text-amber-700 dark:bg-amber-950 dark:text-amber-300"
+          class="rounded bg-amber-50 px-1.5 py-0.5 font-mono text-[10px] text-amber-800 dark:bg-amber-950 dark:text-amber-300"
         >
           🔧 {tool}
         </span>

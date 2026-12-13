@@ -540,7 +540,7 @@
                     type="button"
                     onclick={() => savePreset(item)}
                     disabled={presetNameDraft.trim().length === 0}
-                    class="rounded-md bg-indigo-600 px-2 py-0.5 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-40"
+                    class="rounded-md bg-indigo-600 px-2 py-0.5 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-40"
                   >
                     {t('dashboard.edit.settings-preset-save', 'Save')}
                   </button>
@@ -709,7 +709,7 @@
   </button>
   <button
     type="submit"
-    class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+    class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
   >
     {t('dashboard.edit.save', 'Save layout')}
   </button>

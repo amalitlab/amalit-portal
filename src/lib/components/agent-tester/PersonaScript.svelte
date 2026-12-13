@@ -215,7 +215,7 @@
           <button
             type="submit"
             disabled={!personaName.trim() || !openingMessage.trim() || running}
-            class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:bg-zinc-300 dark:disabled:bg-zinc-700"
+            class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-zinc-300 dark:disabled:bg-zinc-700"
           >
             {running ? t('agent-tester.persona.running', 'Running script…') : t('agent-tester.persona.run', 'Run script')}
           </button>
@@ -286,7 +286,7 @@
                   · step {turn.step}
                 </span>
                 {#if turn.stageTransitioned}
-                  <span class="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-700 dark:bg-amber-900 dark:text-amber-300">
+                  <span class="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-medium text-amber-800 dark:bg-amber-900 dark:text-amber-300">
                     → {turn.newStageName ?? '?'}{turn.conversationHandoff ? ` (${turn.conversationHandoff})` : ''}
                   </span>
                 {/if}

@@ -1,7 +1,7 @@
 <script lang="ts">
   import LiveOutcome from '$lib/components/LiveOutcome.svelte';
   import BootProvenance from '$lib/components/BootProvenance.svelte';
-  import { untrack } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { superForm, type Infer, type SuperValidated } from 'sveltekit-superforms';
   import { t } from '$lib/i18n/t';
   import { postFailureOnError, postFailureText, type MessageSink } from '$lib/forms/post-failure';
@@ -10,18 +10,20 @@
   import { approvalText } from '$lib/node-approval';
   import type { CompiledView, SourceView } from '$lib/server/boot-source';
   import BootSourceLint from './BootSourceLint.svelte';
-  import { bootApproveSchema, bootCompileSchema } from './schema';
+  import type { bootCompileSchema } from './schema';
+  import type { createBootApprove } from './boot-approve';
 
   // portal#1485: the tab explains the boot prompt and walks its workflow. The source is
   // edited on its own node page, like any other node; Compile and Approve stay here.
   type CompileForm = SuperValidated<Infer<typeof bootCompileSchema, 'zod4'>, App.Superforms.Message>;
-  type ApproveForm = SuperValidated<Infer<typeof bootApproveSchema, 'zod4'>, App.Superforms.Message>;
-  let { agentId, shown = true, source, compiled, compileInitial, approveInitial, compileSubmitted, approveSubmitted, canManage = null, noPointer = false, showProvenance = true }: {
+  let { agentId, shown = true, source, compiled, compileInitial, compileSubmitted, canManage = null, noPointer = false, showProvenance = true, refusal = null, approveForm }: {
     agentId: string; shown?: boolean;
     source: SourceView; compiled: CompiledView | null;
-    compileInitial: CompileForm; approveInitial: ApproveForm;
-    compileSubmitted?: CompileForm | null; approveSubmitted?: ApproveForm | null;
+    compileInitial: CompileForm;
+    compileSubmitted?: CompileForm | null;
     canManage?: boolean | null; noPointer?: boolean; showProvenance?: boolean;
+    // portal#3152/#3182: the page holds the Approve form and a refused Approve, both of which outlive this component.
+    refusal?: string | null; approveForm: ReturnType<typeof createBootApprove>;
   } = $props();
   const approvedRevision = $derived(compiled?.approvedRevision ?? null);
   const nodeHref = (memoryId: string, id: string) => `/app/memories/${encodeURIComponent(memoryId)}/nodes/${encodeURIComponent(id)}`;
@@ -31,22 +33,24 @@
   const outdated = $derived(canManage !== false && !!compiled?.lint?.items.some((w) => w.kind === 'RECOMPILE_AVAILABLE'));
 
   const compile = superForm(untrack(() => compileSubmitted ?? compileInitial), {
+    onSubmit: ({ controller }) => { pendingCompile = controller; },
     resetForm: false, clearOnSubmit: 'none', invalidateAll: 'force',
     // portal#2751: the POST may have gone through, so the copy says it is unconfirmed and that trying again is safe.
     onError: postFailureOnError((): MessageSink => compile.message, postFailureText({ kind: 'change', what: t('form.boot-compile.unconfirmed', 'the prompt was compiled') })),
   });
-  const approve = superForm(untrack(() => approveSubmitted ?? approveInitial), {
-    resetForm: false, clearOnSubmit: 'none', invalidateAll: 'force',
-    // portal#2751: the POST may have gone through, so the copy says it is unconfirmed and that trying again is safe.
-    onError: postFailureOnError((): MessageSink => approve.message, postFailureText({ kind: 'change', what: t('form.boot-approve.unconfirmed', 'the revision was approved') })),
-    // A revision that moved on under the manager: the page reloads with the newest one.
-    onResult: ({ result }) => { if (result.type === 'failure' && result.status === 409) void invalidateAll(); },
-  });
+  // A Compile press still out when this tab is torn down is dropped: superforms would apply its answer to the page,
+  // where the next visit to source mode for the same Agent (same form id) picks it up as its own result. Kit ignores
+  // an aborted request's result. (Approve is held by the page, not here: portal#3182.)
+  let pendingCompile: AbortController | null = null;
+  onDestroy(() => pendingCompile?.abort());
+  const approve = approveForm;
   // Approve's node id and revision are read from the displayed compiled view, never from
   // the form store: the store is seeded once, so it would keep the revision from before a
   // reload and the panel would show one revision while Approve submitted another.
   const compileMessage = compile.message, compileSubmitting = compile.submitting, compileEnhance = compile.enhance;
-  const approveMessage = approve.message, approveSubmitting = approve.submitting, approveEnhance = approve.enhance;
+  // portal#3235: not `approve.submitting`, which stays set for good when the refresh after a success never settles.
+  const approveMessage = approve.message, approveInFlight = approve.inFlight, approveEnhance = approve.enhance;
+  const approveOutcome = $derived(refusal !== null ? ({ type: 'error', text: refusal } as const) : $approveMessage);
 
   // Step 1: the source was edited in another tab; Refresh reads it, and the compiled
   // prompt's status, again.
@@ -57,7 +61,8 @@
   // Pressing Refresh again is the retry.
   async function refresh() {
     refreshing = true; refreshFailed = false;
-    try { await invalidateAll(); } catch { refreshFailed = true; } finally { refreshing = false; }
+    const releaseApprove = approve.onRefreshStart();
+    try { await invalidateAll(); releaseApprove(); } catch { refreshFailed = true; } finally { refreshing = false; }
   }
 
   const stepClass = 'rounded-lg border border-zinc-200 p-4 dark:border-zinc-800';
@@ -68,7 +73,7 @@
 
 <section data-boot-prompt-source class="max-w-3xl space-y-4">
   <div data-boot-intro class="space-y-1 text-sm text-zinc-700 dark:text-zinc-300">
-    <p>{t('agent.boot.intro', 'The boot prompt is what a worker of this Agent reads when it starts. You write its source as a node. Compiling the source fills in its includes and writes a new revision of the compiled prompt, and an approved compiled revision is the one ready to serve.')}</p>
+    <p>{t('agent.boot.intro', 'The boot prompt is what a worker of this Agent reads when it starts. You write its source as a node. Compiling the source fills in its includes and writes a new revision of the compiled prompt, and an approved compiled revision can be served, where the App’s organisation does not require signing or the revision is also signed.')}</p>
     <p>
       {t('agent.boot.intro-how', 'To change it, follow the steps below.')}
       <a href="https://docs.hadronmemory.com/reference/compile-boot-prompt/" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:underline dark:text-indigo-400">{t('agent.boot.docs', 'How boot prompts are compiled')}</a>
@@ -92,7 +97,8 @@
       </div>
       <!-- Always mounted: a live region that is inserted already holding its text is not reliably announced. -->
       <p data-boot-refresh-error role="alert" class="text-sm text-red-600 dark:text-red-400" class:mt-2={refreshFailed}>{#if refreshFailed}{t('agent.boot.refresh-failed', 'Couldn’t refresh. Press Refresh to try again.')}{/if}</p>
-      <BootSourceLint {agentId} nodeId={source.id} {shown} refresh={0} savedText={source.content} savedRevision={source.revision} />
+      <!-- portal#1485: keyed on the source revision, so a Refresh that brings a new one re-reads its lint. -->
+      {#key source.revision}<BootSourceLint {agentId} nodeId={source.id} {shown} refresh={0} savedText={source.content} savedRevision={source.revision} />{/key}
     </li>
 
     <li data-boot-step="review" class={stepClass}>
@@ -110,7 +116,7 @@
 
     <li data-boot-step="compile" class={stepClass}>
       <h3 class={stepTitle}>{t('agent.boot.step-compile', '3. Compile')}</h3>
-      <p class={stepText}>{t('agent.boot.step-compile-text', 'Compiling writes a new revision of the compiled prompt from the source. Nothing new is served until that revision is approved.')}</p>
+      <p class={stepText}>{t('agent.boot.step-compile-text', 'Compiling writes a new revision of the compiled prompt from the source. A new revision is not used until it is approved.')}</p>
       {#if canManage !== false}
         <form method="POST" action="?/compileBootPrompt" use:compileEnhance class="mt-3">
           <input type="hidden" name="_kind" value="bootCompile" />
@@ -126,24 +132,24 @@
       <h3 class={stepTitle}>{t('agent.boot.step-approve', '4. Approve the compiled prompt')}</h3>
       <div class="mt-1 space-y-3">
         {#if compiled === null && noPointer}
-          <p class={stepText}>{t('agent.boot.not-compiled-line', 'This source has not been compiled yet, so workers are not served it.')}</p>
+          <p class={stepText}>{t('agent.boot.not-compiled-line', 'This source has not been compiled yet.')}</p>
         {:else if compiled === null}
           <p class={stepText}>{t('agent.boot.approval-unknown', 'Couldn’t load the approval status of the compiled prompt.')}</p>
         {:else}
           {#if compiled.pending}
             <p class="text-sm font-medium text-zinc-900 dark:text-zinc-100">
               {#if approvedRevision !== null}
-                {t('boot.approve.pending', 'Revision {n} is ready but not approved. Workers still get revision {m}.', { n: compiled.revision, m: approvedRevision })}
+                {t('boot.approve.pending', 'Revision {n} is ready but not approved. Revision {m} is the latest approved revision.', { n: compiled.revision, m: approvedRevision })}
               {:else}
-                {t('boot.approve.pending-none', 'Revision {n} is ready but not approved. Workers are not served a prompt until it is.', { n: compiled.revision })}
+                {t('boot.approve.pending-none', 'Revision {n} is ready but not approved.', { n: compiled.revision })}
               {/if}
             </p>
           {:else if approvedRevision === null}
-            <p class="text-sm font-medium text-zinc-900 dark:text-zinc-100">{t('agent.boot.not-approved-line', 'No compiled revision is approved yet, so workers are not served this prompt.')}</p>
+            <p class="text-sm font-medium text-zinc-900 dark:text-zinc-100">{t('agent.boot.not-approved-line', 'No compiled revision is approved yet.')}</p>
           {:else if compiled.revision > approvedRevision}
             <p data-boot-unchanged class={stepText}>{t('boot.compile.same-text', 'Revision {n} has the same text as revision {m}, so there is nothing to approve.', { n: compiled.revision, m: approvedRevision })}</p>
           {:else}
-            <p class={stepText}>{t('agent.boot.approved-line', 'Revision {m} is approved and ready to serve.', { m: approvedRevision })}</p>
+            <p class={stepText}>{t('agent.boot.approved-line', 'Revision {m} is approved.', { m: approvedRevision })}</p>
           {/if}
           <div class="text-xs"><Urn value={compiled.urn} type="node" /></div>
           {#if compiled.pending}
@@ -164,16 +170,18 @@
                   <input type="hidden" name="_kind" value="bootApprove" />
                   <input type="hidden" name="nodeId" value={compiled.id} />
                   <input type="hidden" name="revision" value={compiled.revision} />
-                  <button type="submit" disabled={$approveSubmitting} class="rounded-lg bg-amber-500 px-4 py-2 text-sm font-medium text-zinc-950 disabled:opacity-50">{$approveSubmitting ? t('boot.approve.running', 'Approving...') : t('boot.approve.button', 'Approve')}</button>
+                  <button type="submit" disabled={$approveInFlight} class="rounded-lg bg-amber-500 px-4 py-2 text-sm font-medium text-zinc-950 disabled:opacity-50">{$approveInFlight ? t('boot.approve.running', 'Approving...') : t('boot.approve.button', 'Approve')}</button>
                 </form>
               {/if}
             </section>
           {/if}
           <div><a data-boot-compiled-link href={nodeHref(compiled.memoryId, compiled.id)} target="_blank" rel="noopener noreferrer" class={linkButton}>{t('agent.boot.open-compiled', 'Open the compiled prompt')}</a></div>
         {/if}
+        <!-- portal#3158: serving is per App and signing per its organisation, neither of which this tab reads. -->
+        <p data-boot-serving-condition class={stepText}>{t('agent.boot.serving-condition', 'Approval is one condition for serving. Where an organisation requires signing, a revision must also be signed.')}</p>
       </div>
-      <LiveOutcome failed={$approveMessage?.type === 'error'}>
-        {#if $approveMessage}<p class="mt-3 text-sm {$approveMessage.type === 'error' ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-300'}">{$approveMessage.text}</p>{/if}
+      <LiveOutcome failed={approveOutcome?.type === 'error'}>
+        {#if approveOutcome}<p class="mt-3 text-sm {approveOutcome.type === 'error' ? 'text-red-600 dark:text-red-400' : 'text-green-700 dark:text-green-300'}">{approveOutcome.text}</p>{/if}
       </LiveOutcome>
     </li>
   </ol>

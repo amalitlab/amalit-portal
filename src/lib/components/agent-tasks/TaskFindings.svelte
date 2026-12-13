@@ -390,7 +390,7 @@
         <!-- A plain wrapper: an idle region last in a space-y form would give the button row a trailing margin. -->
         <div>
         <div class="flex flex-wrap items-center gap-2">
-          <button type="submit" disabled={saving} class="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50 dark:bg-indigo-500 dark:hover:bg-indigo-400">{t('app.tasks.disposition.save', 'Save')}</button>
+          <button type="submit" disabled={saving} class="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50 dark:bg-indigo-600 dark:hover:bg-indigo-700">{t('app.tasks.disposition.save', 'Save')}</button>
           <button type="button" disabled={saving} class={btn} onclick={closeForm}>{t('app.tasks.disposition.cancel', 'Cancel')}</button>
         </div>
         <LiveRegion>

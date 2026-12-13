@@ -51,7 +51,7 @@
   } = $props();
 
   const inputClass =
-    'w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-500';
+    'w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400';
 
   // ── Seed once from the loaded edge (the page keys the panel by edge id;
   // untrack silences state_referenced_locally for the initial reads). As on
@@ -245,7 +245,7 @@
           class={inputClass}
         />
         {#if isRoutingName(String($formData.name ?? ''))}
-          <p class="mt-1 text-xs text-amber-600 dark:text-amber-400">
+          <p class="mt-1 text-xs text-amber-800 dark:text-amber-400">
             {t(
               'edge-editor.routing.name-warning',
               'Names starting with “next” make this a routing edge — turn on Flow routing above to edit the order and label instead of the raw name.',

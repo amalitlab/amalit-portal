@@ -47,7 +47,7 @@
   }
 
   const inputClass =
-    'w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-500';
+    'w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400';
 </script>
 
 <svelte:head><title>{t('personal-memory.new.title', 'New memory — Hadron')}</title></svelte:head>
@@ -138,7 +138,7 @@
       <button
         type="submit"
         disabled={$submitting || !$formData.displayName.trim() || !$formData.slug.trim()}
-        class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+        class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
       >
         {$submitting ? t('personal-memory.new.creating', 'Creating…') : t('personal-memory.new.submit', 'Create memory')}
       </button>

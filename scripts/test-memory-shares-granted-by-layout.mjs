@@ -14,14 +14,16 @@ import { svelte } from '@sveltejs/vite-plugin-svelte';
 import tailwindcss from '@tailwindcss/vite';
 import { chromium } from 'playwright';
 import { probeSrOnlyAnchors } from './lib/cell-escape-probe.mjs';
+import { ViteReloadError, watchViteReloads } from './lib/vite-reload-guard.mjs';
 
 const CHIP = /<span class="block max-w-full min-w-0"><Urn value=\{row\.grantorUrn\} type="user" size=\{8\} compact \/><\/span>/;
 const STACK = /<div class="flex max-w-full min-w-0 flex-col">/;
 const MUTANTS = {
   // main's markup before the fix: a row with no bounded wrapper around the chip
   'pre-fix': [[STACK, '<div class="flex min-w-0 items-center gap-2">'], [CHIP, '<Urn value={row.grantorUrn} type="user" size={8} compact />']],
-  // the column back to 160px: too narrow for the chip's touch targets
-  'narrow-column': [[/('Shared by'\),\s*size: )200/, (_, head) => `${head}160`]],
+  // the column narrowed from URN_CHIP_COLUMN_PX to 160px: too narrow for the chip's touch targets (portal#3130).
+  // This kills a narrowing to 160px at 390 wide; it does not detect every shrink: 200px and 240px survive.
+  'narrow-column': [[/('Shared by'\),\s*size: )URN_CHIP_COLUMN_PX/, (_, head) => `${head}160`]],
   // NOT mutants: dropping the stack's own `max-w-full` or the chip wrapper survives, because the Urn root
   // already carries `min-w-0 max-w-full` and a column flex stretches its children. They are kept for
   // fidelity to PartyLabel (#2506), not because a measurement needs them.
@@ -39,7 +41,8 @@ const HARNESS = '/src/lib/test/fixtures/memory-shares-cell-harness.ts';
 const server = await createServer({
   configFile: false,
   cacheDir: 'node_modules/.vite-memory-shares-layout',
-  optimizeDeps: { entries: ['src/lib/test/fixtures/memory-shares-cell-harness.ts'], exclude: ['sveltekit-superforms'] },
+  // portal#3114: found late from a cold cacheDir, which can reload the page mid-mount (portal#2818).
+  optimizeDeps: { entries: ['src/lib/test/fixtures/memory-shares-cell-harness.ts'], exclude: ['sveltekit-superforms'], include: ['@sveltejs/kit'] },
   server: { host: '127.0.0.1', port: 0 },
   resolve: { alias: {
     $lib: resolve('src/lib'),
@@ -69,6 +72,8 @@ const server = await createServer({
 
 const failures = [];
 const opened = [];
+const reloads = watchViteReloads(server);
+const reloadMark = reloads.mark();
 let browser;
 let thrown = null;
 
@@ -149,6 +154,9 @@ try {
 }
 if (mutantName && !mutantApplied) unsound(mutantFailure ?? `mutant ${mutantName} never applied`);
 if (opened.some((p) => p.navigations > 1)) unsound('a page reloaded under a leg (late dependency optimisation); re-run');
+// A reload under the run is the cause of whatever it threw, and never counts as a killed mutant.
+thrown = reloads.explain(reloadMark, 'memory shares', thrown);
+if (thrown instanceof ViteReloadError) unsound(thrown.message);
 if (thrown) { if (mutantName) { console.log(`KILLED ${mutantName}: ${thrown.message}`); process.exit(1); } console.error(thrown); process.exit(1); }
 if (failures.length) { for (const f of failures) console.error(`FAIL ${f}`); if (mutantName) console.log(`KILLED ${mutantName}`); process.exit(1); }
 if (mutantName) { console.error(`SURVIVED ${mutantName}`); process.exit(2); }

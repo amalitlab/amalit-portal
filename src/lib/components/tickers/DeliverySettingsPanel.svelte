@@ -168,7 +168,7 @@
             <p bind:this={statusLine} tabindex="-1" class="text-sm font-medium text-green-700 dark:text-green-300">{status}</p>
           {/if}
         </LiveRegion>
-        <button type="submit" disabled={submitting} class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50">
+        <button type="submit" disabled={submitting} class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
           {submitting ? t('app.tickers.delivery.saving', 'Saving…') : t('app.tickers.delivery.save', 'Save delivery settings')}
         </button>
       </form>
@@ -182,7 +182,7 @@
         {/each}
       </dl>
       <p class="text-xs text-zinc-500 dark:text-zinc-400">
-        {t('app.tasks.write.impersonating', 'Viewing as {name}: changes are switched off in a support session.', { name: impersonating ?? '—' })}
+        {t('app.tasks.write.impersonating', 'Viewing as {name}: changes are switched off in a support session.', { name: impersonating })}
       </p>
     {/if}
   {/if}

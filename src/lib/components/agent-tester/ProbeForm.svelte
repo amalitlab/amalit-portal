@@ -200,7 +200,7 @@
     <button
       type="submit"
       disabled={!message.trim() || running}
-      class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:bg-zinc-300 dark:disabled:bg-zinc-700"
+      class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-zinc-300 dark:disabled:bg-zinc-700"
     >
       {running ? t('agent-tester.probe.running', 'Running…') : t('agent-tester.probe.run', 'Run')}
     </button>

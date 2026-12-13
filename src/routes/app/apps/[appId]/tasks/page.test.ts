@@ -154,13 +154,15 @@ describe('board', () => {
     expect(html).toMatch(/href="\/app\/apps\/app-1\/tasks"[^>]*>Active</);
   });
 
-  it('starts on a page size the rows-per-page menu offers (20)', () => {
-    expect(board()).toMatch(/<option value="20"[^>]*selected/);
+  it('offers no rows-per-page menu: the server pager is the only pagination (portal#3092)', () => {
+    expect(board()).not.toMatch(/<option value="20"/);
   });
 
-  it('a full page says there may be more', () => {
-    const html = board({ board: { kind: 'ok', value: { capped: true, tasks: [task()] } } });
-    expect(html).toContain('There may be more; narrow the status filter or search.');
+  it('a board with more pages names the range, the total and Next page (portal#3092)', () => {
+    const html = board({ board: { kind: 'ok', value: { tasks: [task()], total: 230, hasMore: true, page: 1, pageSize: 50 } } });
+    expect(html).toContain('Tasks shown: 1–1 of 230');
+    expect(html).toContain('Next page');
+    expect(html).not.toContain('There may be more');
   });
 
   it('a failed read is an alert, never an empty list', () => {
@@ -583,5 +585,48 @@ describe('task page: Review section (portal#1697)', () => {
     expect(html).not.toContain('Loading review…');
     // ...and the region itself IS in the markup: a regression that stops rendering it must fail here too (#2641 blind P2).
     expect(html).toMatch(/<div[^>]*data-testid="lazy-section-region-review"[^>]*role="status"[^>]*>(<!--[^>]*-->|\s)*<\/div>/);
+  });
+});
+
+// portal#3133: with no JavaScript the server render IS the form. A picker rendered as "Anyone"
+// under a filtered URL drops the filter on the next Search. No effect runs here, by design.
+describe('owner and assignee pickers on the server render (portal#3133)', () => {
+  const candidates = {
+    workers: [{ id: 'w1', name: 'Dara', role: null, urn: null }, { id: 'w2', name: 'Iris', role: null, urn: null }],
+    people: [{ id: 'p1', handle: 'ada', name: 'Ada' }, { id: 'p2', handle: 'bo', name: 'Bo' }],
+    peopleWithheld: false, peopleFailed: false,
+  };
+  /** What a browser with no script would submit for the picker: its option marked selected. */
+  function submitted(html: string, name: 'owner' | 'assignee') {
+    const select = html.match(new RegExp(`<select[^>]*id="task-board-${name}"[\\s\\S]*?</select>`))![0];
+    const selected = [...select.matchAll(/<option[^>]*>/g)].map((m) => m[0]).filter((o) => /\sselected[=\s>]/.test(o));
+    expect(selected, `one selected ${name} option`).toHaveLength(1);
+    return selected[0].match(/value="([^"]*)"/)![1];
+  }
+  const typed = (html: string, name: 'owner' | 'assignee') =>
+    html.match(new RegExp(`<input[^>]*name="${name}Other"[^>]*>`))?.[0].match(/value="([^"]*)"/)?.[1];
+
+  it.each([
+    ['listed workers', 'worker:w1', 'worker:w2'],
+    ['unlisted workers', 'worker:gone1', 'worker:gone2'],
+    ['listed people', 'user:p1', 'user:p2'],
+  ])('selects the URL’s party for %s', (_case, owner, assignee) => {
+    const html = board({ owner, assignee, candidates });
+    expect(submitted(html, 'owner')).toBe(owner);
+    expect(submitted(html, 'assignee')).toBe(assignee);
+  });
+
+  it('keeps a person outside the list as "Someone else…" with the reference typed', () => {
+    const html = board({ owner: 'user:zed', assignee: 'user:kim', candidates });
+    expect(submitted(html, 'owner')).toBe('other');
+    expect(submitted(html, 'assignee')).toBe('other');
+    expect(typed(html, 'owner')).toBe('zed');
+    expect(typed(html, 'assignee')).toBe('kim');
+  });
+
+  it('leaves "Anyone" selected with no party', () => {
+    const html = board({ candidates });
+    expect(submitted(html, 'owner')).toBe('');
+    expect(submitted(html, 'assignee')).toBe('');
   });
 });

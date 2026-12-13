@@ -42,7 +42,7 @@
   );
   const colonWarning = $derived($formData.slug.includes(':'));
 
-  const inputClass = "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-500";
+  const inputClass = "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400";
 
   function onDisplayNameInput(event: Event) {
     const target = event.currentTarget as HTMLInputElement;
@@ -102,13 +102,13 @@
           aria-invalid={!!slugError}
           aria-describedby={slugError ? 'slugError' : colonWarning ? 'slugWarning' : undefined}
           {...$constraints.slug}
-          class="min-w-0 w-full rounded-r-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-500 {slugError ? 'border-red-500 focus:border-red-500' : colonWarning ? 'border-amber-500 focus:border-amber-500' : ''}" />
+          class="min-w-0 w-full rounded-r-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400 {slugError ? 'border-red-500 focus:border-red-500' : colonWarning ? 'border-amber-500 focus:border-amber-500' : ''}" />
       </div>
       {#if slugError}
         <p id="slugError" class="mt-1 text-xs text-red-600 dark:text-red-400">{slugError}</p>
       {/if}
       {#if colonWarning}
-        <p id="slugWarning" class="mt-1 text-xs text-amber-600 dark:text-amber-400">Colons are used as URN delimiters and should not appear in the slug.</p>
+        <p id="slugWarning" class="mt-1 text-xs text-amber-800 dark:text-amber-400">Colons are used as URN delimiters and should not appear in the slug.</p>
       {/if}
     </div>
 

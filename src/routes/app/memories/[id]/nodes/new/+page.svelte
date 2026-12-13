@@ -135,7 +135,7 @@
   );
 
   const inputClass =
-    'w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-500';
+    'w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400';
 
   // #1477: ONE handler sets the flag and stores the value, in that order. With
   // `bind:value` the store write ran in bind's own listener, and a real
@@ -225,7 +225,7 @@
         {createNodeStrings.locHint()}
       </p>
       {#if suggestionMayCollide}
-        <p id="locMayCollide" data-testid="loc-may-collide" class="mt-1 text-xs text-amber-700 dark:text-amber-400">
+        <p id="locMayCollide" data-testid="loc-may-collide" class="mt-1 text-xs text-amber-800 dark:text-amber-400">
           {t('create-node.loc-may-collide', 'Not checked against every node at this level, so this loc may already exist. Creating the node checks it.')}
         </p>
       {/if}
@@ -373,7 +373,7 @@
         type="submit"
         aria-disabled={$submitting || !!submitDisabledReason}
         aria-describedby={submitDisabledReason && !$submitting ? 'submit-disabled-reason' : undefined}
-        class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-indigo-600"
+        class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-indigo-600"
       >
         {$submitting ? createNodeStrings.submitting() : createNodeStrings.submit()}
       </button>

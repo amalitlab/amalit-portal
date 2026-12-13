@@ -1246,7 +1246,7 @@
                 ? t('app.team-chat.avatar.worker.link', 'Open {name}’s worker profile', { name: label })
                 : t('app.team-chat.avatar.human.link', 'Open {name}’s profile', { name: label })}
               data-testid="team-chat-avatar-link"
-              class="mt-1 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full hover:opacity-80 {avatarColorOf(label)}"
+              class="mt-1 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full hover:brightness-90 {avatarColorOf(label)}"
             >
               <span class="text-xs font-semibold text-white">{authorInitialOf(label)}</span>
             </a>
@@ -1304,7 +1304,7 @@
                 </span>
               {:else}
                 <span
-                  class="rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-amber-700 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-300"
+                  class="rounded border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-300"
                   title={t('app.team-chat.author.unknown.hint', 'This message carries no author id, so it cannot be attributed.')}
                 >
                   {t('app.team-chat.author.unknown', 'unattributed')}
@@ -1522,12 +1522,12 @@
           disabled={$postSubmitting}
           onkeydown={handleKeydown}
           aria-invalid={!!postError}
-          class="flex-1 resize-none rounded-lg border border-zinc-300 bg-white px-4 py-3 text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-white dark:placeholder-zinc-500"
+          class="flex-1 resize-none rounded-lg border border-zinc-300 bg-white px-4 py-3 text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-800 dark:text-white dark:placeholder-zinc-400"
         ></textarea>
         <button
           type="submit"
           disabled={!$postFormData.body.trim() || $postSubmitting}
-          class="self-end rounded-lg bg-indigo-600 px-4 py-3 text-sm font-medium text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-indigo-500 dark:hover:bg-indigo-600"
+          class="self-end rounded-lg bg-indigo-600 px-4 py-3 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-indigo-600 dark:hover:bg-indigo-700"
         >
           {$postSubmitting
             ? t('app.team-chat.composer.posting', 'Posting…')

@@ -6,8 +6,9 @@
   // select-all/export/move state that would read as whole-memory results over a
   // partial page. Those controls are not offered here; the Table's own column
   // sort and paging apply to the rows loaded so far, and say so.
-  import { onDestroy, onMount } from 'svelte';
+  import { flushSync, onDestroy, onMount, tick } from 'svelte';
   import { SvelteMap } from 'svelte/reactivity';
+  import { isAmbiguousInherited, sourceOrdinals, treeMemoriesByLoc } from '$lib/tree-folder-ambiguity';
   import NodeList from './NodeList.svelte';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import ViewToggle from '$lib/components/ViewToggle.svelte';
@@ -16,7 +17,7 @@
   import { PATH_MAX_SEGMENTS, WHERE_MAX_BYTES, WHERE_MAX_DEPTH, WHERE_MAX_IN, WHERE_MAX_LEAVES, parseDoorWhere } from '$lib/search/door-query';
   import type { PropertySort } from '$lib/search/property-sort';
   import { t } from '$lib/i18n/t';
-  import { NO_CRITERIA, appendUnique, hasCriteria, readTablePage, readTreePage, type TableCriteria, type TreeRow, type TreeShadow } from '$lib/nodes-tab-client';
+  import { NO_CRITERIA, appendUnique, hasCriteria, readTablePage, MEMORY_NAME_RETRY_MS, readTreeMemoryName, readTreePage, type TableCriteria, type TreeRow, type TreeShadow } from '$lib/nodes-tab-client';
   import type { MemoryNode } from '$lib/types';
   import type { NodeClassView } from '$lib/node-class-view';
   import type { SavedView } from '$lib/table/savedView';
@@ -27,6 +28,7 @@
   import { objectTypeNames, readMemorySchema } from '$lib/schema/memory-schema';
   import { keepPropertyColumns, propertyColumnChoices, type NodePropertiesRow } from '$lib/node-properties';
   import { createNodeColumns } from '$lib/node-columns.svelte';
+  import { RetryFocus } from '$lib/retry-focus.svelte';
 
   // portal#2705: `viewerId` scopes the saved views (browser storage is per profile, not per person);
   // with no id there is no strip, never a shared key.
@@ -62,6 +64,8 @@
   // One controller for the tree and its resolve path (the table has tableCtl); destroy (a memory switch re-keys this component) aborts it.
   const treeCtl = new AbortController();
   let alive = true;
+  // portal#3081: the pending single retries of failed name lookups; destroy clears them.
+  const retryTimers = new Set<ReturnType<typeof setTimeout>>();
   // portal#2693: the Table's own controller, replaced when the search changes so an answer to an
   // older search is aborted, and (guarded again by identity below) never applied.
   let tableCtl = new AbortController();
@@ -69,6 +73,8 @@
   onDestroy(() => {
     alive = false;
     treeCtl.abort();
+    for (const timer of retryTimers) clearTimeout(timer);
+    retryTimers.clear();
     tableCtl.abort();
     clearTimeout(searchTimer);
   });
@@ -76,6 +82,33 @@
   // ── Tree ─────────────────────────────────────────────────────────────
   // A Map, not a record: a loc is user data, and a node named 'constructor' must not read the prototype.
   const folders = new SvelteMap<string, Folder>();
+  // A null placeholder reserves the lookup before it starts, including unreadable and failed results, so
+  // concurrent pages never start a second chain in this view. portal#3081: a FAILED lookup (not an unreadable
+  // memory) is retried once, so a memory costs at most 2 requests per view; the fallback wording shows meanwhile.
+  const branchMemoryNames = new SvelteMap<string, string | null>();
+
+  function lookupBranchMemoryName(ref: string, attempt: number) {
+    void readTreeMemoryName(memoryId, ref, treeCtl.signal).then((result) => {
+      if (!alive) return;
+      if (result.kind === 'failed' && attempt === 0) {
+        const timer = setTimeout(() => {
+          retryTimers.delete(timer);
+          if (alive) lookupBranchMemoryName(ref, 1);
+        }, MEMORY_NAME_RETRY_MS);
+        retryTimers.add(timer);
+        return;
+      }
+      branchMemoryNames.set(ref, result.kind === 'name' ? result.name : null);
+    });
+  }
+
+  function rememberBranchMemoryNames(rows: TreeRow[]) {
+    for (const row of rows) {
+      if (row.hasNode || row.memoryId === memoryId || row.sourceMemoryName || branchMemoryNames.has(row.memoryId)) continue;
+      branchMemoryNames.set(row.memoryId, null);
+      lookupBranchMemoryName(row.memoryId, 0);
+    }
+  }
 
   // portal#2921: a segment the viewed memory and an inherited one both contribute is two rows with ONE loc,
   // so a folder is keyed by (memory, loc), never loc alone. The top level has no memory (it lists every one).
@@ -100,12 +133,13 @@
         f.after = null;
         f.hasMore = false;
         f.status = 'idle';
-        if (f.expanded) void loadFolder(key, s.into, s.loc);
+        if (f.expanded) void loadFolder(s.into, s.loc);
       }
     }
   }
 
-  async function loadFolder(key: string, memory: string, loc: string) {
+  async function loadFolder(folderMemoryId: string, loc: string) {
+    const key = folderKey(folderMemoryId, loc);
     const parent = loc === TOP ? '' : loc;
     let f = folders.get(key);
     if (!f) {
@@ -129,7 +163,8 @@
     // keeps its own memory's rows (the top level keeps all). The cursor still advances over the whole page.
     applyShadows(page.shadows ?? []);
     const shadowed = shadowMap.get(key) ?? [];
-    f.rows = appendUnique(f.rows, loc === TOP ? page.rows : page.rows.filter((r) => r.memoryId === memory || shadowed.includes(r.memoryId)));
+    f.rows = appendUnique(f.rows, loc === TOP ? page.rows : page.rows.filter((r) => r.memoryId === folderMemoryId || shadowed.includes(r.memoryId)));
+    rememberBranchMemoryNames(f.rows);
     f.after = page.endCursor;
     f.hasMore = page.hasMore;
     f.status = 'done';
@@ -143,35 +178,100 @@
       return;
     }
     if (!f) {
-      void loadFolder(key, memory, loc);
+      void loadFolder(memory, loc);
       const created = folders.get(key);
       if (created) created.expanded = true;
       return;
     }
     f.expanded = true;
-    if (f.status === 'idle') void loadFolder(key, memory, loc);
+    if (f.status === 'idle') void loadFolder(memory, loc);
   }
+
+  // The source name the viewer may see for a row's folder: the row's own, or the gated lookup's answer.
+  const rowSourceName = (node: TreeRow) => node.sourceMemoryName ?? (!node.hasNode ? branchMemoryNames.get(node.memoryId) : null) ?? null;
 
   type FlatRow =
     | { kind: 'node'; node: TreeRow; depth: number; open: boolean }
-    | { kind: 'status'; status: 'loading' | 'failed' | 'empty' | 'more'; key: string; memory: string; loc: string; depth: number };
+    | { kind: 'status'; status: 'loading' | 'failed' | 'more'; key: string; memory: string; loc: string; depth: number; sourceMemoryName: string | null; pending?: boolean; failed?: boolean; after?: string | null }
+    | { kind: 'status'; status: 'empty'; key: string; memory: string; loc: string; depth: number };
+
+  // portal#3079: one focus policy for the tree's Retry and Load more, shared with the Agent page (portal#3074).
+  const retryFocus = new RetryFocus();
+  // Which control a folder's in-flight read was started from; set before the read, so the row keeps that control.
+  const controlKind = new Map<string, 'retry' | 'more'>();
+  let scroller = $state<HTMLElement>();
+  // The tree's own status line: said, and focusable, when a read that succeeds adds nothing and leaves no row to say so.
+  let treeNote = $state('');
+  let noteEl = $state<HTMLElement>();
+  // The mounted elements a read may hand focus to, registered by attachment so no id is written into the markup.
+  const itemEls = new Map<string, HTMLElement>();
+  const statusEls = new Map<string, HTMLElement>();
+  const register = (map: Map<string, HTMLElement>, key: string) => (el: HTMLElement) => {
+    map.set(key, el);
+    return () => { if (map.get(key) === el) map.delete(key); };
+  };
+
+  /** Run a folder's Retry or Load more under the focus policy: the first item the read added, else the folder's status. */
+  function activate(control: HTMLElement, kind: 'retry' | 'more', memory: string, loc: string) {
+    const key = folderKey(memory, loc);
+    if (retryFocus.isPending(key)) return;
+    controlKind.set(key, kind);
+    treeNote = '';
+    const known = new Set((folders.get(key)?.rows ?? []).map((r) => r.id));
+    let added: string | undefined;
+    void retryFocus.run(
+      control,
+      async () => {
+        await loadFolder(memory, loc);
+        added = folders.get(key)?.rows.find((r) => !known.has(r.id))?.id;
+      },
+      async () => {
+        if (added === undefined) return null;
+        // The added row may sit outside the mounted window. Mount it now, at the handoff, so a reader who moved on
+        // while the read ran is never scrolled back.
+        const at = flatRows.findIndex((r) => r.kind === 'node' && r.node.id === added);
+        if (at >= 0 && (at < first || at >= last)) {
+          scrollTop = at * rowHeight;
+          if (scroller) scroller.scrollTop = scrollTop;
+          await tick();
+        }
+        return itemEls.get(added);
+      },
+      async () => {
+        const row = statusEls.get(key);
+        if (row) return row;
+        // A read that failed must not report a result: say it failed.
+        treeNote = folders.get(key)?.status === 'failed' ? t('nodes-tab.failed', 'Could not load this page.') : t('nodes-tab.none-added', 'No nodes were added.');
+        await tick();
+        return noteEl;
+      },
+      key,
+    ).finally(() => controlKind.delete(key));
+  }
 
   const flatRows = $derived.by(() => {
     const out: FlatRow[] = [];
-    const walk = (memory: string, loc: string, depth: number) => {
+    const walk = (memory: string, loc: string, depth: number, sourceMemoryName: string | null = null) => {
       const key = folderKey(memory, loc);
       const f = folders.get(key);
       if (!f) return;
       for (const node of f.rows) {
         const open = node.loc !== '' && folders.get(folderKey(node.memoryId, node.loc))?.expanded === true;
         out.push({ kind: 'node', node, depth, open });
-        if (open) walk(node.memoryId, node.loc, depth + 1);
+        if (open) walk(node.memoryId, node.loc, depth + 1, rowSourceName(node));
       }
-      if (f.status === 'loading') out.push({ kind: 'status', status: 'loading', key, memory, loc, depth });
-      else if (f.status === 'failed') out.push({ kind: 'status', status: 'failed', key, memory, loc, depth });
+      // portal#3079: a Retry or Load more that is reading keeps its row, and so its button, mounted (aria-disabled, never
+      // removed), so the focus the reader put there survives the read.
+      const control = controlKind.get(key);
+      if (f.status === 'loading' && control && retryFocus.isPending(key)) out.push({ kind: 'status', status: control === 'retry' ? 'failed' : 'more', key, memory, loc, depth, sourceMemoryName, pending: true, after: f.after });
+      else if (f.status === 'loading') out.push({ kind: 'status', status: 'loading', key, memory, loc, depth, sourceMemoryName });
+      // portal#3079: a later page that fails keeps the Load more button the reader used (present, still focused), with the
+      // failure said beside it; only a first page that fails offers Retry.
+      else if (f.status === 'failed' && f.after !== null && f.hasMore) out.push({ kind: 'status', status: 'more', key, memory, loc, depth, sourceMemoryName, failed: true, after: f.after });
+      else if (f.status === 'failed') out.push({ kind: 'status', status: 'failed', key, memory, loc, depth, sourceMemoryName });
       // A folder keeps only its own memory's rows of a page that spans several, so a page can add none while more remain.
       else if (f.status === 'done' && f.rows.length === 0 && !f.hasMore) out.push({ kind: 'status', status: 'empty', key, memory, loc, depth });
-      else if (f.status === 'done' && f.hasMore) out.push({ kind: 'status', status: 'more', key, memory, loc, depth });
+      else if (f.status === 'done' && f.hasMore) out.push({ kind: 'status', status: 'more', key, memory, loc, depth, sourceMemoryName, after: f.after });
     };
     walk(memoryId, TOP, 0);
     return out;
@@ -180,10 +280,41 @@
   // One persistent region announces the folders that are still loading, one entry per folder, so a second
   // folder that starts while the first is pending is a new addition and is announced. The per-row line is
   // plain text, because a virtualised row is re-keyed when its status changes and cannot hold a live region.
-  const loadingFolders = $derived(flatRows.flatMap((r) => (r.kind === 'status' && r.status === 'loading' ? [{ key: r.key, loc: r.loc }] : [])));
+  const memoriesByLoc = $derived(treeMemoriesByLoc(flatRows));
+  const ambiguousInherited = (memory: string, loc: string) => isAmbiguousInherited(memoriesByLoc, memoryId, memory, loc);
+  // portal#3082: same-named inherited folders at one loc. `spokenSource` is what every announcement and control
+  // name below says for a folder's source, so they cannot drift apart.
+  const ordinals = $derived(sourceOrdinals(flatRows.flatMap((r) => (r.kind === 'node' && r.node.loc !== '' && r.node.memoryId !== memoryId
+    ? [{ key: folderKey(r.node.memoryId, r.node.loc), loc: r.node.loc, name: rowSourceName(r.node) }]
+    : []))));
+  const spokenSource = (key: string, sourceMemoryName: string | null) => {
+    const name = sourceMemoryName?.trim() || null;
+    const place = ordinals.get(key);
+    return name && place ? t('nodes-tab.source-ordinal', '{memory}, {n} of {total}', { memory: name, ...place }) : name;
+  };
+  const loadingFolders = $derived(flatRows.flatMap((r) => (r.kind === 'status' && r.status !== 'empty' && (r.status === 'loading' || r.pending) ? [{ key: r.key, loc: r.loc, inherited: ambiguousInherited(r.memory, r.loc), sourceMemoryName: spokenSource(r.key, r.sourceMemoryName) }] : [])));
   // portal#2775: the folders whose read failed, for the one persistent alert region below. A row is
   // windowed in and out of the DOM, so its own text cannot be the live region.
-  const failedFolders = $derived(flatRows.flatMap((r) => (r.kind === 'status' && r.status === 'failed' ? [{ key: r.key, loc: r.loc }] : [])));
+  const failedFolders = $derived(flatRows.flatMap((r) => (r.kind === 'status' && r.status !== 'empty' && (r.status === 'failed' || r.failed) && !r.pending ? [{ key: r.key, loc: r.loc, inherited: ambiguousInherited(r.memory, r.loc), sourceMemoryName: spokenSource(r.key, r.sourceMemoryName) }] : [])));
+
+  // The visible verbs stay short; the accessible name identifies the folder
+  // and whether it comes from an inherited memory. TOP is not a folder loc.
+  const folderActionName = (action: 'retry' | 'more', memory: string, loc: string, sourceMemoryName: string | null) => {
+    const verb = action === 'retry' ? t('nodes-tab.retry', 'Retry') : t('nodes-tab.more-nodes', 'Load more nodes');
+    if (loc === TOP) return verb;
+    const inherited = memory !== memoryId;
+    const source = ambiguousInherited(memory, loc) ? spokenSource(folderKey(memory, loc), sourceMemoryName) : null;
+    const vars = { verb, loc };
+    const name = source
+      ? (action === 'retry'
+        ? t('nodes-tab.retry-folder-from-memory', '{verb} folder {loc} from {memory}', { ...vars, memory: source })
+        : t('nodes-tab.more-folder-from-memory', '{verb} in folder {loc} from {memory}', { ...vars, memory: source }))
+      : action === 'retry'
+      ? (inherited ? t('nodes-tab.retry-inherited-folder-name', '{verb} inherited folder {loc}', vars) : t('nodes-tab.retry-folder-name', '{verb} folder {loc}', vars))
+      : (inherited ? t('nodes-tab.more-inherited-folder-name', '{verb} in inherited folder {loc}', vars) : t('nodes-tab.more-folder-name', '{verb} in folder {loc}', vars));
+    // A translated phrase that drops {verb} must not hide the visible label.
+    return name.includes(verb) ? name : `${verb} ${name}`;
+  };
 
   // Bounded window: only the rows in (and just around) the scroller's viewport are mounted.
   let scrollTop = $state(0);
@@ -194,6 +325,64 @@
   const first = $derived(Math.max(0, Math.floor(top / rowHeight) - OVERSCAN));
   const last = $derived(Math.min(flatRows.length, Math.ceil((top + viewport) / rowHeight) + OVERSCAN));
   const windowed = $derived(flatRows.slice(first, last));
+
+  const rowKey = (row: FlatRow) => (row.kind === 'node' ? row.node.id : row.status === 'more' ? `more:${row.key}:${row.after}` : `${row.status}:${row.key}`);
+  // portal#3126: the row holding focus stays mounted however far the tree scrolls (as TreeView does), so a control the
+  // reader is on is never unmounted under them. A pinned row sits at its own offset, first or last in the DOM.
+  // Keys live in a WeakMap, never in the markup: a key carries memory ids the page must not print.
+  const rowKeys = new WeakMap<Element, string>();
+  const rowEl = (from: EventTarget | null) => { for (let el = from as Element | null; el; el = el.parentElement) if (rowKeys.has(el)) return el as HTMLElement; return null; };
+  let focusedKey = $state<string | null>(null);
+  const focusedAt = $derived(focusedKey === null ? -1 : flatRows.findIndex((r) => rowKey(r) === focusedKey));
+  const pinned = $derived(focusedAt !== -1 && (focusedAt < first || focusedAt >= last) ? { row: flatRows[focusedAt], at: focusedAt, above: focusedAt < first } : null);
+  // One keyed list, so a row that scrolls out of the window while it holds focus is the same DOM node, never a remount.
+  // A Tab probe mounts one more row beside the pinned one (never in place of it), so the focused row is not remounted.
+  let probeKey = $state<string | null>(null);
+  const probeAt = $derived(probeKey === null ? -1 : flatRows.findIndex((r) => rowKey(r) === probeKey));
+  const probe = $derived(probeAt !== -1 && (probeAt < first || probeAt >= last) && rowKey(flatRows[probeAt]) !== focusedKey ? { row: flatRows[probeAt], at: probeAt, above: probeAt < first } : null);
+  const renderedRows = $derived.by(() => {
+    // The probe sits on its own side of the window, where it would be pinned: if it takes focus it never moves in the DOM.
+    const rows = pinned ? (pinned.above ? [pinned.row, ...windowed] : [...windowed, pinned.row]) : windowed;
+    return probe ? (probe.above ? [probe.row, ...rows] : [...rows, probe.row]) : rows;
+  });
+  const rowTabbables = (li: Element) => [...li.querySelectorAll<HTMLElement>('a[href], button')].filter((el) => el.tabIndex >= 0);
+  let treeList = $state<HTMLElement>();
+  function trackFocus(e: FocusEvent) {
+    const li = rowEl(e.target);
+    if (li) focusedKey = rowKeys.get(li) ?? null;
+  }
+  function releaseFocus() {
+    // Focus moving to another row is trackFocus's; the window losing focus leaves activeElement in the row.
+    queueMicrotask(() => { if (!treeList?.contains(document.activeElement)) focusedKey = null; });
+  }
+  // A pinned row is first or last in the DOM, so the browser's Tab from it would skip the rows between it and the window.
+  // From its edge control, move focus to the neighbouring row in tree order ourselves; the window follows the scroll.
+  // The target is what the neighbour actually renders: each candidate is mounted beside the pinned row (which stays
+  // put, so the focused control is never remounted) and the first one with a focusable control takes focus. Tab is
+  // cancelled only once a target has focus; with none, nothing moves and the browser's own Tab runs.
+  function tabFromPinned(e: KeyboardEvent) {
+    if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey || !pinned || !treeList) return;
+    const li = rowEl(e.target);
+    if (!li || rowKeys.get(li) !== focusedKey) return;
+    const own = rowTabbables(li);
+    if (own.indexOf(e.target as HTMLElement) !== (e.shiftKey ? 0 : own.length - 1)) return;
+    const step = e.shiftKey ? -1 : 1;
+    try {
+      for (let next = pinned.at + step; next >= 0 && next < flatRows.length; next += step) {
+        const key = rowKey(flatRows[next]);
+        probeKey = key;
+        flushSync();
+        const nextLi = [...treeList.querySelectorAll<HTMLElement>('li')].find((el) => rowKeys.get(el) === key);
+        const theirs = nextLi ? rowTabbables(nextLi) : [];
+        const target = e.shiftKey ? theirs[theirs.length - 1] : theirs[0];
+        target?.focus();
+        if (target && document.activeElement === target) { e.preventDefault(); return; }
+      }
+    } finally {
+      probeKey = null;
+      flushSync();
+    }
+  }
 
   const nodeHref = (n: TreeRow) => `/app/memories/${n.memoryId}/nodes/${n.id}`;
 
@@ -568,10 +757,16 @@
     answeredReads.add(JSON.stringify(criteria));
     // portal#2910: the server accepted a value the view had remembered as refused (the reader entered it by hand):
     // the marker for it no longer stands. A retry still refused, or still in flight, leaves it.
-    if (listKey && appliedViewId) {
-      const held = readRefusal(listKey, appliedViewId);
-      const accepted = QUERY_KEYS.filter((k) => held[k] !== undefined && (k === 'where' ? criteria.where : criteria.sortProperty ? JSON.stringify(criteria.sortProperty) : '') === held[k]);
-      if (accepted.length > 0) forgetRefusal(listKey, appliedViewId, accepted);
+    // portal#3046: so for every view applied while this read was in flight, as a refusal marks them all.
+    // A marker holds what its view stored when refused, so matching it to what was sent is matching the
+    // stored value; a view whose value was dropped from this read keeps its marker.
+    if (listKey) {
+      const sent = { where: criteria.where, sortProperty: criteria.sortProperty ? JSON.stringify(criteria.sortProperty) : '' };
+      for (const viewId of readViews.keys()) {
+        const held = readRefusal(listKey, viewId);
+        const accepted = QUERY_KEYS.filter((k) => held[k] !== undefined && held[k] === sent[k]);
+        if (accepted.length > 0) forgetRefusal(listKey, viewId, accepted);
+      }
     }
     encryptedLeftOut = page.encryptedLeftOut === true;
     tableRows = appendUnique(tableRows, page.rows);
@@ -641,7 +836,7 @@
 
   function ensureLoaded() {
     if (pane === 'table' && tableStatus === 'idle') void loadTablePage();
-    if (pane === 'tree' && !folders.has(TOP)) void loadFolder(TOP, memoryId, TOP);
+    if (pane === 'tree' && !folders.has(TOP)) void loadFolder(memoryId, TOP);
   }
 
   onMount(() => {
@@ -698,18 +893,18 @@
       {t('nodes-tab.tree-limit', 'Branches without a node of their own are listed and marked. The Table lists every node.')}
       <button type="button" class="text-indigo-500 hover:underline pointer-coarse:min-h-11 pointer-coarse:px-2" onclick={() => show('table')}>{t('nodes-tab.open-table', 'Open the Table')}</button>
     </p>
-    <LiveRegion class="sr-only" data-testid="tree-loading">{#each loadingFolders as { key, loc } (key)}<span class="block">{loc === TOP ? t('nodes-tab.loading', 'Loading…') : t('nodes-tab.loading-folder', 'Loading {loc}…', { loc })}</span>{/each}</LiveRegion>
+    <LiveRegion class="sr-only" data-testid="tree-loading">{#each loadingFolders as { key, loc, inherited, sourceMemoryName } (key)}<span class="block">{loc === TOP ? t('nodes-tab.loading', 'Loading…') : inherited && sourceMemoryName ? t('nodes-tab.loading-folder-from-memory', 'Loading folder {loc} from {memory}…', { loc, memory: sourceMemoryName }) : inherited ? t('nodes-tab.loading-folder-inherited', 'Loading inherited folder {loc}…', { loc }) : t('nodes-tab.loading-folder', 'Loading {loc}…', { loc })}</span>{/each}</LiveRegion>
     <!-- portal#2775 + the portal#1627 live-region law: mounted once, only its content changes. The failed
          row below is windowed in and out of the DOM, so the row shows the text and this region announces it. -->
-    <span class="sr-only" role="alert" data-testid="tree-failed">{#each failedFolders as { key, loc } (key)}<span class="block">{loc === TOP ? t('nodes-tab.failed', 'Could not load this page.') : t('nodes-tab.failed-folder', 'Could not load folder {loc}.', { loc })}</span>{/each}</span>
+    <span class="sr-only" role="alert" data-testid="tree-failed">{#each failedFolders as { key, loc, inherited, sourceMemoryName } (key)}<span class="block">{loc === TOP ? t('nodes-tab.failed', 'Could not load this page.') : inherited && sourceMemoryName ? t('nodes-tab.failed-folder-from-memory', 'Could not load folder {loc} from {memory}.', { loc, memory: sourceMemoryName }) : inherited ? t('nodes-tab.failed-folder-inherited', 'Could not load inherited folder {loc}.', { loc }) : t('nodes-tab.failed-folder', 'Could not load folder {loc}.', { loc })}</span>{/each}</span>
     <div
       class="max-h-[28rem] overflow-auto rounded-lg border border-zinc-200 dark:border-zinc-800"
       data-testid="tree-scroller"
+      bind:this={scroller}
       onscroll={(e) => { scrollTop = e.currentTarget.scrollTop; viewport = e.currentTarget.clientHeight || FALLBACK_VIEWPORT; }}
     >
-      <ul data-testid="tree-list" aria-label={t('nodes-tab.tree', 'Tree')} style:height="{flatRows.length * rowHeight}px" style:padding-top="{first * rowHeight}px" style:box-sizing="border-box">
-        {#each windowed as row (row.kind === 'node' ? row.node.id : `${row.status}:${row.key}`)}
-          <li style:height="{rowHeight}px" style:padding-left="{row.depth * 16 + 8}px" class="flex items-center gap-2 text-sm">
+      {#snippet treeRow(row: FlatRow, at: number | null)}
+          <li {@attach (el) => { rowKeys.set(el, rowKey(row)); }} style:height="{rowHeight}px" style:padding-left="{row.depth * 16 + 8}px" style:position={at === null ? undefined : 'absolute'} style:top={at === null ? undefined : `${at * rowHeight}px`} style:left={at === null ? undefined : '0'} style:right={at === null ? undefined : '0'} class="flex items-center gap-2 text-sm">
             {#if row.kind === 'node'}
               {#if row.node.loc === ''}
                 <span class="w-5 shrink-0"></span>
@@ -718,12 +913,13 @@
                 type="button"
                 class="inline-flex h-5 w-5 shrink-0 items-center justify-center text-zinc-500 pointer-coarse:h-11 pointer-coarse:w-11"
                 aria-expanded={row.open}
+                {@attach row.node.hasNode ? undefined : register(itemEls, row.node.id)}
                 aria-label={row.open ? t('nodes-tab.collapse', 'Collapse') : t('nodes-tab.expand', 'Expand')}
                 onclick={() => toggle(row.node.memoryId, row.node.loc)}
               >{row.open ? '▾' : '▸'}</button>
               {/if}
               {#if row.node.hasNode}
-                <a data-testid="tree-node" href={nodeHref(row.node)} class="min-w-0 truncate text-zinc-900 hover:underline dark:text-white" title={row.node.loc}>
+                <a data-testid="tree-node" {@attach register(itemEls, row.node.id)} href={nodeHref(row.node)} class="min-w-0 truncate text-zinc-900 hover:underline dark:text-white" title={row.node.loc}>
                   {row.node.name || row.node.loc || t('nodes-tab.root-node', '(root node)')}
                 </a>
               {:else}
@@ -738,23 +934,34 @@
             {:else if row.status === 'loading'}
               <span class="text-xs text-zinc-500">{t('nodes-tab.loading', 'Loading…')}</span>
             {:else if row.status === 'failed'}
-              <span class="text-xs text-red-600 dark:text-red-400">{t('nodes-tab.failed', 'Could not load this page.')}</span>
-              <button type="button" class="text-xs text-indigo-500 hover:underline pointer-coarse:min-h-11 pointer-coarse:px-2" onclick={() => loadFolder(row.key, row.memory, row.loc)}>{t('nodes-tab.retry', 'Retry')}</button>
+              {#if row.pending}
+                <span class="text-xs text-zinc-500">{t('nodes-tab.loading', 'Loading…')}</span>
+              {:else}
+                <span class="text-xs text-red-600 dark:text-red-400">{t('nodes-tab.failed', 'Could not load this page.')}</span>
+              {/if}
+              <button type="button" class="text-xs text-indigo-500 hover:underline aria-disabled:opacity-60 pointer-coarse:min-h-11 pointer-coarse:px-2" aria-disabled={row.pending ? 'true' : undefined} aria-label={folderActionName('retry', row.memory, row.loc, row.sourceMemoryName)} onclick={(e) => activate(e.currentTarget, 'retry', row.memory, row.loc)}>{t('nodes-tab.retry', 'Retry')}</button>
             {:else if row.status === 'empty'}
-              <span class="text-xs text-zinc-500">{row.loc === TOP ? noneText : t('nodes-tab.no-children', 'No child nodes.')}</span>
+              <span class="text-xs text-zinc-500" {@attach register(statusEls, row.key)} tabindex="-1">{row.loc === TOP ? noneText : t('nodes-tab.no-children', 'No child nodes.')}</span>
             {:else}
-              <button type="button" class="text-xs text-indigo-500 hover:underline pointer-coarse:min-h-11 pointer-coarse:px-2" onclick={() => loadFolder(row.key, row.memory, row.loc)}>{t('nodes-tab.more-nodes', 'Load more nodes')}</button>
+              {#if row.pending}<span class="text-xs text-zinc-500">{t('nodes-tab.loading', 'Loading…')}</span>{:else if row.failed}<span class="text-xs text-red-600 dark:text-red-400">{t('nodes-tab.failed', 'Could not load this page.')}</span>{/if}
+              <button type="button" class="text-xs text-indigo-500 hover:underline aria-disabled:opacity-60 pointer-coarse:min-h-11 pointer-coarse:px-2" aria-disabled={row.pending ? 'true' : undefined} aria-label={folderActionName('more', row.memory, row.loc, row.sourceMemoryName)} onclick={(e) => activate(e.currentTarget, 'more', row.memory, row.loc)}>{t('nodes-tab.more-nodes', 'Load more nodes')}</button>
             {/if}
           </li>
+      {/snippet}
+      <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+      <ul data-testid="tree-list" bind:this={treeList} onfocusin={trackFocus} onfocusout={releaseFocus} onkeydown={tabFromPinned} aria-label={t('nodes-tab.tree', 'Tree')} style:position="relative" style:height="{flatRows.length * rowHeight}px" style:padding-top="{first * rowHeight}px" style:box-sizing="border-box">
+        {#each renderedRows as row (rowKey(row))}
+          {@render treeRow(row, pinned && rowKey(row) === focusedKey ? pinned.at : probe && rowKey(row) === probeKey ? probe.at : null)}
         {/each}
       </ul>
     </div>
+    <LiveRegion data-testid="tree-note-region">{#if treeNote}<p bind:this={noteEl} tabindex="-1" class="text-xs text-zinc-500" data-testid="tree-note">{treeNote}</p>{/if}</LiveRegion>
   {:else}
     <div class="flex flex-wrap items-center gap-2">
       <input
         type="search"
         data-testid="nodes-search"
-        class="min-w-[10rem] max-w-sm flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-500 pointer-coarse:min-h-11"
+        class="min-w-[10rem] max-w-sm flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400 pointer-coarse:min-h-11"
         placeholder={t('nodes-tab.search-placeholder', 'Search this memory')}
         aria-label={t('nodes-tab.search-label', 'Search the content of every node in this memory')}
         maxlength={SEARCH_MAX}
@@ -845,7 +1052,7 @@
       <input
         type="text"
         data-testid="nodes-tag-input"
-        class="w-40 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs text-zinc-900 placeholder-zinc-400 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white pointer-coarse:min-h-11"
+        class="w-40 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs text-zinc-900 placeholder-zinc-500 dark:placeholder-zinc-400 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white pointer-coarse:min-h-11"
         placeholder={t('nodes-tab.tag-placeholder', 'Filter by tag')}
         aria-label={t('nodes-tab.tag-label', 'Filter by a tag')}
         maxlength={TAG_MAX}
@@ -900,7 +1107,7 @@
         <input
           type="text"
           data-testid="nodes-object-type-input"
-          class="w-40 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs text-zinc-900 placeholder-zinc-400 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white pointer-coarse:min-h-11"
+          class="w-40 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 text-xs text-zinc-900 placeholder-zinc-500 dark:placeholder-zinc-400 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white pointer-coarse:min-h-11"
           placeholder={t('nodes-tab.object-type-placeholder', 'Filter by object type')}
           aria-label={t('nodes-tab.object-type-label', 'Filter by an object type')}
           maxlength={OBJECT_TYPE_MAX}
@@ -935,7 +1142,7 @@
               <input
                 type="text"
                 data-testid="nodes-property-add-input"
-                class="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-2 py-1.5 font-mono text-xs text-zinc-900 placeholder-zinc-400 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white pointer-coarse:min-h-11"
+                class="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-2 py-1.5 font-mono text-xs text-zinc-900 placeholder-zinc-500 dark:placeholder-zinc-400 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white pointer-coarse:min-h-11"
                 placeholder={t('nodes-tab.property-add-placeholder', 'Field name')}
                 aria-label={t('nodes-tab.property-add-label', 'Add a column for a field')}
                 maxlength={200}
@@ -978,9 +1185,9 @@
     </div>
     <LiveRegion data-testid="nodes-property-filter-status">{#if filterStatus}<p class="text-xs text-zinc-500 dark:text-zinc-400">{filterStatus}</p>{/if}</LiveRegion>
     <!-- portal#2839 + the portal#1627 live-region law: mounted once, only the content changes. -->
-    <p class="empty:m-0 text-sm text-amber-700 dark:text-amber-400" role="alert" data-testid="nodes-view-dropped">{#if viewNotice === 'invalid'}{t('nodes-tab.view-query-invalid', "This view's saved property filter or sort is no longer valid, so it was removed.")}{:else if viewNotice === 'refused-both'}{t('nodes-tab.view-query-refused-both', "The server refused this view's read, so both its property filter and its sort were removed.")}{:else if viewNotice === 'refused-filter'}{t('nodes-tab.view-query-refused-filter', "The server refused this view's property filter, so it was removed.")}{:else if viewNotice === 'refused-sort'}{t('nodes-tab.view-query-refused-sort', "The server refused this view's sort by property, so it was removed.")}{:else if viewNotice === 'refused-filter-invalid-sort'}{t('nodes-tab.view-query-refused-filter-invalid-sort', "The server refused this view's property filter, and its saved sort by property is no longer valid, so both were removed.")}{:else if viewNotice === 'refused-sort-invalid-filter'}{t('nodes-tab.view-query-refused-sort-invalid-filter', "The server refused this view's sort by property, and its saved property filter is no longer valid, so both were removed.")}{/if}</p>
+    <p class="empty:m-0 text-sm text-amber-800 dark:text-amber-400" role="alert" data-testid="nodes-view-dropped">{#if viewNotice === 'invalid'}{t('nodes-tab.view-query-invalid', "This view's saved property filter or sort is no longer valid, so it was removed.")}{:else if viewNotice === 'refused-both'}{t('nodes-tab.view-query-refused-both', "The server refused this view's read, so both its property filter and its sort were removed.")}{:else if viewNotice === 'refused-filter'}{t('nodes-tab.view-query-refused-filter', "The server refused this view's property filter, so it was removed.")}{:else if viewNotice === 'refused-sort'}{t('nodes-tab.view-query-refused-sort', "The server refused this view's sort by property, so it was removed.")}{:else if viewNotice === 'refused-filter-invalid-sort'}{t('nodes-tab.view-query-refused-filter-invalid-sort', "The server refused this view's property filter, and its saved sort by property is no longer valid, so both were removed.")}{:else if viewNotice === 'refused-sort-invalid-filter'}{t('nodes-tab.view-query-refused-sort-invalid-filter', "The server refused this view's sort by property, and its saved property filter is no longer valid, so both were removed.")}{/if}</p>
     <p class="empty:m-0 text-sm text-red-600 dark:text-red-400" role="alert" data-testid="nodes-query-refused">{#if tableStatus === 'refused'}{criteria.regex ? t('nodes-tab.read-refused', 'The server refused this search. Check the property filter, the property sort and the pattern.') : t('nodes-tab.query-refused', 'The server refused this property filter or sort. Change it or clear it.')}{/if}</p>
-    <LiveRegion data-testid="nodes-encrypted-left-out">{#if encryptedLeftOut}<p class="text-sm text-amber-700 dark:text-amber-400">{t('nodes-tab.encrypted-left-out', 'This memory was left out: it is encrypted, so a filter or sort on data cannot read it. A filter or sort on properties works.')}</p>{/if}</LiveRegion>
+    <LiveRegion data-testid="nodes-encrypted-left-out">{#if encryptedLeftOut}<p class="text-sm text-amber-800 dark:text-amber-400">{t('nodes-tab.encrypted-left-out', 'This memory was left out: it is encrypted, so a filter or sort on data cannot read it. A filter or sort on properties works.')}</p>{/if}</LiveRegion>
     <span id={objectTypeAlertId} class="block empty:m-0 text-xs text-red-600 dark:text-red-400" role="alert" data-testid="nodes-object-type-refused">{#if objectTypeRefused}{t('nodes-tab.object-type-refused', 'An object type cannot contain a tab or other control character, or be longer than {max} characters.', { max: OBJECT_TYPE_MAX })}{/if}</span>
     <LiveRegion data-testid="nodes-property-status">
       {#if propertyColumns.length > 0 && nodeProperties.loading > 0}<p class="text-xs text-zinc-500">{t('nodes-tab.property-loading', 'Loading property values…')}</p>{/if}

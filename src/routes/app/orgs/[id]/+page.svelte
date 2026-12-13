@@ -71,7 +71,7 @@
       : ($profileAllErrors[0]?.messages[0] ?? null),
   );
 
-  const inputClass = "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-500";
+  const inputClass = "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400";
 
   function openEdit() {
     profileForm.update((current) => ({ ...current, name: org.name, urn: urnSlug }), { taint: false });
@@ -123,11 +123,11 @@
             aria-invalid={!!orgUrnError}
             aria-describedby={orgUrnError ? 'orgUrnError' : 'orgUrnWarning'}
             {...$profileConstraints.urn}
-            class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-500 {orgUrnError ? 'border-red-500 focus:border-red-500' : ''}" />
+            class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 font-mono text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400 {orgUrnError ? 'border-red-500 focus:border-red-500' : ''}" />
           {#if orgUrnError}
             <p id="orgUrnError" class="mt-1 text-xs text-red-600 dark:text-red-400">{t('org-detail.profile.urn-error', orgUrnError)}</p>
           {:else}
-            <p id="orgUrnWarning" class="mt-1 text-xs text-amber-600 dark:text-amber-400">{t('org-detail.profile.urn-warning', 'Changing the URN also rewrites it across every memory, agent, and app in this organization.')}</p>
+            <p id="orgUrnWarning" class="mt-1 text-xs text-amber-800 dark:text-amber-400">{t('org-detail.profile.urn-warning', 'Changing the URN also rewrites it across every memory, agent, and app in this organization.')}</p>
           {/if}
         </div>
         <div class="flex gap-3">

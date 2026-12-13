@@ -88,7 +88,7 @@
   const dataFieldError = $derived($errors.data?.[0] ?? null);
 
   const inputClass =
-    'w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-500';
+    'w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400';
 
   // Endpoint URNs, composed like the Nodes list (memory urn + loc). Source is
   // the host node (this memory); target carries its own memory urn (#350).
@@ -338,7 +338,7 @@
         <input id="edgeName" name="name" type="text" bind:value={$formData.name} placeholder="e.g. cites, depends_on" class={inputClass} />
         <p class="mt-1 text-xs text-zinc-400">Optional free-form label. The edge's identity is its <span class="font-mono">loc</span> ({edge.loc}), which isn't editable here.</p>
         {#if isRoutingName(String($formData.name ?? ''))}
-          <p class="mt-1 text-xs text-amber-600 dark:text-amber-400">
+          <p class="mt-1 text-xs text-amber-800 dark:text-amber-400">
             {t(
               'edge-editor.routing.name-warning',
               'Names starting with “next” make this a routing edge — turn on Flow routing above to edit the order and label instead of the raw name.',

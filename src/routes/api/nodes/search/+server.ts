@@ -3,6 +3,7 @@ import { json } from '@sveltejs/kit';
 import { gqlClient } from '$lib/server/api';
 import { extractGqlErrorCode } from '$lib/server/gqlError';
 import { NODE_FIND_QUERY, RECOVERY_NODES_QUERY } from '$lib/server/queries';
+import { FIND_NODES_PAGE_MAX, mayHaveRowsPastPage } from '$lib/server/find-nodes-page';
 import type { MemoryNode, SearchHitMeta } from '$lib/types';
 import { NODE_FIELD_MASK_SET } from '$lib/search/node-fields';
 import { isNonArrayObject, parsePropertySort } from '$lib/search/property-sort';
@@ -23,7 +24,8 @@ import type { RequestHandler } from './$types';
 // A request with no query but a filter/sort is valid — findNodes returns a
 // deterministically-ordered filtered list.
 
-const SEARCH_LIMIT = 500;
+// One labelled page: the most `findNodes` serves in a read.
+const SEARCH_LIMIT = FIND_NODES_PAGE_MAX;
 
 type SortMode = 'loc' | 'seq' | 'updatedAt' | 'relevance';
 const SORTS: readonly SortMode[] = ['loc', 'seq', 'updatedAt', 'relevance'];
@@ -51,7 +53,6 @@ export const POST: RequestHandler = async ({ request, locals }) => {
       objectType?: unknown;
       where?: unknown;
       approvalState?: unknown;
-      minted?: unknown;
       contentScope?: unknown;
       nodeTypes?: unknown;
       tags?: unknown;
@@ -91,12 +92,11 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     return json({ error: 'Invalid filter.' }, { status: 400 });
   }
   const where = filter?.where != null ? (filter.where as Record<string, unknown>) : null;
-  // #992: approval and minting state. Allowlisted, so an unknown value is
+  // #992: approval state. Allowlisted, so an unknown value is
   // dropped rather than reaching GraphQL enum coercion.
   const approvalState = APPROVAL_STATES.includes(filter?.approvalState as ApprovalState)
     ? (filter!.approvalState as ApprovalState)
     : null;
-  const minted = typeof filter?.minted === 'boolean' ? filter.minted : null;
   // portal#1015 (hrn:node:hadronmemory.com:specs:cor:dmo:110:08): content, comments or both, filtered by the
   // SERVER before ranking and the result cap. Allowlisted; CONTENT is the server
   // default so it is never sent, and an unknown value is dropped rather than
@@ -136,7 +136,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   const lexical = findMode === 'keyword' || findMode === 'regex';
   const searchFields = lexical && fieldSet.length > 0 ? fieldSet : null;
 
-  const hasFilter = !!(createdBy || updatedAfter || updatedBefore || includeDeleted || objectType || where || approvalState || minted !== null || contentScope || nodeTypeFilter || tagFilter);
+  const hasFilter = !!(createdBy || updatedAfter || updatedBefore || includeDeleted || objectType || where || approvalState || contentScope || nodeTypeFilter || tagFilter);
   // Nothing to do → let the client browse the already-loaded set. (A bare
   // loc/seq sort with no query/filter is also a client-side reorder; a
   // property sort is server-only — the slim loaded set has no properties.)
@@ -176,7 +176,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
       degraded: string | null;
     };
   };
-  const runFind = (m: string | null, g: string | null) =>
+  const runFind = (m: string | null, g: string | null, page: { limit: number; offset?: number } = { limit: resultLimit }) =>
     client.request<FindNodesResp>(NODE_FIND_QUERY, {
       query: q || null,
       mode: m,
@@ -192,11 +192,11 @@ export const POST: RequestHandler = async ({ request, locals }) => {
       objectType,
       where,
       approvalState,
-      minted,
       contentScope,
       nodeTypes: nodeTypeFilter,
       tags: tagFilter,
-      limit: resultLimit,
+      limit: page.limit,
+      offset: page.offset,
     });
 
   try {
@@ -215,6 +215,17 @@ export const POST: RequestHandler = async ({ request, locals }) => {
       for (const code of (r?.degraded ?? '').split(',').map((s) => s.trim()).filter(Boolean)) degraded.add(code);
     }
     const hits = r?.hits ?? [];
+    // #3098: at the server's page cap the row count cannot say whether more
+    // match. A smaller, caller-chosen limit (typeahead) is judged against itself.
+    const capped = resultLimit < FIND_NODES_PAGE_MAX
+      ? hits.length >= resultLimit
+      : await mayHaveRowsPastPage(hits.length, async () => {
+          const past = await runFind(lexicalFallback ? 'keyword' : findMode, lexicalFallback ? null : granularity, {
+            limit: 1,
+            offset: FIND_NODES_PAGE_MAX,
+          });
+          return past.findNodes;
+        });
     // portal#1014: the result row carries its open-thread count as the list
     // rows do (MemoryNode.openThreads); an absent summary stays absent, never 0.
     const nodes = hits.map((h) => {
@@ -288,7 +299,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
       snippets,
       meta,
       total: r?.total ?? null,
-      capped: nodes.length >= resultLimit,
+      capped,
       reason: noteReason,
       degraded: [...degraded],
       note: [degradeNote(noteReason, degraded, lexicalFallback, nodes.length), snippetsUnavailable ? t('search.snippets-unavailable', 'Matching passages are unavailable; ranked node results are shown.') : null].filter(Boolean).join(' ') || null,

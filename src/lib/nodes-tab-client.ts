@@ -35,7 +35,7 @@ async function readPage(url: string, signal?: AbortSignal): Promise<NodesPage | 
 }
 
 /** portal#2685: one page of a folder's branches. A row without a node of its own has `hasNode: false`. */
-export type TreeRow = MemoryNode & { hasNode: boolean };
+export type TreeRow = MemoryNode & { hasNode: boolean; sourceMemoryName?: string | null };
 /**
  * portal#2924: a segment folded into the row of the node that shadows it (the nearest memory's node wins,
  * hrn:node:hadronmemory.com:specs:cor:dmo:050:14): the shadowed `memoryId`'s segment at `loc`, `into` the row of the memory whose node won.
@@ -44,6 +44,31 @@ export type TreeRow = MemoryNode & { hasNode: boolean };
  */
 export type TreeShadow = { loc: string; memoryId: string; into: string };
 export type TreePage = { rows: TreeRow[]; hasMore: boolean; endCursor: string | null; shadows?: TreeShadow[] };
+
+/** portal#3081: how a name lookup ended. Only `failed` is worth a retry; `unreadable` is a final answer. */
+export type TreeMemoryName = { kind: 'name'; name: string } | { kind: 'unreadable' } | { kind: 'failed' };
+/** The wait before the single retry of a failed lookup. */
+export const MEMORY_NAME_RETRY_MS = 1500;
+
+/**
+ * Read a node-less branch's source name through the server's memory-record gate.
+ * A 200 with no name, a 401 and a 400 are `unreadable` (final). A 5xx, a network error and a body that is
+ * not the contract's are `failed`.
+ */
+export async function readTreeMemoryName(memoryRef: string, sourceRef: string, signal?: AbortSignal): Promise<TreeMemoryName> {
+  try {
+    const response = await fetch(`/app/memories/${encodeURIComponent(memoryRef)}/nodes/memory-name?ref=${encodeURIComponent(sourceRef)}`, {
+      headers: { accept: 'application/json' }, cache: 'no-store', signal,
+    });
+    if (response.status >= 500) return { kind: 'failed' };
+    if (!response.ok) return { kind: 'unreadable' };
+    const body: unknown = await response.json();
+    if (!body || typeof body !== 'object' || !('name' in body)) return { kind: 'failed' };
+    return typeof body.name === 'string' ? { kind: 'name', name: body.name } : body.name === null ? { kind: 'unreadable' } : { kind: 'failed' };
+  } catch {
+    return { kind: 'failed' };
+  }
+}
 
 export const readTreePage = async (
   memoryRef: string,

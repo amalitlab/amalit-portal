@@ -2,7 +2,7 @@
   import { t } from '$lib/i18n/t';
   import { onDestroy, untrack } from 'svelte';
   import { bestEffortInvalidateAll } from '$lib/best-effort-invalidate-all';
-  import { compileOwnerKey, type CompileOwner, type InstallCompileView } from '$lib/boot-install';
+  import { compileOwnerKey, servedNowText, type CompileOwner, type InstallCompileView } from '$lib/boot-install';
   import Urn from './Urn.svelte';
   import BootProvenance from './BootProvenance.svelte';
   let { owner, canManage, impersonating = false, title = t('boot.install.heading', 'Boot prompt'), onClose }: { title?: string; owner: CompileOwner; canManage: boolean | null | undefined; impersonating?: boolean; onClose?: () => void } = $props();
@@ -70,6 +70,8 @@
 <section data-install-compile={key} class="space-y-3 rounded-lg border border-zinc-200 bg-white p-4 text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100" aria-label={title}>
   <h3 bind:this={heading} tabindex="-1" class="font-semibold">{title}</h3>
   <p role="alert" class={failed || view?.compiledReadFailed ? errorStyle : ''}>{failed || view?.compiledReadFailed ? t("boot.install.fb477751c1", "Couldn’t read this prompt. Reload the page before trying again.") : ''}</p>
+  <!-- portal#3174: what a bind would get right now. One sentence, always mounted so a change after a write is announced; a refusal is state, not an alert. -->
+  <p role="status" data-serve-line class="text-sm font-medium">{view ? servedNowText(view.serve ?? null, owner, view.compiled?.id ?? '') : ''}</p>
   {#if view}
     {#if view.source}
       <div><a class="underline" href={`/app/memories/${encodeURIComponent(view.source.memoryId)}/nodes/${encodeURIComponent(view.source.id)}`}>{view.source.name}</a><div class="mt-1"><Urn value={view.source.urn} type="node" /></div></div>
@@ -81,11 +83,11 @@
       {#if view.compiled.lint}<p>{t('boot.install.warnings', 'Warnings ({n})', { n: view.compiled.lint.total })}</p>{#each view.compiled.lint.items as warning}<p class="text-sm">{warning.text}</p>{/each}{#if view.compiled.lint.total > view.compiled.lint.items.length}<p>{t('boot.install.more', '{n} more', { n: view.compiled.lint.total - view.compiled.lint.items.length })}</p>{/if}{/if}
     {/if}
     {#if controls}
-      {#if owner.level === 'app'}<p class="text-sm">{t("boot.install.66d70b0aa7", "This also points the App at the built prompt. Workers without their own prompt, chats and runs then get it once it can be served, which first needs an approved revision, and are refused until then. Workers with their own prompt keep it.")}</p>{/if}
-      <button type="button" class="rounded bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50" disabled={busy} onclick={() => { if (owner.level === 'app') confirmAppCompile = true; else void write('compile'); }}>{busy ? t('boot.install.working', 'Working…') : t('boot.install.update', 'Update the prompt')}</button>
+      {#if owner.level === 'app'}<p class="text-sm">{t("boot.install.66d70b0aa7", "This also points the App at the built prompt. Workers without their own prompt, chats and runs then get it once it can be served, and are refused until then. Serving needs a revision that is approved and, where the organisation requires signing, also signed. Workers with their own prompt keep it.")}</p>{/if}
+      <button type="button" class="rounded bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50" disabled={busy} onclick={() => { if (owner.level === 'app') confirmAppCompile = true; else void write('compile'); }}>{busy ? t('boot.install.working', 'Working…') : t('boot.install.update', 'Update the prompt')}</button>
       {#if owner.level === 'app' && confirmAppCompile}
         <section class="space-y-2 rounded border border-amber-400 p-3" aria-label={t('boot.install.confirm-app', 'Confirm App prompt update')}>
-          <p>{t('boot.install.confirm-app-copy', 'Build this prompt and point the App at it? Workers without their own prompt, chats and runs can be refused until an approved revision is available.')}</p>
+          <p>{t('boot.install.confirm-app-copy', 'Build this prompt and point the App at it? Workers without their own prompt, chats and runs can be refused until a revision of this prompt can be served.')}</p>
           <button type="button" class={button} disabled={busy} onclick={() => write('compile')}>{t('boot.install.confirm-app-build', 'Build and point App')}</button>
           <button type="button" class={button} disabled={busy} onclick={() => { confirmAppCompile = false; }}>{t('boot.install.confirm-app-cancel', 'Cancel')}</button>
         </section>

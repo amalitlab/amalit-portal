@@ -168,7 +168,7 @@
       aria-describedby={tooShort ? 'team-chat-search-short' : undefined}
       class="min-w-0 flex-1 rounded-md border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900"
     />
-    <button type="submit" disabled={busy} class="rounded-md bg-indigo-600 px-3 py-1 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-60">
+    <button type="submit" disabled={busy} class="rounded-md bg-indigo-600 px-3 py-1 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60">
       {s.submit()}
     </button>
   </form>
@@ -187,7 +187,7 @@
     {:else if outcome === 'no-matches'}
       <p class="text-zinc-600 dark:text-zinc-300" data-testid="team-chat-search-none">{s.noMatches(activeQuery ?? '')}</p>
     {:else if outcome === 'scan-limit'}
-      <p class="text-amber-700 dark:text-amber-300" data-testid="team-chat-search-scan-limit">{s.scanLimit()}</p>
+      <p class="text-amber-800 dark:text-amber-300" data-testid="team-chat-search-scan-limit">{s.scanLimit()}</p>
     {/if}
   </div>
 

@@ -27,7 +27,7 @@
   const indexError = $derived(scopedActionError<Indexes>(actionData, 'setAgentIndexRefs', indexes.message, indexes.errors, ['tasksOperation', 'tasksIndexRef', 'processesOperation', 'processesIndexRef', '_kind']));
   const indexSuccess = $derived(scopedActionSuccess<Indexes>(actionData, 'setAgentIndexRefs', submittedForm<Indexes>(actionData, 'setAgentIndexRefs')?.message));
   const inputClass = 'w-full min-w-0 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900';
-  const buttonClass = 'rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50';
+  const buttonClass = 'rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50';
   const secondaryButtonClass = 'rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800';
   // #1108: the parent-agent draft. `pick` holds the SelectAgent selection; a
   // refused POST re-seeds the draft through the failed form's baseRef
@@ -100,9 +100,9 @@
         <LiveRegion>
           {#if draftUnsaved}
             {#if currentBase?.agent}
-              <p class="text-sm text-amber-600 dark:text-amber-400">{t('agent.parent.unsaved-replace', 'Not saved yet — Save will replace {name} as the parent agent.', { name: currentBase.agent.name })}</p>
+              <p class="text-sm text-amber-800 dark:text-amber-400">{t('agent.parent.unsaved-replace', 'Not saved yet — Save will replace {name} as the parent agent.', { name: currentBase.agent.name })}</p>
             {:else}
-              <p class="text-sm text-amber-600 dark:text-amber-400">{t('agent.parent.unsaved-set', 'Not saved yet — Save will set {name} as the parent agent.', { name: displayAgent?.name ?? draftRef })}</p>
+              <p class="text-sm text-amber-800 dark:text-amber-400">{t('agent.parent.unsaved-set', 'Not saved yet — Save will set {name} as the parent agent.', { name: displayAgent?.name ?? draftRef })}</p>
             {/if}
           {/if}
         </LiveRegion>

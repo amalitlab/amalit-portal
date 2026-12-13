@@ -52,7 +52,7 @@
 
   function typeBadgeColor(type: string): string {
     if (type === 'topic') return 'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300';
-    if (type === 'conversation') return 'bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-300';
+    if (type === 'conversation') return 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-300';
     if (type === 'stage') return 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400';
     return 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400';
   }
@@ -81,7 +81,7 @@
           type="text"
           bind:value={query}
           {placeholder}
-          class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-800 dark:text-white dark:placeholder-zinc-500"
+          class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-800 dark:text-white dark:placeholder-zinc-400"
         />
       </div>
       <div class="max-h-64 overflow-y-auto">

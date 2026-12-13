@@ -445,7 +445,7 @@
           {:else if cell.column.id === 'status'}
             {@const kind = grantStatusKind(grant)}
             <span class="rounded-full px-2 py-0.5 text-xs font-medium {kind === 'active'
-              ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300'
+              ? 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300'
               : 'bg-zinc-200 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'}">{grantStatusLabel[kind]}</span>
           {:else if cell.column.id === 'since'}
             <span class="whitespace-nowrap">{fmtDate(grant.activatedAt ?? grant.createdAt)}</span>

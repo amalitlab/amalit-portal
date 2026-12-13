@@ -19,6 +19,7 @@
     value = $bindable(''),
     other = '',
     leading = [],
+    fallbackOptions = [],
     workers,
     people,
     peopleWithheld = false,
@@ -33,6 +34,8 @@
     value?: string;
     other?: string;
     leading?: Option[];
+    /** Options the lists do not hold but the current value names (a worker no longer listed), kept so a resubmit sends the same party. */
+    fallbackOptions?: Option[];
     workers: { id: string; name: string; role: string | null; urn: string | null }[];
     people: { id: string; handle: string | null; name: string | null }[];
     /** portal#1148: the member roster is withheld from this viewer; say so rather than offer no People silently. */
@@ -64,6 +67,9 @@
     {#each leading as o (o.value)}
       <option value={o.value} selected={value === o.value}>{o.label}</option>
     {/each}
+    {#each fallbackOptions as o (o.value)}
+      <option value={o.value} selected={value === o.value}>{o.label}</option>
+    {/each}
     {#if shownWorkers.length}
       <optgroup label={t('app.tasks.write.group.workers', 'Workers')}>
         {#each shownWorkers as w (w.id)}
@@ -82,7 +88,7 @@
   </select>
   <LiveRegion>
     {#if peopleFailed}
-      <p class="text-xs text-amber-700 dark:text-amber-300">{t('app.tasks.write.people-failed', 'Couldn’t load this App’s members just now, so they aren’t listed. Reload to try again, or use “Someone else…”.')}</p>
+      <p class="text-xs text-amber-800 dark:text-amber-300">{t('app.tasks.write.people-failed', 'Couldn’t load this App’s members just now, so they aren’t listed. Reload to try again, or use “Someone else…”.')}</p>
     {:else if peopleWithheld}
       <p class="text-xs text-zinc-500">{t('app.tasks.write.people-withheld', 'This App’s members aren’t visible to you, so they aren’t listed. Use “Someone else…” to name one.')}</p>
     {/if}

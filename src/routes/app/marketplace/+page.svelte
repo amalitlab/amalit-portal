@@ -113,7 +113,7 @@
       type="text"
       placeholder={t('marketplace.search.placeholder', 'Search the marketplace...')}
       bind:value={search}
-      class="w-full max-w-md rounded-lg border border-zinc-300 bg-white px-4 py-2.5 text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-500"
+      class="w-full max-w-md rounded-lg border border-zinc-300 bg-white px-4 py-2.5 text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400"
     />
   </div>
 
@@ -234,7 +234,7 @@
                   <button
                     type="submit"
                     aria-label={t('marketplace.adopt.submit.named', 'Add {memory} to agent', { memory: memory.name })}
-                    class="w-full rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+                    class="w-full rounded-lg bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700"
                   >
                     {t('marketplace.adopt.submit', 'Add to agent')}
                   </button>

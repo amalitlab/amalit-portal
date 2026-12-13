@@ -115,7 +115,7 @@
         </div>
       {:else}
         <p class="text-sm text-zinc-600 dark:text-zinc-400">
-          {t('memory-actions.approve-all.explain', 'This approves the current revision of every node in this memory that isn’t minted or approved yet, and records you as the approver of each. Reserved placeholders are skipped. Read what you approve: an approval says you reviewed this text.')}
+          {t('memory-actions.approve-all.explain', 'This approves the current revision of every node in this memory that isn’t approved yet, and records you as the approver of each. Reserved placeholders are skipped. Read what you approve: an approval says you reviewed this text.')}
         </p>
         <!-- portal#1014 (Jane on #1025, P3): the server reports open feedback only with
              the result, so before approving the dialog points at where it already shows. -->
@@ -127,7 +127,7 @@
         {/if}
         <div class="mt-3 flex items-center gap-2">
           <button type="button" data-testid="approve-all-submit" onclick={submit} disabled={approving}
-            class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:cursor-not-allowed disabled:opacity-50"
+            class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
           >{approving ? t('memory-actions.approve-all.approving', 'Approving…') : t('memory-actions.approve-all.submit', 'Approve all')}</button>
           <button type="button" onclick={() => (open = false)} class="text-sm text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300">{t('memory-actions.approve-all.cancel', 'Cancel')}</button>
         </div>

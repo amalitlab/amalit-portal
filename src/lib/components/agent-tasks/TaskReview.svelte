@@ -119,7 +119,7 @@
     {#if readiness}
       <p
         data-testid="task-review-overall"
-        class="text-sm font-medium {readiness.ready ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-700 dark:text-amber-300'}"
+        class="text-sm font-medium {readiness.ready ? 'text-emerald-700 dark:text-emerald-300' : 'text-amber-800 dark:text-amber-300'}"
       >{overall}</p>
       <div class="mt-2 mb-3 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 text-xs">
         <span data-testid="task-review-head" class="inline-flex min-w-0 max-w-full">
@@ -167,7 +167,7 @@
             {#if row.head}
               <code class="font-mono text-xs" title={row.head}>{shortHead(row.head)}</code>
               {#if readiness && atOlderHead(row, readiness.head)}
-                <span class="block text-xs text-amber-700 dark:text-amber-300">{t('app.tasks.review.older-head', 'Older head')}</span>
+                <span class="block text-xs text-amber-800 dark:text-amber-300">{t('app.tasks.review.older-head', 'Older head')}</span>
               {/if}
             {:else}
               <span class="text-zinc-500 dark:text-zinc-400">—</span>

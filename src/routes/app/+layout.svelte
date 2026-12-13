@@ -1,11 +1,13 @@
 <script lang="ts">
   import NodeAdvice from '$lib/components/NodeAdvice.svelte';
+  import AccountHandleLine from '$lib/components/AccountHandleLine.svelte';
   import LateNodeOutcomeHost from '$lib/components/LateNodeOutcomeHost.svelte';
   import type { LayoutData } from './$types';
   import { page } from '$app/stores';
   import { t } from '$lib/i18n/t';
   import OrgSwitcher from '$lib/components/OrgSwitcher.svelte';
   import ImpersonationBanner from '$lib/components/ImpersonationBanner.svelte';
+  import { impersonationName } from '$lib/impersonation-label';
   import { buildNavItems } from '$lib/nav';
   import { APP_SHELL_ROW, APP_SHELL_CONTENT, appShellNavClass } from '$lib/layout/app-shell';
   let { data, children }: { data: LayoutData; children: import('svelte').Snippet } = $props();
@@ -53,7 +55,7 @@
 
 {#if data.impersonation}
   <ImpersonationBanner
-    targetName={data.user?.name ?? data.user?.handle ?? data.user?.id ?? ''}
+    targetName={impersonationName(data.user)}
     expiresAt={data.impersonation.expiresAt}
   />
 {/if}
@@ -148,9 +150,7 @@
           {:else}
             <div class="h-8 w-8 shrink-0 rounded-full bg-zinc-200 dark:bg-zinc-700"></div>
           {/if}
-          <span class="min-w-0 flex-1 truncate text-sm {$page.url.pathname.startsWith('/app/account') ? 'font-medium' : ''}">
-            @{data.user.handle}
-          </span>
+          <AccountHandleLine handle={data.user.handle} active={$page.url.pathname.startsWith('/app/account')} />
         </a>
       </div>
   </aside>

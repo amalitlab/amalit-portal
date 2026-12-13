@@ -22,7 +22,7 @@
   });
   const moveTargets = $derived(view.kind === 'ok' && view.selected ? view.accounts.filter(a => accountKey(a) !== accountKey(view.selected!)) : []);
   const control = 'min-w-0 w-full min-h-11 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-white';
-  const button = 'min-h-11 rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50';
+  const button = 'min-h-11 rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50';
 </script>
 {#if view.kind === 'hidden'}
   <p class="text-sm text-zinc-500 dark:text-zinc-400">{t('token-use.hidden', 'Token use is not shown to you.')}</p>

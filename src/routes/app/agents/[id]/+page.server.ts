@@ -1,9 +1,10 @@
 import { installMarksOf, type AppAgentInstall } from '$lib/app-install-marks';
+import { impersonationLabel } from '$lib/server/impersonation-label';
 import { runWithGrantReport } from '$lib/server/door-grant-report';
 import { bundleDoor } from '$lib/server/door-mutations';
 import { INSTRUCTION_NODE_TYPE, ROLE_BOOT_PROMPT_SOURCE, ROLE_CHATBOT_CONVERSATION, ROLE_CHATBOT_PROMPT, ROLE_CHATBOT_STAGE } from '$lib/definition-nodes';
 import { testerLinkEligibility } from '$lib/server/agent-tester/link-eligibility';
-import { loadTesterOrgs } from '$lib/server/agent-tester/resolve-agent';
+import { loadAgentOrg } from '$lib/server/agent-org';
 import { memberRolesFormId, UNSCOPED_MEMBER_ROLES_FORM_ID } from './member-roles-form-id';
 import { loadAgentExtensions, loadSystemMemoryIdentity } from '$lib/server/agent-profile';
 import { agentBaseSchema, agentIndexRefsSchema } from './inheritance-schema';
@@ -26,9 +27,9 @@ import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
 import { compileRefusalStatus, compileRefusalText } from '$lib/boot-compile';
 import { approvalRefusalStatus, approveRefusalText } from '$lib/node-approval';
-import { BOOT_SOURCE_LOC, readBootSource, readCompiled, readServedRevision } from '$lib/server/boot-source';
+import { BOOT_SOURCE_LOC, readBootSource, readCompiled, readApprovedRevision } from '$lib/server/boot-source';
 import { pointerAction, readPointer, selfCanManage } from '$lib/server/boot-prompt-pointer';
-import { drainFindNodes, fetchAllItems } from '$lib/server/paginate';
+import { fetchAllItems } from '$lib/server/paginate';
 import { fetchOwnedMemoriesLite } from '$lib/server/personal-memories';
 import type { OwnedMemoryLite } from '$lib/server/personal-memories';
 import { extractGqlError, extractGqlErrorCode, extractGqlErrorExtensions, gqlErrorBody, isDefiniteRefusal } from '$lib/server/gqlError';
@@ -38,7 +39,6 @@ import { withTimeout, OPTIONAL_LIST_TIMEOUT_MS } from '$lib/server/with-timeout'
 import {
   AGENT_QUERY,
   ORG_SYSTEM_MEMORIES_QUERY,
-  GRAPH_NODES_QUERY,
   AGENT_APPS_QUERY,
   AGENT_OWNED_APPS_QUERY,
   UPDATE_AGENT_MUTATION,
@@ -61,7 +61,7 @@ import {
   UPDATE_AGENT_MEMBER_ROLES_MUTATION,
   APP_ORG_AGENT_GRANTS_QUERY,
 } from '$lib/server/queries';
-import type { Agent, Organization, Memory, MemoryNode, AiServiceConfig } from '$lib/types';
+import type { Agent, Memory, AiServiceConfig } from '$lib/types';
 import type { Actions, PageServerLoad } from './$types';
 import {
   bootStartSchema,
@@ -127,32 +127,23 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
   const agent = agentRes.agent;
   if (!agent) throw error(404, 'Agent not found or no longer available');
 
-  // Org chrome only for an org-owned agent whose org the caller belongs to. A
+  // Org chrome only for an org-owned agent whose org the caller may read. A
   // user-owned agent (organizationId null) belongs to no org, and a readable
-  // agent of a FOREIGN org (a cross-org PUBLIC agent, #1339) is not in the
-  // caller's organizations() list: both render without org chrome (org null, no
-  // org name / install / org system-memory picker). Not finding the org is not
-  // a reason to refuse an agent the server already returned — agent(ref:) is the
-  // gate, the list is only chrome — and the foreign org is never looked up.
-  let org: Organization | null = null;
-  let orgs: Organization[] = [];
-  if (agent.organizationId) {
-    orgs = await loadTesterOrgs(client);
-    org = orgs.find((o) => o.id === agent.organizationId) ?? null;
-  }
+  // agent of a FOREIGN org (a cross-org PUBLIC agent, #1339) answers the org
+  // read with FORBIDDEN: both render without org chrome (org null, no org name
+  // / install / org system-memory picker). Not finding the org is not a reason
+  // to refuse an agent the server already returned: agent(ref:) is the gate,
+  // the org is only chrome. portal#3063: ONE org read, started now and awaited
+  // inside the page's own Promise.all, not the caller's whole organization list
+  // drained before anything else began.
+  const orgPromise = agent.organizationId ? loadAgentOrg(client, agent.organizationId) : Promise.resolve(null);
 
   // 006-asset-upload-redesign FR-013: per-agent asset-upload toggle is
   // gone. The v1 callerApp/assetUploadEnabled lookup is removed; the
   // memory-level acceptsUploads gate lives on the memory settings page.
 
-  // Load nodes from all memories (including system memory) + org system memories
-  const memoryIds = (agent.memoryItems ?? []).map((m) => m.memory.id);
+  // portal#3064: no node read here. The Nodes tab and Chatbot Control read /api/agent-nodes when they open.
   const systemMemoryId = (agent as any).systemMemoryId as string | null;
-  // Ensure system memory nodes are loaded even if not in memoryItems
-  const allMemoryIds = systemMemoryId && !memoryIds.includes(systemMemoryId)
-    ? [...memoryIds, systemMemoryId]
-    : memoryIds;
-  let agentNodes: MemoryNode[] = [];
   let orgSystemMemories: Memory[] = [];
 
   type AgentAppLite = {
@@ -179,18 +170,14 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
     return [] as AgentAppLite[];
   };
 
-  const [nodesResult, sysMemResult, configsResult, orgAppsResult, ownedAppsResult, personalMemsResult, registerDefaultsResult, resetContext, inheritance, inheritanceManagement, baseCandidates, bootPointer, canManageAgent] = await Promise.all([
-    allMemoryIds.length > 0
-      ? drainFindNodes<{ node: MemoryNode }>(
-          client, GRAPH_NODES_QUERY, { memoryIds: allMemoryIds },
-        ).catch(() => null)
-      : Promise.resolve(null),
+  const [org, sysMemResult, configsResult, orgAppsResult, ownedAppsResult, personalMemsResult, registerDefaultsResult, resetContext, inheritance, inheritanceManagement, baseCandidates, bootPointer, canManageAgent] = await Promise.all([
+    orgPromise,
     // Org system memories feed the system-memory picker — org-only; a user-owned
     // agent has no org, so skip the query.
-    org
-      ? fetchAllItems<Memory>(client, ORG_SYSTEM_MEMORIES_QUERY, 'memories', { orgRef: org.id })
+    orgPromise.then((o) => (o
+      ? fetchAllItems<Memory>(client, ORG_SYSTEM_MEMORIES_QUERY, 'memories', { orgRef: o.id })
           .catch(() => [] as Memory[])
-      : Promise.resolve([] as Memory[]),
+      : ([] as Memory[]))),
     // 036: the AGENT-owned named configs. org-ADMIN gated server-side; a
     // non-admin member's call errors (the page hides the manager for them
     // anyway). Coerce to null so a transient failure surfaces as a load error
@@ -325,9 +312,6 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
   }
   const bundledAgents = [...bundledById.values()].sort((a, b) => a.name.localeCompare(b.name));
 
-  // A failed read (any page) is not an empty memory; the Nodes tab says so.
-  const agentNodesError = allMemoryIds.length > 0 && nodesResult === null;
-
   // #1173: what the Bundled tab can add. ONLY the agents the org subscribes to
   // (active grants, the App page's #1172 read), minus this agent and anything
   // it already imports. Not the org's OWNED agents: publishAgentImport needs an
@@ -354,13 +338,6 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
   // The next free slot; the server owns ordering, this only avoids a clash.
   const nextImportPosition = Math.max(0, ...(agent.imports ?? []).map((i) => i.position)) + 1;
 
-  if (nodesResult) {
-    const memoryMap = new Map((agent.memoryItems ?? []).map((m) => [m.memory.id, m.memory]));
-    agentNodes = (nodesResult.findNodes?.hits ?? [])
-      .map((h) => h.node)
-      .filter((n) => allMemoryIds.includes(n.memoryId))
-      .map((n) => ({ ...n, memory: memoryMap.get(n.memoryId) ?? null }));
-  }
   orgSystemMemories = sysMemResult;
   const [form, registerDefaultsForm, resetContextForm, memberRolesForm, addMemoryForm, updateMemoryRoleForm, removeMemoryForm, deleteForm] = await Promise.all([
     superValidate({
@@ -423,14 +400,12 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
   const bootSource = await readBootSource(client, bootPointer, systemMemoryId);
   return {
     extendedBy, systemMemoryIdentity, tickerTemplates,
-    impersonating: locals.impersonation ? (locals.user?.name ?? locals.user?.email ?? locals.user?.id ?? null) : null,
+    impersonating: await impersonationLabel(locals),
     extendedAfter: url?.searchParams.get('extendedAfter') ?? null,
     inheritanceManagement, baseCandidates, baseForm, indexRefsForm,
     inheritance,
     agent,
     org,
-    agentNodes,
-    agentNodesError,
     installedApps,
     installedAppsError,
     bundledAgents,
@@ -438,7 +413,6 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
     bundleCandidatesError,
     nextImportPosition,
     bundledMayBeIncomplete,
-    allOrgs: orgs,
     orgSystemMemories,
     // Empty for an org agent; the caller's own memories for a user-owned agent (#642).
     personalMemories: personalMemsResult,
@@ -461,7 +435,7 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
     memberRolesForm,
     bootPointer,
     canManageAgent,
-    canOpenTester: await testerLinkEligibility(client, agent, canManageAgent, orgs),
+    canOpenTester: await testerLinkEligibility(client, agent, canManageAgent),
     // The key a pointer result carries (the action's own params.id), so a
     // result shows only for the Agent it was written for.
     bootPointerKey: params.id,
@@ -574,7 +548,7 @@ export const actions: Actions = {
         type: 'success',
         text: agent.bootPromptRef
           ? t('boot.start.done-seeded', 'Source started from the current prompt. Workers get nothing new until it is compiled and approved.')
-          : t('boot.start.done-empty', 'Source started. Workers are served it once a compiled revision is approved.'),
+          : t('boot.start.done-empty', 'Source started. Compile and approve a revision next.'),
       });
     } catch (e) {
       const code = extractGqlErrorCode(e);
@@ -603,8 +577,8 @@ export const actions: Actions = {
       return message(form, { type: 'success', text: t('boot.compile.done', 'Built revision {n}.', { n: r.compileAgentBootPrompt.revNo }) });
     } catch (e) {
       const code = extractGqlErrorCode(e);
-      const served = await readServedRevision(client, params.id);
-      return message(form, { type: 'error', text: compileRefusalText(code, extractGqlErrorExtensions(e)?.position, served) }, { status: compileRefusalStatus(code) });
+      const approved = await readApprovedRevision(client, params.id);
+      return message(form, { type: 'error', text: compileRefusalText(code, extractGqlErrorExtensions(e)?.position, approved) }, { status: compileRefusalStatus(code) });
     }
   },
   // Approve exactly the revision the manager read (hidden field), never "latest".
@@ -613,11 +587,11 @@ export const actions: Actions = {
     if (!form.valid) return fail(400, { form });
     try {
       await gqlClient(locals.token).request(APPROVE_NODE_MUTATION, { nodeRef: form.data.nodeId, revision: form.data.revision });
-      return message(form, { type: 'success', text: t('boot.approve.done', 'Revision {n} approved. It is ready to serve.', { n: form.data.revision }) });
+      return message(form, { type: 'success', text: t('boot.approve.done', 'Revision {n} approved.', { n: form.data.revision }) });
     } catch (e) {
       const code = extractGqlErrorCode(e);
       const text = code === 'REVISION_MISMATCH'
-        ? t('boot.approve.mismatch', 'Someone updated the prompt after you opened it, so nothing was approved. The page has reloaded with the newest revision.')
+        ? t('boot.approve.mismatch', 'Someone updated the prompt after you opened it, so nothing was approved. Review the current revision, then approve it.')
         : approveRefusalText(code);
       return message(form, { type: 'error', text }, { status: approvalRefusalStatus(code) });
     }

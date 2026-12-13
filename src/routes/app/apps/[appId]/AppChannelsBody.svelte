@@ -310,7 +310,7 @@
   });
 
   const inputClass =
-    'w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-500';
+    'w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400';
 </script>
 
 <div class="space-y-4">
@@ -350,7 +350,7 @@
               <input aria-label={t('app.channels.rename.description', 'Description')} name="description" bind:value={$renameData.description} maxlength={CHANNEL_DESCRIPTION_MAX} placeholder={t('app.channels.description.placeholder', 'What this channel is for (optional)')} class={inputClass} />
               {#if renameError}<p role="alert" class="text-xs text-red-600 dark:text-red-400">{renameError}</p>{/if}
               <div class="flex gap-2">
-                <button type="submit" disabled={$renaming} class="rounded-md bg-indigo-600 px-3 py-1 text-xs font-medium text-white hover:bg-indigo-500 disabled:opacity-50">{t('app.channels.rename.save', 'Save')}</button>
+                <button type="submit" disabled={$renaming} class="rounded-md bg-indigo-600 px-3 py-1 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50">{t('app.channels.rename.save', 'Save')}</button>
                 <button type="button" onclick={() => (editing = null)} class="rounded-md px-3 py-1 text-xs text-zinc-600 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800">{t('app.channels.cancel', 'Cancel')}</button>
               </div>
             </form>
@@ -462,7 +462,7 @@
           <input name="description" bind:value={$createData.description} maxlength={CHANNEL_DESCRIPTION_MAX} placeholder={t('app.channels.description.placeholder', 'What this channel is for (optional)')} class="mt-1 {inputClass}" />
         </label>
         <div class="sm:col-span-2">
-          <button type="submit" disabled={$creating} class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50">{t('app.channels.create.submit', 'Create channel')}</button>
+          <button type="submit" disabled={$creating} class="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">{t('app.channels.create.submit', 'Create channel')}</button>
         </div>
       </form>
     {/if}
@@ -534,7 +534,7 @@
           {#if effectiveState === 'loading'}
             <!-- announced by the LiveRegion above -->
           {:else if effectiveState === 'failed'}
-            <p class="mt-2 text-sm text-amber-700 dark:text-amber-300" role="alert">{t('app.channels.effective.failed', 'Couldn’t load that just now. This is an error, not an empty list. Try again.')}</p>
+            <p class="mt-2 text-sm text-amber-800 dark:text-amber-300" role="alert">{t('app.channels.effective.failed', 'Couldn’t load that just now. This is an error, not an empty list. Try again.')}</p>
           {:else if effective}
             {#if effective.rows.length === 0}
               <p class="mt-2 text-sm text-zinc-500 dark:text-zinc-400">{t('app.channels.effective.empty', 'They don’t take part in any channel you can see.')}</p>

@@ -18,7 +18,15 @@
   // so the one mechanism that could have caught this was switched off at the
   // declaration. Deleting the guard below now reds this call site.
   let graphContainer: HTMLDivElement | undefined;
-  let selectedTopic: Topic | null = $state(null);
+  // #3178: the selection is an id, and the topic is looked up in the CURRENT
+  // data. Holding the Topic object itself kept a copy of whatever was loaded at
+  // click time, so a data change under a selection left a topic in the panel
+  // that no longer exists in `domainColors` (the badge lookup threw) and showed
+  // content from the previous page.
+  let selectedId: string | null = $state(null);
+  const selectedTopic: Topic | null = $derived(
+    selectedId === null ? null : (data.topics.find((t) => t.id === selectedId) ?? null),
+  );
   let hierarchyVisible = $state(true);
   let physicsEnabled = $state(true);
 
@@ -67,7 +75,7 @@
         animation: { duration: 500, easingFunction: "easeInOutQuad" },
       });
       network.selectNodes([nodeId]);
-      selectedTopic = topic;
+      selectedId = topic.id;
       graphState.selectedNodeId = topic.id;
     }
   }
@@ -230,11 +238,11 @@
       if (params.nodes.length > 0) {
         const topic = data.topics.find((t) => t.id === params.nodes[0]);
         if (topic) {
-          selectedTopic = topic;
+          selectedId = topic.id;
           graphState.selectedNodeId = topic.id;
         }
       } else {
-        selectedTopic = null;
+        selectedId = null;
         graphState.selectedNodeId = null;
       }
     });
@@ -314,6 +322,17 @@
     }, 300);
   });
 
+  // #3178: a selection whose topic is no longer loaded must not linger in the
+  // shared state either, or the tree keeps highlighting a row that is gone and
+  // the effect below would try to refocus it.
+  $effect(() => {
+    const gone = selectedId;
+    if (gone === null || selectedTopic !== null) return;
+    selectedId = null;
+    if (graphState.selectedNodeId === gone) graphState.selectedNodeId = null;
+    try { network?.unselectAll(); } catch { /* network torn down */ }
+  });
+
   // Drive selection from the shared graphState so a click on a row in the tree
   // sidebar (which sets graphState.selectedNodeId) focuses the node and opens
   // its popup — making a tree click equivalent to clicking the node in the
@@ -330,7 +349,7 @@
     // short-circuit, leaving the node highlighted on the canvas (#351 review).
     if (id !== null && id === selectedTopic?.id) return;
     if (id == null) {
-      selectedTopic = null;
+      selectedId = null;
       try { network.unselectAll(); } catch { /* network torn down */ }
       return;
     }
@@ -361,7 +380,7 @@
           <a href={graphNodeHref(basePath, selectedTopic)} class="open-link">Open</a>
           <!-- #1018: the X sits IN the title row rather than absolutely over
                it, so a long name or the Open link can no longer run under it. -->
-          <button class="close-btn" aria-label="Close" onclick={() => { selectedTopic = null; graphState.selectedNodeId = null; }}>&times;</button>
+          <button class="close-btn" aria-label="Close" onclick={() => { selectedId = null; graphState.selectedNodeId = null; }}>&times;</button>
         </div>
         <div class="loc"><Urn value={selectedTopic.urn} type="node" size={10} linked /></div>
         <span class="domain-badge" style="background: {domainColors[selectedTopic.domain].bg}; color: {domainColors[selectedTopic.domain].font};">

@@ -170,7 +170,7 @@
         {#if data.people.withheld}
           <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{t('app.questions.people.withheld', 'The member list is not shown to you, so only your own and everyone’s questions can be chosen.')}</p>
         {:else if data.people.failed}
-          <p class="mt-1 text-xs text-amber-700 dark:text-amber-300">{t('app.questions.people.failed', 'Couldn’t load the members, so they are not listed here.')}</p>
+          <p class="mt-1 text-xs text-amber-800 dark:text-amber-300">{t('app.questions.people.failed', 'Couldn’t load the members, so they are not listed here.')}</p>
         {/if}
       </div>
       <div class="min-w-0 basis-40">
@@ -188,7 +188,7 @@
         </select>
       </div>
       <!-- A select that submits on change reloads the page once per arrow key (WCAG 3.2.2), so the choice is applied with this button. -->
-      <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500">{t('app.questions.filter.apply', 'Apply')}</button>
+      <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">{t('app.questions.filter.apply', 'Apply')}</button>
     </form>
   {/if}
 
@@ -199,7 +199,7 @@
         <p class="font-medium text-zinc-900 dark:text-white">{t('app.questions.not-participant.title', 'You don’t take part in this App’s questions.')}</p>
         <p class="mt-1 text-zinc-600 dark:text-zinc-400">{t('app.questions.not-participant.body', 'If you should see them, ask the App’s owner to add you.')}</p>
         {#if data.impersonating}
-          <p class="mt-2 text-amber-700 dark:text-amber-300">{t('app.questions.not-participant.impersonating', 'You’re viewing as {user}, who doesn’t take part.', { user: data.impersonating })}</p>
+          <p class="mt-2 text-amber-800 dark:text-amber-300">{t('app.questions.not-participant.impersonating', 'You’re viewing as {user}, who doesn’t take part.', { user: data.impersonating })}</p>
         {/if}
       </div>
     {:else if read?.kind === 'ok'}
@@ -236,7 +236,7 @@
         <p role="alert" class="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-300">{form.createLog.error}</p>
       {/if}
       {#if data.impersonating}
-        <p class="text-sm text-amber-700 dark:text-amber-300">{t('app.questions.setup.impersonating', 'Questions cannot be set up while impersonating.')}</p>
+        <p class="text-sm text-amber-800 dark:text-amber-300">{t('app.questions.setup.impersonating', 'Questions cannot be set up while impersonating.')}</p>
       {:else if setup.memories === null}
         <p role="alert" class="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-300">{t('app.questions.setup.memories-failed', 'Couldn’t load the App’s memories. Reload to try again.')}</p>
       {:else if setup.memories.length === 0}
@@ -280,7 +280,7 @@
                 : t('app.questions.setup.deciders-help-withheld', 'Only you can be named here, because the member list is not shown to you. You need write access to the memory.'))
               : t('app.questions.setup.deciders-help', 'Choose at least one. They need write access to the memory.')}</p>
           </fieldset>
-          <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-500">{t('app.questions.setup.submit', 'Create question log')}</button>
+          <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">{t('app.questions.setup.submit', 'Create question log')}</button>
         </form>
       {/if}
     </section>

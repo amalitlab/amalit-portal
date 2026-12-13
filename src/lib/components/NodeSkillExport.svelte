@@ -111,7 +111,7 @@
         type="button"
         onclick={() => download(host)}
         disabled={pendingHost !== null}
-        class="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50"
+        class="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50"
       >
         {pendingHost === host
           ? t('node.skill-export.preparing', 'Preparing…')
@@ -133,7 +133,7 @@
             {/if}
           </p>
         {:else if report.kind === 'refused'}
-          <p class="text-amber-700 dark:text-amber-400">
+          <p class="text-amber-800 dark:text-amber-400">
             {t('node.skill-export.refused', 'Nothing was downloaded. The {host} export was refused:', { host: hostLabel(report.host) })}
           </p>
           <!-- Not a TanStack grid: this is one task's reasons, a few sentences

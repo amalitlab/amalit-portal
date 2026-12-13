@@ -215,6 +215,16 @@ export const ME_QUERY = /* GraphQL */ `
   }
 `;
 
+/** portal#3131: who a support session is viewing, for the label only. */
+export const IMPERSONATED_IDENTITY_QUERY = /* GraphQL */ `
+  query ImpersonatedIdentity {
+    me {
+      name
+      handle
+    }
+  }
+`;
+
 // Public profile read for /app/user/[id] (#533). `ref` accepts a PK or a
 // `hrn:user:<handle>` URN (hadron-server#473 uniform read). The server gates
 // resolution to the user themselves, a platform admin, or a co-member and
@@ -381,6 +391,67 @@ export const ORGANIZATIONS_QUERY = /* GraphQL */ `
       }
       total
     }
+  }
+`;
+
+/**
+ * portal#3063: the ONE organization an Agent belongs to, with only what the
+ * Agent page's chrome reads: its name, and the members' role and user id that
+ * `aiConfigCanManage` checks. Replaces draining ORGANIZATIONS_QUERY (every
+ * organization the caller can see, each with members, memories, agents and
+ * Apps) to keep one row. A caller who is not a member and not a platform admin
+ * gets a typed FORBIDDEN here, not null (hrn:node:hadronmemory.com:specs:cor:api:120:01).
+ */
+export const AGENT_PAGE_ORG_QUERY = /* GraphQL */ `
+  query AgentOrg($ref: ID!) {
+    organization(ref: $ref) {
+      id
+      name
+      members { id role user { id } }
+    }
+  }
+`;
+
+/**
+ * portal#3066: the two reads behind the Agent page's "Add memory" picker: which organization the Agent belongs to,
+ * then that ONE organization's memories and subscriptions, with only what the picker draws. The server filters both
+ * lists to what the caller may read.
+ */
+export const AGENT_MEMORY_POOL_AGENT_QUERY = /* GraphQL */ `
+  query AgentMemoryPoolAgent($ref: ID!) {
+    agent(ref: $ref) { id organizationId }
+  }
+`;
+export const AGENT_MEMORY_POOL_QUERY = /* GraphQL */ `
+  query AgentMemoryPool($ref: ID!) {
+    organization(ref: $ref) {
+      name
+      memories { id urn name visibility class }
+      subscriptions { memory { id urn name visibility class } }
+    }
+  }
+`;
+
+/**
+ * portal#3063: the Agents ONE organization lists for the caller (a PERSONAL
+ * Agent only to its creator: `Organization.agents` is one resolver whichever
+ * way the organization is reached). The shared "is this Agent listed for me"
+ * read behind both the Tester link and the Tester (portal#2187).
+ */
+export const ORG_LISTED_AGENTS_QUERY = /* GraphQL */ `
+  query OrgListedAgents($ref: ID!) {
+    organization(ref: $ref) {
+      id
+      name
+      agents { id urn name organizationId systemMemoryId }
+    }
+  }
+`;
+
+/** portal#3063: the identity the Tester needs from an Agent, found by ref (find-one) before its organization is read. */
+export const TESTER_AGENT_QUERY = /* GraphQL */ `
+  query TesterAgent($ref: ID!) {
+    agent(ref: $ref) { id urn name organizationId systemMemoryId }
   }
 `;
 
@@ -3286,6 +3357,81 @@ export const GRAPH_NODES_QUERY = /* GraphQL */ `
   }
 `;
 
+// portal#3064: what the Agent page's Nodes tab reads. A slim SELECTION, not the full NodeFields fragment: no content,
+// abstract, data or tokens, which the tab never shows. (findNodes' `fields` argument is a ranking weight-mask for a
+// lexical query, not a projection, so the narrowing is done here, by what is selected.) `memory` is not selected: the
+// route attaches the agent's own memory item, as the loader did. This is `findNodes`, not `memoryNodes`/`memoryEdges`,
+// which GRAPH_VIEW_DISABLED empties (#2990); it must not be reused to fill the views that switch empties (portal#1524).
+export const AGENT_NODES_QUERY = /* GraphQL */ `
+  query AgentNodes($limit: Int, $offset: Int, $memoryIds: [ID!]) {
+    findNodes(filter: { memoryRefs: $memoryIds }, limit: $limit, offset: $offset) {
+      hits {
+        node {
+          id
+          memoryId
+          nodeType
+          loc
+          name
+          description
+          tags
+          seq
+          isRunnable
+          outgoingEdges {
+            id name loc isRunnable
+            target { id loc name description tags memory { id urn } }
+          }
+        }
+      }
+      total
+    }
+  }
+`;
+
+// portal#3064: which memories an agent's node read covers, as the signed-in caller sees them.
+// portal#3064 slice 2: Chatbot Control's row lists read id, loc, name, description and nodeType, and nothing else; no
+// content, abstract, data, tokens or edges. `memoryId` is kept so the list is filtered to the system memory.
+export const AGENT_SYSTEM_NODES_QUERY = /* GraphQL */ `
+  query AgentSystemNodes($limit: Int, $offset: Int, $memoryIds: [ID!], $nodeType: String) {
+    findNodes(filter: { memoryRefs: $memoryIds, nodeType: $nodeType }, limit: $limit, offset: $offset) {
+      hits {
+        node {
+          id
+          memoryId
+          nodeType
+          loc
+          name
+          description
+        }
+      }
+      total
+    }
+  }
+`;
+
+// portal#3064 slice 2: the body of the ONE conversation (`data`: goalDescriptions, goalSignals) or partial (`content`)
+// that is open. raw: a display of stored text, never a template render (#485).
+export const AGENT_SYSTEM_NODE_BODY_QUERY = /* GraphQL */ `
+  query AgentSystemNodeBody($ref: ID!, $memoryRef: ID!) {
+    node(ref: $ref, memoryRef: $memoryRef, raw: true) {
+      id
+      memoryId
+      loc
+      data
+      content
+    }
+  }
+`;
+
+export const AGENT_NODES_SCOPE_QUERY = /* GraphQL */ `
+  query AgentNodesScope($ref: ID!) {
+    agent(ref: $ref) {
+      id
+      systemMemoryId
+      memoryItems { memory { id urn name organizationId visibility } }
+    }
+  }
+`;
+
 // #447 / hadron-server#466: slim, paginated graph-fetch primitives that scale
 // past the ~5000-node ceiling of GRAPH_NODES_QUERY. `memoryNodes` returns only
 // what the tree/graph/table draw (no heavy content/abstract/data bodies);
@@ -3590,7 +3736,7 @@ export const NODE_CHILDREN_QUERY = /* GraphQL */ `
 export const NODE_LOCS_QUERY = /* GraphQL */ `
   query NodeLocs($memoryId: ID!, $locs: [String!]!, $nodeTypes: [String!], $limit: Int!, $offset: Int!) {
     findNodes(filter: { memoryRefs: [$memoryId], locs: $locs, nodeTypes: $nodeTypes }, limit: $limit, offset: $offset) {
-      hits { node { id loc name description nodeType tags seq isRunnable memoryId commentSummary { openThreads } } }
+      hits { node { id loc name description nodeType tags seq isRunnable memoryId memory { name } commentSummary { openThreads } } }
     }
   }
 `;
@@ -3622,6 +3768,14 @@ export const LOC_SEGMENTS_QUERY = /* GraphQL */ `
 export const MEMORY_SCOPE_QUERY = /* GraphQL */ `
   query MemoryScope($ref: ID!) {
     memory(ref: $ref) { id urn }
+  }
+`;
+
+// Node-less inherited branches have no Node.memory. The same record gate
+// applies to Query.memory; unreadable records return null.
+export const MEMORY_NAME_QUERY = /* GraphQL */ `
+  query MemoryName($ref: ID!) {
+    memory(ref: $ref) { name }
   }
 `;
 
@@ -3890,12 +4044,12 @@ export const NODE_FIND_QUERY = /* GraphQL */ `
     $objectType: String
     $where: NodeWhereInput
     $approvalState: NodeApprovalState
-    $minted: Boolean
     $contentScope: NodeContentScope
     $nodeTypes: [String!]
     $tags: [String!]
     $sortProperty: NodePropertySort
     $limit: Int
+    $offset: Int
   ) {
     findNodes(
       query: $query
@@ -3909,6 +4063,7 @@ export const NODE_FIND_QUERY = /* GraphQL */ `
       # hard filter; ignored by the server for vector/hybrid retrieval.
       fields: $fields
       limit: $limit
+      offset: $offset
       filter: {
         memoryRefs: $memoryIds
         createdBy: $createdBy
@@ -3920,10 +4075,9 @@ export const NODE_FIND_QUERY = /* GraphQL */ `
         # over the properties/data JSONB.
         objectType: $objectType
         where: $where
-        # #992 (server #1591): approval and minting state, filtered by the
-        # server so no list ever selects Node.approvalStatus per row.
+        # #992 (server #1591): approval state, filtered by the server so no
+        # list ever selects Node.approvalStatus per row.
         approvalState: $approvalState
-        minted: $minted
         # portal#1015 (server #1608/#1674, hrn:node:hadronmemory.com:specs:cor:dmo:110:08): content, comments or
         # both, applied by the server BEFORE ranking, paging and the result cap.
         # Null is the server default, CONTENT.
@@ -5218,8 +5372,8 @@ export const MERGE_MEMORIES_MUTATION = /* GraphQL */ `
 // ---------------------------------------------------------------------------
 
 export const RUNNABLE_NODES_QUERY = /* GraphQL */ `
-  query RunnableNodes($limit: Int, $memoryIds: [ID!]) {
-    findNodes(filter: { memoryRefs: $memoryIds, isRunnable: true }, limit: $limit) {
+  query RunnableNodes($limit: Int, $offset: Int, $memoryIds: [ID!]) {
+    findNodes(filter: { memoryRefs: $memoryIds, isRunnable: true }, limit: $limit, offset: $offset) {
       hits {
         node {
           id
@@ -5727,9 +5881,6 @@ export const NODE_APPROVAL_QUERY = /* GraphQL */ `
         state
         approval { revision approvedAt approvedBy { handle urn } approvedByInfo hash }
       }
-      # #992 slice C (server #1591 PR 2): the same single-node read carries
-      # the mint stamp, bound to the rendered revision with the approval.
-      mintStatus { minted mintedAt mintedBy { handle urn } mintedByInfo revision hash }
     }
   }
 `;
@@ -5737,7 +5888,7 @@ export const NODE_APPROVAL_QUERY = /* GraphQL */ `
 // portal#1022 (hadron-server#1864) — a node's passkey signatures. Its own
 // single-node read, NOT a field on NODE_APPROVAL_QUERY: the signing surfaces
 // sit behind a server switch (hadron-server#1895), and a refusal there must
-// never take the approval and mint status down with it. `revision` binds the
+// never take the approval status down with it. `revision` binds the
 // derived states to the revision the page rendered.
 export const NODE_SIGNATURES_QUERY = /* GraphQL */ `
   query NodeSignatures($ref: ID!) {
@@ -5784,8 +5935,8 @@ export const VERIFY_NODE_QUERY = /* GraphQL */ `
     verifyNode(nodeRef: $nodeRef) { state revision approvedRevision expectedHash actualHash }
   }
 `;
-// #992 (hadron-server#1591): approve the current revision of every live,
-// unminted node of a memory that isn't approved yet, in one transaction.
+// #992 (hadron-server#1591): approve the current revision of every live node
+// of a memory that isn't approved yet, in one transaction.
 // Only the counts and the skipped placeholders are read: the receipts list
 // can run to the whole memory.
 export const APPROVE_MEMORY_NODES_MUTATION = /* GraphQL */ `
@@ -5796,26 +5947,6 @@ export const APPROVE_MEMORY_NODES_MUTATION = /* GraphQL */ `
       skippedPlaceholders
       # portal#1014 (hadron-server#1607): nodes with open discussions, a
       # warning shown with the result (hrn:node:hadronmemory.com:specs:cor:dmo:110:07).
-      unresolvedFeedback { urn openThreads }
-    }
-  }
-`;
-
-// #992 (hadron-server#1591 PR 2): mint every unminted live node of a memory.
-// `dryRun` returns the full report without minting; the portal always runs one
-// first and offers the real run only when nothing blocks. Finding `message`
-// is not selected: the portal renders fixed copy per kind.
-export const MINT_MEMORY_NODES_MUTATION = /* GraphQL */ `
-  mutation MintMemoryNodes($memoryRef: ID!, $dryRun: Boolean) {
-    mintMemoryNodes(memoryRef: $memoryRef, dryRun: $dryRun) {
-      dryRun
-      minted
-      mintedCount
-      mintLocs
-      blockers { kind loc rule targetLoc }
-      openQuestions { decider questions { loc } }
-      # portal#1014 (hadron-server#1607): nodes with open discussion threads.
-      # Warnings, never blockers (hrn:node:hadronmemory.com:specs:cor:dmo:110:07).
       unresolvedFeedback { urn openThreads }
     }
   }
@@ -5871,9 +6002,14 @@ export const AGENT_TASKS_APP_QUERY = /* GraphQL */ `
 
 export const AGENT_TASKS_BOARD_QUERY = /* GraphQL */ `
   ${AGENT_TASK_ROW_FIELDS}
-  query AgentTasksBoard($appRef: ID!, $status: [AgentTaskStatus!], $queued: Boolean, $limit: Int, $text: String, $overdue: Boolean, $tagsAll: [String!], $rootsOnly: Boolean = true, $unresolvedFindings: Boolean) {
-    agentTasks(appRef: $appRef, rootsOnly: $rootsOnly, status: $status, queued: $queued, limit: $limit, text: $text, overdue: $overdue, tagsAll: $tagsAll, unresolvedFindings: $unresolvedFindings) {
-      ...AgentTaskRowFields
+  query AgentTasksBoard($appRef: ID!, $status: [AgentTaskStatus!], $queued: Boolean, $limit: Int, $offset: Int, $text: String, $overdue: Boolean, $tagsAll: [String!], $rootsOnly: Boolean = true, $unresolvedFindings: Boolean, $owner: AgentTaskPartyInput, $assignee: AgentTaskPartyInput) {
+    # portal#3092: the paged read. total and hasMore come from one snapshot with the rows, under the same read gate.
+    agentTasksPage(appRef: $appRef, rootsOnly: $rootsOnly, status: $status, queued: $queued, limit: $limit, offset: $offset, text: $text, overdue: $overdue, tagsAll: $tagsAll, unresolvedFindings: $unresolvedFindings, owner: $owner, assignee: $assignee) {
+      items {
+        ...AgentTaskRowFields
+      }
+      total
+      hasMore
     }
   }
 `;
@@ -6128,6 +6264,30 @@ export const AGENT_ALARMS_IN_EFFECT_QUERY = /* GraphQL */ `
       acknowledgedBy { id kind name urn }
       wakes { chainIndex dueAt wokenAt owner { id kind name urn } }
       payload
+    }
+  }
+`;
+
+
+// portal#3092: one task's alarms in effect (hrn:node:hadronmemory.com:specs:cor:agt:050:20), read apart from its history. The server applies
+// the in-effect filter before cutting the page, so a short page is the whole list and hasMore says otherwise.
+// Its own document, like the App-wide read above, so a server older than the argument costs only this block.
+export const TASK_ALARMS_IN_EFFECT_QUERY = /* GraphQL */ `
+  query TaskAlarmsInEffect($appRef: ID!, $taskRef: ID!, $before: ID, $limit: Int) {
+    agentTeamEventsPage(appRef: $appRef, taskRef: $taskRef, alarmsInEffect: true, newestFirst: true, before: $before, limit: $limit) {
+      events {
+        id
+        type
+        severity
+        taskId
+        createdAt
+        subjectWorker { id kind name urn }
+        acknowledgedAt
+        acknowledgedBy { id kind name urn }
+        wakes { chainIndex dueAt wokenAt owner { id kind name urn } }
+        payload
+      }
+      hasMore
     }
   }
 `;
@@ -6556,6 +6716,25 @@ export const WITHDRAW_QUESTION_MUTATION = /* GraphQL */ `
   ${QUESTION_CARD_FIELDS}
   mutation WithdrawQuestion($ref: ID!, $reason: String!, $expectedRevision: Int!) {
     withdrawQuestion(ref: $ref, reason: $reason, expectedRevision: $expectedRevision) { ...QuestionCardFields }
+  }
+`;
+
+/**
+ * portal#3091: the OPEN questions the caller decides, across every memory they can read (`awaitingMe`; the server
+ * returns nothing to an impersonated session). The card's fields, plus the memory's App, which the card does not carry:
+ * `appId` says whether the memory belongs to one at all, `app` is null when the caller may not read that App.
+ * hrn:node:hadronmemory.com:specs:cor:dmo:140:09.
+ */
+export const WAITING_QUESTIONS_QUERY = /* GraphQL */ `
+  ${QUESTION_CARD_FIELDS}
+  query WaitingQuestions($limit: Int, $sort: QuestionSort) {
+    questions(awaitingMe: true, limit: $limit, sort: $sort) {
+      total
+      items {
+        ...QuestionCardFields
+        node { memory { id appId app { id name urn } } }
+      }
+    }
   }
 `;
 

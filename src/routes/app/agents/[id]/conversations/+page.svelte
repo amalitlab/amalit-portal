@@ -584,7 +584,7 @@
       .catch((err) => console.warn('[conversation-canvas] position save failed:', err));
   }
 
-  const inputClass = "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-500";
+  const inputClass = "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400";
 
   const partials = $derived(data.prompts.filter((p) => p.loc.startsWith('prompts:partials:')));
   let editingPartial = $state<string | null>(null);
@@ -619,7 +619,7 @@
   <div data-testid="conversation-toolbar" class="flex min-w-0 flex-wrap items-center gap-2 rounded-lg border border-zinc-200 bg-white px-4 py-2 dark:border-zinc-800 dark:bg-zinc-900">
     <!-- Lock indicator -->
     {#if lockBlockedBy}
-      <div class="flex max-w-full min-w-0 items-center gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs text-amber-700 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-400">
+      <div class="flex max-w-full min-w-0 items-center gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-3 py-1.5 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-400">
         <svg class="shrink-0" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
         <span class="min-w-0 break-words">Locked by {lockBlockedBy}</span>
       </div>
@@ -698,7 +698,7 @@
               <div class="min-w-0 flex-1">
                 <span class="text-sm font-medium text-zinc-900 dark:text-white">{rev.label}</span>
                 {#if rev.published}
-                  <span class="ml-2 rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700 dark:bg-green-900 dark:text-green-300">published</span>
+                  <span class="ml-2 rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800 dark:bg-green-900 dark:text-green-300">published</span>
                 {/if}
                 {#if rev.description}
                   <span class="ml-2 text-xs text-zinc-400">{rev.description}</span>

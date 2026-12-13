@@ -2713,7 +2713,7 @@
     return new Date(s).toLocaleString();
   }
 
-  const inputClass = "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-500";
+  const inputClass = "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400";
 
   // ── Client tab state ────────────────────────────────────────────────
   const AGENT_TOOL_OPTIONS = [
@@ -3606,7 +3606,7 @@
           </div>
         {/if}
         {#if tabData.selectedChatTruncated}
-          <p class="mt-2 text-xs text-amber-700 dark:text-amber-400">
+          <p class="mt-2 text-xs text-amber-800 dark:text-amber-400">
             <!-- #793 (@codex on PR #797): the window MOVED, so this sentence
                  had to. `loadChatMessages` used to return the first page and
                  now returns the newest, which turned an accurate caption into a
@@ -4611,7 +4611,7 @@
           {/if}
           <LiveRegion>
             {#if tabData.keyScopes?.kind === 'failed'}
-              <p class="mb-3 text-xs text-amber-700 dark:text-amber-300">{t('app.keys.scopes.failed', 'Couldn’t load what these keys may do, so the Scopes column isn’t shown.')}</p>
+              <p class="mb-3 text-xs text-amber-800 dark:text-amber-300">{t('app.keys.scopes.failed', 'Couldn’t load what these keys may do, so the Scopes column isn’t shown.')}</p>
             {/if}
           </LiveRegion>
         </div>
@@ -4628,7 +4628,7 @@
 
         <LiveRegion>
           {#if keysState === 'failed'}
-            <p class="text-sm text-amber-700 dark:text-amber-300">{t('app.keys.load-failed', 'Couldn’t load this App’s keys.')}</p>
+            <p class="text-sm text-amber-800 dark:text-amber-300">{t('app.keys.load-failed', 'Couldn’t load this App’s keys.')}</p>
           {/if}
         </LiveRegion>
         {#if keysState === 'hidden' || keysState === 'failed'}
@@ -4781,7 +4781,7 @@
               {/if}
               <div class="flex flex-wrap justify-end gap-3">
                 <button type="button" onclick={closeGrantScope} disabled={$grantKeyScopeSubmitting} class="rounded-md border border-zinc-300 px-3 py-2 text-sm disabled:opacity-50 dark:border-zinc-600">{t('app.keys.grant.cancel', 'Cancel')}</button>
-                <button type="submit" disabled={$grantKeyScopeSubmitting} class="rounded-md bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-500 disabled:opacity-50">
+                <button type="submit" disabled={$grantKeyScopeSubmitting} class="rounded-md bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
                   {$grantKeyScopeSubmitting ? t('app.keys.grant.submitting', 'Granting…') : t('app.keys.grant.submit', 'Grant')}
                 </button>
               </div>
@@ -5206,7 +5206,7 @@
           {#if keysState === 'hidden'}
             <p class="text-sm text-zinc-500">{t('app.keys.hidden', 'Only the App’s managers can see its keys.')}</p>
           {:else if keysState === 'failed'}
-            <p class="text-sm text-amber-700 dark:text-amber-300">{t('app.keys.load-failed', 'Couldn’t load this App’s keys.')}</p>
+            <p class="text-sm text-amber-800 dark:text-amber-300">{t('app.keys.load-failed', 'Couldn’t load this App’s keys.')}</p>
           {/if}
         </LiveRegion>
         {#if keysState === 'hidden' || keysState === 'failed'}
@@ -5270,7 +5270,7 @@
             <div>
               <label for="keyLabel" class="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300">Name</label>
               <input id="keyLabel" type="text" bind:value={newKeyLabel} placeholder="e.g. Project A, Alice's laptop"
-                class="w-full rounded-lg border px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:outline-none dark:bg-zinc-800 dark:text-white dark:placeholder-zinc-500
+                class="w-full rounded-lg border px-3 py-2 text-sm text-zinc-900 placeholder-zinc-500 focus:outline-none dark:bg-zinc-800 dark:text-white dark:placeholder-zinc-400
                   {duplicateKeyName ? 'border-red-400 focus:border-red-500 dark:border-red-600' : 'border-zinc-300 focus:border-indigo-500 dark:border-zinc-700'}" />
               {#if duplicateKeyName}
                 <p class="mt-1 text-xs text-red-400">A key with this name already exists.</p>

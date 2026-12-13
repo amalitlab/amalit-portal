@@ -90,7 +90,7 @@
   ];
 
   const inputClass =
-    'w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-500';
+    'w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400';
 
   // ── Form state ──
   let formOpen = $state(false);
@@ -1204,7 +1204,7 @@
         </datalist>
         <p class="mt-1 text-xs text-zinc-400">{s.nameHint()}</p>
         {#if renamingWellKnown && editing}
-          <p class="mt-1 text-xs text-amber-600 dark:text-amber-400">
+          <p class="mt-1 text-xs text-amber-800 dark:text-amber-400">
             {s.renameWellKnownWarning(editing.name)}
           </p>
         {/if}
@@ -1351,7 +1351,7 @@
           />
           <p class="mt-1 text-xs text-zinc-400">{s.encryptedNote()}</p>
           {#if needsKey && !hasExistingKey}
-            <p class="mt-1 text-xs text-amber-600 dark:text-amber-400">{s.keyRequiredNote()}</p>
+            <p class="mt-1 text-xs text-amber-800 dark:text-amber-400">{s.keyRequiredNote()}</p>
           {/if}
         </div>
       {/if}
@@ -1443,7 +1443,7 @@
           {/if}
         {:else if cell.column.id === 'enabled'}
           {#if c.enabled}
-            <span class="inline-block max-w-full rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-700 dark:bg-green-900 dark:text-green-300">
+            <span class="inline-block max-w-full rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800 dark:bg-green-900 dark:text-green-300">
               {s.enabledBadge()}
             </span>
           {:else}

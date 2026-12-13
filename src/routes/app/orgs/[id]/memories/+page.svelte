@@ -295,10 +295,10 @@
   // Badge chip colors — preserves the per-section palette of the old card
   // layout (visibility green/zinc, personal amber, system purple).
   function badgeClass(row: MemoryRow): string {
-    if (row.section === 'personal') return 'bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-300';
+    if (row.section === 'personal') return 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-300';
     if (row.section === 'system') return 'bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300';
     return row.badge === 'PUBLIC'
-      ? 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300'
+      ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300'
       : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400';
   }
 
@@ -490,7 +490,7 @@
     {:else if cell.column.id === 'vectorIndex'}
       {#if m.vectorIndexEnabled}
         <div class="flex flex-col gap-0.5">
-          <span class="inline-block w-fit rounded px-1.5 py-0.5 text-xs bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300">{t('org-memories.vector-index.on', 'Enabled')}</span>
+          <span class="inline-block w-fit rounded px-1.5 py-0.5 text-xs bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300">{t('org-memories.vector-index.on', 'Enabled')}</span>
           <!-- null source falls back to the 'abstract' default, matching the settings page. -->
           <span class="text-xs text-zinc-500 dark:text-zinc-400">{embeddingSourceLabel(m.embeddingSource ?? 'abstract')}</span>
         </div>
@@ -637,7 +637,7 @@
            absent — the picker is withheld rather than offered over an
            incomplete catalogue. -->
       {#if data.availableMemoriesDegraded}
-        <p role="alert" class="text-sm text-amber-700 dark:text-amber-300">{t('org-memories.available.load-failed', "Couldn't load the public memories list just now — this is a temporary error, not an empty catalogue. Try refreshing the page.")}</p>
+        <p role="alert" class="text-sm text-amber-800 dark:text-amber-300">{t('org-memories.available.load-failed', "Couldn't load the public memories list just now — this is a temporary error, not an empty catalogue. Try refreshing the page.")}</p>
       {:else if data.availableMemories.length === 0}
         <p class="text-sm text-zinc-500">No public memories available to subscribe to.</p>
       {:else}
