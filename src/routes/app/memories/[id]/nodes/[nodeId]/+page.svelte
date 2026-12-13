@@ -1120,12 +1120,12 @@
   let approveSentFrom: string | null = null;
   // portal#3176: that reload can FAIL, and then kit drops this page (a new document, or an error page), so a copy of a
   // 409 or 403 refusal is also kept in the tab's storage. It goes as soon as fresh data reaches this page, when the
-  // next press starts, and when the reader leaves for another page. The browser leaving the document (`willUnload`)
-  // is how the failed reload itself arrives, so that keeps it.
+  // next press starts, and when the reader leaves for another page. Kit names no destination when the document just
+  // unloads, which is how the failed reload itself arrives, so that keeps it.
   let keptAgainst: typeof data | null = null;
   const dropKept = () => { if (keptAgainst) { keptAgainst = null; dropApproveRefusal(); } };
   $effect(() => { if (data !== keptAgainst) untrack(dropKept); });
-  beforeNavigate((navigation) => { if (!navigation.willUnload && navigation.to?.url.pathname !== navigation.from?.url.pathname) dropKept(); });
+  beforeNavigate((navigation) => { if (navigation.to && navigation.to.url.pathname !== navigation.from?.url.pathname) dropKept(); });
   onMount(() => {
     const text = takeApproveRefusal({ viewer: data.user?.id, node: node.id });
     if (text) heldApprove = { nodeId: node.id, text };

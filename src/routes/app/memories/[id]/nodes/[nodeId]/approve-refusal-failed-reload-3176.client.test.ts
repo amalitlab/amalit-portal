@@ -127,6 +127,8 @@ const PATH = '/app/memories/mem-A/nodes/leaf-pk';
 
 /** Press Approve, get `status` back, and have the reload that follows never deliver: the page is then taken down. */
 async function refusedThenReloadFails(status = 409, text = REFUSAL, then: () => void = () => {}) {
+  // An earlier error page left its own URL in the page store.
+  setStubPage(`http://localhost${PATH}`, { id: 'mem-A', nodeId: 'leaf-pk' });
   const first = await mountPage();
   const form = await waitForApprove(first.target);
   then();
@@ -149,11 +151,11 @@ async function errorPage(Boundary: unknown, pathname = PATH) {
   return m;
 }
 /** A client-side navigation, or (`willUnload`) the browser leaving the document, as kit reports each. */
-function leave(to: string, willUnload: boolean) {
-  const url = new URL(`http://localhost${to}`);
+function leave(to: string | null, willUnload: boolean) {
+  const url = new URL(`http://localhost${to ?? PATH}`);
   for (const g of navigationGuards) {
     if (g.fn !== 'beforeNavigate') continue;
-    (g.callback as (n: unknown) => void)({ type: willUnload ? 'leave' : 'link', willUnload, from: { url: new URL(`http://localhost${PATH}`) }, to: willUnload ? null : { url }, cancel: () => {} });
+    (g.callback as (n: unknown) => void)({ type: willUnload ? 'leave' : 'link', willUnload, from: { url: new URL(`http://localhost${PATH}`) }, to: to === null ? null : { url }, cancel: () => {} });
   }
 }
 const takeDown = () => { while (mounted.length) mounted.pop()!.unmount(); };
@@ -194,6 +196,32 @@ describe('portal#3176: the refusal outlasts a reload that fails', () => {
       expect(alertsWith(target, REFUSAL)).toHaveLength(1);
       takeDown();
     }
+  });
+
+  it('an error page kit keeps mounted drops it at the next error, another page, or another viewer', async () => {
+    const changes: Array<(p: Record<string, unknown>) => Record<string, unknown>> = [
+      (p) => ({ ...p, error: new Error('again') }),
+      (p) => ({ ...p, url: new URL('http://localhost/app/apps') }),
+      (p) => ({ ...p, status: 404 }),
+      (p) => ({ ...p, data: { user: { id: 'u2' } } }),
+    ];
+    for (const change of changes) {
+      await refusedThenReloadFails();
+      const { target } = await errorPage(AppError);
+      expect(alertsWith(target, REFUSAL)).toHaveLength(1);
+      page.update((p) => change(p as never) as never);
+      await settle();
+      expect(alertsWith(target, REFUSAL), change.toString()).toHaveLength(0);
+      takeDown();
+    }
+  });
+
+  it('the error page announcer is there, empty and not hidden, before it has anything to say', async () => {
+    const { target } = await errorPage(AppError);
+    const announcer = target.querySelector('[data-testid=approve-refusal-page]')!;
+    expect(announcer.getAttribute('role')).toBe('alert');
+    expect(announcer.textContent).toBe('');
+    expect(announcer.className).not.toContain('empty:hidden');
   });
 
   it('keeps only the refusal copy and what matches it: nothing that could approve', async () => {
@@ -268,13 +296,14 @@ describe('portal#3176: the refusal outlasts a reload that fails', () => {
   });
 
   it('leaving for another page discards it; the browser leaving the document does not', async () => {
-    for (const [willUnload, kept] of [[true, true], [false, false]] as const) {
+    // Kit names no destination when the document just unloads, which is how the failed reload arrives.
+    for (const [to, willUnload, kept] of [[null, true, true], ['/app/dashboard', false, false], ['/signin', true, false]] as const) {
       const { target } = await mountPage();
       const form = await waitForApprove(target);
       holdInvalidateAll();
       await press(form, refusal(409, REFUSAL));
-      leave('/app/dashboard', willUnload);
-      expect(window.sessionStorage.getItem(KEY) !== null, `willUnload ${willUnload}`).toBe(kept);
+      leave(to, willUnload);
+      expect(window.sessionStorage.getItem(KEY) !== null, `to ${to}, willUnload ${willUnload}`).toBe(kept);
       takeDown();
     }
   });
