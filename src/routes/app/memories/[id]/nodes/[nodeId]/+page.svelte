@@ -10,7 +10,8 @@
   import CappedNotice from '$lib/components/CappedNotice.svelte';
   import { formatPortalDate, formatPortalDateTime } from '$lib/format-portal-date';
   import { deleteNodeStrings } from '$lib/i18n/delete-node-strings';
-  import { invalidateAll, goto } from '$app/navigation';
+  import { invalidateAll, goto, beforeNavigate } from '$app/navigation';
+  import { dropApproveRefusal, keepApproveRefusal, takeApproveRefusal } from '$lib/approve-refusal-marker';
   import { page } from '$app/stores';
   import NodeClassSwitch from '$lib/components/NodeClassSwitch.svelte';
   import NodeClassBadge from '$lib/components/NodeClassBadge.svelte';
@@ -1117,6 +1118,18 @@
   // It is text for the person to read: nothing here resubmits, and the button keeps naming the revision on screen.
   let heldApprove = $state<{ nodeId: string; text: string } | null>(null);
   let approveSentFrom: string | null = null;
+  // portal#3176: that reload can FAIL, and then kit drops this page (a new document, or an error page), so a copy of a
+  // 409 or 403 refusal is also kept in the tab's storage. It goes as soon as fresh data reaches this page, when the
+  // next press starts, and when the reader leaves for another page. The browser leaving the document (`willUnload`)
+  // is how the failed reload itself arrives, so that keeps it.
+  let keptAgainst: typeof data | null = null;
+  const dropKept = () => { if (keptAgainst) { keptAgainst = null; dropApproveRefusal(); } };
+  $effect(() => { if (data !== keptAgainst) untrack(dropKept); });
+  beforeNavigate((navigation) => { if (!navigation.willUnload && navigation.to?.url.pathname !== navigation.from?.url.pathname) dropKept(); });
+  onMount(() => {
+    const text = takeApproveRefusal({ viewer: data.user?.id, node: node.id });
+    if (text) heldApprove = { nodeId: node.id, text };
+  });
   // portal#3134: Approve keeps focus across its write. Kit resets focus to <body> when the result is applied, so the
   // press hands focus back to the button, or to the card's heading (the page's h1 with no card) when the approval
   // took the button away; where the reader moved meanwhile is theirs. A second press does nothing while one is out (the button says so).
@@ -1150,6 +1163,7 @@
       // A handoff still waiting from an earlier press is over: this press owns focus now, and nothing may block it.
       approveFocus.invalidate();
       heldApprove = null;
+      dropKept();
       approveSentFrom = untrack(() => node.id);
       const written = new Promise<void>((resolve) => (settleApprove = resolve));
       void approveFocus.run(
@@ -1195,6 +1209,10 @@
         const said = (result.data as { form?: { message?: App.Superforms.Message } } | undefined)?.form?.message;
         if (said?.type === 'error' && !said.unconfirmed && approveSentFrom !== null && approveSentFrom === untrack(() => node.id)) {
           heldApprove = { nodeId: approveSentFrom, text: said.text };
+          if (data.user?.id) {
+            keptAgainst = data;
+            keepApproveRefusal({ viewer: data.user.id, node: approveSentFrom, path: $page.url.pathname, text: said.text });
+          }
         }
         approveReload = invalidateAll().catch(() => {});
       }
