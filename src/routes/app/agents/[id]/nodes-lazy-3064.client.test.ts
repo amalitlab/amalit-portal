@@ -2,6 +2,7 @@
  * portal#3064: the Agent page reads no nodes until a tab that shows them opens. The Nodes tab and Chatbot Control call
  * /api/agent-nodes on first open; the answer stays for the life of the page.
  */
+import { announcedAlertText } from '$lib/test/announcedAlertText';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import { mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
@@ -218,8 +219,7 @@ describe('agent Nodes tab loads on open (#3064)', () => {
     const m = await mountAgent();
     openTab(m.target, 'Nodes');
     await settle();
-    const alert = m.target.querySelector('[role="alert"]');
-    expect(alert?.textContent).toContain('Could not load this agent’s nodes');
+    expect(announcedAlertText(m.target)).toContain('Could not load this agent’s nodes');
     expect(m.target.querySelector('[data-testid="agent-nodes-status"]')!.textContent).not.toContain('No nodes');
   });
 

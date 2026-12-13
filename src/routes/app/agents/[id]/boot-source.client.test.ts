@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { announcedAlertText } from '$lib/test/announcedAlertText';
 import { superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
@@ -47,7 +48,7 @@ describe('portal#1377 S1 boot prompt tab modes', () => {
     const root = await open({ mode: 'unknown' });
     expect(root.querySelector('[data-boot-prompt] textarea, [data-boot-prompt-source] textarea')).toBeNull();
     expect(root.textContent).not.toContain('LEGACY FIELD TEXT');
-    expect(root.querySelector('[role=alert]')?.textContent).toContain('could not be loaded');
+    expect(announcedAlertText(root)).toContain('could not be loaded');
   });
   it.each([{ mode: 'source-missing', compiled: null, canStart: false }, { mode: 'source-unreadable' }] as BootSourceView[])('$mode renders no editor', async (view) => {
     const root = await open(view);

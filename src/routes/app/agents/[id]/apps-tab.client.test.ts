@@ -1,4 +1,5 @@
 /** portal#472: the Apps tab is a shared DataTable with an org filter over the already-authorized installedApps. */
+import { announcedAlertText } from '$lib/test/announcedAlertText';
 import { afterEach, describe, expect, it } from 'vitest';
 import { flushSync } from 'svelte';
 import { mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
@@ -130,14 +131,14 @@ describe('agent Apps tab (#472)', () => {
     const none = await mountApps({ installedApps: [] });
     expect(none.target.textContent).toContain("isn't installed into any apps yet");
     const failed = await mountApps({ installedApps: [], installedAppsError: true });
-    expect(failed.target.querySelector('[role="alert"]')?.textContent ?? '').toContain('could not be loaded');
+    expect(announcedAlertText(failed.target)).toContain('could not be loaded');
     expect(failed.target.textContent).not.toContain("isn't installed into any apps yet");
   });
 
   it('keeps the rows and warns when only one of the two reads failed', async () => {
     const m = await mountApps({ installedApps: [app(1, acme.id)], installedAppsError: true });
     expect(rowNames(m.target)).toHaveLength(1);
-    expect(m.target.querySelector('[role="alert"]')?.textContent ?? '').toContain('may be incomplete');
+    expect(announcedAlertText(m.target)).toContain('may be incomplete');
   });
 });
 

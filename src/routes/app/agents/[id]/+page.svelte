@@ -8,6 +8,7 @@
   import AgentMemberRolesEditor from './AgentMemberRolesEditor.svelte';
   import BootPromptSource from './BootPromptSource.svelte';
   import BootApproveOwner from './BootApproveOwner.svelte';
+  import BootReadBackNotice from './BootReadBackNotice.svelte';
   import StartBootSource from './StartBootSource.svelte';
   import AgentInheritanceSettings from '$lib/components/AgentInheritanceSettings.svelte';
   import AgentExtendedBy from '$lib/components/AgentExtendedBy.svelte';
@@ -1071,10 +1072,11 @@
       <!-- portal#3182: the Approve form is held here, above the source-mode branch, so an answer to a press still out is
            read after the tab leaves source mode. Keyed on the Agent's form id: leaving the Agent drops the press. -->
       {#key data.bootApproveForm.id}
-      <BootApproveOwner initial={data.bootApproveForm} submitted={bootApproveSubmission} compiled={data.bootSource && 'compiled' in data.bootSource ? data.bootSource.compiled ?? undefined : undefined} isBootTabActive={activeTab === 'boot'} onPress={() => (bootRefusal = null)} onApprovalError={(text) => (bootRefusal = text)}>
+      <BootApproveOwner initial={data.bootApproveForm} submitted={bootApproveSubmission} compiled={data.bootSource && 'compiled' in data.bootSource ? data.bootSource.compiled ?? undefined : undefined} tabRead={data.bootSource} isBootTabActive={activeTab === 'boot'} onPress={() => (bootRefusal = null)} onApprovalError={(text) => (bootRefusal = text)}>
       {#snippet children(heldApprove)}
   {#if data.bootSource}
-    <div hidden={activeTab !== 'boot'}>
+    <div hidden={activeTab !== 'boot'} data-boot-panel tabindex="-1" class="focus:outline-none">
+      <BootReadBackNotice approveForm={heldApprove} />
       <!-- portal#2376: the two "not available" notes of the boot tab share one persistent region
            (each is the only thing its branch shows), so a note that arrives after the page is
            open is announced. -->
