@@ -58,8 +58,16 @@ function server(doc: string, vars: { memoryIds?: string[]; limit?: number; offse
     && (all || (n.nodeType !== 'system' && n.nodeType !== 'chat-message'))
     && (!vars.query || n.name.includes(vars.query)));
   const offset = vars.offset ?? 0;
+  // As GraphQL answers: a node carries `urn`, its canonical one, only when the document selects it.
+  let selectsUrn = false;
+  visit(parse(doc), {
+    Field(f) {
+      if (f.name.value === 'node' && f.selectionSet?.selections.some((x) => x.kind === 'Field' && x.name.value === 'urn')) selectsUrn = true;
+    },
+  });
+  const answer = (n: (typeof stored)[number]) => (selectsUrn ? { ...n, urn: `hrn:node:x:${n.memoryId}:${n.loc}` } : n);
   return Promise.resolve({
-    findNodes: { hits: match.slice(offset, offset + (vars.limit ?? 100)).map((node) => ({ node, score: null, vector: null })), total: match.length, passages: [], reason: null, degraded: null },
+    findNodes: { hits: match.slice(offset, offset + (vars.limit ?? 100)).map((node) => ({ node: answer(node), score: null, vector: null })), total: match.length, passages: [], reason: null, degraded: null },
   });
 }
 
@@ -122,6 +130,15 @@ describe('agent Nodes tab lists every node type (#3096)', () => {
     expect([...root.querySelectorAll('span')].some((s) => s.textContent?.trim() === '4')).toBe(true);
     expect(rows(root).find((r) => r.includes('Row system'))).toContain('system');
     expect(legacyNotice(root)?.textContent?.trim() ?? '').toBe('');
+  });
+
+  // portal#3289: the system memory is not a memory item, so its rows carried no memory URN and borrowed the other one's.
+  it('shows each row under its own memory\'s URN, the system memory included', async () => {
+    const root = await openNodesTab();
+    const chip = (id: string) => rows(root).find((r) => r.includes(`Row ${id}`))!.replace(/\s/g, '');
+    expect(chip('system')).toContain('hrn:node:x:mem-sys:docs:system');
+    expect(chip('system')).not.toContain('mem-1:docs:system');
+    expect(chip('info')).toContain('hrn:node:x:mem-1:docs:info');
   });
 
   it('keeps them in the tree as well as the table', async () => {
