@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { createServer } from 'vite';
 import { chromium } from 'playwright';
+import { commandBarThemePairs } from './command-bar-theme-pairs.mjs';
 
 const sources = readdirSync('src', { recursive: true })
   .filter((f) => /\.(svelte|ts)$/.test(f) && !/\.test\.ts$/.test(f))
@@ -37,13 +38,11 @@ for (const [file, text] of sources) {
 }
 assert.ok(fields.size > 10, `only ${fields.size} placeholder class strings found`);
 
-// The command bar picks its theme in script: every `dark ? 'a' : 'b'` pair and `dark: 'a', light: 'b'` tone.
-const bar = sources.find(([file]) => isCommandBar(file))[1];
-const pairs = [
-  ...bar.matchAll(/dark \? '([^']+)' : '([^']+)'/g),
-  ...bar.matchAll(/dark: '([^']+)', light: '([^']+)'/g),
-  ...bar.matchAll(/dark \? (?:'[^']*' : )?'([^']+)' : ''\) : '([^']+)'/g),
-];
+// The command bar picks its theme in script; see command-bar-theme-pairs.mjs for what is read.
+const barSource = sources.find(([file]) => isCommandBar(file));
+assert.ok(barSource, 'CommandBar.svelte was not found under src');
+const bar = barSource[1];
+const pairs = commandBarThemePairs(bar);
 // An icon button's colours need 3:1; every other colour is text and needs 4.5:1.
 const icons = [...bar.matchAll(/<button[\s\S]*?<\/button>/g)]
   .filter((m) => /onclick=\{clear\}|type="submit"/.test(m[0]))
@@ -51,8 +50,8 @@ const icons = [...bar.matchAll(/<button[\s\S]*?<\/button>/g)]
 assert.equal(icons.length, 2, 'the command bar clear and run buttons');
 const words = (s) => s.split(/\s+/);
 const fill = /^bg-([a-z]+-\d+(\/\d+)?|white)$/;
-const barTheme = Object.fromEntries(['dark', 'light'].map((name, i) => {
-  const sides = pairs.map((p) => ({ classes: words(p[i + 1]), icon: icons.some(([from, to]) => p.index >= from && p.index < to) }));
+const barTheme = Object.fromEntries(['dark', 'light'].map((name) => {
+  const sides = pairs.map((p) => ({ classes: words(p[name]), icon: icons.some(([from, to]) => p.index >= from && p.index < to) }));
   // A pair that names its own text and fill (the key hint, the error row) is measured on that fill only; the other
   // fills are the bar's and its list's, and any uncoloured-fill text may be drawn on each of them.
   const own = (side) => side.classes.some((c) => fill.test(c)) && side.classes.some((c) => c.startsWith('text-'));
@@ -122,6 +121,7 @@ try {
     check(await measure({ dark, surfaces, cases }), 4.5);
 
     const under = dark ? ['bg-zinc-900', 'bg-zinc-950'] : ['bg-white', 'bg-zinc-50'];
+    const measured = [];
     for (const { classes, icon, on } of barTheme[name].sides) {
       for (const colour of classes.filter((c) => /^(text|placeholder)-[a-z]+-\d+$/.test(c))) {
         const placeholder = colour.startsWith('placeholder-');
@@ -129,8 +129,13 @@ try {
         const barCases = on.map((wrap) => ({ tag: placeholder ? 'input' : 'span', wrap, classes: `bg-transparent ${colour}`,
           pseudo: placeholder ? '::placeholder' : null, label: `${name} command bar ${colour} on ${wrap}` }));
         check(await measure({ dark, surfaces: under, cases: barCases }), icon ? 3 : 4.5);
+        measured.push(...on.map((wrap) => ({ colour, wrap })));
       }
     }
+    // A rewrite the pair regexes miss measures nothing, so say which cases must have run (#3229).
+    assert.ok(measured.some(({ colour }) => colour.startsWith('placeholder-')), `${name}: no command bar placeholder case ran`);
+    assert.ok(measured.some(({ colour, wrap }) => colour.startsWith('text-red-') && wrap.startsWith('bg-red-')),
+      `${name}: the command bar error row was not measured on its own fill`);
   }
 
   // The measurement must see a failing pair: an always-dark field keeps its own fill in dark, where no rule overrides.
