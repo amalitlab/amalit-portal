@@ -37,15 +37,15 @@ for (const [file, text] of sources) {
 }
 assert.ok(fields.size > 10, `only ${fields.size} placeholder class strings found`);
 
-// The command bar picks its theme in script: every `dark ? 'a' : 'b'` pair, on one line or several, and `dark: 'a',
-// light: 'b'` tone.
+// The command bar picks its theme in script: every `dark ? 'a' : 'b'` pair and `dark: 'a', light: 'b'` tone, whatever
+// the whitespace between their tokens.
 const barSource = sources.find(([file]) => isCommandBar(file));
 assert.ok(barSource, 'CommandBar.svelte was not found under src');
 const bar = barSource[1];
 const pairs = [
-  ...bar.matchAll(/dark\s+\?\s+'([^']+)'\s+:\s+'([^']+)'/g),
-  ...bar.matchAll(/dark: '([^']+)', light: '([^']+)'/g),
-  ...bar.matchAll(/dark \? (?:'[^']*' : )?'([^']+)' : ''\) : '([^']+)'/g),
+  ...bar.matchAll(/dark\s*\?\s*'([^']+)'\s*:\s*'([^']+)'/g),
+  ...bar.matchAll(/dark\s*:\s*'([^']+)'\s*,\s*light\s*:\s*'([^']+)'/g),
+  ...bar.matchAll(/dark\s*\?\s*(?:'[^']*'\s*:\s*)?'([^']+)'\s*:\s*''\s*\)\s*:\s*'([^']+)'/g),
 ];
 // No formatter keeps those shapes, so a dark ternary or tone that none of them matched fails here rather than going
 // unmeasured (#3229). Two need no measuring: the tone's type, and `dark ? c.dark : c.light`, which picks a tone above.
