@@ -74,6 +74,20 @@ describe('malformed keyframe names', () => {
 });
 
 describe('escaped declaration delimiters', () => {
+  it.each(['(a; --color-amber-300: #ffd166; b)', '[a; --color-amber-300: #ffd166; b]', '(a; [b; c]; d)'])('does not count declarations inside a grouped value: %s', (value) => {
+    expect(() => parseAmberPalette(`@theme { --x: ${value}; ${stops.slice(1).join(' ')} }`)).toThrow('Missing or duplicated amber-300 override (found 0)');
+    expect(parseAmberPalette(`@theme { --x: ${value}; ${stops.join(' ')} }`)).toEqual(colors);
+  });
+  it('accepts a CSS hex escape followed by CRLF in a keyframe name', () => {
+    expect(parseAmberPalette(`@theme { ${stops.join(' ')} @keyframes x\\a\r\ny { from { opacity: 0; } } }`)).toEqual(colors);
+  });
+  it('distinguishes fake and real overrides after grouped values in modified themes', () => {
+    expect(parseAmberPalette(`@theme { ${stops.join(' ')} } @theme inline { --x: (a; --color-amber-300: #111111; b); }`)).toEqual(colors);
+    expect(() => parseAmberPalette(`@theme { ${stops.join(' ')} } @theme inline { --x: (a; b); --color-amber-300: #111111; }`)).toThrow('Amber override in modified @theme block is unsupported');
+  });
+  it.each(['(a]', '[a)', '(a'])('rejects malformed groups: %s', (value) => {
+    expect(() => parseAmberPalette(`@theme { --x: ${value}; ${stops.join(' ')} }`)).toThrow();
+  });
   it('does not count an amber-like substring inside another declaration value', () => {
     const css = `@theme { --x: a\\; --color-amber-300: #ffd166; ${stops.slice(1).join(' ')} }`;
     expect(() => parseAmberPalette(css)).toThrow('Missing or duplicated amber-300 override (found 0)');

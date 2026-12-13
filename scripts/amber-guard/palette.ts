@@ -22,11 +22,16 @@ export function parseAmberPalette(css: string): string[] {
   postcss.parse(css);
   const splitDeclarations = (body: string): string[] => {
     const declarations: string[] = [];
+    const groups: string[] = [];
     let start = 0;
     for (let i = 0; i < body.length; i++) {
       if (body[i] === '\\') { i++; continue; }
-      if (body[i] === ';') { declarations.push(body.slice(start, i)); start = i + 1; }
+      if (body[i] === '(' || body[i] === '[') groups.push(body[i]);
+      else if (body[i] === ')' || body[i] === ']') {
+        if (groups.pop() !== (body[i] === ')' ? '(' : '[')) throw new Error('Malformed @theme declaration');
+      } else if (body[i] === ';' && groups.length === 0) { declarations.push(body.slice(start, i)); start = i + 1; }
     }
+    if (groups.length) throw new Error('Malformed @theme declaration');
     declarations.push(body.slice(start));
     return declarations;
   };
