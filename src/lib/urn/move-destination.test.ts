@@ -109,3 +109,20 @@ describe('a URN that is not a node URN (#3298)', () => {
     expect(moveTargetProblem(value)).toBeNull();
   });
 });
+
+// #3299 BLIND delta F1: a string that looks like a URN but does not parse as a
+// node URN is neither a destination nor a loc. It is refused, never composed
+// under this memory's prefix (the #3298 defect again, by another door).
+describe('a URN-shaped string that is not a valid node URN (#3299)', () => {
+  it.each(['a::', 'hrn:node:', 'hrn:node:junk', '::x', 'HRN:NODE:acme.com:flows:c'])(
+    'refuses %j and composes nothing in front of it',
+    (value) => {
+      expect(moveTargetProblem(value)).toMatch(/node URN/i);
+      expect(sameMemoryTarget(HUGO, value)).toBe(value);
+    },
+  );
+
+  it.each(['rules:copy', 'a', 'review:render-urn', 'loc:rules:x', 'acme.com:flows:a'])('still treats %j as a bare loc', (value) => {
+    expect(moveTargetProblem(value)).toBeNull();
+  });
+});

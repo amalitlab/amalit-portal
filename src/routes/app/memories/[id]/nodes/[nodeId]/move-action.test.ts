@@ -90,6 +90,17 @@ describe('move action (#503 / #489)', () => {
     expect(moveVars()).toBeUndefined();
   });
 
+  it.each(['a::', 'hrn:node:', 'hrn:node:junk'])('refuses the malformed URN %j: a field error and no move (#3299)', async (value) => {
+    mockRequest.mockImplementation(async (query: string) => {
+      if (query === NODE_BY_ID_QUERY) return { node };
+      throw new Error('unexpected query');
+    });
+    const result = (await runMove(value)) as { status: number };
+    expect(result.status).toBe(400);
+    expect(superFormFrom(result)?.errors?.target?.[0]).toMatch(/node URN/i);
+    expect(moveVars()).toBeUndefined();
+  });
+
   it('no-ops when the target resolves to the current full URN (no mutation)', async () => {
     mockRequest.mockImplementation(async (query: string) => {
       if (query === NODE_BY_ID_QUERY) return { node };

@@ -117,7 +117,7 @@ describe('updateMeta location field takes a full node URN (#1876)', () => {
     expect(moves()).toEqual([{ sourceRef: 'pk', targetUrn: chain }]);
   });
 
-  it.each(['hrn:mem:acme.com:archive', 'hrn:memory:acme.com::app::agent::m', 'hrn:agent:acme.com:b'])(
+  it.each(['hrn:mem:acme.com:archive', 'hrn:memory:acme.com::app::agent::m', 'hrn:agent:acme.com:b', 'a::', 'hrn:node:', 'hrn:node:junk'])(
     'refuses %s as the location: no save, no move, a field error (#3298)',
     async (value) => {
       stub();
