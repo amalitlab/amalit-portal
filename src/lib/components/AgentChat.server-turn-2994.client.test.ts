@@ -12,7 +12,7 @@ import type { ChatAiChoiceOption } from '$lib/chat-ai-choice';
  *    stored turn, no second model call), and a new send is a new key.
  *  - Twice without an answer, the turn may have run: the chat reloads, and the text is NOT put back in the input.
  *  - A saved turn (409 + partialTurn) reloads with the route's copy and leaves the input empty (portal#916's path).
- *  - C1: the turn takes no config choice, so the AI config picker is fixed once a chat has started.
+ *  - server#6226: the turn carries the picked AI config, so the picker stays usable in a started chat.
  */
 const CHOICES: ChatAiChoiceOption[] = [
   { value: 'default', name: 'default', provider: null, model: null, isDefault: true, isAppChatbotConfig: false, unavailableReason: null },
@@ -20,6 +20,7 @@ const CHOICES: ChatAiChoiceOption[] = [
 ];
 
 let resumeGate: Promise<void> | null = null;
+let startAnswer: Record<string, unknown> = {};
 type Turn = (body: Record<string, unknown>) => Response | Promise<Response>;
 const bodies: Array<{ url: string; body: Record<string, unknown> }> = [];
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json' } });
@@ -31,7 +32,7 @@ function stub(turn: Turn) {
     bodies.push({ url, body });
     if (url.includes('/api/agent-chat/list')) return json({ chats: [] });
     if (url.includes('/api/agent-chat/start')) {
-      return json({ chatId: 'chats:c1', conversationName: 'c', stageName: 's', welcomeMessage: null, welcomeError: null, scope: 'private' });
+      return json({ chatId: 'chats:c1', conversationName: 'c', stageName: 's', welcomeMessage: null, welcomeError: null, scope: 'private', ...startAnswer });
     }
     if (url.includes('/api/agent-chat/resume')) {
       if (resumeGate) await resumeGate;
@@ -69,6 +70,7 @@ async function openNewChat(props: Partial<ComponentProps<typeof AgentChat>> = {}
   return m;
 }
 afterEach(() => {
+  startAnswer = {};
   for (const m of live) {
     try { m.unmount(); } catch { /* already unmounted */ }
   }
@@ -224,23 +226,40 @@ describe('AgentChat: the server-owned turn (#2994)', () => {
     expect(bodies.some((b) => b.url === '/api/agent-chat/resume')).toBe(false);
   });
 
-  it('C1: once a chat has started, the AI config picker is fixed and says why; the turn sends no choice', async () => {
+  it('a started chat keeps its AI config picker usable, and the turn sends the pick (server#6226)', async () => {
     stub(() => json({ assistantMessage: 'ok' }));
     await openNewChat({ aiChoices: CHOICES });
     const select = document.querySelector('select#agent-chat-ai-config') as HTMLSelectElement;
-    expect(select.disabled).toBe(true);
-    expect(document.querySelector('[data-testid="ai-config-help"]')!.textContent).toMatch(/Set for this chat/);
-    // UX review on #3052: the reader hears the reason and the way out, not only the short line.
-    const described = document.getElementById(select.getAttribute('aria-describedby')!)!;
-    expect(described.textContent).toBe('A chat keeps the AI config it started with. Start a new chat to use another.');
-    expect(document.querySelector('[data-testid="ai-config-help-full"]')!.textContent).toBe(described.textContent);
+    expect(select.disabled).toBe(false);
+    expect(select.hasAttribute('aria-describedby')).toBe(false);
+    expect(document.querySelector('[data-testid="ai-config-help"]')).toBeNull();
+    select.value = CHOICES[CHOICES.length - 1].value;
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    await tick();
     await send('hi');
     await until(() => turns().length === 1, 'the send');
-    expect('aiConfigChoice' in turns()[0]).toBe(false);
+    expect(turns()[0].aiConfigChoice).toBe(CHOICES[CHOICES.length - 1].value);
   });
 
-  // UX review on #3052: with no welcome turn a new chat opens empty, so it says whose move it is, and only until then.
-  it('W1: a new chat with no messages says to send one; the line goes once a message is in', async () => {
+  it('a chat the server cannot greet shows why, without telling the user to type', async () => {
+    startAnswer = { welcomeError: "This chat can't run.", welcomeBlocked: true };
+    stub(() => json({ assistantMessage: 'ok' }));
+    await openNewChat();
+    await until(() => text().includes("This chat can't run."), 'the reason');
+    expect(text()).not.toContain('type below');
+    expect(document.querySelector('[data-testid="chat-empty"]')).toBeNull();
+  });
+
+  it('a welcome with no reply shows one hint, not the empty-chat line as well', async () => {
+    startAnswer = { welcomeError: 'The AI returned no greeting.', welcomeBlocked: false };
+    stub(() => json({ assistantMessage: 'ok' }));
+    await openNewChat();
+    await until(() => text().includes('type below'), 'the hint');
+    expect(document.querySelector('[data-testid="chat-empty"]')).toBeNull();
+  });
+
+  // UX review on #3052: a new chat can open empty (no greeting), so it says whose move it is, and only until then.
+  it('a new chat with no messages says to send one; the line goes once a message is in', async () => {
     stub(() => json({ assistantMessage: 'ok' }));
     await openNewChat();
     expect(document.querySelector('[data-testid="chat-empty"]')?.textContent?.trim()).toBe('Send a message to start the chat.');
