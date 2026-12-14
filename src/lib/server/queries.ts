@@ -101,7 +101,6 @@ export const AGENT_FIELDS = /* GraphQL */ `
       memory { id urn name organizationId visibility }
     }
     # 008-agent-installation: declarative knobs + installation count.
-    memoryProvisioning { appMemory }
     installationPolicy { maxMembers memberRoles }
     imports {
       parentAgentId
