@@ -221,4 +221,14 @@ describe('Deleting a node revision asks first (portal#3297)', () => {
     await settle();
     expect(sent(f)).toHaveLength(0);
   });
+  it('after the last row is gone, focus lands on the History panel, not on the page body (local delta F1)', async () => {
+    const f = vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    const m = await openDeleteDialog(f);
+    // What the refresh does to a deleted last row: every row action button leaves the DOM.
+    m.target.querySelectorAll('button[data-revision-id], button[aria-label="Revision actions"]').forEach((b) => b.remove());
+    dialogButton(m.target, 'Delete').click();
+    await settle();
+    expect(m.target.textContent).not.toContain(HEADING);
+    expect(document.activeElement?.id).toBe('panel-history');
+  });
 });
