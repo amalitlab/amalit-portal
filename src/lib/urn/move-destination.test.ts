@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { locOfSameMemoryTarget, sameMemoryTarget } from './move-destination';
+import { isFullNodeUrn, locOfSameMemoryTarget, moveTargetProblem, sameMemoryTarget } from './move-destination';
 
 const MEM = 'hrn:mem:acme.com:flows';
 const CHAIN = 'hrn:memory:micromentor.org::coding-app::coding-agent::system';
@@ -46,5 +46,67 @@ describe('Move dialog wiring (#1164)', () => {
     expect(page.match(/moveFullUrn = false;/g)?.length).toBeGreaterThanOrEqual(2);
     // a memory pick re-derives the mode from the new target, never keeps a stale Location
     expect(page).toContain("moveFullUrn = locOfSameMemoryTarget(data.graph.urn ?? '', $moveFormData.target) === null;");
+  });
+});
+
+// #3298 — a full node URN typed into Location is the destination as written.
+// The value below is the one that was pasted in the report: it used to come out
+// as hrn:node:<this memory>:hrn:node:micromentor.org:eng-shared:… .
+const HUGO = 'hrn:mem:hadronmemory.com:hadron-dev-team-hugo';
+const PASTED = 'hrn:node:micromentor.org:eng-shared:findings:some-finding';
+
+describe('a full node URN typed into Location (#3298)', () => {
+  it('takes the pasted URN from another memory as written, composing nothing in front', () => {
+    expect(sameMemoryTarget(HUGO, PASTED)).toBe(PASTED);
+    expect(locOfSameMemoryTarget(HUGO, PASTED)).toBeNull();
+  });
+
+  it('takes a full URN in the same memory as written, so it reads back as that loc (a rename)', () => {
+    const own = 'hrn:node:hadronmemory.com:hadron-dev-team-hugo:a:b';
+    expect(sameMemoryTarget(HUGO, own)).toBe(own);
+    expect(locOfSameMemoryTarget(HUGO, sameMemoryTarget(HUGO, own))).toBe('a:b');
+  });
+
+  it('takes a legacy :: URN as written', () => {
+    expect(sameMemoryTarget(HUGO, 'acme.com::archive::flows:x')).toBe('acme.com::archive::flows:x');
+  });
+
+  it('trims the pasted value and keeps a bare loc composing into the memory', () => {
+    expect(sameMemoryTarget(HUGO, `  ${PASTED}\n`)).toBe(PASTED);
+    expect(sameMemoryTarget(HUGO, 'a:b')).toBe('hrn:node:hadronmemory.com:hadron-dev-team-hugo:a:b');
+  });
+
+  it('does not compose a prefix in front of a URN that is not a node URN either', () => {
+    expect(sameMemoryTarget(HUGO, 'hrn:mem:micromentor.org:eng-shared')).toBe('hrn:mem:micromentor.org:eng-shared');
+  });
+});
+
+describe('the one full-URN detector (#3298)', () => {
+  it.each([
+    ['hrn:node:a.com:m:x', true],
+    ['urn:node:a.com:m:x', true],
+    ['HRN:NODE:a.com:m:x', true],
+    ['a.com::m::x', true],
+    ['flows:classify', false],
+    ['a', false],
+    ['hrn:mem:a.com:m', false],
+    ['hrn:agent:a.com:b', false],
+    ['hrn:memory:a.com::app::agent::m', false],
+  ])('%s is a full node URN: %s', (value, expected) => {
+    expect(isFullNodeUrn(value)).toBe(expected);
+  });
+});
+
+describe('a URN that is not a node URN (#3298)', () => {
+  it.each(['hrn:mem:a.com:m', 'hrn:memory:a.com::app::agent::m', 'hrn:agent:a.com:b', 'urn:org:a.com'])(
+    'refuses %s with a message that names the expected form',
+    (value) => {
+      expect(moveTargetProblem(value)).toMatch(/hrn:node:/);
+      expect(moveTargetProblem(value)).toMatch(/node URN/i);
+    },
+  );
+
+  it.each([PASTED, 'a.com::m::x', 'flows:classify', '', '  '])('accepts %j', (value) => {
+    expect(moveTargetProblem(value)).toBeNull();
   });
 });

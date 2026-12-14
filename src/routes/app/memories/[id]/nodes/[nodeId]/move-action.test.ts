@@ -79,6 +79,27 @@ describe('move action (#503 / #489)', () => {
     expect(moveVars()).toEqual({ sourceRef: 'pk', targetUrn: 'acme.com::archive::flows:classify' });
   });
 
+  it('refuses a URN that is not a node URN instead of composing it into a loc (#3298)', async () => {
+    mockRequest.mockImplementation(async (query: string) => {
+      if (query === NODE_BY_ID_QUERY) return { node };
+      throw new Error('unexpected query');
+    });
+    const result = (await runMove('hrn:mem:acme.com:archive')) as { status: number };
+    expect(result.status).toBe(400);
+    expect(superFormFrom(result)?.errors?.target?.[0]).toMatch(/node URN/i);
+    expect(moveVars()).toBeUndefined();
+  });
+
+  it('moves to a full node URN as written even in capitals (#3298)', async () => {
+    mockRequest.mockImplementation(async (query: string) => {
+      if (query === NODE_BY_ID_QUERY) return { node };
+      if (query === MOVE_NODE_MUTATION) return { moveNode: { id: 'pk' } };
+      throw new Error('unexpected query');
+    });
+    await expect(runMove('HRN:NODE:micromentor.org:eng-shared:x')).rejects.toMatchObject({ status: 303 });
+    expect(moveVars()?.targetUrn).toBe('HRN:NODE:micromentor.org:eng-shared:x');
+  });
+
   it('no-ops when the target resolves to the current full URN (no mutation)', async () => {
     mockRequest.mockImplementation(async (query: string) => {
       if (query === NODE_BY_ID_QUERY) return { node };
