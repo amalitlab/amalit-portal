@@ -2972,9 +2972,11 @@
     historyError = null;
     const trigger = deleteTrigger;
     deleteTrigger = null;
-    // A deleted row takes its button with it: land on a surviving History control instead of on nothing.
+    // A deleted row takes its button with it: land on another row of the History panel, or on the panel itself
+    // (tabindex 0, no language in the lookup) when no row is left, never on the page body.
     void tick().then(() => {
-      const target = trigger?.isConnected ? trigger : document.querySelector<HTMLElement>('button[aria-label="Revision actions"]');
+      const panel = document.getElementById('panel-history');
+      const target = trigger?.isConnected ? trigger : (panel?.querySelector<HTMLElement>('button[data-revision-id]') ?? panel);
       target?.focus();
     });
   }
