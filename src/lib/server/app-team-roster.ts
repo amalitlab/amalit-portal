@@ -2,7 +2,8 @@ import type { GraphQLClient } from 'graphql-request';
 import { extractGqlErrorCode } from '$lib/server/gqlError';
 import { APP_TEAM_ROSTER_QUERY } from '$lib/server/queries';
 import { hydrateTaskRefs } from '$lib/server/agent-tasks';
-import { loadTerminalHostContext, type TerminalHostContext } from '$lib/server/app-hosts';
+import { withTimeout } from '$lib/server/with-timeout';
+import { HOST_CONTEXT_TIMEOUT_MS, UNKNOWN_TERMINAL_HOSTS, loadTerminalHostContext, type TerminalHostContext } from '$lib/server/app-hosts';
 import type { TerminalRead } from '$lib/workers/terminal';
 
 /**
@@ -66,7 +67,7 @@ export async function loadAppTeamRoster(client: GraphQLClient, appRef: string): 
     }
     // portal#3290: its own classified reads; a failure keeps today's labels, never fails the roster.
     const reportHosts = Object.values(byWorker).flatMap((w) => (w.terminal?.host?.id ? [w.terminal.host.id] : []));
-    const hosts = reportHosts.length ? await loadTerminalHostContext(client, appRef, reportHosts) : undefined;
+    const hosts = reportHosts.length ? await withTimeout(loadTerminalHostContext(client, appRef, reportHosts), HOST_CONTEXT_TIMEOUT_MS, UNKNOWN_TERMINAL_HOSTS) : undefined;
     return { kind: 'ok', byWorker, hosts };
   } catch (e) {
     const code = extractGqlErrorCode(e);

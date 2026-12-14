@@ -26,6 +26,7 @@ export type TerminalRead = {
  * Display rules only: the stored report is never changed (hrn:node:hadronmemory.com:specs:cor:agt:070:08).
  * - `assignedHostIds`: the hosts the worker is assigned to (per the App's hostSetupSource);
  *   null when that could not be read, which keeps today's label rather than guess.
+ * Both reads are required: if either is unknown the badge stays today's, whole.
  * - `sweep`: per host, whether the server recorded a sweep run ('ran'), none ('none'), or
  *   the read failed or was refused ('unknown').
  * - `sweepMode`: the App's switch. null/undefined is withheld or unread: unknown, never OFF.
@@ -90,7 +91,7 @@ export function terminalHostViewOf(
   sweepMode: string | null | undefined,
 ): TerminalHostView | undefined {
   if (!hosts) return undefined;
-  return { assignedHostIds: hosts.assigned ? (hosts.assigned[workerId] ?? []) : null, sweep: hosts.sweep, sweepMode };
+  return { assignedHostIds: hosts.assigned ? (Object.hasOwn(hosts.assigned, workerId) ? hosts.assigned[workerId] : []) : null, sweep: hosts.sweep, sweepMode };
 }
 
 const KNOWN_STATES: TerminalBadgeState[] = ['idle', 'busy', 'locked', 'dark'];
@@ -114,14 +115,18 @@ export function terminalBadge(terminal: TerminalRead | null | undefined, interna
   const notReported: TerminalBadge = { state: 'not-reported', label: t('worker.terminal.state.not-reported', 'Not reported'), reason: null, checkedAt: null, lastTurnAt: null };
   if (terminal === null) return notReported;
   const hostId = terminal.host?.id ?? null;
-  // portal#3290: a report from a host the worker is no longer assigned to does not decide its status:
+  // portal#3290: the host rules need BOTH reads. If either failed or was refused (assignments null, or no
+  // 'ran'/'none' answer for this host and the App is not known to be OFF), the badge is today's, whole.
+  const sweepKnown = !!hostView && hostId !== null && (hostView.sweepMode === 'OFF' || hostView.sweep[hostId] === 'ran' || hostView.sweep[hostId] === 'none');
+  const hostRules = hostId !== null && !!hostView && hostView.assignedHostIds !== null && sweepKnown ? hostView : null;
+  // A report from a host the worker is no longer assigned to does not decide its status:
   // it reads as a worker with no report.
-  if (hostId !== null && hostView?.assignedHostIds && !hostView.assignedHostIds.includes(hostId)) return notReported;
+  if (hostRules && hostId !== null && !hostRules.assignedHostIds!.includes(hostId)) return notReported;
   const checked = pastInstant(terminal.checkedAt, now);
   const stale = checked !== null && now - checked > TERMINAL_STALE_AFTER_MS;
   // portal#3290: an old report from a host that runs no sweep is not "stale" (a host that reported and
   // stopped is). Never applies to a fresh report. A null sweepMode is unknown, not OFF.
-  const noSweep = stale && hostId !== null && !!hostView && (hostView.sweepMode === 'OFF' || hostView.sweep[hostId] === 'none');
+  const noSweep = stale && hostRules !== null && hostId !== null && (hostRules.sweepMode === 'OFF' || hostRules.sweep[hostId] === 'none');
   if (noSweep) {
     return {
       state: 'no-sweep',

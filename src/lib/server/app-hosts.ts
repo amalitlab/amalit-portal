@@ -47,6 +47,9 @@ export type TerminalHostContext = {
   sweep: Record<string, 'ran' | 'none' | 'unknown'>;
 };
 
+/** The host context is optional enrichment: past this, the badge keeps today's label rather than hold the page. */
+export const HOST_CONTEXT_TIMEOUT_MS = 4000;
+
 export const UNKNOWN_TERMINAL_HOSTS: TerminalHostContext = { assigned: null, sweep: {} };
 
 type SetupRead = { hostSetup: { source: 'HOST' | 'SERVER'; assignments: { hostId: string; workerId: string }[] } };
@@ -58,7 +61,8 @@ export async function loadTerminalHostContext(client: GraphQLClient, appRef: str
     (async (): Promise<Record<string, string[]> | null> => {
       try {
         const { hostSetup } = await client.request<SetupRead>(APP_TERMINAL_HOST_SETUP_QUERY, { appRef });
-        const out: Record<string, string[]> = {};
+        // No prototype: a worker id like "constructor" is data, never an inherited member.
+        const out: Record<string, string[]> = Object.create(null);
         const add = (workerId: string, hostId: string) => (out[workerId] ??= []).push(hostId);
         if (hostSetup.source === 'SERVER') {
           for (const a of hostSetup.assignments) add(a.workerId, a.hostId);
@@ -78,6 +82,8 @@ export async function loadTerminalHostContext(client: GraphQLClient, appRef: str
       hostIds.map(async (hostId): Promise<[string, 'ran' | 'none' | 'unknown']> => {
         try {
           const r = await client.request<{ hostSweepRuns: { id: string }[] }>(HOST_SWEEP_RUN_EXISTS_QUERY, { appRef, hostId });
+          // Anything but a list is a malformed answer: unknown, never a run list.
+          if (!Array.isArray(r.hostSweepRuns)) return [hostId, 'unknown'];
           return [hostId, r.hostSweepRuns.length > 0 ? 'ran' : 'none'];
         } catch (e) {
           const code = extractGqlErrorCode(e);
