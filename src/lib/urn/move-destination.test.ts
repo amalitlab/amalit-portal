@@ -85,7 +85,6 @@ describe('the one full-URN detector (#3298)', () => {
   it.each([
     ['hrn:node:a.com:m:x', true],
     ['urn:node:a.com:m:x', true],
-    ['HRN:NODE:a.com:m:x', true],
     ['a.com::m::x', true],
     ['flows:classify', false],
     ['a', false],

@@ -1,4 +1,5 @@
 import { composeNodeUrn } from './compose-node-urn';
+import { formatUrn, hasSchemePrefix, parseUrn, splitNodeUrn } from './parse-urn';
 
 /**
  * #1164 — the Move dialog's Location mode. The destination `target` URN stays
@@ -37,7 +38,19 @@ export function isNonNodeUrn(raw: string): boolean {
  */
 export function isFullNodeUrn(raw: string): boolean {
   const value = raw.trim();
-  return !isNonNodeUrn(value) && (value.includes('::') || /^(?:hrn|urn):node:/i.test(value));
+  if (isNonNodeUrn(value)) return false;
+  try {
+    const prefixed = hasSchemePrefix(value);
+    // An unprefixed loc is ambiguous; only the legacy :: hierarchy can qualify
+    // without a type prefix (portal#1529 compatibility ruling).
+    if (!prefixed && !value.includes('::')) return false;
+    splitNodeUrn(value);
+    // Grammar validation alone needs a type. Add it only to the validation copy
+    // of a legacy input; never replace the submitted ownership identity.
+    return parseUrn(prefixed ? value : formatUrn('node', value)).type === 'node';
+  } catch {
+    return false;
+  }
 }
 
 /** Why a typed destination is refused before it is sent, or null when it is not. */

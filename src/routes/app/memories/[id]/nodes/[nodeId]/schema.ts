@@ -6,7 +6,6 @@ import {
   type ExtractionRow,
   type ExtractionShape,
 } from '$lib/flow/extraction';
-import { formatUrn, hasSchemePrefix, parseUrn, splitNodeUrn } from '$lib/urn/parse-urn';
 import { cleanLocInput } from '$lib/urn/clean-loc-input';
 import { isFullNodeUrn, moveTargetProblem } from '$lib/urn/move-destination';
 
@@ -19,6 +18,13 @@ function normalizedLoc(value: string, ctx: z.RefinementCtx): string {
   // through verbatim for the action to move by (as the Move dialog does).
   // #3298: the one shared detector, so no move input reads a URN as a loc.
   if (isFullNodeUrn(value)) return value.trim();
+  // A URN of another kind is refused here, before any save, rather than cleaned
+  // into a loc and composed into a destination in this memory.
+  const problem = moveTargetProblem(value);
+  if (problem) {
+    ctx.addIssue({ code: 'custom', message: problem });
+    return '';
+  }
   try {
     return cleanLocInput(value);
   } catch {
@@ -37,21 +43,8 @@ const seqField = z.preprocess((value) => {
   return Number.isNaN(parsed) ? null : parsed;
 }, z.number().int().nullable()).default(null);
 
-export function isFullyQualifiedNodeUrnInput(value: string): boolean {
-  const input = value.trim();
-  try {
-    const prefixed = hasSchemePrefix(input);
-    // An unprefixed loc is ambiguous; only the legacy :: hierarchy can
-    // qualify without a type prefix (portal#1529 compatibility ruling).
-    if (!prefixed && !input.includes('::')) return false;
-    splitNodeUrn(input);
-    // Grammar validation alone needs a type. Add it only to the validation
-    // copy of a legacy input; never replace the submitted ownership identity.
-    return parseUrn(prefixed ? input : formatUrn('node', input)).type === 'node';
-  } catch {
-    return false;
-  }
-}
+// #3298: the one detector lives with the move destination helpers.
+export const isFullyQualifiedNodeUrnInput = isFullNodeUrn;
 
 function normalizedFlowRows(value: string): { ok: true; rows: ExtractionRow[] } | { ok: false; message: string } {
   let parsed: unknown;

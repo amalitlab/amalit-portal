@@ -109,4 +109,18 @@ describe('MoveLocationInput (#1164, #1192 review)', () => {
     expect(foreign).toBe(0);
     unmount();
   });
+
+  it('hands a URN that is not a node URN to the full-URN field too, never blanking Location (#3298)', () => {
+    let foreign = 0;
+    const { target, unmount } = mountComponent(MoveLocationInput, {
+      memoryUrn: MEM,
+      target: 'hrn:node:acme.com:flows:a',
+      inputClass: '',
+      onForeignTarget: () => foreign++,
+    });
+    type(target.querySelector<HTMLInputElement>('input[type=text]')!, 'hrn:mem:acme.com:other');
+    expect(target.querySelector<HTMLInputElement>('input[type=hidden][name=target]')!.value).toBe('hrn:mem:acme.com:other');
+    expect(foreign).toBe(1);
+    unmount();
+  });
 });

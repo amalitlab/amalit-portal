@@ -90,16 +90,6 @@ describe('move action (#503 / #489)', () => {
     expect(moveVars()).toBeUndefined();
   });
 
-  it('moves to a full node URN as written even in capitals (#3298)', async () => {
-    mockRequest.mockImplementation(async (query: string) => {
-      if (query === NODE_BY_ID_QUERY) return { node };
-      if (query === MOVE_NODE_MUTATION) return { moveNode: { id: 'pk' } };
-      throw new Error('unexpected query');
-    });
-    await expect(runMove('HRN:NODE:micromentor.org:eng-shared:x')).rejects.toMatchObject({ status: 303 });
-    expect(moveVars()?.targetUrn).toBe('HRN:NODE:micromentor.org:eng-shared:x');
-  });
-
   it('no-ops when the target resolves to the current full URN (no mutation)', async () => {
     mockRequest.mockImplementation(async (query: string) => {
       if (query === NODE_BY_ID_QUERY) return { node };

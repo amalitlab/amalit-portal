@@ -39,7 +39,10 @@
   value={location}
   oninput={(e) => {
     target = sameMemoryTarget(memoryUrn, e.currentTarget.value);
-    // #3298: a full URN in another memory makes this a cross-memory move.
+    // #3298: a full URN in another memory makes this a cross-memory move, and a URN of
+    // another kind cannot be shown as a loc either (the field would blank what was
+    // typed), so both go to the full-URN field, which keeps the value and shows the
+    // refusal.
     // Location shows only this memory's locs, so hand over to the full-URN view
     // where the destination memory is visible.
     if (target && locOfSameMemoryTarget(memoryUrn, target) === null) onForeignTarget?.();

@@ -117,6 +117,18 @@ describe('updateMeta location field takes a full node URN (#1876)', () => {
     expect(moves()).toEqual([{ sourceRef: 'pk', targetUrn: chain }]);
   });
 
+  it.each(['hrn:mem:acme.com:archive', 'hrn:memory:acme.com::app::agent::m', 'hrn:agent:acme.com:b'])(
+    'refuses %s as the location: no save, no move, a field error (#3298)',
+    async (value) => {
+      stub();
+      const result = (await saveLoc(value)) as { status?: number; data?: { form?: { errors?: { loc?: string[] } } } };
+      expect(result.status).toBe(400);
+      expect(result.data?.form?.errors?.loc?.[0]).toMatch(/node URN/i);
+      expect(moves()).toEqual([]);
+      expect(mockRequest.mock.calls.some(([q]) => q === UPDATE_NODE_MUTATION)).toBe(false);
+    },
+  );
+
   it('keeps composing a bare loc into the node\'s own memory', async () => {
     stub();
     await saveLoc('rules:renamed');
