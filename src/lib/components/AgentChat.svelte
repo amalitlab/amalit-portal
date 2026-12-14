@@ -1286,7 +1286,7 @@
              part of a thread, so nothing is ever prepended in front of them. -->
         <!-- UX review on #3052: a chat can open empty (no greeting); say whose move it is, unless the notice above
              already does or says the chat can't run. -->
-        {#if activeChatId && !loadingChat && !sending && !welcomeNotice && messages.length === 0}
+        {#if activeChatId && !loadingChat && !sending && !welcomeNotice && !turnError && messages.length === 0}
           <p data-testid="chat-empty" class="text-center text-sm text-zinc-500 dark:text-zinc-400">
             {t('agent-chat.empty', 'Send a message to start the chat.')}
           </p>
