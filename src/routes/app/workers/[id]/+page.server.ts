@@ -14,6 +14,7 @@ import { applyRefusal } from '$lib/tickers/apply';
 import { changeAgentRefusal } from '$lib/workers/change-agent';
 import { castableAgentOptions } from '../../apps/[appId]/cast-agents';
 import { readDeleteWorkerPost, deleteWorkerFailureRefusal, type DeleteWorkerRefusal, type DeleteWorkerResult } from '$lib/workers/delete-worker';
+import { loadTerminalHostContext } from '$lib/server/app-hosts';
 import { logAppActionTransportFailure } from '$lib/server/app-action-transport-diagnostic';
 import type { Actions, PageServerLoad } from './$types';
 import { updateSignatureFormId, updateSignatureSchema } from './schema';
@@ -151,7 +152,7 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
   // classified on its own (ok / not-participant / failed) and never throws, so
   // neither can blank the rest of the page. The App's settings only supply the
   // wake-rate floor line; without a readable App there is nothing to ask.
-  const [wake, wakeAppSettings, bootPointer, canManageWorkerApp] = await Promise.all([
+  const [wake, wakeAppSettings, bootPointer, canManageWorkerApp, terminalHosts] = await Promise.all([
     internals ? loadWakeSettings(client, worker.id) : Promise.resolve({ kind: 'not-participant' as const }),
     worker.app?.id ? loadAppTickerSettings(client, worker.app.id) : Promise.resolve(null),
     // portal#1142 S8: the worker's boot-prompt pointer, and whether to offer
@@ -163,6 +164,11 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
       `worker ${worker.id}`,
     ) : Promise.resolve({ ok: false as const }),
     internals ? selfCanManage(client, locals.user?.id, worker.app?.urn) : Promise.resolve(false),
+    // portal#3290: which hosts run this worker, and whether the reporting host sweeps, so a report
+    // from a host the worker left is not its status. Classified in its own read; a failure keeps today's label.
+    internals && worker.app?.id && worker.terminal?.host?.id
+      ? loadTerminalHostContext(client, worker.app.id, [worker.terminal.host.id])
+      : Promise.resolve(undefined),
   ]);
 
   // portal#1538: the "Change agent" control. The server refuses an impersonation,
@@ -210,6 +216,7 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
     leaveAloneByHandle,
     // portal#1492: one clock for the terminal ages, so server render and hydration agree.
     terminalNow: new Date().toISOString(),
+    terminalHosts,
 
     signatureForm,
     initialTab: internals ? initialTab : 'profile',

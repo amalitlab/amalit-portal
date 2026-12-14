@@ -530,10 +530,11 @@ it('#1334 an unbound participant (false, not null) retains working-state reads',
 describe('terminal status (portal#1492)', () => {
   const terminal = { status: 'locked', reason: 'model_at_capacity', checkedAt: '2026-10-31T11:55:00.000Z', lastTurnAt: null };
 
-  it('selects status, reason, checkedAt and lastTurnAt only: no host label or prompt', () => {
-    const sel = WORKER_QUERY.match(/terminal\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(sel.split(/\s+/).filter(Boolean).sort()).toEqual(['checkedAt', 'lastTurnAt', 'reason', 'status']);
-    expect(sel).not.toMatch(/host|prompt|reportedAt/);
+  it('selects status, reason, checkedAt, lastTurnAt and the host id only: no host label or prompt', () => {
+    // portal#3290 adds the reporting host's id (to tell a report from a host the worker left); the label stays out.
+    const sel = WORKER_QUERY.match(/terminal\s*\{((?:[^{}]|\{[^{}]*\})*)\}/)?.[1] ?? '';
+    expect(sel.replace(/host\s*\{\s*id\s*\}/, 'hostId').split(/\s+/).filter(Boolean).sort()).toEqual(['checkedAt', 'hostId', 'lastTurnAt', 'reason', 'status']);
+    expect(sel).not.toMatch(/label|prompt|reportedAt/);
   });
 
   it('a participant keeps the terminal and gets one page clock', async () => {

@@ -106,10 +106,11 @@ describe('loadAppTeamRoster (#1168)', () => {
 });
 
 describe('terminal status (portal#1492)', () => {
-  it('selects status, reason and checkedAt only: no host label, prompt or last turn on the grid read', () => {
-    const sel = APP_TEAM_ROSTER_QUERY.match(/terminal\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(sel.split(/\s+/).filter(Boolean).sort()).toEqual(['checkedAt', 'reason', 'status']);
-    expect(sel).not.toMatch(/host|prompt|lastTurnAt|reportedAt/);
+  it('selects status, reason, checkedAt and the host id only: no host label, prompt or last turn on the grid read', () => {
+    // portal#3290 adds the reporting host's id (to tell a report from a host the worker left); the label stays out.
+    const sel = APP_TEAM_ROSTER_QUERY.match(/terminal\s*\{((?:[^{}]|\{[^{}]*\})*)\}/)?.[1] ?? '';
+    expect(sel.replace(/host\s*\{\s*id\s*\}/, 'hostId').split(/\s+/).filter(Boolean).sort()).toEqual(['checkedAt', 'hostId', 'reason', 'status']);
+    expect(sel).not.toMatch(/label|prompt|lastTurnAt|reportedAt/);
   });
 
   it('passes a returned terminal through, and keeps a returned null as null', async () => {

@@ -177,7 +177,7 @@ describe('#1948 read-time staleness', () => {
 
 // portal#3290 (hadron-server#6399): after a worker moves host, the stored report of the old host
 // must not decide its status, and a host that runs no sweep is "No sweep", not "Stale". Display
-// rules only: the stored report is never changed (cor:agt:070:08).
+// rules only: the stored report is never changed (hrn:node:hadronmemory.com:specs:cor:agt:070:08).
 describe('#3290 host-aware terminal status', () => {
   const at = (msAgo: number) => new Date(NOW - msAgo).toISOString();
   const report = (host: string, msAgo: number, status = 'busy') => ({ status, checkedAt: at(msAgo), host: { id: host } });

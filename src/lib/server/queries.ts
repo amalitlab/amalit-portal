@@ -1379,13 +1379,15 @@ export const WORKER_QUERY = /* GraphQL */ `
       leaveAloneAt
       # portal#1492: the terminal report, masked to null on the same gate as
       # hasLiveSession. State, reason and age only — never the host label or prompt.
-      terminal { status reason checkedAt lastTurnAt }
+      # portal#3290: plus the reporting host's id, to tell a report from a host the worker left.
+      terminal { status reason checkedAt lastTurnAt host { id } }
       # portal#1142 P4 — the signature and trailer TEMPLATES, masked to null for
       # a reader who may not see worker internals. Null is "not shown", never
       # "empty": the empty string is a real, deliverable-as-nothing value.
       signature
       trailer
-      app { id name urn organizationId }
+      # portal#3290: sweepMode is null when withheld from the viewer: unknown, never OFF.
+      app { id name urn organizationId sweepMode }
       # portal#1067 (hadron-server#1726) — who this worker reports to. Masked on
       # deny like heldByUserId (reportsToRetired answers false), so a null
       # renders as no line, never as "reports to nobody". The nested target is
@@ -6370,7 +6372,8 @@ export const APP_TEAM_ROSTER_QUERY = /* GraphQL */ `
         currentTask { id title status }
         heldBy { id handle urn name }
         # portal#1492: state, reason and age only — never the host label or prompt.
-        terminal { status reason checkedAt }
+        # portal#3290: plus the reporting host's id, to tell a report from a host the worker left.
+        terminal { status reason checkedAt host { id } }
       }
     }
   }
@@ -6815,6 +6818,35 @@ export const ACCOUNT_USAGE_PROJECTION_QUERY = /* GraphQL */ `
 export const ACKNOWLEDGE_ALARM_MUTATION = /* GraphQL */ `
   mutation AcknowledgeAlarm($eventId: ID!) {
     acknowledgeAlarm(eventId: $eventId) { id acknowledgedAt subjectWorker { id kind name urn } }
+  }
+`;
+
+// portal#3290 — which hosts run which workers, and the one switch that says whose assignments count.
+// hostSetup answers the SERVER-source assignments; a HOST-source App's workers are the ones each
+// registration lists. Ids only: nothing here is shown.
+export const APP_TERMINAL_HOST_SETUP_QUERY = /* GraphQL */ `
+  query AppTerminalHostSetup($appRef: String!) {
+    hostSetup(appRef: $appRef) {
+      source
+      assignments { hostId workerId }
+    }
+  }
+`;
+
+// portal#3290 — the workers each registration lists, for a HOST-source App.
+export const APP_TERMINAL_HOST_LISTS_QUERY = /* GraphQL */ `
+  query AppTerminalHostLists($appRef: String!) {
+    hostRegistrations(appRef: $appRef) {
+      hostId
+      workers { workerId }
+    }
+  }
+`;
+
+// portal#3290 — whether the server recorded any sweep run for one host (newest one is enough).
+export const HOST_SWEEP_RUN_EXISTS_QUERY = /* GraphQL */ `
+  query HostSweepRunExists($appRef: String!, $hostId: String!) {
+    hostSweepRuns(appRef: $appRef, hostId: $hostId, limit: 1) { id }
   }
 `;
 
