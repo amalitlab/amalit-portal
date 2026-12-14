@@ -20,8 +20,41 @@ export function locOfSameMemoryTarget(memoryUrn: string, target: string): string
   return target.startsWith(prefix) ? target.slice(prefix.length) : null;
 }
 
-/** The destination for a Location typed in the node's own memory; '' when blank. */
+/**
+ * #3298 — a URN of some other kind (`hrn:mem:`, `hrn:memory:`, `hrn:agent:` …).
+ * It is neither a node URN nor a loc, so it must never be composed into one.
+ */
+export function isNonNodeUrn(raw: string): boolean {
+  return /^(?:hrn|urn):(?!node:)[a-z][a-z-]*:/i.test(raw.trim());
+}
+
+/**
+ * #3298 — the ONE test for "this is already a full node URN", used by every move
+ * input (the action, the full-URN field, Settings, Location). A string that is
+ * already a URN is the destination as written; nothing may compose a memory
+ * prefix in front of it (cor:urn:010:02: a reference's meaning comes from the
+ * reference itself, never from request context).
+ */
+export function isFullNodeUrn(raw: string): boolean {
+  const value = raw.trim();
+  return !isNonNodeUrn(value) && (value.includes('::') || /^(?:hrn|urn):node:/i.test(value));
+}
+
+/** Why a typed destination is refused before it is sent, or null when it is not. */
+export function moveTargetProblem(raw: string): string | null {
+  return isNonNodeUrn(raw)
+    ? 'That is not a node URN. Enter a node URN (hrn:node:<root>:<memory>:<loc>) or a loc in this memory.'
+    : null;
+}
+
+/**
+ * The destination for a Location typed in the node's own memory; '' when blank.
+ * A full URN (or any URN) is the destination as written: it may be another
+ * memory, and the dialog then shows the full URN (#3298).
+ */
 export function sameMemoryTarget(memoryUrn: string, location: string): string {
   const loc = location.trim();
-  return memoryUrn && loc ? composeNodeUrn(memoryUrn, loc) : '';
+  if (!loc) return '';
+  if (isFullNodeUrn(loc) || isNonNodeUrn(loc)) return loc;
+  return memoryUrn ? composeNodeUrn(memoryUrn, loc) : '';
 }

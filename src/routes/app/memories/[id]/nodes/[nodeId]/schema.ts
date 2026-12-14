@@ -8,6 +8,7 @@ import {
 } from '$lib/flow/extraction';
 import { formatUrn, hasSchemePrefix, parseUrn, splitNodeUrn } from '$lib/urn/parse-urn';
 import { cleanLocInput } from '$lib/urn/clean-loc-input';
+import { isFullNodeUrn, moveTargetProblem } from '$lib/urn/move-destination';
 
 type EdgeChange = { add: Array<{ targetId: string; name: string | null }>; remove: string[] };
 
@@ -16,7 +17,8 @@ function normalizedLoc(value: string, ctx: z.RefinementCtx): string {
   // #1876: a fully-qualified node URN names a destination memory as well as a
   // loc. Reducing it to its loc would silently drop the memory, so it passes
   // through verbatim for the action to move by (as the Move dialog does).
-  if (isFullyQualifiedNodeUrnInput(value)) return value.trim();
+  // #3298: the one shared detector, so no move input reads a URN as a loc.
+  if (isFullNodeUrn(value)) return value.trim();
   try {
     return cleanLocInput(value);
   } catch {
@@ -132,7 +134,13 @@ export function parseValidatedEdgeChange(value: string): EdgeChange {
 // defined discriminator from the wrong action.
 export const nodeMoveSchema = z.object({
   _kind: z.literal('moveNode').default('moveNode'),
-  target: z.string().trim().min(1, 'Enter a destination node URN.').prefault(''),
+  target: z
+    .string()
+    .trim()
+    .min(1, 'Enter a destination node URN.')
+    // #3298: a URN that is not a node URN is refused, never composed into a loc.
+    .refine((value) => moveTargetProblem(value) === null, { error: (issue) => moveTargetProblem(String(issue.input)) ?? 'Enter a node URN.' })
+    .prefault(''),
 });
 
 // Defaulted _kind accepts omitted hidden inputs while still rejecting a

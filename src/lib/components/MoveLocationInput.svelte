@@ -16,6 +16,7 @@
     invalid = false,
     error,
     describedby,
+    onForeignTarget,
   }: {
     memoryUrn: string;
     target: string;
@@ -23,6 +24,8 @@
     invalid?: boolean;
     error?: string;
     describedby?: string;
+    /** The typed value is a URN outside this memory, which Location cannot show (#3298). */
+    onForeignTarget?: () => void;
   } = $props();
 
   const errorText = $derived(error || undefined);
@@ -34,7 +37,13 @@
   id="moveTarget"
   type="text"
   value={location}
-  oninput={(e) => (target = sameMemoryTarget(memoryUrn, e.currentTarget.value))}
+  oninput={(e) => {
+    target = sameMemoryTarget(memoryUrn, e.currentTarget.value);
+    // #3298: a full URN in another memory makes this a cross-memory move.
+    // Location shows only this memory's locs, so hand over to the full-URN view
+    // where the destination memory is visible.
+    if (target && locOfSameMemoryTarget(memoryUrn, target) === null) onForeignTarget?.();
+  }}
   spellcheck="false"
   aria-invalid={invalid ? 'true' : undefined}
   aria-describedby={describedby}

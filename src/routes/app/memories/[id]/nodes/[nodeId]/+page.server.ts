@@ -29,6 +29,7 @@ import { parseExpectedRevision } from '$lib/node-revision';
 import { canonicalJson, isFingerprint, jsonFingerprint, parseDataSource, parsePropertiesSource, propertiesFingerprint, sameProperties } from '$lib/properties-source';
 import { cleanLocInput } from '$lib/urn/clean-loc-input';
 import { composeNodeUrn } from '$lib/urn/compose-node-urn';
+import { isFullNodeUrn } from '$lib/urn/move-destination';
 import { resolveWikilinks } from '$lib/server/wikilinks';
 import { loadAncestors } from '$lib/server/breadcrumb-ancestors';
 import { loadCommentSummary, loadDiscussion, sendCommentWrite } from '$lib/server/comments';
@@ -68,7 +69,6 @@ import {
   nodeVerifySchema,
   parseValidatedEdgeChange,
   parseValidatedFlowRows,
-  isFullyQualifiedNodeUrnInput,
 } from './schema';
 
 type NodeMoveForm = Infer<typeof nodeMoveSchema, 'zod4'>;
@@ -1059,7 +1059,7 @@ export const actions: Actions = {
     // detection as the Move dialog): another memory moves across, this memory
     // renames in place, the node's own address is no change. It is never
     // composed as a loc beneath the source memory. A bare loc composes as before.
-    const locIsFullUrn = isFullyQualifiedNodeUrnInput(newLoc);
+    const locIsFullUrn = isFullNodeUrn(newLoc);
     const loc = newLoc && newLoc !== currentNode.loc ? newLoc : currentNode.loc;
     const unchanged =
       loc === currentNode.loc ||
@@ -1509,7 +1509,7 @@ export const actions: Actions = {
     // — possibly to another memory. A bare loc composes into the current
     // memory (same-memory rename/reparent).
     const raw = form.data.target;
-    const isFullUrn = raw.includes('::') || /^(?:hrn|urn):node:/.test(raw);
+    const isFullUrn = isFullNodeUrn(raw);
     const targetUrn = isFullUrn ? raw : composeNodeUrn(node.memory.urn, cleanLocInput(raw));
     // No-op when the destination is where the node already lives. Normalize
     // both sides before comparing, because a pasted URN and the composed one
