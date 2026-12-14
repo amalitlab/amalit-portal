@@ -2,6 +2,8 @@ import type { GraphQLClient } from 'graphql-request';
 import { extractGqlErrorCode } from '$lib/server/gqlError';
 import { APP_TEAM_ROSTER_QUERY } from '$lib/server/queries';
 import { hydrateTaskRefs } from '$lib/server/agent-tasks';
+import { withTimeout } from '$lib/server/with-timeout';
+import { HOST_CONTEXT_TIMEOUT_MS, UNKNOWN_TERMINAL_HOSTS, loadTerminalHostContext, type TerminalHostContext } from '$lib/server/app-hosts';
 import type { TerminalRead } from '$lib/workers/terminal';
 
 /**
@@ -41,7 +43,9 @@ export type RosterEntry = {
 export type RosterHolder = { id: string; handle: string | null; urn: string | null; name: string | null };
 
 export type TeamRosterRead =
-  | { kind: 'ok'; byWorker: Record<string, RosterEntry> }
+  // portal#3290: `hosts` is what tells a report from a host the worker left from a live one; absent
+  // (never read) is the same as unknown, which keeps today's labels.
+  | { kind: 'ok'; byWorker: Record<string, RosterEntry>; hosts?: TerminalHostContext }
   | { kind: 'hidden' }
   | { kind: 'failed' };
 
@@ -61,7 +65,10 @@ export async function loadAppTeamRoster(client: GraphQLClient, appRef: string): 
         w.currentTaskUnavailable = true;
       }
     }
-    return { kind: 'ok', byWorker };
+    // portal#3290: its own classified reads; a failure keeps today's labels, never fails the roster.
+    const reportHosts = Object.values(byWorker).flatMap((w) => (w.terminal?.host?.id ? [w.terminal.host.id] : []));
+    const hosts = reportHosts.length ? await withTimeout(loadTerminalHostContext(client, appRef, reportHosts), HOST_CONTEXT_TIMEOUT_MS, UNKNOWN_TERMINAL_HOSTS) : undefined;
+    return { kind: 'ok', byWorker, hosts };
   } catch (e) {
     const code = extractGqlErrorCode(e);
     if (code === 'APP_NOT_FOUND' || code === 'FORBIDDEN') return { kind: 'hidden' };

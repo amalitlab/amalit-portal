@@ -106,10 +106,11 @@ describe('loadAppTeamRoster (#1168)', () => {
 });
 
 describe('terminal status (portal#1492)', () => {
-  it('selects status, reason and checkedAt only: no host label, prompt or last turn on the grid read', () => {
-    const sel = APP_TEAM_ROSTER_QUERY.match(/terminal\s*\{([^}]*)\}/)?.[1] ?? '';
-    expect(sel.split(/\s+/).filter(Boolean).sort()).toEqual(['checkedAt', 'reason', 'status']);
-    expect(sel).not.toMatch(/host|prompt|lastTurnAt|reportedAt/);
+  it('selects status, reason, checkedAt and the host id only: no host label, prompt or last turn on the grid read', () => {
+    // portal#3290 adds the reporting host's id (to tell a report from a host the worker left); the label stays out.
+    const sel = APP_TEAM_ROSTER_QUERY.match(/terminal\s*\{((?:[^{}]|\{[^{}]*\})*)\}/)?.[1] ?? '';
+    expect(sel.replace(/host\s*\{\s*id\s*\}/, 'hostId').split(/\s+/).filter(Boolean).sort()).toEqual(['checkedAt', 'hostId', 'reason', 'status']);
+    expect(sel).not.toMatch(/label|prompt|lastTurnAt|reportedAt/);
   });
 
   it('passes a returned terminal through, and keeps a returned null as null', async () => {
@@ -121,5 +122,43 @@ describe('terminal status (portal#1492)', () => {
     // portal#1495 (BLIND hygiene): the w3 assertion this replaced asserted
     // nothing — w3 was never in the fixture. The "on the grid, no roster
     // entry" case it gestured at is covered for real in page.client.test.ts.
+  });
+
+  // portal#3290: the host context enriches the roster, and its failure never costs the roster.
+  const hostClient = (workers: unknown[], hostFail: boolean) =>
+    ({
+      request: vi.fn(async (q: string, v?: Record<string, unknown>) => {
+        if (q.includes('hostSetup') || q.includes('hostSweepRuns')) {
+          if (hostFail) throw gqlErr('FORBIDDEN');
+          return q.includes('hostSetup') ? { hostSetup: { source: 'SERVER', assignments: [{ hostId: 'h1', workerId: 'w1' }] } } : { hostSweepRuns: [] };
+        }
+        return { teamRoster: { workers } };
+      }),
+    }) as never;
+  it('attaches the host context for the reporting hosts, asked for this App', async () => {
+    const c = hostClient([entry('w1', { terminal: { status: 'busy', checkedAt: '2026-10-31T11:55:00.000Z', host: { id: 'h1' } } })], false);
+    const r = await loadAppTeamRoster(c, 'app-1');
+    if (r.kind !== 'ok') throw new Error('expected ok');
+    expect(r.hosts?.assigned).toEqual({ w1: ['h1'] });
+    expect(r.hosts?.sweep).toEqual({ h1: 'none' });
+    const calls = (c as unknown as { request: { mock: { calls: [string, Record<string, unknown>][] } } }).request.mock.calls;
+    expect(calls.filter(([q]) => q.includes('hostSweepRuns')).map(([, v]) => v)).toEqual([{ appRef: 'app-1', hostId: 'h1' }]);
+  });
+
+  it('a refused host read keeps the roster ok, with unknown hosts', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const r = await loadAppTeamRoster(hostClient([entry('w1', { terminal: { status: 'busy', checkedAt: '2026-10-31T11:55:00.000Z', host: { id: 'h1' } } })], true), 'app-1');
+    if (r.kind !== 'ok') throw new Error('expected ok');
+    expect(r.hosts?.assigned).toBeNull();
+    expect(r.hosts?.sweep).toEqual({ h1: 'unknown' });
+  });
+
+  it('asks nothing about hosts when no report names one', async () => {
+    const c = hostClient([entry('w1', { terminal: null }), entry('w2')], false);
+    const r = await loadAppTeamRoster(c, 'app-1');
+    if (r.kind !== 'ok') throw new Error('expected ok');
+    expect(r.hosts).toBeUndefined();
+    const calls = (c as unknown as { request: { mock: { calls: [string][] } } }).request.mock.calls;
+    expect(calls.some(([q]) => q.includes('hostSetup') || q.includes('hostSweepRuns'))).toBe(false);
   });
 });

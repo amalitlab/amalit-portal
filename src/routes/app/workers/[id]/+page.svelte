@@ -149,7 +149,7 @@
     return terminalClock.stop;
   });
   const terminalNow = $derived(terminalClock.now);
-  const terminal = $derived(terminalBadge(worker.terminal, workerInternalsVisible(worker), terminalNow));
+  const terminal = $derived(terminalBadge(worker.terminal, workerInternalsVisible(worker), terminalNow, data.terminalHostView));
   const retired = $derived(!!worker.retiredAt);
 
   // #1050 / hrn:node:hadronmemory.com:specs:cor:agt:020:09 — whose name this

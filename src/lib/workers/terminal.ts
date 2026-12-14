@@ -17,9 +17,27 @@ export type TerminalRead = {
   reason?: string | null;
   checkedAt?: string | null;
   lastTurnAt?: string | null;
+  /** portal#3290: the host that sent the report; only its id is read. */
+  host?: { id: string } | null;
 };
 
-export type TerminalBadgeState = 'idle' | 'busy' | 'locked' | 'dark' | 'unknown' | 'not-reported' | 'stale';
+/**
+ * portal#3290 (hadron-server#6399) — what the page knows about the hosts, for ONE worker.
+ * Display rules only: the stored report is never changed (hrn:node:hadronmemory.com:specs:cor:agt:070:08).
+ * - `assignedHostIds`: the hosts the worker is assigned to (per the App's hostSetupSource);
+ *   null when that could not be read, which keeps today's label rather than guess.
+ * Both reads are required: if either is unknown the badge stays today's, whole.
+ * - `sweep`: per host, whether the server recorded a sweep run ('ran'), none ('none'), or
+ *   the read failed or was refused ('unknown').
+ * - `sweepMode`: the App's switch. null/undefined is withheld or unread: unknown, never OFF.
+ */
+export type TerminalHostView = {
+  assignedHostIds: string[] | null;
+  sweep: Record<string, 'ran' | 'none' | 'unknown'>;
+  sweepMode?: string | null;
+};
+
+export type TerminalBadgeState = 'idle' | 'busy' | 'locked' | 'dark' | 'unknown' | 'not-reported' | 'stale' | 'no-sweep';
 
 export type TerminalBadge = {
   state: TerminalBadgeState;
@@ -62,6 +80,20 @@ export function terminalReasonLabel(reason: string): string {
   }
 }
 
+/**
+ * portal#3290 — one worker's host view from the App's host context (`TerminalHostContext`), or
+ * undefined when the context was never read. A worker the (known) assignments do not list is assigned
+ * to no host; unknown assignments stay null.
+ */
+export function terminalHostViewOf(
+  hosts: { assigned: Record<string, string[]> | null; sweep: TerminalHostView['sweep'] } | null | undefined,
+  workerId: string,
+  sweepMode: string | null | undefined,
+): TerminalHostView | undefined {
+  if (!hosts) return undefined;
+  return { assignedHostIds: hosts.assigned ? (Object.hasOwn(hosts.assigned, workerId) ? hosts.assigned[workerId] : []) : null, sweep: hosts.sweep, sweepMode };
+}
+
 const KNOWN_STATES: TerminalBadgeState[] = ['idle', 'busy', 'locked', 'dark'];
 
 /**
@@ -78,13 +110,32 @@ const KNOWN_STATES: TerminalBadgeState[] = ['idle', 'busy', 'locked', 'dark'];
  * terminal to null on the same gate as `hasLiveSession`, so for anyone else a
  * null is "not shown to you", which must not read as "not reported".
  */
-export function terminalBadge(terminal: TerminalRead | null | undefined, internalsVisible: boolean, now: number): TerminalBadge | null {
+export function terminalBadge(terminal: TerminalRead | null | undefined, internalsVisible: boolean, now: number, hostView?: TerminalHostView): TerminalBadge | null {
   if (!internalsVisible || terminal === undefined) return null;
-  if (terminal === null) {
-    return { state: 'not-reported', label: t('worker.terminal.state.not-reported', 'Not reported'), reason: null, checkedAt: null, lastTurnAt: null };
-  }
+  const notReported: TerminalBadge = { state: 'not-reported', label: t('worker.terminal.state.not-reported', 'Not reported'), reason: null, checkedAt: null, lastTurnAt: null };
+  if (terminal === null) return notReported;
+  const hostId = terminal.host?.id ?? null;
+  // portal#3290: the host rules need BOTH reads. If either failed or was refused (assignments null, or no
+  // 'ran'/'none' answer for this host: sweepMode OFF decides only after that), the badge is today's, whole.
+  const sweepKnown = !!hostView && hostId !== null && (hostView.sweep[hostId] === 'ran' || hostView.sweep[hostId] === 'none');
+  const hostRules = hostId !== null && !!hostView && hostView.assignedHostIds !== null && sweepKnown ? hostView : null;
+  // A report from a host the worker is no longer assigned to does not decide its status:
+  // it reads as a worker with no report.
+  if (hostRules && hostId !== null && !hostRules.assignedHostIds!.includes(hostId)) return notReported;
   const checked = pastInstant(terminal.checkedAt, now);
   const stale = checked !== null && now - checked > TERMINAL_STALE_AFTER_MS;
+  // portal#3290: an old report from a host that runs no sweep is not "stale" (a host that reported and
+  // stopped is). Never applies to a fresh report. A null sweepMode is unknown, not OFF.
+  const noSweep = stale && hostRules !== null && hostId !== null && (hostRules.sweepMode === 'OFF' || hostRules.sweep[hostId] === 'none');
+  if (noSweep) {
+    return {
+      state: 'no-sweep',
+      label: t('worker.terminal.state.no-sweep', 'No sweep'),
+      reason: null,
+      checkedAt: terminal.checkedAt ?? null,
+      lastTurnAt: terminal.lastTurnAt ?? null,
+    };
+  }
   const state = stale ? 'stale' : (KNOWN_STATES as string[]).includes(terminal.status) ? (terminal.status as TerminalBadgeState) : 'unknown';
   return {
     state,

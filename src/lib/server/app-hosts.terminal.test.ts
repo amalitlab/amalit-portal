@@ -1,0 +1,80 @@
+/**
+ * portal#3290 — the host context that tells a report from a host the worker left from a live one.
+ * Each read is classified on its own: a failure is `unknown`, which keeps today's label.
+ */
+import { describe, expect, it, vi } from 'vitest';
+import type { GraphQLClient } from 'graphql-request';
+import { loadTerminalHostContext } from './app-hosts';
+
+type Resp = unknown | Error;
+const gqlErr = (code: string) => Object.assign(new Error(code), { response: { errors: [{ message: code, extensions: { code } }] } });
+function client(handlers: { setup?: Resp; lists?: Resp; sweep?: Record<string, Resp> }) {
+  return {
+    request: vi.fn(async (doc: string, vars: { hostId?: string }) => {
+      const r = doc.includes('hostSweepRuns') ? handlers.sweep?.[vars.hostId!] : doc.includes('hostSetup') ? handlers.setup : handlers.lists;
+      if (r instanceof Error) throw r;
+      return r;
+    }),
+  } as unknown as GraphQLClient & { request: ReturnType<typeof vi.fn> };
+}
+const quiet = () => vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+describe('loadTerminalHostContext', () => {
+  it('SERVER source: assignments decide, and registrations are not read', async () => {
+    const c = client({ setup: { hostSetup: { source: 'SERVER', assignments: [{ hostId: 'm1-qa', workerId: 'w1' }] } }, sweep: { orca1: { hostSweepRuns: [{ id: 'r' }] } } });
+    const r = await loadTerminalHostContext(c, 'app', ['orca1']);
+    expect(r.assigned).toEqual({ w1: ['m1-qa'] });
+    expect(r.sweep).toEqual({ orca1: 'ran' });
+    expect(c.request.mock.calls.some(([d]) => String(d).includes('hostRegistrations'))).toBe(false);
+  });
+
+  it('HOST source: the registrations’ lists decide', async () => {
+    const c = client({
+      setup: { hostSetup: { source: 'HOST', assignments: [{ hostId: 'orca1', workerId: 'stale' }] } },
+      lists: { hostRegistrations: [{ hostId: 'm1-qa', workers: [{ workerId: 'w1' }] }, { hostId: 'orca1', workers: [{ workerId: 'w2' }] }] },
+    });
+    expect((await loadTerminalHostContext(c, 'app', [])).assigned).toEqual({ w1: ['m1-qa'], w2: ['orca1'] });
+  });
+
+  it('HOST_NOT_FOUND for a host is "no run recorded", not a failure', async () => {
+    const c = client({ setup: { hostSetup: { source: 'SERVER', assignments: [] } }, sweep: { gone: gqlErr('HOST_NOT_FOUND'), none: { hostSweepRuns: [] } } });
+    expect((await loadTerminalHostContext(c, 'app', ['gone', 'none'])).sweep).toEqual({ gone: 'none', none: 'none' });
+  });
+
+  it('a refused or failed read is unknown, never a guess, and never throws', async () => {
+    quiet();
+    const c = client({ setup: gqlErr('FORBIDDEN'), sweep: { a: gqlErr('FORBIDDEN'), b: new Error('boom') } });
+    const r = await loadTerminalHostContext(c, 'app', ['a', 'b']);
+    expect(r.assigned).toBeNull();
+    expect(r.sweep).toEqual({ a: 'unknown', b: 'unknown' });
+  });
+
+  it('a HOST source whose registrations cannot be read leaves assignments unknown', async () => {
+    quiet();
+    const c = client({ setup: { hostSetup: { source: 'HOST', assignments: [] } }, lists: gqlErr('FORBIDDEN') });
+    expect((await loadTerminalHostContext(c, 'app', [])).assigned).toBeNull();
+  });
+
+  it('a source this build has never seen is unknown, not SERVER', async () => {
+    const c = client({ setup: { hostSetup: { source: 'FUTURE', assignments: [{ hostId: 'x', workerId: 'w1' }] } } });
+    expect((await loadTerminalHostContext(c, 'app', [])).assigned).toBeNull();
+  });
+
+  it('asks about each reporting host once', async () => {
+    const c = client({ setup: { hostSetup: { source: 'SERVER', assignments: [] } }, sweep: { a: { hostSweepRuns: [] } } });
+    await loadTerminalHostContext(c, 'app', ['a', 'a', 'a']);
+    expect(c.request.mock.calls.filter(([d]) => String(d).includes('hostSweepRuns'))).toHaveLength(1);
+  });
+
+  it('a malformed sweep answer is unknown, never a run list', async () => {
+    const c = client({ setup: { hostSetup: { source: 'SERVER', assignments: [] } }, sweep: { a: { hostSweepRuns: 'bad' }, b: { hostSweepRuns: {} }, c: { hostSweepRuns: null }, d: { hostSweepRuns: [{ id: 'r' }] } } });
+    expect((await loadTerminalHostContext(c, 'app', ['a', 'b', 'c', 'd'])).sweep).toEqual({ a: 'unknown', b: 'unknown', c: 'unknown', d: 'ran' });
+  });
+
+  it('a worker id like "constructor" does not break the assignment read', async () => {
+    const c = client({ setup: { hostSetup: { source: 'SERVER', assignments: [{ hostId: 'h', workerId: 'constructor' }, { hostId: 'h2', workerId: '__proto__' }] } } });
+    const r = await loadTerminalHostContext(c, 'app', []);
+    expect(r.assigned).not.toBeNull();
+    expect(Object.hasOwn(r.assigned!, 'constructor') ? r.assigned!['constructor'] : null).toEqual(['h']);
+  });
+});
