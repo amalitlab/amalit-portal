@@ -44,6 +44,7 @@
   import { isOwnershipChainUrn, moveHintGrammar } from '$lib/urn/move-hint-grammar';
   import { cleanLocInput } from '$lib/urn/clean-loc-input';
   import RevisionLabelDialog from '$lib/components/RevisionLabelDialog.svelte';
+  import RevisionDeleteDialog from '$lib/components/RevisionDeleteDialog.svelte';
   import NodeActionsMenu, { type NodeMenuAction } from '$lib/components/NodeActionsMenu.svelte';
   import NodeSkillExport from '$lib/components/NodeSkillExport.svelte';
   import NodeRoleValue from '$lib/components/NodeRoleValue.svelte';
@@ -2896,6 +2897,7 @@
   }
   // portal#3297: the one revision a History delete is waiting on; the delete is final, so it asks first.
   let revisionDeleteTarget = $state<NodeRevision | null>(null);
+  let deleteTrigger: HTMLElement | null = null;
   let clearConfirm = $state(false);
   let historyBusy = $state(false);
   let historyError = $state<string | null>(null);
@@ -2956,6 +2958,7 @@
     } else if (id === 'restore') restoreTarget = r; // opens the warning dialog
     else if (id === 'delete') {
       historyError = null; // an earlier action's failure is not this dialog's
+      deleteTrigger = historyMenuTrigger;
       revisionDeleteTarget = r; // opens the warning dialog
     }
   }
@@ -2963,9 +2966,17 @@
     if (!restoreTarget) return;
     if (await postRevisionAction({ action: 'restore', revisionId: restoreTarget.id })) restoreTarget = null;
   }
+  // The dialog cannot be dismissed while the delete runs (RevisionDeleteDialog), so a late answer cannot reach another revision's dialog.
+  function closeDeleteRevision() {
+    revisionDeleteTarget = null;
+    historyError = null;
+    const trigger = deleteTrigger;
+    deleteTrigger = null;
+    if (trigger) void tick().then(() => { if (trigger.isConnected) trigger.focus(); });
+  }
   async function confirmDeleteRevision() {
     if (!revisionDeleteTarget) return;
-    if (await postRevisionAction({ action: 'delete', revisionId: revisionDeleteTarget.id })) revisionDeleteTarget = null;
+    if (await postRevisionAction({ action: 'delete', revisionId: revisionDeleteTarget.id })) closeDeleteRevision();
   }
   async function saveLabel(text: string) {
     const target = labelTarget;
@@ -5229,19 +5240,7 @@
     {/if}
 
     {#if revisionDeleteTarget}
-      <div class="fixed inset-0 z-50 flex items-center justify-center p-4">
-        <button type="button" class="absolute inset-0 cursor-default bg-black/30" aria-label={t('node.history.delete-dialog.cancel', 'Cancel')} onclick={() => (revisionDeleteTarget = null)}></button>
-        <div class="relative w-full max-w-md rounded-xl border border-red-200 bg-white p-5 shadow-xl dark:border-red-900 dark:bg-zinc-900">
-          <h3 class="text-sm font-semibold text-red-600 dark:text-red-400">{t('node.history.delete-dialog.heading', 'Delete this revision?')}</h3>
-          <p class="mt-2 text-sm text-zinc-600 dark:text-zinc-400">{t('node.history.delete-dialog.warning', 'This permanently deletes the selected revision. The node itself is unchanged. This cannot be undone.')}</p>
-          <p class="mt-2 text-xs text-zinc-500">{formatPortalDateTime(revisionDeleteTarget.createdAt)}{revisionDeleteTarget.editedByUser?.handle ? ` · @${revisionDeleteTarget.editedByUser.handle}` : ''}</p>
-          {#if historyError}<p role="alert" class="mt-2 text-xs text-red-500" data-testid="delete-revision-error">{historyError}</p>{/if}
-          <div class="mt-4 flex items-center justify-end gap-2">
-            <button type="button" onclick={() => (revisionDeleteTarget = null)} class="text-sm text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300">{t('node.history.delete-dialog.cancel', 'Cancel')}</button>
-            <button type="button" onclick={confirmDeleteRevision} disabled={readOnly || historyBusy} class="rounded-md bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-500 disabled:opacity-50">{historyBusy ? t('node.history.delete-dialog.working', 'Deleting…') : t('node.history.delete-dialog.confirm', 'Delete')}</button>
-          </div>
-        </div>
-      </div>
+      <RevisionDeleteDialog revision={revisionDeleteTarget} busy={historyBusy} error={historyError} onconfirm={confirmDeleteRevision} oncancel={closeDeleteRevision} />
     {/if}
 
     {#if clearConfirm}
