@@ -89,11 +89,11 @@ import { navigationCalls, resetNavigationCalls } from '$lib/test/stubs/app-navig
 
 const HEADING = 'Delete this revision?';
 
-async function openDeleteDialog(fetchMock: ReturnType<typeof vi.fn>) {
+async function openDeleteDialog(fetchMock: ReturnType<typeof vi.fn>, row = 0) {
   vi.stubGlobal('fetch', fetchMock);
   revisionCount = 2;
   const m = await mountPage('?tab=history');
-  m.target.querySelector<HTMLButtonElement>('button[aria-label="Revision actions"]')!.click();
+  m.target.querySelectorAll<HTMLButtonElement>('button[aria-label="Revision actions"]')[row]!.click();
   await settle();
   const del = [...m.target.querySelectorAll<HTMLButtonElement>('[role="menuitem"]')].find((b) => b.textContent?.trim() === 'Delete');
   expect(del?.disabled).toBe(false);
@@ -103,7 +103,9 @@ async function openDeleteDialog(fetchMock: ReturnType<typeof vi.fn>) {
 }
 const dialogButton = (root: HTMLElement, label: string) =>
   [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === label && !b.getAttribute('role'))!;
-const sent = (f: ReturnType<typeof vi.fn>) => f.mock.calls.filter((c) => (c[1] as RequestInit | undefined)?.method === 'POST');
+// Only the revision-action endpoint's POSTs: an unrelated POST must neither fail nor satisfy these pins.
+const sent = (f: ReturnType<typeof vi.fn>) =>
+  f.mock.calls.filter((c) => c[0] === '/app/memories/mem-A/nodes/leaf-pk/revisions' && (c[1] as RequestInit | undefined)?.method === 'POST');
 
 describe('Deleting a node revision asks first (portal#3297)', () => {
   beforeEach(() => resetNavigationCalls());
@@ -172,5 +174,38 @@ describe('Deleting a node revision asks first (portal#3297)', () => {
     expect(alert?.getAttribute('role')).toBe('alert');
     expect(alert?.textContent).toBe('Not allowed <b>x</b>');
     expect(navigationCalls.some((c) => c.fn === 'invalidateAll')).toBe(false);
+  });
+  it('is a named modal dialog with focus on Cancel (portal#3297 blind F1, local F1)', async () => {
+    const m = await openDeleteDialog(vi.fn(async () => new Response('{}', { status: 200 })));
+    const dialog = m.target.querySelector('[role="dialog"]');
+    expect(dialog?.getAttribute('aria-modal')).toBe('true');
+    expect(dialog?.querySelector(`#${dialog?.getAttribute('aria-labelledby')}`)?.textContent).toBe(HEADING);
+    expect(document.activeElement?.textContent?.trim()).toBe('Cancel');
+  });
+
+  it('names the revision by number, so two rows with one date and editor are told apart (blind F2)', async () => {
+    const f = vi.fn(async () => new Response('{}', { status: 200 }));
+    const m = await openDeleteDialog(f, 1);
+    expect(m.target.querySelector('[data-testid="delete-revision-target"]')?.textContent).toContain('Revision 1 ·');
+    dialogButton(m.target, 'Delete').click();
+    await settle();
+    expect(JSON.parse((sent(f)[0][1] as RequestInit).body as string)).toEqual({ action: 'delete', revisionId: 'r1' });
+  });
+
+  it('cannot be dismissed while the delete runs, so its failure is never lost (blind F3, local F2)', async () => {
+    let fail!: () => void;
+    const f = vi.fn(() => new Promise<Response>((r) => { fail = () => r(new Response(JSON.stringify({ error: 'Refused' }), { status: 403 })); }));
+    const m = await openDeleteDialog(f);
+    dialogButton(m.target, 'Delete').click();
+    await settle();
+    m.target.querySelector<HTMLButtonElement>('button.absolute.inset-0')!.click();
+    m.target.querySelector('[role="dialog"]')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    (dialogButton(m.target, 'Cancel')).click();
+    await settle();
+    expect(m.target.textContent).toContain(HEADING);
+    fail();
+    await settle();
+    expect(m.target.querySelector('[data-testid="delete-revision-error"]')?.textContent).toBe('Refused');
+    expect(sent(f)).toHaveLength(1);
   });
 });
