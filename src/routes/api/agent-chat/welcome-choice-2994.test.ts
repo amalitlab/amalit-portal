@@ -149,7 +149,7 @@ describe('start route: the server greets the new chat', () => {
     handlers.runChatTurn = () => applied({ state: 'FAILED', errorCode: 'EDGE_CONDITION_FAILED', assistantMessageId: 'msg-1', response: null });
     const { body } = await startRoute();
     expect(body.welcomePartial).toBe(true);
-    expect(body.welcomeError).toMatch(/reply was saved/);
+    expect(body.welcomeError).toMatch(/greeting was saved/);
   });
 
   it.each(['AUTHORING_ATTESTATION_MISSING', 'AUTHOR_TASK_BROKEN', 'EDGE_CONDITION_FAILED'])(

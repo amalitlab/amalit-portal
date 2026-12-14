@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LiveRegion from '$lib/components/LiveRegion.svelte';
   import ServedPrompt from '$lib/components/ServedPrompt.svelte';
   import { onDestroy, onMount, tick } from 'svelte';
   import { replaceState } from '$app/navigation';
@@ -547,19 +548,12 @@
             },
           ]
         : [];
-      // Keep the human-readable string whole inside one t() key so
-      // translators see complete prose. Our t() doesn't interpolate,
-      // so we substitute the {error} placeholder after lookup. This
-      // is the only call site for this key.
+      // The reason is the route's own finished sentence, so it is not wrapped as an "underlying error".
       // A chat the server cannot run gets the reason alone: "type below" would not work.
       welcomeNotice = body.welcomeBlocked === true && typeof body.welcomeError === 'string'
         ? body.welcomeError
         : body.welcomeError && body.welcomePartial !== true
-        ? t(
-            'agent-chat.welcome-error-hint',
-            "Couldn't generate a welcome message — type below to start the chat. (Underlying error: {error})",
-            { error: body.welcomeError },
-          )
+        ? t('agent-chat.welcome-failed-hint', '{error} Type below to start the chat.', { error: body.welcomeError })
         : null;
       applyRouting(body.chatId, body);
       if (body.welcomePartial === true && typeof body.welcomeError === 'string') {
@@ -1243,11 +1237,14 @@
         {/if}
       </div>
 
-      {#if welcomeNotice}
-        <div class="mx-4 mt-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-          {welcomeNotice}
-        </div>
-      {/if}
+      <!-- Always mounted, so a notice written into it is announced (WCAG 4.1.3). -->
+      <LiveRegion data-testid="welcome-notice">
+        {#if welcomeNotice}
+          <div class="mx-4 mt-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+            {welcomeNotice}
+          </div>
+        {/if}
+      </LiveRegion>
 
       <!-- portal#1665: what this chat was given (hrn:node:hadronmemory.com:specs:cor:agt:040:03), for the chat OPEN here. Asked by
            {agentId, chatId} and found in the viewer's own list server-side; an end user who does not

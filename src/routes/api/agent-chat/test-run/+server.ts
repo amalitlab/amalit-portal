@@ -3,7 +3,7 @@ import { appRefVariable, appRequiredResponse, cleanChatAppRef } from '$lib/serve
 import { requireTesterAgent } from '$lib/server/agent-tester/resolve-agent';
 import { START_CHAT_MUTATION } from '$lib/server/queries';
 import { runTesterTurn } from '$lib/server/llm/agentChatTurn.js';
-import { publicChatError } from '$lib/server/llm/chatError.js';
+import { ChatError, publicChatError } from '$lib/server/llm/chatError.js';
 import { judgeAgentReply, judgeVerdict } from '$lib/server/agent-tester/llm-judge';
 import { describeRegexFailure, type Verdict } from '$lib/server/agent-tester/verdict';
 import { testRegexSafely, MAX_PATTERN_LEN, MAX_FLAGS_LEN } from '$lib/server/safe-regex';
@@ -114,6 +114,8 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     // transition it triggers MUST flow forward, or routeTrace lies about where the user message landed. The server runs
     // both turns (hadron-server#6226), each with its own key.
     const welcomeTurn = await runTesterTurn(locals.token, chatId, null);
+    // A greeting that ends the chat leaves nothing to probe: send no message and judge nothing.
+    if (welcomeTurn.chatEnded) throw new ChatError('testerEndedWelcome');
     const turn = await runTesterTurn(locals.token, chatId, body.message);
 
     const finalConversation =

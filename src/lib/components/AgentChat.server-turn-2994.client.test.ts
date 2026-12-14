@@ -246,7 +246,7 @@ describe('AgentChat: the server-owned turn (#2994)', () => {
     stub(() => json({ assistantMessage: 'ok' }));
     await openNewChat();
     await until(() => text().includes("This chat can't run."), 'the reason');
-    expect(text()).not.toContain('type below');
+    expect(text()).not.toMatch(/type below/i);
     expect(document.querySelector('[data-testid="chat-empty"]')).toBeNull();
   });
 
@@ -276,10 +276,24 @@ describe('AgentChat: the server-owned turn (#2994)', () => {
     live.add(m);
     await until(() => bodies.some((b) => b.url === '/api/agent-chat/list'), 'the chat list');
     startNewChat();
+    await tick();
     const region = document.querySelector('[role="status"][data-testid="welcome-notice"]');
     expect(region).not.toBeNull();
     await until(() => region!.textContent!.includes("This chat can't run."), 'the reason');
     expect(document.querySelector('[data-testid="welcome-notice"]')).toBe(region);
+  });
+
+  // QA on #3052 at 69632f59 (F1): a send the server refuses clears the notice and rolls the bubble back, so the
+  // empty chat must not then invite the same send.
+  it('after a refused send in an empty chat, the reason is not followed by "send a message"', async () => {
+    startAnswer = { welcomeError: "This chat can't run.", welcomeBlocked: true };
+    stub(() => json({ error: "This chat can't run.", code: 'noServerConfig' }, 409));
+    await openNewChat();
+    await until(() => text().includes("This chat can't run."), 'the reason');
+    await send('hi');
+    await until(() => turns().length === 1 && box().value === 'hi' && !box().disabled, 'the refusal');
+    expect(text()).toContain("This chat can't run.");
+    expect(document.querySelector('[data-testid="chat-empty"]')).toBeNull();
   });
 
   // UX review on #3052: a new chat can open empty (no greeting), so it says whose move it is, and only until then.

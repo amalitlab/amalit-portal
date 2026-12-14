@@ -66,6 +66,11 @@ export const CHAT_ERROR = {
   // hadron-server#6226: a welcome turn with no applied reply. Nothing of the user's was written, so neither says so.
   welcomeNoReply: t('agent-chat.error.welcome-no-reply', 'The AI returned no greeting.'),
   welcomeUnknown: t('agent-chat.error.welcome-unknown', "The AI didn't answer in time, and may still post a greeting."),
+  // A saved greeting whose routing was refused (#3052 review): the welcome forms of the three partialTurn lines.
+  partialTurnWelcomeAttestationMissing: t('agent-chat.error.partial-welcome-attestation-missing', "The greeting was saved, but the chat couldn't save the information it collected: this memory accepts that data only from a task-assigned author, and a chat turn doesn't name one. Ask whoever manages the memory."),
+  partialTurnWelcomeAuthorTaskBroken: t('agent-chat.error.partial-welcome-author-task-broken', "The greeting was saved, but the information it collected wasn't: the task this memory requires for that data is unavailable. It stays that way until whoever manages the memory repairs it."),
+  partialTurnWelcomeEdgeConditionFailed: t('agent-chat.error.partial-welcome-edge-condition-failed', "The greeting was saved, but the chat couldn't move on to the next step. You can keep chatting."),
+  testerEndedWelcome: t('agent-chat.error.tester-ended-welcome', 'Chat ended during the welcome turn before your message was sent.'),
   fixtureEndedWelcome: t('agent-chat.error.fixture-ended-welcome', 'Chat ended during the welcome turn before the fixture message was sent.'),
   failed: t('agent-chat.error.failed', 'Chat request failed. Please try again.'),
 } as const;
@@ -164,6 +169,13 @@ const SAVED_REPLY_REFUSALS: Readonly<Record<string, ChatErrorCode>> = {
   EDGE_CONDITION_FAILED: 'partialTurnEdgeConditionFailed',
 };
 
+/** The same three for a greeting: the user has sent nothing. */
+const SAVED_GREETING_REFUSALS: Readonly<Record<string, ChatErrorCode>> = {
+  AUTHORING_ATTESTATION_MISSING: 'partialTurnWelcomeAttestationMissing',
+  AUTHOR_TASK_BROKEN: 'partialTurnWelcomeAuthorTaskBroken',
+  EDGE_CONDITION_FAILED: 'partialTurnWelcomeEdgeConditionFailed',
+};
+
 /** A returned FAILED / UNKNOWN `errorCode` -> portal code (hadron-server#1418). */
 const RETURNED_FAILURES: Readonly<Record<string, ChatErrorCode>> = {
   LLM_CALL_FAILED: 'turnLlmFailed',
@@ -195,7 +207,7 @@ export function returnedTurnCode(outcome: { state: string; errorCode: string | n
  */
 export function welcomeReturnedCode(outcome: { state: string; errorCode: string | null; assistantMessageId: string | null }): ChatErrorCode {
   const code = outcome.errorCode ?? '';
-  if (outcome.state === 'FAILED' && outcome.assistantMessageId && Object.hasOwn(SAVED_REPLY_REFUSALS, code)) return SAVED_REPLY_REFUSALS[code];
+  if (outcome.state === 'FAILED' && outcome.assistantMessageId && Object.hasOwn(SAVED_GREETING_REFUSALS, code)) return SAVED_GREETING_REFUSALS[code];
   if (outcome.state !== 'FAILED') return 'welcomeUnknown';
   return code === 'QUOTA_EXCEEDED' ? 'quotaExceeded' : 'welcomeNoReply';
 }
@@ -215,6 +227,7 @@ const STATUS: Readonly<Partial<Record<ChatErrorCode, number>>> = {
 /** "Fix the setup first" cases answer 409; anything else is a generic 500. */
 const CONFLICT_CODES: ReadonlySet<ChatErrorCode> = new Set<ChatErrorCode>([
   'configChoiceUnavailable',
+  'testerEndedWelcome',
   'bootPromptNotSet',
   'bootPromptTargetDeleted',
   'bootPromptNotApproved',
