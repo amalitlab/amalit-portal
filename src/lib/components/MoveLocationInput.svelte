@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { locOfSameMemoryTarget, sameMemoryTarget } from '$lib/urn/move-destination';
+  import { isFullNodeUrn, locOfSameMemoryTarget, moveTargetProblem, sameMemoryTarget } from '$lib/urn/move-destination';
 
   /**
    * #1164 — the Move dialog's Location field: the loc of the destination in the
@@ -29,7 +29,13 @@
   } = $props();
 
   const errorText = $derived(error || undefined);
-  const location = $derived(locOfSameMemoryTarget(memoryUrn, target) ?? '');
+  // What was typed, kept only so a refused value (a URN that is not a valid node
+  // URN) stays visible and editable here next to its error, instead of the field
+  // blanking it (#3299).
+  let draft = $state('');
+  const location = $derived(
+    locOfSameMemoryTarget(memoryUrn, target) ?? (moveTargetProblem(target) !== null ? draft : ''),
+  );
 </script>
 
 <input type="hidden" name="target" value={target} />
@@ -38,14 +44,14 @@
   type="text"
   value={location}
   oninput={(e) => {
-    target = sameMemoryTarget(memoryUrn, e.currentTarget.value);
-    // #3298: a full URN in another memory makes this a cross-memory move, and a URN of
-    // another kind cannot be shown as a loc either (the field would blank what was
-    // typed), so both go to the full-URN field, which keeps the value and shows the
-    // refusal.
-    // Location shows only this memory's locs, so hand over to the full-URN view
-    // where the destination memory is visible.
-    if (target && locOfSameMemoryTarget(memoryUrn, target) === null) onForeignTarget?.();
+    draft = e.currentTarget.value;
+    target = sameMemoryTarget(memoryUrn, draft);
+    // #3298: a valid full node URN in another memory makes this a cross-memory
+    // move. Location shows only this memory's locs, so hand over to the full-URN
+    // view, where the destination memory is visible. Anything else that is not a
+    // loc of this memory (a refused URN) stays here as an editable draft with its
+    // error (#3299).
+    if (isFullNodeUrn(target) && locOfSameMemoryTarget(memoryUrn, target) === null) onForeignTarget?.();
   }}
   spellcheck="false"
   aria-invalid={invalid ? 'true' : undefined}

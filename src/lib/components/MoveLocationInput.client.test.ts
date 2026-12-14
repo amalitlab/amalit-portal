@@ -110,17 +110,23 @@ describe('MoveLocationInput (#1164, #1192 review)', () => {
     unmount();
   });
 
-  it('hands a URN that is not a node URN to the full-URN field too, never blanking Location (#3298)', () => {
-    let foreign = 0;
-    const { target, unmount } = mountComponent(MoveLocationInput, {
-      memoryUrn: MEM,
-      target: 'hrn:node:acme.com:flows:a',
-      inputClass: '',
-      onForeignTarget: () => foreign++,
-    });
-    type(target.querySelector<HTMLInputElement>('input[type=text]')!, 'hrn:mem:acme.com:other');
-    expect(target.querySelector<HTMLInputElement>('input[type=hidden][name=target]')!.value).toBe('hrn:mem:acme.com:other');
-    expect(foreign).toBe(1);
-    unmount();
-  });
+  it.each(['hrn:mem:acme.com:other', 'hrn:node:acme.com', 'a::'])(
+    'keeps the refused value %j in Location as an editable draft, with no field switch (#3299)',
+    (value) => {
+      let foreign = 0;
+      const { target, unmount } = mountComponent(MoveLocationInput, {
+        memoryUrn: MEM,
+        target: 'hrn:node:acme.com:flows:a',
+        inputClass: '',
+        onForeignTarget: () => foreign++,
+      });
+      const input = target.querySelector<HTMLInputElement>('input[type=text]')!;
+      type(input, value);
+      expect(foreign).toBe(0);
+      expect(target.querySelector('input[type=text]')).toBe(input);
+      expect(input.value).toBe(value);
+      expect(target.querySelector<HTMLInputElement>('input[type=hidden][name=target]')!.value).toBe(value);
+      unmount();
+    },
+  );
 });

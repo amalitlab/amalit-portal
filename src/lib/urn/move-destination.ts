@@ -53,11 +53,24 @@ export function isFullNodeUrn(raw: string): boolean {
   }
 }
 
+/**
+ * Looks like a URN (a scheme prefix, or the legacy `::` hierarchy) whether or not
+ * it parses. Such a string is never a bare loc: composing this memory's prefix
+ * in front of it is the #3298 defect, so it is either a valid destination or
+ * refused.
+ */
+function isUrnShaped(raw: string): boolean {
+  const value = raw.trim();
+  return value.includes('::') || /^(?:hrn|urn):/i.test(value);
+}
+
 /** Why a typed destination is refused before it is sent, or null when it is not. */
 export function moveTargetProblem(raw: string): string | null {
-  return isNonNodeUrn(raw)
+  const value = raw.trim();
+  if (!value || isFullNodeUrn(value) || !isUrnShaped(value)) return null;
+  return isNonNodeUrn(value)
     ? 'That is not a node URN. Enter a node URN (hrn:node:<root>:<memory>:<loc>) or a loc in this memory.'
-    : null;
+    : 'That is not a valid node URN. Enter a node URN (hrn:node:<root>:<memory>:<loc>, lowercase) or a loc in this memory.';
 }
 
 /**
@@ -68,6 +81,8 @@ export function moveTargetProblem(raw: string): string | null {
 export function sameMemoryTarget(memoryUrn: string, location: string): string {
   const loc = location.trim();
   if (!loc) return '';
-  if (isFullNodeUrn(loc) || isNonNodeUrn(loc)) return loc;
+  // A URN, valid or not, is never composed under this memory's prefix; an invalid
+  // one is refused by moveTargetProblem.
+  if (isFullNodeUrn(loc) || isUrnShaped(loc)) return loc;
   return memoryUrn ? composeNodeUrn(memoryUrn, loc) : '';
 }
