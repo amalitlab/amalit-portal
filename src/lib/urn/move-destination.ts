@@ -32,7 +32,7 @@ export function isNonNodeUrn(raw: string): boolean {
  * #3298 — the ONE test for "this is already a full node URN", used by every move
  * input (the action, the full-URN field, Settings, Location). A string that is
  * already a URN is the destination as written; nothing may compose a memory
- * prefix in front of it (cor:urn:010:02: a reference's meaning comes from the
+ * prefix in front of it (hrn:node:hadronmemory.com:specs:cor:urn:010:02: a reference's meaning comes from the
  * reference itself, never from request context).
  */
 export function isFullNodeUrn(raw: string): boolean {
