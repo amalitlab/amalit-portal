@@ -254,8 +254,32 @@ describe('AgentChat: the server-owned turn (#2994)', () => {
     startAnswer = { welcomeError: 'The AI returned no greeting.', welcomeBlocked: false };
     stub(() => json({ assistantMessage: 'ok' }));
     await openNewChat();
-    await until(() => text().includes('type below'), 'the hint');
+    await until(() => text().includes('Type below'), 'the hint');
     expect(document.querySelector('[data-testid="chat-empty"]')).toBeNull();
+  });
+
+  // UX review on #3052 at 69632f59: our finished sentences are not an "underlying error".
+  it('the greeting-failed notice is the reason and then what to do, with no wrapper around it', async () => {
+    startAnswer = { welcomeError: "The AI didn't answer in time, and may still post a greeting.", welcomeBlocked: false };
+    stub(() => json({ assistantMessage: 'ok' }));
+    await openNewChat();
+    const notice = () => document.querySelector('[data-testid="welcome-notice"]');
+    await until(() => !!notice()?.textContent?.trim(), 'the notice');
+    expect(notice()!.textContent?.trim()).toBe("The AI didn't answer in time, and may still post a greeting. Type below to start the chat.");
+  });
+
+  // Same review (WCAG 4.1.3): the region is in the page before the text is written into it, so it is announced.
+  it('the welcome notice is written into an always-mounted status region', async () => {
+    startAnswer = { welcomeError: "This chat can't run.", welcomeBlocked: true };
+    stub(() => json({ assistantMessage: 'ok' }));
+    const m = mountComponent(AgentChat, { agentId: 'a1', appId: 'app-1' }) as unknown as Mounted<Record<string, unknown>>;
+    live.add(m);
+    await until(() => bodies.some((b) => b.url === '/api/agent-chat/list'), 'the chat list');
+    startNewChat();
+    const region = document.querySelector('[role="status"][data-testid="welcome-notice"]');
+    expect(region).not.toBeNull();
+    await until(() => region!.textContent!.includes("This chat can't run."), 'the reason');
+    expect(document.querySelector('[data-testid="welcome-notice"]')).toBe(region);
   });
 
   // UX review on #3052: a new chat can open empty (no greeting), so it says whose move it is, and only until then.

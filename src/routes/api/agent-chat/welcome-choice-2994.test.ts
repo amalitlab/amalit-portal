@@ -152,6 +152,17 @@ describe('start route: the server greets the new chat', () => {
     expect(body.welcomeError).toMatch(/reply was saved/);
   });
 
+  it.each(['AUTHORING_ATTESTATION_MISSING', 'AUTHOR_TASK_BROKEN', 'EDGE_CONDITION_FAILED'])(
+    'a saved greeting refused with %s never says the user sent a message',
+    async (errorCode) => {
+      handlers.runChatTurn = () => applied({ state: 'FAILED', errorCode, assistantMessageId: 'msg-1', response: null });
+      const { body } = await startRoute();
+      expect(body.welcomePartial).toBe(true);
+      expect(body.welcomeError).toMatch(/greeting was saved/);
+      expect(body.welcomeError).not.toMatch(/Your message|send it again/);
+    },
+  );
+
   it('a chat the server cannot run says so and is marked blocked', async () => {
     handlers.runChatTurn = () => { throw gqlRefusal('NoAiConfigAvailableError'); };
     const { res, body } = await startRoute();
@@ -201,7 +212,17 @@ describe('tester: the welcome turn runs first again', () => {
     expect(res.status).toBe(200);
     expect(turnCalls().map((c) => c.vars.userMessage)).toEqual([null, 'hi']);
     expect(new Set(turnCalls().map((c) => c.vars.clientKey)).size).toBe(2);
-    expect(JSON.stringify(body)).toContain('after-welcome');
+    expect(body.routeTrace).toMatchObject({ conversationLoc: 'welcome', stageLoc: 'after-welcome' });
+  });
+
+  it('test-run: a welcome that ends the chat sends no message, judges nothing and says why', async () => {
+    handlers.startChat = () => startChat();
+    handlers.runChatTurn = () => applied({ response: response({ chatEnded: true }) });
+    const { res, body } = await tester('test-run', { message: 'hi', assertion: { mode: 'llm-judge', criterion: 'c', threshold: 0.5 } });
+    expect(turnCalls().map((c) => c.vars.userMessage)).toEqual([null]);
+    expect(ops()).not.toContain('judgeChatReply');
+    expect(res.status).toBe(409);
+    expect(body.error).toBe('Chat ended during the welcome turn before your message was sent.');
   });
 
   it('persona: a welcome that ends the chat sends no scripted message', async () => {
