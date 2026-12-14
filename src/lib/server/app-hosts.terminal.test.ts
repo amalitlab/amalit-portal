@@ -65,4 +65,16 @@ describe('loadTerminalHostContext', () => {
     await loadTerminalHostContext(c, 'app', ['a', 'a', 'a']);
     expect(c.request.mock.calls.filter(([d]) => String(d).includes('hostSweepRuns'))).toHaveLength(1);
   });
+
+  it('a malformed sweep answer is unknown, never a run list', async () => {
+    const c = client({ setup: { hostSetup: { source: 'SERVER', assignments: [] } }, sweep: { a: { hostSweepRuns: 'bad' }, b: { hostSweepRuns: {} }, c: { hostSweepRuns: null }, d: { hostSweepRuns: [{ id: 'r' }] } } });
+    expect((await loadTerminalHostContext(c, 'app', ['a', 'b', 'c', 'd'])).sweep).toEqual({ a: 'unknown', b: 'unknown', c: 'unknown', d: 'ran' });
+  });
+
+  it('a worker id like "constructor" does not break the assignment read', async () => {
+    const c = client({ setup: { hostSetup: { source: 'SERVER', assignments: [{ hostId: 'h', workerId: 'constructor' }, { hostId: 'h2', workerId: '__proto__' }] } } });
+    const r = await loadTerminalHostContext(c, 'app', []);
+    expect(r.assigned).not.toBeNull();
+    expect(Object.hasOwn(r.assigned!, 'constructor') ? r.assigned!['constructor'] : null).toEqual(['h']);
+  });
 });

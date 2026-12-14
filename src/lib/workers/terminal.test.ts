@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import {
   terminalBadge,
+  terminalHostViewOf,
   terminalCheckedAge,
   terminalLastTurn,
   terminalReasonLabel,
@@ -252,5 +253,32 @@ describe('#3290 host-aware terminal status', () => {
     const before = JSON.stringify(r);
     terminalBadge(r, true, NOW, view());
     expect(JSON.stringify(r)).toBe(before);
+  });
+
+  // Fix head: the LOCAL and BLIND seats found the two decisions were independent, so a partly failed read could still change the label.
+  it('unknown assignments with a known "none" sweep keep today’s label (Stale), not No sweep', () => {
+    expect(terminalBadge(report('m1-qa', 40 * MIN), true, NOW, view({ assignedHostIds: null, sweep: { 'm1-qa': 'none' } }))?.label).toBe('Stale');
+  });
+
+  it('known unassignment with an unreadable sweep keeps today’s label, not Not reported', () => {
+    expect(terminalBadge(report('orca1', 40 * MIN), true, NOW, view({ sweep: { orca1: 'unknown' } }))?.label).toBe('Stale');
+    expect(terminalBadge(report('orca1', 5 * MIN), true, NOW, view({ sweep: { orca1: 'unknown' } }))?.state).toBe('busy');
+  });
+
+  it('a host missing from the sweep map is unknown', () => {
+    expect(terminalBadge(report('orca1', 5 * MIN), true, NOW, view({ sweep: {} }))?.state).toBe('busy');
+  });
+
+  it('a report from either of two assigned hosts counts', () => {
+    const v = view({ assignedHostIds: ['m1-qa', 'orca1'] });
+    expect(terminalBadge(report('orca1', 5 * MIN), true, NOW, v)?.state).toBe('busy');
+    expect(terminalBadge(report('m1-qa', 5 * MIN), true, NOW, v)?.state).toBe('busy');
+  });
+
+  it('a worker id that collides with Object.prototype is an unassigned worker, not a crash', () => {
+    const hosts = { assigned: { w1: ['m1-qa'] }, sweep: { orca1: 'ran' as const } };
+    for (const id of ['constructor', 'toString', '__proto__', 'hasOwnProperty']) {
+      expect(terminalHostViewOf(hosts, id, 'APPLY')?.assignedHostIds).toEqual([]);
+    }
   });
 });
