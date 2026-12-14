@@ -116,8 +116,8 @@ export function terminalBadge(terminal: TerminalRead | null | undefined, interna
   if (terminal === null) return notReported;
   const hostId = terminal.host?.id ?? null;
   // portal#3290: the host rules need BOTH reads. If either failed or was refused (assignments null, or no
-  // 'ran'/'none' answer for this host and the App is not known to be OFF), the badge is today's, whole.
-  const sweepKnown = !!hostView && hostId !== null && (hostView.sweepMode === 'OFF' || hostView.sweep[hostId] === 'ran' || hostView.sweep[hostId] === 'none');
+  // 'ran'/'none' answer for this host: sweepMode OFF decides only after that), the badge is today's, whole.
+  const sweepKnown = !!hostView && hostId !== null && (hostView.sweep[hostId] === 'ran' || hostView.sweep[hostId] === 'none');
   const hostRules = hostId !== null && !!hostView && hostView.assignedHostIds !== null && sweepKnown ? hostView : null;
   // A report from a host the worker is no longer assigned to does not decide its status:
   // it reads as a worker with no report.
