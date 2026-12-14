@@ -3,7 +3,8 @@ import { classifyGqlError, extractGqlError, gqlErrorTextForBranching } from '$li
 import { START_CHAT_MUTATION } from '$lib/server/queries';
 import { aiConfigChoiceVariable, readAiConfigChoice } from '$lib/server/llm/aiConfigChoice.js';
 import { appRefVariable, appRequiredResponse, cleanChatAppRef } from '$lib/server/llm/chatApp.js';
-import { appNotIdentifiedCode, bootPromptRefusalCode, configChoiceRefusalCode, entryConditionRefusalCode, publicChatError } from '$lib/server/llm/chatError.js';
+import { appNotIdentifiedCode, bootPromptRefusalCode, CHAT_ERROR, configChoiceRefusalCode, entryConditionRefusalCode, publicChatError } from '$lib/server/llm/chatError.js';
+import { newClientKey, runChatTurn, type ChatTurnResult } from '$lib/server/llm/agentChatTurn.js';
 import { t } from '$lib/i18n/t';
 import type { RequestHandler } from './$types';
 
@@ -32,9 +33,9 @@ function getGqlErrorCode(e: unknown): string | null {
  *
  * Creates a new chat node in the matching memory (personal for private,
  * app-class for shared). Returns the chatId and the initial
- * conversation/stage so the UI can render immediately. portal#2994: no
- * welcome turn runs (the server-owned turn needs a user message), so the
- * welcome fields are always empty.
+ * conversation/stage so the UI can render immediately. The welcome turn is
+ * best-effort and server-run (hadron-server#6226): the chat stays created and
+ * usable when it fails, and `welcomeError` says why.
  */
 export const POST: RequestHandler = async ({ request, locals }) => {
   if (!locals.token) {
@@ -158,22 +159,46 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     });
   }
 
-  // 2. portal#2994 (W1): no welcome turn. The server-owned turn (`runChatTurn`, hadron-server#1418) always writes a
-  //    user message first, so it cannot greet before the user speaks, and the portal no longer calls a model itself.
-  //    The chat starts at its first stage and the Agent's first reply answers the user's first message. The response
-  //    keeps its shape so the page needs no second path: the welcome fields read as "no greeting".
+  // 2. Welcome turn, best-effort: `runChatTurn` with no user message (hadron-server#6226). It uses the config
+  //    startChat just stored. On a failure the chat is still created and the user types the first message.
+  let welcomeMessage: string | null = null;
+  let welcomeError: string | null = null;
+  // The server can't run this chat at all, so the page must not invite the user to type.
+  let welcomeBlocked = false;
+  // portal#2065 B3 on the welcome turn: the reply was saved and its routing refused; the page reloads it.
+  let welcomePartial = false;
+  let turn: ChatTurnResult | null = null;
+  try {
+    const outcome = await runChatTurn({ token: locals.token, chatId, userMessage: null, clientKey: newClientKey() });
+    if (outcome.kind === 'applied') {
+      turn = outcome.turn;
+      welcomeMessage = turn.assistantMessage;
+    } else {
+      welcomeError = outcome.message;
+      welcomePartial = outcome.code.startsWith('partialTurn');
+      console.warn('[agent-chat/start] welcome turn returned no reply:', outcome.code);
+    }
+  } catch (e) {
+    const safe = publicChatError(e);
+    // An unrecognised throw is a lost answer as often as a refusal: the greeting may still land.
+    welcomeError = safe.code === 'failed' ? CHAT_ERROR.welcomeUnknown : safe.message;
+    welcomeBlocked = safe.code === 'noServerConfig';
+    console.warn('[agent-chat/start] welcome turn failed (chat is created):', safe.code);
+  }
+
   return new Response(
     JSON.stringify({
       chatId,
-      conversationName,
-      stageName,
-      welcomeMessage: null,
-      welcomeError: null,
-      welcomePartial: false,
-      conversationCompleted: null,
-      detourReturned: false,
-      rejectedNextStage: null,
-      stageTransitioned: false,
+      conversationName: turn?.conversationHandoff ?? conversationName,
+      stageName: turn?.newStageName ?? stageName,
+      welcomeMessage,
+      welcomeError,
+      welcomePartial,
+      welcomeBlocked,
+      conversationCompleted: turn?.conversationCompleted ?? null,
+      detourReturned: turn?.detourReturned === true,
+      rejectedNextStage: turn?.rejectedNextStage ?? null,
+      stageTransitioned: turn?.stageTransitioned === true,
       scope,
     }),
     { status: 200, headers: { 'Content-Type': 'application/json' } },

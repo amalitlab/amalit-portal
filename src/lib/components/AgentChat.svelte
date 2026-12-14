@@ -238,7 +238,6 @@
   // Spec 016 — welcome turn is best-effort; surface its failure as a
   // soft hint rather than blocking the chat. Cleared on first send.
   let welcomeNotice = $state<string | null>(null);
-  const aiConfigKeptFull = t('agent-chat.ai-config.kept-full', 'A chat keeps the AI config it started with. Start a new chat to use another.');
 
   let messagesEl: HTMLDivElement | null = $state(null);
 
@@ -552,7 +551,10 @@
       // translators see complete prose. Our t() doesn't interpolate,
       // so we substitute the {error} placeholder after lookup. This
       // is the only call site for this key.
-      welcomeNotice = body.welcomeError && body.welcomePartial !== true
+      // A chat the server cannot run gets the reason alone: "type below" would not work.
+      welcomeNotice = body.welcomeBlocked === true && typeof body.welcomeError === 'string'
+        ? body.welcomeError
+        : body.welcomeError && body.welcomePartial !== true
         ? t(
             'agent-chat.welcome-error-hint',
             "Couldn't generate a welcome message — type below to start the chat. (Underlying error: {error})",
@@ -693,8 +695,9 @@
 
     // portal#2994: the server runs the turn, keyed by this send's own key (hadron-server#1418). A lost answer is
     // recovered by sending the SAME key once more: the server returns the stored turn and makes no second model call.
-    // A new key is only ever a new send. The AI config is not sent: it is fixed when the chat starts (#2994 C1).
+    // A new key is only ever a new send. The pick is read once, so the retry sends exactly what the first attempt did.
     const clientKey = crypto.randomUUID();
+    const picked = aiConfigFields();
     // One attempt, read to the end. `unknown` is any answer that does not prove what the server did: no response, a
     // body that isn't the route's JSON (a proxy's 502/504 page, a dropped read), or a 5xx. The route maps every
     // refusal that comes before the write to a 4xx, so a 5xx may be a turn the server ran (review on #2994).
@@ -704,7 +707,7 @@
         const res = await fetch('/api/agent-chat/turn', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ agentId, chatId, userMessage: text, appId, clientKey }),
+          body: JSON.stringify({ agentId, chatId, userMessage: text, appId, clientKey, ...picked }),
         });
         const parsed: unknown = await res.json();
         if (res.status >= 500 || parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return { kind: 'unknown' };
@@ -1284,8 +1287,9 @@
              `nextOptimisticSeq`). Counterless legacy rows fall back to their
              index, which is stable for them specifically: they are the OLDEST
              part of a thread, so nothing is ever prepended in front of them. -->
-        <!-- UX review on #3052: with no welcome turn (#2994 W1) a new chat opens empty; say whose move it is. -->
-        {#if activeChatId && !loadingChat && !sending && messages.length === 0}
+        <!-- UX review on #3052: a chat can open empty (no greeting); say whose move it is, unless the notice above
+             already does or says the chat can't run. -->
+        {#if activeChatId && !loadingChat && !sending && !welcomeNotice && messages.length === 0}
           <p data-testid="chat-empty" class="text-center text-sm text-zinc-500 dark:text-zinc-400">
             {t('agent-chat.empty', 'Send a message to start the chat.')}
           </p>
@@ -1414,12 +1418,11 @@
            its reason in the label: the server's list never carries a config's own disabled state.
            `min-w-0` lets a long label give way on a phone (#740). -->
       <div class="flex items-center gap-2 border-t border-zinc-200 px-3 py-2 text-sm dark:border-zinc-800">
-        <label for="agent-chat-ai-config" class="shrink-0 text-zinc-500 dark:text-zinc-400 {activeChatId !== null ? 'opacity-50' : ''}">{t('agent-chat.ai-config.label', 'AI config')}</label>
+        <label for="agent-chat-ai-config" class="shrink-0 text-zinc-500 dark:text-zinc-400">{t('agent-chat.ai-config.label', 'AI config')}</label>
         <select
           id="agent-chat-ai-config"
           value={shownAiChoice ?? ''}
-          disabled={sending || loadingChat || activeChatId !== null}
-          aria-describedby={activeChatId !== null ? 'agent-chat-ai-config-help' : undefined}
+          disabled={sending || loadingChat}
           onchange={(e) => (pickedAiChoice = e.currentTarget.value)}
           class="min-w-0 truncate rounded-lg border border-zinc-300 bg-white px-2 py-1 text-sm text-zinc-900 disabled:opacity-50 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
         >
@@ -1427,15 +1430,6 @@
             <option value={choice.value} disabled={choice.unavailableReason !== null}>{chatAiChoiceLabel(choice)}</option>
           {/each}
         </select>
-        {#if activeChatId !== null}
-          <!-- portal#2994 C1: the server's turn takes no config choice, so a chat keeps the one it started with. One short
-               line beside the picker: the select gives way (truncates), never the transcript on a short phone. -->
-          <!-- UX review on #3052: the short line alone named neither the reason nor the way out. The full sentence is
-               what a screen reader hears, and what a wide chat panel shows (its own width, @4xl, never the viewport: portal#2088); a narrow one keeps the short line. -->
-          <span id="agent-chat-ai-config-help" class="sr-only">{aiConfigKeptFull}</span>
-          <span data-testid="ai-config-help" aria-hidden="true" class="shrink-0 whitespace-nowrap text-xs text-zinc-600 @4xl:hidden dark:text-zinc-400">{t('agent-chat.ai-config.kept', 'Set for this chat')}</span>
-          <span data-testid="ai-config-help-full" aria-hidden="true" class="hidden min-w-0 text-xs text-zinc-600 @4xl:inline dark:text-zinc-400">{aiConfigKeptFull}</span>
-        {/if}
       </div>
     {/if}
   </main>

@@ -99,7 +99,8 @@ describe('POST /api/agent-chat/start', () => {
     expect(res.status).toBe(400);
   });
 
-  it('calls startChat mutation, runs no welcome turn (portal#2994 W1), returns shaped payload', async () => {
+  it('calls startChat mutation, then the server\'s welcome turn, and returns the shaped payload', async () => {
+    mockRunChatTurn.mockResolvedValueOnce(applied({ assistantMessage: 'Welcome!', stageTransitioned: false, newStageName: null, conversationHandoff: null }));
     mockRequest.mockResolvedValueOnce({
       startChat: {
         chatId: 'chat-1',
@@ -117,9 +118,10 @@ describe('POST /api/agent-chat/start', () => {
       chatId: 'chat-1',
       conversationName: 'deep-dive',
       stageName: 'intro',
-      welcomeMessage: null,
+      welcomeMessage: 'Welcome!',
       welcomeError: null,
       welcomePartial: false,
+      welcomeBlocked: false,
       conversationCompleted: null,
       detourReturned: false,
       rejectedNextStage: null,
@@ -134,7 +136,8 @@ describe('POST /api/agent-chat/start', () => {
     const [, vars] = mockRequest.mock.calls[0];
     // portal#2994: no llmModel either: the portal resolves no config, so it has no model to report.
     expect(vars).toEqual({ agentRef: 'a1', appRef: 'app-1', conversationName: 'deep-dive', scope: 'private' });
-    expect(mockRunChatTurn).not.toHaveBeenCalled();
+    expect(mockRunChatTurn).toHaveBeenCalledTimes(1);
+    expect(mockRunChatTurn.mock.calls[0][0]).toMatchObject({ chatId: 'chat-1', userMessage: null });
   });
 
   it('defaults conversationName to null when omitted', async () => {

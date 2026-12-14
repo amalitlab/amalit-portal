@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
 import { gqlClient } from '$lib/server/api';
 import { RUN_CHAT_TURN_MUTATION } from '$lib/server/queries';
-import { ChatError, CHAT_ERROR, returnedTurnCode, type ChatErrorCode } from './chatError.js';
+import { aiConfigChoiceVariable } from './aiConfigChoice.js';
+import { ChatError, CHAT_ERROR, returnedTurnCode, welcomeReturnedCode, type ChatErrorCode } from './chatError.js';
 
 /** Result of a single chat turn surfaced to the frontend. */
 export interface ChatTurnResult {
@@ -73,6 +74,9 @@ export function newClientKey(): string {
  * writes the user message, makes the one model call with the chat's own stored-key config and applies the reply. The
  * portal resolves no AI config and calls no provider.
  *
+ * `userMessage: null` is the welcome turn (hadron-server#6226): nothing is stored as the user's, and only a chat with no
+ * messages takes it. `aiConfigChoice` is stored with the chat and used for this turn.
+ *
  * Thrown refusals (busy, rate limit, quota, no config, missing chat, bad input) come before the user message is
  * written; they are rethrown for `publicChatError`. A returned FAILED / UNKNOWN is a `saved` outcome, never a throw.
  * The portal sends each key once: a lost answer is recovered by the CALLER sending the same key again.
@@ -80,18 +84,20 @@ export function newClientKey(): string {
 export async function runChatTurn(args: {
   token: string | null;
   chatId: string;
-  userMessage: string;
+  userMessage: string | null;
   clientKey: string;
+  aiConfigChoice?: string;
 }): Promise<ChatTurnOutcome> {
-  const { token, chatId, userMessage, clientKey } = args;
+  const { token, chatId, userMessage, clientKey, aiConfigChoice } = args;
   const { runChatTurn: t } = await gqlClient(token).request<{ runChatTurn: ServerTurn }>(RUN_CHAT_TURN_MUTATION, {
     chatId,
     userMessage,
     clientKey,
+    ...aiConfigChoiceVariable(aiConfigChoice),
   });
 
   if (t.state !== 'APPLIED' || t.response === null) {
-    const code = returnedTurnCode(t);
+    const code = userMessage === null ? welcomeReturnedCode(t) : returnedTurnCode(t);
     return { kind: 'saved', code, message: CHAT_ERROR[code], state: t.state, replayed: t.replayed === true };
   }
 
@@ -122,9 +128,9 @@ export async function runChatTurn(args: {
 
 /**
  * The Tester's form: a turn it starts itself, with a fresh key, that must apply. A `saved` outcome becomes a
- * `ChatError` with the outcome's own fixed copy, so a run reports why it has no reply.
+ * `ChatError` with the outcome's own fixed copy, so a run reports why it has no reply. `null` is the welcome turn.
  */
-export async function runTesterTurn(token: string | null, chatId: string, userMessage: string): Promise<ChatTurnResult> {
+export async function runTesterTurn(token: string | null, chatId: string, userMessage: string | null): Promise<ChatTurnResult> {
   const outcome = await runChatTurn({ token, chatId, userMessage, clientKey: newClientKey() });
   if (outcome.kind === 'saved') throw new ChatError(outcome.code);
   return outcome.turn;

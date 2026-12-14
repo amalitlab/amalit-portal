@@ -17,11 +17,12 @@ const MAX_TOTAL_MESSAGE_BYTES = 100_000;
  * POST /api/agent-chat/test-persona
  *
  * Backs the Tester's "Scripted persona (multi-turn)" section. Runs a
- * scripted conversation against the agent's chatbot: one server-run turn
- * (`runChatTurn`, portal#2994) per scripted message, each with its own key,
- * until the script runs out or the bot ends the chat. Every message is
+ * scripted conversation against the agent's chatbot: a welcome turn, then one
+ * server-run turn (`runChatTurn`, portal#2994) per scripted message, each with
+ * its own key, until the script runs out or the bot ends the chat, including
+ * on the welcome turn before any scripted message is sent. Every message is
  * scripted (hrn:node:hadronmemory.com:specs:cor:cht:040:01); nothing here
- * generates a persona message with a model. No welcome turn runs (W1).
+ * generates a persona message with a model.
  *
  * The report is built from startChat's result and what each turn
  * returns: the turns themselves, the stage transitions and conversation
@@ -143,11 +144,24 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 
     const { chatId } = startResult.startChat;
 
-    // 2. One server turn per scripted message, opening message first.
-    const allMessages = [body.openingMessage, ...(body.followUpMessages ?? [])];
-    let endedAtStep: number | null = null;
+    // 2. Run the welcome turn (agent greets the persona)
+    const welcomeTurn = await runTesterTurn(locals.token, chatId, null);
 
-    for (let i = 0; i < allMessages.length; i++) {
+    turns.push({
+      step: 0,
+      role: 'assistant',
+      message: welcomeTurn.assistantMessage,
+      stageTransitioned: welcomeTurn.stageTransitioned,
+      newStageName: welcomeTurn.newStageName,
+      conversationHandoff: welcomeTurn.conversationHandoff,
+      onTrack: welcomeTurn.onTrack,
+    });
+
+    // 3. One server turn per scripted message, opening message first.
+    const allMessages = [body.openingMessage, ...(body.followUpMessages ?? [])];
+    let endedAtStep: number | null = welcomeTurn.chatEnded ? 0 : null;
+
+    for (let i = 0; !welcomeTurn.chatEnded && i < allMessages.length; i++) {
       const userMessage = allMessages[i];
       turns.push({ step: i + 1, role: 'user', message: userMessage });
 

@@ -110,12 +110,15 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 
     const { chatId, conversationName, stageName } = startResult.startChat;
 
-    // portal#2994: the server runs the turn (`runChatTurn`) with a fresh key; no welcome turn runs first (W1), so
-    // the message lands in the stage startChat opened unless this turn moves it.
+    // Welcome turn: the reply is discarded (the Tester probes user-driven behaviour), but any stage or conversation
+    // transition it triggers MUST flow forward, or routeTrace lies about where the user message landed. The server runs
+    // both turns (hadron-server#6226), each with its own key.
+    const welcomeTurn = await runTesterTurn(locals.token, chatId, null);
     const turn = await runTesterTurn(locals.token, chatId, body.message);
 
-    const finalConversation = turn.conversationHandoff ?? conversationName ?? null;
-    const finalStage = turn.newStageName ?? stageName ?? null;
+    const finalConversation =
+      turn.conversationHandoff ?? welcomeTurn.conversationHandoff ?? conversationName ?? null;
+    const finalStage = turn.newStageName ?? welcomeTurn.newStageName ?? stageName ?? null;
 
     // NOTE: `personaName` is **metadata-only**. `runChatTurn` takes no
     // persona override, and nothing else in the platform applies one

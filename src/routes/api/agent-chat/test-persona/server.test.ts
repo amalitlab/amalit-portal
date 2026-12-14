@@ -16,20 +16,24 @@ import { asTesterManager } from '$lib/test/tester-manage';
 
 const mockRequest = vi.fn();
 const mockRunChatTurn = vi.fn();
+// The welcome turn (no user message) has its own mock, so the queued answers are all for user messages.
+const mockWelcomeTurn = vi.fn();
 
 vi.mock('$lib/server/api', () => ({
   gqlClient: () => ({ request: (q: string, v?: unknown) => asTesterManager(mockRequest, { visibleAgentIds: ['agent-1'] })(q, v) }),
 }));
 
 // portal#2994: each scripted message is one server turn (`runTesterTurn` -> runChatTurn); its wire is pinned in
-// server-turn-2994.test.ts. No welcome turn runs first (W1).
+// server-turn-2994.test.ts. The welcome turn runs first.
 vi.mock('$lib/server/llm/agentChatTurn.js', () => ({
-  runTesterTurn: (token: string, chatId: string, userMessage: string) => mockRunChatTurn({ token, chatId, userMessage }),
+  runTesterTurn: (token: string, chatId: string, userMessage: string | null) =>
+    userMessage === null ? mockWelcomeTurn({ token, chatId }) : mockRunChatTurn({ token, chatId, userMessage }),
 }));
 
 beforeEach(() => {
   mockRequest.mockReset();
   mockRunChatTurn.mockReset();
+  mockWelcomeTurn.mockReset().mockResolvedValue({ assistantMessageId: 'msg-0', assistantMessage: 'Welcome!', stageTransitioned: false, newStageName: null, conversationHandoff: null, chatEnded: false, onTrack: true, offTrackReason: null });
   // #441's limiter is process-local and this endpoint allows 10/min.
   __resetRateLimit();
 });
@@ -146,6 +150,7 @@ describe('POST /api/agent-chat/test-persona', () => {
     expect(mockRunChatTurn).toHaveBeenCalledTimes(1);
     expect(mockRunChatTurn.mock.calls[0][0].userMessage).toBe('hello');
     expect(report.turns).toEqual([
+      expect.objectContaining({ step: 0, role: 'assistant', message: 'Welcome!' }),
       expect.objectContaining({ step: 1, role: 'user', message: 'hello' }),
       expect.objectContaining({ step: 1, role: 'assistant', message: 'Goodbye.' }),
     ]);

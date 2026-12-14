@@ -2799,8 +2799,8 @@ export const START_CHAT_MUTATION = /* GraphQL */ `
  * key never reaches the portal. FAILED and UNKNOWN are returned, not thrown.
  */
 export const RUN_CHAT_TURN_MUTATION = /* GraphQL */ `
-  mutation RunChatTurn($chatId: String!, $userMessage: String!, $clientKey: String!) {
-    runChatTurn(chatId: $chatId, userMessage: $userMessage, clientKey: $clientKey) {
+  mutation RunChatTurn($chatId: String!, $userMessage: String, $clientKey: String!, $aiConfigChoice: String) {
+    runChatTurn(chatId: $chatId, userMessage: $userMessage, clientKey: $clientKey, aiConfigChoice: $aiConfigChoice) {
       turnId
       state
       replayed

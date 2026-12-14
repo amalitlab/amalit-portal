@@ -18,6 +18,8 @@ import { asTesterManager } from '$lib/test/tester-manage';
 
 const mockRequest = vi.fn();
 const mockRunChatTurn = vi.fn();
+// The welcome turn (no user message) has its own mock, so the queued answers are all for user messages.
+const mockWelcomeTurn = vi.fn();
 const mockJudgeAgentReply = vi.fn();
 
 vi.mock('$lib/server/api', () => ({
@@ -25,9 +27,10 @@ vi.mock('$lib/server/api', () => ({
 }));
 
 // portal#2994: a fixture replay is one server turn (`runTesterTurn` -> runChatTurn, wire pinned in
-// ../server-turn-2994.test.ts). No config resolution and no welcome turn (W1).
+// ../server-turn-2994.test.ts). No config resolution; the welcome turn runs first.
 vi.mock('$lib/server/llm/agentChatTurn.js', () => ({
-  runTesterTurn: (token: string, chatId: string, userMessage: string) => mockRunChatTurn({ token, chatId, userMessage }),
+  runTesterTurn: (token: string, chatId: string, userMessage: string | null) =>
+    userMessage === null ? mockWelcomeTurn({ token, chatId }) : mockRunChatTurn({ token, chatId, userMessage }),
 }));
 
 vi.mock('$lib/server/agent-tester/llm-judge', async () => {
@@ -43,6 +46,7 @@ vi.mock('$lib/server/agent-tester/llm-judge', async () => {
 beforeEach(() => {
   mockRequest.mockReset();
   mockRunChatTurn.mockReset();
+  mockWelcomeTurn.mockReset().mockResolvedValue({ assistantMessageId: 'msg-0', assistantMessage: 'Welcome!', stageTransitioned: false, newStageName: null, conversationHandoff: null, chatEnded: false, onTrack: true, offTrackReason: null });
   mockJudgeAgentReply.mockReset();
   // #441's limiter is a process-local Map keyed on the caller's token, and
   // every case here uses the same one — so its budget (10/min) was being spent
@@ -126,7 +130,7 @@ function setupChat(opts: {
     if (query === UPDATE_NODE_MUTATION) return { updateNode: { id: 'n', loc: 'fixtures:abc' } };
     throw new Error(`Unexpected query: ${query.slice(0, 40)}`);
   });
-  // The fixture's one turn.
+  // The fixture's user-message turn.
   mockRunChatTurn
     .mockResolvedValueOnce({
       assistantMessage: opts.replyText ?? 'Hi! Welcome.',
@@ -137,6 +141,16 @@ function setupChat(opts: {
 }
 
 describe('POST /api/agent-chat/fixtures/run', () => {
+  it('a welcome turn that ends the chat is that fixture\'s error, and the fixture message is never sent', async () => {
+    setupChat({ nodes: [fixtureNode('fixtures:abc')] });
+    mockWelcomeTurn.mockResolvedValueOnce({ assistantMessage: 'bye', assistantMessageId: 'msg-0', chatEnded: true });
+    const POST = await importPOST();
+    const res = await POST(ev({ body: { agentId: 'agent-aaa', fixtureLoc: 'fixtures:abc' } }));
+    const body = await res.json();
+    expect(body.results[0].error).toBe('Chat ended during the welcome turn before the fixture message was sent.');
+    expect(mockRunChatTurn).not.toHaveBeenCalled();
+  });
+
   it('portal#2994: startChat carries no model; one server turn sends the fixture message', async () => {
     setupChat({ nodes: [fixtureNode('fixtures:abc')] });
     const POST = await importPOST();

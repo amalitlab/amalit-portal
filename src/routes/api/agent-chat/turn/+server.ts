@@ -1,10 +1,11 @@
+import { readAiConfigChoice } from '$lib/server/llm/aiConfigChoice.js';
 import { isClientKey, runChatTurn } from '$lib/server/llm/agentChatTurn.js';
 import { CHAT_ERROR, publicChatError } from '$lib/server/llm/chatError.js';
 import type { RequestHandler } from './$types';
 
 /**
  * POST /api/agent-chat/turn
- * Body: { agentId: string, chatId: string, userMessage: string, clientKey: string, appId? }
+ * Body: { agentId: string, chatId: string, userMessage: string, clientKey: string, appId?, aiConfigChoice? }
  *
  * portal#2994: one turn, run by the server (`runChatTurn`, hadron-server#1418). The browser chooses `clientKey` per
  * send and sends the SAME key again only to recover a lost answer; the server then returns the stored turn without a
@@ -17,7 +18,8 @@ import type { RequestHandler } from './$types';
  *   IS stored, so 409 with `partialTurn: true` and the outcome's fixed copy. The page reloads and never refills the
  *   input (portal#916's path): a resend would store the message twice.
  *
- * `aiConfigChoice` is no longer taken here: `runChatTurn` has none, so the choice is made at start (#2994 C1).
+ * `aiConfigChoice` (the user's pick, portal#1963) goes with the turn (hadron-server#6226). A choice the server refuses
+ * writes nothing.
  */
 export const POST: RequestHandler = async ({ request, locals }) => {
   if (!locals.token) return json({ error: 'Unauthorized' }, 401);
@@ -33,7 +35,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
     return json({ error: 'Invalid JSON body' }, 400);
   }
-  const body = parsed as { agentId?: unknown; chatId?: unknown; userMessage?: unknown; clientKey?: unknown };
+  const body = parsed as { agentId?: unknown; chatId?: unknown; userMessage?: unknown; clientKey?: unknown; aiConfigChoice?: unknown };
   if (!isNonEmptyString(body.agentId) || !isNonEmptyString(body.chatId) || !isNonEmptyString(body.userMessage)) {
     return json({ error: 'agentId, chatId, and userMessage are required' }, 400);
   }
@@ -45,12 +47,18 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     return json({ error: 'clientKey must be 1 to 200 characters' }, 400);
   }
 
+  const choice = readAiConfigChoice(body.aiConfigChoice);
+  if (!choice.ok) {
+    return json({ error: 'aiConfigChoice must be a config id or "default"' }, 400);
+  }
+
   try {
     const outcome = await runChatTurn({
       token: locals.token,
       chatId: body.chatId,
       userMessage: body.userMessage,
       clientKey: body.clientKey,
+      aiConfigChoice: choice.value,
     });
     if (outcome.kind === 'saved') {
       return json({ error: outcome.message, code: outcome.code, partialTurn: true }, 409);

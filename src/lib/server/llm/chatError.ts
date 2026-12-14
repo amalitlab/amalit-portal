@@ -63,6 +63,10 @@ export const CHAT_ERROR = {
   turnInFlight: t('agent-chat.error.turn-in-flight', 'Your message was saved and the reply is still being written. Reload the chat in a moment.'),
   turnReload: t('agent-chat.error.turn-reload', 'Your message was sent and the reply was saved. Reload the chat to see it.'),
   pageOutdated: t('agent-chat.error.page-outdated', 'This page is out of date. Reload it, then send your message again.'),
+  // hadron-server#6226: a welcome turn with no applied reply. Nothing of the user's was written, so neither says so.
+  welcomeNoReply: t('agent-chat.error.welcome-no-reply', 'The AI returned no greeting.'),
+  welcomeUnknown: t('agent-chat.error.welcome-unknown', "The AI didn't answer in time, and may still post a greeting."),
+  fixtureEndedWelcome: t('agent-chat.error.fixture-ended-welcome', 'Chat ended during the welcome turn before the fixture message was sent.'),
   failed: t('agent-chat.error.failed', 'Chat request failed. Please try again.'),
 } as const;
 
@@ -182,6 +186,18 @@ export function returnedTurnCode(outcome: { state: string; errorCode: string | n
   if (Object.hasOwn(SAVED_REPLY_REFUSALS, code)) return outcome.assistantMessageId ? SAVED_REPLY_REFUSALS[code] : 'turnNotApplied';
   if (Object.hasOwn(RETURNED_FAILURES, code)) return RETURNED_FAILURES[code];
   return outcome.state === 'UNKNOWN' ? 'turnOutcomeUnknown' : 'turnNotApplied';
+}
+
+/**
+ * The same for a welcome turn (hadron-server#6226), which stores no user message: the turn copy ("Your message was
+ * saved") would be false. A saved reply whose routing was refused keeps its partial code, so the page reloads it; a
+ * failed welcome stores no reply.
+ */
+export function welcomeReturnedCode(outcome: { state: string; errorCode: string | null; assistantMessageId: string | null }): ChatErrorCode {
+  const code = outcome.errorCode ?? '';
+  if (outcome.state === 'FAILED' && outcome.assistantMessageId && Object.hasOwn(SAVED_REPLY_REFUSALS, code)) return SAVED_REPLY_REFUSALS[code];
+  if (outcome.state !== 'FAILED') return 'welcomeUnknown';
+  return code === 'QUOTA_EXCEEDED' ? 'quotaExceeded' : 'welcomeNoReply';
 }
 
 /** Status per portal code: "fix the setup first" 409, the caller's own input 400, limits 429, a missing chat 404; else 500. */

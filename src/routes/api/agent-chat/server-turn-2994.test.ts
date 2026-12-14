@@ -264,19 +264,6 @@ describe('turn route: returned FAILED / UNKNOWN (the user message is stored) rel
   });
 });
 
-describe('start route: no welcome model call (W1)', () => {
-  it('starts the chat and makes no turn, no key resolution and no SDK call', async () => {
-    handlers.startChat = () => startChat();
-    const { POST } = await import('./start/+server');
-    const res = await POST({ request: post('start', { agentId: 'a', appId: 'app-1' }), locals: { token: 't' } } as never);
-    const body = JSON.parse(await res.text());
-    expect(res.status).toBe(200);
-    expect(body).toMatchObject({ chatId: 'chat-1', welcomeMessage: null, welcomeError: null, stageName: 'hello' });
-    expect(ops()).toEqual(['startChat']);
-    expect(sdkCalls).toEqual([]);
-  });
-});
-
 describe('tester: test-run, persona and fixtures run on the server', () => {
   it('test-run: one runChatTurn with a fresh key, the judge by assistantMessageId, no SDK call', async () => {
     handlers.startChat = () => startChat();
@@ -291,14 +278,15 @@ describe('tester: test-run, persona and fixtures run on the server', () => {
     expect(res.status).toBe(200);
     expect(body.reply).toBe('Hello from the server');
     expect(body.assertion).toMatchObject({ verdict: 'pass', judgeScore: 0.9 });
-    const turn = calls.find((c) => c.op === 'runChatTurn')!;
+    const [welcome, turn] = calls.filter((c) => c.op === 'runChatTurn');
+    expect(welcome.vars).toMatchObject({ chatId: 'chat-1', userMessage: null });
     expect(turn.vars).toMatchObject({ chatId: 'chat-1', userMessage: 'hi' });
     expect(typeof turn.vars.clientKey).toBe('string');
     const judge = calls.find((c) => c.op === 'judgeChatReply')!;
     expect(judge.vars).toMatchObject({ chatId: 'chat-1', messageId: 'msg-1', criterion: 'is polite' });
     expect(judge.vars.clientKey).not.toBe(turn.vars.clientKey);
     for (const op of DECRYPTING) expect(ops()).not.toContain(op);
-    expect(calls.filter((c) => c.op === 'runChatTurn')).toHaveLength(1);
+    expect(calls.filter((c) => c.op === 'runChatTurn')).toHaveLength(2);
     expect(sdkCalls).toEqual([]);
   });
 
@@ -345,7 +333,7 @@ describe('tester: test-run, persona and fixtures run on the server', () => {
     expect(body.code).toBe('noServerConfig');
   });
 
-  it('test-persona: one runChatTurn per scripted message, each with its own key, no SDK call', async () => {
+  it('test-persona: a welcome turn, then one runChatTurn per scripted message, each with its own key, no SDK call', async () => {
     handlers.startChat = () => startChat();
     handlers.runChatTurn = () => applied();
     const { POST } = await import('./test-persona/+server');
@@ -355,8 +343,8 @@ describe('tester: test-run, persona and fixtures run on the server', () => {
     } as never);
     expect(res.status).toBe(200);
     const turns = calls.filter((c) => c.op === 'runChatTurn');
-    expect(turns.map((c) => c.vars.userMessage)).toEqual(['one', 'two', 'three']);
-    expect(new Set(turns.map((c) => c.vars.clientKey)).size).toBe(3);
+    expect(turns.map((c) => c.vars.userMessage)).toEqual([null, 'one', 'two', 'three']);
+    expect(new Set(turns.map((c) => c.vars.clientKey)).size).toBe(4);
     for (const op of DECRYPTING) expect(ops()).not.toContain(op);
     expect(sdkCalls).toEqual([]);
   });

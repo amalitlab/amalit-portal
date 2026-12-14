@@ -8,7 +8,7 @@
  *
  * portal#2994: the server now runs every turn with the chat's own config (`runChatTurn`), so the portal resolves no
  * config at all, and the resolution half of this suite (which config the PORTAL ran, BLIND F1/F2) went with it.
- * `runChatTurn` takes no choice, so a choice is made at start only (#2994 C1): the turn route sends none.
+ * `runChatTurn` takes the pick on a turn too (hadron-server#6226), so it can change mid-chat.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { RUN_CHAT_TURN_MUTATION, START_CHAT_MUTATION } from '$lib/server/queries';
@@ -87,10 +87,10 @@ describe('portal#1963 /start', () => {
   });
 });
 
-describe('portal#1963 /turn (portal#2994 C1)', () => {
-  it('a turn sends no choice: runChatTurn takes none, so the chat keeps the one it started with', async () => {
+describe('portal#1963 /turn', () => {
+  it('a turn sends the pick to runChatTurn (hadron-server#6226)', async () => {
     const res = await turn({ agentId: 'agent-1', chatId: 'chat-1', userMessage: 'hi', appId: 'app-1', aiConfigChoice: 'cfg-smart', clientKey: 'k1' });
     expect(res.status).toBe(200);
-    expect(callsOf(RUN_CHAT_TURN_MUTATION)).toEqual([{ chatId: 'chat-1', userMessage: 'hi', clientKey: 'k1' }]);
+    expect(callsOf(RUN_CHAT_TURN_MUTATION)).toEqual([{ chatId: 'chat-1', userMessage: 'hi', clientKey: 'k1', aiConfigChoice: 'cfg-smart' }]);
   });
 });

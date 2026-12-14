@@ -20,6 +20,8 @@ import { asTesterManager } from '$lib/test/tester-manage';
 
 const mockRequest = vi.fn();
 const mockRunChatTurn = vi.fn();
+// The welcome turn (no user message) has its own mock, so the queued answers below are all for the user's message.
+const mockWelcomeTurn = vi.fn();
 const mockJudgeAgentReply = vi.fn();
 // #808: the failure modes that produce `unevaluated` are only reachable by
 // overloading the host, which is how the wrong verdict stayed invisible. The
@@ -34,7 +36,7 @@ vi.mock('$lib/server/api', () => ({
 // portal#2994: the Tester's turn is the server's (`runTesterTurn` -> runChatTurn); its wire is pinned in
 // server-turn-2994.test.ts. These suites are about the route around it.
 vi.mock('$lib/server/llm/agentChatTurn.js', () => ({
-  runTesterTurn: (...args: unknown[]) => mockRunChatTurn(...args),
+  runTesterTurn: (...args: unknown[]) => (args[2] === null ? mockWelcomeTurn(...args) : mockRunChatTurn(...args)),
 }));
 
 vi.mock('$lib/server/agent-tester/llm-judge', async () => {
@@ -61,6 +63,7 @@ vi.mock('$lib/server/safe-regex', async () => {
 beforeEach(async () => {
   mockRequest.mockReset();
   mockRunChatTurn.mockReset();
+  mockWelcomeTurn.mockReset().mockResolvedValue({ assistantMessageId: 'msg-0', assistantMessage: 'Welcome!', stageTransitioned: false, newStageName: null, conversationHandoff: null, chatEnded: false, onTrack: true, offTrackReason: null });
   mockJudgeAgentReply.mockReset();
   // Same shared-budget hazard as the fixtures/run suite: #441's limiter is
   // process-local and every case uses one token. This file's budget is 30/min
@@ -113,7 +116,7 @@ function mockHappyPath() {
     // Any other GraphQL call is unexpected for the happy path.
     throw new Error(`Unexpected query: ${query.slice(0, 40)}`);
   });
-  // One server turn: the user message (portal#2994 runs no welcome turn).
+  // The user-message turn; the welcome turn before it is `mockWelcomeTurn`.
   mockRunChatTurn
     .mockResolvedValueOnce({
       assistantMessageId: 'msg-1',
