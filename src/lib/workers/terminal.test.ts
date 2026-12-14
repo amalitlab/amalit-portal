@@ -174,3 +174,83 @@ describe('#1948 read-time staleness', () => {
     expect(terminalBadge({status:'quantum',reason:'solar_flare',checkedAt:at(8*60*60_000)}, false, NOW)).toBeNull();
   });
 });
+
+// portal#3290 (hadron-server#6399): after a worker moves host, the stored report of the old host
+// must not decide its status, and a host that runs no sweep is "No sweep", not "Stale". Display
+// rules only: the stored report is never changed (cor:agt:070:08).
+describe('#3290 host-aware terminal status', () => {
+  const at = (msAgo: number) => new Date(NOW - msAgo).toISOString();
+  const report = (host: string, msAgo: number, status = 'busy') => ({ status, checkedAt: at(msAgo), host: { id: host } });
+  const view = (over: Partial<NonNullable<Parameters<typeof terminalBadge>[3]>> = {}) => ({
+    assignedHostIds: ['m1-qa'] as string[] | null,
+    sweep: { 'm1-qa': 'ran', orca1: 'ran' } as Record<string, 'ran' | 'none' | 'unknown'>,
+    sweepMode: 'APPLY' as string | null | undefined,
+    ...over,
+  });
+  const MIN = 60_000;
+
+  it('ignores a report from a host the worker is no longer assigned to: it reads as Not reported', () => {
+    const b = terminalBadge(report('orca1', 5 * MIN), true, NOW, view());
+    expect(b?.state).toBe('not-reported');
+    expect(b?.label).toBe('Not reported');
+    expect(b?.reason).toBeNull();
+  });
+
+  it('ignores a stale report from an unassigned host too, not as Stale', () => {
+    expect(terminalBadge(report('orca1', 40 * MIN), true, NOW, view())?.state).toBe('not-reported');
+  });
+
+  it('a worker assigned to no host has no report that counts', () => {
+    expect(terminalBadge(report('orca1', 5 * MIN), true, NOW, view({ assignedHostIds: [] }))?.state).toBe('not-reported');
+  });
+
+  it('keeps a report from an assigned host', () => {
+    expect(terminalBadge(report('m1-qa', 5 * MIN, 'idle'), true, NOW, view())?.state).toBe('idle');
+  });
+
+  it('an unknown assignment (null) keeps today’s label rather than guess', () => {
+    expect(terminalBadge(report('orca1', 5 * MIN), true, NOW, view({ assignedHostIds: null }))?.state).toBe('busy');
+  });
+
+  it('an old report from a host with no recorded sweep reads No sweep, not Stale', () => {
+    const b = terminalBadge(report('m1-qa', 40 * MIN), true, NOW, view({ sweep: { 'm1-qa': 'none' } }));
+    expect(b?.state).toBe('no-sweep');
+    expect(b?.label).toBe('No sweep');
+    expect(b?.reason).toBeNull();
+  });
+
+  it('a host that reported and stopped still reads Stale', () => {
+    expect(terminalBadge(report('m1-qa', 40 * MIN), true, NOW, view())?.label).toBe('Stale');
+  });
+
+  it('sweepMode OFF reads No sweep even where a run was once recorded', () => {
+    expect(terminalBadge(report('m1-qa', 40 * MIN), true, NOW, view({ sweepMode: 'OFF' }))?.label).toBe('No sweep');
+  });
+
+  it('a null or missing sweepMode is unknown, never OFF', () => {
+    expect(terminalBadge(report('m1-qa', 40 * MIN), true, NOW, view({ sweepMode: null }))?.label).toBe('Stale');
+    expect(terminalBadge(report('m1-qa', 40 * MIN), true, NOW, view({ sweepMode: undefined }))?.label).toBe('Stale');
+  });
+
+  it('an unreadable sweep record keeps Stale rather than guess', () => {
+    expect(terminalBadge(report('m1-qa', 40 * MIN), true, NOW, view({ sweep: { 'm1-qa': 'unknown' } }))?.label).toBe('Stale');
+  });
+
+  it('No sweep never hides a fresh report', () => {
+    const b = terminalBadge(report('m1-qa', 5 * MIN), true, NOW, view({ sweep: { 'm1-qa': 'none' }, sweepMode: 'OFF' }));
+    expect(b?.state).toBe('busy');
+    expect(b?.label).toBe('Busy');
+  });
+
+  it('without a host view, or a report naming no host, nothing changes', () => {
+    expect(terminalBadge(report('orca1', 40 * MIN), true, NOW)?.label).toBe('Stale');
+    expect(terminalBadge({ status: 'busy', checkedAt: at(5 * MIN) }, true, NOW, view())?.state).toBe('busy');
+  });
+
+  it('does not change the stored report', () => {
+    const r = report('orca1', 5 * MIN);
+    const before = JSON.stringify(r);
+    terminalBadge(r, true, NOW, view());
+    expect(JSON.stringify(r)).toBe(before);
+  });
+});
