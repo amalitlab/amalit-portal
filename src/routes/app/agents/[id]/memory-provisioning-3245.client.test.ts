@@ -37,9 +37,9 @@ describe('Agent installation after memory provisioning removal (#3245)', () => {
   });
 
   it('does not render a provisioning row even if an older response still contains it', async () => {
-    const section = await show({ memoryProvisioning: { appMemory: 'legacy-value' } });
+    const section = await show({ memoryProvisioning: { appMemory: 'shared' } });
     expect(section.textContent).toContain('Max members');
     expect(section.textContent).not.toContain('App memory');
-    expect(section.textContent).not.toContain('legacy-value');
+    expect(section.textContent).not.toContain('shared');
   });
 });

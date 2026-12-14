@@ -1249,16 +1249,10 @@
       {/if}
 
       <!-- Installation (008-agent-installation T068) -->
-      {#if agent.memoryProvisioning || agent.installationPolicy || (agent.imports?.length ?? 0) > 0 || agent.appCount !== undefined}
+      {#if agent.installationPolicy || (agent.imports?.length ?? 0) > 0 || agent.appCount !== undefined}
         <section class="max-w-lg">
           <h2 class="mb-3 font-semibold text-zinc-900 dark:text-white">Installation</h2>
           <div class="rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900 divide-y divide-zinc-200 dark:divide-zinc-800 overflow-hidden">
-            {#if agent.memoryProvisioning}
-              <div class="flex items-center justify-between px-5 py-3">
-                <span class="text-sm text-zinc-500">App memory</span>
-                <span class="text-sm font-medium text-zinc-900 dark:text-white">{agent.memoryProvisioning.appMemory}</span>
-              </div>
-            {/if}
             {#if agent.installationPolicy}
               <div class="flex items-center justify-between px-5 py-3">
                 <span class="text-sm text-zinc-500">Max members</span>
