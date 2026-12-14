@@ -1,4 +1,5 @@
 import { composeNodeUrn } from './compose-node-urn';
+import { formatUrn, hasSchemePrefix, parseUrn, splitNodeUrn } from './parse-urn';
 
 /**
  * #1164 — the Move dialog's Location mode. The destination `target` URN stays
@@ -20,8 +21,68 @@ export function locOfSameMemoryTarget(memoryUrn: string, target: string): string
   return target.startsWith(prefix) ? target.slice(prefix.length) : null;
 }
 
-/** The destination for a Location typed in the node's own memory; '' when blank. */
+/**
+ * #3298 — a URN of some other kind (`hrn:mem:`, `hrn:memory:`, `hrn:agent:` …).
+ * It is neither a node URN nor a loc, so it must never be composed into one.
+ */
+export function isNonNodeUrn(raw: string): boolean {
+  return /^(?:hrn|urn):(?!node:)[a-z][a-z-]*:/i.test(raw.trim());
+}
+
+/**
+ * #3298 — the ONE test for "this is already a full node URN", used by every move
+ * input (the action, the full-URN field, Settings, Location). A string that is
+ * already a URN is the destination as written; nothing may compose a memory
+ * prefix in front of it (hrn:node:hadronmemory.com:specs:cor:urn:010:02: a reference's meaning comes from the
+ * reference itself, never from request context).
+ */
+export function isFullNodeUrn(raw: string): boolean {
+  const value = raw.trim();
+  if (isNonNodeUrn(value)) return false;
+  try {
+    const prefixed = hasSchemePrefix(value);
+    // An unprefixed loc is ambiguous; only the legacy :: hierarchy can qualify
+    // without a type prefix (portal#1529 compatibility ruling).
+    if (!prefixed && !value.includes('::')) return false;
+    splitNodeUrn(value);
+    // Grammar validation alone needs a type. Add it only to the validation copy
+    // of a legacy input; never replace the submitted ownership identity.
+    return parseUrn(prefixed ? value : formatUrn('node', value)).type === 'node';
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Looks like a URN (a scheme prefix, or the legacy `::` hierarchy) whether or not
+ * it parses. Such a string is never a bare loc: composing this memory's prefix
+ * in front of it is the #3298 defect, so it is either a valid destination or
+ * refused.
+ */
+function isUrnShaped(raw: string): boolean {
+  const value = raw.trim();
+  return value.includes('::') || /^(?:hrn|urn):/i.test(value);
+}
+
+/** Why a typed destination is refused before it is sent, or null when it is not. */
+export function moveTargetProblem(raw: string): string | null {
+  const value = raw.trim();
+  if (!value || isFullNodeUrn(value) || !isUrnShaped(value)) return null;
+  return isNonNodeUrn(value)
+    ? 'That is not a node URN. Enter a node URN (hrn:node:<root>:<memory>:<loc>) or a loc in this memory.'
+    : 'That is not a valid node URN. Enter a node URN (hrn:node:<root>:<memory>:<loc>, lowercase) or a loc in this memory.';
+}
+
+/**
+ * The destination for a Location typed in the node's own memory; '' when blank.
+ * A full URN (or any URN) is the destination as written: it may be another
+ * memory, and the dialog then shows the full URN (#3298).
+ */
 export function sameMemoryTarget(memoryUrn: string, location: string): string {
   const loc = location.trim();
-  return memoryUrn && loc ? composeNodeUrn(memoryUrn, loc) : '';
+  if (!loc) return '';
+  // A URN, valid or not, is never composed under this memory's prefix; an invalid
+  // one is refused by moveTargetProblem.
+  if (isFullNodeUrn(loc) || isUrnShaped(loc)) return loc;
+  return memoryUrn ? composeNodeUrn(memoryUrn, loc) : '';
 }

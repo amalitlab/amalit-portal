@@ -1397,6 +1397,16 @@
   // the full-URN field is the cross-memory path. `target` stays the one value
   // that is submitted in both modes.
   let moveFullUrn = $state(false);
+  // #3298: a URN typed into Location that points outside this memory. The dialog
+  // swaps to the full-URN field so the destination memory is visible, and the
+  // swap keeps the typing going there instead of dropping the focus.
+  async function showFullUrnField() {
+    moveFullUrn = true;
+    await tick();
+    const field = document.getElementById('moveTarget') as HTMLInputElement | null;
+    field?.focus();
+    field?.setSelectionRange(field.value.length, field.value.length);
+  }
   let deleteOpen = $state(false);
   // #621: closing the delete confirmation drops the subtree consent — a
   // cancelled/reopened dialog (or a new target, or a jump to the Settings
@@ -3770,6 +3780,7 @@
                     invalid={!!$moveErrors.target?.[0]}
                     error={$moveErrors.target?.[0]}
                     describedby={$moveErrors.target?.[0] ? 'moveTargetHint moveTargetError' : 'moveTargetHint'}
+                    onForeignTarget={showFullUrnField}
                   />
                   <p id="moveTargetHint" class="mt-1 text-xs text-zinc-400">
                     {t('node-actions.move-location-hint', 'The node’s path in this memory — change it to rename or reparent. Fails if a node already lives there.')}
