@@ -281,4 +281,19 @@ describe('#3290 host-aware terminal status', () => {
       expect(terminalHostViewOf(hosts, id, 'APPLY')?.assignedHostIds).toEqual([]);
     }
   });
+
+  // Peter's ruling on the partial-read finding: OFF decides only after this host's sweep read answered.
+  it('OFF with this host’s runs read failed keeps an assigned host’s old report Stale', () => {
+    expect(terminalBadge(report('m1-qa', 40 * MIN), true, NOW, view({ sweepMode: 'OFF', sweep: { 'm1-qa': 'unknown' } }))?.label).toBe('Stale');
+    expect(terminalBadge(report('m1-qa', 40 * MIN), true, NOW, view({ sweepMode: 'OFF', sweep: {} }))?.label).toBe('Stale');
+  });
+
+  it('OFF with the runs read failed leaves a report from a host the worker left as it was', () => {
+    expect(terminalBadge(report('orca1', 5 * MIN), true, NOW, view({ sweepMode: 'OFF', sweep: { orca1: 'unknown' } }))?.state).toBe('busy');
+    expect(terminalBadge(report('orca1', 40 * MIN), true, NOW, view({ sweepMode: 'OFF', sweep: {} }))?.label).toBe('Stale');
+  });
+
+  it('a withheld (null) sweepMode with an empty run list still reads No sweep', () => {
+    expect(terminalBadge(report('m1-qa', 40 * MIN), true, NOW, view({ sweepMode: null, sweep: { 'm1-qa': 'none' } }))?.label).toBe('No sweep');
+  });
 });
