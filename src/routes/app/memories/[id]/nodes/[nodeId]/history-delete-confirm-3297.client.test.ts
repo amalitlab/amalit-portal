@@ -208,4 +208,17 @@ describe('Deleting a node revision asks first (portal#3297)', () => {
     expect(m.target.querySelector('[data-testid="delete-revision-error"]')?.textContent).toBe('Refused');
     expect(sent(f)).toHaveLength(1);
   });
+  it('Delete turns off when the page becomes read-only under the open dialog; Cancel stays (blind and local delta F1)', async () => {
+    const f = vi.fn(async () => new Response('{}', { status: 200 }));
+    const m = await openDeleteDialog(f);
+    expect(dialogButton(m.target, 'Delete').disabled).toBe(false);
+    (m.props as { data: Record<string, unknown> }).data = { ...(m.props as { data: Record<string, unknown> }).data, canWriteMemory: false };
+    await settle();
+    expect(m.target.textContent).toContain(HEADING);
+    expect(dialogButton(m.target, 'Delete').disabled).toBe(true);
+    expect(dialogButton(m.target, 'Cancel').disabled).toBe(false);
+    dialogButton(m.target, 'Delete').click();
+    await settle();
+    expect(sent(f)).toHaveLength(0);
+  });
 });
