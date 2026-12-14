@@ -838,8 +838,11 @@ export function findInputKeyMismatches(files, declared, schema, root) {
  * it, a skip was fixed and the number must come down in the same change, or the
  * slack would let the next lost input pass unseen. Raising it needs a reason in
  * the PR, because that is exactly the unnoticed loss this guards.
+ *
+ * 25 since portal#3096: `/api/nodes/search` calls NODE_FIND_ALL_TYPES_QUERY beside NODE_FIND_QUERY with the same
+ * variables, so its two opaque inputs (`where`, `sortProperty`, forwarded as the caller sent them) are counted twice.
  */
-export const MAX_INPUT_KEY_SKIPPED = 23;
+export const MAX_INPUT_KEY_SKIPPED = 25;
 
 /** Failure messages when the skipped count is not the committed one; empty when it is. */
 export function inputKeySkipRatchet(count, max = MAX_INPUT_KEY_SKIPPED) {

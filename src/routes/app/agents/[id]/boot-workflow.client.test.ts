@@ -1,6 +1,6 @@
 // portal#1485: the Boot prompt tab is instructions, a four-step workflow and status.
 // The source is edited on its own node page; the tab keeps Compile and Approve.
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { captureUnhandledRejections, mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
 import { navigationCalls, navigationHooks, resetNavigationCalls } from '$lib/test/stubs/app-navigation';
 import type { BootSourceView, CompiledView, LintItem } from '$lib/server/boot-source';
@@ -220,5 +220,99 @@ describe('portal#1912 Refresh when the reload rejects', () => {
     await captureUnhandledRejections(async () => { fail(new Error('reload failed again')); await tick(5); });
     expect(region.textContent).toMatch(/Couldn’t refresh/);
     expect(refreshButton(root).disabled).toBe(false);
+  });
+});
+
+// portal#3256: invalidateAll() never settles when the reload answers 200 with a body that does not parse (portal#3235),
+// so Refresh ends its busy state after 15 s.
+describe('portal#3256 Refresh when the reload never settles', () => {
+  const hung = () => new Promise<void>(() => {});
+  const refreshButton = (root: HTMLElement) => [...tab(root).querySelectorAll<HTMLButtonElement>('button')].find((b) => /^Refresh/.test(b.textContent?.trim() ?? ''))!;
+  const note = (root: HTMLElement) => tab(root).querySelector('[data-boot-refresh-error]')!.textContent;
+  const reloads = () => navigationCalls.filter((c) => c.fn === 'invalidateAll').length;
+  const fakeTimers = () => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const elapse = async (ms: number) => { await vi.advanceTimersByTimeAsync(ms); await Promise.resolve(); await tick(); };
+  const press = async (root: HTMLElement) => { refreshButton(root).click(); await elapse(0); };
+  afterEach(() => { vi.useRealTimers(); });
+  /** Every reload from here on is held until the test settles it. */
+  function held() {
+    const out: { ok: () => void; fail: () => void }[] = [];
+    navigationHooks.onInvalidateAll = () => new Promise<void>((resolve, reject) => { out.push({ ok: resolve, fail: () => reject(new Error('reload failed')) }); });
+    return out;
+  }
+
+  it('after 15 s the button is usable again, the note shows, and another press reloads', async () => {
+    const { root } = await open(source());
+    fakeTimers();
+    navigationHooks.onInvalidateAll = hung;
+    await press(root);
+    await elapse(14_999);
+    expect(refreshButton(root).textContent?.trim()).toBe('Refreshing...');
+    expect(refreshButton(root).disabled).toBe(true);
+    expect(note(root)).toBe('');
+    await elapse(1);
+    expect(refreshButton(root).textContent?.trim()).toBe('Refresh');
+    expect(refreshButton(root).disabled).toBe(false);
+    expect(refreshButton(root).getAttribute('aria-busy')).toBe('false');
+    expect(note(root)).toMatch(/Couldn’t refresh/);
+    await press(root);
+    expect(reloads()).toBe(2);
+    expect(note(root)).toBe('');
+    expect(refreshButton(root).disabled).toBe(true);
+  });
+
+  it('a slow reload of the newest press that completes after the bound clears the note', async () => {
+    const { root } = await open(source());
+    fakeTimers();
+    const out = held();
+    await press(root);
+    await elapse(15_000);
+    out[0].ok();
+    await elapse(0);
+    expect(note(root)).toBe('');
+    expect(refreshButton(root).disabled).toBe(false);
+  });
+
+  it.each(['ok', 'fail'] as const)('an older press that settles late (%s) changes nothing about a newer one', async (how) => {
+    const { root } = await open(source());
+    fakeTimers();
+    const out = held();
+    await press(root);
+    await elapse(15_000);
+    await press(root);
+    out[0][how]();
+    await elapse(0);
+    expect(refreshButton(root).disabled).toBe(true);
+    expect(note(root)).toBe('');
+    // The newer press keeps its own bound.
+    await elapse(15_000);
+    expect(refreshButton(root).disabled).toBe(false);
+    expect(note(root)).toMatch(/Couldn’t refresh/);
+  });
+
+  it.each(['ok', 'fail'] as const)('a press that settled within the bound (%s) is not judged again at 15 s', async (how) => {
+    const { root } = await open(source());
+    fakeTimers();
+    const out = held();
+    await press(root);
+    await elapse(1_000);
+    out[0][how]();
+    await elapse(0);
+    const said = note(root);
+    expect(said === '').toBe(how === 'ok');
+    expect(vi.getTimerCount()).toBe(0);
+    await elapse(15_000);
+    expect(note(root)).toBe(said);
+  });
+
+  it('leaves no timer behind when the tab is torn down', async () => {
+    const { root, swap } = await open(source());
+    fakeTimers();
+    navigationHooks.onInvalidateAll = hung;
+    await press(root);
+    expect(vi.getTimerCount()).toBe(1);
+    await swap({ mode: 'unknown' } as unknown as BootSourceView);
+    expect(root.querySelector('[data-boot-prompt-source]')).toBeNull();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

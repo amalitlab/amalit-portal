@@ -8,7 +8,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mockRequest = vi.fn();
 vi.mock('$lib/server/api', () => ({ gqlClient: () => ({ request: mockRequest }) }));
 
-import { RECOVERY_NODES_QUERY } from '$lib/server/queries';
+import { NODE_FIND_ALL_TYPES_QUERY, NODE_FIND_QUERY, RECOVERY_NODES_QUERY } from '$lib/server/queries';
 import { POST } from './+server';
 
 beforeEach(() => {
@@ -725,5 +725,31 @@ describe('#3098: the first-N flag at the server page cap', () => {
     expect(res.status).toBe(200);
     expect(body.nodes).toHaveLength(200);
     expect(body.capped).toBe(true);
+  });
+});
+
+// portal#3096: the Agent page's search asks for every node type.
+describe('/api/nodes/search with allNodeTypes (#3096)', () => {
+  const sent = () => mockRequest.mock.calls.map((c) => c[0]);
+
+  it('reads the every-type document', async () => {
+    mockRequest.mockResolvedValue(findNodesResult(1, 1));
+    await POST(ev({ memoryIds: ['m1'], query: 'x', allNodeTypes: true }));
+    expect(sent()).toEqual([NODE_FIND_ALL_TYPES_QUERY]);
+  });
+
+  // The server refuses allNodeTypes beside nodeTypes (BAD_USER_INPUT), and naming a type already lifts the default.
+  it('reads the plain document when the request names types', async () => {
+    mockRequest.mockResolvedValue(findNodesResult(1, 1));
+    await POST(ev({ memoryIds: ['m1'], allNodeTypes: true, filter: { nodeTypes: ['system'] } }));
+    expect(sent()).toEqual([NODE_FIND_QUERY]);
+  });
+
+  it('keeps any other failure a failure, with no second read', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockRequest.mockRejectedValue(new Error('boom'));
+    const res = await POST(ev({ memoryIds: ['m1'], query: 'x', allNodeTypes: true }));
+    expect(res.status).toBe(500);
+    expect(sent()).toEqual([NODE_FIND_ALL_TYPES_QUERY]);
   });
 });

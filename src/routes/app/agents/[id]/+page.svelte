@@ -8,6 +8,7 @@
   import AgentMemberRolesEditor from './AgentMemberRolesEditor.svelte';
   import BootPromptSource from './BootPromptSource.svelte';
   import BootApproveOwner from './BootApproveOwner.svelte';
+  import BootReadBackNotice from './BootReadBackNotice.svelte';
   import StartBootSource from './StartBootSource.svelte';
   import AgentInheritanceSettings from '$lib/components/AgentInheritanceSettings.svelte';
   import AgentExtendedBy from '$lib/components/AgentExtendedBy.svelte';
@@ -185,6 +186,11 @@
   // Keyed on primitives: the agent's id and the memories each read covers. A reload of the same agent (any form action
   // invalidates the page) hands over new objects and must not discard what was read; adding or removing a memory, or
   // changing the system memory, changes what a read covers and does.
+  // portal#3096: the tab lists the system memory even when it is not a memory item, so its search covers it too, also
+  // while none of that memory's rows are loaded.
+  const nodesSearchMemoryIds = $derived([
+    ...new Set([...(agent.memoryItems ?? []).map((item) => item.memory.id), ...(agent.systemMemoryId ? [agent.systemMemoryId] : [])]),
+  ]);
   const nodesScopeKey = $derived(JSON.stringify([agent.id, agent.systemMemoryId ?? null, (agent.memoryItems ?? []).map((m) => m.memory.id).sort()]));
   const systemScopeKey = $derived(JSON.stringify([agent.id, agent.systemMemoryId ?? null]));
   const nodesFeed = $derived.by(() => { void nodesScopeKey; return new AgentNodesFeed(untrack(() => agent.id), 'nodes'); });
@@ -1071,10 +1077,11 @@
       <!-- portal#3182: the Approve form is held here, above the source-mode branch, so an answer to a press still out is
            read after the tab leaves source mode. Keyed on the Agent's form id: leaving the Agent drops the press. -->
       {#key data.bootApproveForm.id}
-      <BootApproveOwner initial={data.bootApproveForm} submitted={bootApproveSubmission} compiled={data.bootSource && 'compiled' in data.bootSource ? data.bootSource.compiled ?? undefined : undefined} isBootTabActive={activeTab === 'boot'} onPress={() => (bootRefusal = null)} onApprovalError={(text) => (bootRefusal = text)}>
+      <BootApproveOwner initial={data.bootApproveForm} submitted={bootApproveSubmission} compiled={data.bootSource && 'compiled' in data.bootSource ? data.bootSource.compiled ?? undefined : undefined} tabRead={data.bootSource} isBootTabActive={activeTab === 'boot'} onPress={() => (bootRefusal = null)} onApprovalError={(text) => (bootRefusal = text)}>
       {#snippet children(heldApprove)}
   {#if data.bootSource}
-    <div hidden={activeTab !== 'boot'}>
+    <div hidden={activeTab !== 'boot'} data-boot-panel tabindex="-1" class="focus:outline-none">
+      <BootReadBackNotice approveForm={heldApprove} />
       <!-- portal#2376: the two "not available" notes of the boot tab share one persistent region
            (each is the only thing its branch shows), so a note that arrives after the page is
            open is announced. -->
@@ -1622,7 +1629,7 @@
   <!-- NODES TAB — browse the agent's memory nodes (was "Memory") (#352)   -->
   <!-- ═══════════════════════════════════════════════════════════════════ -->
   {#if activeTab === 'nodes'}
-    <AgentNodesTab feed={nodesFeed} multiMemory={(agent.memoryItems ?? []).length > 1} {writableMemoryIds} scopeMemoryIds={(agent.memoryItems ?? []).map((item) => item.memory.id)} />
+    <AgentNodesTab feed={nodesFeed} multiMemory={(agent.memoryItems ?? []).length > 1} {writableMemoryIds} scopeMemoryIds={nodesSearchMemoryIds} />
   {/if}
 
   <!-- ═══════════════════════════════════════════════════════════════════ -->

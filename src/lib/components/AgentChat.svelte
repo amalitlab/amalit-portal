@@ -1293,7 +1293,7 @@
         {#each messages as msg, idx (msg.seq ?? `legacy-${idx}`)}
           <div class="flex {msg.role === 'user' ? 'justify-end' : 'justify-start'}">
             {#if msg.role === 'user'}
-              <div class="min-w-0 max-w-[85%] whitespace-pre-wrap rounded-2xl bg-indigo-500 [overflow-wrap:anywhere] px-3 py-2 text-sm text-white">{msg.content}</div>
+              <div class="min-w-0 max-w-[85%] whitespace-pre-wrap rounded-2xl bg-indigo-600 [overflow-wrap:anywhere] px-3 py-2 text-sm text-white">{msg.content}</div>
             {:else}
               <div class="min-w-0 max-w-[85%] rounded-2xl bg-zinc-100 px-3 py-2 text-sm text-zinc-900 [overflow-wrap:anywhere] dark:bg-zinc-800 dark:text-zinc-100">
                 <div class="prose prose-sm dark:prose-invert max-w-none">

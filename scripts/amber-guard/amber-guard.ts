@@ -4,7 +4,7 @@ import { parseFragment } from 'parse5';
 import { marked } from 'marked';
 import postcss from 'postcss';
 import selectorParser from 'postcss-selector-parser';
-import { localClassConstants } from './local-class-constants';
+import { localClassConstants, type Variant } from './local-class-constants';
 export { parseAmberPalette } from './palette';
 
 // Support evidence is process-local and tied to collector object identity;
@@ -85,6 +85,39 @@ export function inspectSource(file: string, source: string, colors: readonly str
     // #3244: closed() accepts a logical expression, so its operands must be read for weak values too.
     if (look && expression.type === 'LogicalExpression') return weakSvelteBranch(expression.left as Node, look) || weakSvelteBranch(expression.right as Node, look);
     return expression.type === 'ConditionalExpression' && (weakSvelteBranch(expression.consequent as Node, look) || weakSvelteBranch(expression.alternate as Node, look));
+  };
+  // #3242: the strings a `style:color` expression can render. `open` marks an
+  // alternative that cannot be enumerated; the known ones are still assessed.
+  type Values = { values: string[]; open: boolean };
+  const colorValues = (expression: Node | undefined): Values => {
+    expression = unwrapTs(expression);
+    if (!expression) return { values: [], open: true };
+    const literal = staticSvelteString(expression, true);
+    if (literal !== null) return { values: [literal], open: false };
+    if (expression.type === 'Literal') {
+      if (expression.value === null) return { values: [''], open: false };
+      return typeof expression.value === 'boolean' ? { values: [String(expression.value)], open: false } : { values: [], open: true };
+    }
+    const both = (a: Node, b: Node): Values => { const x = colorValues(a); const y = colorValues(b); return { values: [...x.values, ...y.values], open: x.open || y.open }; };
+    if (expression.type === 'ConditionalExpression') return both(expression.consequent as Node, expression.alternate as Node);
+    if (expression.type === 'LogicalExpression') return both(expression.left as Node, expression.right as Node);
+    return { values: [], open: true };
+  };
+  const MAX_ASSEMBLED = 64;
+  /** Assemble a multipart value: whether any known combination is weak, and whether any part is unproven. */
+  const assembledColor = (parts: Node[]): { weak: boolean; open: boolean } => {
+    let acc: string[] = [''];
+    let open = false;
+    for (const part of parts) {
+      const options = part?.type === 'Text' ? { values: [String(part.data ?? '')], open: false } : part?.type === 'ExpressionTag' ? colorValues(part.expression) : { values: [], open: true };
+      open ||= options.open;
+      const distinct = [...new Set(options.values)];
+      // Bound the work before enumerating, then judge the cap on distinct results.
+      if (acc.length * distinct.length > MAX_ASSEMBLED * MAX_ASSEMBLED) return { weak: false, open: true };
+      acc = [...new Set(acc.flatMap((prefix) => distinct.map((option) => prefix + option)))];
+      if (acc.length > MAX_ASSEMBLED) return { weak: false, open: true };
+    }
+    return { weak: acc.some((value) => isWeakColor(value) || weakColorPart.test(value)), open };
   };
   const findings: Finding[] = [];
   const positions = new WeakMap<Finding, number>();
@@ -168,7 +201,8 @@ export function inspectSource(file: string, source: string, colors: readonly str
     if (!prefix.split(':').includes('dark')) findings.push(withPosition({ file, kind: 'weak', signature: `${match[0]} @ ${signature(source, match.index)}` }, match.index));
   }
   // A partial dynamically built text class cannot be proven safe from tokens.
-  const partials = [...source.matchAll(/(?<![\w-])(?:text-(?:amber-)?(?=\$\{|\{|['"`]\s*\+)|['"`]text['"`]\s*\+|text\$\{)/g)];
+  const partials = [...source.matchAll(/(?<![\w-])(?:text-(?:amber-)?(?=\$\{|\{|['"`]\s*\+)|['"`]text['"`]\s*\+|text\$\{)/g)]
+    .map((match) => ({ index: match.index, length: match[0].length }));
   if (/\.(?:html|svg|md)$/.test(file)) {
     type MarkupNode = { tagName?: string; namespaceURI?: string; childNodes?: MarkupNode[]; content?: MarkupNode; attrs?: { name: string; value: string }[]; sourceCodeLocation?: { attrs?: Record<string, { startOffset: number; endOffset: number }> } };
     const seenAttributes = new Set<number>();
@@ -192,6 +226,7 @@ export function inspectSource(file: string, source: string, colors: readonly str
           // marked normalizes CRLF and strips block/list prefixes. Only map an
           // attribute back when its spelling is unique; ambiguity fails closed.
           const first = offset === null ? source.indexOf(attrRaw) : offset + loc.startOffset;
+          // Defensive: current valid-token paths hit the newline or duplicate guards first when the only match is excluded.
           if (first < 0 || (offset === null && (unmappedCode || /[\r\n]/.test(attrRaw) || source.indexOf(attrRaw, first + 1) >= 0 || excluded.some(([left, right]) => first >= left && first < right)))) {
             findings.push({ file, kind: 'unresolved', signature: `ambiguous Markdown class @ ${normalize(attrRaw)}` });
             continue;
@@ -299,13 +334,51 @@ export function inspectSource(file: string, source: string, colors: readonly str
       }
       return null;
     };
+    const isUnresolvedStringAssembly = (node: ts.Expression): boolean => {
+      if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isNonNullExpression(node)) return isUnresolvedStringAssembly(node.expression);
+      if (ts.isTemplateExpression(node)) return staticTsString(node, true) === null;
+      return ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken && staticTsString(node, true) === null;
+    };
     const enclosedInStatic = (node: ts.Node): boolean => {
       let current = node;
       while (ts.isParenthesizedExpression(current.parent)) current = current.parent;
       const parent = current.parent;
       return (ts.isBinaryExpression(parent) && parent.operatorToken.kind === ts.SyntaxKind.PlusToken && staticTsString(parent) !== null) || (ts.isTemplateSpan(parent) && ts.isTemplateExpression(parent.parent) && staticTsString(parent.parent) !== null);
     };
+    // #3263: that regex needs `+` straight after the closing quote, so anything
+    // between them hid the literal. Parentheses and type wrappers change nothing
+    // at runtime, so find the literal that ends a left operand through them.
+    const trailingLiteral = (node: ts.Expression): ts.LiteralLikeNode | null => {
+      if (ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isNonNullExpression(node) || ts.isTypeAssertionExpression(node)) return trailingLiteral(node.expression);
+      if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) return trailingLiteral(node.right);
+      if (ts.isTemplateExpression(node)) return node.templateSpans[node.templateSpans.length - 1].literal;
+      return ts.isStringLiteralLike(node) ? node : null;
+    };
+    // Where the last `length` characters of a literal's value start in its raw
+    // spelling: an escape is one character there, a line continuation none.
+    const trailingStart = (raw: string, length: number): number => {
+      const units = [...raw.slice(0, -1).matchAll(/\\(?:u\{[\da-fA-F]+\}|u[\da-fA-F]{4}|x[\da-fA-F]{2}|\r\n|[\s\S])|[\s\S]/g)];
+      let i = units.length;
+      while (length > 0 && i > 0) if (!/^\\[\r\n\u2028\u2029]/.test(units[--i][0])) length--;
+      return units[i]?.index ?? 0;
+    };
+    const addPartial = (literal: ts.LiteralLikeNode): void => {
+      const prefix = literal.text === 'text' ? 'text' : /(?<![\w-])text-(?:amber-)?$/.exec(literal.text)?.[0];
+      if (!prefix) return;
+      const end = offset + literal.end;
+      const start = offset + literal.getStart(ast);
+      const index = start + trailingStart(source.slice(start, end), prefix.length);
+      // The regex, or an earlier visit, may have counted this very prefix.
+      // An earlier one in the same literal is a separate occurrence.
+      if (partials.some((partial) => partial.index < end && partial.index + partial.length > index)) return;
+      partials.push({ index, length: end - index });
+    };
     const visit = (node: ts.Node): void => {
+      // Ahead of the colour-only return: the regex covers every site too.
+      if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+        const literal = trailingLiteral(node.left);
+        if (literal) addPartial(literal);
+      }
       if (!colourOnly && ts.isVariableDeclaration(node) && node.initializer && ts.isVariableDeclarationList(node.parent) && (node.parent.flags & ts.NodeFlags.Const) && ts.isVariableStatement(node.parent.parent) && ts.isSourceFile(node.parent.parent.parent)) {
         const value = staticTsString(node.initializer);
         // A known but incomplete token can still be extended elsewhere.
@@ -321,6 +394,12 @@ export function inspectSource(file: string, source: string, colors: readonly str
       if (ts.isPropertyAssignment(node) && ((ts.isIdentifier(node.name) && node.name.text === 'color') || (ts.isStringLiteralLike(node.name) && node.name.text === 'color')) && weakBranch(node.initializer, true)) {
         findings.push(withPosition({ file, kind: 'weak', signature: `object color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` }, offset + node.getStart(ast)));
         if (!closedTs(node.initializer, true)) findings.push({ file, kind: 'unresolved', signature: `dynamic object color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
+      }
+      // An object colour assembled from a template literal or `+` with a part
+      // that cannot be resolved may still become a weak colour (#3281). A bare
+      // identifier or member stays silent, as it always has.
+      else if (ts.isPropertyAssignment(node) && ((ts.isIdentifier(node.name) && node.name.text === 'color') || (ts.isStringLiteralLike(node.name) && node.name.text === 'color')) && isUnresolvedStringAssembly(node.initializer)) {
+        findings.push({ file, kind: 'unresolved', signature: `dynamic object color @ ${normalize(source.slice(offset + node.getStart(ast), offset + node.end))}` });
       }
       if (!colourOnly && ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
         const value = staticTsString(node);
@@ -412,36 +491,42 @@ export function inspectSource(file: string, source: string, colors: readonly str
         const start = expression.start;
         inspectScript(`(${source.slice(start, expression.end)})`, start - 1, colourOnly);
       };
-      const inspectPatternDefaults = (pattern: Node | undefined): void => {
+      const inspectBindingPattern = (pattern: Node | undefined): void => {
         if (!pattern) return;
         if (pattern.type === 'AssignmentPattern') {
           inspectExpression(pattern.right as Node | undefined, true);
-          inspectPatternDefaults(pattern.left as Node | undefined);
+          inspectBindingPattern(pattern.left as Node | undefined);
         } else if (pattern.type === 'ObjectPattern') {
-          for (const property of (pattern.properties as Node[] ?? [])) inspectPatternDefaults(property);
+          for (const property of (pattern.properties as Node[] ?? [])) inspectBindingPattern(property);
         } else if (pattern.type === 'ArrayPattern') {
-          for (const element of (pattern.elements as (Node | null)[] ?? [])) inspectPatternDefaults(element ?? undefined);
-        } else if (pattern.type === 'Property') inspectPatternDefaults(pattern.value as Node | undefined);
-        else if (pattern.type === 'RestElement') inspectPatternDefaults(pattern.argument as Node | undefined);
+          for (const element of (pattern.elements as (Node | null)[] ?? [])) inspectBindingPattern(element ?? undefined);
+        } else if (pattern.type === 'Property') {
+          // A plain key is a name, and may be a reserved word; only a computed one runs.
+          if (pattern.computed) inspectExpression(pattern.key as Node | undefined, true);
+          inspectBindingPattern(pattern.value as Node | undefined);
+        } else if (pattern.type === 'RestElement') inspectBindingPattern(pattern.argument as Node | undefined);
       };
       if (['ExpressionTag', 'OnDirective', 'UseDirective', 'AttachTag', 'SpreadAttribute', 'RenderTag', 'EachBlock', 'AwaitBlock'].includes(node.type ?? '')) inspectExpression(node.expression);
       if (['KeyBlock', 'ClassDirective', 'TransitionDirective', 'AnimateDirective'].includes(node.type ?? '')) inspectExpression(node.expression, true);
       if (node.type === 'BindDirective' && (node.expression as Node | undefined)?.type === 'SequenceExpression') inspectExpression(node.expression, true);
       if (node.type === 'SvelteElement') inspectExpression(node.tag as Node | undefined, true);
-      if (node.type === 'EachBlock') inspectPatternDefaults(node.context as Node | undefined);
-      if (node.type === 'SnippetBlock') for (const parameter of (node.parameters as Node[] ?? [])) inspectPatternDefaults(parameter);
+      if (node.type === 'EachBlock') inspectBindingPattern(node.context as Node | undefined);
+      if (node.type === 'AwaitBlock') for (const pattern of [node.value, node.error]) inspectBindingPattern(pattern as Node | undefined);
+      // A `let:` pattern is parsed as an expression, so it is read whole.
+      if (node.type === 'LetDirective') inspectExpression(node.expression as Node | undefined, true);
+      if (node.type === 'SnippetBlock') for (const parameter of (node.parameters as Node[] ?? [])) inspectBindingPattern(parameter);
       if (node.type === 'IfBlock') inspectExpression(node.test as Node);
       if (node.type === 'EachBlock') inspectExpression(node.key as Node);
-      if (node.type === 'ConstTag') {
+      if (node.type === 'ConstTag' || node.type === 'DeclarationTag') {
         const declaration = node.declaration as Node | undefined;
         if (declaration && typeof declaration.start === 'number' && typeof declaration.end === 'number') inspectScript(source.slice(declaration.start, declaration.end), declaration.start);
       }
       if ((node.type === 'Attribute' && node.name === 'style') || (node.type === 'StyleDirective' && node.name === 'color')) {
         const parts = Array.isArray(node.value) ? node.value as Node[] : [node.value as Node];
         const look = node.type === 'StyleDirective';
-        if (parts.some((part) => part?.type === 'ExpressionTag' && !closed(part.expression, look))) findings.push({ file, kind: 'unresolved', signature: `dynamic style @ ${normalize(source.slice(node.start, node.end))}` });
+        if (parts.some((part) => part?.type === 'ExpressionTag' && !closed(part.expression, look)) || (node.type === 'StyleDirective' && parts.length > 1 && parts.some((part) => part?.type === 'ExpressionTag') && assembledColor(parts).open)) findings.push({ file, kind: 'unresolved', signature: `dynamic style @ ${normalize(source.slice(node.start, node.end))}` });
         const raw = source.slice(node.start, node.end);
-        if (node.type === 'StyleDirective' && (weakColorPart.test(raw) || parts.some((part) => part?.type === 'ExpressionTag' && weakSvelteBranch(part.expression, true)))) findings.push(withPosition({ file, kind: 'weak', signature: `style color @ ${normalize(raw)}` }, node.start!));
+        if (node.type === 'StyleDirective' && (weakColorPart.test(raw) || parts.some((part) => part?.type === 'ExpressionTag' && weakSvelteBranch(part.expression, true)) || (parts.length > 1 && assembledColor(parts).weak))) findings.push(withPosition({ file, kind: 'weak', signature: `style color @ ${normalize(raw)}` }, node.start!));
         if (node.type === 'Attribute' && parts.some((part) => part?.type === 'ExpressionTag' && typeof part.expression?.start === 'number' && /(?<![\w-])color\s*:[^;]*$/i.test(source.slice(node.start, part.expression.start)) && weakSvelteBranch(part.expression))) findings.push(withPosition({ file, kind: 'weak', signature: `style color @ ${normalize(raw)}` }, node.start!));
       }
       // Inspect a real element's own attributes, including literal hexes in
@@ -461,35 +546,36 @@ export function inspectSource(file: string, source: string, colors: readonly str
           findings.push({ file, kind: 'unresolved', signature: `dynamic class @ ${normalize(source.slice(node.start, node.end))}` });
         }
         const weak = new Map<string, number>();
-        const countResolved = (values: string[], masks?: boolean[][], boundaries?: number[][]) => {
+        const countResolved = (variants: Variant[]) => {
           const maximum = new Map<string, number>();
-          for (const [index, item] of values.entries()) {
+          for (const { text: item, localOriginMask, emptyBoundaries } of variants) {
             const counts = new Map<string, number>();
             for (const token of item.matchAll(/(?<![\w-])text-amber-(?:50|[1-7]00)(?![\w-])/g)) {
               const prefix = item.slice(0, token.index).match(/([^\s"'`{}]+:)$/)?.[1] ?? '';
-              if (!prefix.split(':').includes('dark') && (!masks || masks[index].slice(token.index, token.index + token[0].length).some(Boolean) || boundaries?.[index].some((i) => i > token.index && i < token.index + token[0].length))) counts.set(token[0], (counts.get(token[0]) ?? 0) + 1);
+              const touchesLocal = localOriginMask.slice(token.index, token.index + token[0].length).some(Boolean) || emptyBoundaries.some((i) => i > token.index && i < token.index + token[0].length);
+              if (!prefix.split(':').includes('dark') && touchesLocal) counts.set(token[0], (counts.get(token[0]) ?? 0) + 1);
             }
             for (const [token,count] of counts) maximum.set(token, Math.max(maximum.get(token) ?? 0, count));
           }
           return maximum;
         };
         for (const { value } of resolved) if (value?.usedLocal) {
-          for (const [token,count] of countResolved(value.variants.map((v) => v.text), value.variants.map((v) => v.local), value.variants.map((v) => v.emptyBoundaries))) weak.set(token, (weak.get(token) ?? 0) + count);
+          for (const [token,count] of countResolved(value.variants)) weak.set(token, (weak.get(token) ?? 0) + count);
         }
         // Tokens can be assembled across several adjacent attribute parts.
         // Bound the cross product and fail closed if it cannot be enumerated.
         if (resolved.some(({ value }) => value)) {
-          let whole: { text: string; local: boolean[]; emptyBoundaries: number[] }[] = [{ text: '', local: [], emptyBoundaries: [] }];
+          let whole: Variant[] = [{ text: '', localOriginMask: [], emptyBoundaries: [] }];
           let complete = true;
           for (const part of parts) {
-            const value = part.type === 'Text' && typeof part.data === 'string'
-              ? [{ text: part.data, local: Array(part.data.length).fill(false) as boolean[], emptyBoundaries: [] as number[] }]
+            const value: Variant[] | undefined = part.type === 'Text' && typeof part.data === 'string'
+              ? [{ text: part.data, localOriginMask: Array(part.data.length).fill(false), emptyBoundaries: [] }]
               : part.type === 'ExpressionTag' ? resolveLocalClass(part.expression, parts.length === 1)?.variants : undefined;
             if (!value || whole.length * value.length > 128) { complete = false; break; }
-            whole = whole.flatMap((left) => value.map((right) => ({ text: left.text + right.text, local: [...left.local, ...right.local], emptyBoundaries: [...left.emptyBoundaries, left.text.length, ...right.emptyBoundaries.map((i) => i + left.text.length)] })));
+            whole = whole.flatMap((left) => value.map((right) => ({ text: left.text + right.text, localOriginMask: [...left.localOriginMask, ...right.localOriginMask], emptyBoundaries: [...left.emptyBoundaries, left.text.length, ...right.emptyBoundaries.map((i) => i + left.text.length)] })));
           }
           if (complete) {
-            for (const [token,count] of countResolved(whole.map((v) => v.text), whole.map((v) => v.local), whole.map((v) => v.emptyBoundaries))) weak.set(token, Math.max(weak.get(token) ?? 0, count));
+            for (const [token,count] of countResolved(whole)) weak.set(token, Math.max(weak.get(token) ?? 0, count));
           }
           else if (!resolved.some(({ part, value }) => !closed(part.expression) && !value?.usedLocal)) {
             findings.push({ file, kind: 'unresolved', signature: `dynamic class @ ${normalize(source.slice(node.start, node.end))}` });
@@ -522,7 +608,7 @@ export function inspectSource(file: string, source: string, colors: readonly str
     inspectScript(source, 0);
   }
   for (const match of partials) {
-    const contained = ([start,end]: [number,number]) => start <= match.index && end >= match.index + match[0].length;
+    const contained = ([start,end]: [number,number]) => start <= match.index && end >= match.index + match.length;
     if (!staticRanges.some(contained) || dynamicRanges.some(contained)) {
       findings.push({ file, kind: 'unresolved', signature: `partial text class @ ${signature(source, match.index)}` });
     }

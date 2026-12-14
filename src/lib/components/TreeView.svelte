@@ -20,6 +20,7 @@
     onmove,
     onreorder,
     showHidden = $bindable(false),
+    isHiddenType = isHiddenNodeType,
   }: {
     entries: TreeEntry[];
     basePath: string;
@@ -33,6 +34,8 @@
     /** When true, include `HIDDEN_NODE_TYPES` nodes in the tree. Bindable so
      *  MemoryBrowser can keep all three panes in sync from its one toggle. */
     showHidden?: boolean;
+    /** portal#3096: which types count as hidden. A browser that lists every type narrows it. */
+    isHiddenType?: (nodeType: string | null | undefined) => boolean;
   } = $props();
 
   // Use shared search state so graph can react to the same filter
@@ -50,7 +53,7 @@
   // while something visible sits under it (portal#1014: and only then, so a
   // folder of hidden comments doesn't show up empty).
   let filteredEntries = $derived.by(() => {
-    const pool = showHidden ? entries : withoutHiddenTreeEntries(entries, isHiddenNodeType);
+    const pool = showHidden ? entries : withoutHiddenTreeEntries(entries, isHiddenType);
     return scopeTreeEntriesToSearch(pool, searchResultNodeIds, search);
   });
 

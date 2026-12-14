@@ -1379,13 +1379,15 @@ export const WORKER_QUERY = /* GraphQL */ `
       leaveAloneAt
       # portal#1492: the terminal report, masked to null on the same gate as
       # hasLiveSession. State, reason and age only — never the host label or prompt.
-      terminal { status reason checkedAt lastTurnAt }
+      # portal#3290: plus the reporting host's id, to tell a report from a host the worker left.
+      terminal { status reason checkedAt lastTurnAt host { id } }
       # portal#1142 P4 — the signature and trailer TEMPLATES, masked to null for
       # a reader who may not see worker internals. Null is "not shown", never
       # "empty": the empty string is a real, deliverable-as-nothing value.
       signature
       trailer
-      app { id name urn organizationId }
+      # portal#3290: sweepMode is null when withheld from the viewer: unknown, never OFF.
+      app { id name urn organizationId sweepMode }
       # portal#1067 (hadron-server#1726) — who this worker reports to. Masked on
       # deny like heldByUserId (reportsToRetired answers false), so a null
       # renders as no line, never as "reports to nobody". The nested target is
@@ -3362,12 +3364,40 @@ export const GRAPH_NODES_QUERY = /* GraphQL */ `
 // lexical query, not a projection, so the narrowing is done here, by what is selected.) `memory` is not selected: the
 // route attaches the agent's own memory item, as the loader did. This is `findNodes`, not `memoryNodes`/`memoryEdges`,
 // which GRAPH_VIEW_DISABLED empties (#2990); it must not be reused to fill the views that switch empties (portal#1524).
+// portal#3096: the Nodes tab is one list of every node type (hrn:node:hadronmemory.com:specs:cor:api:090:02); comments
+// stay out through the content scope. The LEGACY document is the same read for a server without the field.
 export const AGENT_NODES_QUERY = /* GraphQL */ `
   query AgentNodes($limit: Int, $offset: Int, $memoryIds: [ID!]) {
+    findNodes(filter: { memoryRefs: $memoryIds, allNodeTypes: true }, limit: $limit, offset: $offset) {
+      hits {
+        node {
+          id
+          urn
+          memoryId
+          nodeType
+          loc
+          name
+          description
+          tags
+          seq
+          isRunnable
+          outgoingEdges {
+            id name loc isRunnable
+            target { id loc name description tags memory { id urn } }
+          }
+        }
+      }
+      total
+    }
+  }
+`;
+export const AGENT_NODES_LEGACY_QUERY = /* GraphQL */ `
+  query AgentNodesLegacy($limit: Int, $offset: Int, $memoryIds: [ID!]) {
     findNodes(filter: { memoryRefs: $memoryIds }, limit: $limit, offset: $offset) {
       hits {
         node {
           id
+          urn
           memoryId
           nodeType
           loc
@@ -4066,6 +4096,117 @@ export const NODE_FIND_QUERY = /* GraphQL */ `
       offset: $offset
       filter: {
         memoryRefs: $memoryIds
+        createdBy: $createdBy
+        updatedAfter: $updatedAfter
+        updatedBefore: $updatedBefore
+        # #433: surface soft-deleted nodes (admin/audit/restore); default false.
+        includeDeleted: $includeDeleted
+        # #589 (server #725/#719): collection facet + structured predicate
+        # over the properties/data JSONB.
+        objectType: $objectType
+        where: $where
+        # #992 (server #1591): approval state, filtered by the server so no
+        # list ever selects Node.approvalStatus per row.
+        approvalState: $approvalState
+        # portal#1015 (server #1608/#1674, hrn:node:hadronmemory.com:specs:cor:dmo:110:08): content, comments or
+        # both, applied by the server BEFORE ranking, paging and the result cap.
+        # Null is the server default, CONTENT.
+        contentScope: $contentScope
+        nodeTypes: $nodeTypes
+        tags: $tags
+      }
+    ) {
+      hits {
+        node {
+          ...NodeFields
+          # portal#1014 (Jane on #1025): the open-feedback cue must survive a
+          # search or filter replacing the list, so result rows carry the count
+          # too (hrn:node:hadronmemory.com:specs:cor:dmo:110:07). Batched per request server-side.
+          commentSummary { openThreads }
+          # portal#1015: this hit AS a comment (null for content), so a
+          # Comments or All result renders as feedback with its author, target
+          # and anchor revision (hrn:node:hadronmemory.com:specs:cor:dmo:110:08), never as content.
+          asComment {
+            id
+            isTopLevel
+            state
+            anchorRevision
+            deleted
+            author {
+              kind
+              user { id handle name urn }
+              agent { id handle name urn }
+              worker { id handle name urn }
+              app { id handle name urn }
+            }
+            target { id name nodeType revSeq urn }
+          }
+        }
+        # #432: per-hit relevance + vector metadata. score is null for an
+        # unscored (no-query) filtered list; vector is present only when the
+        # hit came from the vector index (fuzzy / hybrid).
+        score
+        vector {
+          similarity
+          model
+          abstractStale
+          source
+        }
+      }
+      # #430: matching-passage snippets (granularity:chunk, mode:vector only).
+      passages {
+        parentNodeId
+        text
+        score
+      }
+      total
+      reason
+      degraded
+    }
+  }
+`;
+// portal#3096: the Agent page's search covers every node type, as its list does. NODE_FIND_QUERY plus that one filter
+// field, on its own document because a server without the field refuses any document that names it. A test keeps the
+// two identical otherwise.
+export const NODE_FIND_ALL_TYPES_QUERY = /* GraphQL */ `
+  ${NODE_FIELDS}
+  query NodeFindAllTypes(
+    $query: String
+    $mode: FindNodesMode
+    $sort: NodeSort
+    $granularity: SearchGranularity
+    $fields: [NodeField!]
+    $memoryIds: [ID!]
+    $createdBy: String
+    $updatedAfter: String
+    $updatedBefore: String
+    $includeDeleted: Boolean
+    $objectType: String
+    $where: NodeWhereInput
+    $approvalState: NodeApprovalState
+    $contentScope: NodeContentScope
+    $nodeTypes: [String!]
+    $tags: [String!]
+    $sortProperty: NodePropertySort
+    $limit: Int
+    $offset: Int
+  ) {
+    findNodes(
+      query: $query
+      mode: $mode
+      sort: $sort
+      # #589 (server #719): order by a properties/data JSON path; overrides
+      # the sort enum when present. Missing/unparseable values sort last.
+      sortProperty: $sortProperty
+      granularity: $granularity
+      # #433: fields is a lexical scoring weight-mask (hrn:node:hadronmemory.com:specs:cor:api:090:03), not a
+      # hard filter; ignored by the server for vector/hybrid retrieval.
+      fields: $fields
+      limit: $limit
+      offset: $offset
+      filter: {
+        memoryRefs: $memoryIds
+        allNodeTypes: true
         createdBy: $createdBy
         updatedAfter: $updatedAfter
         updatedBefore: $updatedBefore
@@ -6208,7 +6349,8 @@ export const APP_TEAM_ROSTER_QUERY = /* GraphQL */ `
         currentTask { id title status }
         heldBy { id handle urn name }
         # portal#1492: state, reason and age only — never the host label or prompt.
-        terminal { status reason checkedAt }
+        # portal#3290: plus the reporting host's id, to tell a report from a host the worker left.
+        terminal { status reason checkedAt host { id } }
       }
     }
   }
@@ -6653,6 +6795,35 @@ export const ACCOUNT_USAGE_PROJECTION_QUERY = /* GraphQL */ `
 export const ACKNOWLEDGE_ALARM_MUTATION = /* GraphQL */ `
   mutation AcknowledgeAlarm($eventId: ID!) {
     acknowledgeAlarm(eventId: $eventId) { id acknowledgedAt subjectWorker { id kind name urn } }
+  }
+`;
+
+// portal#3290 — which hosts run which workers, and the one switch that says whose assignments count.
+// hostSetup answers the SERVER-source assignments; a HOST-source App's workers are the ones each
+// registration lists. Ids only: nothing here is shown.
+export const APP_TERMINAL_HOST_SETUP_QUERY = /* GraphQL */ `
+  query AppTerminalHostSetup($appRef: String!) {
+    hostSetup(appRef: $appRef) {
+      source
+      assignments { hostId workerId }
+    }
+  }
+`;
+
+// portal#3290 — the workers each registration lists, for a HOST-source App.
+export const APP_TERMINAL_HOST_LISTS_QUERY = /* GraphQL */ `
+  query AppTerminalHostLists($appRef: String!) {
+    hostRegistrations(appRef: $appRef) {
+      hostId
+      workers { workerId }
+    }
+  }
+`;
+
+// portal#3290 — whether the server recorded any sweep run for one host (newest one is enough).
+export const HOST_SWEEP_RUN_EXISTS_QUERY = /* GraphQL */ `
+  query HostSweepRunExists($appRef: String!, $hostId: String!) {
+    hostSweepRuns(appRef: $appRef, hostId: $hostId, limit: 1) { id }
   }
 `;
 

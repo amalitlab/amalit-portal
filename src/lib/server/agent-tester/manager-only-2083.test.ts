@@ -51,8 +51,16 @@ type Placement = 'org' | 'personal';
 function route(who: Who, placement: Placement = 'org') {
   const agent = { id: AGENT_ID, urn: AGENT_URN, name: 'A', organizationId: placement === 'org' ? 'org-a' : null, systemMemoryId: 'sys-mem-a' };
   mockRequest.mockImplementation(async (query: string, vars?: Record<string, unknown>) => {
-    if (query === TESTER_AGENT_QUERY) return { agent };
-    if (query === ORG_LISTED_AGENTS_QUERY) return { organization: { id: 'org-a', name: 'Org', agents: [agent] } };
+    // portal#3262: both reads are matched on `ref`, and any other ref is refused loudly, so a handler that
+    // sends the wrong Agent or organization ID fails here instead of being answered as if it were right.
+    if (query === TESTER_AGENT_QUERY) {
+      if (vars?.ref !== AGENT_ID) throw new Error(`Unexpected Agent ref: ${String(vars?.ref)}`);
+      return { agent };
+    }
+    if (query === ORG_LISTED_AGENTS_QUERY) {
+      if (vars?.ref !== 'org-a') throw new Error(`Unexpected organization ref: ${String(vars?.ref)}`);
+      return { organization: { id: 'org-a', name: 'Org', agents: [agent] } };
+    }
     if (query === MY_AGENTS_QUERY) {
       return { agents: { items: placement === 'personal' ? [agent] : [], total: placement === 'personal' ? 1 : 0 } };
     }

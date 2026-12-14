@@ -174,7 +174,7 @@
   import { readResolvedAiConfigs } from '$lib/components/ai-config-readback';
   import WorkerBadge from '$lib/components/WorkerBadge.svelte';
   import TerminalStatus from '$lib/components/TerminalStatus.svelte';
-  import { terminalBadge, terminalCheckedAge, terminalSummary, TERMINAL_STALE_AFTER_MS } from '$lib/workers/terminal';
+  import { terminalBadge, terminalCheckedAge, terminalHostViewOf, terminalSummary, TERMINAL_STALE_AFTER_MS } from '$lib/workers/terminal';
   import { createDisplayClock } from '$lib/workers/display-clock.svelte';
   import { workerInternalsVisible } from '$lib/worker-profile';
   import NodeActionsMenu, { type NodeMenuAction } from '$lib/components/NodeActionsMenu.svelte';
@@ -617,7 +617,9 @@
   // is "not answered"; only a returned null is "Not reported".
   function terminalBadgeOf(worker: Worker) {
     const entry = rosterEntry(worker.id);
-    return entry ? terminalBadge(entry.terminal, workerInternalsVisible(worker), terminalNow) : null;
+    return entry
+      ? terminalBadge(entry.terminal, workerInternalsVisible(worker), terminalNow, terminalHostViewOf(teamRoster?.kind === 'ok' ? teamRoster.hosts : undefined, worker.id, data.app.sweepMode))
+      : null;
   }
   // Only reported badges this reader can see count; null/undefined and
   // internals-hidden rows cannot imply either freshness or staleness.
@@ -627,7 +629,7 @@
       const badge = terminalBadgeOf(worker);
       if (!badge || badge.state === 'not-reported') continue;
       reported++;
-      if (badge.state !== 'stale') return false;
+      if (badge.state !== 'stale' && badge.state !== 'no-sweep') return false;
     }
     return reported > 0;
   });

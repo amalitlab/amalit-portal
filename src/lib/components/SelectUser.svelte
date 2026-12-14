@@ -216,7 +216,7 @@
                   type="button"
                   onclick={() => select(user)}
                   aria-label={pickerStrings.selectNamed(userLabel(user))}
-                  class="shrink-0 rounded bg-indigo-500 px-3 py-1 text-xs font-medium text-white pointer-coarse:min-h-11 hover:bg-indigo-600 dark:bg-indigo-600 dark:hover:bg-indigo-700"
+                  class="shrink-0 rounded bg-indigo-600 px-3 py-1 text-xs font-medium text-white pointer-coarse:min-h-11 hover:bg-indigo-700"
                 >{pickerStrings.select()}</button>
               </li>
             {/each}
