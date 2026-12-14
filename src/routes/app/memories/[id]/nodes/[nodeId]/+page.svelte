@@ -2972,7 +2972,11 @@
     historyError = null;
     const trigger = deleteTrigger;
     deleteTrigger = null;
-    if (trigger) void tick().then(() => { if (trigger.isConnected) trigger.focus(); });
+    // A deleted row takes its button with it: land on a surviving History control instead of on nothing.
+    void tick().then(() => {
+      const target = trigger?.isConnected ? trigger : document.querySelector<HTMLElement>('button[aria-label="Revision actions"]');
+      target?.focus();
+    });
   }
   async function confirmDeleteRevision() {
     if (!revisionDeleteTarget) return;
@@ -5240,7 +5244,7 @@
     {/if}
 
     {#if revisionDeleteTarget}
-      <RevisionDeleteDialog revision={revisionDeleteTarget} busy={historyBusy} error={historyError} onconfirm={confirmDeleteRevision} oncancel={closeDeleteRevision} />
+      <RevisionDeleteDialog revision={revisionDeleteTarget} busy={historyBusy} {readOnly} error={historyError} onconfirm={confirmDeleteRevision} oncancel={closeDeleteRevision} />
     {/if}
 
     {#if clearConfirm}

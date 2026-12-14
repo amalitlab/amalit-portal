@@ -12,9 +12,11 @@
   import { focusTrap } from '$lib/a11y/focus-trap';
   import { consumeEscapeAtDialog, dialogEscapeFallback, type DialogEscapeOptions } from '$lib/a11y/dialog-escape';
 
-  let { revision, busy, error, onconfirm, oncancel }: {
+  let { revision, busy, readOnly = false, error, onconfirm, oncancel }: {
     revision: { revNo?: number | null; createdAt: string; editedByUser?: { handle?: string | null } | null };
     busy: boolean;
+    // The page's live write state: it can turn read-only while the dialog is open (a refreshed load). Cancel stays.
+    readOnly?: boolean;
     error: string | null;
     onconfirm: () => void;
     oncancel: () => void;
@@ -37,7 +39,7 @@
     {#if error}<p role="alert" class="mt-2 text-xs text-red-500" data-testid="delete-revision-error">{error}</p>{/if}
     <div class="mt-4 flex items-center justify-end gap-2">
       <button type="button" bind:this={cancelButton} onclick={dismiss} disabled={busy} class="text-sm text-zinc-500 hover:text-zinc-700 disabled:opacity-50 dark:hover:text-zinc-300">{t('node.history.delete-dialog.cancel', 'Cancel')}</button>
-      <button type="button" onclick={onconfirm} disabled={busy} class="rounded-md bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-500 disabled:opacity-50">{busy ? t('node.history.delete-dialog.working', 'Deleting…') : t('node.history.delete-dialog.confirm', 'Delete')}</button>
+      <button type="button" onclick={onconfirm} disabled={busy || readOnly} class="rounded-md bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-500 disabled:opacity-50">{busy ? t('node.history.delete-dialog.working', 'Deleting…') : t('node.history.delete-dialog.confirm', 'Delete')}</button>
     </div>
   </div>
 </div>
