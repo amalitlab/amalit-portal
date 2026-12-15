@@ -2330,6 +2330,10 @@
       // Only a success answers a marker; a save that failed or got no answer has none.
       const answeredMarker = result.type === 'success' ? (result.data as { form?: { message?: App.Superforms.Message } } | undefined)?.form?.message?.edgeSetSeq : undefined;
       if (!confirmedNoWrites && (saved || edgesSubmitted.nodeId !== node.id)) requireEdgeRead(edgesSubmitted.nodeId, answeredMarker ?? null);
+      // A save that failed on this node may have written before it failed, which moves the server's marker past any
+      // earlier save's: that earlier marker must not vouch for a page again. Where no save was recorded, a page load
+      // after the failure stays trusted, as before (portal#2952).
+      else if (!confirmedNoWrites && nodeIdsRequiringEdgeRead.has(edgesSubmitted.nodeId)) requireEdgeRead(edgesSubmitted.nodeId, null);
       // A late answer for a node the person has left says nothing else about the one on screen.
       if (edgesSubmitted.nodeId !== node.id) return;
       if (edgesSubmitted.session !== edgeEditorSession) {
