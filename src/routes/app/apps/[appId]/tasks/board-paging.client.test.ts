@@ -160,7 +160,7 @@ describe('blocked column', () => {
 });
 
 describe('project column', () => {
-  const proj = { id: 'p1', handle: 'AT0.9', title: 'Launch', isProject: true };
+  const proj = { id: 'p1', handle: 'AT0.9', title: 'Launch' };
   const cells = (m: Mounted<any>) => {
     const index = [...m.target.querySelectorAll('th')].findIndex((h) => /^Project/.test(h.textContent?.trim() ?? ''));
     return { index, cells: [...m.target.querySelectorAll('tbody tr')].map((tr) => tr.querySelectorAll('td')[index]) };

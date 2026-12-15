@@ -60,7 +60,7 @@ export interface AgentTaskRow {
   /** portal#2606 (hadron-server#4997, hrn:node:hadronmemory.com:specs:cor:agt:050:01): the server's project marker; never derived from the handle. */
   isProject?: boolean;
   /** portal#3092 (hadron-server#6316): the served project of this task, null when it has none. Read on the board only. */
-  project?: { id: string; handle: string; title: string; isProject?: boolean | null } | null;
+  project?: { id: string; handle: string; title: string } | null;
   parentTaskId: string | null;
   title: string;
   status: AgentTaskStatus;
