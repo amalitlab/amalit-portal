@@ -100,9 +100,11 @@
         class="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900 space-y-4"
         novalidate
       >
-        {#if profileActionError}
-          <div class="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-200">{profileActionError}</div>
-        {/if}
+        <div role="alert" class="empty:m-0">
+          {#if profileActionError}
+            <div class="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-200">{profileActionError}</div>
+          {/if}
+        </div>
 
         <div class="flex items-center gap-4 mb-2">
           {#if user?.avatarUrl}

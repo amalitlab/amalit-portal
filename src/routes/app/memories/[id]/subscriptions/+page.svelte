@@ -118,9 +118,10 @@
           {t('subscriptions.no-targets', 'You do not administer another organization that could subscribe to this memory.')}
         </p>
       {:else}
-      <form method="POST" action="?/subscribe" use:subscriptionEnhance class="flex max-w-md items-start gap-3" novalidate>
+      <form method="POST" action="?/subscribe" use:subscriptionEnhance class="flex max-w-md flex-wrap items-start gap-3" novalidate>
         <input type="hidden" name="_kind" value={$subscriptionForm._kind} />
-        <div class="min-w-0 flex-1">
+        <!-- portal#3311: below sm the organization takes the whole row, so its URN chip has room; Role and Add wrap to the next row. -->
+        <div class="min-w-0 basis-full sm:flex-1 sm:basis-0">
           <span id="subOrgLabel" class="mb-1 block text-xs text-zinc-500 dark:text-zinc-400">{t('subscriptions.org', 'Organization')}</span>
           <input type="hidden" name="orgId" bind:value={$subscriptionForm.orgId} />
           {#if selectedOrg}
@@ -142,9 +143,11 @@
           {#if orgIdError}
             <p id="subOrgIdError" class="mt-1 text-xs text-red-600 dark:text-red-400">{orgIdError}</p>
           {/if}
-          {#if actionError}
-            <p role="alert" class="mt-1 text-xs text-red-600 dark:text-red-400">{actionError}</p>
-          {/if}
+          <div role="alert">
+            {#if actionError}
+              <p class="mt-1 text-xs text-red-600 dark:text-red-400">{actionError}</p>
+            {/if}
+          </div>
         </div>
         <div>
           <label for="subRole" class="mb-1 block text-xs text-zinc-500 dark:text-zinc-400">{t('subscriptions.role', 'Role')}</label>

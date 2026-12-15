@@ -78,7 +78,7 @@ export function moveTargetProblem(raw: string): string | null {
  * A full URN (or any URN) is the destination as written: it may be another
  * memory, and the dialog then shows the full URN (#3298).
  */
-export function sameMemoryTarget(memoryUrn: string, location: string): string {
+export function resolveMoveLocationInput(memoryUrn: string, location: string): string {
   const loc = location.trim();
   if (!loc) return '';
   // A URN, valid or not, is never composed under this memory's prefix; an invalid
