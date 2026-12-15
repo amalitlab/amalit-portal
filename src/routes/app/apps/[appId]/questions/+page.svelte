@@ -78,6 +78,12 @@
     return a.kind === 'user' && !people.some((p) => p.id === a.id) ? a.id : null;
   });
 
+  // The server's cap is 200 code points; a native maxlength counts UTF-16 units and would cut a valid emoji search short without a word.
+  function capSearch(e: Event & { currentTarget: HTMLInputElement }) {
+    const points = [...e.currentTarget.value];
+    if (points.length > SEARCH_MAX_LENGTH) e.currentTarget.value = points.slice(0, SEARCH_MAX_LENGTH).join('');
+  }
+
   const logs = $derived(data.logs?.kind === 'ok' ? data.logs.value : []);
   const setup = $derived(data.setup ?? null);
   const COMMAND_SLOT = '\u0001'; // marks where the command goes in the translated sentence; never shown
@@ -162,7 +168,7 @@
       <input type="hidden" name="status" value={filter.status} />
       <div class="min-w-0 basis-60">
         <label for="questions-search" class="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('app.questions.filter.search', 'Search')}</label>
-        <input id="questions-search" type="search" name="search" value={filter.search} maxlength={SEARCH_MAX_LENGTH} autocomplete="off" aria-describedby="questions-search-help"
+        <input id="questions-search" type="search" name="search" value={filter.search} oninput={capSearch} autocomplete="off" aria-describedby="questions-search-help"
           class="w-full min-w-0 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-white" />
         <p id="questions-search-help" class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{t('app.questions.filter.search-help', 'Finds a question by its code or title.')}</p>
       </div>
