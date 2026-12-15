@@ -165,18 +165,28 @@
   );
   const removeActionSuccess = $derived($removeMessage?.type === 'success' ? $removeMessage.text : null);
 
+  /**
+   * portal#3325: the select shows the role the server CONFIRMED. The picked role travels in the
+   * form's hidden `role` input (the select itself posts nothing), so the select can go straight
+   * back to the stored role: it stays there while the request is in flight and after a refusal,
+   * and moves only when the reloaded member list carries the new role.
+   */
   function submitOnChange(e: Event) {
     const select = e.currentTarget as HTMLSelectElement;
     const userId = select.dataset.userId ?? '';
+    const picked = select.value;
+    const hidden = select.form?.elements.namedItem('role');
+    if (hidden instanceof HTMLInputElement) hidden.value = picked;
     ensureForm.update(
       (current) => ({
         ...current,
         userId,
-        role: select.value,
+        role: picked,
       }),
       { taint: false },
     );
     select.form?.requestSubmit();
+    select.value = select.dataset.storedRole ?? picked;
   }
 
   function setRemoveUser(userId: string) {
@@ -260,13 +270,16 @@
           </div>
 
           {#if memberRoles.length > 0}
+            <!-- A held role the App no longer offers shows as the first offered one, as a select with no match always has. -->
+            {@const shown = memberRoles.includes(m.role) ? m.role : memberRoles[0]}
             <form method="POST" action="?/ensureMember" use:ensureEnhance class="flex items-center gap-2">
               <input type="hidden" name="_kind" value="ensureAppMember" />
               <input type="hidden" name="userId" value={m.userId} />
-              <select name="role" data-user-id={m.userId} onchange={submitOnChange} disabled={$ensureSubmitting}
+              <input type="hidden" name="role" value={m.role} />
+              <select value={shown} data-user-id={m.userId} data-stored-role={shown} onchange={submitOnChange} disabled={$ensureSubmitting}
                 class="rounded-lg border border-zinc-300 bg-white px-2 py-1 text-xs text-zinc-900 dark:border-zinc-700 dark:bg-zinc-800 dark:text-white">
                 {#each memberRoles as role}
-                  <option value={role} selected={m.role === role}>{role}</option>
+                  <option value={role}>{role}</option>
                 {/each}
               </select>
             </form>
