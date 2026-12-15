@@ -44,6 +44,7 @@
   import { isOwnershipChainUrn, moveHintGrammar } from '$lib/urn/move-hint-grammar';
   import { cleanLocInput } from '$lib/urn/clean-loc-input';
   import RevisionLabelDialog from '$lib/components/RevisionLabelDialog.svelte';
+  import RevisionDeleteDialog from '$lib/components/RevisionDeleteDialog.svelte';
   import NodeActionsMenu, { type NodeMenuAction } from '$lib/components/NodeActionsMenu.svelte';
   import NodeSkillExport from '$lib/components/NodeSkillExport.svelte';
   import NodeRoleValue from '$lib/components/NodeRoleValue.svelte';
@@ -2894,6 +2895,9 @@
     labelTrigger = null;
     if (trigger) void tick().then(() => { if (trigger.isConnected) trigger.focus(); });
   }
+  // portal#3297: the one revision a History delete is waiting on; the delete is final, so it asks first.
+  let revisionDeleteTarget = $state<NodeRevision | null>(null);
+  let deleteTrigger: HTMLElement | null = null;
   let clearConfirm = $state(false);
   let historyBusy = $state(false);
   let historyError = $state<string | null>(null);
@@ -2952,11 +2956,33 @@
       labelTrigger = historyMenuTrigger;
       labelTarget = r; // opens the Edit label popup
     } else if (id === 'restore') restoreTarget = r; // opens the warning dialog
-    else if (id === 'delete') void postRevisionAction({ action: 'delete', revisionId: r.id });
+    else if (id === 'delete') {
+      historyError = null; // an earlier action's failure is not this dialog's
+      deleteTrigger = historyMenuTrigger;
+      revisionDeleteTarget = r; // opens the warning dialog
+    }
   }
   async function confirmRestore() {
     if (!restoreTarget) return;
     if (await postRevisionAction({ action: 'restore', revisionId: restoreTarget.id })) restoreTarget = null;
+  }
+  // The dialog cannot be dismissed while the delete runs (RevisionDeleteDialog), so a late answer cannot reach another revision's dialog.
+  function closeDeleteRevision() {
+    revisionDeleteTarget = null;
+    historyError = null;
+    const trigger = deleteTrigger;
+    deleteTrigger = null;
+    // A deleted row takes its button with it: land on another row of the History panel, or on the panel itself
+    // (tabindex 0, no language in the lookup) when no row is left, never on the page body.
+    void tick().then(() => {
+      const panel = document.getElementById('panel-history');
+      const target = trigger?.isConnected ? trigger : (panel?.querySelector<HTMLElement>('button[data-revision-id]') ?? panel);
+      target?.focus();
+    });
+  }
+  async function confirmDeleteRevision() {
+    if (!revisionDeleteTarget) return;
+    if (await postRevisionAction({ action: 'delete', revisionId: revisionDeleteTarget.id })) closeDeleteRevision();
   }
   async function saveLabel(text: string) {
     const target = labelTarget;
@@ -5217,6 +5243,10 @@
           </div>
         </div>
       </div>
+    {/if}
+
+    {#if revisionDeleteTarget}
+      <RevisionDeleteDialog revision={revisionDeleteTarget} busy={historyBusy} {readOnly} error={historyError} onconfirm={confirmDeleteRevision} oncancel={closeDeleteRevision} />
     {/if}
 
     {#if clearConfirm}
