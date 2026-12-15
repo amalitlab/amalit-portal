@@ -5,6 +5,7 @@ import { gqlClient } from '$lib/server/api';
 import { publicServerBaseUrl } from '$lib/public-server-base-url';
 import { deploymentCapabilities } from '$lib/server/signing-capability';
 import { accountProfileStrings } from '$lib/i18n/account-profile-strings';
+import { nameTakenStrings } from '$lib/i18n/name-taken-strings';
 import { DELETE_CONFIRMATION_TOKEN, deleteAccountStrings } from '$lib/i18n/delete-account-strings';
 import { extractGqlError, extractGqlErrorCode } from '$lib/server/gqlError';
 import { DELETE_USER_MUTATION, ME_QUERY, UPDATE_MY_PROFILE_MUTATION } from '$lib/server/queries';
@@ -109,6 +110,10 @@ export const actions: Actions = {
       await gqlClient(locals.token).request(UPDATE_MY_PROFILE_MUTATION, { name, handle, email });
       return message(form, { type: 'success', text: accountProfileStrings.updated() });
     } catch (e: unknown) {
+      // #3307: updateMyProfile's only CONFLICT is a handle already taken.
+      if (handle && extractGqlErrorCode(e) === 'CONFLICT') {
+        return message(form, { type: 'error', text: nameTakenStrings.handle(handle) }, { status: 409 });
+      }
       const text = extractGqlError(e, accountProfileStrings.updateFailed(), ['BAD_USER_INPUT', 'FORBIDDEN']);
       // hadron-server#1801: a changed address is refused (BAD_USER_INPUT, nothing
       // written). The page keeps the field read-only, so this only arrives from a
