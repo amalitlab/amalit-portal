@@ -37,6 +37,9 @@ async function rollBackMemories(
 
 const createChatbotFormAdapter = zod4(createChatbotSchema);
 
+// A condition that is accepted and evaluates false (verified with the server's validateEntryCondition).
+const FALLBACK_NEVER_ENTRY_CONDITION = { '==': [1, 2] };
+
 export const load: PageServerLoad = async ({ params, locals, parent }) => {
   await requireNonConsumer(parent);
   const data = await gqlClient(locals.token).request<{ organization: Organization | null }>(
@@ -217,6 +220,9 @@ export const actions: Actions = {
         description: 'Fallback when no conversation matches the user\'s request',
         data: {
           isFallback: true,
+          // #3320: never true, so an unnamed start opens setup first and reaches this conversation only as the
+          // backstop when none holds, or as a completion's catch-all (cor:cht:020:02, cor:cht:030:02).
+          entryCondition: FALLBACK_NEVER_ENTRY_CONDITION,
           stageOrder: ['no-match'],
           goalDescriptions: ['The user is asking about something this agent cannot help with'],
         },
