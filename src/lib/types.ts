@@ -811,6 +811,8 @@ export interface MemoryNode {
   // editor saves against. Optional: only the detail read (NODE_BY_ID_QUERY)
   // selects it.
   revision?: number;
+  /** Detail-only: the node's outgoing edge-set marker (server#6049); null where the read does not describe its edges. */
+  edgeSetSeq?: number | null;
   ownerRepo: string | null;
   isRunnable: boolean | null;
   // #868 (server #1201): what this node is FOR — an OPEN string whose GOVERNED

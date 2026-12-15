@@ -1991,10 +1991,23 @@
   // portal#2936: a successful save is followed by a reload of the page data, and a page load that began before the
   // save can publish (before or after an edge read) a node object with the pre-save edges. So the page's edges are
   // never trusted again for a node that was saved: every open of its editor reads them first, as after a failed
-  // save, and a read does not end the requirement. A set, not one slot, so a save on another node does not replace
+  // save, and a read does not end the requirement. A map, not one slot, so a save on another node does not replace
   // it. The requirement survives page reloads (a new `node` object does not end it) and lasts until the page is left.
   // Only read in handlers, so it is not reactive. Unlike `staleNode` it is no doubt about the save: no notice.
-  const nodeIdsRequiringEdgeRead = new Set<string>();
+  // portal#2968: the value is the edge-set marker the last save answered (server#6049). The marker only moves forward
+  // and one save runs at a time, so the last one covers those before it. A page whose node carries a marker at least as large holds the save and needs no read. The entry is compared on every
+  // open and never dropped, because an older page load can still publish after a newer one. `null` is a save with
+  // no marker, which no page can prove it holds, and a later marker does not replace it.
+  const nodeIdsRequiringEdgeRead = new Map<string, number | null>();
+  function requireEdgeRead(nodeId: string, marker: number | null) {
+    const held = nodeIdsRequiringEdgeRead.get(nodeId);
+    nodeIdsRequiringEdgeRead.set(nodeId, held === null ? null : marker);
+  }
+  function mustReadEdges(of: typeof node): boolean {
+    const marker = nodeIdsRequiringEdgeRead.get(of.id);
+    if (marker === undefined) return false;
+    return marker === null || typeof of.edgeSetSeq !== 'number' || of.edgeSetSeq < marker;
+  }
   const outgoingEdges = $derived(edgeRead?.of === node ? edgeRead.edges : node.outgoingEdges);
 
   const hasReferences = $derived(outgoingEdges.length > 0 || node.incomingEdges.length > 0);
@@ -2122,7 +2135,7 @@
   async function startEditEdges() {
     // Never open on edges a failed save left in doubt, or on the page's edges for a node that was saved: the requirement
     // survives page reloads, because a reload that began before the save can still carry the pre-save edges.
-    if (staleNode === node || nodeIdsRequiringEdgeRead.has(node.id)) {
+    if (staleNode === node || mustReadEdges(node)) {
       openingEdges = true;
       const openedOn = node.id;
       let outcome: EdgeReadOutcome = { kind: 'superseded' };
@@ -2139,12 +2152,12 @@
         if (node.id !== openedOn || seq !== edgeReadSeq) return;
         // Only a replacement by a page load is asked again, and only where the page's edges are not to be trusted: after
         // a failed save (and no save of this node) a page load that arrived is fresh data, so no need to.
-        if (outcome.kind !== 'superseded' || !nodeIdsRequiringEdgeRead.has(openedOn)) break;
+        if (outcome.kind !== 'superseded' || !mustReadEdges(node)) break;
       }
       // Still in doubt: the read failed (its message is showing), or the replacements ran out (nothing failed, so no
       // message is claimed), or a later read took its place and owns the label. After a failed save a page load that
       // arrived meanwhile is fresh data, so the editor opens on that; after a save it is not (see above).
-      if (outcome.kind !== 'read' && (staleNode === node || nodeIdsRequiringEdgeRead.has(node.id))) {
+      if (outcome.kind !== 'read' && (staleNode === node || mustReadEdges(node))) {
         openingEdges = false;
         return;
       }
@@ -2314,7 +2327,13 @@
       const resultForm = result.type === 'failure' ? (result.data as { form?: { valid?: boolean; message?: unknown } } | undefined)?.form : undefined;
       const confirmedNoWrites = result.type === 'failure' && result.status === 400 && resultForm?.valid === false && !resultForm.message;
       const saved = result.type === 'success' || result.type === 'redirect';
-      if (!confirmedNoWrites && (saved || edgesSubmitted.nodeId !== node.id)) nodeIdsRequiringEdgeRead.add(edgesSubmitted.nodeId);
+      // Only a success answers a marker; a save that failed or got no answer has none.
+      const answeredMarker = result.type === 'success' ? (result.data as { form?: { message?: App.Superforms.Message } } | undefined)?.form?.message?.edgeSetSeq : undefined;
+      if (!confirmedNoWrites && (saved || edgesSubmitted.nodeId !== node.id)) requireEdgeRead(edgesSubmitted.nodeId, answeredMarker ?? null);
+      // A save that failed on this node may have written before it failed, which moves the server's marker past any
+      // earlier save's: that earlier marker must not vouch for a page again. Where no save was recorded, a page load
+      // after the failure stays trusted, as before (portal#2952).
+      else if (!confirmedNoWrites && nodeIdsRequiringEdgeRead.has(edgesSubmitted.nodeId)) requireEdgeRead(edgesSubmitted.nodeId, null);
       // A late answer for a node the person has left says nothing else about the one on screen.
       if (edgesSubmitted.nodeId !== node.id) return;
       if (edgesSubmitted.session !== edgeEditorSession) {

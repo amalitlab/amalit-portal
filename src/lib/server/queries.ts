@@ -2888,6 +2888,7 @@ export const CREATE_EDGE_MUTATION = /* GraphQL */ `
       data: $data
     ) {
       id name loc isRunnable condition priority data source { id loc name } target { id loc name }
+      sourceEdgeSetSeq
     }
   }
 `;
@@ -2984,6 +2985,16 @@ export const FLOW_UPSTREAM_NODE_QUERY = /* GraphQL */ `
 export const DELETE_EDGE_MUTATION = /* GraphQL */ `
   mutation DeleteEdge($edgeRef: ID!) {
     deleteEdge(edgeRef: $edgeRef)
+  }
+`;
+
+// portal#2968: deleteEdge's door (server#6049), answering the source node's edge-set marker as the delete left it.
+export const REMOVE_EDGE_MUTATION = /* GraphQL */ `
+  mutation RemoveEdge($edgeRef: ID!) {
+    removeEdge(edgeRef: $edgeRef) {
+      deleted
+      sourceEdgeSetSeq
+    }
   }
 `;
 
@@ -4503,6 +4514,8 @@ export const NODE_BY_ID_QUERY = /* GraphQL */ `
       embeddingPendingAt
       embeddingFailedAt
       embeddingError
+      # portal#2968 (server#6049): compared with the marker an edge save answers.
+      edgeSetSeq
       # #518: properties is detail-only — kept OUT of the shared NodeFields
       # fragment so it doesn't bloat search/list payloads (NODE_FIND_QUERY
       # spreads the same fragment; PR #523 review, codex).
