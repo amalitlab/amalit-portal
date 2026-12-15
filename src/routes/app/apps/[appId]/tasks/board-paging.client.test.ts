@@ -158,3 +158,36 @@ describe('blocked column', () => {
     expect([...m.target.querySelectorAll('nav a')].map((a) => a.textContent?.trim())).not.toContain('Blocked');
   });
 });
+
+describe('project column', () => {
+  const proj = { id: 'p1', handle: 'AT0.9', title: 'Launch', isProject: true };
+  const cells = (m: Mounted<any>) => {
+    const index = [...m.target.querySelectorAll('th')].findIndex((h) => /^Project/.test(h.textContent?.trim() ?? ''));
+    return { index, cells: [...m.target.querySelectorAll('tbody tr')].map((tr) => tr.querySelectorAll('td')[index]) };
+  };
+  it('is a column of its own, shown by default', async () => {
+    const m = await mount();
+    expect(cells(m).index).toBeGreaterThan(-1);
+  });
+  it('names the served project of the task and links to it, with its handle', async () => {
+    const m = await mount({}, { tasks: [row(1, { project: proj })] });
+    const [cell] = cells(m).cells;
+    const link = cell!.querySelector('a')!;
+    expect(link.textContent?.trim()).toBe('Launch');
+    expect(link.getAttribute('href')).toBe('/app/apps/app-1/tasks/AT0.9');
+    expect(cell!.textContent).toContain('AT0.9');
+  });
+  it('reads "No project" for a task with none, never a blank cell', async () => {
+    const m = await mount({}, { tasks: [row(1, { project: null }), row(2)] });
+    for (const cell of cells(m).cells) expect(cell!.textContent?.trim()).toBe('No project');
+  });
+  it('a project row shows its own project, not a parent walk', async () => {
+    const m = await mount({}, { tasks: [row(1, { parentTaskId: 'p9', project: null })] });
+    expect(cells(m).cells[0]!.textContent?.trim()).toBe('No project');
+  });
+  it('the column is not a filter: the form has no project field', async () => {
+    const m = await mount();
+    expect(submitted(m).map(([k]) => k)).not.toContain('project');
+    expect(form(m).querySelector('[name=project],[name=projectRef]')).toBeNull();
+  });
+});
