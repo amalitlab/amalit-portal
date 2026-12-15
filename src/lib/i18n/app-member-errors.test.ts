@@ -36,6 +36,13 @@ describe('translateAppMemberError', () => {
     expect(translateAppMemberError(gqlError('OrphanAppError'), 'fallback')).toMatch(/Agent linked/i);
   });
 
+  it('explains OWNER_NOT_ORG_MEMBER in fixed words that name nobody (#3319)', () => {
+    const err = gqlError('OWNER_NOT_ORG_MEMBER', 'Ada Lovelace is not a member of Acme');
+    const text = translateAppMemberError(err, 'fallback');
+    expect(text).toBe('An owner of an organization’s App must be a member of that organization. Pick another role, or add the person to the organization first.');
+    expect(text).not.toMatch(/Ada|Acme/);
+  });
+
   it('uses generic copy for unknown GraphQL codes', () => {
     const err = gqlError('SomeFutureError', 'specific server message');
     expect(translateAppMemberError(err, 'generic fallback')).toBe('Something went wrong on our side.');
@@ -56,6 +63,7 @@ describe('appMemberErrorStatus', () => {
     expect(appMemberErrorStatus(gqlError('MaxMembersExceededError'))).toBe(409);
     expect(appMemberErrorStatus(gqlError('MissingGrantError'))).toBe(403);
     expect(appMemberErrorStatus(gqlError('OrphanAppError'))).toBe(409);
+    expect(appMemberErrorStatus(gqlError('OWNER_NOT_ORG_MEMBER'))).toBe(400);
   });
 
   it('returns 500 for unknown / untyped errors', () => {
