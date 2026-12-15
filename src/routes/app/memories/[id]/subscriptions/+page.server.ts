@@ -20,11 +20,13 @@ import { memorySubscriptionSchema, memoryUnsubscribeSchema } from './schema';
 const SUBSCRIBE_REFUSAL_TEXT: Record<string, () => string> = {
   SUBSCRIPTION_REQUIRES_PUBLIC_MEMORY: () => t('subscriptions.refused.not-public', 'Only a public memory can be subscribed to by another organization. Make this memory public first, or share it another way.'),
   OWNER_ORG_CANNOT_SUBSCRIBE: () => t('subscriptions.refused.owner-org', 'The organization that owns this memory cannot subscribe to it. A subscription is created by another organization’s admin.'),
+  // #3307: a repeated subscribe (hadron-server#2822). Nothing is written.
+  CONFLICT: () => t('subscriptions.refused.already-subscribed', 'That organization is already subscribed to this memory.'),
 };
 const SUBSCRIBE_REFUSALS = Object.keys(SUBSCRIBE_REFUSAL_TEXT);
 // These codes reach only a caller who can already open the memory: the server
 // refuses a hidden memory first, as NOT_FOUND (hrn:node:hadronmemory.com:specs:cor:api:140:02 ordering; resolvers.mutation.memory.ts :2037 hidden check precedes :2049 public refusal, :2053 ADMIN precedes :2058 owner refusal), so
-// surfacing them discloses nothing.
+// surfacing them discloses nothing. CONFLICT sits behind the same checks (hadron-server#2822).
 function subscribeRefusalText(e: unknown): string | null {
   const code = extractGqlErrorCode(e);
   return code && Object.hasOwn(SUBSCRIBE_REFUSAL_TEXT, code) ? SUBSCRIBE_REFUSAL_TEXT[code]() : null;

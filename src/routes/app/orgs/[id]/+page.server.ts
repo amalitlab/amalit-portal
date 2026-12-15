@@ -4,7 +4,8 @@ import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
 import { loadOrgDetail } from '$lib/server/org-detail';
 import { loadOrgSigningSwitch, setOrgSigning } from '$lib/server/org-boot-prompt-signing';
-import { extractGqlError } from '$lib/server/gqlError';
+import { extractGqlError, extractGqlErrorCode } from '$lib/server/gqlError';
+import { nameTakenStrings } from '$lib/i18n/name-taken-strings';
 import { UPDATE_ORGANIZATION_MUTATION, ORG_PROFILE_QUERY } from '$lib/server/queries';
 import { parseDisplayUrn } from '$lib/urn/parse-urn';
 import type { Actions, PageServerLoad } from './$types';
@@ -80,6 +81,10 @@ export const actions: Actions = {
       });
       return message(form, { type: 'success', text: 'Changes saved.' });
     } catch (e: unknown) {
+      // #3307: only a URN change can collide, so without one a CONFLICT is not a taken name.
+      if (urn && extractGqlErrorCode(e) === 'CONFLICT') {
+        return message(form, { type: 'error', text: nameTakenStrings.orgUrn(urn) }, { status: 409 });
+      }
       return message(form, { type: 'error', text: extractGqlError(e, 'Failed to update organization') }, { status: 500 });
     }
   },

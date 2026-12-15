@@ -142,9 +142,11 @@
           {#if orgIdError}
             <p id="subOrgIdError" class="mt-1 text-xs text-red-600 dark:text-red-400">{orgIdError}</p>
           {/if}
-          {#if actionError}
-            <p role="alert" class="mt-1 text-xs text-red-600 dark:text-red-400">{actionError}</p>
-          {/if}
+          <div role="alert">
+            {#if actionError}
+              <p class="mt-1 text-xs text-red-600 dark:text-red-400">{actionError}</p>
+            {/if}
+          </div>
         </div>
         <div>
           <label for="subRole" class="mb-1 block text-xs text-zinc-500 dark:text-zinc-400">{t('subscriptions.role', 'Role')}</label>
