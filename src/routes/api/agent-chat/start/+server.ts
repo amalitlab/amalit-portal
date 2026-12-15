@@ -167,12 +167,17 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   let welcomeBlocked = false;
   // portal#2065 B3 on the welcome turn: the reply was saved and its routing refused; the page reloads it.
   let welcomePartial = false;
+  // delta B: the person's own message got there first, so the server dropped the greeting. Not a failure: no notice,
+  // and the page reloads the chat to show the stored message. The portal never retries a welcome.
+  let welcomeSuperseded = false;
   let turn: ChatTurnResult | null = null;
   try {
     const outcome = await runChatTurn({ token: locals.token, chatId, userMessage: null, clientKey: newClientKey() });
     if (outcome.kind === 'applied') {
       turn = outcome.turn;
       welcomeMessage = turn.assistantMessage;
+    } else if (outcome.code === 'welcomeSuperseded') {
+      welcomeSuperseded = true;
     } else {
       welcomeError = outcome.message;
       welcomePartial = outcome.code.startsWith('partialTurn');
@@ -194,6 +199,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
       welcomeMessage,
       welcomeError,
       welcomePartial,
+      welcomeSuperseded,
       welcomeBlocked,
       conversationCompleted: turn?.conversationCompleted ?? null,
       detourReturned: turn?.detourReturned === true,

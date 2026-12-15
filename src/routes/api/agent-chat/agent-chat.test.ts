@@ -121,6 +121,7 @@ describe('POST /api/agent-chat/start', () => {
       welcomeMessage: 'Welcome!',
       welcomeError: null,
       welcomePartial: false,
+      welcomeSuperseded: false,
       welcomeBlocked: false,
       conversationCompleted: null,
       detourReturned: false,

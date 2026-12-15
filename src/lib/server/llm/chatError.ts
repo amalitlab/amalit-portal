@@ -70,6 +70,10 @@ export const CHAT_ERROR = {
   partialTurnWelcomeAttestationMissing: t('agent-chat.error.partial-welcome-attestation-missing', "The greeting was saved, but the chat couldn't save the information it collected: this memory accepts that data only from a task-assigned author, and a chat turn doesn't name one. Ask whoever manages the memory."),
   partialTurnWelcomeAuthorTaskBroken: t('agent-chat.error.partial-welcome-author-task-broken', "The greeting was saved, but the information it collected wasn't: the task this memory requires for that data is unavailable. It stays that way until whoever manages the memory repairs it."),
   partialTurnWelcomeEdgeConditionFailed: t('agent-chat.error.partial-welcome-edge-condition-failed', "The greeting was saved, but the chat couldn't move on to the next step. You can keep chatting."),
+  // portal#2994 delta B (hadron-server#6395): a message got into the chat before the greeting, so the server dropped the
+  // greeting. The start route never shows this (no greeting is not a failure); only the Tester, which sent nothing of
+  // its own, reports it.
+  welcomeSuperseded: t('agent-chat.error.welcome-superseded', 'This chat already holds a message the test did not send, so the run stopped. Start the test again.'),
   testerEndedWelcome: t('agent-chat.error.tester-ended-welcome', 'Chat ended during the welcome turn before your message was sent.'),
   fixtureEndedWelcome: t('agent-chat.error.fixture-ended-welcome', 'Chat ended during the welcome turn before the fixture message was sent.'),
   failed: t('agent-chat.error.failed', 'Chat request failed. Please try again.'),
@@ -209,6 +213,8 @@ export function welcomeReturnedCode(outcome: { state: string; errorCode: string 
   const code = outcome.errorCode ?? '';
   if (outcome.state === 'FAILED' && outcome.assistantMessageId && Object.hasOwn(SAVED_GREETING_REFUSALS, code)) return SAVED_GREETING_REFUSALS[code];
   if (outcome.state !== 'FAILED') return 'welcomeUnknown';
+  // The person's message was stored while the greeting was being written, so the server dropped it (cor:cht:020:01).
+  if (code === 'WELCOME_SUPERSEDED') return 'welcomeSuperseded';
   return code === 'QUOTA_EXCEEDED' ? 'quotaExceeded' : 'welcomeNoReply';
 }
 
@@ -228,6 +234,7 @@ const STATUS: Readonly<Partial<Record<ChatErrorCode, number>>> = {
 const CONFLICT_CODES: ReadonlySet<ChatErrorCode> = new Set<ChatErrorCode>([
   'configChoiceUnavailable',
   'testerEndedWelcome',
+  'welcomeSuperseded',
   'bootPromptNotSet',
   'bootPromptTargetDeleted',
   'bootPromptNotApproved',

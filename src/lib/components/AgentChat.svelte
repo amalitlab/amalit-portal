@@ -556,7 +556,12 @@
         ? t('agent-chat.welcome-failed-hint', '{error} Type below to start the chat.', { error: body.welcomeError })
         : null;
       applyRouting(body.chatId, body);
-      if (body.welcomePartial === true && typeof body.welcomeError === 'string') {
+      if (body.welcomeSuperseded === true) {
+        // portal#2994 delta B: the person's message got in before the greeting. Nothing went wrong, so no notice: reload
+        // to show the stored message. It is never sent again, and the next message is an ordinary turn.
+        welcomeNotice = null;
+        await handlePartialTurn(body.chatId, windowGeneration, null);
+      } else if (body.welcomePartial === true && typeof body.welcomeError === 'string') {
         // portal#2065 B3 on the welcome turn: the reply was saved, so show it and say so (no "couldn't generate" hint).
         welcomeNotice = null;
         await handlePartialTurn(body.chatId, windowGeneration, body.welcomeError);
@@ -790,7 +795,7 @@
    * current stage (no toast), and NEVER touches `input`: the sent text is not put back, and a draft the user typed
    * since stays. Applies only to the chat the turn belonged to, and to the window it was sent in.
    */
-  async function handlePartialTurn(chatId: string, generation: number, notice: string) {
+  async function handlePartialTurn(chatId: string, generation: number, notice: string | null) {
     // An old turn belongs to the window it was issued in: if the user left and reopened the chat since, the fresh
     // window already loaded the saved messages and this turn must neither reload it again nor explain itself there.
     if (destroyed || activeChatId !== chatId || windowGeneration !== generation) return;
@@ -814,8 +819,13 @@
     } catch {
       if (destroyed || activeChatId !== chatId || windowGeneration !== generation) return;
     }
+    // No notice and a good reload: nothing to say. A failed reload still says so, truthfully.
+    if (notice === null && reloaded) {
+      refreshChatList();
+      return;
+    }
     // Truthful when the reload failed: the reply is saved, but this screen may not show it.
-    partialTurnNotice = { chatId, text: notice, refreshFailed: !reloaded };
+    partialTurnNotice = { chatId, text: notice ?? t('agent-chat.superseded.saved', 'Your message is saved in this chat.'), refreshFailed: !reloaded };
     refreshChatList();
   }
 
