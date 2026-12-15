@@ -12,7 +12,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { nodeMetaBaseline } from '$lib/node-meta-seed';
 import { jsonFingerprint } from '$lib/properties-source';
-import { CREATE_EDGE_MUTATION, DELETE_EDGE_MUTATION, MOVE_NODE_MUTATION, NODE_BY_ID_QUERY, NODE_QUERY, NODE_REVISIONS_PAGE_QUERY, UPDATE_NODE_MUTATION } from '$lib/server/queries';
+import { CREATE_EDGE_MUTATION, REMOVE_EDGE_MUTATION, MOVE_NODE_MUTATION, NODE_BY_ID_QUERY, NODE_QUERY, NODE_REVISIONS_PAGE_QUERY, UPDATE_NODE_MUTATION } from '$lib/server/queries';
 
 const mockRequest = vi.fn();
 vi.mock('$lib/server/api', () => ({
@@ -576,7 +576,7 @@ describe('node-detail actions — preserve tags on save (#235)', () => {
   });
   const delta = (add: unknown[] = [], remove: string[] = []) => JSON.stringify({ add, remove });
   const heldEdge = (id: string, targetId: string, name: string | null) => ({ id, name, loc: `src:${id}`, target: { id: targetId, loc: targetId, name: targetId } });
-  const EDGE_DOCS = (doc: string) => (doc === CREATE_EDGE_MUTATION ? 'create' : doc === DELETE_EDGE_MUTATION ? 'delete' : doc === NODE_BY_ID_QUERY ? 'read' : doc === UPDATE_NODE_MUTATION ? 'updateNode' : 'other');
+  const EDGE_DOCS = (doc: string) => (doc === CREATE_EDGE_MUTATION ? 'create' : doc === REMOVE_EDGE_MUTATION ? 'delete' : doc === NODE_BY_ID_QUERY ? 'read' : doc === UPDATE_NODE_MUTATION ? 'updateNode' : 'other');
 
   // portal#2800 (hrn:node:hadronmemory.com:specs:cor:api:210:02): a replace-based save would drop an edge the editor never showed, such as one to
   // a soft-deleted node. The save is one single-edge mutation per change and never updateNode(edges:).
@@ -596,9 +596,9 @@ describe('node-detail actions — preserve tags on save (#235)', () => {
     expect(superFormFrom(result)?.message).toEqual({ type: 'success', text: 'Edges saved.' });
   });
 
-  it('updateEdges: a removal is one deleteEdge by edge id', async () => {
+  it('updateEdges: a removal is one removeEdge by edge id', async () => {
     mockRequest.mockResolvedValueOnce(EDGE_HOST([{ id: 'e1', name: 'ok', loc: 'src:ok', target: { id: 'pk-t', loc: 't', name: 'T' } }]));
-    mockRequest.mockResolvedValueOnce({ deleteEdge: true });
+    mockRequest.mockResolvedValueOnce({ removeEdge: { deleted: true } });
 
     const actions = await importActions();
     await actions.updateEdges(actionEvent({ gid: 'mem-A', nodeId: 'pk-3', form: { edges: delta([], ['e1']) } }));
@@ -613,7 +613,7 @@ describe('node-detail actions — preserve tags on save (#235)', () => {
       { id: 'e2', name: 'gone', loc: 'src:gone', target: null },
     ]));
     mockRequest.mockResolvedValueOnce({ createEdge: { id: 'new-e' } });
-    mockRequest.mockResolvedValueOnce({ deleteEdge: true });
+    mockRequest.mockResolvedValueOnce({ removeEdge: { deleted: true } });
 
     const actions = await importActions();
     const result = await actions.updateEdges(actionEvent({
@@ -648,13 +648,39 @@ describe('node-detail actions — preserve tags on save (#235)', () => {
 
   it('updateEdges: removing an edge and adding the same target and name back in one request recreates it', async () => {
     mockRequest.mockResolvedValueOnce(EDGE_HOST([{ id: 'e1', name: 'uses', loc: 'src:uses', target: { id: 'pk-t', loc: 't', name: 'T' } }]));
-    mockRequest.mockResolvedValueOnce({ deleteEdge: true });
+    mockRequest.mockResolvedValueOnce({ removeEdge: { deleted: true } });
     mockRequest.mockResolvedValueOnce({ createEdge: { id: 'e1b' } });
 
     const actions = await importActions();
     await actions.updateEdges(actionEvent({ gid: 'mem-A', nodeId: 'pk-3', form: { edges: delta([{ targetId: 'pk-t', name: 'uses' }], ['e1']) } }));
 
     expect(mockRequest.mock.calls.map((c) => EDGE_DOCS(c[0] as string))).toEqual(['read', 'delete', 'create']);
+  });
+
+  // portal#2968: the answer carries the node's edge-set marker as the save left it, or none where that cannot be said.
+  describe('updateEdges answers the edge-set marker (portal#2968)', () => {
+    const E1 = heldEdge('e1', 'pk-t', 'ok');
+    const save = async (form: string, ...answers: unknown[]) => {
+      for (const a of answers) mockRequest.mockResolvedValueOnce(a);
+      const actions = await importActions();
+      return superFormFrom(await actions.updateEdges(actionEvent({ gid: 'mem-A', nodeId: 'pk-3', form: { edges: form } })))?.message;
+    };
+    const created = (sourceEdgeSetSeq: number | null) => ({ createEdge: { id: 'new-e', sourceEdgeSetSeq } });
+    const removed = (sourceEdgeSetSeq: number | null) => ({ removeEdge: { deleted: true, sourceEdgeSetSeq } });
+    const both = delta([{ targetId: 'pk-x', name: 'new' }], ['e1']);
+
+    it('the largest marker of the writes', async () => {
+      expect(await save(both, EDGE_HOST([E1]), created(4), removed(5))).toEqual({ type: 'success', text: 'Edges saved.', edgeSetSeq: 5 });
+      expect(mockRequest.mock.calls[2]![0]).toBe(REMOVE_EDGE_MUTATION);
+    });
+    it.each([['create', null, 5], ['removal', 4, null]] as const)('none when the %s answered none', async (_, c, r) => {
+      expect(await save(both, EDGE_HOST([E1]), created(c), removed(r))).toEqual({ type: 'success', text: 'Edges saved.' });
+    });
+    it('the read marker when there was nothing to write', async () => {
+      const host = EDGE_HOST([E1]) as { node: Record<string, unknown> };
+      host.node.edgeSetSeq = 3;
+      expect(await save(delta(), host)).toEqual({ type: 'success', text: 'Edges saved.', edgeSetSeq: 3 });
+    });
   });
 
   // portal#2888: creates run first where the key differs from every removed key, so a create the server refuses
@@ -691,7 +717,7 @@ describe('node-detail actions — preserve tags on save (#235)', () => {
   it('updateEdges: a rename whose create succeeds ends with only the new edge, creating before deleting (#2888)', async () => {
     mockRequest.mockResolvedValueOnce(EDGE_HOST([heldEdge('e1', 'pk-x', 'old')]));
     mockRequest.mockResolvedValueOnce({ createEdge: { id: 'e2' } });
-    mockRequest.mockResolvedValueOnce({ deleteEdge: true });
+    mockRequest.mockResolvedValueOnce({ removeEdge: { deleted: true } });
 
     const actions = await importActions();
     const result = await actions.updateEdges(actionEvent({
@@ -726,7 +752,7 @@ describe('node-detail actions — preserve tags on save (#235)', () => {
 
     // The retry reads both edges: the new one already exists, so only the old one is deleted.
     mockRequest.mockReset();
-    mockRequest.mockImplementation(async (doc: unknown) => (doc === NODE_BY_ID_QUERY ? EDGE_HOST([heldEdge('e1', 'pk-x', 'old'), heldEdge('e2', 'pk-x', 'new')]) : { deleteEdge: true }));
+    mockRequest.mockImplementation(async (doc: unknown) => (doc === NODE_BY_ID_QUERY ? EDGE_HOST([heldEdge('e1', 'pk-x', 'old'), heldEdge('e2', 'pk-x', 'new')]) : { removeEdge: { deleted: true } }));
     await actions.updateEdges(actionEvent({
       gid: 'mem-A', nodeId: 'pk-3',
       form: { edges: delta([{ targetId: 'pk-x', name: 'new' }], ['e1']) },
@@ -985,7 +1011,7 @@ describe('node-detail actions — preserve tags on save (#235)', () => {
   // (hrn:node:hadronmemory.com:specs:cor:dmo:060:03). The person's explicit removal wins: the edge is deleted.
   it('updateEdges: removing an edge whose target was soft-deleted since the page loaded deletes it and reports success', async () => {
     mockRequest.mockResolvedValueOnce(EDGE_HOST([{ id: 'e1', name: 'uses', loc: 'src:uses', target: null }]));
-    mockRequest.mockResolvedValueOnce({ deleteEdge: true });
+    mockRequest.mockResolvedValueOnce({ removeEdge: { deleted: true } });
 
     const actions = await importActions();
     const result = await actions.updateEdges(actionEvent({ gid: 'mem-A', nodeId: 'pk-3', form: { edges: delta([], ['e1']) } }));

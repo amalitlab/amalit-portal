@@ -14,7 +14,7 @@ import { mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
 import { reactiveProps } from '$lib/test/reactiveProps.svelte';
 import { page, setStubPage } from '$lib/test/stubs/app-stores';
 import { submitEnhanced, submitEnhancedDeferred, submitEnhancedWithRawResult, submitEnhancedWithResult } from '$lib/test/stubs/app-forms';
-import { NODE_BY_ID_QUERY, NODE_QUERY, NODE_REVISIONS_PAGE_QUERY, RECOVERY_EDGES_QUERY } from '$lib/server/queries';
+import { CREATE_EDGE_MUTATION, REMOVE_EDGE_MUTATION, NODE_BY_ID_QUERY, NODE_QUERY, NODE_REVISIONS_PAGE_QUERY, RECOVERY_EDGES_QUERY } from '$lib/server/queries';
 import { COMMENT_THREADS_QUERY, NODE_COMMENT_SUMMARY_QUERY, SELF_MEMORY_ACCESS_QUERY } from '$lib/server/comments';
 // Static imports: the page is large (see form-ids.client.test.ts).
 import Page from './+page.svelte';
@@ -1252,6 +1252,128 @@ describe('the editor reopened before the page data reloads after a successful sa
       expect(mt.target.textContent).toMatch(/couldn.t read this node.s current edges/i);
       expect(mt.target.querySelector('#newEdgeTarget')).toBeNull();
     });
+  });
+});
+
+// portal#2968: an edge save answers the node's edge-set marker (server#6049), and a page whose node carries a marker
+// at least as large holds that save, so its edges need no read first. Anything short of that proof keeps the
+// portal#2936 requirement.
+describe('a page proven to hold the save opens the editor from its own data (portal#2968)', () => {
+  const fetchMock = () => globalThis.fetch as ReturnType<typeof vi.fn>;
+  const edgeReads = () => fetchMock().mock.calls.filter((c) => String(c[0]).startsWith('/api/nodes/edges'));
+  const HIDDEN = WITH_EDGES.outgoingEdges.slice(1);
+  const E_LIVE = WITH_EDGES.outgoingEdges[0];
+  const E_A = { id: 'e-A', name: null, loc: 'foo:e-A', isRunnable: false, target: { ...A, memory: LIVE.memory } };
+  const SAVED = [E_LIVE, E_A, ...HIDDEN];
+  // The endpoint is unreachable unless a test queues an answer.
+  let edgeAnswers: Array<Response | Promise<Response>> = [];
+  beforeEach(() => {
+    edgeAnswers = [];
+    fetchMock().mockImplementation(async (url: string) =>
+      String(url).startsWith('/api/nodes/edges') ? (edgeAnswers.shift() ?? new Response('{"error":"down"}', { status: 502 })) : new Response('{}', { status: 200 }),
+    );
+  });
+  const success = (edgeSetSeq?: number) => ({ type: 'success' as const, status: 200, data: { form: { id: 'edges', valid: true, posted: true, errors: {}, data: { _kind: 'updateEdges', edges: '{"add":[],"remove":[]}' }, message: { type: 'success', text: 'Edges saved.', ...(edgeSetSeq === undefined ? {} : { edgeSetSeq }) } } } });
+  const rows = (t: HTMLElement) => removeButtons(t).length;
+  const click = async (b: HTMLElement) => {
+    b.click();
+    await settle();
+  };
+  async function saveAnswering(mt: Awaited<ReturnType<typeof mountPage>>, marker?: number) {
+    await click(editButton(mt.target));
+    await addRow(mt.target, A);
+    await submitEnhancedWithResult(mt.target.querySelector<HTMLFormElement>(FORM_ACTION)!, success(marker));
+    await settle();
+  }
+  async function reload(mt: Awaited<ReturnType<typeof mountPage>>, edgeSetSeq: number | null | undefined, outgoingEdges: unknown[] = SAVED) {
+    currentNode = { ...WITH_EDGES, revision: 4, outgoingEdges, ...(edgeSetSeq === undefined ? {} : { edgeSetSeq }) } as never;
+    mt.props.data = await loadNode('leaf-pk');
+    await settle();
+  }
+  const opened = (t: HTMLElement) => t.querySelector('#newEdgeTarget') !== null;
+
+  it.each([['the same marker', 7], ['a later marker', 8]])('%s: the editor opens with no edge read, though the endpoint is unreachable', async (_, seq) => {
+    const mt = await mountPage('?tab=references');
+    await saveAnswering(mt, 7);
+    await reload(mt, seq);
+    await click(editButton(mt.target));
+    expect(edgeReads()).toHaveLength(0);
+    expect(opened(mt.target)).toBe(true);
+    expect(rows(mt.target)).toBe(2);
+  });
+
+  it.each([
+    ['the page is older than the save', 7, 6],
+    ['the save answered no marker', undefined, 99],
+    ['the page node has a null marker', 7, null],
+    ['the page node has no marker field', 7, undefined],
+  ] as const)('%s: the read is still required, and an unreachable endpoint keeps the editor closed', async (_, saved, seen) => {
+    const mt = await mountPage('?tab=references');
+    await saveAnswering(mt, saved);
+    await reload(mt, seen);
+    await click(editButton(mt.target));
+    expect(edgeReads()).toHaveLength(1);
+    expect(opened(mt.target)).toBe(false);
+  });
+
+  // A load that began before the save can publish after a later one: the proof belongs to the page on screen.
+  it('an older page load after a proven one requires the read again', async () => {
+    const mt = await mountPage('?tab=references');
+    await saveAnswering(mt, 7);
+    await reload(mt, 7);
+    await click(editButton(mt.target));
+    expect(edgeReads()).toHaveLength(0);
+    await click(byText(mt.target, 'button', 'Cancel')!);
+    await reload(mt, 6, [E_LIVE, ...HIDDEN]);
+    await click(editButton(mt.target));
+    expect(edgeReads()).toHaveLength(1);
+    expect(opened(mt.target)).toBe(false);
+  });
+
+  it('after two saves the page must hold the later one', async () => {
+    const mt = await mountPage('?tab=references');
+    await saveAnswering(mt, 7);
+    await reload(mt, 7);
+    await saveAnswering(mt, 9);
+    await reload(mt, 8);
+    await click(editButton(mt.target));
+    expect(edgeReads()).toHaveLength(1);
+    expect(opened(mt.target)).toBe(false);
+  });
+
+  // The first save could not be placed against a marker, so no later marker vouches for it.
+  it('a save with no marker is not covered by a later save that has one', async () => {
+    const mt = await mountPage('?tab=references');
+    await saveAnswering(mt, undefined);
+    edgeAnswers.push(new Response(JSON.stringify({ edges: SAVED }), { status: 200 }));
+    await saveAnswering(mt, 9);
+    await reload(mt, 12);
+    await click(editButton(mt.target));
+    expect(edgeReads()).toHaveLength(2);
+    expect(opened(mt.target)).toBe(false);
+  });
+
+  it('a proven page load during the read ends the wait: the editor opens from it, with no second read', async () => {
+    const mt = await mountPage('?tab=references');
+    await saveAnswering(mt, 7);
+    let release!: (r: Response) => void;
+    edgeAnswers.push(new Promise<Response>((r) => (release = r)));
+    await click(editButton(mt.target));
+    await reload(mt, 7);
+    release(new Response(JSON.stringify({ edges: SAVED }), { status: 200 }));
+    await settle();
+    await settle();
+    expect(edgeReads()).toHaveLength(1);
+    expect(rows(mt.target)).toBe(2);
+  });
+});
+
+// A mock answers whatever the test gives it, so the marker's selections are pinned on the documents.
+describe('the edge-set marker is selected where it is compared (portal#2968)', () => {
+  it('the page node read selects edgeSetSeq, and both edge writes answer the source marker', () => {
+    expect(NODE_BY_ID_QUERY).toMatch(/^\s*edgeSetSeq\s*$/m);
+    expect(CREATE_EDGE_MUTATION).toMatch(/\bsourceEdgeSetSeq\b/);
+    expect(REMOVE_EDGE_MUTATION).toMatch(/removeEdge\(edgeRef: \$edgeRef\)\s*\{[^}]*\bsourceEdgeSetSeq\b/);
   });
 });
 
