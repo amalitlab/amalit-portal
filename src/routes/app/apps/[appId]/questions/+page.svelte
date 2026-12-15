@@ -79,9 +79,12 @@
   });
 
   // The server's cap is 200 code points; a native maxlength counts UTF-16 units and would cut a valid emoji search short without a word.
+  // The server trims the term and then caps it, so the space around a term never costs a character: only the trimmed term is counted.
   function capSearch(e: Event & { currentTarget: HTMLInputElement }) {
-    const points = [...e.currentTarget.value];
-    if (points.length > SEARCH_MAX_LENGTH) e.currentTarget.value = points.slice(0, SEARCH_MAX_LENGTH).join('');
+    const value = e.currentTarget.value;
+    if ([...value.trim()].length <= SEARCH_MAX_LENGTH) return;
+    const lead = value.length - value.trimStart().length;
+    e.currentTarget.value = value.slice(0, lead) + [...value.slice(lead)].slice(0, SEARCH_MAX_LENGTH).join('');
   }
 
   const logs = $derived(data.logs?.kind === 'ok' ? data.logs.value : []);
