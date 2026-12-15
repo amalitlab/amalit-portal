@@ -24,7 +24,7 @@ export function agent(id: string) {
     id, organizationId: null, urn: `hrn:agent:ada:${id}`, name: `Agent ${id}`, description: null,
     systemMemoryId: null, visibility: 'PERSONAL', type: 'ASSISTANT', surfaces: [],
     personaRole: null, properties: null, hasAiApiKey: false, memoryItems: [], imports: [],
-    memoryProvisioning: null, installationPolicy: null, createdAt: '2026-09-01T00:00:00Z',
+    installationPolicy: null, createdAt: '2026-09-01T00:00:00Z',
   };
 }
 

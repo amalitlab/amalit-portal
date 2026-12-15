@@ -63,4 +63,70 @@ describe('MoveLocationInput (#1164, #1192 review)', () => {
     expect(target.querySelector('#moveTargetError')).toBeNull();
     unmount();
   });
+
+  it('submits a pasted full URN from another memory as written and says so (#3298)', () => {
+    const pasted = 'hrn:node:micromentor.org:eng-shared:findings:x';
+    let foreign = 0;
+    const { target, unmount } = mountComponent(MoveLocationInput, {
+      memoryUrn: MEM,
+      target: 'hrn:node:acme.com:flows:a',
+      inputClass: '',
+      onForeignTarget: () => foreign++,
+    });
+    const input = target.querySelector<HTMLInputElement>('input[type=text]')!;
+    type(input, pasted);
+    expect(target.querySelector<HTMLInputElement>('input[type=hidden][name=target]')!.value).toBe(pasted);
+    expect(foreign).toBe(1);
+    unmount();
+  });
+
+  it('keeps a pasted full URN in its own memory in Location, as that loc (#3298)', () => {
+    let foreign = 0;
+    const { target, unmount } = mountComponent(MoveLocationInput, {
+      memoryUrn: MEM,
+      target: 'hrn:node:acme.com:flows:a',
+      inputClass: '',
+      onForeignTarget: () => foreign++,
+    });
+    const input = target.querySelector<HTMLInputElement>('input[type=text]')!;
+    type(input, 'hrn:node:acme.com:flows:c:d');
+    expect(target.querySelector<HTMLInputElement>('input[type=hidden][name=target]')!.value).toBe(
+      'hrn:node:acme.com:flows:c:d',
+    );
+    expect(foreign).toBe(0);
+    unmount();
+  });
+
+  it('does not announce a foreign destination for a bare loc (#3298)', () => {
+    let foreign = 0;
+    const { target, unmount } = mountComponent(MoveLocationInput, {
+      memoryUrn: MEM,
+      target: 'hrn:node:acme.com:flows:a',
+      inputClass: '',
+      onForeignTarget: () => foreign++,
+    });
+    type(target.querySelector<HTMLInputElement>('input[type=text]')!, 'x:y');
+    expect(foreign).toBe(0);
+    unmount();
+  });
+
+  it.each(['hrn:mem:acme.com:other', 'hrn:node:acme.com', 'a::'])(
+    'keeps the refused value %j in Location as an editable draft, with no field switch (#3299)',
+    (value) => {
+      let foreign = 0;
+      const { target, unmount } = mountComponent(MoveLocationInput, {
+        memoryUrn: MEM,
+        target: 'hrn:node:acme.com:flows:a',
+        inputClass: '',
+        onForeignTarget: () => foreign++,
+      });
+      const input = target.querySelector<HTMLInputElement>('input[type=text]')!;
+      type(input, value);
+      expect(foreign).toBe(0);
+      expect(target.querySelector('input[type=text]')).toBe(input);
+      expect(input.value).toBe(value);
+      expect(target.querySelector<HTMLInputElement>('input[type=hidden][name=target]')!.value).toBe(value);
+      unmount();
+    },
+  );
 });

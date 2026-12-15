@@ -101,7 +101,6 @@ export const AGENT_FIELDS = /* GraphQL */ `
       memory { id urn name organizationId visibility }
     }
     # 008-agent-installation: declarative knobs + installation count.
-    memoryProvisioning { appMemory }
     installationPolicy { maxMembers memberRoles }
     imports {
       parentAgentId
@@ -2872,6 +2871,7 @@ export const CREATE_EDGE_MUTATION = /* GraphQL */ `
       data: $data
     ) {
       id name loc isRunnable condition priority data source { id loc name } target { id loc name }
+      sourceEdgeSetSeq
     }
   }
 `;
@@ -2968,6 +2968,16 @@ export const FLOW_UPSTREAM_NODE_QUERY = /* GraphQL */ `
 export const DELETE_EDGE_MUTATION = /* GraphQL */ `
   mutation DeleteEdge($edgeRef: ID!) {
     deleteEdge(edgeRef: $edgeRef)
+  }
+`;
+
+// portal#2968: deleteEdge's door (server#6049), answering the source node's edge-set marker as the delete left it.
+export const REMOVE_EDGE_MUTATION = /* GraphQL */ `
+  mutation RemoveEdge($edgeRef: ID!) {
+    removeEdge(edgeRef: $edgeRef) {
+      deleted
+      sourceEdgeSetSeq
+    }
   }
 `;
 
@@ -4487,6 +4497,8 @@ export const NODE_BY_ID_QUERY = /* GraphQL */ `
       embeddingPendingAt
       embeddingFailedAt
       embeddingError
+      # portal#2968 (server#6049): compared with the marker an edge save answers.
+      edgeSetSeq
       # #518: properties is detail-only — kept OUT of the shared NodeFields
       # fragment so it doesn't bloat search/list payloads (NODE_FIND_QUERY
       # spreads the same fragment; PR #523 review, codex).
@@ -6148,6 +6160,9 @@ export const AGENT_TASKS_BOARD_QUERY = /* GraphQL */ `
     agentTasksPage(appRef: $appRef, rootsOnly: $rootsOnly, status: $status, queued: $queued, limit: $limit, offset: $offset, text: $text, overdue: $overdue, tagsAll: $tagsAll, unresolvedFindings: $unresolvedFindings, owner: $owner, assignee: $assignee) {
       items {
         ...AgentTaskRowFields
+        # portal#3092 (hadron-server#6316): the task's own served project (its nearest marked ancestor, or itself), never walked
+        # from parents here. Board only: the detail and tree reads do not render it.
+        project { id handle title }
       }
       total
       hasMore

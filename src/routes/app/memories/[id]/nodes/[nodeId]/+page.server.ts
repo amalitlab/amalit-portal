@@ -13,7 +13,7 @@ import { fetchAllItems } from '$lib/server/paginate';
 import { deletedEdgeEndpoints } from '$lib/server/deleted-edge-endpoints';
 import { requireNonConsumer } from '$lib/server/guards';
 import { withQuery } from '$lib/safeRedirect';
-import { NODE_SCHEMA_TARGET_QUERY, NODE_SCHEMA_CHECK_QUERY, RECOVERY_NODE_QUERY, CREATE_EDGE_MUTATION, DELETE_EDGE_MUTATION, NODE_BY_ID_QUERY, NODE_DATA_READ_QUERY, NODE_PROPERTIES_READ_QUERY, NODE_QUERY, DELETE_NODE_MUTATION, CREATE_NODE_MUTATION, MOVE_NODE_MUTATION, CLONE_NODE_MUTATION, ORG_APPS_RUNNABLE_QUERY, RUN_TASK_APP_MUTATION, MEMORIES_QUERY, NODE_REVISIONS_PAGE_QUERY, NODE_EDGE_REMOVALS_QUERY, NODE_PROVENANCE_QUERY, NODE_REVISIONS_PROVENANCE_PAGE_QUERY, NODE_APPROVAL_QUERY, NODE_SIGNATURES_QUERY, REQUEST_SIGNATURE_MUTATION, APPROVE_NODE_MUTATION, VERIFY_NODE_QUERY } from '$lib/server/queries';
+import { NODE_SCHEMA_TARGET_QUERY, NODE_SCHEMA_CHECK_QUERY, RECOVERY_NODE_QUERY, CREATE_EDGE_MUTATION, DELETE_EDGE_MUTATION, REMOVE_EDGE_MUTATION, NODE_BY_ID_QUERY, NODE_DATA_READ_QUERY, NODE_PROPERTIES_READ_QUERY, NODE_QUERY, DELETE_NODE_MUTATION, CREATE_NODE_MUTATION, MOVE_NODE_MUTATION, CLONE_NODE_MUTATION, ORG_APPS_RUNNABLE_QUERY, RUN_TASK_APP_MUTATION, MEMORIES_QUERY, NODE_REVISIONS_PAGE_QUERY, NODE_EDGE_REMOVALS_QUERY, NODE_PROVENANCE_QUERY, NODE_REVISIONS_PROVENANCE_PAGE_QUERY, NODE_APPROVAL_QUERY, NODE_SIGNATURES_QUERY, REQUEST_SIGNATURE_MUTATION, APPROVE_NODE_MUTATION, VERIFY_NODE_QUERY } from '$lib/server/queries';
 import { nodeConformanceView, validationFailure, type NodeSchemaVerdict } from '$lib/memory-validation';
 import { bindToRevision, type NodeProvenance, type ProvenanceResult } from '$lib/node-provenance';
 import { bindSignaturesToRevision, signatureRequestRefusalText, type NodeSignatureRead, type NodeSignatureStatus } from '$lib/node-signatures';
@@ -29,6 +29,7 @@ import { parseExpectedRevision } from '$lib/node-revision';
 import { canonicalJson, isFingerprint, jsonFingerprint, parseDataSource, parsePropertiesSource, propertiesFingerprint, sameProperties } from '$lib/properties-source';
 import { cleanLocInput } from '$lib/urn/clean-loc-input';
 import { composeNodeUrn } from '$lib/urn/compose-node-urn';
+import { isFullNodeUrn } from '$lib/urn/move-destination';
 import { resolveWikilinks } from '$lib/server/wikilinks';
 import { loadAncestors } from '$lib/server/breadcrumb-ancestors';
 import { loadCommentSummary, loadDiscussion, sendCommentWrite } from '$lib/server/comments';
@@ -68,7 +69,6 @@ import {
   nodeVerifySchema,
   parseValidatedEdgeChange,
   parseValidatedFlowRows,
-  isFullyQualifiedNodeUrnInput,
 } from './schema';
 
 type NodeMoveForm = Infer<typeof nodeMoveSchema, 'zod4'>;
@@ -1059,7 +1059,7 @@ export const actions: Actions = {
     // detection as the Move dialog): another memory moves across, this memory
     // renames in place, the node's own address is no change. It is never
     // composed as a loc beneath the source memory. A bare loc composes as before.
-    const locIsFullUrn = isFullyQualifiedNodeUrnInput(newLoc);
+    const locIsFullUrn = isFullNodeUrn(newLoc);
     const loc = newLoc && newLoc !== currentNode.loc ? newLoc : currentNode.loc;
     const unchanged =
       loc === currentNode.loc ||
@@ -1509,7 +1509,7 @@ export const actions: Actions = {
     // — possibly to another memory. A bare loc composes into the current
     // memory (same-memory rename/reparent).
     const raw = form.data.target;
-    const isFullUrn = raw.includes('::') || /^(?:hrn|urn):node:/.test(raw);
+    const isFullUrn = isFullNodeUrn(raw);
     const targetUrn = isFullUrn ? raw : composeNodeUrn(node.memory.urn, cleanLocInput(raw));
     // No-op when the destination is where the node already lives. Normalize
     // both sides before comparing, because a pasted URN and the composed one
@@ -1776,10 +1776,14 @@ export const actions: Actions = {
       );
       const createsFirst = additions.filter((e) => !removedKeys.has(keyOf(e.targetId, e.name)));
       const createsAfter = additions.filter((e) => removedKeys.has(keyOf(e.targetId, e.name)));
+      // portal#2968: the node's edge-set marker (server#6049) as each write left it. A write the marker does not count
+      // answers none, and then this save has no marker a page could be checked against.
+      const markers: Array<number | null | undefined> = [];
       const createEdge = async (e: (typeof additions)[number]) => {
         sent = true;
-        const created = await client.request<{ createEdge?: { id?: string } | null }>(CREATE_EDGE_MUTATION, { sourceRef: node.id, targetRef: e.targetId, name: e.name || null });
+        const created = await client.request<{ createEdge?: { id?: string; sourceEdgeSetSeq?: number | null } | null }>(CREATE_EDGE_MUTATION, { sourceRef: node.id, targetRef: e.targetId, name: e.name || null });
         applied += 1;
+        markers.push(created?.createEdge?.sourceEdgeSetSeq);
         // Read defensively: an answer with no id is a create the editor cannot attach a row to, not a failure.
         const edgeId = created?.createEdge?.id;
         if (edgeId) answered.added.push({ edgeId, targetId: e.targetId, name: nameOf(e.name) });
@@ -1787,12 +1791,16 @@ export const actions: Actions = {
       for (const e of createsFirst) await createEdge(e);
       for (const edgeRef of removals) {
         sent = true;
-        await client.request(DELETE_EDGE_MUTATION, { edgeRef });
+        const removed = await client.request<{ removeEdge?: { sourceEdgeSetSeq?: number | null } | null }>(REMOVE_EDGE_MUTATION, { edgeRef });
         applied += 1;
+        markers.push(removed?.removeEdge?.sourceEdgeSetSeq);
         answered.removed.push(edgeRef);
       }
       for (const e of createsAfter) await createEdge(e);
-      return message(form, { type: 'success', text: t('node.edges.saved', 'Edges saved.') });
+      // With nothing to write, the save stands on the node as it was read.
+      const seen = total === 0 ? [node.edgeSetSeq] : markers;
+      const edgeSetSeq = seen.every((m) => typeof m === 'number') ? Math.max(...(seen as number[])) : undefined;
+      return message(form, { type: 'success', text: t('node.edges.saved', 'Edges saved.'), ...(edgeSetSeq === undefined ? {} : { edgeSetSeq }) });
     } catch (e: unknown) {
       const limit = limitRefusal(e, { link: false });
       const reason = limit ? limit.text : nodeWriteErrorText(e, 'Failed to update edges', NODE_WRITE_REFUSALS);

@@ -121,7 +121,6 @@ export interface Agent {
   properties: Record<string, unknown> | null;
   memoryItems: AgentMemoryItem[];
   // 008-agent-installation
-  memoryProvisioning?: MemoryProvisioning;
   installationPolicy?: InstallationPolicy;
   imports?: AgentImport[];
   appCount?: number;
@@ -166,10 +165,6 @@ export interface AgentOfferReadiness {
   ready: boolean;
   /** Every reason that holds, in the clone refusal's order. Empty exactly when ready. */
   reasons: AgentOfferReason[];
-}
-
-export interface MemoryProvisioning {
-  appMemory: 'shared' | 'user' | 'none';
 }
 
 export interface InstallationPolicy {
@@ -816,6 +811,8 @@ export interface MemoryNode {
   // editor saves against. Optional: only the detail read (NODE_BY_ID_QUERY)
   // selects it.
   revision?: number;
+  /** Detail-only: the node's outgoing edge-set marker (server#6049); null where the read does not describe its edges. */
+  edgeSetSeq?: number | null;
   ownerRepo: string | null;
   isRunnable: boolean | null;
   // #868 (server #1201): what this node is FOR — an OPEN string whose GOVERNED
