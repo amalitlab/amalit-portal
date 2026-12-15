@@ -169,6 +169,18 @@ describe('app members add action', () => {
     });
   });
 
+  it('returns OWNER_NOT_ORG_MEMBER as a plain message with status 400 (#3319)', async () => {
+    mockRequest.mockRejectedValueOnce(gqlError('OWNER_NOT_ORG_MEMBER', 'Ada Lovelace is not a member of Acme'));
+
+    const result = await runAdd({ userId: 'user-new', role: 'owner' });
+
+    expect(result).toMatchObject({ status: 400 });
+    expect(superFormFrom(result)?.message).toEqual({
+      type: 'error',
+      text: 'An owner of an organization’s App must be a member of that organization. Pick another role, or add the person to the organization first.',
+    });
+  });
+
   it('returns invalid roles as role field errors', async () => {
     mockRequest.mockRejectedValueOnce(gqlError('InvalidRoleError'));
 
@@ -220,6 +232,18 @@ describe('app members ensure/remove actions', () => {
     expect(superFormFrom(result)?.message).toEqual({
       type: 'error',
       text: 'This App is at the member limit set by the Agent author. Remove a member or ask the Agent author to raise the cap.',
+    });
+  });
+
+  it('returns OWNER_NOT_ORG_MEMBER as a plain message with status 400 (#3319)', async () => {
+    mockRequest.mockRejectedValueOnce(gqlError('OWNER_NOT_ORG_MEMBER', 'Ada Lovelace is not a member of Acme'));
+
+    const result = await runEnsure({ userId: 'user-existing', role: 'owner' });
+
+    expect(result).toMatchObject({ status: 400 });
+    expect(superFormFrom(result)?.message).toEqual({
+      type: 'error',
+      text: 'An owner of an organization’s App must be a member of that organization. Pick another role, or add the person to the organization first.',
     });
   });
 
