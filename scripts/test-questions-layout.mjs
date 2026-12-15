@@ -82,6 +82,10 @@ try {
           const kept = [...(await box.inputValue())];
           assert.equal(kept.length, 200, `${label}: the box stops at exactly 200 code points, got ${kept.length}`);
           assert.ok(kept.every((c) => c === '\u{1F600}'), `${label}: the cap never splits a character`);
+          // The server trims before it counts, so a leading space must not cost a character either.
+          await box.fill('');
+          await page.keyboard.insertText(` ${'a'.repeat(200)}`);
+          assert.equal(await box.inputValue(), ` ${'a'.repeat(200)}`, `${label}: a space plus 200 characters must all stay`);
         }
         await page.screenshot({ path: `shots/questions-${view}-${width}-${scheme}.png`, fullPage: true });
         await page.close();

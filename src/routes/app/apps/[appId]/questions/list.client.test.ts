@@ -204,6 +204,19 @@ describe('the search box (portal#3247)', () => {
     expect([...input.value]).toHaveLength(200);
     expect([...input.value].every((c) => c === '😀')).toBe(true);
   });
+  // The server trims, then caps the trimmed term (hadron-server#6390), so surrounding space never costs a character (blind delta, #3333).
+  it('does not count surrounding whitespace against the cap: 200 characters after leading space stay whole', async () => {
+    const input = box(await mount())!;
+    typeInto(input, `   ${'a'.repeat(200)}`);
+    expect(input.value).toBe(`   ${'a'.repeat(200)}`);
+    typeInto(input, `${'a'.repeat(200)}   `);
+    expect(input.value).toBe(`${'a'.repeat(200)}   `);
+  });
+  it('past the cap it cuts the term, not the space before it', async () => {
+    const input = box(await mount())!;
+    typeInto(input, `  ${'a'.repeat(205)}`);
+    expect(input.value).toBe(`  ${'a'.repeat(200)}`);
+  });
   it('leaves a term of 200 or fewer characters exactly as typed', async () => {
     const input = box(await mount())!;
     typeInto(input, 'Q-12 ');
