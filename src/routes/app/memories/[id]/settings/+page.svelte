@@ -220,10 +220,11 @@
   // portal#2751: this component is reused across memory navigation, so a POST sent from memory A that gets no answer
   // after the reader moved to B must not put A's unknown-outcome copy on B. Each form records the memory it was sent
   // from, and its handler speaks only while that memory is still the one shown. The marker is per form, not per
-  // request: overlapping requests of one form across memories are a known limit (as on the node page).
-  const postSentFor: Record<string, string> = {};
-  const sentFrom = (key: string) => () => { postSentFor[key] = g.id; };
-  function memoryFencedOnError(key: string, message: () => MessageSink, text: string) {
+  // request, which holds because superforms' default `multipleSubmits: 'prevent'` drops a second submit of a form while one is pending (pinned in post-failure-2751.client.test.ts).
+  type FormKey = 'settings' | 'vector' | 'retry' | 'schema' | 'delete';
+  const postSentFor: Partial<Record<FormKey, string>> = {};
+  const sentFrom = (key: FormKey) => () => { postSentFor[key] = g.id; };
+  function memoryFencedOnError(key: FormKey, message: () => MessageSink, text: string) {
     const own = postFailureOnError(message, text);
     return (event?: unknown): void => {
       if (postSentFor[key] === g.id) own(event);
@@ -665,8 +666,12 @@
   }
 
   // An unknown-outcome copy belongs to the memory it was sent from: drop it when the reader moves to another memory.
+  // Only a change of memory id counts: a loader refresh of the same memory replaces `g` but keeps its warning.
+  let unconfirmedMemoryId = untrack(() => g.id);
   $effect(() => {
-    void g.id;
+    const id = g.id;
+    if (id === unconfirmedMemoryId) return;
+    unconfirmedMemoryId = id;
     untrack(() => {
       for (const store of [settingsMessage, vectorMessage, retryEmbedsMessage, schemaMessage, deleteMessage]) {
         if (unconfirmedPostText(get(store))) store.set(undefined);

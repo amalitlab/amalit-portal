@@ -102,4 +102,36 @@ describe('a settings-page POST that fails at the network layer', () => {
     await tick(3);
     expect(document.body.textContent).not.toMatch(/couldn.t confirm/i);
   });
+
+  it('a second submit of the form while one is still pending is dropped, so a late no-answer has one owner', async () => {
+    const { navigateTo } = await mountSettings('mem-1');
+    const form = document.querySelector<HTMLFormElement>('form[action="?/updateSchema"]')!;
+    await beginEnhanced(form);
+    await navigateTo('mem-2');
+    const second = document.querySelector<HTMLFormElement>('form[action="?/updateSchema"]')!;
+    expect((await submitEnhanced(second)).cancelled).toBe(true);
+  });
+
+  it('a refresh of the same memory keeps its unconfirmed warning', async () => {
+    const { navigateTo } = await mountSettings('mem-1');
+    const form = document.querySelector<HTMLFormElement>('form[action="?/updateSchema"]')!;
+    await submitEnhancedWithResult(form, networkFailure());
+    await tick(3);
+    await navigateTo('mem-1');
+    expect(document.body.textContent).toMatch(/couldn.t confirm that the schema was saved/i);
+  });
+
+  it('keeps what was typed after a no-answer, and sends it again', async () => {
+    await mountSettings();
+    const area = document.querySelector<HTMLTextAreaElement>('#schemaJson')!;
+    area.value = '{"typed":"draft-2751"}';
+    area.dispatchEvent(new Event('input', { bubbles: true }));
+    flushSync();
+    const form = document.querySelector<HTMLFormElement>('form[action="?/updateSchema"]')!;
+    await submitEnhancedWithResult(form, networkFailure());
+    await tick(3);
+    expect(document.querySelector<HTMLTextAreaElement>('#schemaJson')!.value).toBe('{"typed":"draft-2751"}');
+    const again = await submitEnhanced(form, true);
+    expect(again.formData.get('schemaJson')).toBe('{"typed":"draft-2751"}');
+  });
 });
