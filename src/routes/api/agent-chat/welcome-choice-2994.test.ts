@@ -235,7 +235,7 @@ describe('tester: the welcome turn runs first again', () => {
   });
 });
 
-// portal#2994 delta B (cor:cht:020:01 step 1, QGN answer A, hadron-server#6395): the person's message got there first, so
+// portal#2994 delta B (hrn:node:hadronmemory.com:specs:cor:cht:020:01 step 1, QGN answer A, hadron-server#6395): the person's message got there first, so
 // the server drops the late greeting and RETURNS FAILED / WELCOME_SUPERSEDED. That is no greeting, not a failure: no
 // error copy, no retry (a replay of the key changes nothing), and the stored message is shown, never sent again.
 describe('a welcome the person got ahead of (WELCOME_SUPERSEDED)', () => {

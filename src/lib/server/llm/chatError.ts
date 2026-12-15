@@ -213,7 +213,7 @@ export function welcomeReturnedCode(outcome: { state: string; errorCode: string 
   const code = outcome.errorCode ?? '';
   if (outcome.state === 'FAILED' && outcome.assistantMessageId && Object.hasOwn(SAVED_GREETING_REFUSALS, code)) return SAVED_GREETING_REFUSALS[code];
   if (outcome.state !== 'FAILED') return 'welcomeUnknown';
-  // The person's message was stored while the greeting was being written, so the server dropped it (cor:cht:020:01).
+  // The person's message was stored while the greeting was being written, so the server dropped it (hrn:node:hadronmemory.com:specs:cor:cht:020:01).
   if (code === 'WELCOME_SUPERSEDED') return 'welcomeSuperseded';
   return code === 'QUOTA_EXCEEDED' ? 'quotaExceeded' : 'welcomeNoReply';
 }
