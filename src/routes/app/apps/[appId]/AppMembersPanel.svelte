@@ -185,9 +185,40 @@
       }),
       { taint: false },
     );
+    saving = { userId, role: picked };
     select.form?.requestSubmit();
     select.value = select.dataset.storedRole ?? picked;
   }
+
+  // portal#3325: say what is in flight beside the row's select (it shows the stored role until the answer),
+  // and give focus back to that select once the request settles: `disabled` blurs a focused control.
+  let saving = $state<{ userId: string; role: string } | null>(null);
+  let wasSubmitting = false;
+  let movedOn = false;
+  // Kit resets focus to the body whenever an action result lands, so "focus is on the body" cannot tell a reader who
+  // stayed from one who left. Watch where focus goes while the request runs instead; the body is not a move.
+  function onFocusIn(e: FocusEvent) {
+    const to = e.target;
+    const own = to instanceof HTMLSelectElement && to.dataset.userId === saving?.userId;
+    if (to && to !== document.body && !own) movedOn = true;
+  }
+  $effect(() => {
+    if ($ensureSubmitting) {
+      wasSubmitting = true;
+      movedOn = false;
+      document.addEventListener('focusin', onFocusIn);
+      return () => document.removeEventListener('focusin', onFocusIn);
+    }
+    if (!wasSubmitting) return;
+    wasSubmitting = false;
+    const row = untrack(() => saving);
+    saving = null;
+    if (!row || movedOn) return;
+    void tick().then(() => {
+      const select = document.querySelector<HTMLSelectElement>(`select[data-user-id="${CSS.escape(row.userId)}"]`);
+      select?.focus();
+    });
+  });
 
   function setRemoveUser(userId: string) {
     removeForm.update((current) => ({ ...current, userId }), { taint: false });
@@ -270,18 +301,25 @@
           </div>
 
           {#if memberRoles.length > 0}
-            <!-- A held role the App no longer offers shows as the first offered one, as a select with no match always has. -->
-            {@const shown = memberRoles.includes(m.role) ? m.role : memberRoles[0]}
-            <form method="POST" action="?/ensureMember" use:ensureEnhance class="flex items-center gap-2">
+            <form method="POST" action="?/ensureMember" use:ensureEnhance class="flex flex-col items-end gap-1">
               <input type="hidden" name="_kind" value="ensureAppMember" />
               <input type="hidden" name="userId" value={m.userId} />
               <input type="hidden" name="role" value={m.role} />
-              <select value={shown} data-user-id={m.userId} data-stored-role={shown} onchange={submitOnChange} disabled={$ensureSubmitting}
+              <select value={m.role} data-user-id={m.userId} data-stored-role={m.role} onchange={submitOnChange} disabled={$ensureSubmitting}
                 class="rounded-lg border border-zinc-300 bg-white px-2 py-1 text-xs text-zinc-900 dark:border-zinc-700 dark:bg-zinc-800 dark:text-white">
+                <!-- A role the App no longer offers is still the stored one: show it, so no role the server never confirmed is shown in its place. -->
+                {#if !memberRoles.includes(m.role)}
+                  <option value={m.role} disabled>{m.role}</option>
+                {/if}
                 {#each memberRoles as role}
                   <option value={role}>{role}</option>
                 {/each}
               </select>
+              <LiveRegion>
+                {#if $ensureSubmitting && saving?.userId === m.userId}
+                  <p class="text-xs text-zinc-500 dark:text-zinc-400">{t('app.members.saving-role', 'Saving {role}…', { role: saving.role })}</p>
+                {/if}
+              </LiveRegion>
             </form>
           {:else}
             <span class="text-xs text-zinc-500">{m.role}</span>
