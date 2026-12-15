@@ -27,7 +27,7 @@ const request = vi.fn();
 vi.mock('$lib/server/api', () => ({ gqlClient: () => ({ request }) }));
 
 let mounted: Mounted<Record<string, unknown>> | undefined;
-beforeEach(() => request.mockReset());
+beforeEach(() => { request.mockReset(); });
 afterEach(() => { mounted?.unmount(); mounted = undefined; });
 
 const refusal = (code: string, message: string) =>
@@ -35,9 +35,9 @@ const refusal = (code: string, message: string) =>
 
 type ActionResult = { status?: number; data?: { form: { message?: { type: string; text: string } } } };
 
-async function run(action: unknown, fields: Record<string, string>): Promise<ActionResult> {
+async function run(action: unknown, fields: Record<string, string | undefined>): Promise<ActionResult> {
   const body = new FormData();
-  for (const [key, value] of Object.entries(fields)) body.set(key, value);
+  for (const [key, value] of Object.entries(fields)) if (value !== undefined) body.set(key, value);
   return (action as (event: unknown) => Promise<ActionResult>)({
     params: { id: 'x1' },
     locals: { token: 't' },
