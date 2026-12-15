@@ -1360,11 +1360,60 @@ describe('a page proven to hold the save opens the editor from its own data (por
     edgeAnswers.push(new Promise<Response>((r) => (release = r)));
     await click(editButton(mt.target));
     await reload(mt, 7);
-    release(new Response(JSON.stringify({ edges: SAVED }), { status: 200 }));
+    // The deferred answer differs from the page, so the rows say which of the two filled the editor.
+    release(new Response(JSON.stringify({ edges: [E_LIVE] }), { status: 200 }));
     await settle();
     await settle();
     expect(edgeReads()).toHaveLength(1);
     expect(rows(mt.target)).toBe(2);
+    expect(mt.target.textContent).toContain('A');
+  });
+
+  // A failed save may have written before it failed: the server's marker is then past anything a page can be proven
+  // against, so an earlier save's marker no longer vouches for a page (portal#3317 blind review F1).
+  const failed = (message: Record<string, unknown>, status = 500) => ({ type: 'failure' as const, status, data: { form: { id: 'edges', valid: true, posted: true, errors: {}, data: { _kind: 'updateEdges', edges: '{"add":[],"remove":[]}' }, message } } });
+  async function failAfterSavedAt7(result: ReturnType<typeof failed>) {
+    const mt = await mountPage('?tab=references');
+    await saveAnswering(mt, 7);
+    await reload(mt, 7);
+    await click(editButton(mt.target));
+    await addRow(mt.target, B);
+    await submitEnhancedWithResult(mt.target.querySelector<HTMLFormElement>(FORM_ACTION)!, result);
+    await settle();
+    await click(byText(mt.target, 'button', 'Cancel')!);
+    await reload(mt, 7);
+    // Cancel refreshes the page's edges after a failure; only the read the open itself makes is under test.
+    const before = edgeReads().length;
+    await click(editButton(mt.target));
+    return Object.assign(mt, { readsOnOpen: edgeReads().length - before });
+  }
+  it('a save that failed part-way is not covered by an earlier marker on a later page load', async () => {
+    const mt = await failAfterSavedAt7(failed({ type: 'error', text: '1 of 2 changes saved. boom', edgesApplied: { removed: [], added: [] } }));
+    expect(mt.readsOnOpen).toBe(1);
+    expect(opened(mt.target)).toBe(false);
+  });
+  it('a save that got no answer is not covered either', async () => {
+    const mt = await failAfterSavedAt7(failed({ type: 'error', text: 'x' }, 502));
+    expect(mt.readsOnOpen).toBe(1);
+    expect(opened(mt.target)).toBe(false);
+  });
+  it('a save the form refused before writing anything leaves the earlier marker standing', async () => {
+    const mt = await failAfterSavedAt7({ type: 'failure' as const, status: 400, data: { form: { id: 'edges', valid: false, posted: true, errors: { edges: ['bad'] }, data: { _kind: 'updateEdges', edges: '{"add":[],"remove":[]}' } } } } as never);
+    expect(mt.readsOnOpen).toBe(0);
+    expect(opened(mt.target)).toBe(true);
+  });
+  it('control: a failed save on a node that was never saved leaves its fresh page load trusted (#2952)', async () => {
+    const mt = await mountPage('?tab=references');
+    await click(editButton(mt.target));
+    await addRow(mt.target, B);
+    await submitEnhancedWithResult(mt.target.querySelector<HTMLFormElement>(FORM_ACTION)!, failed({ type: 'error', text: 'boom', edgesApplied: { removed: [], added: [] } }));
+    await settle();
+    await click(byText(mt.target, 'button', 'Cancel')!);
+    await reload(mt, 7);
+    const before = edgeReads().length;
+    await click(editButton(mt.target));
+    expect(edgeReads().length - before).toBe(0);
+    expect(opened(mt.target)).toBe(true);
   });
 });
 
