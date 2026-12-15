@@ -277,6 +277,30 @@ describe('create chatbot action', () => {
     expect(locs).toEqual(expect.arrayContaining(['conversations:setup', 'conversations:setup:onboard', 'prompts:setup:onboard', 'conversations:fallback', 'prompts:fallback:no-match']));
   });
 
+  // #3320: since hadron-server#6613 an unnamed start judges every top-level conversation by its entry
+  // condition and a conversation with none holds; the first by URN opens, and `fallback` sorts before
+  // `setup`. The fallback therefore carries a condition that never holds (cor:cht:020:02), so it opens only
+  // as the backstop, and setup keeps none so it opens first.
+  const conversationData = (loc: string) =>
+    (mockRequest.mock.calls
+      .map(([, vars]) => (vars as { input?: { loc?: string; data?: Record<string, unknown> } } | undefined)?.input)
+      .find((i) => i?.loc === loc)?.data) ?? {};
+
+  it('writes the fallback conversation with an entry condition that never holds (#3320)', async () => {
+    await runCreate(baseFields);
+    expect(conversationData('conversations:fallback')).toMatchObject({
+      isFallback: true,
+      entryCondition: { '==': [1, 2] },
+    });
+  });
+
+  it('leaves the setup conversation without an entry condition (#3320)', async () => {
+    await runCreate(baseFields);
+    const setup = conversationData('conversations:setup');
+    expect(setup).toMatchObject({ isSetup: true, stageOrder: ['onboard'] });
+    expect(setup).not.toHaveProperty('entryCondition');
+  });
+
   it('never rewrites a seeded parent: skip, do not update (#2754)', async () => {
     seedParents(['conversations', 'prompts']);
     await runCreate(baseFields);
