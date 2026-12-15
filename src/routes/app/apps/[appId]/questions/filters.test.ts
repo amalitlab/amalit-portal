@@ -126,7 +126,7 @@ describe('server arguments (the issue’s table)', () => {
     expect(args).not.toHaveProperty('priority');
   });
   it('answered, everyone, newest, two priorities, a later page: no assignee keys at all', () => {
-    const args = questionsServerArgs({ status: 'answered', assignee: { kind: 'all' }, sort: 'newest', priority: ['high', 'urgent'], offset: 50 }, 'u1');
+    const args = questionsServerArgs({ status: 'answered', assignee: { kind: 'all' }, sort: 'newest', priority: ['high', 'urgent'], search: '', offset: 50 }, 'u1');
     expect(args).toEqual({ answered: true, sort: 'ASKED_AT_DESC', priority: ['HIGH', 'URGENT'], offset: 50, limit: 50 });
     expect(args).not.toHaveProperty('assigneeRef');
     expect(args).not.toHaveProperty('unassigned');
