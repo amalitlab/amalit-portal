@@ -12,6 +12,7 @@
   import { t } from '$lib/i18n/t';
   import type { ActionData, PageData } from './$types';
   import {
+    SEARCH_MAX_LENGTH,
     SORT_KEYS,
     STATUS_FILTERS,
     questionsHref,
@@ -87,9 +88,10 @@
   const submitted = $derived(form?.createLog?.values ?? null);
   let pickedMemory = $state<string | null>(null);
   const chosenMemory = $derived(setup?.memories?.find((m) => m.id === (pickedMemory ?? submitted?.memoryId)) ?? setup?.memories?.[0] ?? null);
-  const everything = $derived(filter.status === 'all' && filter.assignee.kind === 'all' && filter.priority.length === 0);
+  // A term narrows the list like any filter: with one set, an empty list is "No questions match", never "none asked yet".
+  const everything = $derived(filter.status === 'all' && filter.assignee.kind === 'all' && filter.priority.length === 0 && filter.search === '');
   const firstPageHref = $derived(questionsHref(basePath, filter, { offset: 0 }));
-  const clearHref = $derived(questionsHref(basePath, filter, { status: 'all', assignee: { kind: 'all' }, priority: [], offset: 0 }));
+  const clearHref = $derived(questionsHref(basePath, filter, { status: 'all', assignee: { kind: 'all' }, priority: [], search: '', offset: 0 }));
 
   function actorOf(a: ListAsker | null): { name: string; urn: string | null } | null {
     if (!a) return null;
@@ -158,6 +160,12 @@
 
     <form method="GET" action={basePath} class="flex min-w-0 flex-wrap items-end gap-3" aria-label={t('app.questions.form.label', 'Filter and sort questions')}>
       <input type="hidden" name="status" value={filter.status} />
+      <div class="min-w-0 basis-60">
+        <label for="questions-search" class="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('app.questions.filter.search', 'Search')}</label>
+        <input id="questions-search" type="search" name="search" value={filter.search} maxlength={SEARCH_MAX_LENGTH} autocomplete="off" aria-describedby="questions-search-help"
+          class="w-full min-w-0 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-white" />
+        <p id="questions-search-help" class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{t('app.questions.filter.search-help', 'Finds a question by its code or title.')}</p>
+      </div>
       <div class="min-w-0 basis-60">
         <label for="questions-assignee" class="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('app.questions.filter.assignee', 'For')}</label>
         <select id="questions-assignee" name="assignee" value={assigneeValue}

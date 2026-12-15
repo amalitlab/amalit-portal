@@ -183,7 +183,7 @@ describe('the search box (portal#3247)', () => {
     const m = await mount();
     const input = box(m)!;
     const helper = m.target.querySelector(`#${input.getAttribute('aria-describedby')}`);
-    expect(helper?.textContent).toMatch(/code and title/i);
+    expect(helper?.textContent).toMatch(/code or title/i);
     expect(m.target.querySelector(`label[for="${input.id}"]`)?.textContent).not.toMatch(/code|title|\(/i);
   });
   it('shows the term from the address, and is empty without one', async () => {

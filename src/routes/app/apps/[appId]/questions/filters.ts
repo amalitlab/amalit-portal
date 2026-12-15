@@ -19,6 +19,8 @@ export type QuestionsFilter = {
   assignee: AssigneeFilter;
   sort: SortKey;
   priority: readonly PriorityKey[];
+  /** portal#3247: a case-insensitive substring of a question's code or title, judged by the server. Empty is no search. */
+  search: string;
   offset: number;
 };
 
@@ -27,7 +29,7 @@ export const SORT_KEYS: readonly SortKey[] = ['priority', 'newest', 'oldest', 'a
 /** In rank order, lowest first: the canonical order of a priority list. */
 export const PRIORITY_KEYS: readonly PriorityKey[] = ['low', 'normal', 'high', 'urgent'];
 
-export const DEFAULT_FILTER: QuestionsFilter = { status: 'pending', assignee: { kind: 'me' }, sort: 'priority', priority: [], offset: 0 };
+export const DEFAULT_FILTER: QuestionsFilter = { status: 'pending', assignee: { kind: 'me' }, sort: 'priority', priority: [], search: '', offset: 0 };
 
 export type Parsed<T> = { value: T; malformed: boolean };
 
@@ -57,6 +59,21 @@ export function parsePriorities(raw: string | null): Parsed<PriorityKey[]> {
   return { value: PRIORITY_KEYS.filter((p) => set.has(p)), malformed: false };
 }
 
+/** The server refuses a longer term with BAD_USER_INPUT (hadron-server#6390), counting Unicode code points. */
+export const SEARCH_MAX_LENGTH = 200;
+
+/**
+ * portal#3247. An empty value is the form's blank box, the same as no parameter. The server trims the term, so the
+ * address carries it trimmed (the loader rewrites an untrimmed one); a term of only whitespace is no search, and one over
+ * the cap would be refused by the server, so both are malformed and dropped rather than sent.
+ */
+export function parseSearch(raw: string | null): Parsed<string> {
+  if (raw === null || raw === '') return { value: '', malformed: false };
+  const term = raw.trim();
+  if (term === '' || [...term].length > SEARCH_MAX_LENGTH) return { value: '', malformed: true };
+  return { value: term, malformed: false };
+}
+
 export function parseOffset(raw: string | null): Parsed<number> {
   if (raw === null) return { value: 0, malformed: false };
   if (!/^\d+$/.test(raw)) return { value: 0, malformed: true };
@@ -69,17 +86,20 @@ export function parseQuestionsFilter(params: URLSearchParams): { filter: Questio
   const assignee = parseAssignee(params.get('assignee'));
   const sort = parseSort(params.get('sort'));
   const priority = parsePriorities(params.get('priority'));
+  const search = parseSearch(params.get('search'));
   const offset = parseOffset(params.get('offset'));
   const malformed = (
-    [['status', status], ['assignee', assignee], ['sort', sort], ['priority', priority], ['offset', offset]] as const
+    [['status', status], ['assignee', assignee], ['sort', sort], ['priority', priority], ['search', search], ['offset', offset]] as const
   ).filter(([, p]) => p.malformed).map(([k]) => k);
   // A valid priority list in another order or with repeats names the same set (the filter matches as a set), so it is
   // rewritten to its canonical spelling rather than dropped: one view, one address.
   const rawPriority = params.get('priority');
   const rewrite: Record<string, string> = {};
   if (!priority.malformed && rawPriority && rawPriority !== priority.value.join(',')) rewrite.priority = priority.value.join(',');
+  const rawSearch = params.get('search');
+  if (!search.malformed && rawSearch && rawSearch !== search.value) rewrite.search = search.value;
   return {
-    filter: { status: status.value, assignee: assignee.value, sort: sort.value, priority: priority.value, offset: offset.value },
+    filter: { status: status.value, assignee: assignee.value, sort: sort.value, priority: priority.value, search: search.value, offset: offset.value },
     malformed,
     rewrite,
     canonical: malformed.length === 0 && Object.keys(rewrite).length === 0,
@@ -108,6 +128,7 @@ export function questionsServerArgs(filter: QuestionsFilter, viewerId: string | 
   }
   args.sort = SORT_WIRE[filter.sort];
   if (filter.priority.length > 0) args.priority = filter.priority.map((p) => p.toUpperCase());
+  if (filter.search !== '') args.search = filter.search;
   args.limit = QUESTIONS_PAGE_SIZE;
   args.offset = filter.offset;
   return args;
@@ -122,6 +143,7 @@ export function questionsHref(path: string, filter: QuestionsFilter, override: P
   else if (f.assignee.kind === 'user') q.set('assignee', f.assignee.id);
   if (f.sort !== DEFAULT_FILTER.sort) q.set('sort', f.sort);
   if (f.priority.length > 0) q.set('priority', f.priority.join(','));
+  if (f.search !== '') q.set('search', f.search);
   if (f.offset > 0) q.set('offset', String(f.offset));
   const s = q.toString();
   return s ? `${path}?${s}` : path;
