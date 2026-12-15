@@ -64,9 +64,11 @@
   </div>
 
   <form method="POST" onsubmit={() => { submitAttempted = true; }} use:enhance class="space-y-5" novalidate>
-    {#if actionError}
-      <div class="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-200">{actionError}</div>
-    {/if}
+    <div role="alert" class="empty:m-0">
+      {#if actionError}
+        <div class="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-200">{actionError}</div>
+      {/if}
+    </div>
 
     <div>
       <label for="name" class="mb-1.5 block text-sm font-medium text-zinc-700 dark:text-zinc-300">Organization name</label>
