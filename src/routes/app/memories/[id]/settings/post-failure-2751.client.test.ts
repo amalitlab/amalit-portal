@@ -132,6 +132,28 @@ describe('a settings-page POST that fails at the network layer', () => {
     await tick(3);
     expect(document.querySelector<HTMLTextAreaElement>('#schemaJson')!.value).toBe('{"typed":"draft-2751"}');
     const again = await submitEnhanced(form, true);
+    expect(again.cancelled).toBe(false);
     expect(again.formData.get('schemaJson')).toBe('{"typed":"draft-2751"}');
+  });
+
+  it('after the submit timeout a second submit is accepted, and the first one\'s late no-answer is dropped, not shown on B', async () => {
+    vi.useFakeTimers();
+    try {
+      const { navigateTo } = await mountSettings('mem-1');
+      const form = document.querySelector<HTMLFormElement>('form[action="?/updateSchema"]')!;
+      const deliverA = await beginEnhanced(form);
+      await vi.advanceTimersByTimeAsync(9000);
+      await navigateTo('mem-2');
+      const second = document.querySelector<HTMLFormElement>('form[action="?/updateSchema"]')!;
+      const deliverB = await beginEnhanced(second);
+      await deliverA(networkFailure());
+      await tick(3);
+      expect(document.body.textContent).not.toMatch(/couldn.t confirm/i);
+      await deliverB(networkFailure());
+      await tick(3);
+      expect(document.body.textContent).toMatch(/couldn.t confirm that the schema was saved/i);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

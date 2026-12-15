@@ -218,16 +218,20 @@
   );
 
   // portal#2751: this component is reused across memory navigation, so a POST sent from memory A that gets no answer
-  // after the reader moved to B must not put A's unknown-outcome copy on B. Each form records the memory it was sent
-  // from, and its handler speaks only while that memory is still the one shown. The marker is per form, not per
-  // request, which holds because superforms' default `multipleSubmits: 'prevent'` drops a second submit of a form while one is pending (pinned in post-failure-2751.client.test.ts).
+  // after the reader moved to B must not put A's unknown-outcome copy on B. Each form records the memory its LATEST
+  // request was sent from and aborts the request before it, so kit delivers nothing for the earlier one. Superforms'
+  // own `multipleSubmits: 'prevent'` is not enough alone: it stops counting a request as pending once its timeout
+  // (8s) passes, and a second submit is then accepted while the first is still outstanding.
   type FormKey = 'settings' | 'vector' | 'retry' | 'schema' | 'delete';
-  const postSentFor: Partial<Record<FormKey, string>> = {};
-  const sentFrom = (key: FormKey) => () => { postSentFor[key] = g.id; };
+  const postSent: Partial<Record<FormKey, { memoryId: string; controller: AbortController }>> = {};
+  const sentFrom = (key: FormKey) => (submit: { controller: AbortController }) => {
+    postSent[key]?.controller.abort();
+    postSent[key] = { memoryId: g.id, controller: submit.controller };
+  };
   function memoryFencedOnError(key: FormKey, message: () => MessageSink, text: string) {
     const own = postFailureOnError(message, text);
     return (event?: unknown): void => {
-      if (postSentFor[key] === g.id) own(event);
+      if (postSent[key]?.memoryId === g.id) own(event);
     };
   }
 
