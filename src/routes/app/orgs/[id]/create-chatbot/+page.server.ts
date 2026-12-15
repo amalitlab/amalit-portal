@@ -221,7 +221,7 @@ export const actions: Actions = {
         data: {
           isFallback: true,
           // #3320: never true, so an unnamed start opens setup first and reaches this conversation only as the
-          // backstop when none holds, or as a completion's catch-all (cor:cht:020:02, cor:cht:030:02).
+          // backstop when none holds, or as a completion's catch-all (hrn:node:hadronmemory.com:specs:cor:cht:020:02, hrn:node:hadronmemory.com:specs:cor:cht:030:02).
           entryCondition: FALLBACK_NEVER_ENTRY_CONDITION,
           stageOrder: ['no-match'],
           goalDescriptions: ['The user is asking about something this agent cannot help with'],

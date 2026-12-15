@@ -279,7 +279,7 @@ describe('create chatbot action', () => {
 
   // #3320: since hadron-server#6613 an unnamed start judges every top-level conversation by its entry
   // condition and a conversation with none holds; the first by URN opens, and `fallback` sorts before
-  // `setup`. The fallback therefore carries a condition that never holds (cor:cht:020:02), so it opens only
+  // `setup`. The fallback therefore carries a condition that never holds (hrn:node:hadronmemory.com:specs:cor:cht:020:02), so it opens only
   // as the backstop, and setup keeps none so it opens first.
   const conversationData = (loc: string) =>
     (mockRequest.mock.calls
