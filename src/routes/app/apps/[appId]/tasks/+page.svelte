@@ -57,6 +57,8 @@
     statusText: string;
     title: string;
     priority: number | undefined;
+    /** The served project's title, so the column sorts by it. */
+    projectText: string;
     ownerText: string;
     assigneeText: string;
     /** 1 when the task is blocked, so the column sorts blocked first; never a status. */
@@ -82,6 +84,7 @@
               .filter(Boolean)
               .join(' '),
             title: [task.title, task.source ?? ''].join(' ').trim(),
+            projectText: task.project?.title ?? '',
             ownerText: partySearchText(task.owner),
             assigneeText: partySearchText(task.assignee),
             blockedFlag: task.blocked === true ? 1 : 0,
@@ -123,6 +126,8 @@
     // portal#3092: the server's `blocked` flag (a task with an open blocker), its own column. Blocked is
     // never a status (hrn:node:hadronmemory.com:specs:cor:agt:050:01), so it is not a bucket above and has no filter in this slice.
     { id: 'blocked', accessorFn: (r) => r.blockedFlag, header: t('app.tasks.col.blocked', 'Blocked'), enableGlobalFilter: false, size: 110 },
+    // portal#3092 (hadron-server#6316): the served project of the task itself, never walked from parents. No filter in this slice.
+    { id: 'project', accessorFn: (r) => r.projectText, header: t('app.tasks.col.project', 'Project'), enableGlobalFilter: false, size: 220 },
     // portal#2248 review: the two deadline
     // columns sit with the task's core facts, ahead of the people columns — at
     // 1440 the visible defaults total ~1690px, so anything after Assignee is
@@ -500,6 +505,15 @@
               <span class="text-xs font-medium text-amber-800 dark:text-amber-300">{t('app.tasks.blocked', 'Blocked')}</span>
             {:else}
               <span class="text-zinc-400">—</span>
+            {/if}
+          {:else if cell.column.id === 'project'}
+            {#if row.task.project}
+              <span class="flex min-w-0 items-center gap-1.5">
+                <a href={taskHref(basePath, row.task.project)} title={row.task.project.title} class="min-w-0 truncate text-indigo-600 hover:underline dark:text-indigo-300">{row.task.project.title}</a>
+                <TaskHandle handle={row.task.project.handle} />
+              </span>
+            {:else}
+              <span class="text-zinc-500 dark:text-zinc-400">{t('app.tasks.no-project', 'No project')}</span>
             {/if}
           {:else if cell.column.id === 'owner'}
             <PartyLabel party={row.task.owner} />
