@@ -61,9 +61,11 @@ async function pick(target: HTMLElement, role: string, focusSelect = false) {
   select.dispatchEvent(new Event('change', { bubbles: true }));
   await tick(2);
   // The enhanced submit superforms handed kit starts now, as the browser's submit event would have started it.
-  const deliver = await beginEnhanced(form);
+  // The send the enhanced form makes for that change: its body is built from the form as the change left it.
+  const sends: FormData[] = [];
+  const deliver = await beginEnhanced(form, { onSend: (body) => sends.push(body) });
   await tick(2);
-  return { select, form, deliver, submits };
+  return { select, form, deliver, submits, sends };
 }
 
 const answer = (message: { type: 'error' | 'success'; text: string }, status: 200 | 400) => ({
@@ -76,8 +78,11 @@ const roleOf = (target: HTMLElement) => target.querySelector<HTMLSelectElement>(
 describe('App members panel: the role select shows the confirmed role (portal#3325)', () => {
   it('one change submits once, carrying the picked role and user, and the select shows the stored role while it is in flight', async () => {
     const { target } = await mountPanel();
-    const { select, submits } = await pick(target, 'owner');
+    const { select, submits, sends } = await pick(target, 'owner');
     expect(select.value).toBe('member');
+    expect(sends).toHaveLength(1);
+    expect(sends[0].getAll('role')).toEqual(['owner']);
+    expect(sends[0].getAll('userId')).toEqual(['u2']);
     expect(submits).toHaveLength(1);
     expect(submits[0].getAll('role')).toEqual(['owner']);
     expect(submits[0].getAll('userId')).toEqual(['u2']);
@@ -129,11 +134,10 @@ describe('App members panel: the role select shows the confirmed role (portal#33
 });
 
 describe('App members panel: focus after a role change (portal#3325)', () => {
-  it('returns focus to that row’s select when the request settles and focus fell to the page', async () => {
+  it('returns focus to that row’s select when the request settles and kit has moved focus to the page', async () => {
     const { target } = await mountPanel();
-    const { select, deliver } = await pick(target, 'owner');
-    // Focus is on the page, as `disabled` leaves it after blurring the control the reader used.
-    expect(document.activeElement).not.toBe(select);
+    const { select, deliver } = await pick(target, 'owner', true);
+    expect(document.activeElement).toBe(select);
     await deliver(answer({ type: 'error', text: REFUSAL }, 400));
     await tick(4);
     expect(document.activeElement).toBe(select);

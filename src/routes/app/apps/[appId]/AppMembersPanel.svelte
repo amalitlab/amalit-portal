@@ -186,6 +186,7 @@
       { taint: false },
     );
     saving = { userId, role: picked };
+    savingSelect = select;
     select.form?.requestSubmit();
     select.value = select.dataset.storedRole ?? picked;
   }
@@ -193,13 +194,15 @@
   // portal#3325: say what is in flight beside the row's select (it shows the stored role until the answer),
   // and give focus back to that select once the request settles: `disabled` blurs a focused control.
   let saving = $state<{ userId: string; role: string } | null>(null);
+  // The element itself, not its user id: focus is owned and given back by identity, never by a document-wide lookup.
+  let savingSelect: HTMLSelectElement | null = null;
   let wasSubmitting = false;
   let movedOn = false;
   // Kit resets focus to the body whenever an action result lands, so "focus is on the body" cannot tell a reader who
   // stayed from one who left. Watch where focus goes while the request runs instead; the body is not a move.
   function onFocusIn(e: FocusEvent) {
     const to = e.target;
-    const own = to instanceof HTMLSelectElement && to.dataset.userId === saving?.userId;
+    const own = to === savingSelect;
     if (to && to !== document.body && !own) movedOn = true;
   }
   $effect(() => {
@@ -212,11 +215,12 @@
     if (!wasSubmitting) return;
     wasSubmitting = false;
     const row = untrack(() => saving);
+    const select = savingSelect;
     saving = null;
+    savingSelect = null;
     if (!row || movedOn) return;
     void tick().then(() => {
-      const select = document.querySelector<HTMLSelectElement>(`select[data-user-id="${CSS.escape(row.userId)}"]`);
-      select?.focus();
+      if (select?.isConnected) select.focus();
     });
   });
 
