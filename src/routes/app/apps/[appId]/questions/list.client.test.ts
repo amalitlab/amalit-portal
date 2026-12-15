@@ -19,7 +19,7 @@ const row = (over: Record<string, unknown> = {}) => ({
   askedBy: { user: null, worker: { id: 'w1', name: 'Beryl', urn: 'hrn:worker:acme.com:team:beryl' }, app: null },
   ...over,
 });
-const filter = (over: Record<string, unknown> = {}) => ({ status: 'pending', assignee: { kind: 'me' }, sort: 'priority', priority: [], offset: 0, ...over });
+const filter = (over: Record<string, unknown> = {}) => ({ status: 'pending', assignee: { kind: 'me' }, sort: 'priority', priority: [], search: '', offset: 0, ...over });
 const data = (over: Record<string, unknown> = {}) => ({
   app: { id: 'a1', name: 'Team', urn: 'hrn:app:acme.com:team', organizationId: null },
   filter: filter(), viewerId: 'u1', impersonating: null,
@@ -170,6 +170,50 @@ describe('the three empty states', () => {
   });
 });
 
+describe('the search box (portal#3247)', () => {
+  const box = (m: Mounted<any>) => m.target.querySelector<HTMLInputElement>('form[method=GET] input[name=search]');
+  it('is a labelled search input inside the GET form, so a submit carries the term with the rest of the view', async () => {
+    const m = await mount();
+    const input = box(m)!;
+    expect(input).not.toBeNull();
+    expect(input.type).toBe('search');
+    expect(m.target.querySelector(`label[for="${input.id}"]`)?.textContent?.trim()).toBe('Search');
+  });
+  it('says what it searches in helper text under the field, not in the label', async () => {
+    const m = await mount();
+    const input = box(m)!;
+    const helper = m.target.querySelector(`#${input.getAttribute('aria-describedby')}`);
+    expect(helper?.textContent).toMatch(/code and title/i);
+    expect(m.target.querySelector(`label[for="${input.id}"]`)?.textContent).not.toMatch(/code|title|\(/i);
+  });
+  it('shows the term from the address, and is empty without one', async () => {
+    expect(box(await mount({ filter: filter({ search: 'Q-12' }) }))!.value).toBe('Q-12');
+    expect(box(await mount())!.value).toBe('');
+  });
+  it('is capped at 200 characters, as the server is', async () => {
+    expect(box(await mount())!.maxLength).toBe(200);
+  });
+  it('a submit sends the term and no offset, so changing the term returns to the first page', async () => {
+    const m = await mount({ filter: filter({ search: 'Q-12', offset: 50 }) });
+    const form = m.target.querySelector<HTMLFormElement>('form[method=GET]')!;
+    const sent = [...new FormData(form).entries()].map(([k, v]) => [k, String(v)]);
+    expect(sent).toContainEqual(['search', 'Q-12']);
+    expect(sent.map(([k]) => k)).not.toContain('offset');
+  });
+  it('a status link keeps the term', async () => {
+    const m = await mount({ filter: filter({ search: 'Q-12' }) });
+    const all = [...m.target.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Filter questions by status"] a')].find((a) => a.textContent!.trim() === 'All')!;
+    expect(all.getAttribute('href')).toBe('/app/apps/a1/questions?status=all&search=Q-12');
+  });
+  it('no match shows the existing "No questions match." state, even when status and assignee are widest, and its link clears the term too', async () => {
+    const m = await mount(emptyOf({ logs: { kind: 'ok', value: [LOG] }, filter: filter({ status: 'all', assignee: { kind: 'all' }, search: 'zzz' }) }));
+    expect(status(m)[0].textContent).toContain('No questions match.');
+    expect(status(m)[0].textContent).not.toContain('No questions have been asked yet.');
+    const clear = [...m.target.querySelectorAll<HTMLAnchorElement>('a')].find((a) => /clear/i.test(a.textContent ?? ''));
+    expect(clear?.getAttribute('href')).toBe('/app/apps/a1/questions?status=all&assignee=all');
+  });
+});
+
 describe('the filter controls', () => {
   it('status links carry aria-current on the active one only', async () => {
     const m = await mount({ filter: filter({ status: 'answered' }) });
@@ -190,7 +234,7 @@ describe('the filter controls', () => {
     const form = m.target.querySelector<HTMLFormElement>('form[method=GET]')!;
     const sent = [...new FormData(form).entries()].map(([k, v]) => [k, String(v)]);
     expect(sent).toContainEqual(['status', 'answered']);
-    expect(sent.map(([k]) => k).sort()).toEqual(['assignee', 'priority', 'sort', 'status']);
+    expect(sent.map(([k]) => k).sort()).toEqual(['assignee', 'priority', 'search', 'sort', 'status']);
     expect(form.querySelectorAll('select').length).toBe(3);
     for (const s of form.querySelectorAll('select')) expect(m.target.querySelector(`label[for="${s.id}"]`), s.name).not.toBeNull();
   });
