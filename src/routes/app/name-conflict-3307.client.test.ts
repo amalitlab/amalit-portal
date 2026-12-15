@@ -9,7 +9,9 @@ import { ClientError } from 'graphql-request';
 import { superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
+import { pageProps } from '$lib/test/pageProps.svelte';
 import { setStubPage } from '$lib/test/stubs/app-stores';
+import { actionResultOf, resetKitAppliedResults, submitEnhancedWithResult } from '$lib/test/stubs/app-forms';
 import { actions as createOrgActions } from './orgs/new/+page.server';
 import CreateOrgPage from './orgs/new/+page.svelte';
 import { createOrganizationSchema } from './orgs/new/schema';
@@ -28,7 +30,7 @@ vi.mock('$lib/server/api', () => ({ gqlClient: () => ({ request }) }));
 
 let mounted: Mounted<Record<string, unknown>> | undefined;
 beforeEach(() => { request.mockReset(); });
-afterEach(() => { mounted?.unmount(); mounted = undefined; });
+afterEach(() => { mounted?.unmount(); mounted = undefined; resetKitAppliedResults(); });
 
 const refusal = (code: string, message: string) =>
   new ClientError({ errors: [{ message, extensions: { code } }], status: 200 } as never, { query: 'mutation' });
@@ -45,9 +47,8 @@ async function run(action: unknown, fields: Record<string, string | undefined>):
   });
 }
 
-async function mount(Page: unknown, data: Record<string, unknown>, form: unknown) {
-  mounted?.unmount();
-  mounted = mountComponent(Page as never, { data, form } as never) as Mounted<Record<string, unknown>>;
+async function mount(Page: unknown, props: ReturnType<typeof pageProps>) {
+  mounted = mountComponent(Page as never, props as never) as Mounted<Record<string, unknown>>;
   await tick();
   return mounted.target;
 }
@@ -60,21 +61,23 @@ async function openEditor(root: HTMLElement) {
 }
 
 const alerts = (root: HTMLElement) => [...root.querySelectorAll('[role="alert"]')];
-const spoken = (root: HTMLElement) => alerts(root).map((r) => r.textContent?.trim() ?? '').filter(Boolean);
+const speaking = (root: HTMLElement) => alerts(root).filter((r) => r.textContent?.trim());
 
 const forms = [
   {
     name: 'create organization',
+    formSelector: 'form',
     action: createOrgActions.default,
     fields: { name: 'Acme Corp', urn: 'acme' },
     serverText: 'The name "acme" is already taken.',
     copy: 'The name “acme” is already taken. Choose a different URN.',
     status: 409,
     Page: CreateOrgPage,
-    data: async () => ({ prefillUrn: '', form: await superValidate(zod4(createOrganizationSchema)) }),
+    data: async () => ({ prefillUrn: '', form: await superValidate({ name: 'Acme Corp', urn: 'acme' }, zod4(createOrganizationSchema), { errors: false }) }),
   },
   {
     name: 'update organization',
+    formSelector: 'form[action="?/update"]',
     action: orgActions.update,
     fields: { name: 'Acme', urn: 'taken' },
     serverText: 'The name "taken" is already taken.',
@@ -90,6 +93,7 @@ const forms = [
   },
   {
     name: 'account handle',
+    formSelector: 'form[action="?/update"]',
     action: accountActions.update,
     fields: { name: 'Ada', handle: 'taken', email: 'ada@example.com' },
     serverText: 'The name "taken" is already taken.',
@@ -104,6 +108,7 @@ const forms = [
   },
   {
     name: 'subscribe',
+    formSelector: 'form[action="?/subscribe"]',
     action: subscriptionActions.subscribe,
     fields: { _kind: 'subscribeMemory', orgId: 'org-2', role: 'READER' },
     serverText: 'Already subscribed.',
@@ -113,13 +118,13 @@ const forms = [
     data: async () => ({
       graph: { name: 'Public memory', class: 'user', subscriptions: [] },
       targets: [{ id: 'org-2', name: 'Beta', urn: 'hrn:org:beta.com' }],
-      form: await superValidate({ orgId: '', role: 'READER' }, zod4(memorySubscriptionSchema), { errors: false }),
+      form: await superValidate({ orgId: 'org-2', role: 'READER' }, zod4(memorySubscriptionSchema), { errors: false }),
       unsubscribeForm: await superValidate({ orgId: '' }, zod4(memoryUnsubscribeSchema), { errors: false }),
     }),
   },
 ];
 
-describe.each(forms)('#3307 $name: CONFLICT', ({ action, fields, serverText, copy, status, Page, data }) => {
+describe.each(forms)('#3307 $name: CONFLICT', ({ action, fields, serverText, copy, status, Page, data, formSelector }) => {
   it('answers its own copy', async () => {
     request.mockRejectedValueOnce(refusal('CONFLICT', serverText));
     const result = await run(action, fields);
@@ -133,18 +138,28 @@ describe.each(forms)('#3307 $name: CONFLICT', ({ action, fields, serverText, cop
     expect(result.data!.form.message).toEqual({ type: 'error', text: 'Something went wrong on our side.' });
   });
 
-  it('speaks it in an alert region that is there, empty, without an error', async () => {
+  it('speaks it in the alert region that was already there, empty, before the submit', async () => {
     setStubPage('http://localhost/app', { id: 'x1' });
-    const idle = await mount(Page, await data(), null);
-    await openEditor(idle);
-    expect(alerts(idle).length).toBeGreaterThan(0);
-    expect(spoken(idle)).toEqual([]);
+    const props = pageProps(await data());
+    const root = await mount(Page, props);
+    await openEditor(root);
+    const form = root.querySelector<HTMLFormElement>(formSelector)!;
+    const idle = alerts(form);
+    expect(idle.length).toBeGreaterThan(0);
+    expect(speaking(root)).toEqual([]);
 
     request.mockRejectedValueOnce(refusal('CONFLICT', serverText));
     const result = await run(action, fields);
-    const failed = await mount(Page, { ...(await data()), form: result.data!.form }, result.data);
-    await openEditor(failed);
-    expect(spoken(failed)).toEqual([copy]);
+    const sent = await submitEnhancedWithResult(form, actionResultOf(result as Record<string, unknown>));
+    props.form = result.data;
+    await tick();
+    expect(sent.cancelled).toBe(false);
+
+    const [region, ...others] = speaking(root);
+    expect(others).toEqual([]);
+    expect(idle).toContain(region);
+    expect(region.isConnected).toBe(true);
+    expect(region.textContent?.trim()).toBe(copy);
   });
 });
 
@@ -152,6 +167,14 @@ describe('#3307 update organization without a URN change request', () => {
   it('does not claim a name is taken when no URN was sent', async () => {
     request.mockRejectedValueOnce(refusal('CONFLICT', 'Cannot change this right now.'));
     const result = await run(orgActions.update, { name: 'Acme', urn: '' });
+    expect(result.data!.form.message).toEqual({ type: 'error', text: 'Something went wrong on our side.' });
+  });
+});
+
+describe('#3307 account update without a handle', () => {
+  it('does not claim a handle is taken when none was sent', async () => {
+    request.mockRejectedValueOnce(refusal('CONFLICT', 'Cannot change this right now.'));
+    const result = await run(accountActions.update, { name: 'Ada', handle: '', email: 'ada@example.com' });
     expect(result.data!.form.message).toEqual({ type: 'error', text: 'Something went wrong on our side.' });
   });
 });
