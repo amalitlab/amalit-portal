@@ -7,10 +7,8 @@ import {
 } from '$lib/server/queries';
 import { appRefVariable, appRequiredResponse, cleanChatAppRef } from '$lib/server/llm/chatApp.js';
 import { requireTesterAgent } from '$lib/server/agent-tester/resolve-agent';
-import { runChatTurn } from '$lib/server/llm/agentChatTurn.js';
-import { llmModelVariable, resolveChatAi } from '$lib/server/llm/chatAi.js';
+import { runTesterTurn } from '$lib/server/llm/agentChatTurn.js';
 import { ChatError, publicChatError } from '$lib/server/llm/chatError.js';
-import type { HadronTool } from '$lib/server/llm/agentChatLlm.js';
 import {
   decodeFixture,
   encodeFixture,
@@ -52,7 +50,7 @@ const DEFAULT_COST_CAP_USD = 0.10;
 // order-of-magnitude defense, not accounting.
 //
 // Per fixture run we make 2 agent LLM calls (welcome turn + the
-// user-message turn). The judge is an optional add-on.
+// user-message turn), both run by the server. The judge is an optional add-on.
 //
 // Bypass note: this is a per-`Run all` cap — running fixtures one at
 // a time still bypasses it. Tightening to a rolling per-org / per-user
@@ -247,15 +245,9 @@ async function runOneFixture(
   const turn = fixture.record.turns[0];
   const client = gqlClient(token);
 
-  // portal#1611: one resolution per fixture chat, before startChat, shared by
-  // its welcome turn and its fixture turn.
-  const ai = await resolveChatAi(token, agentId);
-
   const startResult = await client.request<{
     startChat: {
       chatId: string;
-      systemMessage: string;
-      tools: HadronTool[] | null;
       conversationName: string | null;
       stageName: string | null;
     };
@@ -268,21 +260,15 @@ async function runOneFixture(
     // isTestRun skips the AgentSubscription side-effect.
     scope: 'private',
     isTestRun: true,
-    ...llmModelVariable(ai),
   });
 
   const { chatId, conversationName, stageName } = startResult.startChat;
 
   // Welcome turn: capture any transitions it triggers so the route
   // trace reflects where the user message actually landed (same
-  // fix as test-run/+server.ts; see PR #217 review).
-  const welcomeTurn = await runChatTurn({
-    token, agentId, chatId, userMessage: null, ai,
-    startPayload: {
-      systemMessage: startResult.startChat.systemMessage,
-      tools: startResult.startChat.tools,
-    },
-  });
+  // fix as test-run/+server.ts; see PR #217 review). The server runs
+  // both turns (hadron-server#6226), each with its own key.
+  const welcomeTurn = await runTesterTurn(token, chatId, null);
 
   // A fixture asserts the reply to its user message. Once the welcome turn
   // ends the chat, there can be no such reply or verdict to compare or save.
@@ -291,7 +277,7 @@ async function runOneFixture(
     throw new ChatError('fixtureEndedWelcome');
   }
 
-  const t = await runChatTurn({ token, agentId, chatId, userMessage: turn.user, ai });
+  const t = await runTesterTurn(token, chatId, turn.user);
 
   const newRoute: RouteTrace = {
     conversationLoc: t.conversationHandoff ?? welcomeTurn.conversationHandoff ?? conversationName ?? null,
@@ -299,7 +285,7 @@ async function runOneFixture(
     personaName: turn.persona,
   };
 
-  const { verdict, detail } = await evaluateAssertion(turn.assertion, t.assistantMessage, token, agentId);
+  const { verdict, detail } = await evaluateAssertion(turn.assertion, t.assistantMessage, token, { chatId, messageId: t.assistantMessageId });
 
   const drift = computeDrift(turn, t.assistantMessage, newRoute, verdict);
 
@@ -317,7 +303,7 @@ async function evaluateAssertion(
   a: Assertion | null,
   reply: string,
   token: string,
-  agentId: string,
+  judged: { chatId: string; messageId: string | null },
 ): Promise<{ verdict: Verdict; detail: string }> {
   // No assertion = the run is a probe; verdict is "pass" by convention
   // (we're just capturing baselines). The drift detector still compares
@@ -350,7 +336,7 @@ async function evaluateAssertion(
     return { verdict: pass ? 'pass' : 'fail', detail: pass ? `matched /${a.pattern}/${a.flags ?? ''}` : `did not match /${a.pattern}/${a.flags ?? ''}` };
   }
   // llm-judge
-  const judge = await judgeAgentReply({ token, agentId, reply, criterion: a.criterion });
+  const judge = await judgeAgentReply({ token, ...judged, criterion: a.criterion });
   return judgeVerdict(judge, a.threshold);
 }
 

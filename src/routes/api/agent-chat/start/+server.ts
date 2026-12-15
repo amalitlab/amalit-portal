@@ -1,13 +1,11 @@
 import { gqlClient } from '$lib/server/api';
 import { classifyGqlError, extractGqlError, gqlErrorTextForBranching } from '$lib/server/gqlError';
 import { START_CHAT_MUTATION } from '$lib/server/queries';
-import { runChatTurn } from '$lib/server/llm/agentChatTurn.js';
-import { llmModelVariable, resolveChatAi } from '$lib/server/llm/chatAi.js';
 import { aiConfigChoiceVariable, readAiConfigChoice } from '$lib/server/llm/aiConfigChoice.js';
 import { appRefVariable, appRequiredResponse, cleanChatAppRef } from '$lib/server/llm/chatApp.js';
-import { appNotIdentifiedCode, bootPromptRefusalCode, configChoiceRefusalCode, entryConditionRefusalCode, partialTurnRefusal, publicChatError } from '$lib/server/llm/chatError.js';
+import { appNotIdentifiedCode, bootPromptRefusalCode, CHAT_ERROR, configChoiceRefusalCode, entryConditionRefusalCode, publicChatError } from '$lib/server/llm/chatError.js';
+import { newClientKey, runChatTurn, type ChatTurnResult } from '$lib/server/llm/agentChatTurn.js';
 import { t } from '$lib/i18n/t';
-import type { HadronTool } from '$lib/server/llm/agentChatLlm.js';
 import type { RequestHandler } from './$types';
 
 /** Extract the typed error code that hadron-server's `ChatScopeError`
@@ -26,7 +24,7 @@ function getGqlErrorCode(e: unknown): string | null {
 
 /**
  * POST /api/agent-chat/start
- * Body: { agentId: string, conversationName?: string, scope?: 'private' | 'shared', appId?, configName?, aiConfigChoice? }
+ * Body: { agentId: string, conversationName?: string, scope?: 'private' | 'shared', appId?, aiConfigChoice? }
  *
  * Spec 017: scope defaults to 'private' (FR-003). A 'shared' request requires
  * a resolvable App context server-side; if none, the server throws
@@ -34,10 +32,10 @@ function getGqlErrorCode(e: unknown): string | null {
  * as a structured 400 body.
  *
  * Creates a new chat node in the matching memory (personal for private,
- * app-class for shared), then runs one "welcome" LLM turn so the agent
- * greets the user before they type anything. Returns the chatId, the
- * welcome message, and the initial conversation/stage so the UI can
- * render immediately.
+ * app-class for shared). Returns the chatId and the initial
+ * conversation/stage so the UI can render immediately. The welcome turn is
+ * best-effort and server-run (hadron-server#6226): the chat stays created and
+ * usable when it fails, and `welcomeError` says why.
  */
 export const POST: RequestHandler = async ({ request, locals }) => {
   if (!locals.token) {
@@ -52,7 +50,6 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     conversationName?: string;
     scope?: 'private' | 'shared';
     appId?: string;
-    configName?: string;
     aiConfigChoice?: unknown;
   };
   try {
@@ -87,36 +84,14 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   // Spec 017: scope defaults to 'private' per FR-003.
   const scope: 'private' | 'shared' = body.scope === 'shared' ? 'shared' : 'private';
 
-  // Spec 016 — startChat and the welcome turn used to be coupled: a
-  // failed welcome (missing AI config, agent with no conversations
-  // configured, LLM error) would 500 the whole /start call AND leave
-  // an orphan chat node in per-user memory. They are now separated:
-  // startChat is the hard contract; the welcome turn is best-effort.
-  // Reasoning: the chat exists once startChat returns a chatId — the
-  // user can still type the first message themselves and chat begins
-  // there. Welcome-turn failures surface as a soft `welcomeError`
-  // hint, not a blocking error.
-
-  // 0. portal#1611: resolve the AI config ONCE, before startChat, so the model
-  //    the server is told about is the model the welcome turn (and later
-  //    turns of this request) will actually call. Never throws: with no usable
-  //    config the chat still starts, `llmModel` is omitted, and the welcome
-  //    turn fails exactly as it always did (as a soft `welcomeError`).
-  const ai = await resolveChatAi(locals.token, body.agentId, { appId: appRef, configName: body.configName, aiConfigChoice: choice.value });
-
-  // 1. Create the chat in Hadron — provisions the user memory and
-  //    returns the compiled first-stage prompt + tool schema.
+  // 1. Create the chat in Hadron — provisions the user memory and opens the first stage.
   let chatId: string;
-  let systemMessage: string;
-  let tools: HadronTool[] | null;
   let conversationName: string | null;
   let stageName: string | null;
   try {
     const startResult = await gqlClient(locals.token).request<{
       startChat: {
         chatId: string;
-        systemMessage: string;
-        tools: HadronTool[] | null;
         conversationName: string | null;
         stageName: string | null;
       };
@@ -125,12 +100,9 @@ export const POST: RequestHandler = async ({ request, locals }) => {
       ...appRefVariable(appRef),
       conversationName: body.conversationName ?? null,
       scope,
-      ...llmModelVariable(ai),
       ...aiConfigChoiceVariable(choice.value),
     });
     chatId = startResult.startChat.chatId;
-    systemMessage = startResult.startChat.systemMessage;
-    tools = startResult.startChat.tools;
     conversationName = startResult.startChat.conversationName;
     stageName = startResult.startChat.stageName;
   } catch (e) {
@@ -187,60 +159,52 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     });
   }
 
-  // 2. Welcome turn — best-effort. The LLM gets the compiled stage
-  //    prompt as the system message with no user history. On failure
-  //    the chat is still created and usable; the user types the first
-  //    message themselves.
+  // 2. Welcome turn, best-effort: `runChatTurn` with no user message (hadron-server#6226). It uses the config
+  //    startChat just stored. On a failure the chat is still created and the user types the first message.
   let welcomeMessage: string | null = null;
   let welcomeError: string | null = null;
-  let finalStageName = stageName;
-  let stageTransitioned = false;
-  // portal#2065 (LOCAL F1/F2): the welcome turn runs the real processChatResponse, so its routing outcome counts too.
+  // The server can't run this chat at all, so the page must not invite the user to type.
+  let welcomeBlocked = false;
+  // portal#2065 B3 on the welcome turn: the reply was saved and its routing refused; the page reloads it.
   let welcomePartial = false;
-  let conversationCompleted: string | null = null;
-  let detourReturned = false;
-  let rejectedNextStage: string | null = null;
-  let finalConversationName = conversationName;
+  // delta B: the person's own message got there first, so the server dropped the greeting. Not a failure: no notice,
+  // and the page reloads the chat to show the stored message. The portal never retries a welcome.
+  let welcomeSuperseded = false;
+  let turn: ChatTurnResult | null = null;
   try {
-    const turn = await runChatTurn({
-      token: locals.token,
-      agentId: body.agentId,
-      chatId,
-      userMessage: null,
-      appId: appRef,
-      configName: body.configName,
-      ai,
-      startPayload: { systemMessage, tools },
-    });
-    welcomeMessage = turn.assistantMessage;
-    finalStageName = turn.newStageName ?? stageName;
-    stageTransitioned = turn.stageTransitioned;
-    conversationCompleted = turn.conversationCompleted ?? null;
-    detourReturned = turn.detourReturned === true;
-    rejectedNextStage = turn.rejectedNextStage ?? null;
-    finalConversationName = turn.conversationHandoff ?? conversationName;
+    const outcome = await runChatTurn({ token: locals.token, chatId, userMessage: null, clientKey: newClientKey() });
+    if (outcome.kind === 'applied') {
+      turn = outcome.turn;
+      welcomeMessage = turn.assistantMessage;
+    } else if (outcome.code === 'welcomeSuperseded') {
+      welcomeSuperseded = true;
+    } else {
+      welcomeError = outcome.message;
+      welcomePartial = outcome.code.startsWith('partialTurn');
+      console.warn('[agent-chat/start] welcome turn returned no reply:', outcome.code);
+    }
   } catch (e) {
-    // portal#2065 B3 on the welcome turn: a routing refusal after the reply was saved. The chat page reloads the saved
-    // reply and shows the fixed notice; the chat itself stays created and usable.
-    const partial = partialTurnRefusal(e);
-    const safe = partial ?? publicChatError(e);
-    welcomePartial = partial !== null;
-    welcomeError = safe.message;
-    console.warn('[agent-chat/start] welcome turn failed (chat is created and usable):', safe.code);
+    const safe = publicChatError(e);
+    // An unrecognised throw is a lost answer as often as a refusal: the greeting may still land.
+    welcomeError = safe.code === 'failed' ? CHAT_ERROR.welcomeUnknown : safe.message;
+    welcomeBlocked = safe.code === 'noServerConfig';
+    console.warn('[agent-chat/start] welcome turn failed (chat is created):', safe.code);
   }
 
   return new Response(
     JSON.stringify({
       chatId,
-      conversationName: finalConversationName,
-      stageName: finalStageName,
+      conversationName: turn?.conversationHandoff ?? conversationName,
+      stageName: turn?.newStageName ?? stageName,
       welcomeMessage,
       welcomeError,
       welcomePartial,
-      conversationCompleted,
-      detourReturned,
-      rejectedNextStage,
-      stageTransitioned,
+      welcomeSuperseded,
+      welcomeBlocked,
+      conversationCompleted: turn?.conversationCompleted ?? null,
+      detourReturned: turn?.detourReturned === true,
+      rejectedNextStage: turn?.rejectedNextStage ?? null,
+      stageTransitioned: turn?.stageTransitioned === true,
       scope,
     }),
     { status: 200, headers: { 'Content-Type': 'application/json' } },

@@ -146,6 +146,20 @@ describe('AgentChat: the AI config dropdown (#1963)', () => {
     m.unmount();
   });
 
+  it('a choice made before the chat starts goes with the start by id only, never with a name (BLIND F1)', async () => {
+    stub();
+    const m = mountChat({ agentId: 'a1', appId: 'app-1', aiChoices: CHOICES });
+    await listLoaded();
+    const s = select()!;
+    s.value = 'cfg-fast';
+    s.dispatchEvent(new Event('change', { bubbles: true }));
+    await tick();
+    await newChat();
+    expect(last('/api/agent-chat/start')).toMatchObject({ aiConfigChoice: 'cfg-fast' });
+    expect('configName' in last('/api/agent-chat/start')).toBe(false);
+    m.unmount();
+  });
+
   it('a changed choice goes with the next turn by id only, never with a name (BLIND F1)', async () => {
     stub();
     const m = mountChat({ agentId: 'a1', appId: 'app-1', aiChoices: CHOICES });

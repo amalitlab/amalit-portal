@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LiveRegion from '$lib/components/LiveRegion.svelte';
   import ServedPrompt from '$lib/components/ServedPrompt.svelte';
   import { onDestroy, onMount, tick } from 'svelte';
   import { replaceState } from '$app/navigation';
@@ -547,19 +548,20 @@
             },
           ]
         : [];
-      // Keep the human-readable string whole inside one t() key so
-      // translators see complete prose. Our t() doesn't interpolate,
-      // so we substitute the {error} placeholder after lookup. This
-      // is the only call site for this key.
-      welcomeNotice = body.welcomeError && body.welcomePartial !== true
-        ? t(
-            'agent-chat.welcome-error-hint',
-            "Couldn't generate a welcome message — type below to start the chat. (Underlying error: {error})",
-            { error: body.welcomeError },
-          )
+      // The reason is the route's own finished sentence, so it is not wrapped as an "underlying error".
+      // A chat the server cannot run gets the reason alone: "type below" would not work.
+      welcomeNotice = body.welcomeBlocked === true && typeof body.welcomeError === 'string'
+        ? body.welcomeError
+        : body.welcomeError && body.welcomePartial !== true
+        ? t('agent-chat.welcome-failed-hint', '{error} Type below to start the chat.', { error: body.welcomeError })
         : null;
       applyRouting(body.chatId, body);
-      if (body.welcomePartial === true && typeof body.welcomeError === 'string') {
+      if (body.welcomeSuperseded === true) {
+        // portal#2994 delta B: the person's message got in before the greeting. Nothing went wrong, so no notice: reload
+        // to show the stored message. It is never sent again, and the next message is an ordinary turn.
+        welcomeNotice = null;
+        await handlePartialTurn(body.chatId, windowGeneration, null);
+      } else if (body.welcomePartial === true && typeof body.welcomeError === 'string') {
         // portal#2065 B3 on the welcome turn: the reply was saved, so show it and say so (no "couldn't generate" hint).
         welcomeNotice = null;
         await handlePartialTurn(body.chatId, windowGeneration, body.welcomeError);
@@ -690,22 +692,58 @@
     ];
     scrollMessagesToBottom();
 
+    // portal#2994: the server runs the turn, keyed by this send's own key (hadron-server#1418). A lost answer is
+    // recovered by sending the SAME key once more: the server returns the stored turn and makes no second model call.
+    // A new key is only ever a new send. The pick is read once, so the retry sends exactly what the first attempt did.
+    const clientKey = crypto.randomUUID();
+    const picked = aiConfigFields();
+    // One attempt, read to the end. `unknown` is any answer that does not prove what the server did: no response, a
+    // body that isn't the route's JSON (a proxy's 502/504 page, a dropped read), or a 5xx. The route maps every
+    // refusal that comes before the write to a 4xx, so a 5xx may be a turn the server ran (review on #2994).
+    type TurnAnswer = { kind: 'answer'; ok: boolean; status: number; body: Record<string, unknown> } | { kind: 'unknown' };
+    const attempt = async (): Promise<TurnAnswer> => {
+      try {
+        const res = await fetch('/api/agent-chat/turn', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ agentId, chatId, userMessage: text, appId, clientKey, ...picked }),
+        });
+        const parsed: unknown = await res.json();
+        if (res.status >= 500 || parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return { kind: 'unknown' };
+        const body = parsed as Record<string, unknown>;
+        // Blind review on #3052: an answer counts only in the route's own shape. A 2xx carries the reply; a 4xx carries
+        // its error (or the partial-turn flag). Anything else (`{}` from a proxy, say) proves nothing either way.
+        if (res.ok ? typeof body.assistantMessage !== 'string' : typeof body.error !== 'string' && body.partialTurn !== true) {
+          return { kind: 'unknown' };
+        }
+        return { kind: 'answer', ok: res.ok, status: res.status, body };
+      } catch {
+        return { kind: 'unknown' };
+      }
+    };
+    let answer = await attempt();
+    const retried = answer.kind === 'unknown';
+    if (retried) answer = await attempt();
+    // Still unknown after the same-key retry, or the retry was refused at all: the first attempt may have run, and a
+    // refusal of the retry (busy, a rate limit, a lapsed session) says nothing about it (blind review on #3052). Never
+    // roll back and refill (a resend would be a second turn); reload what the server has. A partial turn keeps its own
+    // notice below. `sending` stays true until the reload is done, so a new send can't be overwritten by it.
+    if (answer.kind === 'unknown' || (retried && !answer.ok && answer.body.partialTurn !== true)) {
+      await handlePartialTurn(chatId, issuedWindow, t('agent-chat.turn.unconfirmed', "We couldn't confirm your message was sent, so the chat has been reloaded to check. Look before you send it again."));
+      sending = false;
+      return;
+    }
+    const { ok, status, body } = answer;
     try {
-      const res = await fetch('/api/agent-chat/turn', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ agentId, chatId, userMessage: text, appId, ...aiConfigFields() }),
-      });
-      const body = await res.json();
-      if (!res.ok) {
+      if (!ok) {
         // portal#916: the server saved both messages before refusing the extraction. A rollback plus refill would
         // invite a resend that duplicates the turn, so reload instead. The route sets the flag only for a
         // recognised structured marker; without it this is today's failure path, unchanged.
-        if (res.status === 409 && body.partialTurn === true) {
+        if (status === 409 && body.partialTurn === true) {
           await handlePartialTurn(chatId, issuedWindow, typeof body.error === 'string' && body.error.trim() !== '' ? body.error : t('agent-chat.partial-turn.generic', "Your message was sent and the reply was saved. You don't need to send it again."));
           return;
         }
-        throw new Error(body.error ?? 'Turn failed');
+        throw new Error(typeof body.error === 'string' ? body.error : 'Turn failed');
       }
 
       // Assistant bubble
@@ -713,21 +751,21 @@
         ...messages,
         {
           role: 'assistant',
-          content: body.assistantMessage ?? '',
+          content: typeof body.assistantMessage === 'string' ? body.assistantMessage : '',
           seq: nextOptimisticSeq(),
           createdAt: new Date().toISOString(),
         },
       ];
       scrollMessagesToBottom();
 
-      if (body.stageTransitioned && body.newStageName && activeChatMeta) {
+      const newStageName = typeof body.newStageName === 'string' ? body.newStageName : '';
+      const handoff = typeof body.conversationHandoff === 'string' ? body.conversationHandoff : '';
+      if (body.stageTransitioned && newStageName && activeChatMeta) {
         const from = activeChatMeta.stageName ?? '';
-        const toLabel = body.conversationHandoff
-          ? `${body.conversationHandoff}/${body.newStageName}`
-          : body.newStageName;
-        activeChatMeta = { ...activeChatMeta, stageName: body.newStageName };
-        if (body.conversationHandoff) {
-          activeChatMeta = { ...activeChatMeta, conversationName: body.conversationHandoff };
+        const toLabel = handoff ? `${handoff}/${newStageName}` : newStageName;
+        activeChatMeta = { ...activeChatMeta, stageName: newStageName };
+        if (handoff) {
+          activeChatMeta = { ...activeChatMeta, conversationName: handoff };
         }
         stageToast = { from, to: toLabel };
         setTimeout(() => {
@@ -757,7 +795,7 @@
    * current stage (no toast), and NEVER touches `input`: the sent text is not put back, and a draft the user typed
    * since stays. Applies only to the chat the turn belonged to, and to the window it was sent in.
    */
-  async function handlePartialTurn(chatId: string, generation: number, notice: string) {
+  async function handlePartialTurn(chatId: string, generation: number, notice: string | null) {
     // An old turn belongs to the window it was issued in: if the user left and reopened the chat since, the fresh
     // window already loaded the saved messages and this turn must neither reload it again nor explain itself there.
     if (destroyed || activeChatId !== chatId || windowGeneration !== generation) return;
@@ -781,8 +819,13 @@
     } catch {
       if (destroyed || activeChatId !== chatId || windowGeneration !== generation) return;
     }
+    // No notice and a good reload: nothing to say. A failed reload still says so, truthfully.
+    if (notice === null && reloaded) {
+      refreshChatList();
+      return;
+    }
     // Truthful when the reload failed: the reply is saved, but this screen may not show it.
-    partialTurnNotice = { chatId, text: notice, refreshFailed: !reloaded };
+    partialTurnNotice = { chatId, text: notice ?? t('agent-chat.superseded.saved', 'Your message is saved in this chat.'), refreshFailed: !reloaded };
     refreshChatList();
   }
 
@@ -1204,11 +1247,14 @@
         {/if}
       </div>
 
-      {#if welcomeNotice}
-        <div class="mx-4 mt-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
-          {welcomeNotice}
-        </div>
-      {/if}
+      <!-- Always mounted, so a notice written into it is announced (WCAG 4.1.3). -->
+      <LiveRegion data-testid="welcome-notice">
+        {#if welcomeNotice}
+          <div class="mx-4 mt-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200">
+            {welcomeNotice}
+          </div>
+        {/if}
+      </LiveRegion>
 
       <!-- portal#1665: what this chat was given (hrn:node:hadronmemory.com:specs:cor:agt:040:03), for the chat OPEN here. Asked by
            {agentId, chatId} and found in the viewer's own list server-side; an end user who does not
@@ -1248,6 +1294,13 @@
              `nextOptimisticSeq`). Counterless legacy rows fall back to their
              index, which is stable for them specifically: they are the OLDEST
              part of a thread, so nothing is ever prepended in front of them. -->
+        <!-- UX review on #3052: a chat can open empty (no greeting); say whose move it is, unless the notice above
+             already does or says the chat can't run. -->
+        {#if activeChatId && !loadingChat && !sending && !welcomeNotice && !turnError && messages.length === 0}
+          <p data-testid="chat-empty" class="text-center text-sm text-zinc-500 dark:text-zinc-400">
+            {t('agent-chat.empty', 'Send a message to start the chat.')}
+          </p>
+        {/if}
         {#each messages as msg, idx (msg.seq ?? `legacy-${idx}`)}
           <div class="flex {msg.role === 'user' ? 'justify-end' : 'justify-start'}">
             {#if msg.role === 'user'}

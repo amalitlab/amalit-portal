@@ -16,18 +16,24 @@ import { asTesterManager } from '$lib/test/tester-manage';
 
 const mockRequest = vi.fn();
 const mockRunChatTurn = vi.fn();
+// The welcome turn (no user message) has its own mock, so the queued answers are all for user messages.
+const mockWelcomeTurn = vi.fn();
 
 vi.mock('$lib/server/api', () => ({
   gqlClient: () => ({ request: (q: string, v?: unknown) => asTesterManager(mockRequest, { visibleAgentIds: ['agent-1'] })(q, v) }),
 }));
 
+// portal#2994: each scripted message is one server turn (`runTesterTurn` -> runChatTurn); its wire is pinned in
+// server-turn-2994.test.ts. The welcome turn runs first.
 vi.mock('$lib/server/llm/agentChatTurn.js', () => ({
-  runChatTurn: (...args: unknown[]) => mockRunChatTurn(...args),
+  runTesterTurn: (token: string, chatId: string, userMessage: string | null) =>
+    userMessage === null ? mockWelcomeTurn({ token, chatId }) : mockRunChatTurn({ token, chatId, userMessage }),
 }));
 
 beforeEach(() => {
   mockRequest.mockReset();
   mockRunChatTurn.mockReset();
+  mockWelcomeTurn.mockReset().mockResolvedValue({ assistantMessageId: 'msg-0', assistantMessage: 'Welcome!', stageTransitioned: false, newStageName: null, conversationHandoff: null, chatEnded: false, onTrack: true, offTrackReason: null });
   // #441's limiter is process-local and this endpoint allows 10/min.
   __resetRateLimit();
 });
@@ -111,16 +117,15 @@ describe('POST /api/agent-chat/test-persona', () => {
     });
   });
 
-  it('still runs the welcome turn plus one turn per scripted message', async () => {
+  it('runs one turn per scripted message', async () => {
     mockHappyPath();
     const POST = await importPOST();
     const res = await POST(ev({ body }));
     const report = await res.json();
 
-    // welcome + opening + one follow-up
-    expect(mockRunChatTurn).toHaveBeenCalledTimes(3);
-    expect(mockRunChatTurn.mock.calls.map((c) => (c[0] as { userMessage: string | null }).userMessage))
-      .toEqual([null, 'hello', 'next']);
+    // opening + one follow-up; no welcome turn
+    expect(mockRunChatTurn).toHaveBeenCalledTimes(2);
+    expect(mockRunChatTurn.mock.calls.map((c) => (c[0] as { userMessage: string }).userMessage)).toEqual(['hello', 'next']);
     expect(report.chatId).toBe('chat-1');
     expect(report.personaName).toBe('Newcomer');
     expect(report.pass).toBe(true);
@@ -128,7 +133,7 @@ describe('POST /api/agent-chat/test-persona', () => {
     expect(report.skippedMessages).toBe(0);
   });
 
-  it('stops before the opening message when the welcome ends the chat', async () => {
+  it('stops after the turn that ends the chat', async () => {
     mockHappyPath();
     mockRunChatTurn.mockResolvedValueOnce({
       ...turn('Goodbye.'),
@@ -143,18 +148,21 @@ describe('POST /api/agent-chat/test-persona', () => {
 
     expect(res.status).toBe(200);
     expect(mockRunChatTurn).toHaveBeenCalledTimes(1);
-    expect(mockRunChatTurn.mock.calls[0][0].userMessage).toBeNull();
-    expect(report.turns).toEqual([expect.objectContaining({ step: 0, role: 'assistant', message: 'Goodbye.' })]);
-    expect(report.stageTransitions).toEqual([{ step: 0, newStage: 'done', conversationHandoff: 'finished' }]);
+    expect(mockRunChatTurn.mock.calls[0][0].userMessage).toBe('hello');
+    expect(report.turns).toEqual([
+      expect.objectContaining({ step: 0, role: 'assistant', message: 'Welcome!' }),
+      expect.objectContaining({ step: 1, role: 'user', message: 'hello' }),
+      expect.objectContaining({ step: 1, role: 'assistant', message: 'Goodbye.' }),
+    ]);
+    expect(report.stageTransitions).toEqual([{ step: 1, newStage: 'done', conversationHandoff: 'finished' }]);
     expect(report.conversationsVisited).toEqual(['setup', 'finished']);
-    expect(report.totalTurns).toBe(1);
-    expect(report.endedAtStep).toBe(0);
-    expect(report.skippedMessages).toBe(2);
+    expect(report.endedAtStep).toBe(1);
+    expect(report.skippedMessages).toBe(1);
     expect(report.pass).toBe(true);
     expect(report.issues).toEqual([]);
   });
 
-  it('still fails an unmet conversation expectation when the welcome ends the chat', async () => {
+  it('still fails an unmet conversation expectation when a turn ends the chat early', async () => {
     mockHappyPath();
     mockRunChatTurn.mockResolvedValueOnce({ ...turn('Goodbye.'), chatEnded: true });
     const POST = await importPOST();
@@ -162,19 +170,19 @@ describe('POST /api/agent-chat/test-persona', () => {
     const report = await res.json();
 
     expect(mockRunChatTurn).toHaveBeenCalledTimes(1);
-    expect(report.endedAtStep).toBe(0);
-    expect(report.skippedMessages).toBe(2);
+    expect(report.endedAtStep).toBe(1);
+    expect(report.skippedMessages).toBe(1);
     expect(report.pass).toBe(false);
     expect(report.issues).toEqual(['Expected conversation "later" was not visited.']);
   });
 
-  it('scores unmet conversation expectations when the welcome does not end the chat', async () => {
+  it('scores unmet conversation expectations when no turn ends the chat', async () => {
     mockHappyPath();
     const POST = await importPOST();
     const res = await POST(ev({ body: { ...body, expectedConversations: ['setup', 'later'] } }));
     const report = await res.json();
 
-    expect(mockRunChatTurn).toHaveBeenCalledTimes(3);
+    expect(mockRunChatTurn).toHaveBeenCalledTimes(2);
     expect(report.skippedMessages).toBe(0);
     expect(report.pass).toBe(false);
     expect(report.issues).toEqual(['Expected conversation "later" was not visited.']);
