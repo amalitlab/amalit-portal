@@ -128,6 +128,10 @@ try {
         assert.ok(Math.abs(urlBtn.box.top - urnBtn.box.top) < 4, `${label}: the two copy buttons are on different rows`);
         // The Role select and the Add button stay inside the form too.
         assert.ok(got.select.right <= got.form.right + 0.5 && got.add.right <= got.form.right + 0.5, `${label}: Role or Add lies outside the form`);
+        if (width < 640) {
+          // Phone: the organization takes the whole row, whatever its name, and Role and Add wrap beneath it.
+          assert.ok(got.select.top >= got.copies[0].box.bottom && got.add.top >= got.copies[0].box.bottom, `${label}: Role and Add are not on their own row under the organization`);
+        }
         if (width >= 640) {
           // 1280: unchanged: organization, Role and Add share one row.
           assert.ok(got.select.top < got.copies[0].box.bottom, `${label}: the Role select is below the organization column, the one-row form changed`);
