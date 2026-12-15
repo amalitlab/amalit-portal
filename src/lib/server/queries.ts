@@ -6170,6 +6170,9 @@ export const AGENT_TASKS_BOARD_QUERY = /* GraphQL */ `
     agentTasksPage(appRef: $appRef, rootsOnly: $rootsOnly, status: $status, queued: $queued, limit: $limit, offset: $offset, text: $text, overdue: $overdue, tagsAll: $tagsAll, unresolvedFindings: $unresolvedFindings, owner: $owner, assignee: $assignee) {
       items {
         ...AgentTaskRowFields
+        # portal#3092 (hadron-server#6316): the task's own served project (its nearest marked ancestor, or itself), never walked
+        # from parents here. Board only: the detail and tree reads do not render it.
+        project { id handle title }
       }
       total
       hasMore
