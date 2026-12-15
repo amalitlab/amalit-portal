@@ -88,7 +88,18 @@ async function openMoveDialog() {
 }
 
 const field = (t: HTMLElement) => t.querySelector<HTMLInputElement>('#moveTarget')!;
-const submitted = (t: HTMLElement) => new FormData(t.querySelector<HTMLFormElement>('form[action="?/move"]')!).get('target');
+const moveForm = (t: HTMLElement) => t.querySelector<HTMLFormElement>('form[action="?/move"]')!;
+const moveButton = (t: HTMLElement) => moveForm(t).querySelector<HTMLButtonElement>('button[type="submit"]')!;
+/**
+ * The target a Move submit would carry. `new FormData(form)` alone reads the field and would pass while the Move button
+ * stays disabled, so this also requires the button the user presses to be there and enabled (portal#3315).
+ */
+const submitted = (t: HTMLElement) => {
+  const button = moveButton(t);
+  expect(button.textContent).toContain('Move node');
+  expect(button.disabled).toBe(false);
+  return new FormData(moveForm(t)).get('target');
+};
 
 describe('portal#3300: pasting a full node URN of another memory into Move → Location', () => {
   it('starts in Location, with the field showing a loc of this memory', async () => {
@@ -115,8 +126,10 @@ describe('portal#3300: pasting a full node URN of another memory into Move → L
     expect(document.activeElement).toBe(urnField);
     expect(urnField.selectionStart).toBe(FOREIGN.length);
     expect(urnField.selectionEnd).toBe(FOREIGN.length);
-    expect(caret.mock.contexts).toContain(urnField);
-    expect(caret).toHaveBeenCalledWith(FOREIGN.length, FOREIGN.length);
+    // The receiver and the arguments of ONE call: two calls that each satisfy half of this must not pass (portal#3315).
+    const onUrnField = caret.mock.contexts.flatMap((c, i) => (c === urnField ? [i] : []));
+    expect(onUrnField.length).toBeGreaterThan(0);
+    expect(onUrnField.some((i) => caret.mock.calls[i]![0] === FOREIGN.length && caret.mock.calls[i]![1] === FOREIGN.length)).toBe(true);
     expect(submitted(m.target)).toBe(FOREIGN);
   });
 
