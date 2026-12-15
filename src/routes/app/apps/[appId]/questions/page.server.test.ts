@@ -78,6 +78,38 @@ describe('what the loader asks the server', () => {
   });
 });
 
+describe('search (portal#3247)', () => {
+  it('?search= sends the term as the server’s `search` argument, with the other filters', async () => {
+    serve();
+    await loadPage('?status=answered&priority=high&search=Rotate%20key');
+    expect(questionsVars()).toEqual({ appRef: 'app-1', answered: true, assigneeRef: 'u1', unassigned: true, sort: 'PRIORITY_DESC', priority: ['HIGH'], search: 'Rotate key', limit: 50, offset: 0 });
+  });
+  it('no term, and a blank box, send no `search` key', async () => {
+    serve();
+    await loadPage();
+    expect(questionsVars()).not.toHaveProperty('search');
+    await loadPage('?search=');
+    expect(questionsVars()).not.toHaveProperty('search');
+  });
+  it('the term reaches the page as part of the filter, so the box shows it after a reload', async () => {
+    serve();
+    expect((await loadPage('?search=Q-12')).filter.search).toBe('Q-12');
+  });
+  it('a term over 200 characters redirects 303 without it, rather than reaching the server as BAD_USER_INPUT', async () => {
+    serve();
+    await expect(loadPage(`?sort=newest&search=${'a'.repeat(201)}`)).rejects.toMatchObject({ status: 303, location: '/app/apps/app-1/questions?sort=newest' });
+    expect(request.mock.calls.some((c) => c[0] === APP_QUESTIONS_QUERY)).toBe(false);
+  });
+  it('an untrimmed term redirects 303 to the trimmed one', async () => {
+    serve();
+    await expect(loadPage('?search=%20Q-12%20')).rejects.toMatchObject({ status: 303, location: '/app/apps/app-1/questions?search=Q-12' });
+  });
+  it('the query declares and passes $search', () => {
+    expect(APP_QUESTIONS_QUERY).toMatch(/\$search: String/);
+    expect(APP_QUESTIONS_QUERY).toMatch(/questions\([^)]*search: \$search/);
+  });
+});
+
 describe('canonical URLs', () => {
   it('a malformed status redirects 303 to the URL without it', async () => {
     serve();

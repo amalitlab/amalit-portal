@@ -9,6 +9,7 @@ import {
   parseOffset,
   parsePriorities,
   parseQuestionsFilter,
+  parseSearch,
   parseSort,
   parseStatus,
   questionsHref,
@@ -49,6 +50,31 @@ describe('priority', () => {
   });
   it.each(['high,extreme', 'HIGH', 'high,,low', ','])('reports %j as malformed and drops the filter', (s) =>
     expect(parsePriorities(s)).toEqual({ value: [], malformed: true }));
+});
+
+describe('search (portal#3247)', () => {
+  it('is empty when absent, and the form’s blank box is the same as absent, not malformed', () => {
+    expect(parseSearch(null)).toEqual({ value: '', malformed: false });
+    expect(parseSearch('')).toEqual({ value: '', malformed: false });
+  });
+  it('reads a term as typed', () => expect(parseSearch('Rotate key')).toEqual({ value: 'Rotate key', malformed: false }));
+  it('accepts exactly 200 characters and reports 201 as malformed (the server refuses more, BAD_USER_INPUT)', () => {
+    expect(parseSearch('a'.repeat(200))).toEqual({ value: 'a'.repeat(200), malformed: false });
+    expect(parseSearch('a'.repeat(201))).toEqual({ value: '', malformed: true });
+  });
+  it('counts code points, not UTF-16 units, as the server does', () => {
+    expect(parseSearch('😀'.repeat(200)).malformed).toBe(false);
+    expect(parseSearch('😀'.repeat(201)).malformed).toBe(true);
+  });
+  it('whitespace only is malformed (it is no search), so the loader drops it', () => expect(parseSearch('   ')).toEqual({ value: '', malformed: true }));
+  it('a term with surrounding space is read trimmed, and the URL is rewritten to the trimmed spelling', () => {
+    expect(parseSearch('  Q-12 ').value).toBe('Q-12');
+    const r = parseQuestionsFilter(new URLSearchParams('search=%20Q-12%20'));
+    expect(r.canonical).toBe(false);
+    expect(r.rewrite).toEqual({ search: 'Q-12' });
+    expect(r.filter.search).toBe('Q-12');
+  });
+  it('a blank box in the URL is canonical, so the form never redirects', () => expect(parseQuestionsFilter(new URLSearchParams('status=all&search=')).canonical).toBe(true));
 });
 
 describe('offset', () => {
@@ -93,14 +119,14 @@ describe('the whole URL', () => {
 });
 
 describe('server arguments (the issue’s table)', () => {
-  const base = { status: 'pending', assignee: { kind: 'me' }, sort: 'priority', priority: [], offset: 0 } as const;
+  const base = { status: 'pending', assignee: { kind: 'me' }, sort: 'priority', priority: [], search: '', offset: 0 } as const;
   it('default: pending, mine and unassigned, by priority, no priority key', () => {
     const args = questionsServerArgs({ ...base }, 'u1');
     expect(args).toEqual({ answered: false, assigneeRef: 'u1', unassigned: true, sort: 'PRIORITY_DESC', limit: 50, offset: 0 });
     expect(args).not.toHaveProperty('priority');
   });
   it('answered, everyone, newest, two priorities, a later page: no assignee keys at all', () => {
-    const args = questionsServerArgs({ status: 'answered', assignee: { kind: 'all' }, sort: 'newest', priority: ['high', 'urgent'], offset: 50 }, 'u1');
+    const args = questionsServerArgs({ status: 'answered', assignee: { kind: 'all' }, sort: 'newest', priority: ['high', 'urgent'], search: '', offset: 50 }, 'u1');
     expect(args).toEqual({ answered: true, sort: 'ASKED_AT_DESC', priority: ['HIGH', 'URGENT'], offset: 50, limit: 50 });
     expect(args).not.toHaveProperty('assigneeRef');
     expect(args).not.toHaveProperty('unassigned');
@@ -110,6 +136,11 @@ describe('server arguments (the issue’s table)', () => {
     expect(args).toMatchObject({ assigneeRef: 'u2' });
     expect(args).not.toHaveProperty('unassigned');
   });
+  it('a term is the server’s `search` argument and combines with every other filter (portal#3247)', () => {
+    const args = questionsServerArgs({ ...base, status: 'answered', priority: ['high'], search: 'Q-12' }, 'u1');
+    expect(args).toMatchObject({ search: 'Q-12', answered: true, assigneeRef: 'u1', unassigned: true, priority: ['HIGH'], limit: 50, offset: 0 });
+  });
+  it('no term sends no `search` key at all (clearing the box removes the argument)', () => expect(questionsServerArgs({ ...base }, 'u1')).not.toHaveProperty('search'));
   it('status all sends no answered key', () => expect(questionsServerArgs({ ...base, status: 'all' }, 'u1')).not.toHaveProperty('answered'));
   it.each([['priority', 'PRIORITY_DESC'], ['newest', 'ASKED_AT_DESC'], ['oldest', 'ASKED_AT_ASC'], ['answered', 'ANSWERED_AT_DESC']] as const)(
     'sort %s is %s', (sort, wire) => expect(questionsServerArgs({ ...base, sort }, 'u1').sort).toBe(wire));
@@ -122,17 +153,25 @@ describe('server arguments (the issue’s table)', () => {
 });
 
 describe('links', () => {
-  const f = { status: 'pending', assignee: { kind: 'me' }, sort: 'priority', priority: [], offset: 0 } as const;
+  const f = { status: 'pending', assignee: { kind: 'me' }, sort: 'priority', priority: [], search: '', offset: 0 } as const;
   it('a default view links to the bare path', () => expect(questionsHref('/app/apps/a1/questions', f)).toBe('/app/apps/a1/questions'));
   it('carries only what differs from the default', () => {
     expect(questionsHref('/p', { ...f, status: 'all', priority: ['high'], offset: 50 })).toBe('/p?status=all&priority=high&offset=50');
     expect(questionsHref('/p', { ...f, assignee: { kind: 'all' } }, { status: 'answered' })).toBe('/p?status=answered&assignee=all');
   });
+  it('a term is kept in the address, and every link of the view keeps it (portal#3247)', () => {
+    expect(questionsHref('/p', { ...f, search: 'Q-12' })).toBe('/p?search=Q-12');
+    expect(questionsHref('/p', { ...f, search: 'a b&c' })).toBe('/p?search=a+b%26c');
+    expect(questionsHref('/p', { ...f, search: 'Q-12' }, { status: 'all', offset: 0 })).toBe('/p?status=all&search=Q-12');
+  });
+  it('paging keeps the term', () => {
+    expect(questionsNavigation('/p', { ...f, search: 'Q-12' }, 50, 120).nextHref).toBe('/p?search=Q-12&offset=50');
+  });
   it('a status link starts again from the first page', () => expect(questionsHref('/p', { ...f, offset: 100 }, { status: 'answered', offset: 0 })).toBe('/p?status=answered'));
 });
 
 describe('paging', () => {
-  const f = { status: 'pending', assignee: { kind: 'me' }, sort: 'priority', priority: [], offset: 0 } as const;
+  const f = { status: 'pending', assignee: { kind: 'me' }, sort: 'priority', priority: [], search: '', offset: 0 } as const;
   it('first page of 120: next only', () => {
     const n = questionsNavigation('/p', f, 50, 120);
     expect(n).toMatchObject({ offset: 0, count: 50, total: 120, previousHref: null, nextHref: '/p?offset=50' });

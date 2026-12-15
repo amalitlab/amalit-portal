@@ -19,7 +19,7 @@ const row = (over: Record<string, unknown> = {}) => ({
   askedBy: { user: null, worker: { id: 'w1', name: 'Beryl', urn: 'hrn:worker:acme.com:team:beryl' }, app: null },
   ...over,
 });
-const filter = (over: Record<string, unknown> = {}) => ({ status: 'pending', assignee: { kind: 'me' }, sort: 'priority', priority: [], offset: 0, ...over });
+const filter = (over: Record<string, unknown> = {}) => ({ status: 'pending', assignee: { kind: 'me' }, sort: 'priority', priority: [], search: '', offset: 0, ...over });
 const data = (over: Record<string, unknown> = {}) => ({
   app: { id: 'a1', name: 'Team', urn: 'hrn:app:acme.com:team', organizationId: null },
   filter: filter(), viewerId: 'u1', impersonating: null,
@@ -170,6 +170,79 @@ describe('the three empty states', () => {
   });
 });
 
+describe('the search box (portal#3247)', () => {
+  const box = (m: Mounted<any>) => m.target.querySelector<HTMLInputElement>('form[method=GET] input[name=search]');
+  it('is a labelled search input inside the GET form, so a submit carries the term with the rest of the view', async () => {
+    const m = await mount();
+    const input = box(m)!;
+    expect(input).not.toBeNull();
+    expect(input.type).toBe('search');
+    expect(m.target.querySelector(`label[for="${input.id}"]`)?.textContent?.trim()).toBe('Search');
+  });
+  it('says what it searches in helper text under the field, not in the label', async () => {
+    const m = await mount();
+    const input = box(m)!;
+    const helper = m.target.querySelector(`#${input.getAttribute('aria-describedby')}`);
+    expect(helper?.textContent).toMatch(/code or title/i);
+    expect(m.target.querySelector(`label[for="${input.id}"]`)?.textContent).not.toMatch(/code|title|\(/i);
+  });
+  it('shows the term from the address, and is empty without one', async () => {
+    expect(box(await mount({ filter: filter({ search: 'Q-12' }) }))!.value).toBe('Q-12');
+    expect(box(await mount())!.value).toBe('');
+  });
+  // The server's cap is 200 code points. A native maxlength counts UTF-16 units: it keeps 100 emoji of 150 typed, changing a
+  // valid search without a word (two seats, #3333). The cap is the page's own, in code points.
+  const typeInto = (input: HTMLInputElement, text: string) => { input.value = text; input.dispatchEvent(new Event('input', { bubbles: true })); };
+  it('has no native maxlength, which counts UTF-16 units and cuts valid searches', async () => {
+    expect(box(await mount())!.hasAttribute('maxlength')).toBe(false);
+  });
+  it('keeps 150 typed emoji whole, and stops at exactly 200 code points without splitting one', async () => {
+    const input = box(await mount())!;
+    typeInto(input, '😀'.repeat(150));
+    expect([...input.value]).toHaveLength(150);
+    typeInto(input, '😀'.repeat(250));
+    expect([...input.value]).toHaveLength(200);
+    expect([...input.value].every((c) => c === '😀')).toBe(true);
+  });
+  // The server trims, then caps the trimmed term (hadron-server#6390), so surrounding space never costs a character (blind delta, #3333).
+  it('does not count surrounding whitespace against the cap: 200 characters after leading space stay whole', async () => {
+    const input = box(await mount())!;
+    typeInto(input, `   ${'a'.repeat(200)}`);
+    expect(input.value).toBe(`   ${'a'.repeat(200)}`);
+    typeInto(input, `${'a'.repeat(200)}   `);
+    expect(input.value).toBe(`${'a'.repeat(200)}   `);
+  });
+  it('past the cap it cuts the term, not the space before it', async () => {
+    const input = box(await mount())!;
+    typeInto(input, `  ${'a'.repeat(205)}`);
+    expect(input.value).toBe(`  ${'a'.repeat(200)}`);
+  });
+  it('leaves a term of 200 or fewer characters exactly as typed', async () => {
+    const input = box(await mount())!;
+    typeInto(input, 'Q-12 ');
+    expect(input.value).toBe('Q-12 ');
+  });
+  it('a submit sends the term and no offset, so changing the term returns to the first page', async () => {
+    const m = await mount({ filter: filter({ search: 'Q-12', offset: 50 }) });
+    const form = m.target.querySelector<HTMLFormElement>('form[method=GET]')!;
+    const sent = [...new FormData(form).entries()].map(([k, v]) => [k, String(v)]);
+    expect(sent).toContainEqual(['search', 'Q-12']);
+    expect(sent.map(([k]) => k)).not.toContain('offset');
+  });
+  it('a status link keeps the term', async () => {
+    const m = await mount({ filter: filter({ search: 'Q-12' }) });
+    const all = [...m.target.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Filter questions by status"] a')].find((a) => a.textContent!.trim() === 'All')!;
+    expect(all.getAttribute('href')).toBe('/app/apps/a1/questions?status=all&search=Q-12');
+  });
+  it('no match shows the existing "No questions match." state, even when status and assignee are widest, and its link clears the term too', async () => {
+    const m = await mount(emptyOf({ logs: { kind: 'ok', value: [LOG] }, filter: filter({ status: 'all', assignee: { kind: 'all' }, search: 'zzz' }) }));
+    expect(status(m)[0].textContent).toContain('No questions match.');
+    expect(status(m)[0].textContent).not.toContain('No questions have been asked yet.');
+    const clear = [...m.target.querySelectorAll<HTMLAnchorElement>('a')].find((a) => /clear/i.test(a.textContent ?? ''));
+    expect(clear?.getAttribute('href')).toBe('/app/apps/a1/questions?status=all&assignee=all');
+  });
+});
+
 describe('the filter controls', () => {
   it('status links carry aria-current on the active one only', async () => {
     const m = await mount({ filter: filter({ status: 'answered' }) });
@@ -190,7 +263,7 @@ describe('the filter controls', () => {
     const form = m.target.querySelector<HTMLFormElement>('form[method=GET]')!;
     const sent = [...new FormData(form).entries()].map(([k, v]) => [k, String(v)]);
     expect(sent).toContainEqual(['status', 'answered']);
-    expect(sent.map(([k]) => k).sort()).toEqual(['assignee', 'priority', 'sort', 'status']);
+    expect(sent.map(([k]) => k).sort()).toEqual(['assignee', 'priority', 'search', 'sort', 'status']);
     expect(form.querySelectorAll('select').length).toBe(3);
     for (const s of form.querySelectorAll('select')) expect(m.target.querySelector(`label[for="${s.id}"]`), s.name).not.toBeNull();
   });

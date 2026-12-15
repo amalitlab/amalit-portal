@@ -58,7 +58,7 @@ try {
           const scroller = document.querySelector('[data-testid="data-table-scroller"]');
           const statusRegions = document.querySelectorAll('[role=status]').length;
           const heads = [...document.querySelectorAll('th')].map((th) => th.textContent?.trim() ?? '');
-          const controls = [...document.querySelectorAll('select, nav a, form button, input[type=checkbox]')].map((el) => {
+          const controls = [...document.querySelectorAll('select, nav a, form button, input[type=checkbox], input[type=search]')].map((el) => {
             const b = el.getBoundingClientRect();
             return { tag: el.tagName, left: b.left, right: b.right };
           });
@@ -71,6 +71,21 @@ try {
         if (view === 'list') {
           assert.ok(got.heads.includes('Code') && got.heads.includes('Question'), `${label}: the Code and Question columns must render`);
           assert.equal(await page.locator('tbody tr').count(), 5, `${label}: five rows`);
+          // portal#3247: the server's 200-character cap counts code points. A native maxlength counts UTF-16 units and would cut
+          // 150 emoji to 100 without a word, so the cap is checked with real keyboard input in real Chromium.
+          assert.equal(await page.locator('input[type=search][name=search]').count(), 1, `${label}: one search box`);
+          const box = page.locator('input[type=search][name=search]');
+          await box.focus();
+          await page.keyboard.insertText('\u{1F600}'.repeat(150));
+          assert.equal([...(await box.inputValue())].length, 150, `${label}: 150 emoji typed into the search box must all stay (a native maxlength keeps 100)`);
+          await page.keyboard.insertText('\u{1F600}'.repeat(100));
+          const kept = [...(await box.inputValue())];
+          assert.equal(kept.length, 200, `${label}: the box stops at exactly 200 code points, got ${kept.length}`);
+          assert.ok(kept.every((c) => c === '\u{1F600}'), `${label}: the cap never splits a character`);
+          // The server trims before it counts, so a leading space must not cost a character either.
+          await box.fill('');
+          await page.keyboard.insertText(` ${'a'.repeat(200)}`);
+          assert.equal(await box.inputValue(), ` ${'a'.repeat(200)}`, `${label}: a space plus 200 characters must all stay`);
         }
         await page.screenshot({ path: `shots/questions-${view}-${width}-${scheme}.png`, fullPage: true });
         await page.close();

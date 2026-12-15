@@ -7000,8 +7000,8 @@ export const TEAM_METRICS_QUERY = /* GraphQL */ `
 // portal#2235 (Questions P2, epic hadron-server#1641): the App's Questions tab. Needs a server serving hadron-server#4428
 // (`questions(appRef:)`, the effective assignee, the filters and sorts, `questionLogs`).
 export const APP_QUESTIONS_QUERY = /* GraphQL */ `
-  query AppQuestions($appRef: ID, $answered: Boolean, $assigneeRef: ID, $unassigned: Boolean, $priority: [QuestionPriority!], $sort: QuestionSort, $limit: Int, $offset: Int) {
-    questions(appRef: $appRef, answered: $answered, assigneeRef: $assigneeRef, unassigned: $unassigned, priority: $priority, sort: $sort, limit: $limit, offset: $offset) {
+  query AppQuestions($appRef: ID, $answered: Boolean, $assigneeRef: ID, $unassigned: Boolean, $priority: [QuestionPriority!], $search: String, $sort: QuestionSort, $limit: Int, $offset: Int) {
+    questions(appRef: $appRef, answered: $answered, assigneeRef: $assigneeRef, unassigned: $unassigned, priority: $priority, search: $search, sort: $sort, limit: $limit, offset: $offset) {
       total
       items {
         id urn portalUrl code title state answered priority tier askedAt answeredAt revSeq
