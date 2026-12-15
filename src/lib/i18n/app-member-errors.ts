@@ -3,7 +3,7 @@ import { extractGqlError } from '$lib/gql-error';
  * 008-agent-installation T075: friendly translations for the typed
  * App-member errors thrown by the server. The server raises GraphQLError
  * with `extensions.code` set to the error class name (InvalidRoleError,
- * MaxMembersExceededError, MissingGrantError, OrphanAppError); this
+ * MaxMembersExceededError, MissingGrantError, OrphanAppError, and the code string OWNER_NOT_ORG_MEMBER); this
  * helper maps that code to a stable t() id and English fallback so the
  * portal can render plain-language banners per Constitution Principle III.
  */
@@ -62,6 +62,13 @@ export function translateAppMemberError(e: unknown, fallback: string): string {
         'app-member.errors.orphan-app',
         'This App has no Agent linked yet — link one before adding members.',
       );
+    // The server raises this by its code string, not a class name, and its text
+    // is fixed on purpose (hrn:node:hadronmemory.com:specs:cor:dmo:050:12); ours names no member or organization either.
+    case 'OWNER_NOT_ORG_MEMBER':
+      return t(
+        'app-member.errors.owner-not-org-member',
+        'An owner of an organization’s App must be a member of that organization. Pick another role, or add the person to the organization first.',
+      );
     default: {
       // No unknown server prose (portal#1132).
       return extractGqlError(e, fallback);
@@ -78,6 +85,7 @@ export function translateAppMemberError(e: unknown, fallback: string): string {
 export function appMemberErrorStatus(e: unknown): 400 | 403 | 409 | 500 {
   switch (appMemberErrorCode(e)) {
     case 'InvalidRoleError':
+    case 'OWNER_NOT_ORG_MEMBER':
       return 400;
     case 'MaxMembersExceededError':
       return 409;
