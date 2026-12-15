@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { isFullNodeUrn, locOfSameMemoryTarget, moveTargetProblem, sameMemoryTarget } from '$lib/urn/move-destination';
+  import { isFullNodeUrn, locOfSameMemoryTarget, moveTargetProblem, resolveMoveLocationInput } from '$lib/urn/move-destination';
 
   /**
    * #1164 — the Move dialog's Location field: the loc of the destination in the
@@ -45,7 +45,7 @@
   value={location}
   oninput={(e) => {
     draft = e.currentTarget.value;
-    target = sameMemoryTarget(memoryUrn, draft);
+    target = resolveMoveLocationInput(memoryUrn, draft);
     // #3298: a valid full node URN in another memory makes this a cross-memory
     // move. Location shows only this memory's locs, so hand over to the full-URN
     // view, where the destination memory is visible. Anything else that is not a

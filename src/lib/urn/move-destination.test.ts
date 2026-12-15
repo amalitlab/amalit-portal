@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isFullNodeUrn, locOfSameMemoryTarget, moveTargetProblem, sameMemoryTarget } from './move-destination';
+import { isFullNodeUrn, locOfSameMemoryTarget, moveTargetProblem, resolveMoveLocationInput } from './move-destination';
 
 const MEM = 'hrn:mem:acme.com:flows';
 const CHAIN = 'hrn:memory:micromentor.org::coding-app::coding-agent::system';
@@ -18,19 +18,19 @@ describe('move destination, Location mode (#1164)', () => {
   });
 
   it('composes a typed Location back into the current memory, round-tripping', () => {
-    const target = sameMemoryTarget(MEM, ' a:b ');
+    const target = resolveMoveLocationInput(MEM, ' a:b ');
     expect(target).toBe('hrn:node:acme.com:flows:a:b');
     expect(locOfSameMemoryTarget(MEM, target)).toBe('a:b');
   });
 
   it('keeps an ownership-chain memory in its v1 form rather than flattening it', () => {
-    const target = sameMemoryTarget(CHAIN, 'review:x');
+    const target = resolveMoveLocationInput(CHAIN, 'review:x');
     expect(target).toContain('::');
     expect(locOfSameMemoryTarget(CHAIN, target)).toBe('review:x');
   });
 
   it('yields an empty target for an empty Location, so Move stays disabled', () => {
-    expect(sameMemoryTarget(MEM, '   ')).toBe('');
+    expect(resolveMoveLocationInput(MEM, '   ')).toBe('');
   });
 });
 
@@ -57,27 +57,27 @@ const PASTED = 'hrn:node:micromentor.org:eng-shared:findings:some-finding';
 
 describe('a full node URN typed into Location (#3298)', () => {
   it('takes the pasted URN from another memory as written, composing nothing in front', () => {
-    expect(sameMemoryTarget(HUGO, PASTED)).toBe(PASTED);
+    expect(resolveMoveLocationInput(HUGO, PASTED)).toBe(PASTED);
     expect(locOfSameMemoryTarget(HUGO, PASTED)).toBeNull();
   });
 
   it('takes a full URN in the same memory as written, so it reads back as that loc (a rename)', () => {
     const own = 'hrn:node:hadronmemory.com:hadron-dev-team-hugo:a:b';
-    expect(sameMemoryTarget(HUGO, own)).toBe(own);
-    expect(locOfSameMemoryTarget(HUGO, sameMemoryTarget(HUGO, own))).toBe('a:b');
+    expect(resolveMoveLocationInput(HUGO, own)).toBe(own);
+    expect(locOfSameMemoryTarget(HUGO, resolveMoveLocationInput(HUGO, own))).toBe('a:b');
   });
 
   it('takes a legacy :: URN as written', () => {
-    expect(sameMemoryTarget(HUGO, 'acme.com::archive::flows:x')).toBe('acme.com::archive::flows:x');
+    expect(resolveMoveLocationInput(HUGO, 'acme.com::archive::flows:x')).toBe('acme.com::archive::flows:x');
   });
 
   it('trims the pasted value and keeps a bare loc composing into the memory', () => {
-    expect(sameMemoryTarget(HUGO, `  ${PASTED}\n`)).toBe(PASTED);
-    expect(sameMemoryTarget(HUGO, 'a:b')).toBe('hrn:node:hadronmemory.com:hadron-dev-team-hugo:a:b');
+    expect(resolveMoveLocationInput(HUGO, `  ${PASTED}\n`)).toBe(PASTED);
+    expect(resolveMoveLocationInput(HUGO, 'a:b')).toBe('hrn:node:hadronmemory.com:hadron-dev-team-hugo:a:b');
   });
 
   it('does not compose a prefix in front of a URN that is not a node URN either', () => {
-    expect(sameMemoryTarget(HUGO, 'hrn:mem:micromentor.org:eng-shared')).toBe('hrn:mem:micromentor.org:eng-shared');
+    expect(resolveMoveLocationInput(HUGO, 'hrn:mem:micromentor.org:eng-shared')).toBe('hrn:mem:micromentor.org:eng-shared');
   });
 });
 
@@ -118,7 +118,7 @@ describe('a URN-shaped string that is not a valid node URN (#3299)', () => {
     'refuses %j and composes nothing in front of it',
     (value) => {
       expect(moveTargetProblem(value)).toMatch(/node URN/i);
-      expect(sameMemoryTarget(HUGO, value)).toBe(value);
+      expect(resolveMoveLocationInput(HUGO, value)).toBe(value);
     },
   );
 
