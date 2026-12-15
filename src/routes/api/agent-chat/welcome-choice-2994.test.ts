@@ -234,3 +234,59 @@ describe('tester: the welcome turn runs first again', () => {
     expect(body.turns).toEqual([expect.objectContaining({ step: 0, role: 'assistant', message: 'Hello from the server' })]);
   });
 });
+
+// portal#2994 delta B (cor:cht:020:01 step 1, QGN answer A, hadron-server#6395): the person's message got there first, so
+// the server drops the late greeting and RETURNS FAILED / WELCOME_SUPERSEDED. That is no greeting, not a failure: no
+// error copy, no retry (a replay of the key changes nothing), and the stored message is shown, never sent again.
+describe('a welcome the person got ahead of (WELCOME_SUPERSEDED)', () => {
+  const superseded = (over: Record<string, unknown> = {}) =>
+    applied({ state: 'FAILED', errorCode: 'WELCOME_SUPERSEDED', assistantMessageId: null, response: null, ...over });
+
+  it.each([false, true])('start: replayed=%s is no greeting and no error, flagged so the page reloads, and sends one welcome', async (replayed) => {
+    handlers.runChatTurn = () => superseded({ replayed });
+    const { res, body } = await startRoute();
+    expect(res.status).toBe(200);
+    expect(body).toMatchObject({
+      chatId: 'chat-1',
+      welcomeMessage: null,
+      welcomeError: null,
+      welcomePartial: false,
+      welcomeBlocked: false,
+      welcomeSuperseded: true,
+    });
+    expect(turnCalls()).toHaveLength(1);
+    expect(ops()).toEqual(['startChat', 'runChatTurn']);
+    expect(sdkCalls).toEqual([]);
+  });
+
+  it('start: an ordinary failed welcome is not flagged superseded', async () => {
+    handlers.runChatTurn = () => applied({ state: 'FAILED', errorCode: 'LLM_CALL_FAILED', assistantMessageId: null, response: null });
+    const { body } = await startRoute();
+    expect(body.welcomeSuperseded).toBe(false);
+  });
+
+  const tester = (route: string, body: Record<string, unknown>) =>
+    import(`./${route}/+server.ts`).then(async ({ POST }) => {
+      const res = await POST({ request: post(route, { agentId: 'a', appId: 'app-1', ...body }), locals: { token: 't', user: { id: 'u' } } } as never);
+      return { res, body: JSON.parse(await res.text()) };
+    });
+
+  it('test-run: stops with its own reason, sends no probe and judges nothing', async () => {
+    handlers.startChat = () => startChat();
+    handlers.runChatTurn = () => superseded();
+    const { res, body } = await tester('test-run', { message: 'hi', assertion: { mode: 'llm-judge', criterion: 'c', threshold: 0.5 } });
+    expect(turnCalls().map((c) => c.vars.userMessage)).toEqual([null]);
+    expect(ops()).not.toContain('judgeChatReply');
+    expect(res.status).toBe(409);
+    expect(body.code).toBe('welcomeSuperseded');
+    expect(body.error).toMatch(/message the test did not send/);
+  });
+
+  it('persona: sends no scripted message into a chat that already holds one', async () => {
+    handlers.startChat = () => startChat();
+    handlers.runChatTurn = () => superseded();
+    const { res } = await tester('test-persona', { personaName: 'p', openingMessage: 'hi', followUpMessages: [], expectedConversations: [] });
+    expect(turnCalls().map((c) => c.vars.userMessage)).toEqual([null]);
+    expect(res.status).toBe(409);
+  });
+});

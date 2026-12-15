@@ -283,6 +283,34 @@ describe('AgentChat: the server-owned turn (#2994)', () => {
     expect(document.querySelector('[data-testid="welcome-notice"]')).toBe(region);
   });
 
+  // portal#2994 delta B: the person's message won the race against the greeting, so there is no greeting and nothing
+  // went wrong. The chat reloads to show the stored message; nothing is sent, nothing is announced, nothing prefilled.
+  it('a superseded welcome shows no notice, reloads the chat, shows the stored message and sends nothing', async () => {
+    startAnswer = { welcomeSuperseded: true };
+    stub(() => json({ assistantMessage: 'ok' }));
+    await openNewChat();
+    await until(() => bodies.some((b) => b.url === '/api/agent-chat/resume') && text().includes('hello there'), 'the reload');
+    expect(document.querySelector('[data-testid="welcome-notice"]')?.textContent?.trim() ?? '').toBe('');
+    expect(document.querySelector('[data-testid="partial-turn-notice"]')?.textContent?.trim() ?? '').toBe('');
+    expect(text()).not.toMatch(/type below|no greeting|couldn't|underlying/i);
+    expect(document.querySelector('[data-testid="chat-empty"]')).toBeNull();
+    expect(box().value).toBe('');
+    expect(box().disabled).toBe(false);
+    expect(turns()).toEqual([]);
+    expect(bodies.filter((b) => b.url === '/api/agent-chat/start')).toHaveLength(1);
+  });
+
+  it('a superseded welcome whose reload fails says the message is saved and to reload the page', async () => {
+    startAnswer = { welcomeSuperseded: true };
+    stub(() => json({ assistantMessage: 'ok' }));
+    const base = globalThis.fetch;
+    vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) =>
+      String(input).includes('/api/agent-chat/resume') ? json({ error: 'x' }, 500) : base(input, init)));
+    await openNewChat();
+    await until(() => (document.querySelector('[data-testid="partial-turn-notice"]')?.textContent ?? '').includes('Reload the page'), 'the notice');
+    expect(turns()).toEqual([]);
+  });
+
   // QA on #3052 at 69632f59 (F1): a send the server refuses clears the notice and rolls the bubble back, so the
   // empty chat must not then invite the same send.
   it('after a refused send in an empty chat, the reason is not followed by "send a message"', async () => {
