@@ -18,6 +18,8 @@
   import { t } from '$lib/i18n/t';
   import { deleteMemoryStrings } from '$lib/i18n/delete-memory-strings';
   import { scopedActionError, scopedActionSuccess } from '$lib/forms/scoped-message';
+  import { postFailureOnError, postFailureText, unconfirmedPostText, type MessageSink } from '$lib/forms/post-failure';
+  import { get } from 'svelte/store';
   import { submittedForm } from '$lib/forms/submitted-form';
   import { isSharePrincipal } from '$lib/memory/can-manage-shares';
   import { canEditMemorySettings } from '$lib/memory/can-access-settings';
@@ -215,6 +217,19 @@
     ownerIsViewer || myMember?.role === 'ADMIN' || myMember?.role === 'OWNER',
   );
 
+  // portal#2751: this component is reused across memory navigation, so a POST sent from memory A that gets no answer
+  // after the reader moved to B must not put A's unknown-outcome copy on B. Each form records the memory it was sent
+  // from, and its handler speaks only while that memory is still the one shown. The marker is per form, not per
+  // request: overlapping requests of one form across memories are a known limit (as on the node page).
+  const postSentFor: Record<string, string> = {};
+  const sentFrom = (key: string) => () => { postSentFor[key] = g.id; };
+  function memoryFencedOnError(key: string, message: () => MessageSink, text: string) {
+    const own = postFailureOnError(message, text);
+    return (event?: unknown): void => {
+      if (postSentFor[key] === g.id) own(event);
+    };
+  }
+
   const initialSettingsForm = untrack(() => {
     const submitted = submittedForm<MemorySettingsForm>(form, 'updateMemorySettings');
     // #1909: only THIS memory's own submission may seed the form.
@@ -230,6 +245,8 @@
     formId: settingsFormId,
     enhance: settingsEnhance,
   } = superForm<MemorySettingsForm, App.Superforms.Message, MemorySettingsForm>(initialSettingsForm, {
+    onSubmit: sentFrom('settings'),
+    onError: memoryFencedOnError('settings', (): MessageSink => settingsMessage, postFailureText({ kind: 'change', what: t('form.memory-settings.unconfirmed', 'the memory settings were saved') })),
     // #1909 (Browser QA F1/F2 on #2045): Superforms rebinds a form from EVERY
     // page.data update carrying its id, which discarded an open draft on a
     // same-memory revalidation and let A's late success (and its invalidateAll)
@@ -372,7 +389,8 @@
     const submitted = currentSettingsSubmission;
     const message = $settingsMessage;
     const allErrors = $settingsAllErrors;
-    if (!submitted) return null;
+    // A POST that got no answer submitted no action result, so only the unconfirmed marker speaks for it.
+    if (!submitted) return unconfirmedPostText(message);
     return message?.type === 'error'
       ? message.text
       : (allErrors[0]?.messages[0] ?? null);
@@ -406,6 +424,8 @@
     submitting: vectorSubmitting,
     enhance: vectorEnhance,
   } = superForm<VectorIndexSettingsForm, App.Superforms.Message, VectorIndexSettingsForm>(initialVectorForm, {
+    onSubmit: sentFrom('vector'),
+    onError: memoryFencedOnError('vector', (): MessageSink => vectorMessage, postFailureText({ kind: 'change', what: t('form.memory-vector.unconfirmed', 'the vector index settings were saved') })),
     // A settings save keeps its canonical returned values, not the page's
     // original defaults (Superforms resets successful forms by default).
     resetForm: false,
@@ -466,6 +486,8 @@
     submitting: retryEmbedsSubmitting,
     enhance: retryEmbedsEnhance,
   } = superForm<RetryFailedEmbeddingsForm, App.Superforms.Message, RetryFailedEmbeddingsForm>(initialRetryEmbedsForm, {
+    onSubmit: sentFrom('retry'),
+    onError: memoryFencedOnError('retry', (): MessageSink => retryEmbedsMessage, postFailureText({ kind: 'change', what: t('form.memory-retry-embeds.unconfirmed', 'the retry was started') })),
     validators: zod4Client(retryFailedEmbeddingsSchema),
     clearOnSubmit: 'none',
     // @copilot on #837: do NOT invalidate. Superforms invalidates by default,
@@ -490,7 +512,7 @@
     const n = (form as { retriedCount?: unknown } | null)?.retriedCount;
     return typeof n === 'number' ? n : null;
   });
-  const retryEmbedsError = $derived(scopedActionError<RetryFailedEmbeddingsForm>(form, 'retryFailedEmbeddings', $retryEmbedsMessage));
+  const retryEmbedsError = $derived(scopedActionError<RetryFailedEmbeddingsForm>(form, 'retryFailedEmbeddings', $retryEmbedsMessage) ?? unconfirmedPostText($retryEmbedsMessage));
 
   // ── Vector index health (portal#1346) ───────────────────────────────
   // On demand and read-only. The result arrives as plain action data, so it is
@@ -532,6 +554,8 @@
     submitting: schemaSubmitting,
     enhance: schemaEnhance,
   } = superForm<MemorySchemaSettingsForm, App.Superforms.Message, MemorySchemaSettingsForm>(initialSchemaForm, {
+    onSubmit: sentFrom('schema'),
+    onError: memoryFencedOnError('schema', (): MessageSink => schemaMessage, postFailureText({ kind: 'change', what: t('form.memory-schema.unconfirmed', 'the schema was saved') })),
     validators: zod4Client(memorySchemaSettingsSchema),
     validationMethod: 'oninput',
     scrollToError: 'smooth',
@@ -619,7 +643,7 @@
     }
     return objectTypeNames(readMemorySchema(g.schema));
   });
-  const schemaActionError = $derived(scopedActionError<MemorySchemaSettingsForm>(form, 'updateSchema', $schemaMessage, $schemaErrors));
+  const schemaActionError = $derived(scopedActionError<MemorySchemaSettingsForm>(form, 'updateSchema', $schemaMessage, $schemaErrors) ?? unconfirmedPostText($schemaMessage));
   const schemaActionSuccess = $derived(scopedActionSuccess<MemorySchemaSettingsForm>(form, 'updateSchema', $schemaMessage));
   let confirmSchemaClear = $state(false);
   // The disclosure is its own state: an error or an unmodelable shape OPENS it,
@@ -640,6 +664,16 @@
     schemaFormEl.requestSubmit();
   }
 
+  // An unknown-outcome copy belongs to the memory it was sent from: drop it when the reader moves to another memory.
+  $effect(() => {
+    void g.id;
+    untrack(() => {
+      for (const store of [settingsMessage, vectorMessage, retryEmbedsMessage, schemaMessage, deleteMessage]) {
+        if (unconfirmedPostText(get(store))) store.set(undefined);
+      }
+    });
+  });
+
   const initialDeleteForm = untrack(() => submittedForm<DeleteMemoryForm>(form, 'deleteMemory') as DeleteMemorySuperform | null ?? data.deleteForm);
   const {
     form: deleteForm,
@@ -648,6 +682,8 @@
     submitting: deleteSubmitting,
     enhance: deleteEnhance,
   } = superForm<DeleteMemoryForm, App.Superforms.Message, DeleteMemoryForm>(initialDeleteForm, {
+    onSubmit: sentFrom('delete'),
+    onError: memoryFencedOnError('delete', (): MessageSink => deleteMessage, postFailureText({ kind: 'change', what: t('form.memory-delete.unconfirmed', 'the memory was deleted') })),
     validators: zod4Client(deleteMemorySchema),
     validationMethod: 'oninput',
     scrollToError: 'smooth',
@@ -730,9 +766,9 @@
     $vectorMessage,
     $vectorErrors,
     ['_kind', 'vectorIndexEnabled', 'embeddingSource', 'forceFixedSize', 'acknowledgeVectorInversionRisk'],
-  ));
+  ) ?? unconfirmedPostText($vectorMessage));
   const vectorActionSuccess = $derived(scopedActionSuccess<VectorIndexSettingsForm>(form, 'updateVectorIndex', $vectorMessage));
-  const deleteActionError = $derived(scopedActionError<DeleteMemoryForm>(form, 'deleteMemory', $deleteMessage, $deleteErrors));
+  const deleteActionError = $derived(scopedActionError<DeleteMemoryForm>(form, 'deleteMemory', $deleteMessage, $deleteErrors) ?? unconfirmedPostText($deleteMessage));
 
   function attemptVectorSave() {
     if (viNeedsAck && !$vectorForm.acknowledgeVectorInversionRisk) { showDisclosure = true; return; }

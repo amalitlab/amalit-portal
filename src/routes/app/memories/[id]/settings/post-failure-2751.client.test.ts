@@ -9,7 +9,7 @@ import { flushSync } from 'svelte';
 import { mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
 import { reactiveProps } from '$lib/test/reactiveProps.svelte';
 import { setStubPage, page } from '$lib/test/stubs/app-stores';
-import { submitEnhanced, submitEnhancedWithResult, resetKitAppliedResults } from '$lib/test/stubs/app-forms';
+import { beginEnhanced, submitEnhanced, submitEnhancedWithResult, resetKitAppliedResults } from '$lib/test/stubs/app-forms';
 import { OWNER, OWNER_ID, settingsForms, settingsGraph } from './settings-page.fixture';
 
 vi.mock('$app/environment', () => ({ browser: true, dev: false, building: false, version: 'test' }));
@@ -90,6 +90,16 @@ describe('a settings-page POST that fails at the network layer', () => {
     await tick(3);
     expect(document.body.textContent).toMatch(/couldn.t confirm that the schema was saved/i);
     await navigateTo('mem-2');
+    expect(document.body.textContent).not.toMatch(/couldn.t confirm/i);
+  });
+
+  it('a no-answer that arrives after the reader moved to memory B is not B\'s copy', async () => {
+    const { navigateTo } = await mountSettings('mem-1');
+    const form = document.querySelector<HTMLFormElement>('form[action="?/updateSchema"]')!;
+    const deliver = await beginEnhanced(form);
+    await navigateTo('mem-2');
+    await deliver(networkFailure());
+    await tick(3);
     expect(document.body.textContent).not.toMatch(/couldn.t confirm/i);
   });
 });

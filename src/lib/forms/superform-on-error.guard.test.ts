@@ -14,9 +14,7 @@ import { join, relative, resolve } from 'node:path';
 import { findSuperFormCallsWithoutOnError } from './superform-on-error-scan';
 
 const SRC = resolve(__dirname, '../..');
-const NOT_YET_CONVERTED: readonly string[] = [
-  'routes/app/memories/[id]/settings/+page.svelte',
-];
+const NOT_YET_CONVERTED: readonly string[] = [];
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
