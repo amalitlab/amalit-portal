@@ -158,13 +158,13 @@ describe('App members panel: a member holding a role the Agent no longer offers 
     expect([...target.querySelectorAll('span')].some((s) => s.textContent?.trim() === 'legacy')).toBe(true);
   });
 
-  it('other roles offered: the held role is not an option, so the select shows the first offered role', async () => {
+  it('other roles offered: the held role is shown as a disabled option, not replaced by the first offered role (portal#3325)', async () => {
     const target = await mountPanel({ availableMemberRoles: ['owner', 'reviewer'] }, [legacyMember]);
     const select = target.querySelector<HTMLSelectElement>('select[data-user-id="u2"]')!;
-    expect(optionValues(select)).toEqual(['owner', 'reviewer']);
-    // Today's behaviour, worth a UX look: no option matches 'legacy', so the browser falls back to the first one.
-    expect(select.value).toBe('owner');
-    expect(target.textContent).not.toContain('legacy');
+    expect(optionValues(select)).toEqual(['legacy', 'owner', 'reviewer']);
+    // The stored role is what the server holds; showing the first offered one would show a role nobody confirmed.
+    expect(select.value).toBe('legacy');
+    expect(select.querySelector<HTMLOptionElement>('option[value="legacy"]')!.disabled).toBe(true);
   });
 
   it('known-empty control: a member holding an offered role shows exactly that role selected', async () => {
