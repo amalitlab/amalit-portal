@@ -190,8 +190,24 @@ describe('the search box (portal#3247)', () => {
     expect(box(await mount({ filter: filter({ search: 'Q-12' }) }))!.value).toBe('Q-12');
     expect(box(await mount())!.value).toBe('');
   });
-  it('is capped at 200 characters, as the server is', async () => {
-    expect(box(await mount())!.maxLength).toBe(200);
+  // The server's cap is 200 code points. A native maxlength counts UTF-16 units: it keeps 100 emoji of 150 typed, changing a
+  // valid search without a word (two seats, #3333). The cap is the page's own, in code points.
+  const typeInto = (input: HTMLInputElement, text: string) => { input.value = text; input.dispatchEvent(new Event('input', { bubbles: true })); };
+  it('has no native maxlength, which counts UTF-16 units and cuts valid searches', async () => {
+    expect(box(await mount())!.hasAttribute('maxlength')).toBe(false);
+  });
+  it('keeps 150 typed emoji whole, and stops at exactly 200 code points without splitting one', async () => {
+    const input = box(await mount())!;
+    typeInto(input, '😀'.repeat(150));
+    expect([...input.value]).toHaveLength(150);
+    typeInto(input, '😀'.repeat(250));
+    expect([...input.value]).toHaveLength(200);
+    expect([...input.value].every((c) => c === '😀')).toBe(true);
+  });
+  it('leaves a term of 200 or fewer characters exactly as typed', async () => {
+    const input = box(await mount())!;
+    typeInto(input, 'Q-12 ');
+    expect(input.value).toBe('Q-12 ');
   });
   it('a submit sends the term and no offset, so changing the term returns to the first page', async () => {
     const m = await mount({ filter: filter({ search: 'Q-12', offset: 50 }) });
