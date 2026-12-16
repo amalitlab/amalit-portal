@@ -40,6 +40,13 @@ describe('setTeamDarkWindow action', () => {
     expect(mockRequest).not.toHaveBeenCalled();
   });
 
+  it('a number too large to send is called too large, not "not a whole number" (BLIND F4)', async () => {
+    const r = (await run('3000000000')) as unknown as Fail;
+    expect(r.status).toBe(400);
+    expect(r.data.teamDarkWindowError).toMatch(/too large/i);
+    expect(mockRequest).not.toHaveBeenCalled();
+  });
+
   it('a number outside the range is sent as typed: the server owns the range', async () => {
     mockRequest.mockRejectedValueOnce(gqlError('BAD_USER_INPUT', 'teamDarkWindowSeconds must be between 600 and 86400.'));
     const r = (await run('5')) as unknown as Fail;
@@ -52,6 +59,7 @@ describe('setTeamDarkWindow action', () => {
     ['APP_MANAGER_REQUIRED', 403, /manages this App/],
     ['FORBIDDEN', 403, /manages this App/],
     ['APP_NOT_FOUND', 404, /access/],
+    ['APP_UNINSTALLED', 409, /uninstalled/],
   ])('%s gets its own fixed words', async (code, status, text) => {
     mockRequest.mockRejectedValueOnce(gqlError(code, 'server internals'));
     const r = (await run('900')) as unknown as Fail;
