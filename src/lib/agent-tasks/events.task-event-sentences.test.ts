@@ -134,7 +134,7 @@ describe('review.verdict.withdrawn (#3375)', () => {
   it('reads the withdrawn verdict for its seat at the short head, with the receipt as a link', () => {
     expect(eventSentence(ev('review.verdict.withdrawn', { slot: 'blind', head, verdictEventId: 'x', verdict: 'CHANGES_REQUESTED', receipt: 'https://github.com/o/r/pull/1#c' }))).toEqual({
       known: true,
-      text: 'withdrew the CHANGES_REQUESTED verdict for the blind seat at ed4ccc9',
+      text: 'withdrew the changes requested verdict for the blind review seat at ed4ccc9',
       links: [{ label: 'Receipt', kind: 'url', value: 'https://github.com/o/r/pull/1#c' }],
     });
   });
