@@ -42,7 +42,10 @@
   const muted = 'text-sm text-zinc-500 dark:text-zinc-400';
   const failedMessage = t('app.hosts.failed', 'Hosts could not be loaded; try again in a moment.');
   const refusedMessage = t('app.hosts.refused', 'You can’t see the hosts of this App.');
-  const pastEndMessage = $derived(t('app.hosts.past-end', 'No workers on this page. The App has {total} workers; go back to see them.', { total }));
+  // The read counts only workers placed on or listed by a host, so the total says that (#3358).
+  const pastEndMessage = $derived(total === 1
+    ? t('app.hosts.past-end-one', 'No workers on this page. {total} is placed or listed; go back to see it.', { total })
+    : t('app.hosts.past-end', 'No workers on this page. {total} are placed or listed; go back to see them.', { total }));
   const emptyMessage = t('app.hosts.empty', 'No worker is placed on a host or listed by one.');
 </script>
 
@@ -79,7 +82,7 @@
     <p class={muted}>
       {t('app.hosts.intro', 'Where each worker is placed, and which hosts list it. Placed means the platform chose that host for the worker; a host can also list a worker it was not placed for.')}
     </p>
-    <DataTable {table} listKey="apps:hosts:workers" showSearch={false} searchPlaceholder="" searchAriaLabel="" showFooter={false}>
+    <DataTable {table} listKey="apps:hosts:workers" stickyStartColumn="worker" showSearch={false} searchPlaceholder="" searchAriaLabel="" showFooter={false}>
       {#snippet cell(cell, r)}
         {#if cell.column.id === 'worker'}
           <a class="font-medium text-indigo-600 underline dark:text-indigo-300" href="/app/workers/{r.workerId}">{r.workerName}</a>

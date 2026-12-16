@@ -49,6 +49,7 @@
     phoneHiddenColumns = [],
     containCells = false,
     stickyEndColumn,
+    stickyStartColumn,
     rowClass,
     rowAttrs,
     footerStart,
@@ -88,6 +89,9 @@
     containCells?: boolean;
     /** Keep one row-action column reachable on phones, independent of saved order. */
     stickyEndColumn?: string;
+    /** Keep one identifying column (usually the first) in view while the table scrolls sideways
+     *  on phones. Phone only, like `stickyEndColumn`; never name a `phoneHiddenColumns` id. */
+    stickyStartColumn?: string;
     /** Extra classes for a body row (e.g. dim revoked rows). Must not
      * replace the row's opaque background: the phone sticky cell inherits
      * it, and a see-through row would show scrolled columns under the
@@ -262,7 +266,7 @@
         <tr class="text-left text-xs font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
           {#each headerGroup.headers as header (header.id)}
             <th
-              class="sticky top-0 z-10 select-none border-b border-r last:border-r-0 border-zinc-200 bg-zinc-50 px-4 py-2.5 dark:border-zinc-800 dark:bg-zinc-900 w-[var(--col-w)] {header.column.getCanSort() && !sortButtons ? 'cursor-pointer hover:text-zinc-700 dark:hover:text-zinc-200' : ''} {header.column.id === stickyEndColumn ? 'max-sm:left-0 max-sm:right-0 max-sm:z-20' : ''}{endColumn?.id === header.column.id && !singleColumnFit ? ' max-sm:w-[var(--phone-end-w)]' : ''}{singleColumnFit ? ' max-sm:w-full' : ''}{phoneHidden.includes(header.column.id) ? ' max-sm:hidden' : ''}{singleColumnFit ? ' max-sm:border-r-0' : ''}"
+              class="sticky top-0 z-10 select-none border-b border-r last:border-r-0 border-zinc-200 bg-zinc-50 px-4 py-2.5 dark:border-zinc-800 dark:bg-zinc-900 w-[var(--col-w)] {header.column.getCanSort() && !sortButtons ? 'cursor-pointer hover:text-zinc-700 dark:hover:text-zinc-200' : ''} {header.column.id === stickyEndColumn ? 'max-sm:left-0 max-sm:right-0 max-sm:z-20' : ''}{header.column.id === stickyStartColumn && header.column.id !== stickyEndColumn ? ' max-sm:left-0 max-sm:z-20' : ''}{endColumn?.id === header.column.id && !singleColumnFit ? ' max-sm:w-[var(--phone-end-w)]' : ''}{singleColumnFit ? ' max-sm:w-full' : ''}{phoneHidden.includes(header.column.id) ? ' max-sm:hidden' : ''}{singleColumnFit ? ' max-sm:border-r-0' : ''}"
               style="--col-w: {header.getSize()}px;"
               tabindex={!sortButtons && header.column.getCanSort() ? 0 : undefined}
               aria-sort={header.column.getIsSorted() === 'asc' ? 'ascending' : header.column.getIsSorted() === 'desc' ? 'descending' : undefined}
@@ -324,7 +328,7 @@
                  placed against the page and widen it). It clips nothing new: a cell clips only what its own box contains, and the one cell menu,
                  NodeActionsMenu, is its own `relative` root with a `fixed` variant, so its containing block was already inside the cell. Pinned in
                  DataTable.td-anchor.test.ts. -->
-            <td data-cell-contained={containCells ? '' : undefined} class="relative {containCells ? 'overflow-hidden [overflow-wrap:anywhere]' : ''} border-r last:border-r-0 border-zinc-200 px-4 py-2.5 text-zinc-600 dark:border-zinc-800 dark:text-zinc-400 {phoneHidden.includes(c.column.id) ? 'max-sm:hidden ' : ''}{singleColumnFit ? 'max-sm:border-r-0 ' : ''}{c.column.id === stickyEndColumn ? 'max-sm:sticky max-sm:left-0 max-sm:right-0 max-sm:z-[1] max-sm:bg-inherit max-sm:focus-within:z-30 max-sm:has-[[data-menu-open]]:z-30' : ''}">
+            <td data-cell-contained={containCells ? '' : undefined} class="relative {containCells ? 'overflow-hidden [overflow-wrap:anywhere]' : ''} border-r last:border-r-0 border-zinc-200 px-4 py-2.5 text-zinc-600 dark:border-zinc-800 dark:text-zinc-400 {phoneHidden.includes(c.column.id) ? 'max-sm:hidden ' : ''}{singleColumnFit ? 'max-sm:border-r-0 ' : ''}{c.column.id === stickyStartColumn && c.column.id !== stickyEndColumn ? 'max-sm:sticky max-sm:left-0 max-sm:z-[1] max-sm:bg-inherit ' : ''}{c.column.id === stickyEndColumn ? 'max-sm:sticky max-sm:left-0 max-sm:right-0 max-sm:z-[1] max-sm:bg-inherit max-sm:focus-within:z-30 max-sm:has-[[data-menu-open]]:z-30' : ''}">
               {@render cell(c, row.original)}
             </td>
           {/each}

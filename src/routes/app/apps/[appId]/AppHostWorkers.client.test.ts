@@ -79,9 +79,15 @@ describe('a page past the end', () => {
     const nav = { offset: 40, count: 0, total: 25, firstHref: '/x?hostsOffset=0', previousHref: '/x?hostsOffset=20', nextHref: null };
     const t = mountIt(okRead([], 25), nav);
     expect(t.textContent).toContain('No workers on this page');
-    expect(t.textContent).toContain('25 workers');
+    expect(t.textContent).toContain('25 are placed or listed; go back to see them.');
+    expect(t.textContent).not.toContain('The App has');
     expect(t.textContent).not.toContain('No worker is placed');
     expect(t.querySelector('a[href="/x?hostsOffset=20"]')?.textContent).toBe('Previous');
+  });
+  it('reads singular for one worker', () => {
+    const t = mountIt(okRead([], 1), { offset: 20, count: 0, total: 1, previousHref: '/x', nextHref: null });
+    expect(t.textContent).toContain('1 is placed or listed; go back to see it.');
+    expect(t.textContent).not.toContain('1 workers');
   });
   it('an App with no workers at all still says so, with no pager', () => {
     const t = mountIt(okRead([], 0), { offset: 0, count: 0, total: 0, previousHref: null, nextHref: null });

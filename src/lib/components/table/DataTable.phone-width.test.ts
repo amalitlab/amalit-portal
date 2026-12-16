@@ -72,4 +72,22 @@ describe('DataTable phone width in SSR markup', () => {
     expect(body).toContain('--phone-table-w: max(100%, 2000px)');
     expect(body).not.toContain('max-sm:w-full');
   });
+
+  it('pins a sticky start column on the phone only: header and cells (#3358)', () => {
+    const body = html({ multiColumn: true, stickyStartColumn: 'name' });
+    expect(body).toMatch(/<th[^>]*max-sm:left-0 max-sm:z-20/);
+    expect(body).toMatch(/<td[^>]*max-sm:sticky max-sm:left-0 max-sm:z-\[1\] max-sm:bg-inherit/);
+    // Desktop is untouched: every sticky utility is behind max-sm.
+    expect(body).not.toMatch(/(?<!max-sm:)sticky left-0/);
+  });
+
+  it('pins nothing at the start when no start column is named (#3358)', () => {
+    const body = html({ multiColumn: true });
+    expect(body).not.toContain('max-sm:left-0');
+  });
+
+  it('leaves a column that is also the sticky end column to the end rule (#3358)', () => {
+    const body = html({ multiColumn: true, stickyEndColumn: 'second', stickyStartColumn: 'second' });
+    expect(body).not.toMatch(/max-sm:left-0 max-sm:z-20 max-sm:left-0/);
+  });
 });
