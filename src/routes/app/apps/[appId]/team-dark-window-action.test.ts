@@ -75,6 +75,14 @@ describe('loadTeamDarkWindow', () => {
     mockRequest.mockResolvedValueOnce({ teamHealth: { appId: 'a', dark: false, episodeStart: null, windowSeconds: 7200, workers: [] } });
     expect(await loadTeamDarkWindow(client, 'app-1')).toEqual({ kind: 'ok', seconds: 7200 });
   });
+  it('an answer without a window is failed, never the default', async () => {
+    mockRequest.mockResolvedValueOnce({ teamHealth: { appId: 'a', dark: false, episodeStart: null, workers: [] } });
+    expect(await loadTeamDarkWindow(client, 'app-1')).toEqual({ kind: 'failed' });
+  });
+  it('an answer with no teamHealth object is failed, never a crash', async () => {
+    mockRequest.mockResolvedValueOnce({});
+    expect(await loadTeamDarkWindow(client, 'app-1')).toEqual({ kind: 'failed' });
+  });
   it('a refusal is hidden: the setting is absent, not a default', async () => {
     mockRequest.mockRejectedValueOnce(gqlError('APP_NOT_FOUND', 'x'));
     expect(await loadTeamDarkWindow(client, 'app-1')).toEqual({ kind: 'hidden' });
