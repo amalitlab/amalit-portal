@@ -1372,3 +1372,62 @@ describe('memory settings load: vector-index health (#3360)', () => {
     expect((await runLoad()).vectorIndex).toEqual({ status: 'unavailable' });
   });
 });
+
+
+// ── portal#3372: the retry and scan actions answer with a fresh read of the counts ──
+describe('retry and scan return a fresh Memory.vectorIndex read (#3372)', () => {
+  const FRESH = { memory: { vectorIndex: { indexed: 41, waiting: 3, failed: 0, lastError: null, lastErrorAt: null } } };
+  const vectorIndexOf = (r: unknown) => (r as { vectorIndex?: unknown } | undefined)?.vectorIndex;
+  const readDoc = () => mockRequest.mock.calls[1]?.[0] as string | undefined;
+
+  it('retry reads the counts again after the mutation, for the route’s memory', async () => {
+    mockRequest.mockResolvedValueOnce({ retryFailedEmbeddings: 3 }).mockResolvedValueOnce(FRESH);
+    const actions = await importActions();
+    const result = await actions.retryFailedEmbeddings(retryEv({}, 'mem-real'));
+    expect(mockRequest).toHaveBeenCalledTimes(2);
+    expect(readDoc()).toContain('vectorIndex');
+    expect(mockRequest.mock.calls[1]![1]).toEqual({ ref: 'mem-real' });
+    expect(retriedCountOf(result)).toBe(3);
+    expect(vectorIndexOf(result)).toEqual({ status: 'ok', value: FRESH.memory.vectorIndex });
+  });
+
+  it('retry whose re-read fails still reports the count and says the counts are unavailable', async () => {
+    mockRequest.mockResolvedValueOnce({ retryFailedEmbeddings: 3 }).mockRejectedValueOnce(new Error('boom'));
+    const actions = await importActions();
+    const result = await actions.retryFailedEmbeddings(retryEv());
+    expect(retriedCountOf(result)).toBe(3);
+    expect(vectorIndexOf(result)).toEqual({ status: 'unavailable' });
+  });
+
+  it('a retry that failed reads nothing and returns no counts', async () => {
+    mockRequest.mockRejectedValueOnce({ response: { errors: [{ message: 'Forbidden', extensions: { code: 'FORBIDDEN' } }] } });
+    const actions = await importActions();
+    const result = await actions.retryFailedEmbeddings(retryEv());
+    expect(mockRequest).toHaveBeenCalledTimes(1);
+    expect(vectorIndexOf(result)).toBeUndefined();
+  });
+
+  it('a null read (a non-manager) stays ok with a null value', async () => {
+    mockRequest.mockResolvedValueOnce({ retryFailedEmbeddings: 0 }).mockResolvedValueOnce({ memory: { vectorIndex: null } });
+    const actions = await importActions();
+    expect(vectorIndexOf(await actions.retryFailedEmbeddings(retryEv()))).toEqual({ status: 'ok', value: null });
+  });
+
+  it('scan returns the fresh counts beside its findings', async () => {
+    mockRequest
+      .mockResolvedValueOnce({ validateMemory: { findings: [], totalFindings: 0, totalInformational: 0, truncated: false, nodesChecked: 3, skippedChecks: [] } })
+      .mockResolvedValueOnce(FRESH);
+    const actions = await importActions();
+    const result = await actions.checkVectorIndexHealth(healthEv('mem-real')) as { vectorHealth?: unknown };
+    expect(result.vectorHealth).toBeDefined();
+    expect(vectorIndexOf(result)).toEqual({ status: 'ok', value: FRESH.memory.vectorIndex });
+    expect(mockRequest.mock.calls[1]![1]).toEqual({ ref: 'mem-real' });
+  });
+
+  it('a scan that was refused reads nothing', async () => {
+    mockRequest.mockRejectedValueOnce({ response: { errors: [{ message: 'Forbidden', extensions: { code: 'FORBIDDEN' } }] } });
+    const actions = await importActions();
+    await actions.checkVectorIndexHealth(healthEv());
+    expect(mockRequest).toHaveBeenCalledTimes(1);
+  });
+});
