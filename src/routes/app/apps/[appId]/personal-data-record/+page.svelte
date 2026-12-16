@@ -5,6 +5,7 @@
   import { createSvelteTable } from '$lib/table/createSvelteTable.svelte';
   import type { PortalColumnDef } from '$lib/table/features';
   import { fmtRunTime } from '$lib/flow/runs';
+  import { tick } from 'svelte';
   import { t } from '$lib/i18n/t';
   import type { PiiRecord, RecordPage } from '$lib/pii-access/types';
   import { actorLabel, kindLabel, summary } from '$lib/pii-access/present';
@@ -22,6 +23,9 @@
   let pagesRead = $state(1);
   let loading = $state(false);
   let failed = $state(false);
+  // Said in the live region, and where focus goes when the control that held it leaves.
+  let note = $state('');
+  let listEl = $state<HTMLElement>();
 
   const first = $derived(head ?? (data.first as RecordPage));
   const items = $derived([...first.items, ...extra]);
@@ -40,6 +44,9 @@
       extra = [...extra, ...next.items];
       tail = { hasMore: next.hasMore, endCursor: next.endCursor };
       pagesRead += 1;
+      note = t('app.pii.record.older-added', '{n} older entries added', { n: String(next.items.length) });
+      // The button goes with the last page while it holds focus: keep focus on something that stays.
+      if (!next.hasMore) { await tick(); listEl?.focus(); }
     } catch {
       failed = true;
     } finally {
@@ -57,6 +64,9 @@
       extra = [];
       tail = null;
       pagesRead = 1;
+      note = t('app.pii.record.restarted', 'Started again from the newest entries');
+      await tick();
+      listEl?.focus();
     } catch {
       failed = true;
     } finally {
@@ -91,7 +101,7 @@
   />
   <h1 class="text-2xl font-bold text-zinc-900 dark:text-white">{t('app.pii.record.title', 'Personal data access record')}</h1>
   <p class="text-sm text-zinc-600 dark:text-zinc-400">{t('app.pii.record.notice', 'This record logs access attempts. It shows neither the outcome nor what was read.')}</p>
-  {#if !anyAccess}
+  {#if items.length > 0 && !anyAccess && !more}
     <p data-testid="pii-no-harness" class="text-sm text-zinc-600 dark:text-zinc-400">{t('app.pii.record.no-access', 'No agent has recorded access yet; only changes to the list and the reviewers appear here.')}</p>
   {/if}
 
@@ -99,6 +109,7 @@
     <p class="text-sm text-zinc-500 dark:text-zinc-400">{t('app.pii.record.empty', 'Nothing has been recorded yet.')}</p>
   {:else}
     <p class="text-sm text-zinc-500 dark:text-zinc-400">{t('app.pii.record.search-scope', 'Search covers the entries loaded so far.')}</p>
+    <div bind:this={listEl} tabindex="-1" class="outline-none focus-visible:ring-2 focus-visible:ring-indigo-500" data-testid="pii-record-list">
     <DataTable
       {table}
       listKey="app-pii-access-record"
@@ -116,8 +127,8 @@
             <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{actorLabel(row.actor)}</p>
           {/if}
           {#if row.kind === 'LIST_CHANGE' || row.kind === 'REVIEWERS_CHANGE'}
-            <button type="button" aria-expanded={!!open[row.id]} onclick={() => (open[row.id] = !open[row.id])} class="mt-1 text-xs font-medium text-indigo-700 underline dark:text-indigo-300">
-              {open[row.id] ? t('app.pii.record.hide', 'Hide') : t('app.pii.record.show', 'Show')}
+            <button type="button" aria-label={`${open[row.id] ? t('app.pii.record.hide', 'Hide') : row.kind === 'LIST_CHANGE' ? t('app.pii.record.show-list', 'Show the list') : t('app.pii.record.show-people', 'Show the people')}, ${fmtRunTime(row.recordedAt)}`} aria-expanded={!!open[row.id]} onclick={() => (open[row.id] = !open[row.id])} class="mt-1 text-xs font-medium text-indigo-700 underline dark:text-indigo-300">
+              {open[row.id] ? t('app.pii.record.hide', 'Hide') : row.kind === 'LIST_CHANGE' ? t('app.pii.record.show-list', 'Show the list') : t('app.pii.record.show-people', 'Show the people')}
             </button>
             {#if open[row.id]}
               <ul class="mt-1 space-y-0.5 font-mono text-xs text-zinc-700 dark:text-zinc-300">
@@ -132,10 +143,12 @@
         {/if}
       {/snippet}
     </DataTable>
+    </div>
     {#if more}
       <button type="button" onclick={older} disabled={loading} class="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800">{t('app.pii.record.older', 'Show older')}</button>
     {/if}
     <LiveRegion data-testid="pii-record-say">
+      {#if note && !failed}<div class="text-sm text-zinc-600 dark:text-zinc-400">{note}</div>{/if}
       {#if failed}<div class="rounded-lg border border-red-200 bg-red-50 p-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200">{t('app.pii.record.older-failed', 'Older entries could not be read. Try again.')}</div>{/if}
     </LiveRegion>
     {#if pagesRead > 1}

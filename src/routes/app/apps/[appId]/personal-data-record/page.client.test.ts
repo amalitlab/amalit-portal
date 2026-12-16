@@ -39,8 +39,13 @@ describe('the record page', () => {
     const access = row('r2', { kind: 'ACCESS', toolName: 'Read', path: 'a.csv', entries: null });
     expect(mountIt(data({ first: { items: [access], hasMore: false, endCursor: null } })).querySelector('[data-testid="pii-no-harness"]')).toBeNull();
   });
-  it('an empty record says nothing has been recorded', () => {
-    expect(mountIt(data({ first: { items: [], hasMore: false, endCursor: null } })).textContent).toContain('Nothing has been recorded yet.');
+  it('an empty record says only that nothing has been recorded', () => {
+    const t = mountIt(data({ first: { items: [], hasMore: false, endCursor: null } }));
+    expect(t.textContent).toContain('Nothing has been recorded yet.');
+    expect(t.querySelector('[data-testid="pii-no-harness"]')).toBeNull();
+  });
+  it('does not claim no agent has recorded access while older pages remain', () => {
+    expect(mountIt(data({ first: { items: [row('r1')], hasMore: true, endCursor: 'c1' } })).querySelector('[data-testid="pii-no-harness"]')).toBeNull();
   });
   it('shows all four row kinds, and a change row expands to the whole new list or the people named', () => {
     const items = [
@@ -56,7 +61,11 @@ describe('the record page', () => {
     expect(text).toContain('List replaced, 1 entry');
     expect(text).toContain('Reviewers replaced: Ada');
     expect(text).not.toContain('a/**');
-    for (const b of [...t.querySelectorAll<HTMLButtonElement>('button[aria-expanded]')]) b.click();
+    const toggles = [...t.querySelectorAll<HTMLButtonElement>('button[aria-expanded]')].filter((b) => /^Show the (list|people)$/.test(b.textContent!.trim()));
+    // Each says what it opens, and its accessible name starts with the visible words and carries the row's time.
+    expect(toggles.map((b) => b.textContent!.trim())).toEqual(['Show the list', 'Show the people']);
+    for (const b of toggles) expect(b.getAttribute('aria-label')!.startsWith(b.textContent!.trim())).toBe(true);
+    for (const b of toggles) b.click();
     flushSync();
     expect(t.textContent).toContain('a/**');
   });
@@ -80,6 +89,9 @@ describe('paging', () => {
     expect(fetchMock).toHaveBeenCalledWith('/app/apps/app-1/personal-data-record/page?after=c1', expect.anything());
     expect(t.querySelector('[data-testid="pii-not-an-audit"]')!.textContent).toContain('Entries written while you read may be missing. For a full audit, start again from the top.');
     expect(byText(t, 'Show older')).toBeUndefined();
+    // Loading is announced, and focus moves to the list because the button that held it is gone.
+    expect(t.querySelector('[data-testid="pii-record-say"]')!.textContent).toContain('1 older entries added');
+    expect(document.activeElement).toBe(t.querySelector('[data-testid="pii-record-list"]'));
     // "Start again" reads the newest page anew: a row written meanwhile appears.
     const fresh = { items: [row('r0-new'), row('r1')], hasMore: true, endCursor: 'c1' };
     fetchMock.mockImplementation(async () => ({ ok: true, json: async () => fresh }));

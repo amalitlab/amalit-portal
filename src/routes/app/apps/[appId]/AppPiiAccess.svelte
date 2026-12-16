@@ -118,22 +118,22 @@
 {:else}
   <div class="space-y-8">
     <div class="space-y-3" data-testid="pii-list-block">
-      <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{t('app.pii.list.heading', 'Access list')}</h3>
+      <h3 id="pii-list-heading" class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{t('app.pii.list.heading', 'Access list')}</h3>
       {#if list && list.entries.length === 0}
         <p data-testid="pii-list-unset" class="text-sm text-zinc-600 dark:text-zinc-400">{t('app.pii.list.unset', 'No list is set, so nothing is recorded until one is set.')}</p>
       {/if}
 
       {#if canEdit}
-        <form method="POST" action={actionUrl('setPiiAccessList')} use:enhance={submitter('list')} class="space-y-3">
+        <form method="POST" aria-labelledby="pii-list-heading" action={actionUrl('setPiiAccessList')} use:enhance={submitter('list')} class="space-y-3">
           <ul class="space-y-2">
-            {#each rows as row (row.key)}
+            {#each rows as row, i (row.key)}
               <li class="flex flex-wrap items-center gap-2">
-                <select name="kind" bind:value={row.kind} aria-label={t('app.pii.col.kind', 'Kind')} class="rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900">
+                <select name="kind" bind:value={row.kind} aria-label={t('app.pii.row.kind', 'Kind, entry {n}', { n: String(i + 1) })} class="rounded-lg border border-zinc-300 bg-white px-2 py-1.5 text-sm dark:border-zinc-700 dark:bg-zinc-900">
                   <option value="PATH">{t('app.pii.kind.path', 'Path')}</option>
                   <option value="TOOL">{t('app.pii.kind.tool', 'Tool')}</option>
                 </select>
-                <input name="pattern" bind:value={row.pattern} aria-label={t('app.pii.col.pattern', 'Pattern')} maxlength={row.kind === 'PATH' ? 1024 : 128} class="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 font-mono text-sm dark:border-zinc-700 dark:bg-zinc-900" />
-                <button type="button" onclick={() => removeRow(row.key)} disabled={rows.length <= 1} class="rounded-lg px-2 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-50 dark:text-zinc-300 dark:hover:bg-zinc-800">{t('app.pii.remove', 'Remove')}</button>
+                <input name="pattern" bind:value={row.pattern} aria-label={t('app.pii.row.pattern', 'Pattern, entry {n}', { n: String(i + 1) })} maxlength={row.kind === 'PATH' ? 1024 : 128} class="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 font-mono text-sm dark:border-zinc-700 dark:bg-zinc-900" />
+                <button type="button" aria-label={t('app.pii.row.remove', 'Remove entry {n}', { n: String(i + 1) })} onclick={() => removeRow(row.key)} disabled={rows.length <= 1} class="rounded-lg px-2 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-50 dark:text-zinc-300 dark:hover:bg-zinc-800">{t('app.pii.remove', 'Remove')}</button>
               </li>
             {/each}
           </ul>
@@ -143,6 +143,7 @@
           </div>
           <p class="text-sm text-zinc-500 dark:text-zinc-400">{t('app.pii.list.help', 'Saving replaces the whole list. A list can be shortened but never emptied. Each save is a row of the access record, readable by managers and reviewers.')}</p>
           <button type="submit" disabled={busy !== null || filled === 0} class="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">{t('app.pii.save', 'Save')}</button>
+          {#if filled === 0}<span data-testid="pii-save-why" class="ml-2 text-sm text-zinc-500 dark:text-zinc-400">{t('app.pii.save-why', 'Add at least one entry to save.')}</span>{/if}
           <LiveRegion data-testid="pii-list-say">
             {#if listSay}<div class={listSay.ok ? 'rounded-lg border border-green-200 bg-green-50 p-2 text-sm text-green-800 dark:border-green-900 dark:bg-green-950/40 dark:text-green-200' : 'rounded-lg border border-red-200 bg-red-50 p-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200'}>{listSay.message}</div>{/if}
           </LiveRegion>
@@ -164,8 +165,8 @@
 
     {#if canEdit}
       <div class="space-y-3" data-testid="pii-reviewers-block">
-        <h3 class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{t('app.pii.reviewers.heading', 'Security reviewers')}</h3>
-        <form method="POST" action={actionUrl('setSecurityReviewers')} use:enhance={submitter('reviewers')} class="space-y-3">
+        <h3 id="pii-reviewers-heading" class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{t('app.pii.reviewers.heading', 'Security reviewers')}</h3>
+        <form method="POST" aria-labelledby="pii-reviewers-heading" action={actionUrl('setSecurityReviewers')} use:enhance={submitter('reviewers')} class="space-y-3">
           {#if people.length === 0}
             <p class="text-sm text-zinc-500 dark:text-zinc-400">{t('app.pii.reviewers.none', 'None')}</p>
           {:else}
@@ -177,7 +178,7 @@
                     {#if p.urn}<div class="mt-1"><Urn value={p.urn} type="user" /></div>{/if}
                   </div>
                   <input type="hidden" name="userRef" value={p.userId} />
-                  <button type="button" onclick={() => { people = people.filter((x) => x.userId !== p.userId); }} class="rounded-lg px-2 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800">{t('app.pii.remove', 'Remove')}</button>
+                  <button type="button" aria-label={t('app.pii.reviewer.remove', 'Remove {name}', { name: p.name })} onclick={() => { people = people.filter((x) => x.userId !== p.userId); }} class="rounded-lg px-2 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100 dark:text-zinc-300 dark:hover:bg-zinc-800">{t('app.pii.remove', 'Remove')}</button>
                 </li>
               {/each}
             </ul>

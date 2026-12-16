@@ -41,6 +41,11 @@ describe('who gets what', () => {
     expect(text).toContain('Each save is a row of the access record');
     expect(text).toContain('Saving replaces all reviewers. Saving none names nobody.');
     expect(say(t, 'pii-count')).toBe('2 of 200');
+    // Every control is told apart by its row, and the two Save buttons by their form.
+    expect([...t.querySelectorAll('select[name="kind"]')].map((e) => e.getAttribute('aria-label'))).toEqual(['Kind, entry 1', 'Kind, entry 2']);
+    expect([...t.querySelectorAll('input[name="pattern"]')].map((e) => e.getAttribute('aria-label'))).toEqual(['Pattern, entry 1', 'Pattern, entry 2']);
+    expect([...t.querySelectorAll('form li button')].map((e) => e.getAttribute('aria-label')).filter((n) => /entry|Ada/.test(n ?? ''))).toEqual(['Remove entry 1', 'Remove entry 2', 'Remove Ada']);
+    expect(forms(t).map((f) => document.getElementById(f.getAttribute('aria-labelledby')!)!.textContent)).toEqual(['Access list', 'Security reviewers']);
     expect([...t.querySelectorAll<HTMLInputElement>('input[name="pattern"]')].map((i) => i.value)).toEqual(['**/*.csv', 'Read']);
     expect(t.querySelector('input[name="userRef"]')).toHaveProperty('value', 'u1');
   });
@@ -78,6 +83,7 @@ describe('the list form', () => {
     input.dispatchEvent(new Event('input', { bubbles: true }));
     flushSync();
     expect(forms(t)[0].querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(true);
+    expect(say(t, 'pii-save-why')).toBe('Add at least one entry to save.');
   });
   it('a refusal is said beside the list and the person\'s edits stay in the form', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false })));
