@@ -69,6 +69,39 @@ try {
             if (process.env.FOCUS_SHOTS && covered === 1 && !sortButtons) await page.screenshot({ path: `${process.env.FOCUS_SHOTS}/focus-${width}-${dark ? 'dark' : 'light'}-${column}.png` });
           }
         }
+        // The header's own controls are in the padded band: focusing one must not move the table.
+        // Real Tab through them, then `focus()` on each, from the same scrolled position.
+        const scrollTop = () => page.evaluate(() => document.querySelector('[data-testid="data-table-scroller"]').scrollTop);
+        const controls = await page.evaluate(() => {
+          const scroller = document.querySelector('[data-testid="data-table-scroller"]');
+          // Only what is shown: the pinned column has no resize handle on a phone.
+          const found = [...scroller.querySelectorAll('thead :is(button, [tabindex="0"])')].filter((el) => el.checkVisibility());
+          scroller.scrollLeft = 0;
+          scroller.scrollTop = 500;
+          found[0].focus({ preventScroll: true });
+          return found.length;
+        });
+        const header = `${width} ${dark ? 'dark' : 'light'} ${sortButtons ? 'sort buttons' : 'plain header'}, in the header`;
+        assert.ok(controls > 1, `${header}: precondition: the header has controls to tab through`);
+        for (let i = 1; i < controls; i++) {
+          await page.keyboard.press('Tab');
+          await frames(page);
+          assert.ok(await page.evaluate(() => !!document.activeElement.closest('thead')), `${header}: precondition: Tab ${i} stays in the header`);
+          const got = await scrollTop();
+          if (got !== 500) failures.push(`${header}: Tab ${i} moved the table from 500 to ${got}`);
+        }
+        for (let i = 0; i < controls; i++) {
+          await page.evaluate((i) => {
+            const scroller = document.querySelector('[data-testid="data-table-scroller"]');
+            document.activeElement.blur();
+            scroller.scrollLeft = 0;
+            scroller.scrollTop = 500;
+            [...scroller.querySelectorAll('thead :is(button, [tabindex="0"])')].filter((el) => el.checkVisibility())[i].focus();
+          }, i);
+          await frames(page);
+          const got = await scrollTop();
+          if (got !== 500) failures.push(`${header}: focus() on control ${i} moved the table from 500 to ${got}`);
+        }
         await page.close();
       }
     }
