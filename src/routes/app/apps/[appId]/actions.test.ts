@@ -1,4 +1,4 @@
-import { cursorPageOf, pageOf } from '$lib/test/pagedFixture';
+import { cursorPageOf } from '$lib/test/pagedFixture';
 import { castWorkerSchema } from './schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parse, Kind, type SelectionSetNode } from 'graphql';
@@ -2670,7 +2670,6 @@ describe('load: key inventory (portal#1068)', () => {
         });
       }
       if (query === APP_KEYS_QUERY) {
-        expect(vars).not.toHaveProperty('offset'); // portal#3338: the key list is read by cursor, never by offset
         return keysRead(vars as { limit?: number; after?: string });
       }
       if (query === APP_VIEWER_MANAGES_QUERY) return managesRead();
@@ -2681,19 +2680,25 @@ describe('load: key inventory (portal#1068)', () => {
       return Promise.resolve({ resolveAiServiceConfigs: [] });
     });
     const { load } = await import('./+page.server');
-    return (await load({
+    const result = (await load({
       params: { id: 'org-1', appId: 'app-1' },
       locals: { token: 'tok', user: { id: 'user-1' } },
       parent: async () => ({}),
       depends: () => {},
       url: new URL('http://localhost/app/apps/app-1?tab=keys'),
     } as unknown as Parameters<typeof load>[0])) as { app: { id: string }; appKeys: unknown; viewerManages: unknown };
+    // portal#3338, portal#3406: the key list is read by cursor, never by offset. Asserted over the recorded calls, after the
+    // load: an expect inside the request mock is swallowed by the loader's catch and becomes `failed`.
+    const keyReads = mockRequest.mock.calls.filter((c) => c[0] === APP_KEYS_QUERY);
+    expect(keyReads.length).toBeGreaterThan(0);
+    for (const [, vars] of keyReads) expect(vars).not.toHaveProperty('offset');
+    return result;
   }
   it('the App query selects no keys field', () => {
     expect(APP_QUERY).not.toMatch(/^\s*keys\s*\{/m);
   });
   it('a manager gets the keys', async () => {
-    const r = await loadWith(() => Promise.resolve({ appKeysPage: pageOf([{ id: 'k1' }]) }));
+    const r = await loadWith(() => Promise.resolve({ appKeysPage: cursorPageOf([{ id: 'k1' }], 'app-1') }));
     expect(r.appKeys).toEqual({ kind: 'ok', keys: [{ id: 'k1' }] });
   });
   // portal#1615 — the App page's key list follows every page.
@@ -2722,7 +2727,7 @@ describe('load: key inventory (portal#1068)', () => {
 
   // portal#1153 — App.viewerManages: `false` is an answer, a failed or missing read is unknown.
   describe('viewerManages', () => {
-    const keys = () => Promise.resolve({ appKeysPage: pageOf([]) });
+    const keys = () => Promise.resolve({ appKeysPage: cursorPageOf([], 'app-1') });
     it('true and false are both known answers', async () => {
       expect((await loadWith(keys, () => Promise.resolve({ app: { id: 'app-1', viewerManages: true } }))).viewerManages).toEqual({ kind: 'known', manages: true });
       expect((await loadWith(keys, () => Promise.resolve({ app: { id: 'app-1', viewerManages: false } }))).viewerManages).toEqual({ kind: 'known', manages: false });

@@ -35,10 +35,15 @@ describe('readAllCursorPages', () => {
   it('a page without the nextCursor field throws, on a one-page list too', async () => {
     const forgot = async () => ({ items: rows(1), total: 1, hasMore: false }) as never;
     await expect(readAllCursorPages(forgot)).rejects.toBeInstanceOf(PagingError);
+    // portal#3406: the message pins the explicit check; without it the last-page-cursor branch throws the same class.
+    await expect(readAllCursorPages(forgot)).rejects.toThrow('no nextCursor field');
   });
   it('a row id that comes back twice throws, on one page and across pages', async () => {
-    await expect(readAllCursorPages(async () => page([{ id: 'a' }, { id: 'a' }], null))).rejects.toThrow('twice');
+    const within = async () => page([{ id: 'a' }, { id: 'a' }], null);
+    await expect(readAllCursorPages(within)).rejects.toBeInstanceOf(PagingError);
+    await expect(readAllCursorPages(within)).rejects.toThrow('twice');
     const across = async (_l: number, after: string | null) => (after === null ? page([{ id: 'a' }], 'c1') : page([{ id: 'a' }], null));
+    await expect(readAllCursorPages(across)).rejects.toBeInstanceOf(PagingError);
     await expect(readAllCursorPages(across)).rejects.toThrow('twice');
   });
   it('bounds a server that never ends at exactly MAX_PAGES reads', async () => {
