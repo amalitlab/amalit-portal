@@ -37,6 +37,8 @@
     if (!cursor || loading) return;
     loading = true;
     failed = false;
+    // Emptied first, so an equal message after an equal-size page is inserted anew and read again.
+    note = '';
     try {
       const res = await fetch(`/app/apps/${data.appId}/personal-data-record/page?after=${encodeURIComponent(cursor)}`, { headers: { accept: 'application/json' } });
       if (!res.ok) throw new Error(String(res.status));
@@ -57,6 +59,7 @@
     if (loading) return;
     loading = true;
     failed = false;
+    note = '';
     try {
       const res = await fetch(`/app/apps/${data.appId}/personal-data-record/page`, { headers: { accept: 'application/json' } });
       if (!res.ok) throw new Error(String(res.status));
@@ -123,9 +126,7 @@
           {kindLabel(row.kind)}
         {:else}
           <p class="text-sm text-zinc-900 dark:text-zinc-100">{summary(row, data.reviewerNames)}</p>
-          {#if true}
-            <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{actorLabel(row.actor)}</p>
-          {/if}
+          <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{actorLabel(row.actor)}</p>
           {#if row.kind === 'LIST_CHANGE' || row.kind === 'REVIEWERS_CHANGE'}
             <button type="button" aria-label={`${open[row.id] ? t('app.pii.record.hide', 'Hide') : row.kind === 'LIST_CHANGE' ? t('app.pii.record.show-list', 'Show the list') : t('app.pii.record.show-people', 'Show the people')}, ${fmtRunTime(row.recordedAt)}`} aria-expanded={!!open[row.id]} onclick={() => (open[row.id] = !open[row.id])} class="mt-1 text-xs font-medium text-indigo-700 underline dark:text-indigo-300">
               {open[row.id] ? t('app.pii.record.hide', 'Hide') : row.kind === 'LIST_CHANGE' ? t('app.pii.record.show-list', 'Show the list') : t('app.pii.record.show-people', 'Show the people')}

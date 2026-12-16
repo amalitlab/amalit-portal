@@ -142,8 +142,8 @@
             <span class="text-sm text-zinc-500 dark:text-zinc-400" data-testid="pii-count">{t('app.pii.count', '{n} of {max}', { n: String(filled), max: String(MAX_LIST_ENTRIES) })}</span>
           </div>
           <p class="text-sm text-zinc-500 dark:text-zinc-400">{t('app.pii.list.help', 'Saving replaces the whole list. A list can be shortened but never emptied. Each save is a row of the access record, readable by managers and reviewers.')}</p>
-          <button type="submit" disabled={busy !== null || filled === 0} class="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">{t('app.pii.save', 'Save')}</button>
-          {#if filled === 0}<span data-testid="pii-save-why" class="ml-2 text-sm text-zinc-500 dark:text-zinc-400">{t('app.pii.save-why', 'Add at least one entry to save.')}</span>{/if}
+          <button type="submit" aria-describedby={filled === 0 ? 'pii-save-why' : undefined} disabled={busy !== null || filled === 0} class="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">{t('app.pii.save', 'Save')}</button>
+          {#if filled === 0}<span id="pii-save-why" data-testid="pii-save-why" class="ml-2 text-sm text-zinc-500 dark:text-zinc-400">{t('app.pii.save-why', 'Add at least one entry to save.')}</span>{/if}
           <LiveRegion data-testid="pii-list-say">
             {#if listSay}<div class={listSay.ok ? 'rounded-lg border border-green-200 bg-green-50 p-2 text-sm text-green-800 dark:border-green-900 dark:bg-green-950/40 dark:text-green-200' : 'rounded-lg border border-red-200 bg-red-50 p-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200'}>{listSay.message}</div>{/if}
           </LiveRegion>

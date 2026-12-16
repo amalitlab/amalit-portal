@@ -84,6 +84,7 @@ describe('the list form', () => {
     flushSync();
     expect(forms(t)[0].querySelector<HTMLButtonElement>('button[type="submit"]')!.disabled).toBe(true);
     expect(say(t, 'pii-save-why')).toBe('Add at least one entry to save.');
+    expect(forms(t)[0].querySelector('button[type="submit"]')!.getAttribute('aria-describedby')).toBe('pii-save-why');
   });
   it('a refusal is said beside the list and the person\'s edits stay in the form', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false })));

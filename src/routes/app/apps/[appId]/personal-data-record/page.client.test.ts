@@ -109,4 +109,19 @@ describe('paging', () => {
     expect(t.querySelector('[data-testid="pii-record-say"]')!.textContent).toContain('Older entries could not be read');
     expect(byText(t, 'Show older')).toBeDefined();
   });
+  it('an equal-size second page is announced again: the message is emptied first, so it is inserted anew', async () => {
+    const mk = (n: number, hasMore: boolean, cursor: string) => ({ items: Array.from({ length: n }, (_, i) => row(`${cursor}-${i}`)), hasMore, endCursor: cursor });
+    const pages = [mk(2, true, 'c2'), mk(2, false, 'c3')];
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => pages.shift() })));
+    const t = mountIt(data({ first: { items: [row('r1')], hasMore: true, endCursor: 'c1' } }));
+    const say = () => t.querySelector('[data-testid="pii-record-say"]')!;
+    const texts: string[] = [];
+    new MutationObserver(() => texts.push(say().textContent!.trim())).observe(say(), { childList: true, subtree: true, characterData: true });
+    byText(t, 'Show older')!.click();
+    await vi.waitFor(() => expect(say().textContent).toContain('2 older entries added'));
+    byText(t, 'Show older')!.click();
+    await vi.waitFor(() => expect(pages).toHaveLength(0));
+    await vi.waitFor(() => expect(texts.filter((x) => x === '2 older entries added').length).toBeGreaterThanOrEqual(2));
+    expect(texts).toContain('');
+  });
 });
