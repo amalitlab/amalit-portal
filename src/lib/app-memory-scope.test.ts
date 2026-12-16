@@ -5,3 +5,6 @@ it('requires the advisory flag AND a non-inherited source, without upgrading inh
  expect(appMemoryTargets([row('inherited',true,['INHERITED_BASE']),row('refused',false,['AGENT_LINK']),row('writable',true,['AGENT_LINK']),row('mixed',true,['INHERITED_BASE','TEAM_SPACE']),row('empty',true,[])])).toEqual(['writable','mixed']);
  expect(appMemoryTargets([])).toEqual([]);
 });
+it('offers an attached memory as a target only when the viewer can write it (#3384)', () => {
+ expect(appMemoryTargets([row('writable',true,['ATTACHED']),row('refused',false,['ATTACHED'])])).toEqual(['writable']);
+});
