@@ -1,0 +1,124 @@
+// portal#3336: a member's long email stays inside its column in the App members panel, so it
+// never paints over the role select or the "Saving <role>…" line. Real Chromium, the compiled
+// app CSS and the REAL AppMembersPanel, idle and with a role change held open, at 390 and
+// 1280px, light and dark. Synthetic data: no server.
+//
+// Setup: pnpm exec playwright install chromium
+// Run:   pnpm test:members-panel-email-layout  (MEMBERS_EMAIL_SHOTS=<dir> saves screenshots)
+import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { createServer } from 'vite';
+import { svelte } from '@sveltejs/vite-plugin-svelte';
+import tailwindcss from '@tailwindcss/vite';
+import { chromium } from 'playwright';
+import { watchViteReloads } from './lib/vite-reload-guard.mjs';
+
+const stub = (name) => resolve('src/lib/test/stubs', name);
+const server = await createServer({
+  configFile: false,
+  cacheDir: 'node_modules/.vite-members-panel-email-layout',
+  // portal#2818: without `include` a cold cacheDir finds @sveltejs/kit mid-mount and reloads.
+  optimizeDeps: {
+    entries: ['src/lib/test/fixtures/members-panel-urn-layout-harness.ts'],
+    exclude: ['sveltekit-superforms'],
+    include: ['@sveltejs/kit'],
+  },
+  server: { host: '127.0.0.1', port: 0 },
+  resolve: { alias: {
+    $lib: resolve('src/lib'),
+    '$app/navigation': stub('app-navigation.ts'),
+    '$app/environment': stub('app-environment.ts'),
+    '$app/stores': stub('app-stores.ts'),
+    '$app/state': stub('app-state.ts'),
+    '$app/forms': stub('app-forms.ts'),
+    '$env/dynamic/public': stub('env-dynamic-public.ts'),
+  } },
+  plugins: [tailwindcss(), svelte()],
+});
+const reloads = watchViteReloads(server);
+const shots = process.env.MEMBERS_EMAIL_SHOTS;
+if (shots) mkdirSync(shots, { recursive: true });
+
+/** The email's painted text (not its box, which the overflow escapes) against its column and neighbours. */
+function measure() {
+  const email = [...document.querySelectorAll('#host p')].find((p) => p.textContent.includes('@example-organization.com'));
+  const range = document.createRange();
+  range.selectNodeContents(email);
+  const text = [...range.getClientRects()];
+  const select = document.querySelector('#host select');
+  const saving = [...document.querySelectorAll('#host form p')].find((p) => p.textContent.includes('Saving'));
+  const hits = (el) => {
+    if (!el) return false;
+    const b = el.getBoundingClientRect();
+    return text.some((r) => r.left < b.right - 0.5 && r.right > b.left + 0.5 && r.top < b.bottom - 0.5 && r.bottom > b.top + 0.5);
+  };
+  return {
+    textRight: Math.max(...text.map((r) => r.right)),
+    columnRight: email.parentElement.getBoundingClientRect().right,
+    lines: text.length,
+    saving: !!saving,
+    overSelect: hits(select),
+    overSaving: hits(saving),
+    pageOverflow: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+  };
+}
+
+let browser;
+const failures = [];
+try {
+  await server.listen();
+  const origin = server.resolvedUrls?.local[0];
+  assert.ok(origin, 'the Vite server reported no local URL');
+  const cssResponse = await fetch(new URL('src/app.css?direct', origin));
+  assert.ok(cssResponse.ok, `app.css?direct fetch failed: ${cssResponse.status}`);
+  const css = await cssResponse.text();
+  browser = await chromium.launch({ headless: true });
+
+  for (const width of [390, 1280]) {
+    for (const scheme of ['light', 'dark']) {
+      for (const pending of [false, true]) {
+        const label = `${width}px ${scheme} ${pending ? 'pending' : 'idle'}`;
+        const page = await browser.newPage({ viewport: { width, height: 500 } });
+        const pageErrors = [];
+        const reloadMark = reloads.mark();
+        try {
+          page.on('pageerror', (e) => pageErrors.push(String(e)));
+          await page.route('**/__members_fixture', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Members panel fixture</title>' }));
+          await page.goto(new URL('/__members_fixture', origin).href);
+          await page.evaluate(({ css, dark }) => {
+            document.body.innerHTML = `<style>${css}</style><main id="host" style="margin: 0 16px;"></main>`;
+            document.documentElement.classList.toggle('dark', dark);
+            document.documentElement.style.background = document.body.style.background = dark ? '#09090b' : '#fafafa';
+            document.body.style.color = dark ? '#fafafa' : '#18181b';
+          }, { css, dark: scheme === 'dark' });
+          await page.evaluate(async (p) => {
+            const { mountMemberRow } = await import('/src/lib/test/fixtures/members-panel-urn-layout-harness.ts');
+            await mountMemberRow(document.getElementById('host'), p);
+          }, pending);
+          await page.evaluate(async () => { await document.fonts.ready; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); });
+          const got = await page.evaluate(measure);
+          if (shots) await page.screenshot({ path: join(shots, `members-email-${width}-${scheme}-${pending ? 'pending' : 'idle'}.png`) });
+          console.log(`${label}: ${JSON.stringify(got)}`);
+          assert.equal(got.saving, pending, `${label}: precondition: the Saving line shows only while pending`);
+          assert.deepEqual(pageErrors, [], `${label}: uncaught page errors`);
+          if (got.textRight > got.columnRight + 0.5) failures.push(`${label}: the email runs past its column (${got.textRight} > ${got.columnRight})`);
+          if (got.overSelect) failures.push(`${label}: the email is under the role select`);
+          if (got.overSaving) failures.push(`${label}: the email is under the Saving line`);
+          if (got.pageOverflow > 0) failures.push(`${label}: the page scrolls sideways by ${got.pageOverflow}px`);
+          // Desktop is unchanged: there is room, so the address stays on one line.
+          if (width === 1280 && got.lines !== 1) failures.push(`${label}: the email wraps at desktop width`);
+          const reloaded = reloads.explain(reloadMark, label);
+          if (reloaded) throw reloaded;
+        } finally {
+          await page.close().catch(() => {});
+        }
+      }
+    }
+  }
+} finally {
+  await browser?.close();
+  await server.close();
+}
+assert.deepEqual(failures, [], failures.join('\n'));
+console.log('ok: the email stays in its column');
