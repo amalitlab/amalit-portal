@@ -27,6 +27,8 @@ export const APP_TAB_IDS = [
   'runs',
   'staff',
   'members',
+  // portal#3323: the third view of the Team tab: which hosts each worker is placed on or listed by.
+  'hosts',
   // portal#1949: the two views of the one Activity tab, addressed as the Team tab's two views are.
   'events',
   'usage',

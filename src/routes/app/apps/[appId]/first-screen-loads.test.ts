@@ -108,6 +108,8 @@ const h = vi.hoisted(() => {
     // Stops (a section of Settings, read when it is asked for): the signals page, the roster and the people who set stops.
     StopWorkers: () => ({ teamRoster: { workers: [] } }),
     StopPeople: () => ({ app: { members: [] } }),
+    // The Team tab's Hosts view (portal#3323).
+    HostWorkerView: () => ({ hostWorkerView: { items: [], total: 0, hasMore: false } }),
     // Personal data access (a section of Settings): the list, the reviewers (a manager) and the record's one-row door probe.
     AppPiiAccessList: () => ({ appPiiAccessList: { revision: 0, entries: [] } }),
     AppSecurityReviewers: () => ({ appSecurityReviewers: [] }),
@@ -176,6 +178,8 @@ const TAB_OPS: Record<string, string[]> = {
   // The roster read is #2238's and stays as it landed there.
   staff: ['Workers', 'AppTeamRoster', 'AppInstallMarks'],
   members: ['AppMembers'],
+  // portal#3323: the Team tab's Hosts view reads the host-by-worker page and nothing else.
+  hosts: ['HostWorkerView'],
   events: ['AppActivity'],
   usage: ['AppUsageAccounts'],
   agents: ['MyAgents', 'PublicAgents', 'MemberOrgIds', 'AppBootPointers', 'AppInstallMarks', 'SelfCanManage'],

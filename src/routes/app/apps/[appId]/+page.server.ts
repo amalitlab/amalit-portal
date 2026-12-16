@@ -97,6 +97,7 @@ import { loadSecretsPanel } from './secrets-panel';
 import { loadTickersPanel } from './tickers-panel';
 import { loadStopsPanel } from './stops-panel';
 import { loadPiiAccessPanel } from '$lib/server/pii-access';
+import { loadHostWorkers } from '$lib/server/host-workers';
 import { setPiiAccessList, setSecurityReviewers } from './pii-access-actions';
 import { channelErrorText, loadChannelsPanel } from './channels-panel';
 import { loadRegisterPanel } from './register-panel';
@@ -1212,6 +1213,15 @@ export async function _loadAppPage(
   const channelsPanel = await loadChannelsPanel(wants('channels'), client, app.id, locals);
   // portal#3335: the personal-data access section's data (list, reviewers, the record's door), when the section is asked for.
   const piiAccessPanel = await loadPiiAccessPanel(wants('piiAccess'), client, app.id, locals);
+  // portal#3323: the Team tab's Hosts view; the server's page, and the pager over it, are the URL's (?hostsOffset).
+  const hostsOffset = appListOffset(url.searchParams, 'hostsOffset');
+  const hostWorkers = wants('hostWorkers') ? await loadHostWorkers(client, app.id, hostsOffset) : null;
+  const hostWorkersView = hostWorkers && {
+    read: hostWorkers,
+    nav: hostWorkers.kind === 'ok'
+      ? appListNavigation(url, 'hostsOffset', 'hosts', hostsOffset, hostWorkers.page.items.length, hostWorkers.page.total, { hasMore: hostWorkers.page.hasMore })
+      : null,
+  };
   // portal#1649: the action register's data, when the section is asked for; the asking Agent and the paging are the URL's.
   const registerPanel = await loadRegisterPanel(wants('register'), client, app.id, url.searchParams);
   // portal#1949: each Activity view reads only when it is the view shown; both classify their own refusals.
@@ -1227,6 +1237,7 @@ export async function _loadAppPage(
     channelsPanel,
     registerPanel,
     piiAccessPanel,
+    hostWorkersView,
     activityView,
     usageView,
     runsPanel: runsSection && runsExtras && flowsData ? {
