@@ -3611,6 +3611,15 @@ describe('App memory scope inventory (#1043)', () => {
     expect(sourcesOf('Scope attached')).toBe('Attached');
     expect(sourcesOf('Scope both')).toBe('Agent link, Attached');
   });
+  it('labels a source kind it does not know as Other, alone or beside a known one (#3394)', async () => {
+    const both = scopeRow('both');
+    both.sources.push({ kind: 'SOMETHING_NEW', agentId: null });
+    const m = await showSettings([scopeRow('unknown', 'SOMETHING_NEW'), both]);
+    const sourcesOf = (name: string) => [...m.target.querySelectorAll('tbody tr')].find(tr => tr.textContent?.includes(name))?.querySelector('td:last-child')?.textContent?.trim();
+    expect(sourcesOf('Scope unknown')).toBe('Other');
+    expect(sourcesOf('Scope both')).toBe('Agent link, Other');
+    expect(m.target.textContent).not.toContain('SOMETHING_NEW');
+  });
   it('renders failed scope as an error, never as an empty inventory', async () => {
     const m=await showSettings(null);expect([...m.target.querySelectorAll('[role="alert"]')].some(el => el.textContent?.includes('Could not load'))).toBe(true);expect(m.target.textContent).not.toContain('No accessible memories');
   });
