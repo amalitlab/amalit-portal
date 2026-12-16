@@ -80,12 +80,12 @@ describe('a page past the end', () => {
     const t = mountIt(okRead([], 25), nav);
     expect(t.textContent).toContain('No workers on this page');
     expect(t.textContent).toContain('25 workers');
-    expect(t.textContent).not.toContain('No workers to show');
+    expect(t.textContent).not.toContain('No worker is placed');
     expect(t.querySelector('a[href="/x?hostsOffset=20"]')?.textContent).toBe('Previous');
   });
   it('an App with no workers at all still says so, with no pager', () => {
     const t = mountIt(okRead([], 0), { offset: 0, count: 0, total: 0, previousHref: null, nextHref: null });
-    expect(t.textContent).toContain('No workers to show');
+    expect(t.textContent).toContain('No worker is placed');
     expect(t.textContent).not.toContain('No workers on this page');
   });
 });
@@ -97,7 +97,7 @@ describe('the non-answers', () => {
     const refused = text({ kind: 'refused' });
     const failed = text({ kind: 'failed' });
     expect(new Set([empty, refused, failed]).size).toBe(3);
-    expect(empty).toContain('No workers to show');
+    expect(empty).toContain('No worker is placed');
   });
   it('the refusal does not say whether the App is missing or hidden', () => {
     const refused = text({ kind: 'refused' }).toLowerCase();

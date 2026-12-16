@@ -1417,7 +1417,7 @@
   ]);
   $effect(() => {
     const current = untrack(() => activeTab);
-    if (current !== 'members' && current !== 'hosts' && current !== 'usage' && !tabs.some((tab) => tab.id === current)) activeTab = tabs[0]?.id ?? 'memory';
+    if (!tabs.some((tab) => tab.id === stripTab(current))) activeTab = tabs[0]?.id ?? 'memory';
   });
   // portal#2292: the label the tab strip shows for the active tab (so a locale change moves both). The
   // default tab (what the URL carries without `?tab=`) leads with nothing. portal#2308: it is the loader's

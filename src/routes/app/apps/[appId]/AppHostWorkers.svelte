@@ -43,7 +43,7 @@
   const failedMessage = t('app.hosts.failed', 'Hosts could not be loaded; try again in a moment.');
   const refusedMessage = t('app.hosts.refused', 'You can’t see the hosts of this App.');
   const pastEndMessage = $derived(t('app.hosts.past-end', 'No workers on this page. The App has {total} workers; go back to see them.', { total }));
-  const emptyMessage = t('app.hosts.empty', 'No workers to show.');
+  const emptyMessage = t('app.hosts.empty', 'No worker is placed on a host or listed by one.');
 </script>
 
 {#snippet hostLine(label: string, hostId: string, state: HostState, detail: string | null)}
