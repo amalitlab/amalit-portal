@@ -19,7 +19,7 @@ const log = (over: Record<string, unknown> = {}) => ({
 const emptyList = { kind: 'ok', value: { total: 0, items: [] } };
 const noLog = (over: Record<string, unknown> = {}) => ({
   app: { id: 'a1', name: 'Team', urn: 'hrn:app:acme.com:team', organizationId: null },
-  filter: { status: 'pending', assignee: { kind: 'me' }, sort: 'priority', priority: [], offset: 0 }, viewerId: 'u1', impersonating: null,
+  filter: { status: 'pending', assignee: { kind: 'me' }, sort: 'priority', priority: [], search: '', offset: 0 }, viewerId: 'u1', impersonating: null,
   questions: emptyList, logs: { kind: 'ok', value: [] },
   people: { people: [person('u1', 'Ada'), person('u2', 'Bob')], withheld: false, failed: false },
   navigation: { offset: 0, count: 0, total: 0, previousHref: null, nextHref: null },

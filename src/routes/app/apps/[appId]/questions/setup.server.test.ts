@@ -209,8 +209,9 @@ describe('the Questions view survives a successful submit', () => {
   it('cannot be steered off the App’s Questions path by a view parameter', async () => {
     for (const evil of ['//evil.example/x', 'https://evil.example', '/app/apps/other/questions', '../../x']) {
       const to = await location(`?search=${encodeURIComponent(evil)}&assignee=${encodeURIComponent(evil)}&status=${encodeURIComponent(evil)}`);
-      expect(to.startsWith('/app/apps/app-1/questions')).toBe(true);
-      expect(to).not.toContain('evil.example');
+      // A valid search term is kept (percent-encoded, inside the query); the path is the route's own and nothing else.
+      expect(to.split('?')[0]).toBe('/app/apps/app-1/questions');
+      expect(new URL(to, 'http://localhost').origin).toBe('http://localhost');
     }
   });
 });

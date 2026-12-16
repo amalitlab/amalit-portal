@@ -16,6 +16,7 @@
     SORT_KEYS,
     STATUS_FILTERS,
     questionsHref,
+    setupActionHref,
     type PriorityKey,
     type SortKey,
     type StatusFilter,
@@ -259,7 +260,7 @@
       {:else if setup.memories.length === 0}
         <p class="text-sm text-zinc-600 dark:text-zinc-300">{t('app.questions.setup.no-memory', 'This App has no memory that can hold a question log.')}</p>
       {:else}
-        <form method="POST" action="?/createQuestionLog" data-testid="question-log-setup" class="space-y-4">
+        <form method="POST" action={setupActionHref(filter)} data-testid="question-log-setup" class="space-y-4">
           <div class="min-w-0">
             {#if setup.memories.length === 1}
               <span class="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('app.questions.setup.memory', 'Memory')}</span>
