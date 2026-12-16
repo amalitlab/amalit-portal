@@ -383,6 +383,100 @@ describe('TaskActionBar', () => {
     });
   });
 
+  // portal#3004 (hadron-server#6054, hrn:node:hadronmemory.com:specs:cor:agt:050:02): the assignee rejects a task to the backlog.
+  describe('Reject…', () => {
+    const mine = { assignee: holger, status: 'PENDING' };
+
+    it('is offered to a pending or started task’s assignee who is the viewer, and to nobody else', async () => {
+      expect(button(await mountBar(mine, { viewerId: 'u1' }), 'Reject…')).toBeTruthy();
+      expect(button(await mountBar({ ...mine, status: 'STARTED' }, { viewerId: 'u1' }), 'Reject…')).toBeTruthy();
+      expect(button(await mountBar(mine, { viewerId: 'u2' }), 'Reject…')).toBeUndefined();
+      expect(button(await mountBar(mine), 'Reject…')).toBeUndefined();
+      expect(button(await mountBar({ status: 'PENDING' }, { viewerId: 'w1' }), 'Reject…')).toBeUndefined();
+      expect(button(await mountBar({ ...mine, status: 'BACKLOG' }, { viewerId: 'u1' }), 'Reject…')).toBeUndefined();
+    });
+
+    it('leaves Hand back alone: it is still only on a started task', async () => {
+      expect(button(await mountBar(mine, { viewerId: 'u1' }), 'Hand back…')).toBeUndefined();
+      const started = await mountBar({ ...mine, status: 'STARTED' }, { viewerId: 'u1' });
+      expect(button(started, 'Hand back…')).toBeTruthy();
+      expect(button(started, 'Reject…')).toBeTruthy();
+    });
+
+    it('opens a dialog that says what happens, with the five reasons, none chosen, and a “Reject” button', async () => {
+      const root = await mountBar(mine, { viewerId: 'u1' });
+      button(root, 'Reject…').click();
+      await tick(2);
+      const panel = root.querySelector('#task-panel-reject')!;
+      expect(panel.getAttribute('aria-labelledby')).toBeTruthy();
+      expect(panel.querySelector('h3')?.textContent).toContain('Reject “Ship it”?');
+      expect(panel.textContent).toContain('The task goes back to its owner with no assignee, and your reason is shown on it.');
+      const select = panel.querySelector<HTMLSelectElement>('select[name="code"]')!;
+      expect(select.required).toBe(true);
+      expect(select.value).toBe('');
+      expect([...select.options].filter((o) => o.value).map((o) => o.value)).toEqual(['MISSING_INPUT', 'CANNOT_DO', 'REFUSED', 'OUT_OF_SCOPE', 'DUPLICATE']);
+      expect(panel.querySelector('textarea[name="text"]')).toBeTruthy();
+      expect(panel.getAttribute('action') ?? panel.querySelector('form')?.getAttribute('action')).toBe('?/reject');
+      expect([...panel.querySelectorAll('button[type="submit"]')].map((b) => b.textContent?.trim())).toEqual(['Reject']);
+    });
+
+    it('a refusal stays in the panel verbatim, with its code, and nothing reloads', async () => {
+      const root = await mountBar(mine, { viewerId: 'u1' });
+      button(root, 'Reject…').click();
+      await tick(2);
+      const message = 'Only the task’s assignee rejects it.';
+      await submitEnhancedWithResult(root.querySelector<HTMLFormElement>('#task-panel-reject')!, {
+        type: 'failure', status: 403, data: { action: 'reject', refusal: { kind: 'refused', code: 'TASK_NOT_ASSIGNEE', message } },
+      });
+      await tick(2);
+      const alert = root.querySelector('#task-panel-reject [role="alert"]');
+      expect(alert?.textContent).toContain(`“${message}”`);
+      expect(alert?.textContent).toContain('TASK_NOT_ASSIGNEE');
+      expect(navigationCalls.filter((c) => c.fn === 'invalidateAll')).toHaveLength(0);
+    });
+
+    it('an invalid reason shows the parser’s message in the panel', async () => {
+      const root = await mountBar(mine, { viewerId: 'u1' });
+      button(root, 'Reject…').click();
+      await tick(2);
+      const invalid = deriveInvalid('', '');
+      await submitEnhancedWithResult(root.querySelector<HTMLFormElement>('#task-panel-reject')!, {
+        type: 'failure', status: 400, data: { action: 'reject', refusal: { kind: 'invalid', ...invalid } },
+      });
+      await tick(2);
+      expect(root.querySelector('#task-panel-reject [role="alert"]')?.textContent).toContain(invalid.message);
+    });
+
+    it('a success reloads, closes the panel and says the task is back in the backlog', async () => {
+      const root = await mountBar(mine, { viewerId: 'u1' });
+      button(root, 'Reject…').click();
+      await tick(2);
+      await submitEnhancedWithResult(root.querySelector<HTMLFormElement>('#task-panel-reject')!, {
+        type: 'success', status: 200, data: { action: 'reject', ok: true },
+      });
+      await tick(3);
+      expect(navigationCalls.some((c) => c.fn === 'invalidateAll')).toBe(true);
+      expect(root.querySelector('#task-panel-reject')).toBeNull();
+      expect(firstPopulatedStatusText(root)).toContain('Rejected: it’s back in the backlog.');
+    });
+
+    it('an open panel closes when the task stops being one this viewer can reject', async () => {
+      const props = reactiveProps<Record<string, unknown>>({
+        task: task(mine), canWrite: true, impersonating: null, loadPickers: async () => ({ kind: 'ok' as const, value: { ...candidates, roles: [], families: [] } }), loadMemories: async () => ({ kind: 'ok' as const, value: [] }), openChildren: { count: 0, capped: false }, viewerId: 'u1',
+      });
+      const m = mountComponent(TaskActionBar as never, props as never) as Mounted<Record<string, unknown>>;
+      mounted.push(m);
+      await tick(2);
+      button(m.target, 'Reject…').click();
+      await tick(2);
+      expect(m.target.querySelector('#task-panel-reject')).not.toBeNull();
+      props.task = task({ status: 'BACKLOG', assignee: null });
+      await tick(3);
+      expect(m.target.querySelector('#task-panel-reject')).toBeNull();
+      expect(button(m.target, 'Reject…')).toBeUndefined();
+    });
+  });
+
   // portal#1571 (hrn:node:hadronmemory.com:specs:cor:agt:050:29): the assignee hands a started task back.
   describe('Hand back…', () => {
     const mine = { assignee: holger, status: 'STARTED' };

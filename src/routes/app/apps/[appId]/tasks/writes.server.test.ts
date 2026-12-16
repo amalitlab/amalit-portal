@@ -13,6 +13,7 @@ import {
   CANCEL_AGENT_TASK_MUTATION,
   CREATE_AGENT_TASK_MUTATION,
   HAND_BACK_AGENT_TASK_MUTATION,
+  REJECT_AGENT_TASK_MUTATION,
   MAKE_AGENT_TASK_READY_MUTATION,
   PARK_AGENT_TASK_MUTATION,
   REASSIGN_AGENT_TASK_MUTATION,
@@ -60,7 +61,7 @@ async function taskActions() {
 
 describe('task page actions', () => {
   it('the page has exactly these write actions', async () => {
-    expect(Object.keys(await taskActions()).sort()).toEqual(['addBlocker', 'assign', 'cancel', 'disposeFinding', 'edit', 'handBack', 'park', 'priority', 'ready', 'reassign', 'removeBlocker']);
+    expect(Object.keys(await taskActions()).sort()).toEqual(['addBlocker', 'assign', 'cancel', 'disposeFinding', 'edit', 'handBack', 'park', 'priority', 'ready', 'reassign', 'reject', 'removeBlocker']);
   });
 
   // portal#1571 (hadron-server#2651, hrn:node:hadronmemory.com:specs:cor:agt:050:29)
@@ -104,6 +105,51 @@ describe('task page actions', () => {
   it('handBack in an impersonation session writes nothing', async () => {
     const r = (await (await taskActions()).handBack(event({ code: 'REFUSED' }, { by: 'admin' }))) as { data: Record<string, unknown> };
     expect(r.data).toMatchObject({ action: 'handBack' });
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  // portal#3004 (hadron-server#6054, hrn:node:hadronmemory.com:specs:cor:agt:050:02): the assignee rejects a task to the backlog.
+  it('reject calls rejectAgentTask with the route’s task id and the chosen code and text', async () => {
+    request.mockResolvedValue({});
+    expect(await (await taskActions()).reject(event({ code: 'CANNOT_DO', text: ' no access ' }))).toEqual({ action: 'reject', ok: true });
+    expect(request).toHaveBeenLastCalledWith(REJECT_AGENT_TASK_MUTATION, { taskRef: 't1', reason: { code: 'CANNOT_DO', text: 'no access' } });
+    expect(REJECT_AGENT_TASK_MUTATION).toContain('rejectAgentTask(taskRef: $taskRef, reason: $reason)');
+    expect(HAND_BACK_AGENT_TASK_MUTATION).toContain('handBackAgentTask(taskRef: $taskRef, reason: $reason)');
+  });
+
+  it('reject leaves the text out when it is blank', async () => {
+    request.mockResolvedValue({});
+    await (await taskActions()).reject(event({ code: 'DUPLICATE', text: '   ' }));
+    expect(request).toHaveBeenLastCalledWith(REJECT_AGENT_TASK_MUTATION, { taskRef: 't1', reason: { code: 'DUPLICATE' } });
+  });
+
+  it.each([[''], ['SHRUG'], ['missing_input']])('reject with the code %j asks the server nothing', async (code) => {
+    const r = (await (await taskActions()).reject(event({ code, text: 'x' }))) as { status: number; data: Record<string, unknown> };
+    expect(r.status).toBe(400);
+    expect(r.data).toMatchObject({ action: 'reject', refusal: { kind: 'invalid', field: 'code' } });
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it('reject with text over 2,000 characters asks the server nothing', async () => {
+    const r = (await (await taskActions()).reject(event({ code: 'REFUSED', text: 'x'.repeat(2001) }))) as { data: Record<string, unknown> };
+    expect(r.data).toMatchObject({ action: 'reject', refusal: { kind: 'invalid', field: 'text' } });
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['TASK_NOT_ASSIGNEE', 403],
+    ['TASK_ENDED', 409],
+    ['TASK_NOT_FOUND', 404],
+  ])('reject surfaces %s as a %i refusal with the server’s sentence', async (code, status) => {
+    request.mockRejectedValueOnce(gqlError(code, `server says ${code}`));
+    const r = (await (await taskActions()).reject(event({ code: 'REFUSED', text: '' }))) as { status: number; data: Record<string, unknown> };
+    expect(r.status).toBe(status);
+    expect(r.data).toMatchObject({ action: 'reject', refusal: { kind: 'refused', code, message: `server says ${code}` } });
+  });
+
+  it('reject in an impersonation session writes nothing', async () => {
+    const r = (await (await taskActions()).reject(event({ code: 'REFUSED' }, { by: 'admin' }))) as { data: Record<string, unknown> };
+    expect(r.data).toMatchObject({ action: 'reject' });
     expect(request).not.toHaveBeenCalled();
   });
 

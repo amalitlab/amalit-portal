@@ -35,6 +35,9 @@ describe('eventSentence', () => {
     ['task.cancelled', { openChildCount: 2 }, null, 'cancelled it, with 2 open subtask(s)'],
     ['task.cancelled', { openChildCount: 0 }, null, 'cancelled it'],
     ['task.parked', {}, null, 'moved it to backlog'],
+    ['task.rejected', { code: 'CANNOT_DO' }, null, 'rejected it: Can’t do it'],
+    ['task.rejected', {}, null, 'rejected it'],
+    ['task.rejected', { code: 'NEW_CODE' }, null, 'rejected it: NEW_CODE'],
     ['task.ready', {}, null, 'made it ready to be worked'],
     // portal#1357: names the changed fields only, in the platform's order; never a value.
     ['task.edited', { fields: ['title', 'startBy', 'closeSessionWhenDone'] }, null, 'edited the title, start by and end-session choice'],
