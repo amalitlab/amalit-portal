@@ -12,6 +12,7 @@
   import { postFailureOnError, postFailureText, type MessageSink } from '$lib/forms/post-failure';
   import type { App, AppMember } from '$lib/types';
   import { addAppMemberSchema, ensureAppMemberSchema, removeAppMemberSchema } from './schema';
+  import { memberLabels } from './memberLabels';
 
   type AddAppMemberForm = Infer<typeof addAppMemberSchema, 'zod4'>;
   type EnsureAppMemberForm = Infer<typeof ensureAppMemberSchema, 'zod4'>;
@@ -228,9 +229,9 @@
     removeForm.update((current) => ({ ...current, userId }), { taint: false });
   }
 
-  function userLabel(u: { name: string | null; githubUsername: string | null; email?: string | null }): string {
-    return u.name ?? u.githubUsername ?? u.email ?? 'Unknown';
-  }
+  // portal#3331: one label per member, shared by the row text, the avatar alt and the role select's name.
+  const labels = $derived(memberLabels(members));
+  const labelOf = (userId: string): string => labels.get(userId) ?? '';
 </script>
 
 <div class="space-y-8 pb-14">
@@ -293,10 +294,10 @@
       {#each members as m (m.userId)}
         <div class="flex items-center gap-4 bg-white px-5 py-4 dark:bg-zinc-900">
           {#if m.user.avatarUrl}
-            <img src={m.user.avatarUrl} alt={userLabel(m.user)} class="h-8 w-8 rounded-full" />
+            <img src={m.user.avatarUrl} alt={labelOf(m.userId)} class="h-8 w-8 rounded-full" />
           {/if}
           <div class="flex-1 min-w-0">
-            <p class="font-medium text-zinc-900 truncate dark:text-white">{userLabel(m.user)}</p>
+            <p class="font-medium text-zinc-900 truncate dark:text-white">{labelOf(m.userId)}</p>
             {#if m.user.githubUsername}
               <p class="text-xs text-zinc-500">@{m.user.githubUsername}</p>
             {:else if m.user.email}
@@ -309,7 +310,8 @@
               <input type="hidden" name="_kind" value="ensureAppMember" />
               <input type="hidden" name="userId" value={m.userId} />
               <input type="hidden" name="role" value={m.role} />
-              <select value={m.role} data-user-id={m.userId} data-stored-role={m.role} onchange={submitOnChange} disabled={$ensureSubmitting}
+              <label for="role-app-{m.userId}" class="sr-only">{t('app.members.role-for', 'Role for {name}', { name: labelOf(m.userId) })}</label>
+              <select id="role-app-{m.userId}" value={m.role} data-user-id={m.userId} data-stored-role={m.role} onchange={submitOnChange} disabled={$ensureSubmitting}
                 class="rounded-lg border border-zinc-300 bg-white px-2 py-1 text-xs text-zinc-900 dark:border-zinc-700 dark:bg-zinc-800 dark:text-white">
                 <!-- A role the App no longer offers is still the stored one: show it, so no role the server never confirmed is shown in its place. -->
                 {#if !memberRoles.includes(m.role)}
