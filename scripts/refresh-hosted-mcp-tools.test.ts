@@ -116,6 +116,12 @@ describe('serverTools', () => {
     expect(() => serverTools([kept, many])).toThrow(SWITCH.helper);
   });
 
+  // portal#3356: the refusal points a maintainer at the switch, which hadron-server#6908 moved.
+  it('names where the server keeps the switch', () => {
+    expect(SWITCH.module).toBe('src/shared/mcp/disabledTools.ts');
+    expect(() => serverTools([kept, many])).toThrow('src/shared/mcp/disabledTools.ts');
+  });
+
   it('refuses a helper renamed out from under it, instead of hosting the disabled tools', () => {
     const renamed = switched.replaceAll('offTeamTool', 'teamToolOff');
     expect(() => serverTools([renamed, many])).toThrow(SWITCH.helper);

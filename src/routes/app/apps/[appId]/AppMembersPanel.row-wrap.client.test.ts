@@ -1,6 +1,6 @@
 /**
- * portal#3336: the line under a member's name (GitHub handle, else email) must be able to
- * break, so an unbroken address stays in its column instead of painting over the role select
+ * portal#3336, portal#3357: the line under a member's name (GitHub handle, else email) must be
+ * able to break, inside a word only when it has to, so an unbroken address stays in its column instead of painting over the role select
  * and the "Saving" line. jsdom has no layout: this pins the class; the geometry is checked in
  * real Chromium by scripts/test-members-panel-email-layout.mjs.
  */
@@ -37,16 +37,16 @@ async function mountRow(user: { githubUsername: string | null; email: string | n
 
 const lineWith = (target: HTMLElement, text: string) => [...target.querySelectorAll('p')].find((p) => p.textContent?.trim() === text)!;
 
-describe('App members panel: the line under the name can break (portal#3336)', () => {
+describe('App members panel: the line under the name can break (portal#3336, portal#3357)', () => {
   it('breaks a long email', async () => {
     const email = 'ada.lovelace.with.a.long.address@example-organization.com';
     const target = await mountRow({ githubUsername: null, email });
-    expect(lineWith(target, email).classList.contains('break-all')).toBe(true);
+    expect(lineWith(target, email).classList.contains('wrap-anywhere')).toBe(true);
   });
 
   it('breaks a long GitHub handle', async () => {
     const handle = 'a'.repeat(39);
     const target = await mountRow({ githubUsername: handle, email: null });
-    expect(lineWith(target, `@${handle}`).classList.contains('break-all')).toBe(true);
+    expect(lineWith(target, `@${handle}`).classList.contains('wrap-anywhere')).toBe(true);
   });
 });

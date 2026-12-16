@@ -11,6 +11,7 @@ import {
   CANCEL_AGENT_TASK_MUTATION,
   DISPOSE_AGENT_TASK_FINDING_MUTATION,
   HAND_BACK_AGENT_TASK_MUTATION,
+  REJECT_AGENT_TASK_MUTATION,
   MAKE_AGENT_TASK_READY_MUTATION,
   PARK_AGENT_TASK_MUTATION,
   REASSIGN_AGENT_TASK_MUTATION,
@@ -132,7 +133,7 @@ async function loadRoleTaskNames(
  * refusal, which goes back verbatim with the reader's values. Park (portal#1143)
  * is offered on state alone; the same refusal answers anyone outside its audience.
  */
-type TaskWrite = 'handBack' | 'ready' | 'assign' | 'reassign' | 'park' | 'edit' | 'cancel' | 'priority' | 'addBlocker' | 'removeBlocker' | 'disposeFinding';
+type TaskWrite = 'handBack' | 'reject' | 'ready' | 'assign' | 'reassign' | 'park' | 'edit' | 'cancel' | 'priority' | 'addBlocker' | 'removeBlocker' | 'disposeFinding';
 
 async function write(
   action: TaskWrite,
@@ -214,6 +215,13 @@ export const actions: Actions = {
     const reason = parseHandBack(String(fd.get('code') ?? ''), String(fd.get('text') ?? ''));
     if ('invalid' in reason) return reason;
     return { doc: HAND_BACK_AGENT_TASK_MUTATION, vars: { reason } };
+  }),
+  // portal#3004 (hadron-server#6054): the assignee's reason for sending a pending or started task back to its owner,
+  // parked in the backlog. Same reason shape as hand-back; the server decides who may (TASK_NOT_ASSIGNEE).
+  reject: (event) => write('reject', event, (fd) => {
+    const reason = parseHandBack(String(fd.get('code') ?? ''), String(fd.get('text') ?? ''));
+    if ('invalid' in reason) return reason;
+    return { doc: REJECT_AGENT_TASK_MUTATION, vars: { reason } };
   }),
   // portal#1643 (hadron-server#2663): the assigner's decision on one finding. The server decides who may
   // (TASK_NOT_OWNER), and a refusal changes nothing the reader sees.

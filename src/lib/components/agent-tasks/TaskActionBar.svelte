@@ -101,7 +101,7 @@
     untrack(() => {
       if (id !== panelTaskId) {
         panelTaskId = id;
-        if (open === 'edit' || open === 'handBack') open = null;
+        if (open === 'edit' || open === 'handBack' || open === 'reject') open = null;
       }
     });
   });
@@ -111,6 +111,14 @@
     if (!actions.includes('handBack')) {
       untrack(() => {
         if (open === 'handBack') open = null;
+      });
+    }
+  });
+  // portal#3004: the same for a reject draft.
+  $effect(() => {
+    if (!actions.includes('reject')) {
+      untrack(() => {
+        if (open === 'reject') open = null;
       });
     }
   });
@@ -198,6 +206,8 @@
         return d.unchanged === true ? t('app.tasks.write.done.edit-unchanged', 'No changes to save.') : t('app.tasks.write.done.edit', 'Details saved.');
       case 'handBack':
         return t('app.tasks.write.done.hand-back', 'Handed back: it’s back in the queue.');
+      case 'reject':
+        return t('app.tasks.write.done.reject', 'Rejected: it’s back in the backlog.');
       case 'ready':
         return t('app.tasks.write.done.ready', 'Made ready: it’s now queued.');
       case 'park':
@@ -262,6 +272,9 @@
         } else if (a === 'handBack' && r.kind === 'invalid') {
           await tick();
           document.getElementById(r.field === 'text' ? 'hand-back-text' : 'hand-back-code')?.focus();
+        } else if (a === 'reject' && r.kind === 'invalid') {
+          await tick();
+          document.getElementById(r.field === 'text' ? 'reject-text' : 'reject-code')?.focus();
         } else if (r.kind === 'invalid' || (r.kind === 'refused' && r.code === 'TASK_ASSIGNEE_INVALID')) {
           await tick();
           document.getElementById('task-assignee')?.focus();
@@ -452,6 +465,53 @@
         <div class="flex flex-wrap items-center gap-3">
           <button type="submit" disabled={submitting} class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
             {submitting ? t('app.tasks.write.handing-back', 'Handing back…') : t('app.tasks.write.hand-back.submit', 'Hand back')}
+          </button>
+          <button type="button" onclick={closePanel} class="text-sm text-zinc-600 hover:underline dark:text-zinc-300">{t('app.tasks.write.close', 'Cancel')}</button>
+        </div>
+      </form>
+    {:else if open === 'reject'}
+      {@const invalid = refusal && refusal.action === 'reject' && refusal.refusal.kind === 'invalid' ? refusal.refusal : null}
+      <form
+        id="task-panel-reject"
+        aria-labelledby="task-panel-reject-title"
+        method="POST"
+        action="?/reject"
+        use:enhance={submitter('reject')}
+        class="w-full space-y-3 rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900"
+      >
+        <h3 id="task-panel-reject-title" bind:this={panelHeading} tabindex="-1" class="text-sm font-semibold text-zinc-900 dark:text-white">
+          {t('app.tasks.write.reject.title', 'Reject “{title}”?', { title: task.title })}
+        </h3>
+        <p class="text-sm text-zinc-700 dark:text-zinc-300">{t('app.tasks.write.reject.body', 'The task goes back to its owner with no assignee, and your reason is shown on it.')}</p>
+        <div>
+          <label for="reject-code" class="block text-sm font-medium text-zinc-800 dark:text-zinc-200">{t('app.tasks.write.reject.reason', 'Reason')}</label>
+          <select
+            id="reject-code"
+            name="code"
+            required
+            value={values.code ?? ''}
+            aria-invalid={invalid?.field === 'code' ? 'true' : undefined}
+            class="mt-1 block w-full max-w-xs rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white"
+          >
+            <option value="" disabled>{t('app.tasks.write.reject.choose', 'Choose a reason')}</option>
+            {#each HAND_BACK_CODES as c (c.code)}<option value={c.code}>{c.label}</option>{/each}
+          </select>
+        </div>
+        <div>
+          <label for="reject-text" class="block text-sm font-medium text-zinc-800 dark:text-zinc-200">{t('app.tasks.write.reject.text', 'More detail (optional)')}</label>
+          <textarea
+            id="reject-text"
+            name="text"
+            rows="3"
+            value={values.text ?? ''}
+            aria-invalid={invalid?.field === 'text' ? 'true' : undefined}
+            class="mt-1 block w-full rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white"
+          ></textarea>
+        </div>
+        {#if invalid}<p role="alert" class="text-sm text-red-700 dark:text-red-300">{invalid.message}</p>{:else}{@render refusalFor('reject', true)}{/if}
+        <div class="flex flex-wrap items-center gap-3">
+          <button type="submit" disabled={submitting} class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
+            {submitting ? t('app.tasks.write.rejecting', 'Rejecting…') : t('app.tasks.write.reject.submit', 'Reject')}
           </button>
           <button type="button" onclick={closePanel} class="text-sm text-zinc-600 hover:underline dark:text-zinc-300">{t('app.tasks.write.close', 'Cancel')}</button>
         </div>
