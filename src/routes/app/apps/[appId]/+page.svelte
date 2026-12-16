@@ -4767,7 +4767,7 @@
                     {t('app.keys.grant.read-help', 'This key reads only the memories a memory.read grant names — never the organization’s knowledge.')}
                   </p>
                 {/if}
-                <!-- portal#3337 (cor:agt:070:04): a host key gets no MCP tools, and the refusal outlives the scope. -->
+                <!-- portal#3337 (hrn:node:hadronmemory.com:specs:cor:agt:070:04): a host key gets no MCP tools, and the refusal outlives the scope. -->
                 {#if $grantKeyScopeForm.scope === 'host:operate'}
                   <p id="grant-scope-host-mcp-warning" data-testid="grant-scope-host-mcp-warning" class="mt-1 text-xs text-amber-700 dark:text-amber-400">
                     {t('app.keys.grant.host-mcp-warning', 'This key can no longer use MCP, also after the scope is revoked. Use a separate App key for a host.')}

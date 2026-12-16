@@ -1680,7 +1680,7 @@ describe('App key scope grant dialog (portal#1487)', () => {
     expect(document.getElementById('grant-scope-read-help')).toBeNull();
   });
 
-  // portal#3337 (cor:agt:070:04, hadron-server#6716): granting host:operate ends the key's MCP access for good, and
+  // portal#3337 (hrn:node:hadronmemory.com:specs:cor:agt:070:04, hadron-server#6716): granting host:operate ends the key's MCP access for good, and
   // revoking the scope does not bring it back. The dialog says so on the pick, before Grant is pressed, for that scope only.
   it('host:operate warns that the key loses MCP access for good, before anything is sent, and no other scope does (#3337)', async () => {
     const panel = await mountKeys();
