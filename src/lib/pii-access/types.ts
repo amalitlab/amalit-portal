@@ -44,6 +44,18 @@ export interface RecordPage {
   endCursor: string | null;
 }
 
+/** portal#3415: a deleted App that still has a record. Read by its id, never a URN, which may name a newer App. */
+export interface DeletedApp {
+  appId: string;
+  name: string;
+  deletedAt: string;
+}
+export interface DeletedAppsPage {
+  items: DeletedApp[];
+  hasMore: boolean;
+  endCursor: string | null;
+}
+
 /** A read the server may refuse: `not-found` is APP_NOT_FOUND (a person who may not see it), never "empty". */
 export type PiiRead<T> = { kind: 'ok'; value: T } | { kind: 'not-found' } | { kind: 'failed' };
 

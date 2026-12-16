@@ -4,7 +4,7 @@ import { extractGqlErrorCode } from '$lib/server/gqlError';
 import { loadManagesHint } from '$lib/server/stop-signals';
 import { impersonationLabel } from '$lib/server/impersonation-label';
 import type { ManagesHint } from '$lib/stop-signals/types';
-import { MAX_LIST_ENTRIES, MAX_REVIEWERS, type ListEntry, type PiiList, type PiiRead, type RecordPage, type Reviewer } from '$lib/pii-access/types';
+import { MAX_LIST_ENTRIES, MAX_REVIEWERS, type DeletedAppsPage, type ListEntry, type PiiList, type PiiRead, type RecordPage, type Reviewer } from '$lib/pii-access/types';
 
 /**
  * portal#3335 — an App's personal-data access list, security reviewers and record.
@@ -37,6 +37,12 @@ export const PII_ACCESS_RECORDS_QUERY = /* GraphQL */ `
         entries { kind pattern }
       }
     }
+  }
+`;
+/** portal#3415: the viewer's deleted Apps that still have a record. The id, the name at deletion and the time: the server offers nothing else. */
+export const DELETED_APPS_WITH_RECORD_QUERY = /* GraphQL */ `
+  query DeletedAppsWithPiiAccessRecord($limit: Int, $after: String) {
+    deletedAppsWithPiiAccessRecord(limit: $limit, after: $after) { hasMore endCursor items { appId name deletedAt } }
   }
 `;
 export const SET_APP_PII_ACCESS_LIST_MUTATION = /* GraphQL */ `
@@ -74,6 +80,14 @@ export const loadRecordPage = (client: GraphQLClient, appRef: string, after: str
   readOf('record', appRef, async () =>
     (await client.request<{ piiAccessRecords: RecordPage }>(PII_ACCESS_RECORDS_QUERY, { appRef, limit, ...(after ? { after } : {}) })).piiAccessRecords);
 
+/** The list's page size: the server's default. */
+export const DELETED_APPS_PAGE_SIZE = 20;
+
+/** One page of the viewer's deleted Apps, newest deletion first. A refusal is `not-found` (a session the server will not answer), never an empty page. */
+export const loadDeletedApps = (client: GraphQLClient, after: string | null) =>
+  readOf('deleted Apps', 'the viewer', async () =>
+    (await client.request<{ deletedAppsWithPiiAccessRecord: DeletedAppsPage }>(DELETED_APPS_WITH_RECORD_QUERY, { limit: DELETED_APPS_PAGE_SIZE, ...(after ? { after } : {}) })).deletedAppsWithPiiAccessRecord);
+
 /**
  * The Settings section's data. Managers (by the display hint) get the reviewers and the record's door; anyone else
  * the door only if a one-row read of the record succeeds, so a person who is neither sees none of it.
@@ -101,7 +115,7 @@ const REFUSALS: Record<string, () => string> = {
   PII_ACCESS_LIST_EMPTY: () => t('app.pii.refusal.empty', 'A list can be shortened but never emptied. Keep at least one entry.'),
   PII_ACCESS_LIST_TOO_LARGE: () => t('app.pii.refusal.too-large', 'The list is too large. Keep it to 200 entries and 32768 characters together.'),
   PII_ACCESS_PATTERN_INVALID: () => t('app.pii.refusal.pattern', 'One of the patterns is not valid. A path pattern may use *, ** and ?, nothing else.'),
-  SECURITY_REVIEWER_NOT_ELIGIBLE: () => t('app.pii.refusal.reviewer', 'Someone chosen cannot be a security reviewer of this App: reviewers belong to its organization, or are its owner.'),
+  SECURITY_REVIEWER_NOT_ELIGIBLE: () => t('app.pii.refusal.reviewer', "Someone chosen cannot be a security reviewer of this App. A reviewer is a member of the App's organization or, for an App a person owns, its owner or a member of the App."),
   APP_NOT_FOUND: () => t('app.pii.refusal.not-found', 'You cannot change this.'),
 };
 export function refusalText(e: unknown): { code: string; message: string } {

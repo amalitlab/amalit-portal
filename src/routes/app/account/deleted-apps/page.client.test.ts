@@ -1,7 +1,7 @@
 /** portal#3415 — the deleted-Apps list, mounted: what a row says and links to, and the three empty states. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
-import { mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
+import { mountComponent, type Mounted } from '$lib/test/mountComponent';
 import Page from './+page.svelte';
 
 const mounted: Array<Mounted<Record<string, unknown>>> = [];
@@ -38,22 +38,20 @@ describe('the deleted Apps list', () => {
     expect(t.querySelector('[data-testid="deleted-apps-empty"]')).toBeNull();
   });
   it('offers "Show more" only while earlier deletions remain, and adds the next page', async () => {
-    const fetchMock = vi.fn(async () => ({ ok: true, json: async () => ({ items: [item('a3')], hasMore: false, endCursor: null }) }));
+    const fetchMock = vi.fn(async (_url: string) => ({ ok: true, json: async () => ({ items: [item('a3')], hasMore: false, endCursor: null }) }));
     vi.stubGlobal('fetch', fetchMock);
     const t = mountIt(first([item('a1')], true, 'c1'));
     const more = [...t.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Show more')!;
     more.click();
-    await tick();
+    await vi.waitFor(() => expect(t.querySelectorAll('tbody tr')).toHaveLength(2));
     expect(fetchMock.mock.calls[0][0]).toBe('/app/account/deleted-apps/page?after=c1');
-    expect(t.querySelectorAll('tbody tr')).toHaveLength(2);
     expect([...t.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Show more')).toBe(false);
   });
   it('a failed next page says so and keeps what is shown', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 503 })));
     const t = mountIt(first([item('a1')], true, 'c1'));
     [...t.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Show more')!.click();
-    await tick();
-    expect(t.textContent).toContain('The next Apps could not be read.');
+    await vi.waitFor(() => expect(t.textContent).toContain('The next Apps could not be read.'));
     expect(t.querySelectorAll('tbody tr')).toHaveLength(1);
   });
 });

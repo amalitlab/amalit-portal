@@ -7,6 +7,7 @@
   //   Invite       → /app/account/invite         (invite a user)
   //   API Keys     → /app/account/api-keys        (API keys)
   //   Grants       → /app/account/grants          (own grants across Apps, #2134)
+  //   Deleted Apps → /app/account/deleted-apps    (deleted Apps that keep an access record, #3415)
   import { page } from '$app/stores';
   import Breadcrumb from '$lib/components/Breadcrumb.svelte';
   import { t } from '$lib/i18n/t';
@@ -22,11 +23,14 @@
     { id: 'invite', label: t('app.account.tab.invite', 'Invite'), href: '/app/account/invite' },
     { id: 'api-keys', label: t('app.account.tab.api-keys', 'API Keys'), href: '/app/account/api-keys' },
     { id: 'grants', label: t('app.account.tab.grants', 'Grants'), href: '/app/account/grants' },
+    { id: 'deleted-apps', label: t('app.account.tab.deleted-apps', 'Deleted Apps'), href: '/app/account/deleted-apps' },
     // C2 (#2568): extension tabs last.
     ...extensionAccountNavTabs({ basePath: '/app/account' }),
   ];
   const activeTab = $derived(
-    $page.url.pathname.startsWith('/app/account/node-role-templates')
+    $page.url.pathname.startsWith('/app/account/deleted-apps')
+      ? 'deleted-apps'
+      : $page.url.pathname.startsWith('/app/account/node-role-templates')
       ? 'node-role-templates'
       : $page.url.pathname.startsWith('/app/account/grants')
       ? 'grants'

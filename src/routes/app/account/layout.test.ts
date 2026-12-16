@@ -78,7 +78,7 @@ describe('account layout extension tabs (C2, #2568)', () => {
   it('with no extension the labels are today\'s, in order', () => {
     fx.exts = [];
     expect(links('/app/account').map(([l]) => l)).toEqual([
-      'Account', 'Organization', 'Node-role templates', 'Invite', 'API Keys', 'Grants',
+      'Account', 'Organization', 'Node-role templates', 'Invite', 'API Keys', 'Grants', 'Deleted Apps',
     ]);
   });
 
