@@ -107,7 +107,7 @@ describe('Memory.vectorIndex counts in the vector-health panel (#3360)', () => {
     const html = await renderSettings(undefined);
     expect(counts(html)).toBe(0);
   });
-  // Blind P2-1 (Georgia, #3369): a failed read must not surface a panel for a feature that is off.
+  // A failed read must not surface a panel for a feature that is off.
   it('shows no panel for a failed read of a memory that is not indexed', async () => {
     const html = await renderSettings({ status: 'unavailable' }, { vectorIndexEnabled: false, class: 'knowledge' });
     expect(html).not.toContain('data-testid="vector-index-unavailable"');
@@ -119,7 +119,7 @@ describe('Memory.vectorIndex counts in the vector-health panel (#3360)', () => {
     expect(html).toContain('data-testid="vector-index-unavailable"');
   });
 
-  // Blind P2-2: the on-demand scan is for an indexed memory; "Not indexed" offers no scan.
+  // The on-demand scan is for an indexed memory; "Not indexed" offers no scan.
   it('offers no scan button beside "Not indexed"', async () => {
     const html = await renderSettings({ status: 'ok', value: { indexed: 0, waiting: 0, failed: 0, lastError: null, lastErrorAt: null } }, { vectorIndexEnabled: false, class: 'knowledge' });
     expect(html).toContain('data-testid="vector-index-not-indexed"');

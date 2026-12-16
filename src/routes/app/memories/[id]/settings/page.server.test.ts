@@ -1177,7 +1177,8 @@ describe('memory-detail `checkVectorIndexHealth` action (#1346)', () => {
     mockRequest.mockResolvedValueOnce({ validateMemory: { findings: [], totalFindings: 0, totalInformational: 0, truncated: false, nodesChecked: 3, skippedChecks: [] } });
     const actions = await importActions();
     await actions.checkVectorIndexHealth(healthEv());
-    expect(mockRequest).toHaveBeenCalledTimes(1);
+    // #3372: the second request is the counts read after the scan; the scan itself is the first and only validateMemory.
+    expect(mockRequest.mock.calls.filter(([d]) => String(d).includes('validateMemory'))).toHaveLength(1);
     const [doc, vars] = mockRequest.mock.calls[0]! as [string, Record<string, unknown>];
     expect(doc).toContain('validateMemory');
     // #1533: the total sums this field; a query that drops it renders "of NaN"
@@ -1252,13 +1253,14 @@ describe('memory-detail `checkVectorIndexHealth` action (#1346)', () => {
 
   // #1632: the action's one call is made as the viewer. The token is the event's
   // locals.token, and a distinct value proves identity, not merely that a client was built.
-  it('builds its one client from the viewer token on the event, not another identity (#1632)', async () => {
+  it('builds every client from the viewer token on the event, not another identity (#1632)', async () => {
     mockRequest.mockResolvedValueOnce({ validateMemory: { findings: [], totalFindings: 0, totalInformational: 0, truncated: false, nodesChecked: 1, skippedChecks: [] } });
     const actions = await importActions();
     await actions.checkVectorIndexHealth(healthEv('mem-real', 'viewer-token-xyz'));
-    expect(mockGqlClient).toHaveBeenCalledTimes(1);
-    expect(mockGqlClient).toHaveBeenCalledWith('viewer-token-xyz');
-    expect(mockRequest).toHaveBeenCalledTimes(1);
+    // The scan and the #3372 counts read after it: each client carries the viewer's token and nothing else.
+    expect(mockGqlClient.mock.calls.length).toBeGreaterThanOrEqual(1);
+    expect(mockGqlClient.mock.calls.every(([token]) => token === 'viewer-token-xyz')).toBe(true);
+    expect(mockRequest).toHaveBeenCalledTimes(2);
   });
 
   it('the settings loader never runs validateMemory: the scan is on demand only', async () => {

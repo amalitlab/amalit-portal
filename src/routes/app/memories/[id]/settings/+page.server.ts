@@ -119,6 +119,27 @@ function settingsFormDefaults(memory: Memory) {
   };
 }
 
+/**
+ * portal#3360: the index counts, in a query of their own. The server answers `null` for anyone who may not
+ * manage the memory, and that stays `ok` with a null value (the panel shows nothing about indexing). A read
+ * that FAILED is a different fact and must not collapse into it, so it is `unavailable` and the page says
+ * index health could not be loaded. The failure is contained here: the caller's own work still stands.
+ * portal#3372: the retry and scan actions call it again after they run, so the counts they leave on screen
+ * are a fresh read and not the page's load-time one.
+ */
+async function readVectorIndex(token: Parameters<typeof gqlClient>[0], ref: string): Promise<VectorIndexRead> {
+  try {
+    const d = await gqlClient(token).request<{ memory: { vectorIndex: MemoryVectorIndex | null } | null }>(
+      MEMORY_VECTOR_INDEX_QUERY,
+      { ref },
+    );
+    return d?.memory ? { status: 'ok', value: d.memory.vectorIndex ?? null } : { status: 'unavailable' };
+  } catch (e) {
+    console.warn(`[memory-settings] vector index read failed for ${ref}:`, e);
+    return { status: 'unavailable' };
+  }
+}
+
 export const load: PageServerLoad = async ({ locals, parent, params }) => {
   await requireNonConsumer(parent);
   const { graph, user } = await parent();
@@ -220,21 +241,7 @@ export const load: PageServerLoad = async ({ locals, parent, params }) => {
     superValidate<RetryFailedEmbeddingsForm>({}, retryFailedEmbeddingsFormAdapter, { errors: false }),
   ]);
   const roleConfigAvailable = await rulebookAvailable(gqlClient(locals.token), params.id).catch(() => false);
-  // portal#3360: the index counts, in a query of their own. The server answers `null` for anyone who may not
-  // manage the memory, and that stays `ok` with a null value (the panel shows nothing about indexing). A read
-  // that FAILED is a different fact and must not collapse into it, so it is `unavailable` and the page says
-  // index health could not be loaded. The failure is contained here: the rest of the page still loads.
-  let vectorIndex: VectorIndexRead;
-  try {
-    const d = await gqlClient(locals.token).request<{ memory: { vectorIndex: MemoryVectorIndex | null } | null }>(
-      MEMORY_VECTOR_INDEX_QUERY,
-      { ref: params.id },
-    );
-    vectorIndex = d?.memory ? { status: 'ok', value: d.memory.vectorIndex ?? null } : { status: 'unavailable' };
-  } catch (e) {
-    console.warn(`[memory-settings] vector index read failed for ${params.id}:`, e);
-    vectorIndex = { status: 'unavailable' };
-  }
+  const vectorIndex = await readVectorIndex(locals.token, params.id);
   return { roleConfigAvailable, allOrgs, owner, ownerUserId, transferCanDelete, vectorIndex, form, vectorForm, marketplaceForm, schemaForm, deleteForm, retryEmbedsForm };
 };
 
@@ -538,7 +545,9 @@ export const actions: Actions = {
       // No success `message` is set: its text would be dead string nobody
       // renders, and the presence of `retriedCount` under this form's own
       // `_kind` is already the success signal.
-      return { form, retriedCount: res.retryFailedEmbeddings };
+      // portal#3372: the counts are read again here, so a retried node shows as waiting (never as indexed) and a
+      // read that fails says so; the page never keeps the load-time numbers beside this result.
+      return { form, retriedCount: res.retryFailedEmbeddings, vectorIndex: await readVectorIndex(locals.token, params.id) };
     } catch (e: unknown) {
       return message(
         form,
@@ -578,7 +587,7 @@ export const actions: Actions = {
         VALIDATE_MEMORY_QUERY,
         { memoryRef: params.id, limit: VECTOR_HEALTH_LIMIT },
       );
-      return { vectorHealth: embedFailedView(res.validateMemory) };
+      return { vectorHealth: embedFailedView(res.validateMemory), vectorIndex: await readVectorIndex(locals.token, params.id) };
     } catch (e: unknown) {
       // #1465 (hrn:node:hadronmemory.com:specs:cor:api:140:03): validateMemory answers a memory the
       // caller cannot read with the same MEMORY_NOT_FOUND as a missing one. One fixed message and a
