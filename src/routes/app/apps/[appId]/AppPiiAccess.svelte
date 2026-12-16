@@ -176,7 +176,7 @@
               {#each people as p (p.userId)}
                 <li class="flex items-start justify-between gap-3">
                   <div class="min-w-0">
-                    <p class="text-sm text-zinc-900 dark:text-zinc-100">{p.name}</p>
+                    <p class="break-all text-sm text-zinc-900 dark:text-zinc-100">{p.name}</p>
                     {#if p.urn}<div class="mt-1"><Urn value={p.urn} type="user" /></div>{/if}
                   </div>
                   <input type="hidden" name="userRef" value={p.userId} />
