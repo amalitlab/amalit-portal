@@ -1,7 +1,8 @@
 import { t } from '$lib/i18n/t';
 import { formatPortalDateTime } from '$lib/format-portal-date';
 import { parseUrnV2 } from '$lib/urn/parse-urn';
-import { handBackLabel } from './hand-back';
+import { HAND_BACK_CODES, handBackLabel } from './hand-back';
+import { DISPOSITION_CODES, dispositionLabel } from './dispositions';
 import { partyName } from './status';
 import type { AgentTaskParty, AgentTeamEvent } from './types';
 
@@ -188,33 +189,33 @@ function listWords(xs: string[]): string {
  */
 function handBackReason(code: unknown): string | null {
   const c = str(code);
-  if (!c) return null;
-  const label = handBackLabel(c.toUpperCase());
-  return label === c.toUpperCase() ? null : label;
+  return (c && HAND_BACK_CODES.find((h) => h.code === c.toUpperCase())?.label) || null;
 }
 
 /** The words for a recorded task warning code (hadron-server RECORDED_TASK_WARNING_CODES); any other code gets none. */
 function taskWarningLabel(code: unknown): string | null {
   switch (code) {
-    case 'task.create.no-source': return t('app.tasks.history.warning.no-source', 'created without a source');
-    case 'task.finish.open-children': return t('app.tasks.history.warning.open-children', 'finished with open subtasks');
+    case 'task.create.no-source': return t('app.tasks.history.warning-no-source', 'created without a source');
+    case 'task.finish.open-children': return t('app.tasks.history.warning-open-children', 'finished with open subtasks');
     default: return null;
   }
 }
 
-/** Why a waiting mark ended (hadron-server WAITING_END_CAUSES); `cleared` is the caller's own clear. */
-function waitingEndWords(cause: unknown): string | null {
+/**
+ * Why a waiting mark ended (hadron-server WAITING_END_CAUSES), one whole message per cause so each can be translated as a
+ * sentence. `cleared` is the caller's own clear. History prints the actor first, so each is a verb phrase.
+ */
+function waitingEndSentence(cause: unknown): string | null {
   switch (cause) {
-    case 'finished': return t('app.tasks.history.waiting-ended.finished', 'finished');
-    case 'cancelled': return t('app.tasks.history.waiting-ended.cancelled', 'cancelled');
-    case 'handed-back': return t('app.tasks.history.waiting-ended.handed-back', 'handed back');
-    case 'reassigned': return t('app.tasks.history.waiting-ended.reassigned', 'reassigned');
-    case 'rejected': return t('app.tasks.history.waiting-ended.rejected', 'rejected');
+    case 'cleared': return t('app.tasks.history.waiting-cleared', 'cleared the waiting mark');
+    case 'finished': return t('app.tasks.history.waiting-ended-finished', 'ended the waiting mark: the task was finished');
+    case 'cancelled': return t('app.tasks.history.waiting-ended-cancelled', 'ended the waiting mark: the task was cancelled');
+    case 'handed-back': return t('app.tasks.history.waiting-ended-handed-back', 'ended the waiting mark: the task was handed back');
+    case 'reassigned': return t('app.tasks.history.waiting-ended-reassigned', 'ended the waiting mark: the task was reassigned');
+    case 'rejected': return t('app.tasks.history.waiting-ended-rejected', 'ended the waiting mark: the task was rejected');
     default: return null;
   }
 }
-
-const FINDING_DISPOSITIONS = ['fixed', 'accepted', 'deferred', 'rejected'];
 
 export function eventSentence(
   e: Pick<AgentTeamEvent, 'type' | 'payload' | 'subjectWorker'>,
@@ -304,10 +305,10 @@ export function eventSentence(
         : t('app.tasks.history.warning-bare', 'recorded a warning') };
     }
     case 'task.finding-disposed': {
-      const disposition = typeof p.disposition === 'string' && FINDING_DISPOSITIONS.includes(p.disposition) ? p.disposition : null;
+      const disposition = typeof p.disposition === 'string' && (DISPOSITION_CODES as readonly string[]).includes(p.disposition) ? p.disposition : null;
       return { known: true, text: disposition
-        ? t('app.tasks.history.finding-disposed', 'coded a finding as {disposition}', { disposition })
-        : t('app.tasks.history.finding-disposed-bare', 'coded a finding') };
+        ? t('app.tasks.history.finding-disposed', 'disposed of a finding: {disposition}', { disposition: dispositionLabel(disposition) })
+        : t('app.tasks.history.finding-disposed-bare', 'disposed of a finding') };
     }
     case 'task.external-id-released': {
       const id = str(p.externalId);
@@ -320,18 +321,17 @@ export function eventSentence(
     case 'task.waiting.set': {
       const until = typeof p.until === 'string' && !Number.isNaN(new Date(p.until).getTime()) ? formatPortalDateTime(p.until) : null;
       const renewed = p.renewed === true;
-      if (!until) return { known: true, text: t('app.tasks.history.waiting-set-bare', 'marked it as waiting') };
+      if (!until) {
+        return { known: true, text: renewed
+          ? t('app.tasks.history.waiting-renewed-bare', 'renewed the waiting mark')
+          : t('app.tasks.history.waiting-set-bare', 'marked it as waiting') };
+      }
       return { known: true, text: renewed
         ? t('app.tasks.history.waiting-renewed', 'renewed the waiting mark, now until {until}', { until })
         : t('app.tasks.history.waiting-set', 'marked it as waiting until {until}', { until }) };
     }
-    case 'task.waiting.cleared': {
-      if (p.cause === 'cleared') return { known: true, text: t('app.tasks.history.waiting-cleared', 'cleared the waiting mark') };
-      const why = waitingEndWords(p.cause);
-      return { known: true, text: why
-        ? t('app.tasks.history.waiting-ended', 'the waiting mark ended: the task was {why}', { why })
-        : t('app.tasks.history.waiting-ended-bare', 'ended the waiting mark') };
-    }
+    case 'task.waiting.cleared':
+      return { known: true, text: waitingEndSentence(p.cause) ?? t('app.tasks.history.waiting-ended-bare', 'ended the waiting mark') };
     case 'question.answered': {
       const code = str(p.code);
       return { known: true, text: code
