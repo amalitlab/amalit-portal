@@ -1093,7 +1093,7 @@ async function loadNodePageData(devServer, tab) {
     // collapsed select would pass every containment check above. Pin a usable floor: at the narrowest column this harness sets
     // (120px) the select must still show its value, and no select may be hidden or zero-width.
     if (kind === 'orgs-members') {
-     const roles = await page.evaluate(() => [...document.querySelectorAll('tbody select[name="role"]')].map(s => Math.round(s.getBoundingClientRect().width)));
+     const roles = await page.evaluate(() => [...document.querySelectorAll('tbody select[data-user-id]')].map(s => Math.round(s.getBoundingClientRect().width)));
      if (roles.length === 0) failures.push(`${leg}/${sizing}: no Role select rendered, the floor measured nothing`);
      else if (roles.some(w => w < ROLE_SELECT_FLOOR_PX)) failures.push(`${leg}/${sizing}: a Role select collapsed below ${ROLE_SELECT_FLOOR_PX}px ${JSON.stringify(roles)}`);
     }

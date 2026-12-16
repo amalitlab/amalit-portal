@@ -122,18 +122,21 @@
 
   const searchUsers = (query: string) => searchUsersPage(query, memberIdSet);
 
+  // portal#3329: the select shows the role the server CONFIRMED. The picked role travels in the form's hidden
+  // `role` input (the select posts nothing), so the select goes straight back to the stored role: it stays there
+  // while the request runs and after any refusal, and moves only when the reloaded member list carries a new role.
+  let saving = $state<{ userId: string; role: string } | null>(null);
+
   function submitOnChange(e: Event) {
     const select = e.currentTarget as HTMLSelectElement;
     const userId = select.dataset.userId ?? '';
-    updateForm.update(
-      (current) => ({
-        ...current,
-        userId,
-        role: select.value as UpdateOrgMemberForm['role'],
-      }),
-      { taint: false },
-    );
+    const picked = select.value as UpdateOrgMemberForm['role'];
+    const hidden = select.form?.elements.namedItem('role');
+    if (hidden instanceof HTMLInputElement) hidden.value = picked;
+    updateForm.update((current) => ({ ...current, userId, role: picked }), { taint: false });
+    saving = { userId, role: picked };
     select.form?.requestSubmit();
+    select.value = select.dataset.storedRole ?? picked;
   }
 
   const initialAddForm = untrack(() => submittedForm<AddOrgMemberForm>(form, 'addOrgMember') as AddOrgMemberSuperform | null ?? data.addForm);
@@ -412,12 +415,18 @@
               <input type="hidden" name="_kind" value="updateOrgMember" />
               <input type="hidden" name="userId" value={m.user.id} />
               <label class="sr-only" for="role-{m.id}">Role for {memberName(m)}</label>
-              <select id="role-{m.id}" name="role" value={m.role} data-user-id={m.user.id} onchange={submitOnChange} disabled={$updateSubmitting}
+              <input type="hidden" name="role" value={m.role} />
+              <select id="role-{m.id}" value={m.role} data-user-id={m.user.id} data-stored-role={m.role} onchange={submitOnChange} disabled={$updateSubmitting}
                 class="w-full min-w-0 rounded-lg border border-zinc-300 bg-white px-2 py-1 text-xs text-zinc-900 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
                 {#each ROLES as role}
                   <option value={role}>{role}</option>
                 {/each}
               </select>
+              <LiveRegion>
+                {#if $updateSubmitting && saving?.userId === m.user.id}
+                  <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{t('org-members.saving-role', 'Saving {role}…', { role: saving.role })}</p>
+                {/if}
+              </LiveRegion>
             </form>
           {:else}
             <span class="text-xs text-zinc-500">{m.role}</span>
