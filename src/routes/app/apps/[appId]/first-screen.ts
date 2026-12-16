@@ -36,6 +36,8 @@ export const READ_GROUP_KEYS = {
   chatConfigs: ['chatConfigs', 'aiChoices'],
   chatbotConfig: ['chatbotAiConfig'],
   wakeRoles: ['saturationWakeRoles'],
+  // portal#3303: the App's dark-team window, read through teamHealth (the server's read-back for the setting).
+  darkWindow: ['teamDarkWindow'],
   worklog: ['worklog', 'worklogTotal', 'worklogPage', 'worklogError', 'worklogFilters'],
   members: ['members', 'membersError', 'membersWithheld'],
   availableAgents: ['availableAgents', 'availableAgentsError', 'subscribedAgentsError', 'availableAgentsOrgWithheld'],
@@ -62,6 +64,8 @@ export const READ_GROUP_KEYS = {
   channels: ['channelsPanel'],
   register: ['registerPanel'],
   piiAccess: ['piiAccessPanel'],
+  // portal#3323: the host-by-worker view, paged by ?hostsOffset.
+  hostWorkers: ['hostWorkersView'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type ReadGroup = keyof typeof READ_GROUP_KEYS;
@@ -75,6 +79,7 @@ export const TAB_READS: Record<AppTabId, readonly ReadGroup[]> = {
   runs: ['runs'],
   staff: ['staff', 'roster', 'installMarks'],
   members: ['members'],
+  hosts: ['hostWorkers'],
   events: ['activity'],
   usage: ['activityUsage'],
   agents: ['availableAgents', 'bootPointers', 'installMarks', 'canManage'],
@@ -82,7 +87,7 @@ export const TAB_READS: Record<AppTabId, readonly ReadGroup[]> = {
   keys: ['appKeys', 'keyScopes'],
   // portal#2567: the AI section shows its controls to the owner of a person's App, which the canManage read says.
   'ai-configs': ['aiConfigs', 'canManage', 'orgMembers'],
-  settings: ['staff', 'chatbotConfig', 'wakeRoles', 'chatConfigs', 'canManage', 'memoryScope'],
+  settings: ['staff', 'chatbotConfig', 'wakeRoles', 'darkWindow', 'chatConfigs', 'canManage', 'memoryScope'],
   'node-role-templates': ['templates'],
   secrets: ['secrets'],
   tickers: ['tickers'],

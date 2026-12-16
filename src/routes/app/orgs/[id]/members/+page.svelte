@@ -42,6 +42,9 @@
   const members = $derived((org.members ?? []) as OrgMember[]);
 
   const isOwner = $derived(members.some((m) => m.role === 'OWNER' && m.user.id === data.currentUserId));
+  // #3328 (hrn:node:hadronmemory.com:specs:cor:dmo:040:03): an organization owner or a platform admin (a display hint from the session; the server
+  // refuses anyone else) may grant Owner and change or remove members, owners included.
+  const canManageOwners = $derived(isOwner || data.isPlatformAdmin === true);
   // The caller's own role in this org — drives the impersonation affordance
   // (ADMIN or OWNER; the server re-enforces every gate regardless).
   const callerRole = $derived(
@@ -310,7 +313,7 @@
             title: t('org-members.impersonate.title', 'View the portal as this member (read-only, for support)'),
           }]
         : []),
-      ...(isOwner && m.user.id !== data.currentUserId
+      ...(canManageOwners && m.user.id !== data.currentUserId
         ? [{ id: 'remove', label: t('org-members.remove', 'Remove'), danger: true }]
         : []),
     ];
@@ -401,7 +404,7 @@
             <span class="text-xs text-zinc-500">—</span>
           {/if}
         {:else if cell.column.id === 'role'}
-          {#if isOwner && m.user.id !== data.currentUserId}
+          {#if canManageOwners && m.user.id !== data.currentUserId}
             <!-- #2517: `relative` makes the form the containing block of the sr-only label (position:absolute). Without it the label's
                  containing block is the DataTable's outer wrapper, OUTSIDE its overflow scroller, so the scroller cannot clip it and
                  it widens the page to its column's x offset. -->
@@ -482,7 +485,7 @@
             <option value="READER">Reader</option>
             <option value="CONTRIBUTOR">Contributor</option>
             <option value="ADMIN">Admin</option>
-            <option value="OWNER">Owner</option>
+            {#if canManageOwners}<option value="OWNER">Owner</option>{/if}
           </select>
           {#if addRoleError}
             <p id="addRoleError" class="mt-1 text-xs text-red-600 dark:text-red-400">{addRoleError}</p>
@@ -557,7 +560,7 @@
             <option value="READER">Reader</option>
             <option value="CONTRIBUTOR">Contributor</option>
             <option value="ADMIN">Admin</option>
-            <option value="OWNER">Owner</option>
+            {#if canManageOwners}<option value="OWNER">Owner</option>{/if}
           </select>
         </div>
         <button type="submit" disabled={!inviteValid || $inviteSubmitting} class="rounded-lg bg-amber-500 px-4 py-2 text-sm font-medium text-white hover:bg-amber-600 disabled:cursor-not-allowed disabled:opacity-50">{$inviteSubmitting ? 'Creating...' : 'Create invite link'}</button>

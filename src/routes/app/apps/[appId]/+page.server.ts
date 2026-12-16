@@ -43,6 +43,7 @@ import {
   APP_ORG_AGENT_GRANTS_QUERY,
   APP_QUERY,
   SET_APP_SWEEP_MODE_MUTATION,
+  UPDATE_TEAM_DARK_WINDOW_MUTATION,
   SET_SATURATION_ALARM_WAKE_ROLES_MUTATION,
   APP_MEMBERS_QUERY,
   SELF_CAN_MANAGE_QUERY,
@@ -97,6 +98,7 @@ import { loadSecretsPanel } from './secrets-panel';
 import { loadTickersPanel } from './tickers-panel';
 import { loadStopsPanel } from './stops-panel';
 import { loadPiiAccessPanel } from '$lib/server/pii-access';
+import { loadHostWorkers } from '$lib/server/host-workers';
 import { setPiiAccessList, setSecurityReviewers } from './pii-access-actions';
 import { channelErrorText, loadChannelsPanel } from './channels-panel';
 import { loadRegisterPanel } from './register-panel';
@@ -131,6 +133,7 @@ import type {
 import { loadAppKeyScopes } from '$lib/server/tickers';
 import { loadAppKeys, loadViewerManages } from '$lib/server/app-keys';
 import { loadSaturationAlarmWakeRoles } from '$lib/server/saturation-wake-roles';
+import { loadTeamDarkWindow } from '$lib/server/team-dark-window';
 import type { Actions, PageServerLoad } from './$types';
 import {
   createAppMemorySchema,
@@ -871,6 +874,8 @@ export async function _loadAppPage(
   // portal#2464 (hadron-server#4777): the roles this App's saturation alarms wake. Its own read, coerced to
   // ok / hidden / failed so it can never null the page.
   const wakeRolesP = wants('wakeRoles') ? loadSaturationAlarmWakeRoles(client, params.appId) : Promise.resolve(null);
+  // portal#3303: the App's dark-team window. Its own read, coerced to ok / hidden / failed so it can never null the page.
+  const darkWindowP = wants('darkWindow') ? loadTeamDarkWindow(client, params.appId) : Promise.resolve(null);
   // portal#2240: the stop banner is the frame's; started first so the staff
   // read below can tell whether the banner needs worker names.
   const liveStopsP = mode.frame ? loadLiveStops(client, app.id) : Promise.resolve(null);
@@ -1212,6 +1217,15 @@ export async function _loadAppPage(
   const channelsPanel = await loadChannelsPanel(wants('channels'), client, app.id, locals);
   // portal#3335: the personal-data access section's data (list, reviewers, the record's door), when the section is asked for.
   const piiAccessPanel = await loadPiiAccessPanel(wants('piiAccess'), client, app.id, locals);
+  // portal#3323: the Team tab's Hosts view; the server's page, and the pager over it, are the URL's (?hostsOffset).
+  const hostsOffset = appListOffset(url.searchParams, 'hostsOffset');
+  const hostWorkers = wants('hostWorkers') ? await loadHostWorkers(client, app.id, hostsOffset) : null;
+  const hostWorkersView = hostWorkers && {
+    read: hostWorkers,
+    nav: hostWorkers.kind === 'ok'
+      ? appListNavigation(url, 'hostsOffset', 'hosts', hostsOffset, hostWorkers.page.items.length, hostWorkers.page.total, { hasMore: hostWorkers.page.hasMore })
+      : null,
+  };
   // portal#1649: the action register's data, when the section is asked for; the asking Agent and the paging are the URL's.
   const registerPanel = await loadRegisterPanel(wants('register'), client, app.id, url.searchParams);
   // portal#1949: each Activity view reads only when it is the view shown; both classify their own refusals.
@@ -1227,6 +1241,7 @@ export async function _loadAppPage(
     channelsPanel,
     registerPanel,
     piiAccessPanel,
+    hostWorkersView,
     activityView,
     usageView,
     runsPanel: runsSection && runsExtras && flowsData ? {
@@ -1262,6 +1277,7 @@ export async function _loadAppPage(
     aiChoices: await aiChoiceRowsP.then((rows) => (rows ? chatAiChoiceOptions(rows, chatConfigs) : null)),
     chatbotAiConfig: await chatbotAiConfigP,
     saturationWakeRoles: await wakeRolesP,
+    teamDarkWindow: await darkWindowP,
     appConfigs: configsData?.items ?? [],
     configsPage: appListNavigation(url, 'configOffset', 'ai-configs', configOffset, configsData?.items.length ?? 0, configsData?.total ?? 0),
     configsError: configsData === null,
@@ -1435,6 +1451,34 @@ export const actions: Actions = {
       const code = extractGqlErrorCode(e);
       const text = extractGqlError(e, t('app.sweep-mode.error.failed', 'Not saved. Try again.'), ['APP_NOT_FOUND', 'BAD_USER_INPUT']);
       return fail(code === 'FORBIDDEN' ? 403 : code === 'APP_NOT_FOUND' ? 404 : code === 'BAD_USER_INPUT' ? 400 : 500, { sweepModeError: text });
+    }
+  },
+
+  // portal#3303 (hadron-server#4531, hrn:node:hadronmemory.com:specs:cor:agt:050:34): set the App's dark-team window.
+  // A person acts as themselves. Only "is it a whole number" is checked here; the range (600 to 86400) is the
+  // server's, so its BAD_USER_INPUT sentence is what a refusal shows. APP_NOT_FOUND is the same answer for a
+  // non-participant and a deleted App, so its copy never says the App is gone.
+  setTeamDarkWindow: async ({ request, params, locals }) => {
+    const raw = String((await request.formData()).get('seconds') ?? '').trim();
+    if (!/^[0-9]+$/.test(raw)) {
+      return fail(400, { teamDarkWindowError: t('app.dark-window.error.invalid', 'Enter a whole number of seconds.') });
+    }
+    // Past GraphQL's Int the server can't be asked, so its range sentence can't come back.
+    if (Number(raw) > 2147483647) {
+      return fail(400, { teamDarkWindowError: t('app.dark-window.error.too-large', 'That number is too large. Enter from 600 to 86400.') });
+    }
+    try {
+      await gqlClient(locals.token).request(UPDATE_TEAM_DARK_WINDOW_MUTATION, { ref: params.appId, teamDarkWindowSeconds: Number(raw) });
+      return { teamDarkWindowSaved: Number(raw) };
+    } catch (e: unknown) {
+      const known = ['BAD_USER_INPUT', 'APP_NOT_FOUND', 'APP_MANAGER_REQUIRED', 'APP_UNINSTALLED'];
+      if (!isDefiniteRefusal(e, known)) return fail(502, { teamDarkWindowError: t('app.dark-window.unconfirmed', 'Couldn’t confirm the save. Your value is kept: save again if it isn’t what is stored.'), uncertain: true });
+      const code = extractGqlErrorCode(e);
+      if (code === 'BAD_USER_INPUT') return fail(400, { teamDarkWindowError: extractGqlError(e, t('app.dark-window.error.failed', 'Not saved. Try again.'), ['BAD_USER_INPUT']) });
+      if (code === 'APP_NOT_FOUND') return fail(404, { teamDarkWindowError: t('app.dark-window.error.not-found', 'Not saved. You may not have access to change this App’s settings.') });
+      if (code === 'APP_MANAGER_REQUIRED' || code === 'FORBIDDEN') return fail(403, { teamDarkWindowError: t('app.dark-window.error.manager', 'Only whoever manages this App can change this.') });
+      if (code === 'APP_UNINSTALLED') return fail(409, { teamDarkWindowError: t('app.dark-window.error.uninstalled', 'This App is uninstalled, so its settings can’t be changed.') });
+      return fail(500, { teamDarkWindowError: t('app.dark-window.error.failed', 'Not saved. Try again.') });
     }
   },
 

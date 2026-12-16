@@ -1,0 +1,115 @@
+/**
+ * #3328 (hrn:node:hadronmemory.com:specs:cor:dmo:040:03): only an organization owner or a platform admin may grant the owner role, change an
+ * owner's role or remove an owner. The page offers those controls to exactly them; the server stays the authority
+ * and answers FORBIDDEN to anyone else, so hiding a control here is presentation, not authorization.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { flushSync } from 'svelte';
+import { superValidate } from 'sveltekit-superforms';
+import { zod4 } from 'sveltekit-superforms/adapters';
+import { mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
+import { setStubPage } from '$lib/test/stubs/app-stores';
+import Page from './+page.svelte';
+import {
+  addOrgMemberSchema, impersonateMemberSchema, inviteMemberSchema, leaveOrgSchema,
+  removeOrgMemberSchema, updateOrgMemberSchema,
+} from './schema';
+
+const mounted: Array<Mounted<Record<string, unknown>>> = [];
+afterEach(() => {
+  while (mounted.length) mounted.pop()!.unmount();
+  vi.restoreAllMocks();
+});
+
+const member = (id: string, name: string, role: string) => ({
+  id: `m-${id}`, role, user: { id, name, handle: id, email: null, githubUsername: null, avatarUrl: null },
+});
+const OTHERS = [member('o2', 'Olga', 'OWNER'), member('u2', 'Ada', 'CONTRIBUTOR')];
+
+/** `me` is the caller. `myRole: null` = not a member of the organization. */
+async function mountMembers(myRole: string | null, isPlatformAdmin = false) {
+  const members = [...(myRole ? [member('me', 'Me', myRole)] : []), ...OTHERS];
+  setStubPage('https://example.test/app/orgs/org-1/members', { id: 'org-1' });
+  const [addForm, updateForm, removeForm, leaveForm, impersonateForm, inviteForm] = await Promise.all(
+    [addOrgMemberSchema, updateOrgMemberSchema, removeOrgMemberSchema, leaveOrgSchema, impersonateMemberSchema, inviteMemberSchema]
+      .map((schema) => superValidate(zod4(schema as never), { errors: false })),
+  );
+  const m = mountComponent(Page as never, {
+    data: {
+      org: { id: 'org-1', name: 'Acme', members },
+      currentUserId: 'me', isImpersonating: false, isPlatformAdmin, users: [],
+      addForm, updateForm, removeForm, leaveForm, impersonateForm, inviteForm,
+    },
+    form: null,
+  } as never) as Mounted<Record<string, unknown>>;
+  mounted.push(m);
+  await tick(2);
+  return m.target;
+}
+
+const optionValues = (t: HTMLElement, sel: string) =>
+  [...t.querySelectorAll<HTMLOptionElement>(`${sel} option`)].map((o) => o.value);
+const roleSelect = (t: HTMLElement, userName: string) =>
+  [...t.querySelectorAll<HTMLSelectElement>('select[id^="role-"]')]
+    .find((s) => t.querySelector(`label[for="${s.id}"]`)?.textContent?.includes(userName)) ?? null;
+function menuItems(t: HTMLElement, name: string): string[] {
+  const btn = t.querySelector<HTMLButtonElement>(`button[aria-label="Actions for ${name}"]`);
+  if (!btn) return [];
+  btn.click();
+  flushSync();
+  const items = [...t.querySelectorAll<HTMLElement>('[role="menu"] [role="menuitem"]')].map((i) => i.textContent?.trim() ?? '');
+  btn.click();
+  flushSync();
+  return items;
+}
+
+describe('org members: owner-role controls (#3328)', () => {
+  it('(a) an organization owner is offered Owner in Add and Invite, and a role select and Remove on an owner row', async () => {
+    const t = await mountMembers('OWNER');
+    expect(optionValues(t, '#role')).toContain('OWNER');
+    expect(optionValues(t, '#inviteRole')).toContain('OWNER');
+    expect(roleSelect(t, 'Olga')).not.toBeNull();
+    expect(menuItems(t, 'Olga')).toContain('Remove');
+  });
+
+  it('(b) an organization admin is offered no Owner option and no control on an owner row', async () => {
+    const t = await mountMembers('ADMIN');
+    expect(optionValues(t, '#role')).not.toContain('OWNER');
+    expect(optionValues(t, '#inviteRole')).not.toContain('OWNER');
+    expect(roleSelect(t, 'Olga')).toBeNull();
+    expect(menuItems(t, 'Olga')).not.toContain('Remove');
+  });
+
+  it('(c) a platform admin who is not a member is offered everything an owner is', async () => {
+    const t = await mountMembers(null, true);
+    expect(optionValues(t, '#role')).toContain('OWNER');
+    expect(optionValues(t, '#inviteRole')).toContain('OWNER');
+    expect(roleSelect(t, 'Olga')).not.toBeNull();
+    expect(roleSelect(t, 'Ada')).not.toBeNull();
+    expect(menuItems(t, 'Olga')).toContain('Remove');
+  });
+
+  it('(d) a reader, and a non-member who is no platform admin, are offered none of it', async () => {
+    for (const mine of ['READER', null] as const) {
+      const t = await mountMembers(mine, false);
+      expect(optionValues(t, '#role')).not.toContain('OWNER');
+      expect(optionValues(t, '#inviteRole')).not.toContain('OWNER');
+      expect(roleSelect(t, 'Olga')).toBeNull();
+      expect(menuItems(t, 'Olga')).not.toContain('Remove');
+      t.remove();
+    }
+  });
+
+  it('(e) the sole owner keeps no select and no menu on their own row', async () => {
+    const t = await mountMembers('OWNER');
+    expect(roleSelect(t, 'Me')).toBeNull();
+    expect(t.querySelector('button[aria-label="Actions for Me"]')).toBeNull();
+  });
+
+  it('an omitted Owner option leaves no empty option behind', async () => {
+    const t = await mountMembers('ADMIN');
+    for (const sel of ['#role', '#inviteRole']) {
+      expect(optionValues(t, sel)).toEqual(['READER', 'CONTRIBUTOR', 'ADMIN']);
+    }
+  });
+});

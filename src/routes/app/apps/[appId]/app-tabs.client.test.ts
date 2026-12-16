@@ -172,6 +172,22 @@ describe('Team tab: AI team | Human team toggle', () => {
     expect(target.querySelector('#panel-members')?.getAttribute('aria-labelledby')).toBe('tab-staff');
   });
 
+  it('opens ?tab=hosts on the Hosts view, not Profile, and marks Hosts pressed under the one Team tab', async () => {
+    const hostWorkersView = { read: { kind: 'ok', page: { items: [], total: 0, hasMore: false } }, nav: null };
+    const target = await mountTab('hosts', { data: { hostWorkersView } });
+    expect(target.querySelector('#panel-hosts')).not.toBeNull();
+    expect(target.querySelector('#tab-staff')?.getAttribute('aria-selected')).toBe('true');
+    const pressed = [...target.querySelectorAll('button[aria-pressed="true"]')].map((b) => b.textContent?.trim());
+    expect(pressed).toContain('Hosts');
+  });
+
+  it('members and usage still open their own views, not Profile', async () => {
+    const members = await mountTab('members');
+    expect(members.querySelector('#panel-members')).not.toBeNull();
+    const usage = await mountTab('usage', { data: { usageView: { kind: 'failed' } } });
+    expect(usage.querySelector('#panel-usage')).not.toBeNull();
+  });
+
   it('the placeholder panel of a Human team view still being read is labelled by the Team tab (there is no tab-members)', async () => {
     const target = await mountTab('staff');
     const { members: _m, membersError: _e, membersWithheld: _w, ...rest } = lastProps.data as Record<string, unknown>;
