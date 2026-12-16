@@ -77,6 +77,12 @@ describe('Memory.vectorIndex counts in the vector-health panel (#3360)', () => {
     expect(html).toContain('Vector index health');
   });
 
+  it('reads the zeros of a system memory as counts, not "not indexed": a system memory is always indexed', async () => {
+    const html = await renderSettings({ status: 'ok', value: { indexed: 0, waiting: 0, failed: 0, lastError: null, lastErrorAt: null } }, { vectorIndexEnabled: false, class: 'system' });
+    expect(counts(html)).toBe(1);
+    expect(html).not.toContain('data-testid="vector-index-not-indexed"');
+  });
+
   it('reads zeros of a memory that is not indexed as "not indexed", not as three zeros', async () => {
     const html = await renderSettings({ status: 'ok', value: { indexed: 0, waiting: 0, failed: 0, lastError: null, lastErrorAt: null } }, { vectorIndexEnabled: false, class: 'knowledge' });
     expect(html).toContain('data-testid="vector-index-not-indexed"');

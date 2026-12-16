@@ -60,3 +60,43 @@ export function embedFailedView(res: ValidateMemoryResult): VectorHealthView {
     skipped: res.skippedChecks.find((c) => c.check === 'EMBED_FAILED')?.reason ?? null,
   };
 }
+
+/**
+ * portal#3360 — `Memory.vectorIndex` (hadron-server#6771, hrn:node:hadronmemory.com:specs:cor:rag:010:01, hrn:node:hadronmemory.com:specs:cor:api:280:01): counts that
+ * are disjoint and need not add up to the node count, so the portal shows no percentage. `failed`
+ * includes nodes the server retries by itself. `lastError` is a code from a closed server list; the
+ * portal shows whatever it is given, so a code added later still reads.
+ */
+export interface MemoryVectorIndex {
+  indexed: number;
+  waiting: number;
+  failed: number;
+  lastError: string | null;
+  lastErrorAt: string | null;
+}
+
+/**
+ * The loader's read of the field. `ok` with a null value is the server's answer to someone who may not
+ * manage the memory; `unavailable` is a read that failed. They are different facts and never share a state.
+ */
+export type VectorIndexRead = { status: 'ok'; value: MemoryVectorIndex | null } | { status: 'unavailable' };
+
+export type VectorIndexSummary =
+  | { kind: 'hidden' }
+  | { kind: 'unavailable' }
+  | { kind: 'not-indexed' }
+  | ({ kind: 'counts' } & MemoryVectorIndex);
+
+/**
+ * @param indexed whether the memory is indexed at all: its saved setting is on, or it is a `system`
+ *   memory, which is always indexed whatever the setting says (hrn:node:hadronmemory.com:specs:cor:rag:010:01). A memory that is not
+ *   indexed reads all zeros, and zeros there are not "healthy", so they read as "not indexed".
+ */
+export function vectorIndexSummary(read: VectorIndexRead, indexed: boolean): VectorIndexSummary {
+  if (read.status === 'unavailable') return { kind: 'unavailable' };
+  const v = read.value;
+  if (v === null) return { kind: 'hidden' };
+  const allZero = v.indexed === 0 && v.waiting === 0 && v.failed === 0 && v.lastError === null;
+  if (!indexed && allZero) return { kind: 'not-indexed' };
+  return { kind: 'counts', indexed: v.indexed, waiting: v.waiting, failed: v.failed, lastError: v.lastError, lastErrorAt: v.lastErrorAt };
+}
