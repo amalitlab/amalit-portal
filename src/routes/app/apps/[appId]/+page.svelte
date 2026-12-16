@@ -15,6 +15,7 @@
   import AppRunsPanel from './runs/AppRunsPanel.svelte';
   import ChatbotAiConfigSetting from './ChatbotAiConfigSetting.svelte';
   import SaturationAlarmWakeRoles from './SaturationAlarmWakeRoles.svelte';
+  import AppDarkWindow from './AppDarkWindow.svelte';
   import { wakeRolesCanManage } from './wake-roles-can-manage';
   import { taskHref } from '$lib/agent-tasks/handle';
   import TaskHandle from '$lib/components/agent-tasks/TaskHandle.svelte';
@@ -5149,6 +5150,19 @@
         <SaturationAlarmWakeRoles
           embedded
           read={tabData.saturationWakeRoles ?? null}
+          canManage={wakeRolesCanManage(data.viewerManages, impersonating)}
+        />
+      {/key}
+      </CollapsibleSection>
+      {/if}
+
+      <!-- portal#3303: the App's dark-team window. Same gate as the wake roles: a known manager acting as themselves edits it. -->
+      {#if tabData.teamDarkWindow && tabData.teamDarkWindow.kind !== 'hidden'}
+      <CollapsibleSection id="dark-window" title={t('app.dark-window.title', 'Dark-team window')} bind:open={openSections['dark-window']}>
+      {#key app.id}
+        <AppDarkWindow
+          embedded
+          read={tabData.teamDarkWindow}
           canManage={wakeRolesCanManage(data.viewerManages, impersonating)}
         />
       {/key}

@@ -76,6 +76,7 @@ export const SETTINGS_SECTION_IDS = [
   'sweep-mode',
   'chatbot-ai-config',
   'wake-roles',
+  'dark-window',
   'accessible-memories',
   'keys',
   'ai-configs',

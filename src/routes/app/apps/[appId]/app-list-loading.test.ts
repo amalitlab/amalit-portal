@@ -75,6 +75,7 @@ beforeEach(() => {
       case 'AppChatbotAiConfig': return { app: { id: APP_ID, chatbotAiConfigId: null } };
       // `?tab=ai-configs` opens Settings with that section open, so Settings' own reads are made too.
       case 'AppSaturationAlarmWakeRoles': return { saturationAlarmWakeRoles: { appId: APP_ID, roles: [] } };
+      case 'AppTeamHealth': return { teamHealth: { appId: APP_ID, dark: false, episodeStart: null, windowSeconds: 1800, workers: [] } };
       case 'AppMemoryScope': return { appMemoryScope: { items: [], total: 0 } };
       case 'AppAttachedMemories': return { app: { attachedMemories: [] } };
       case 'AppUserMemoryClasses': return { app: { viewerAppUserMemoryClasses: [] } };

@@ -7017,6 +7017,14 @@ export const TEAM_HEALTH_QUERY = /* GraphQL */ `
   }
 `;
 
+// portal#3303 (hadron-server#4531): set the App's dark-team window. Only the field the person changed is sent; the
+// server owns the range (600 to 86400) and its refusal is shown as it comes back.
+export const UPDATE_TEAM_DARK_WINDOW_MUTATION = /* GraphQL */ `
+  mutation UpdateAppTeamDarkWindow($ref: ID!, $teamDarkWindowSeconds: Int) {
+    updateApp(ref: $ref, teamDarkWindowSeconds: $teamDarkWindowSeconds) { id }
+  }
+`;
+
 // portal#1949 — the App's whole event stream, one page at a time. `urn` is shown and linked verbatim.
 export const APP_ACTIVITY_QUERY = /* GraphQL */ `
   ${AGENT_TASK_PARTY_FIELDS}
