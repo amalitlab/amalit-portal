@@ -119,6 +119,41 @@ describe('the rows', () => {
   });
 });
 
+describe('search and entity scope', () => {
+  it('finds the Inactive badge by its text, since the cell renders it', async () => {
+    const rows = [named('h1'), named('h3', { active: false, app: { id: 'a3', name: 'Old bot', urn: 'hrn:app:acme.com:old-bot' } })];
+    const m = mountComponent(AppAttachments as never, await props(ok(rows)));
+    try {
+      await tick();
+      const box = m.target.querySelector<HTMLInputElement>('input[type=search], input[aria-label="Search Apps…"]')!;
+      box.value = 'inactive';
+      box.dispatchEvent(new Event('input', { bubbles: true }));
+      await tick(3);
+      const shown = [...m.target.querySelectorAll('tbody tr')].map((r) => text(r));
+      expect(shown).toHaveLength(1);
+      expect(shown[0]).toContain('Old bot');
+    } finally { m.unmount(); }
+  });
+
+  it('a result for another memory neither seeds the form nor shows its message', async () => {
+    const detachForm = await superValidate({}, zod4(detachAppAttachmentSchema), { id: 'detachAppAttachment:mem-B', errors: false });
+    const otherForm = await superValidate({}, zod4(detachAppAttachmentSchema), { id: 'detachAppAttachment:mem-A', errors: false });
+    const lateFromA = { form: { ...otherForm, valid: true, posted: true, message: { type: 'error' as const, text: 'Memory A refused.' } } };
+    const m = mountComponent(AppAttachments as never, { attachments: ok([named('h1')]), detachForm, result: lateFromA } as never);
+    try {
+      await tick(3);
+      expect(text(m.target)).not.toContain('Memory A refused.');
+    } finally { m.unmount(); }
+    // Control: the same result for the memory on screen is shown, so the pin above is not passing on a silent component.
+    const own = { form: { ...otherForm, valid: true, posted: true, message: { type: 'error' as const, text: 'Memory A refused.' } } };
+    const mine = mountComponent(AppAttachments as never, { attachments: ok([named('h1')]), detachForm: otherForm, result: own } as never);
+    try {
+      await tick(3);
+      expect(text(mine.target)).toContain('Memory A refused.');
+    } finally { mine.unmount(); }
+  });
+});
+
 describe('detaching', () => {
   it('asks first: the dialog says every attachment to that App goes, and nothing posts until confirmed', async () => {
     const posted: Record<string, string>[] = [];

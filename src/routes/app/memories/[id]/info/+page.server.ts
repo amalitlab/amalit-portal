@@ -10,7 +10,7 @@ import { parseUrn } from '$lib/urn/parse-urn';
 import { superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import type { Actions, PageServerLoad } from './$types';
-import { detachAppAttachment, readAppAttachments } from './app-attachments';
+import { detachAppAttachment, detachAppFormId, readAppAttachments } from './app-attachments';
 import { detachAppAttachmentSchema } from './schema';
 
 export type MemoryOwnerAttribution =
@@ -43,7 +43,7 @@ function isLegacyMemoryUrn(value: string | null | undefined): boolean {
 // Only the Info tab needs non-member attribution. Keeping this read out of the
 // shared memory layout avoids a second organization round trip on every other
 // tab, and keeps the sanitized projection separate from member-only `data.org`.
-export const load: PageServerLoad = async ({ parent, locals }) => {
+export const load: PageServerLoad = async ({ parent, locals, params }) => {
   const { graph, org, orgReadFailed } = await parent();
   let ownerAttribution: MemoryOwnerAttribution | null = null;
 
@@ -104,7 +104,7 @@ export const load: PageServerLoad = async ({ parent, locals }) => {
   // not load, which is not "withheld" (section left out) and not "none" (an empty list).
   const [appAttachments, detachAppForm] = await Promise.all([
     readAppAttachments(gqlClient(locals.token), graph.id),
-    superValidate(zod4(detachAppAttachmentSchema), { id: 'detachAppAttachment', errors: false }),
+    superValidate(zod4(detachAppAttachmentSchema), { id: detachAppFormId(params.id), errors: false }),
   ]);
 
   return { ownerAttribution, personalAccess, appAttachments, detachAppForm };

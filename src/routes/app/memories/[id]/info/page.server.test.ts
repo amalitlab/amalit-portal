@@ -11,6 +11,7 @@ vi.mock('$lib/server/api', () => ({
 vi.mock('./app-attachments', () => ({
   readAppAttachments: async () => ({ state: 'withheld' }),
   detachAppAttachment: vi.fn(),
+  detachAppFormId: (id: string) => `detachAppAttachment:${id}`,
 }));
 
 import { load, type MemoryOwnerAttribution } from './+page.server';
@@ -52,6 +53,7 @@ function ev(opts: {
       orgReadFailed: opts.orgReadFailed ?? false,
     }),
     locals: { token: 'test-token' },
+    params: { id: 'mem-1' },
   } as unknown as Parameters<typeof load>[0];
 }
 
@@ -190,6 +192,7 @@ describe('personal memory access (#1848)', () => {
         orgReadFailed: false,
       }),
       locals: { token: 't', user: viewer ? { id: viewer } : undefined },
+      params: { id: 'mem-1' },
     } as unknown as Parameters<typeof load>[0];
   }
   const pa = async (e: Parameters<typeof load>[0]) => ((await load(e)) as { personalAccess: string | null }).personalAccess;

@@ -63,6 +63,12 @@ export const DETACH_APP_ATTACHMENT_MUTATION = /* GraphQL */ `
   }
 `;
 
+/**
+ * One form per memory: the load and the action both derive the id from the route's own param, so a result for memory A can
+ * never seed memory B's form after a navigation (hrn:node:hadronmemory.com:hadron-portal:review:superforms-late-result-crosses-entity-navigation).
+ */
+export const detachAppFormId = (memoryRef: string) => `detachAppAttachment:${memoryRef}`;
+
 type Client = { request: <T>(document: string, variables?: Record<string, unknown>) => Promise<T> };
 type LinksResponse = { memory: { appLinksPage: { items: AppLinkRow[]; total: number } | null } | null };
 
@@ -97,7 +103,7 @@ export async function readAppAttachments(client: Client, memoryRef: string): Pro
  * and speaks only fixed copy, never the server's text.
  */
 export async function detachAppAttachment({ request, params, locals }: { request: Request; params: { id: string }; locals: { token?: string | null } }) {
-  const form = await superValidate<Infer<typeof detachAppAttachmentSchema, 'zod4'>, App.Superforms.Message>(await request.formData(), zod4(detachAppAttachmentSchema), { id: 'detachAppAttachment' });
+  const form = await superValidate<Infer<typeof detachAppAttachmentSchema, 'zod4'>, App.Superforms.Message>(await request.formData(), zod4(detachAppAttachmentSchema), { id: detachAppFormId(params.id) });
   // The hidden form has no field to show an error in, so a request with no handle says so in the outcome region.
   if (!form.valid) return message(form, { type: 'error', text: t('memory-info.apps.detach-invalid', 'Choose an attachment to remove and try again.') }, { status: 400 });
   try {

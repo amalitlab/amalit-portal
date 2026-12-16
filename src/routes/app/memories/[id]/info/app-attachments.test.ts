@@ -8,6 +8,7 @@ vi.mock('$lib/server/api', () => ({ gqlClient: () => ({ request: mockRequest }) 
 
 import {
   detachAppAttachment,
+  detachAppFormId,
   MAX_ATTACHMENT_PAGES,
   MEMORY_APP_LINKS_QUERY,
   DETACH_APP_ATTACHMENT_MUTATION,
@@ -25,7 +26,7 @@ const named = (handle: string, over: Partial<AppLinkRow> = {}): AppLinkRow => ({
 });
 const page = (items: AppLinkRow[], total = items.length) => ({ memory: { appLinksPage: { items, total } } });
 
-beforeEach(() => mockRequest.mockReset());
+beforeEach(() => { mockRequest.mockReset(); });
 
 describe('reading the attachments', () => {
   it('asks for this memory, a page at a time, by its ref', async () => {
@@ -117,6 +118,13 @@ describe('detaching by handle', () => {
     mockRequest.mockResolvedValueOnce({ detachMemoryFromApp: true });
     await detachAppAttachment(detachEvent({ linkHandle: 'h', memoryRef: 'other-memory' }));
     expect(mockRequest.mock.calls[0][1]).toMatchObject({ memoryRef: 'mem-1' });
+  });
+
+  it('the form id is bound to the route’s memory, the same way the load binds it', async () => {
+    mockRequest.mockResolvedValueOnce({ detachMemoryFromApp: true });
+    const out = await detachAppAttachment(detachEvent({ linkHandle: 'h' }));
+    expect(flat(out)).toContain(detachAppFormId('mem-1'));
+    expect(detachAppFormId('mem-1')).not.toBe(detachAppFormId('mem-2'));
   });
 
   it('a missing handle is refused before any request', async () => {
