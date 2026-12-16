@@ -1177,7 +1177,8 @@ describe('memory-detail `checkVectorIndexHealth` action (#1346)', () => {
     mockRequest.mockResolvedValueOnce({ validateMemory: { findings: [], totalFindings: 0, totalInformational: 0, truncated: false, nodesChecked: 3, skippedChecks: [] } });
     const actions = await importActions();
     await actions.checkVectorIndexHealth(healthEv());
-    expect(mockRequest).toHaveBeenCalledTimes(1);
+    // #3372: the second request is the counts read after the scan; the scan itself is the first and only validateMemory.
+    expect(mockRequest.mock.calls.filter(([d]) => String(d).includes('validateMemory'))).toHaveLength(1);
     const [doc, vars] = mockRequest.mock.calls[0]! as [string, Record<string, unknown>];
     expect(doc).toContain('validateMemory');
     // #1533: the total sums this field; a query that drops it renders "of NaN"
@@ -1252,13 +1253,14 @@ describe('memory-detail `checkVectorIndexHealth` action (#1346)', () => {
 
   // #1632: the action's one call is made as the viewer. The token is the event's
   // locals.token, and a distinct value proves identity, not merely that a client was built.
-  it('builds its one client from the viewer token on the event, not another identity (#1632)', async () => {
+  it('builds every client from the viewer token on the event, not another identity (#1632)', async () => {
     mockRequest.mockResolvedValueOnce({ validateMemory: { findings: [], totalFindings: 0, totalInformational: 0, truncated: false, nodesChecked: 1, skippedChecks: [] } });
     const actions = await importActions();
     await actions.checkVectorIndexHealth(healthEv('mem-real', 'viewer-token-xyz'));
-    expect(mockGqlClient).toHaveBeenCalledTimes(1);
-    expect(mockGqlClient).toHaveBeenCalledWith('viewer-token-xyz');
-    expect(mockRequest).toHaveBeenCalledTimes(1);
+    // The scan and the #3372 counts read after it: each client carries the viewer's token and nothing else.
+    expect(mockGqlClient.mock.calls.length).toBeGreaterThanOrEqual(1);
+    expect(mockGqlClient.mock.calls.every(([token]) => token === 'viewer-token-xyz')).toBe(true);
+    expect(mockRequest).toHaveBeenCalledTimes(2);
   });
 
   it('the settings loader never runs validateMemory: the scan is on demand only', async () => {
@@ -1370,5 +1372,64 @@ describe('memory settings load: vector-index health (#3360)', () => {
   it('answers a response without the memory as unavailable', async () => {
     answer({ memory: null });
     expect((await runLoad()).vectorIndex).toEqual({ status: 'unavailable' });
+  });
+});
+
+
+// ── portal#3372: the retry and scan actions answer with a fresh read of the counts ──
+describe('retry and scan return a fresh Memory.vectorIndex read (#3372)', () => {
+  const FRESH = { memory: { vectorIndex: { indexed: 41, waiting: 3, failed: 0, lastError: null, lastErrorAt: null } } };
+  const vectorIndexOf = (r: unknown) => (r as { vectorIndex?: unknown } | undefined)?.vectorIndex;
+  const readDoc = () => mockRequest.mock.calls[1]?.[0] as string | undefined;
+
+  it('retry reads the counts again after the mutation, for the route’s memory', async () => {
+    mockRequest.mockResolvedValueOnce({ retryFailedEmbeddings: 3 }).mockResolvedValueOnce(FRESH);
+    const actions = await importActions();
+    const result = await actions.retryFailedEmbeddings(retryEv({}, 'mem-real'));
+    expect(mockRequest).toHaveBeenCalledTimes(2);
+    expect(readDoc()).toContain('vectorIndex');
+    expect(mockRequest.mock.calls[1]![1]).toEqual({ ref: 'mem-real' });
+    expect(retriedCountOf(result)).toBe(3);
+    expect(vectorIndexOf(result)).toEqual({ status: 'ok', value: FRESH.memory.vectorIndex });
+  });
+
+  it('retry whose re-read fails still reports the count and says the counts are unavailable', async () => {
+    mockRequest.mockResolvedValueOnce({ retryFailedEmbeddings: 3 }).mockRejectedValueOnce(new Error('boom'));
+    const actions = await importActions();
+    const result = await actions.retryFailedEmbeddings(retryEv());
+    expect(retriedCountOf(result)).toBe(3);
+    expect(vectorIndexOf(result)).toEqual({ status: 'unavailable' });
+  });
+
+  it('a retry that failed reads nothing and returns no counts', async () => {
+    mockRequest.mockRejectedValueOnce({ response: { errors: [{ message: 'Forbidden', extensions: { code: 'FORBIDDEN' } }] } });
+    const actions = await importActions();
+    const result = await actions.retryFailedEmbeddings(retryEv());
+    expect(mockRequest).toHaveBeenCalledTimes(1);
+    expect(vectorIndexOf(result)).toBeUndefined();
+  });
+
+  it('a null read (a non-manager) stays ok with a null value', async () => {
+    mockRequest.mockResolvedValueOnce({ retryFailedEmbeddings: 0 }).mockResolvedValueOnce({ memory: { vectorIndex: null } });
+    const actions = await importActions();
+    expect(vectorIndexOf(await actions.retryFailedEmbeddings(retryEv()))).toEqual({ status: 'ok', value: null });
+  });
+
+  it('scan returns the fresh counts beside its findings', async () => {
+    mockRequest
+      .mockResolvedValueOnce({ validateMemory: { findings: [], totalFindings: 0, totalInformational: 0, truncated: false, nodesChecked: 3, skippedChecks: [] } })
+      .mockResolvedValueOnce(FRESH);
+    const actions = await importActions();
+    const result = await actions.checkVectorIndexHealth(healthEv('mem-real')) as { vectorHealth?: unknown };
+    expect(result.vectorHealth).toBeDefined();
+    expect(vectorIndexOf(result)).toEqual({ status: 'ok', value: FRESH.memory.vectorIndex });
+    expect(mockRequest.mock.calls[1]![1]).toEqual({ ref: 'mem-real' });
+  });
+
+  it('a scan that was refused reads nothing', async () => {
+    mockRequest.mockRejectedValueOnce({ response: { errors: [{ message: 'Forbidden', extensions: { code: 'FORBIDDEN' } }] } });
+    const actions = await importActions();
+    await actions.checkVectorIndexHealth(healthEv());
+    expect(mockRequest).toHaveBeenCalledTimes(1);
   });
 });

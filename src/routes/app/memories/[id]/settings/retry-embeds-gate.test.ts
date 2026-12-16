@@ -253,6 +253,26 @@ describe('#695 re-drive control — who is offered it (@codex P2 on #837)', () =
   });
 });
 
+describe('#3372 re-drive control — a `system` memory is always indexed (cor:rag:010:01)', () => {
+  const system = { class: 'system' as const };
+  it('offers it to someone who manages the memory although its saved setting is off', async () => {
+    const html = await renderSettings({ savedVectorIndexEnabled: false, graphOverrides: system });
+    expect(html).toContain(RETRY_CONTROL);
+  });
+  it('withholds it from a plain reader of that memory: the button could only be refused', async () => {
+    const html = await renderSettings({ savedVectorIndexEnabled: false, user: STRANGER, orgRole: 'READER', graphOverrides: system });
+    expect(html).not.toContain(RETRY_CONTROL);
+  });
+  it('still withholds it from a manager of a memory that is not indexed', async () => {
+    const html = await renderSettings({ savedVectorIndexEnabled: false, graphOverrides: { class: 'knowledge' } });
+    expect(html).not.toContain(RETRY_CONTROL);
+  });
+  it('an unsaved tick on a memory that is not indexed still offers nothing', async () => {
+    const html = await renderSettings({ savedVectorIndexEnabled: false, formVectorIndexEnabled: true });
+    expect(html).not.toContain(RETRY_CONTROL);
+  });
+});
+
 // NOT TESTED, deliberately: that the re-drive does not `invalidateAll`
 // (@copilot on #837). A first attempt asserted the string in this component's
 // source, which is the shape

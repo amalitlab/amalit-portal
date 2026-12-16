@@ -92,7 +92,7 @@ function cardRegion(html: string): string {
 describe('marketplace-listing card placement and gating (#841)', () => {
   it('renders for a knowledge memory with NO vector index — the card is not part of the vector section', async () => {
     // The first cut of this card nested it inside the
-    // `{#if g.vectorIndexEnabled && canRetryEmbeds}` block, so a memory
+    // `{#if memoryIsIndexed && canRetryEmbeds}` block, so a memory
     // without a vector index — most of them — never saw the control at all:
     // the same silent nothing the issue is about, one gate further in.
     const html = await renderCard({ graphOverrides: { vectorIndexEnabled: false } });
