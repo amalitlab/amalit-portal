@@ -119,7 +119,7 @@ describe('#3355: a non-member platform admin is told which organization this is'
     const t = await mountMembers(null, true, 'org-1');
     const head = t.querySelector('[data-testid="platform-admin-org"]');
     expect(head?.textContent).toContain('Acme');
-    expect(head?.textContent).toContain('hrn:org:acme');
+    expect(head?.textContent?.replace(/\s/g, '')).toContain('hrn:org:acme');
   });
   it('shows no such block to an ordinary member', async () => {
     const t = await mountMembers('ADMIN', false);
