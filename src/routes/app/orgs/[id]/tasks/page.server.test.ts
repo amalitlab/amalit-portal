@@ -44,7 +44,7 @@ function ev(orgId = 'org-1') {
 /** Route by document: the org slice, then the runnable-nodes search. */
 function route(opts: {
   memories?: Array<{ id: string }>;
-  system?: Array<{ id: string; appId: string | null }>;
+  system?: Array<{ id: string; appId: string | null; urn?: string }>;
   systemThrow?: boolean;
   nodes?: unknown[];
   nodesThrow?: boolean;
@@ -182,10 +182,10 @@ describe('org tasks load()', () => {
   });
 
   it('#3365: a system memory the caller cannot read is not scoped, and that is not a failed check', async () => {
-    route({ memories: [{ id: 'mem-1' }], system: [{ id: 'sys-1', appId: null }], canRead: false });
+    route({ memories: [{ id: 'mem-1' }], system: [{ id: 'sys-1', appId: null, urn: 'hrn:mem:acme.com:sys-1' }], canRead: false });
     const load = await importLoad();
     const result = (await load(ev())) as { scopeIncomplete: boolean };
-    expect(mockRequest.mock.calls.filter(([q]) => q === SELF_CAN_READ_QUERY)).toHaveLength(1);
+    expect(mockRequest).toHaveBeenCalledWith(SELF_CAN_READ_QUERY, { user: 'user-1', resource: 'hrn:mem:acme.com:sys-1' });
     expect(mockRequest.mock.calls.find(([q]) => q === RUNNABLE_NODES_QUERY)?.[1]).toMatchObject({ memoryIds: ['mem-1'] });
     expect(result.scopeIncomplete).toBe(false);
   });
@@ -333,7 +333,7 @@ const storedTask = (over: Record<string, unknown> = {}) => ({
 function routeAction(opts: {
   node?: unknown;
   memories?: Array<{ id: string }>;
-  system?: Array<{ id: string; appId: string | null }>;
+  system?: Array<{ id: string; appId: string | null; urn?: string }>;
   writeError?: unknown;
   canRead?: boolean;
 }) {
@@ -382,12 +382,12 @@ describe('setExport action — #879', () => {
   it('#3365: refuses a node in a system memory the caller cannot read as not-found, writing nothing', async () => {
     const writes = routeAction({
       node: storedTask({ memoryId: 'sys-1' }),
-      system: [{ id: 'sys-1', appId: null }],
+      system: [{ id: 'sys-1', appId: null, urn: 'hrn:mem:acme.com:sys-1' }],
       canRead: false,
     });
     const actions = await importActions();
     const out = await actions.setExport(actionEv({ nodeId: 'n1', enable: 'true' }));
-    expect(mockRequest.mock.calls.filter(([q]) => q === SELF_CAN_READ_QUERY)).toHaveLength(1);
+    expect(mockRequest).toHaveBeenCalledWith(SELF_CAN_READ_QUERY, { user: 'user-1', resource: 'hrn:mem:acme.com:sys-1' });
     expect(out).toMatchObject({ status: 404, data: { exportFailed: { nodeId: 'n1', code: 'not-found' } } });
     expect(writes).toHaveLength(0);
   });
