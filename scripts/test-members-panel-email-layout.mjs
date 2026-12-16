@@ -46,7 +46,7 @@ function measure() {
   const range = document.createRange();
   range.selectNodeContents(email);
   const text = [...range.getClientRects()];
-  const select = document.querySelector('#host select');
+  const select = document.querySelector('#host select[data-user-id="u2"]');
   const saving = [...document.querySelectorAll('#host form p')].find((p) => p.textContent.includes('Saving'));
   const hits = (el) => {
     if (!el) return false;
@@ -54,6 +54,8 @@ function measure() {
     return text.some((r) => r.left < b.right - 0.5 && r.right > b.left + 0.5 && r.top < b.bottom - 0.5 && r.bottom > b.top + 0.5);
   };
   return {
+    select: !!select && select.getBoundingClientRect().width > 0,
+    textWidth: Math.max(0, ...text.map((r) => r.width)),
     textRight: Math.max(...text.map((r) => r.right)),
     columnRight: email.parentElement.getBoundingClientRect().right,
     lines: text.length,
@@ -100,6 +102,9 @@ try {
           const got = await page.evaluate(measure);
           if (shots) await page.screenshot({ path: join(shots, `members-email-${width}-${scheme}-${pending ? 'pending' : 'idle'}.png`) });
           console.log(`${label}: ${JSON.stringify(got)}`);
+          // Preconditions: with no member select or no painted email, the overlap checks below would pass on nothing.
+          assert.ok(got.select, `${label}: precondition: the member's role select is on screen`);
+          assert.ok(got.textWidth > 0, `${label}: precondition: the email paints`);
           assert.equal(got.saving, pending, `${label}: precondition: the Saving line shows only while pending`);
           assert.deepEqual(pageErrors, [], `${label}: uncaught page errors`);
           if (got.textRight > got.columnRight + 0.5) failures.push(`${label}: the email runs past its column (${got.textRight} > ${got.columnRight})`);
@@ -110,6 +115,9 @@ try {
           if (width === 1280 && got.lines !== 1) failures.push(`${label}: the email wraps at desktop width`);
           const reloaded = reloads.explain(reloadMark, label);
           if (reloaded) throw reloaded;
+        } catch (e) {
+          // portal#2818: with a reload under the leg, the failure is its symptom: throw the named cause.
+          throw reloads.explain(reloadMark, label, e);
         } finally {
           await page.close().catch(() => {});
         }
