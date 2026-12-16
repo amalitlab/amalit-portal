@@ -3,6 +3,7 @@
   column (portal#3399: and a pinnable last column with a button), for scripts/test-data-table-focus-layout.mjs. Synthetic rows only.
 -->
 <script lang="ts">
+  import { untrack } from 'svelte';
   import DataTable from '$lib/components/table/DataTable.svelte';
   import { createSvelteTable } from '$lib/table/createSvelteTable.svelte';
   import type { PortalColumnDef } from '$lib/table/features';
@@ -14,7 +15,7 @@
     { accessorKey: 'name', header: 'Name', enableHiding: false, size: 140 },
     { accessorKey: 'id', header: 'ID', size: 140 },
     { id: 'note', header: 'Note', size: 200 },
-    ...(wide ? [
+    ...(untrack(() => wide) ? [
       { id: 'extra', header: 'Extra', size: 200 },
       { id: 'act', header: 'Act', size: 200 },
     ] : []),

@@ -283,7 +283,9 @@
      scroll and the pagination footer below stays visible. The `<thead>`
      is sticky so column headers remain while the body scrolls. -->
 <div class="relative" style="{phoneEndColumnWidth !== undefined ? `--scroll-cue-pin: ${phoneEndColumnWidth}px;` : ''}{phoneStartColumnWidth !== undefined ? ` --scroll-cue-start-pin: ${phoneStartColumnWidth}px;` : ''}">
-<div bind:this={scrollerEl} use:scrollHint data-testid="data-table-scroller" class="scroll-pt-[var(--header-h)] has-[thead:focus-within]:scroll-pt-0 overflow-auto rounded-lg border border-zinc-200 dark:border-zinc-800" style="max-height: {scrollerMaxHeight}; --header-h: {headerPx}px;">
+<!-- portal#3399: on a phone the pinned columns cover both edges of the scroll port, so a control focused by keyboard is
+     scrolled clear of them: the scroll padding is the pinned widths (the same two properties the scroll cues use). -->
+<div bind:this={scrollerEl} use:scrollHint data-testid="data-table-scroller" class="scroll-pt-[var(--header-h)] has-[thead:focus-within]:scroll-pt-0 max-sm:scroll-pl-[var(--scroll-cue-start-pin,0px)] max-sm:scroll-pr-[var(--scroll-cue-pin,0px)] overflow-auto rounded-lg border border-zinc-200 dark:border-zinc-800" style="max-height: {scrollerMaxHeight}; --header-h: {headerPx}px;">
   <table aria-labelledby={labelledBy} class="table-fixed w-[var(--table-desktop-w)] max-sm:w-[var(--phone-table-w)] text-sm" style="--table-desktop-w: {desktopTableWidth}; --phone-table-w: {phoneTableWidth};{phoneEndColumnWidth !== undefined ? ` --phone-end-w: ${phoneEndColumnWidth}px;` : ''}{phoneStartColumnWidth !== undefined ? ` --phone-start-w: ${phoneStartColumnWidth}px;` : ''}">
     <thead bind:this={headerEl}>
       {#each table.getHeaderGroups() as headerGroup (headerGroup.id)}

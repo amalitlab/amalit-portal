@@ -174,7 +174,7 @@ describe('DataTable phone width in SSR markup', () => {
     expect(pinned).toContain('--scroll-cue-start-pin: 180px');
     expect(pinned).toMatch(/data-testid="data-table-scroll-cue-start"[^>]*max-sm:left-\[calc\(1px\+var\(--scroll-cue-start-pin\)\)\]/);
     const plain = html({ multiColumn: true });
-    expect(plain).not.toContain('--scroll-cue-start-pin');
+    expect(plain).not.toContain('--scroll-cue-start-pin:');
     expect(plain).not.toContain('--phone-start-w');
   });
 });
