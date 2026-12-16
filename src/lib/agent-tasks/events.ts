@@ -1,4 +1,5 @@
 import { t } from '$lib/i18n/t';
+import { formatPortalDateTime } from '$lib/format-portal-date';
 import { parseUrnV2 } from '$lib/urn/parse-urn';
 import { handBackLabel } from './hand-back';
 import { partyName } from './status';
@@ -181,6 +182,40 @@ function listWords(xs: string[]): string {
   return `${xs.slice(0, -1).join(', ')} ${t('app.tasks.edit.and', 'and')} ${xs[xs.length - 1]}`;
 }
 
+/**
+ * portal#3375: the event stores the spec's lowercase code (`cannot_do`, hrn:node:hadronmemory.com:specs:cor:agt:050:29); the labels are
+ * keyed on the uppercase GraphQL enum. A code outside the closed set has no label and no reason is guessed or shown raw.
+ */
+function handBackReason(code: unknown): string | null {
+  const c = str(code);
+  if (!c) return null;
+  const label = handBackLabel(c.toUpperCase());
+  return label === c.toUpperCase() ? null : label;
+}
+
+/** The words for a recorded task warning code (hadron-server RECORDED_TASK_WARNING_CODES); any other code gets none. */
+function taskWarningLabel(code: unknown): string | null {
+  switch (code) {
+    case 'task.create.no-source': return t('app.tasks.history.warning.no-source', 'created without a source');
+    case 'task.finish.open-children': return t('app.tasks.history.warning.open-children', 'finished with open subtasks');
+    default: return null;
+  }
+}
+
+/** Why a waiting mark ended (hadron-server WAITING_END_CAUSES); `cleared` is the caller's own clear. */
+function waitingEndWords(cause: unknown): string | null {
+  switch (cause) {
+    case 'finished': return t('app.tasks.history.waiting-ended.finished', 'finished');
+    case 'cancelled': return t('app.tasks.history.waiting-ended.cancelled', 'cancelled');
+    case 'handed-back': return t('app.tasks.history.waiting-ended.handed-back', 'handed back');
+    case 'reassigned': return t('app.tasks.history.waiting-ended.reassigned', 'reassigned');
+    case 'rejected': return t('app.tasks.history.waiting-ended.rejected', 'rejected');
+    default: return null;
+  }
+}
+
+const FINDING_DISPOSITIONS = ['fixed', 'accepted', 'deferred', 'rejected'];
+
 export function eventSentence(
   e: Pick<AgentTeamEvent, 'type' | 'payload' | 'subjectWorker'>,
   people: KnownPeople = {},
@@ -251,6 +286,77 @@ export function eventSentence(
         known: true,
         text: reason ? t('app.tasks.history.rejected-code', 'rejected it: {reason}', { reason }) : t('app.tasks.history.rejected', 'rejected it'),
       };
+    }
+    // portal#3375: sentences for the task events History showed raw. Each shows what the event's specs allow and nothing the
+    // event does not carry: no hand-back text (cor:agt:050:29), no waiting reason (cor:agt:050:15), no question option, text or
+    // reason, and no property value (cor:agt:050:11, :28).
+    case 'task.handed-back': {
+      const reason = handBackReason(p.code);
+      return { known: true, text: reason
+        ? t('app.tasks.history.handed-back-code', 'handed it back: {reason}', { reason })
+        : t('app.tasks.history.handed-back', 'handed it back') };
+    }
+    case 'task.warning': {
+      const label = taskWarningLabel(p.code);
+      return { known: true, text: label
+        ? t('app.tasks.history.warning', 'recorded a warning: {label}', { label })
+        : t('app.tasks.history.warning-bare', 'recorded a warning') };
+    }
+    case 'task.finding-disposed': {
+      const disposition = typeof p.disposition === 'string' && FINDING_DISPOSITIONS.includes(p.disposition) ? p.disposition : null;
+      return { known: true, text: disposition
+        ? t('app.tasks.history.finding-disposed', 'coded a finding as {disposition}', { disposition })
+        : t('app.tasks.history.finding-disposed-bare', 'coded a finding') };
+    }
+    case 'task.external-id-released': {
+      const id = str(p.externalId);
+      return { known: true, text: id
+        ? t('app.tasks.history.external-id-released', 'released the external id {id}', { id })
+        : t('app.tasks.history.external-id-released-bare', 'released the external id') };
+    }
+    case 'task.properties-changed':
+      return { known: true, text: t('app.tasks.history.properties-changed', 'changed the task properties') };
+    case 'task.waiting.set': {
+      const until = typeof p.until === 'string' && !Number.isNaN(new Date(p.until).getTime()) ? formatPortalDateTime(p.until) : null;
+      const renewed = p.renewed === true;
+      if (!until) return { known: true, text: t('app.tasks.history.waiting-set-bare', 'marked it as waiting') };
+      return { known: true, text: renewed
+        ? t('app.tasks.history.waiting-renewed', 'renewed the waiting mark, now until {until}', { until })
+        : t('app.tasks.history.waiting-set', 'marked it as waiting until {until}', { until }) };
+    }
+    case 'task.waiting.cleared': {
+      if (p.cause === 'cleared') return { known: true, text: t('app.tasks.history.waiting-cleared', 'cleared the waiting mark') };
+      const why = waitingEndWords(p.cause);
+      return { known: true, text: why
+        ? t('app.tasks.history.waiting-ended', 'the waiting mark ended: the task was {why}', { why })
+        : t('app.tasks.history.waiting-ended-bare', 'ended the waiting mark') };
+    }
+    case 'question.answered': {
+      const code = str(p.code);
+      return { known: true, text: code
+        ? t('app.tasks.history.question-answered', 'answered question {code}', { code })
+        : t('app.tasks.history.question-answered-bare', 'answered a question that blocked it') };
+    }
+    case 'question.answer-retracted': {
+      const code = str(p.code);
+      return { known: true, text: code
+        ? t('app.tasks.history.question-retracted', 'took back the answer to question {code}', { code })
+        : t('app.tasks.history.question-retracted-bare', 'took back the answer to a question') };
+    }
+    case 'review.verdict.withdrawn': {
+      const verdict = str(p.verdict);
+      const slot = str(p.slot);
+      const head = shortHead(p.head);
+      const text = verdict && slot && head
+        ? t('app.tasks.history.verdict-withdrawn', 'withdrew the {verdict} verdict for the {slot} seat at {head}', { verdict, slot, head })
+        : t('app.tasks.history.verdict-withdrawn-bare', 'withdrew a review verdict');
+      return withLinks(text, [link(t('app.tasks.history.link.receipt', 'Receipt'), p.receipt)]);
+    }
+    case 'review.defect-linked': {
+      const head = shortHead(p.introducedAtHead);
+      return withLinks(head
+        ? t('app.tasks.history.defect-linked-head', 'linked a defect introduced at {head}', { head })
+        : t('app.tasks.history.defect-linked', 'linked a defect'), [link(t('app.tasks.history.link.defect', 'Defect'), p.defect)]);
     }
     case 'task.ready':
       return { known: true, text: t('app.tasks.history.ready', 'made it ready to be worked') };
