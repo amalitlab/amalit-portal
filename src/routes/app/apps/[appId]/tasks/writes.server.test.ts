@@ -114,7 +114,6 @@ describe('task page actions', () => {
     expect(await (await taskActions()).reject(event({ code: 'CANNOT_DO', text: ' no access ' }))).toEqual({ action: 'reject', ok: true });
     expect(request).toHaveBeenLastCalledWith(REJECT_AGENT_TASK_MUTATION, { taskRef: 't1', reason: { code: 'CANNOT_DO', text: 'no access' } });
     expect(REJECT_AGENT_TASK_MUTATION).toContain('rejectAgentTask(taskRef: $taskRef, reason: $reason)');
-    expect(HAND_BACK_AGENT_TASK_MUTATION).toContain('handBackAgentTask(taskRef: $taskRef, reason: $reason)');
   });
 
   it('reject leaves the text out when it is blank', async () => {

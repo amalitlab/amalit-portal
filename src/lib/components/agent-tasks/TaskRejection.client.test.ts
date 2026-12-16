@@ -5,8 +5,8 @@ import TaskRejection from './TaskRejection.svelte';
 const mounted: { unmount: () => void }[] = [];
 afterEach(() => { while (mounted.length) mounted.pop()!.unmount(); });
 
-async function mountWith(rejection: unknown) {
-  const m = mountComponent(TaskRejection as never, { rejection } as never);
+async function mountWith(rejection: unknown, status: string | null = 'BACKLOG') {
+  const m = mountComponent(TaskRejection as never, { rejection, status } as never);
   mounted.push(m);
   await tick(2);
   return m.target as HTMLElement;
@@ -32,6 +32,25 @@ describe('TaskRejection (portal#3004)', () => {
   it('shows a code the portal does not know as itself', async () => {
     const root = await mountWith({ code: 'SOMETHING_NEW', text: null, rejectedAt: '2026-12-16T10:00:00Z' });
     expect(root.textContent).toContain('SOMETHING_NEW');
+  });
+
+  // Jill's P2 on #3368: the server keeps the latest rejection for good, so it only reads as news while the task is parked.
+  it('reads as news while the task is parked in the backlog', async () => {
+    const root = await mountWith({ code: 'REFUSED', text: null, rejectedAt: '2026-12-16T10:00:00Z' }, 'BACKLOG');
+    const line = root.querySelector('[data-testid="task-rejection"]')!;
+    expect(line.getAttribute('data-parked')).toBe('true');
+    expect(line.querySelector('h2')?.textContent).toContain('Rejected');
+    expect(line.className).toContain('amber');
+  });
+
+  it.each(['PENDING', 'STARTED', 'FINISHED', 'CANCELLED'])('reads as an earlier rejection, in neutral colours, once the task is %s', async (status) => {
+    const root = await mountWith({ code: 'REFUSED', text: 'old reason', rejectedAt: '2026-12-16T10:00:00Z' }, status);
+    const line = root.querySelector('[data-testid="task-rejection"]')!;
+    expect(line.getAttribute('data-parked')).toBe('false');
+    expect(line.querySelector('h2')?.textContent).toContain('Earlier rejection');
+    expect(line.querySelector('h2')?.textContent).not.toMatch(/^\s*Rejected/);
+    expect(line.className).not.toContain('amber');
+    expect(line.textContent).toContain('old reason');
   });
 
   it('renders nothing at all when there is no rejection', async () => {

@@ -447,6 +447,51 @@ describe('TaskActionBar', () => {
       expect(root.querySelector('#task-panel-reject [role="alert"]')?.textContent).toContain(invalid.message);
     });
 
+    // Jill's P3 on #3368: a refused or invalid reject keeps what the reader chose and typed.
+    it('keeps the chosen code and typed text after a refusal', async () => {
+      const root = await mountBar(mine, { viewerId: 'u1' });
+      button(root, 'Reject…').click();
+      await tick(2);
+      const form = root.querySelector<HTMLFormElement>('#task-panel-reject')!;
+      form.querySelector<HTMLSelectElement>('select[name="code"]')!.value = 'DUPLICATE';
+      form.querySelector<HTMLTextAreaElement>('textarea[name="text"]')!.value = 'same as t9';
+      await submitEnhancedWithResult(form, {
+        type: 'failure', status: 403, data: { action: 'reject', refusal: { kind: 'refused', code: 'TASK_NOT_ASSIGNEE', message: 'no' }, values: { code: 'DUPLICATE', text: 'same as t9' } },
+      });
+      await tick(2);
+      const after = root.querySelector('#task-panel-reject')!;
+      expect(after.querySelector<HTMLSelectElement>('select[name="code"]')!.value).toBe('DUPLICATE');
+      expect(after.querySelector<HTMLTextAreaElement>('textarea[name="text"]')!.value).toBe('same as t9');
+    });
+
+    it('focuses the field an invalid reject names', async () => {
+      const root = await mountBar(mine, { viewerId: 'u1' });
+      button(root, 'Reject…').click();
+      await tick(2);
+      for (const [field, id] of [['code', 'reject-code'], ['text', 'reject-text']] as const) {
+        await submitEnhancedWithResult(root.querySelector<HTMLFormElement>('#task-panel-reject')!, {
+          type: 'failure', status: 400, data: { action: 'reject', refusal: { kind: 'invalid', field, message: 'bad' } },
+        });
+        await tick(3);
+        expect(document.activeElement?.id).toBe(id);
+      }
+    });
+
+    it('closes an open panel when the bar moves to another task', async () => {
+      const props = reactiveProps<Record<string, unknown>>({
+        task: task(mine), canWrite: true, impersonating: null, loadPickers: async () => ({ kind: 'ok' as const, value: { ...candidates, roles: [], families: [] } }), loadMemories: async () => ({ kind: 'ok' as const, value: [] }), openChildren: { count: 0, capped: false }, viewerId: 'u1',
+      });
+      const m = mountComponent(TaskActionBar as never, props as never) as Mounted<Record<string, unknown>>;
+      mounted.push(m);
+      await tick(2);
+      button(m.target, 'Reject…').click();
+      await tick(2);
+      expect(m.target.querySelector('#task-panel-reject')).not.toBeNull();
+      props.task = task({ ...mine, id: 't2' });
+      await tick(3);
+      expect(m.target.querySelector('#task-panel-reject')).toBeNull();
+    });
+
     it('a success reloads, closes the panel and says the task is back in the backlog', async () => {
       const root = await mountBar(mine, { viewerId: 'u1' });
       button(root, 'Reject…').click();

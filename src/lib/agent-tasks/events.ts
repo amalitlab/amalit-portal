@@ -242,10 +242,14 @@ export function eventSentence(
       return { known: true, text: t('app.tasks.history.parked', 'moved it to backlog') };
     case 'task.rejected': {
       // portal#3004 (hadron-server#6054): the event carries the reason code only; the text is read from AgentTask.rejection.
+      // The event stores the spec's lowercase spelling (cannot_do); the GraphQL enum and the labels are uppercase (Gabriel's P2 on #3368).
       const code = str(p.code);
+      const label = code ? handBackLabel(code.toUpperCase()) : null;
+      // A code the portal does not know shows as the server wrote it.
+      const reason = code && label !== code.toUpperCase() ? label : code;
       return {
         known: true,
-        text: code ? t('app.tasks.history.rejected-code', 'rejected it: {reason}', { reason: handBackLabel(code) }) : t('app.tasks.history.rejected', 'rejected it'),
+        text: reason ? t('app.tasks.history.rejected-code', 'rejected it: {reason}', { reason }) : t('app.tasks.history.rejected', 'rejected it'),
       };
     }
     case 'task.ready':

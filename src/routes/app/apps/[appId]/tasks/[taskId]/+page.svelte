@@ -364,7 +364,7 @@
   {/if}
 
   <TaskHandBack handBack={task.handBack} />
-  <TaskRejection rejection={task.rejection} />
+  <TaskRejection rejection={task.rejection} status={task.status} />
 
   <!-- portal#1697: above Properties, whose pr.* and review.* keys are mirrors of what this section reads. -->
   <LazySection appId={data.app.id} taskId={task.id} version={data.task} section="review" label={t('app.tasks.review.loading', 'Loading review…')}>
