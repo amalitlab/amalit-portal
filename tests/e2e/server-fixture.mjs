@@ -14,10 +14,10 @@ globalThis.fetch = (input, init) => {
 };
 let server, db;
 try {
-  ({ db } = await load('src/integrations/db/client.ts'));
-  const { createServer } = await load('src/server.ts');
-  const { signJwt } = await load('src/auth/jwt.ts');
-  const { generateId } = await load('src/lib/id.ts');
+  ({ db } = await load('src/shared/integrations/db/client.ts'));
+  const { createServer } = await load('src/composition/server.ts');
+  const { signJwt } = await load('src/modules/auth/auth/jwt.ts');
+  const { generateId } = await load('src/shared/lib/id.ts');
   const user = await db.user.create({ data: {
     id: generateId(), handle: 'portal-api-key-fixture', name: 'Synthetic API key fixture',
     email: 'portal-api-key-fixture@example.invalid', roles: ['CONTRIBUTOR'],
