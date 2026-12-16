@@ -1,5 +1,6 @@
-// portal#3336: a member's long email stays inside its column in the App members panel, so it
-// never paints over the role select or the "Saving <role>…" line. Real Chromium, the compiled
+// portal#3336, portal#3357: the line under a member's name (GitHub handle, else email) stays
+// inside its column in the App members panel, so it never paints over the role select or the
+// "Saving <role>…" line, and it breaks inside a word only when it has to. Real Chromium, the compiled
 // app CSS and the REAL AppMembersPanel, idle and with a role change held open, at 390 and
 // 1280px, light and dark. Synthetic data: no server.
 //
@@ -40,12 +41,31 @@ const reloads = watchViteReloads(server);
 const shots = process.env.MEMBERS_EMAIL_SHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
 
-/** The email's painted text (not its box, which the overflow escapes) against its column and neighbours. */
-function measure() {
-  const email = [...document.querySelectorAll('#host p')].find((p) => p.textContent.includes('@example-organization.com'));
+/** The text each leg expects on the member line. Made-up addresses and handles only. */
+const LINES = {
+  email: 'ada.lovelace.with.a.long.address@example-organization.com',
+  handle: '@adalovelacewithaverylonggithubhandle123',
+  hyphen: 'alpha-admin@e2e.test',
+};
+
+/** The line's painted text (not its box, which the overflow escapes) against its column and neighbours. */
+function measure(expected) {
+  const line = [...document.querySelectorAll('#host p')].find((p) => p.textContent.trim() === expected);
   const range = document.createRange();
-  range.selectNodeContents(email);
+  range.selectNodeContents(line);
   const text = [...range.getClientRects()];
+  // The painted lines, as strings: a character whose top moves down starts a new one.
+  const node = line.firstChild;
+  const rows = [];
+  let top = -Infinity;
+  for (let i = 0; i < node.length; i++) {
+    range.setStart(node, i);
+    range.setEnd(node, i + 1);
+    const r = range.getBoundingClientRect();
+    if (r.width === 0) continue;
+    if (r.top > top + r.height / 2) { rows.push(''); top = r.top; }
+    rows[rows.length - 1] += node.data[i];
+  }
   const select = document.querySelector('#host select[data-user-id="u2"]');
   const saving = [...document.querySelectorAll('#host form p')].find((p) => p.textContent.includes('Saving'));
   const hits = (el) => {
@@ -57,8 +77,8 @@ function measure() {
     select: !!select && select.getBoundingClientRect().width > 0,
     textWidth: Math.max(0, ...text.map((r) => r.width)),
     textRight: Math.max(...text.map((r) => r.right)),
-    columnRight: email.parentElement.getBoundingClientRect().right,
-    lines: text.length,
+    columnRight: line.parentElement.getBoundingClientRect().right,
+    rows,
     saving: !!saving,
     overSelect: hits(select),
     overSaving: hits(saving),
@@ -79,8 +99,8 @@ try {
 
   for (const width of [390, 1280]) {
     for (const scheme of ['light', 'dark']) {
-      for (const pending of [false, true]) {
-        const label = `${width}px ${scheme} ${pending ? 'pending' : 'idle'}`;
+      for (const [kind, pending] of Object.keys(LINES).flatMap((k) => [[k, false], [k, true]])) {
+        const label = `${width}px ${scheme} ${kind} ${pending ? 'pending' : 'idle'}`;
         const page = await browser.newPage({ viewport: { width, height: 500 } });
         const pageErrors = [];
         const reloadMark = reloads.mark();
@@ -94,25 +114,31 @@ try {
             document.documentElement.style.background = document.body.style.background = dark ? '#09090b' : '#fafafa';
             document.body.style.color = dark ? '#fafafa' : '#18181b';
           }, { css, dark: scheme === 'dark' });
-          await page.evaluate(async (p) => {
+          await page.evaluate(async ([p, k]) => {
             const { mountMemberRow } = await import('/src/lib/test/fixtures/members-panel-urn-layout-harness.ts');
-            await mountMemberRow(document.getElementById('host'), p);
-          }, pending);
+            await mountMemberRow(document.getElementById('host'), p, k);
+          }, [pending, kind]);
           await page.evaluate(async () => { await document.fonts.ready; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); });
-          const got = await page.evaluate(measure);
-          if (shots) await page.screenshot({ path: join(shots, `members-email-${width}-${scheme}-${pending ? 'pending' : 'idle'}.png`) });
+          const got = await page.evaluate(measure, LINES[kind]);
+          if (shots) await page.screenshot({ path: join(shots, `members-${kind}-${width}-${scheme}-${pending ? 'pending' : 'idle'}.png`) });
           console.log(`${label}: ${JSON.stringify(got)}`);
           // Preconditions: with no member select or no painted email, the overlap checks below would pass on nothing.
           assert.ok(got.select, `${label}: precondition: the member's role select is on screen`);
-          assert.ok(got.textWidth > 0, `${label}: precondition: the email paints`);
+          assert.ok(got.textWidth > 0, `${label}: precondition: the line paints`);
           assert.equal(got.saving, pending, `${label}: precondition: the Saving line shows only while pending`);
           assert.deepEqual(pageErrors, [], `${label}: uncaught page errors`);
-          if (got.textRight > got.columnRight + 0.5) failures.push(`${label}: the email runs past its column (${got.textRight} > ${got.columnRight})`);
-          if (got.overSelect) failures.push(`${label}: the email is under the role select`);
-          if (got.overSaving) failures.push(`${label}: the email is under the Saving line`);
+          if (got.textRight > got.columnRight + 0.5) failures.push(`${label}: the line runs past its column (${got.textRight} > ${got.columnRight})`);
+          if (got.overSelect) failures.push(`${label}: the line is under the role select`);
+          if (got.overSaving) failures.push(`${label}: the line is under the Saving line`);
           if (got.pageOverflow > 0) failures.push(`${label}: the page scrolls sideways by ${got.pageOverflow}px`);
-          // Desktop is unchanged: there is room, so the address stays on one line.
-          if (width === 1280 && got.lines !== 1) failures.push(`${label}: the email wraps at desktop width`);
+          // Desktop is unchanged: there is room, so the text stays on one line.
+          if (width === 1280 && got.rows.length !== 1) failures.push(`${label}: the line wraps at desktop width`);
+          // portal#3357: the hyphen is room enough to wrap, so no word is split.
+          if (width === 390 && kind === 'hyphen') {
+            // Precondition: a column wide enough for the whole address would prove nothing.
+            assert.ok(got.rows.length > 1, `${label}: precondition: the address wraps at this width`);
+            if (got.rows.join('|') !== 'alpha-|admin@e2e.test') failures.push(`${label}: split inside a word: ${got.rows.join('|')}`);
+          }
           const reloaded = reloads.explain(reloadMark, label);
           if (reloaded) throw reloaded;
         } catch (e) {
@@ -129,4 +155,4 @@ try {
   await server.close();
 }
 assert.deepEqual(failures, [], failures.join('\n'));
-console.log('ok: the email stays in its column');
+console.log('ok: the member line stays in its column');
