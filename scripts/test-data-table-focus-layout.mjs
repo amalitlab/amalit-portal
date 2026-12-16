@@ -169,7 +169,7 @@ for (const pin of ['start', 'end']) {
     document.head.innerHTML = '';
     document.body.innerHTML = `<style>${css}</style><main id="app" class="p-4"></main>`;
   }, { css });
-  const props = pin === 'start' ? { stickyStartColumn: 'name', wide: true } : { stickyEndColumn: 'act', wide: true };
+  const props = pin === 'start' ? { stickyStartColumn: 'name', wide: true, sortButtons: true } : { stickyEndColumn: 'act', wide: true, sortButtons: true };
   await page.evaluate(async (props) => { const m = await import('/src/lib/test/fixtures/data-table-focus-harness.ts'); m.mountFocus(document.getElementById('app'), props); }, props);
   await page.locator('[data-focus="name-r0"]').waitFor();
   await frames(page);
@@ -186,6 +186,18 @@ for (const pin of ['start', 'end']) {
   const after = await page.evaluate(() => ({ focused: document.activeElement.dataset.focus, left: document.querySelector('[data-testid="data-table-scroller"]').scrollLeft }));
   assert.equal(after.focused, pinnedControl, `390 ${pin}-pinned control: precondition: ${key} reached the pinned control`);
   if (after.left !== scrollLeft) failures.push(`390 ${pin}-pinned control: focusing it moved the table from ${scrollLeft} to ${after.left}`);
+  // The pinned column's own header control, too.
+  const headerMoved = await page.evaluate((pin) => {
+    const scroller = document.querySelector('[data-testid="data-table-scroller"]');
+    scroller.scrollLeft = 120;
+    document.activeElement.blur();
+    const ths = [...scroller.querySelectorAll('thead th')].filter((th) => th.checkVisibility());
+    const th = pin === 'start' ? ths[0] : ths[ths.length - 1];
+    const control = th.querySelector('button, [tabindex="0"]') ?? th;
+    control.focus();
+    return { before: 120, after: scroller.scrollLeft };
+  }, pin);
+  if (headerMoved.after !== headerMoved.before) failures.push(`390 ${pin}-pinned header: focusing its control moved the table from 120 to ${headerMoved.after}`);
   await page.close();
 }
 } finally { await browser?.close(); await server.close(); }
