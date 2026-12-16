@@ -75,6 +75,8 @@ function ev(opts: {
   authed?: boolean;
   /** Pre-existing active-org cookie value (defaults to absent). */
   activeOrgCookie?: string;
+  /** Platform roles on the session token (defaults to a plain user). */
+  roles?: string[];
 }) {
   const cookieJar = new Map<string, string>();
   if (opts.activeOrgCookie) cookieJar.set(ACTIVE_ORG_COOKIE_NAME, opts.activeOrgCookie);
@@ -83,7 +85,7 @@ function ev(opts: {
     locals: opts.authed === false
       ? { user: null, token: null }
       : {
-          user: { id: 'user-1', roles: ['user'], githubUsername: 'gh-user' },
+          user: { id: 'user-1', roles: opts.roles ?? ['user'], githubUsername: 'gh-user' },
           token: 'test-token',
         },
     url: new URL(`http://localhost${opts.pathname ?? '/app/dashboard'}`),
@@ -821,5 +823,89 @@ describe('#1120: root transient failure stops the composed App response', () => 
     }
     expect(deleted).toEqual([]);
     expect(event.locals).toEqual(snapshot);
+  });
+});
+
+// #3355 (QPH A): a platform ADMIN or OWNER who is not a member may open the
+// organization's MEMBERS page and nothing else. The server is the authority on
+// what they may read and change; this layout only stops rewriting the URL.
+describe('+layout.server.ts — #3355 non-member platform admin on the members page', () => {
+  const MEMBERS = '/app/orgs/org-strangers/members';
+
+  async function outcome(e: ReturnType<typeof ev>) {
+    const load = await importLoad();
+    try {
+      return { data: (await load(e)) as Record<string, unknown> };
+    } catch (err) {
+      return { thrown: err as { status: number; location: string } };
+    }
+  }
+
+  for (const role of ['ADMIN', 'OWNER']) {
+    it(`lets a ${role} member of other orgs open a non-member org's members page; the nav stays memberships-only`, async () => {
+      mockMyOrgsRequest.mockResolvedValueOnce({ organizations: [makeOrg({ id: 'org-a' })] });
+      mockMeRequest.mockResolvedValueOnce({ me: null });
+
+      const r = await outcome(ev({ paramsId: 'org-strangers', pathname: MEMBERS, roles: [role] }));
+
+      expect(r.thrown).toBeUndefined();
+      expect(r.data?.platformAdminOrgId).toBe('org-strangers');
+      expect(r.data?.activeOrgId).toBe('org-a');
+      expect((r.data?.navOrgs as { id: string }[]).map((o) => o.id)).toEqual(['org-a']);
+    });
+
+    it(`lets a ${role} with no memberships at all open it; they stay consumer-mode for the nav`, async () => {
+      mockMyOrgsRequest.mockResolvedValueOnce({ organizations: [] });
+      mockMeRequest.mockResolvedValueOnce({ me: null });
+
+      const r = await outcome(ev({ paramsId: 'org-strangers', pathname: MEMBERS, roles: [role] }));
+
+      expect(r.thrown).toBeUndefined();
+      expect(r.data?.platformAdminOrgId).toBe('org-strangers');
+      expect(r.data?.isConsumerMode).toBe(true);
+      expect(r.data?.navOrgs).toEqual([]);
+    });
+  }
+
+  it('accepts a trailing slash on the members path', async () => {
+    mockMyOrgsRequest.mockResolvedValueOnce({ organizations: [makeOrg({ id: 'org-a' })] });
+    mockMeRequest.mockResolvedValueOnce({ me: null });
+    const r = await outcome(ev({ paramsId: 'org-strangers', pathname: `${MEMBERS}/`, roles: ['ADMIN'] }));
+    expect(r.thrown).toBeUndefined();
+    expect(r.data?.platformAdminOrgId).toBe('org-strangers');
+  });
+
+  it('still redirects a non-member who is not a platform admin, as today', async () => {
+    mockMyOrgsRequest.mockResolvedValueOnce({ organizations: [makeOrg({ id: 'org-a' })] });
+    mockMeRequest.mockResolvedValueOnce({ me: null });
+    const r = await outcome(ev({ paramsId: 'org-strangers', pathname: MEMBERS, roles: ['user'] }));
+    expect(r.thrown?.status).toBe(302);
+    expect(r.thrown?.location).toBe('/app/orgs/org-a/members');
+  });
+
+  it('still redirects an impersonated session (no platform role) off a non-member org', async () => {
+    mockMyOrgsRequest.mockResolvedValueOnce({ organizations: [makeOrg({ id: 'org-a' })] });
+    mockMeRequest.mockResolvedValueOnce({ me: null });
+    const r = await outcome(ev({ paramsId: 'org-strangers', pathname: MEMBERS, roles: [] }));
+    expect(r.thrown?.status).toBe(302);
+  });
+
+  it('keeps every other org page of a non-member org redirected for a platform admin', async () => {
+    for (const path of ['agents', 'memories', 'members/extra', 'settings']) {
+      mockMyOrgsRequest.mockResolvedValueOnce({ organizations: [makeOrg({ id: 'org-a' })] });
+      mockMeRequest.mockResolvedValueOnce({ me: null });
+      const r = await outcome(
+        ev({ paramsId: 'org-strangers', pathname: `/app/orgs/org-strangers/${path}`, roles: ['ADMIN'] }),
+      );
+      expect(r.thrown?.status, path).toBe(302);
+      expect(r.data?.platformAdminOrgId, path).toBeUndefined();
+    }
+  });
+
+  it('sets no flag for a member of the org (the ordinary path)', async () => {
+    mockMyOrgsRequest.mockResolvedValueOnce({ organizations: [makeOrg({ id: 'org-a' })] });
+    mockMeRequest.mockResolvedValueOnce({ me: null });
+    const r = await outcome(ev({ paramsId: 'org-a', pathname: '/app/orgs/org-a/members', roles: ['ADMIN'] }));
+    expect(r.data?.platformAdminOrgId ?? null).toBeNull();
   });
 });

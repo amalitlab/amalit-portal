@@ -35,6 +35,18 @@ describe('requireNonConsumer', () => {
     ).toBeNull();
   });
 
+  it('#3355: lets a consumer-mode platform admin through when the layout marked this org as theirs to open', async () => {
+    expect(
+      await run({ isConsumerMode: true, activeOrgId: null, platformAdminOrgId: 'org-9' }),
+    ).toBeNull();
+  });
+
+  it('#3355: still bounces a consumer when no such mark is present', async () => {
+    expect(
+      await run({ isConsumerMode: true, activeOrgId: null, platformAdminOrgId: null }),
+    ).toMatchObject({ status: 303, location: '/app/memories' });
+  });
+
   it('never bounces a non-consumer', async () => {
     expect(await run({ isConsumerMode: false, activeOrgId: 'org-1' })).toBeNull();
   });
