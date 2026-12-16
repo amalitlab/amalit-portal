@@ -44,6 +44,10 @@ describe('the next-page endpoint', () => {
     expect(await (await get('?after=c1')).json()).toEqual(page);
     expect(request.mock.calls[0][1]).toEqual({ after: 'c1', limit: 20 });
   });
+  it('is not asked for an impersonated session: 403 and no read', async () => {
+    expect(await status(run(GET, { url: new URL('http://x/page?after=c1'), locals: { token: 't', impersonation: { id: 'u9' } } }))).toBe(403);
+    expect(request).not.toHaveBeenCalled();
+  });
   it('needs a cursor, and one that is ours', async () => {
     expect(await status(get(''))).toBe(400);
     expect(await status(get('?after='))).toBe(400);

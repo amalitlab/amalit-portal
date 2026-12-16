@@ -47,6 +47,25 @@ describe('the deleted Apps list', () => {
     expect(fetchMock.mock.calls[0][0]).toBe('/app/account/deleted-apps/page?after=c1');
     expect([...t.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Show more')).toBe(false);
   });
+  it('shows the Apps "Show more" loaded, with no second pager, and keeps focus inside the page', async () => {
+    const more = Array.from({ length: 8 }, (_, i) => item(`b${i}`));
+    vi.stubGlobal('fetch', vi.fn(async (_url: string) => ({ ok: true, json: async () => ({ items: more, hasMore: false, endCursor: null }) })));
+    const t = mountIt(first(Array.from({ length: 20 }, (_, i) => item(`a${i}`)), true, 'c1'));
+    expect(t.querySelectorAll('tbody tr')).toHaveLength(20);
+    const btn = [...t.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Show more')!;
+    btn.focus();
+    btn.click();
+    await vi.waitFor(() => expect(t.querySelectorAll('tbody tr')).toHaveLength(28));
+    // No table pager next to the cursor: one way to page.
+    expect(t.textContent).not.toMatch(/Page \d+ of \d+/);
+    expect(t.querySelector('[data-testid="deleted-apps-say"]')!.textContent).toContain('8 more Apps loaded');
+    // The button went with the last page: focus is on the first new row's link, never the body.
+    expect(document.activeElement).toBe(t.querySelector('[data-app-id="b0"] a'));
+  });
+  it('says the search covers the Apps loaded so far while more remain', () => {
+    expect(mountIt(first([item('a1')], true, 'c1')).textContent).toContain('Search covers the Apps loaded so far.');
+    expect(mountIt(first([item('a1')])).textContent).not.toContain('Search covers the Apps loaded so far.');
+  });
   it('a failed next page says so and keeps what is shown', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 503 })));
     const t = mountIt(first([item('a1')], true, 'c1'));
