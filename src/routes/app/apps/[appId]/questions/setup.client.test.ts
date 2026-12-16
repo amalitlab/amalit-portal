@@ -19,7 +19,7 @@ const log = (over: Record<string, unknown> = {}) => ({
 const emptyList = { kind: 'ok', value: { total: 0, items: [] } };
 const noLog = (over: Record<string, unknown> = {}) => ({
   app: { id: 'a1', name: 'Team', urn: 'hrn:app:acme.com:team', organizationId: null },
-  filter: { status: 'pending', assignee: { kind: 'me' }, sort: 'priority', priority: [], offset: 0 }, viewerId: 'u1', impersonating: null,
+  filter: { status: 'pending', assignee: { kind: 'me' }, sort: 'priority', priority: [], search: '', offset: 0 }, viewerId: 'u1', impersonating: null,
   questions: emptyList, logs: { kind: 'ok', value: [] },
   people: { people: [person('u1', 'Ada'), person('u2', 'Bob')], withheld: false, failed: false },
   navigation: { offset: 0, count: 0, total: 0, previousHref: null, nextHref: null },
@@ -43,6 +43,12 @@ describe('the form (no log yet)', () => {
     expect(form.getAttribute('action')).toBe('?/createQuestionLog');
     expect(text(m)).toContain('Set up questions for this App');
     expect(form.querySelector('button[type=submit]')?.textContent?.trim()).toBe('Create question log');
+  });
+
+  it('carries the view’s canonical query in its action, so a refusal re-renders the same view (portal#3334)', async () => {
+    const view = { status: 'all', assignee: { kind: 'all' }, sort: 'newest', priority: ['low', 'urgent'], search: 'abc', offset: 50 };
+    const m = await mount(noLog({ filter: view }));
+    expect(setupForm(m)!.getAttribute('action')).toBe('?/createQuestionLog&status=all&assignee=all&sort=newest&priority=low%2Curgent&search=abc&offset=50');
   });
 
   it('offers the memories in a select, labelled', async () => {

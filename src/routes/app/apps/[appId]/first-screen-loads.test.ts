@@ -64,6 +64,7 @@ const h = vi.hoisted(() => {
     ChatAiConfigChoices: () => ({ chatAiConfigChoices: [] }),
     ResolveAiServiceConfigs: () => ({ resolveAiServiceConfigs: [] }),
     AppChatbotAiConfig: () => ({ app: { chatbotAiConfigId: null } }),
+    AppTeamHealth: () => ({ teamHealth: { appId: 'a1', dark: false, episodeStart: null, windowSeconds: 1800, workers: [] } }),
     AppSaturationAlarmWakeRoles: () => ({ saturationAlarmWakeRoles: { appId: 'a1', roles: [] } }),
     AppNodesPage: () => ({ appNodesPage: emptyPage }),
     Workers: () => ({ workers: { items: [{ id: 'w1', name: 'Ada', urn: 'hrn:worker:acme.com:team:ada', retiredAt: null }], total: 1 } }),
@@ -108,6 +109,8 @@ const h = vi.hoisted(() => {
     // Stops (a section of Settings, read when it is asked for): the signals page, the roster and the people who set stops.
     StopWorkers: () => ({ teamRoster: { workers: [] } }),
     StopPeople: () => ({ app: { members: [] } }),
+    // The Team tab's Hosts view (portal#3323).
+    HostWorkerView: () => ({ hostWorkerView: { items: [], total: 0, hasMore: false } }),
     // Personal data access (a section of Settings): the list, the reviewers (a manager) and the record's one-row door probe.
     AppPiiAccessList: () => ({ appPiiAccessList: { revision: 0, entries: [] } }),
     AppSecurityReviewers: () => ({ appSecurityReviewers: [] }),
@@ -176,13 +179,15 @@ const TAB_OPS: Record<string, string[]> = {
   // The roster read is #2238's and stays as it landed there.
   staff: ['Workers', 'AppTeamRoster', 'AppInstallMarks'],
   members: ['AppMembers'],
+  // portal#3323: the Team tab's Hosts view reads the host-by-worker page and nothing else.
+  hosts: ['HostWorkerView'],
   events: ['AppActivity'],
   usage: ['AppUsageAccounts'],
   agents: ['MyAgents', 'PublicAgents', 'MemberOrgIds', 'AppBootPointers', 'AppInstallMarks', 'SelfCanManage'],
   memory: ['AppNodesPage', 'AppMemoryScope', 'AppAttachedMemories', 'AppUserMemoryClasses', 'SelfCanManage'],
   keys: ['AppKeys', 'AppKeyScopes'],
   'ai-configs': ['AiServiceConfigs', 'SelfCanManage'],
-  settings: ['Workers', 'AppChatbotAiConfig', 'AppSaturationAlarmWakeRoles', 'ChatAiConfigChoices', 'ResolveAiServiceConfigs', 'SelfCanManage', 'AppMemoryScope', 'AppAttachedMemories'],
+  settings: ['Workers', 'AppChatbotAiConfig', 'AppSaturationAlarmWakeRoles', 'AppTeamHealth', 'ChatAiConfigChoices', 'ResolveAiServiceConfigs', 'SelfCanManage', 'AppMemoryScope', 'AppAttachedMemories'],
   'node-role-templates': ['RoleTemplates', 'AppViewerManages', 'ConfigMemoryChoices'],
   secrets: ['AppSecrets', 'SecretChangeRequestState'],
   tickers: ['AppTickers', 'AppTickerSettings', 'AppDeliverySettings'],
