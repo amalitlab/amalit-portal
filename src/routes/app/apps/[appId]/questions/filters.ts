@@ -171,3 +171,13 @@ export function questionsNavigation(path: string, filter: QuestionsFilter, count
     nextHref: count > 0 && next < total && next <= MAX_OFFSET ? questionsHref(path, filter, { offset: next }) : null,
   };
 }
+
+/**
+ * portal#3334. The setup form's action: the SvelteKit action name first, then the view's canonical query, so a refusal that
+ * re-renders the page at the POST address still shows the same view. A relative `?` reference replaces the whole query, so
+ * without this the POST lands on `?/createQuestionLog` alone. SvelteKit reads the action name from the first key.
+ */
+export function setupActionHref(filter: QuestionsFilter): string {
+  const query = questionsHref('', filter).slice(1);
+  return query ? `?/createQuestionLog&${query}` : '?/createQuestionLog';
+}

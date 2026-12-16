@@ -9,7 +9,7 @@ import { signinRedirectFor } from '$lib/server/session-action-guard';
 import { questionLogRefusal } from '$lib/questions/refusal';
 import { t } from '$lib/i18n/t';
 import { readAppMemoryScope } from '../app-memories';
-import { parseQuestionsFilter, questionsNavigation, questionsServerArgs } from './filters';
+import { parseQuestionsFilter, questionsHref, questionsNavigation, questionsServerArgs } from './filters';
 import { LOG_LOC, LOG_NAME, parseSetupForm, setupDeciderChoices, setupMemoryChoices } from './setup';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -113,6 +113,8 @@ export const actions: Actions = {
       if (known) return refuse(known.status, known.text, submitted);
       return refuse(500, extractGqlError(e, t('question.log.refusal.generic', 'The question log could not be set up.'), [], { transport: 'fallback' }), submitted);
     }
-    throw redirect(303, `/app/apps/${params.appId}/questions`);
+    // portal#3334: back to the view the person was on. Only the view's own parameters, re-written by the loader's parser; the path
+    // comes from the route parameter, never from the query.
+    throw redirect(303, questionsHref(`/app/apps/${params.appId}/questions`, parseQuestionsFilter(url.searchParams).filter));
   },
 };
