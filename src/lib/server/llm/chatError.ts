@@ -56,7 +56,7 @@ export const CHAT_ERROR = {
   turnLlmFailed: t('agent-chat.error.turn-llm-failed', 'Your message was saved, but the AI provider refused the call, so there is no reply. Send another message to try again.'),
   turnOutcomeUnknown: t('agent-chat.error.turn-outcome-unknown', "Your message was saved, but the AI didn't answer in time and may still have replied. Reload the chat before you send anything else."),
   turnInvalidResponse: t('agent-chat.error.turn-invalid-response', "Your message was saved, but the AI's answer couldn't be used, so there is no reply. Send another message to try again."),
-  turnQuotaExceeded: t('agent-chat.error.turn-quota-exceeded', "Your message was saved, but this App's AI allowance for today ran out before the reply. Try again tomorrow, or ask whoever manages the App."),
+  turnQuotaExceeded: t('agent-chat.error.turn-quota-exceeded', "This App's AI allowance for today ran out, so your message was not sent. Try again tomorrow, or ask whoever manages the App."),
   turnDeadline: t('agent-chat.error.turn-deadline', 'Your message was saved, but the turn ran out of time before the AI was called. Send another message to try again.'),
   turnAbandoned: t('agent-chat.error.turn-abandoned', 'Your message was saved, but the turn stopped before it finished and may not have a reply. Reload the chat before you send anything else.'),
   turnNotApplied: t('agent-chat.error.turn-not-applied', "Your message was saved, but the reply couldn't be added to the chat. Send another message to try again."),
@@ -192,7 +192,7 @@ const RETURNED_FAILURES: Readonly<Record<string, ChatErrorCode>> = {
 
 /**
  * portal#2994: the portal code for a turn the server returned without an applied reply. The user message is stored in
- * every case. A refused-reply code earns the saved-reply copy only when the server names the saved assistant message;
+ * every case but one: `turnQuotaExceeded` stored nothing (hadron-server#7007, portal#3421). A refused-reply code earns the saved-reply copy only when the server names the saved assistant message;
  * an UNKNOWN turn or one still in flight says the reply may yet exist.
  */
 export function returnedTurnCode(outcome: { state: string; errorCode: string | null; assistantMessageId: string | null }): ChatErrorCode {

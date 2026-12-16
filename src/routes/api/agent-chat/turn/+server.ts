@@ -14,8 +14,10 @@ import type { RequestHandler } from './$types';
  * - An applied turn: 200 with the reply and its routing.
  * - A thrown refusal (nothing written): the refusal's own status and fixed copy; `retryAfterSeconds` / `retryable` when
  *   the server gave them.
- * - A returned FAILED / UNKNOWN, a turn still in flight, or a replay whose reply can no longer be shown: the user message
- *   IS stored, so 409 with `partialTurn: true` and the outcome's fixed copy. The page reloads and never refills the
+ * - A returned FAILED for QUOTA_EXCEEDED: the server stored nothing (hadron-server#7007, portal#3421), so 429 with the
+ *   code and no `partialTurn`. The page keeps the typed text; a resend is a new send with a new key.
+ * - Any other returned FAILED / UNKNOWN, a turn still in flight, or a replay whose reply can no longer be shown: the
+ *   user message IS stored, so 409 with `partialTurn: true` and the outcome's fixed copy. The page reloads and never refills the
  *   input (portal#916's path): a resend would store the message twice.
  *
  * `aiConfigChoice` (the user's pick, portal#1963) goes with the turn (hadron-server#6226). A choice the server refuses
@@ -61,6 +63,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
       aiConfigChoice: choice.value,
     });
     if (outcome.kind === 'saved') {
+      if (outcome.code === 'turnQuotaExceeded') return json({ error: outcome.message, code: outcome.code }, 429);
       return json({ error: outcome.message, code: outcome.code, partialTurn: true }, 409);
     }
     return json(outcome.turn, 200);

@@ -296,6 +296,28 @@ describe('AgentChat: the server-owned turn (#2994)', () => {
     expect(box().value).toBe('');
   });
 
+  it('a quota refusal that lands after the chat was left and reopened keeps the loaded messages and the text', async () => {
+    listed = [
+      { id: 'chats:c1', loc: 'chats:c1', title: 'First chat', scope: 'private' },
+      { id: 'chats:c2', loc: 'chats:c2', title: 'Other chat', scope: 'private' },
+    ];
+    let answer!: (r: Response) => void;
+    stub(() => new Promise<Response>((r) => { answer = r; }));
+    const row = (title: string) => [...document.querySelectorAll('button')].find((b) => b.textContent?.includes(title))!;
+    await openNewChat();
+    await send('keep my words');
+    await until(() => turns().length === 1, 'the send');
+    const reads = () => bodies.filter((b) => b.url === '/api/agent-chat/resume').length;
+    row('Other chat').click();
+    await until(() => reads() === 1 && text().includes('hello there'), 'the other chat');
+    row('First chat').click();
+    await until(() => reads() === 2 && text().includes('hello there'), 'the first chat again');
+    answer(quotaRefusal());
+    await until(() => text().includes('was not sent'), 'the refusal');
+    expect(text()).toContain('hello there');
+    expect(box().value).toBe('keep my words');
+  });
+
   it('a started chat keeps its AI config picker usable, and the turn sends the pick (server#6226)', async () => {
     stub(() => json({ assistantMessage: 'ok' }));
     await openNewChat({ aiChoices: CHOICES });
