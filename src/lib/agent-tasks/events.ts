@@ -288,8 +288,9 @@ export function eventSentence(
       };
     }
     // portal#3375: sentences for the task events History showed raw. Each shows what the event's specs allow and nothing the
-    // event does not carry: no hand-back text (cor:agt:050:29), no waiting reason (cor:agt:050:15), no question option, text or
-    // reason, and no property value (cor:agt:050:11, :28).
+    // event does not carry: no hand-back text, no waiting reason, no question option, text or reason, no property value
+    // (hrn:node:hadronmemory.com:specs:cor:agt:050:11, hrn:node:hadronmemory.com:specs:cor:agt:050:15,
+    // hrn:node:hadronmemory.com:specs:cor:agt:050:29).
     case 'task.handed-back': {
       const reason = handBackReason(p.code);
       return { known: true, text: reason
