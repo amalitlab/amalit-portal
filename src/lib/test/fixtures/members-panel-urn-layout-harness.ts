@@ -6,6 +6,7 @@ import { mount, tick, unmount, type ComponentProps } from 'svelte';
 import { superValidate } from 'sveltekit-superforms';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import type { App } from '$lib/types';
+import { beginEnhanced } from '../stubs/app-forms';
 import AppMembersPanel from '../../../routes/app/apps/[appId]/AppMembersPanel.svelte';
 import { addAppMemberSchema, ensureAppMemberSchema, removeAppMemberSchema } from '../../../routes/app/apps/[appId]/schema';
 
@@ -42,5 +43,43 @@ export async function mountMembersPanel(target: HTMLElement, variant: MembersPan
   await tick();
   [...target.querySelectorAll('button')].find((b) => !b.form && b.textContent?.trim() === 'Add member')?.click();
   await tick();
+  return () => unmount(component);
+}
+
+/** portal#3336: one member whose email has no break point, for scripts/test-members-panel-email-layout.mjs. */
+export const LONG_EMAIL = 'ada.lovelace.with.a.long.address@example-organization.com';
+
+/** `pending` picks another role and holds the request open, so the "Saving" line stays up. */
+export async function mountMemberRow(target: HTMLElement, pending: boolean) {
+  const app: App = {
+    id: 'a1', name: 'Digest', urn: 'hrn:app:example.com:digest', organizationId: 'o1', agentId: 'ag1',
+    appType: 'AGENT', role: 'OWNER', description: null, agentTools: [], expiresAt: null,
+    createUserPermission: 'DENY', identifyUserMethod: 'USER_ID', sessionTimeoutSeconds: 3600, anonymousTtlDays: 30,
+    agent: { id: 'ag1', urn: 'hrn:agent:example.com:one', name: 'One', description: null, installationPolicy: { memberRoles: ['member', 'admin'], maxMembers: 'unlimited' } },
+    agents: [], availableMemberRoles: ['member', 'admin'],
+    surfaces: [], memberCount: 1, trainingMode: false, createdAt: '2026-01-01T00:00:00Z', updatedAt: null,
+  };
+  const props: ComponentProps<typeof AppMembersPanel> = {
+    app,
+    members: [{ appId: 'a1', userId: 'u2', role: 'member', user: { id: 'u2', handle: 'ada', githubUsername: null, name: 'Ada Lovelace', avatarUrl: null, email: LONG_EMAIL }, createdAt: '2026-01-01T00:00:00Z', updatedAt: null }],
+    membersError: false, membersWithheld: false,
+    addMemberForm: await superValidate(zod4(addAppMemberSchema), { errors: false }),
+    ensureMemberForm: await superValidate(zod4(ensureAppMemberSchema), { errors: false, id: 'ensure-member' }),
+    removeMemberForm: await superValidate(zod4(removeAppMemberSchema), { errors: false }),
+    form: null,
+  };
+  const component = mount(AppMembersPanel, { target, props });
+  await tick();
+  if (pending) {
+    const select = target.querySelector<HTMLSelectElement>('select[data-user-id="u2"]')!;
+    const form = select.form!;
+    // Keeps the browser from posting the fixture page; the enhanced submit is started by hand below.
+    form.requestSubmit = () => {};
+    select.value = 'admin';
+    select.dispatchEvent(new Event('change', { bubbles: true }));
+    await tick();
+    await beginEnhanced(form);
+    await tick();
+  }
   return () => unmount(component);
 }

@@ -299,9 +299,9 @@
           <div class="flex-1 min-w-0">
             <p class="font-medium text-zinc-900 truncate dark:text-white">{labelOf(m.userId)}</p>
             {#if m.user.githubUsername}
-              <p class="text-xs text-zinc-500">@{m.user.githubUsername}</p>
+              <p class="text-xs text-zinc-500 break-all">@{m.user.githubUsername}</p>
             {:else if m.user.email}
-              <p class="text-xs text-zinc-500">{m.user.email}</p>
+              <p class="text-xs text-zinc-500 break-all">{m.user.email}</p>
             {/if}
           </div>
 
