@@ -108,6 +108,10 @@ const h = vi.hoisted(() => {
     // Stops (a section of Settings, read when it is asked for): the signals page, the roster and the people who set stops.
     StopWorkers: () => ({ teamRoster: { workers: [] } }),
     StopPeople: () => ({ app: { members: [] } }),
+    // Personal data access (a section of Settings): the list, the reviewers (a manager) and the record's one-row door probe.
+    AppPiiAccessList: () => ({ appPiiAccessList: { revision: 0, entries: [] } }),
+    AppSecurityReviewers: () => ({ appSecurityReviewers: [] }),
+    PiiAccessRecords: () => ({ piiAccessRecords: { hasMore: false, endCursor: null, items: [] } }),
     // Channels (a section of Settings, read when it is asked for): the list, the register and the viewer's manage audit.
     // No shared memory, so no per-memory write audit is read.
     AppChannelsApp: () => ({ app: { id: 'a1', name: 'Team', urn: 'hrn:app:acme.com:team', organizationId: null, defaultChannel: null, sharedMemory: null } }),
@@ -184,6 +188,8 @@ const TAB_OPS: Record<string, string[]> = {
   tickers: ['AppTickers', 'AppTickerSettings', 'AppDeliverySettings'],
   stops: ['TeamStopSignals', 'AppViewerManages', 'StopWorkers', 'StopPeople'],
   register: ['ActionRegisterAgentOptions'],
+  // A manager reads the reviewers and needs no probe of the record; the hint is shared with Stops.
+  'pii-access': ['AppPiiAccessList', 'AppViewerManages', 'AppSecurityReviewers'],
   channels: ['AppChannelsApp', 'AppChannels', 'RegisterEntriesByOwner', 'Workers', 'AppInstalledAgents', 'SelfCanManage'],
   client: ['SelfCanManage', 'AppKeys'],
 };
@@ -192,7 +198,7 @@ const opSet = () => [...new Set(h.ops)].sort();
 const expected = (tab: string) => [...new Set([...FRAME, ...TAB_OPS[tab]])].sort();
 /** App Keys, AI Service Configs and Node-role templates are sections of Settings. A link that still says `?tab=keys` opens Settings with that
  *  section open, so its first screen is Settings' reads plus the section's own. */
-const SECTION_TABS = ['keys', 'ai-configs', 'node-role-templates', 'secrets', 'tickers', 'stops', 'channels', 'register', 'agents'];
+const SECTION_TABS = ['keys', 'ai-configs', 'node-role-templates', 'secrets', 'tickers', 'stops', 'channels', 'register', 'pii-access', 'agents'];
 const expectedOpening = (tab: string) => SECTION_TABS.includes(tab)
   ? [...new Set([...FRAME, ...TAB_OPS.settings, ...TAB_OPS[tab]])].sort()
   : expected(tab);

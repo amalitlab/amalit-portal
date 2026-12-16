@@ -19,11 +19,11 @@ describe('resolveTabIntent', () => {
   });
 
   // App Keys, AI Service Configs, Node-role templates, Secrets, Tickers, Stops, Channels, the Action register and Agents are sections of Settings now: their old tab ids resolve to Settings (below).
-  it.each(APP_TAB_IDS.filter((tab) => !['keys', 'ai-configs', 'node-role-templates', 'secrets', 'tickers', 'stops', 'channels', 'register', 'agents'].includes(tab)))('accepts the known tab id %s', (tab) => {
+  it.each(APP_TAB_IDS.filter((tab) => !['keys', 'ai-configs', 'node-role-templates', 'secrets', 'tickers', 'stops', 'channels', 'register', 'pii-access', 'agents'].includes(tab)))('accepts the known tab id %s', (tab) => {
     expect(intent(`tab=${tab}`).initialTab).toBe(tab);
   });
 
-  it.each(['keys', 'ai-configs', 'node-role-templates', 'secrets', 'tickers', 'stops', 'channels', 'register', 'agents'])('resolves the retired tab id %s to Settings, with that section open', (id) => {
+  it.each(['keys', 'ai-configs', 'node-role-templates', 'secrets', 'tickers', 'stops', 'channels', 'register', 'pii-access', 'agents'])('resolves the retired tab id %s to Settings, with that section open', (id) => {
     expect(intent(`tab=${id}`).initialTab).toBe('settings');
     expect(resolveSectionIntent(new URLSearchParams(`tab=${id}`))).toBe(id);
     expect(visibleTabFor(id)).toBe('settings');

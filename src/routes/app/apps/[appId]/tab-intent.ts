@@ -41,6 +41,7 @@ export const APP_TAB_IDS = [
   'stops',
   'channels',
   'register',
+  'pii-access',
   'client',
 ] as const;
 
@@ -82,6 +83,7 @@ export const SETTINGS_SECTION_IDS = [
   'stops',
   'channels',
   'register',
+  'pii-access',
   'agents',
   'danger-zone',
 ] as const;
@@ -100,6 +102,7 @@ export const SECTION_DATA_TAB: Partial<Record<SettingsSectionId, AppTabId>> = {
   stops: 'stops',
   channels: 'channels',
   register: 'register',
+  'pii-access': 'pii-access',
   agents: 'agents',
 };
 
@@ -113,6 +116,7 @@ const TAB_TO_SECTION: Record<string, SettingsSectionId> = {
   stops: 'stops',
   channels: 'channels',
   register: 'register',
+  'pii-access': 'pii-access',
   agents: 'agents',
 };
 
