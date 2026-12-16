@@ -205,9 +205,10 @@ export const load: LayoutServerLoad = async ({ locals, url, params, cookies, par
   // the nav list and the switcher stay memberships-only, every other org page
   // still rewrites, and the flag below only lets the page's own guard through.
   // The roles are a display hint from the session token; the server decides.
-  const platformAdminOrgId =
-    paramsId &&
-    sessionUser.roles?.some((r) => r === 'ADMIN' || r === 'OWNER') &&
+  const isPlatformAdmin = sessionUser.roles?.some((r) => r === 'ADMIN' || r === 'OWNER') === true;
+  const platformAdminOrgId: string | null =
+    paramsId !== undefined &&
+    isPlatformAdmin &&
     !memberOrgs.some((o) => o.id === paramsId) &&
     isOrgMembersPath(url.pathname)
       ? paramsId

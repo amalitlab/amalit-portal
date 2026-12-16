@@ -51,7 +51,7 @@ function sessionIsPlatformAdmin(roles: readonly string[] | undefined): boolean {
 // schema's SHAPE, so same-shaped forms (Remove/Impersonate, Add/Update) shared one client
 // store. The actions answer under the same id, or the client would ignore their result.
 export const load: PageServerLoad = async ({ params, locals, parent }) => {
-  await requireNonConsumer(parent);
+  await requireNonConsumer(parent, params.id);
   const client = gqlClient(locals.token);
   // The "Add existing user" picker searches on demand via /api/users/search —
   // we deliberately no longer bulk-load every user (with their emails) into the
