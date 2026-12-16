@@ -18,7 +18,7 @@ vi.mock('@sveltejs/kit/hooks', () => ({
 import { handle } from './hooks.server';
 
 // #3422: platform-admin exceptions in the pages (the members page among them)
-// rely on an impersonated session having no roles (cor:acl:100:03).
+// rely on an impersonated session having no roles (hrn:node:hadronmemory.com:specs:cor:acl:100:03).
 const exp = Math.floor(Date.now() / 1000) + 3600;
 
 /** An unsigned token: the hook only decodes the claims. */
