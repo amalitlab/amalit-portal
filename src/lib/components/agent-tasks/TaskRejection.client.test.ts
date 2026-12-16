@@ -5,8 +5,8 @@ import TaskRejection from './TaskRejection.svelte';
 const mounted: { unmount: () => void }[] = [];
 afterEach(() => { while (mounted.length) mounted.pop()!.unmount(); });
 
-async function mountWith(rejection: unknown, status: string | null = 'BACKLOG') {
-  const m = mountComponent(TaskRejection as never, { rejection, status } as never);
+async function mountWith(rejection: unknown, status: string | null = 'BACKLOG', hasAssignee = false) {
+  const m = mountComponent(TaskRejection as never, { rejection, status, hasAssignee } as never);
   mounted.push(m);
   await tick(2);
   return m.target as HTMLElement;
@@ -41,6 +41,14 @@ describe('TaskRejection (portal#3004)', () => {
     expect(line.getAttribute('data-parked')).toBe('true');
     expect(line.querySelector('h2')?.textContent).toContain('Rejected');
     expect(line.className).toContain('amber');
+  });
+
+  // Jill's P2 on the delta: the current state is Backlog AND no assignee, as the ruling says.
+  it('reads as an earlier rejection when a backlog task has been given an assignee', async () => {
+    const root = await mountWith({ code: 'REFUSED', text: null, rejectedAt: '2026-12-16T10:00:00Z' }, 'BACKLOG', true);
+    const line = root.querySelector('[data-testid="task-rejection"]')!;
+    expect(line.getAttribute('data-parked')).toBe('false');
+    expect(line.querySelector('h2')?.textContent).toContain('Earlier rejection');
   });
 
   it.each(['PENDING', 'STARTED', 'FINISHED', 'CANCELLED'])('reads as an earlier rejection, in neutral colours, once the task is %s', async (status) => {

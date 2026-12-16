@@ -10,10 +10,10 @@
    * task.rejected event carries the code only. Nothing shows when there is none. The text is the assignee's own and is
    * shown as text, never as markup.
    */
-  let { rejection, status }: { rejection?: AgentTaskRejection | null; status?: string | null } = $props();
+  let { rejection, status, hasAssignee = false }: { rejection?: AgentTaskRejection | null; status?: string | null; hasAssignee?: boolean } = $props();
   // The server keeps the latest rejection on the task for good (a later one replaces it). It is news only while the task
-  // is still parked in the backlog; once the owner reassigned, started or ended it, it reads as history, in neutral colours.
-  const parked = $derived(status === 'BACKLOG');
+  // is still parked (in the backlog with no assignee, hrn:node:hadronmemory.com:specs:cor:agt:050:02); once the owner reassigned, started or ended it, it reads as history, in neutral colours.
+  const parked = $derived(status === 'BACKLOG' && !hasAssignee);
 </script>
 
 {#if rejection}
