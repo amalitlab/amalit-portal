@@ -7,6 +7,8 @@ import {
   UPDATE_MEMBER_MUTATION,
 } from '$lib/server/queries';
 
+import { ClientError } from 'graphql-request';
+
 const mockRequest = vi.fn();
 vi.mock('$lib/server/api', () => ({
   gqlClient: () => ({ request: mockRequest }),
@@ -360,4 +362,56 @@ describe('org members invite action', () => {
     expect(result).toMatchObject({ status: 500 });
     expect(superFormFrom(result)?.message).toEqual({ type: 'error', text: 'boom' });
   });
+});
+
+
+// #3328 (cor:dmo:040:03): the server refuses an owner grant, owner change or owner removal from anyone but an
+// organization owner or a platform admin (FORBIDDEN), and a change that would leave no live owner (CONFLICT). Both
+// reach the reader as their own refusal, not as a 500, and keep the server's words.
+function refusal(code: string, text: string) {
+  return new ClientError(
+    { status: 200, headers: new Headers(), errors: [{ message: text, extensions: { code } }] } as never,
+    { query: 'mutation { x }' },
+  );
+}
+const OWNER_DOORS: Array<[string, (f: Record<string, string>) => Promise<unknown>, Record<string, string>]> = [
+  ['add', runAdd, { userId: 'user-2', role: 'OWNER' }],
+  ['update', runUpdate, { userId: 'user-2', role: 'OWNER' }],
+  ['remove', runRemove, { userId: 'user-2' }],
+  ['invite', runInvite, { name: 'Ada', memberRole: 'OWNER' }],
+];
+
+describe('org members owner-door refusals (#3328)', () => {
+  it.each(OWNER_DOORS)('%s: FORBIDDEN answers 403 with the server\'s words and no success', async (_n, run, fields) => {
+    mockRequest.mockRejectedValueOnce(refusal('FORBIDDEN', 'Only an owner may do this.'));
+    const result = await run(fields);
+    expect(result).toMatchObject({ status: 403 });
+    expect(superFormFrom(result)?.message).toEqual({ type: 'error', text: 'Only an owner may do this.' });
+  });
+
+  it.each(OWNER_DOORS)('%s: CONFLICT answers 409 with the server\'s words and no success', async (_n, run, fields) => {
+    mockRequest.mockRejectedValueOnce(refusal('CONFLICT', 'An organization needs one owner.'));
+    const result = await run(fields);
+    expect(result).toMatchObject({ status: 409 });
+    expect(superFormFrom(result)?.message).toEqual({ type: 'error', text: 'An organization needs one owner.' });
+  });
+
+  it.each(OWNER_DOORS)('%s: an unrelated failure is still a 500', async (_n, run, fields) => {
+    mockRequest.mockRejectedValueOnce(refusal('INTERNAL_SERVER_ERROR', 'boom'));
+    expect(await run(fields)).toMatchObject({ status: 500 });
+  });
+});
+
+describe('org members load() isPlatformAdmin (#3328)', () => {
+  async function loadWithRoles(roles: string[] | undefined | null) {
+    mockRequest.mockResolvedValueOnce({ organization: fakeOrg });
+    const { load } = await importMod();
+    const ev = loadEv({ userId: 'user-1' });
+    (ev.locals as { user: unknown }).user = roles === null ? null : { id: 'user-1', roles };
+    return (await load(ev)) as { isPlatformAdmin: boolean };
+  }
+  it.each([[['ADMIN'], true], [['OWNER'], true], [['USER', 'ADMIN'], true], [['USER'], false], [[], false], [undefined, false], [null, false]])(
+    'roles %j gives %s', async (roles, expected) => {
+      expect((await loadWithRoles(roles as string[] | undefined | null)).isPlatformAdmin).toBe(expected);
+    });
 });
