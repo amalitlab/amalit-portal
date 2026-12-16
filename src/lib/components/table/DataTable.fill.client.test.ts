@@ -63,8 +63,12 @@ function fakeObserver() {
     /** What the FILL machinery watches (#2503: attributed by observer, not by element). The scroll cue
      *  (#2461) owns the one ResizeObserver that watches the scroller, in every mode; fill's observer is any
      *  other instance. So an element fill watches is found whatever it is, even the scroller's own table,
-     *  and the cue's observations can never be mistaken for fill's. */
-    fillWatched(scroller: Element) { return instances.filter((i) => !i.targets.has(scroller)).flatMap((i) => [...i.targets]); },
+     *  and the cue's observations can never be mistaken for fill's. The header's observer (#3386) watches only the `<thead>`,
+     *  in every mode, and is left out the same way. */
+    fillWatched(scroller: Element) {
+      const header = scroller.querySelector('thead')!;
+      return instances.filter((i) => !i.targets.has(scroller) && !i.targets.has(header)).flatMap((i) => [...i.targets]);
+    },
     resized(el: Element) { for (const i of instances) if (i.targets.has(el)) i.cb(); },
   };
 }
@@ -120,8 +124,8 @@ describe('DataTable fills the window (portal#2193)', () => {
     try {
       const scroller = mountTable({ rows: 60, headerHeight: 120, bounded: true });
       expect(fake.fillWatched(scroller)).toEqual([]);
-      // fillWatched() ignores the scroller's own observer, so also pin that bounded mode made no OTHER one: the cue's is the only instance.
-      expect(fake.instanceCount).toBe(1);
+      // fillWatched() ignores the cue's and the header's observers, so also pin that bounded mode made no OTHER one.
+      expect(fake.instanceCount).toBe(2);
       // The scroll cue (#2461) keeps its own single resize listener in every mode; fill adds none. The height does
       // not move on a resize below, so the one listener is not fill's. Cue behaviour is pinned in DataTable.scrollCue.client.test.ts.
       expect(add.mock.calls.filter(([type]) => type === 'resize')).toHaveLength(1);

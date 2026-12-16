@@ -151,6 +151,18 @@
     }
     return { siblings, parents };
   }
+  // portal#3386: focus() counts a control under the sticky header as already in view, so Shift+Tab
+  // left it covered. The scroller's scroll padding is the header's measured height (it differs
+  // with sort buttons and wrapping), in every column.
+  let headerEl = $state<HTMLElement>();
+  let headerPx = $state(0);
+  $effect(() => {
+    const header = headerEl;
+    if (!header || typeof ResizeObserver === 'undefined') return;
+    const resizes = new ResizeObserver(() => { headerPx = header.offsetHeight; });
+    resizes.observe(header);
+    return () => resizes.disconnect();
+  });
   // Fill mode only: a bounded table keeps one fixed height, so it neither observes nor listens.
   // The header above can change height (a banner, wrapped filters, tabs) and the window can be
   // resized: re-measure on either, so no page needs to guess. A banner that mounts or unmounts
@@ -270,9 +282,9 @@
      scroll and the pagination footer below stays visible. The `<thead>`
      is sticky so column headers remain while the body scrolls. -->
 <div class="relative" style="{phoneEndColumnWidth !== undefined ? `--scroll-cue-pin: ${phoneEndColumnWidth}px;` : ''}{phoneStartColumnWidth !== undefined ? ` --scroll-cue-start-pin: ${phoneStartColumnWidth}px;` : ''}">
-<div bind:this={scrollerEl} use:scrollHint data-testid="data-table-scroller" class="overflow-auto rounded-lg border border-zinc-200 dark:border-zinc-800" style="max-height: {scrollerMaxHeight};">
+<div bind:this={scrollerEl} use:scrollHint data-testid="data-table-scroller" class="overflow-auto rounded-lg border border-zinc-200 dark:border-zinc-800" style="max-height: {scrollerMaxHeight}; scroll-padding-top: {headerPx}px;">
   <table aria-labelledby={labelledBy} class="table-fixed w-[var(--table-desktop-w)] max-sm:w-[var(--phone-table-w)] text-sm" style="--table-desktop-w: {desktopTableWidth}; --phone-table-w: {phoneTableWidth};{phoneEndColumnWidth !== undefined ? ` --phone-end-w: ${phoneEndColumnWidth}px;` : ''}{phoneStartColumnWidth !== undefined ? ` --phone-start-w: ${phoneStartColumnWidth}px;` : ''}">
-    <thead>
+    <thead bind:this={headerEl}>
       {#each table.getHeaderGroups() as headerGroup (headerGroup.id)}
         <tr class="text-left text-xs font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
           {#each headerGroup.headers as header (header.id)}
