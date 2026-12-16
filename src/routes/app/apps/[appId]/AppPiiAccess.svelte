@@ -178,7 +178,7 @@
               {/each}
             </ul>
           {/if}
-          <button type="button" onclick={() => (pickerOpen = true)} disabled={people.length >= MAX_REVIEWERS} class="rounded-lg px-3 py-1.5 text-sm font-medium text-indigo-700 hover:bg-indigo-50 disabled:opacity-50 dark:text-indigo-300 dark:hover:bg-indigo-950/40">{t('app.pii.reviewers.add', 'Add reviewer')}</button>
+          <button type="button" aria-haspopup="dialog" aria-expanded={pickerOpen} onclick={() => (pickerOpen = true)} disabled={people.length >= MAX_REVIEWERS} class="rounded-lg px-3 py-1.5 text-sm font-medium text-indigo-700 hover:bg-indigo-50 disabled:opacity-50 dark:text-indigo-300 dark:hover:bg-indigo-950/40">{t('app.pii.reviewers.add', 'Add reviewer')}</button>
           <p class="text-sm text-zinc-500 dark:text-zinc-400">{t('app.pii.reviewers.help', 'Saving replaces all reviewers. Saving none names nobody.')}</p>
           <button type="submit" disabled={busy !== null} class="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">{t('app.pii.save', 'Save')}</button>
           <LiveRegion data-testid="pii-reviewers-say">
