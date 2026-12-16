@@ -27,7 +27,7 @@ const member = (id: string, name: string, role: string) => ({
 const OTHERS = [member('o2', 'Olga', 'OWNER'), member('u2', 'Ada', 'CONTRIBUTOR')];
 
 /** `me` is the caller. `myRole: null` = not a member of the organization. */
-async function mountMembers(myRole: string | null, isPlatformAdmin = false) {
+async function mountMembers(myRole: string | null, isPlatformAdmin = false, platformAdminOrgId: string | null = null) {
   const members = [...(myRole ? [member('me', 'Me', myRole)] : []), ...OTHERS];
   setStubPage('https://example.test/app/orgs/org-1/members', { id: 'org-1' });
   const [addForm, updateForm, removeForm, leaveForm, impersonateForm, inviteForm] = await Promise.all(
@@ -36,7 +36,7 @@ async function mountMembers(myRole: string | null, isPlatformAdmin = false) {
   );
   const m = mountComponent(Page as never, {
     data: {
-      org: { id: 'org-1', name: 'Acme', members },
+      org: { id: 'org-1', name: 'Acme', urn: 'hrn:org:acme', members }, platformAdminOrgId,
       currentUserId: 'me', isImpersonating: false, isPlatformAdmin, users: [],
       addForm, updateForm, removeForm, leaveForm, impersonateForm, inviteForm,
     },
@@ -111,5 +111,18 @@ describe('org members: owner-role controls (#3328)', () => {
     for (const sel of ['#role', '#inviteRole']) {
       expect(optionValues(t, sel)).toEqual(['READER', 'CONTRIBUTOR', 'ADMIN']);
     }
+  });
+});
+
+describe('#3355: a non-member platform admin is told which organization this is', () => {
+  it('names the organization, once, with its URN, when the layout marked the page', async () => {
+    const t = await mountMembers(null, true, 'org-1');
+    const head = t.querySelector('[data-testid="platform-admin-org"]');
+    expect(head?.textContent).toContain('Acme');
+    expect(head?.textContent).toContain('hrn:org:acme');
+  });
+  it('shows no such block to an ordinary member', async () => {
+    const t = await mountMembers('ADMIN', false);
+    expect(t.querySelector('[data-testid="platform-admin-org"]')).toBeNull();
   });
 });

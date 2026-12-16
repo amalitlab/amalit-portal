@@ -883,6 +883,14 @@ describe('+layout.server.ts — #3355 non-member platform admin on the members p
     expect(r.thrown?.location).toBe('/app/orgs/org-a/members');
   });
 
+  it('still redirects a session whose only platform role is another one (e.g. BILLING)', async () => {
+    mockMyOrgsRequest.mockResolvedValueOnce({ organizations: [makeOrg({ id: 'org-a' })] });
+    mockMeRequest.mockResolvedValueOnce({ me: null });
+    const r = await outcome(ev({ paramsId: 'org-strangers', pathname: MEMBERS, roles: ['BILLING'] }));
+    expect(r.thrown?.status).toBe(302);
+    expect(r.thrown?.location).toBe('/app/orgs/org-a/members');
+  });
+
   it('still redirects an impersonated session (no platform role) off a non-member org', async () => {
     mockMyOrgsRequest.mockResolvedValueOnce({ organizations: [makeOrg({ id: 'org-a' })] });
     mockMeRequest.mockResolvedValueOnce({ me: null });
