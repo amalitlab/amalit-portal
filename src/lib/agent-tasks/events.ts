@@ -1,5 +1,6 @@
 import { t } from '$lib/i18n/t';
 import { parseUrnV2 } from '$lib/urn/parse-urn';
+import { handBackLabel } from './hand-back';
 import { partyName } from './status';
 import type { AgentTaskParty, AgentTeamEvent } from './types';
 
@@ -239,6 +240,14 @@ export function eventSentence(
     }
     case 'task.parked':
       return { known: true, text: t('app.tasks.history.parked', 'moved it to backlog') };
+    case 'task.rejected': {
+      // portal#3004 (hadron-server#6054): the event carries the reason code only; the text is read from AgentTask.rejection.
+      const code = str(p.code);
+      return {
+        known: true,
+        text: code ? t('app.tasks.history.rejected-code', 'rejected it: {reason}', { reason: handBackLabel(code) }) : t('app.tasks.history.rejected', 'rejected it'),
+      };
+    }
     case 'task.ready':
       return { known: true, text: t('app.tasks.history.ready', 'made it ready to be worked') };
     case 'task.edited': {

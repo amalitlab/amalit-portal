@@ -1,6 +1,7 @@
 <script lang="ts">
   import TaskFindings from '$lib/components/agent-tasks/TaskFindings.svelte';
   import TaskHandBack from '$lib/components/agent-tasks/TaskHandBack.svelte';
+  import TaskRejection from '$lib/components/agent-tasks/TaskRejection.svelte';
   import TaskProperties from '$lib/components/agent-tasks/TaskProperties.svelte';
   import TaskReview from '$lib/components/agent-tasks/TaskReview.svelte';
   import TaskPlanning from '$lib/components/agent-tasks/TaskPlanning.svelte';
@@ -363,6 +364,7 @@
   {/if}
 
   <TaskHandBack handBack={task.handBack} />
+  <TaskRejection rejection={task.rejection} />
 
   <!-- portal#1697: above Properties, whose pr.* and review.* keys are mirrors of what this section reads. -->
   <LazySection appId={data.app.id} taskId={task.id} version={data.task} section="review" label={t('app.tasks.review.loading', 'Loading review…')}>

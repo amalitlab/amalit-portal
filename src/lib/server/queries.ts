@@ -6214,6 +6214,9 @@ export const AGENT_TASK_DETAIL_QUERY = /* GraphQL */ `
       # 1475888f or later — a server without the field rejects this whole read, so the portal
       # deploys only after production serves it (#1575's Order).
       handBack { code text handedBackAt }
+      # portal#3004 (hadron-server#6054): a server without the field rejects this whole read, so the portal deploys
+      # only after production serves it (the schema snapshot on main already has it).
+      rejection { code text rejectedAt }
       properties
       # portal#1607 (hadron-server#3137): the outside item this task claimed; needs a server serving 986a7cbd or later.
       externalId
@@ -6517,6 +6520,13 @@ export const PARK_AGENT_TASK_MUTATION = /* GraphQL */ `
 export const HAND_BACK_AGENT_TASK_MUTATION = /* GraphQL */ `
   mutation HandBackAgentTask($taskRef: ID!, $reason: AgentTaskHandBackInput!) {
     handBackAgentTask(taskRef: $taskRef, reason: $reason) { id }
+  }
+`;
+
+/** portal#3004 (hadron-server#6054): the assignee of a pending or started task rejects it to the backlog; the reason is required. */
+export const REJECT_AGENT_TASK_MUTATION = /* GraphQL */ `
+  mutation RejectAgentTask($taskRef: ID!, $reason: AgentTaskHandBackInput!) {
+    rejectAgentTask(taskRef: $taskRef, reason: $reason) { id }
   }
 `;
 

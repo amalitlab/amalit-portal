@@ -49,6 +49,13 @@ export interface AgentTaskHandBack {
   handedBackAt: string;
 }
 
+/** portal#3004 (hadron-server#6054): why the assignee rejected the task; the text lives on the task, never on the event. */
+export interface AgentTaskRejection {
+  code: string;
+  text: string | null;
+  rejectedAt: string;
+}
+
 /** A board or tree row. */
 export interface AgentTaskRow {
   /** Missing data stays unknown; the blocked flag is never reconstructed from relations. */
@@ -114,6 +121,8 @@ export interface AgentTaskDetail extends AgentTaskRow {
   sessionEndRequest: AgentTaskSessionEndRequest | null;
   /** portal#1571: the latest hand-back (hadron-server#2651); null when the task was never handed back. */
   handBack?: AgentTaskHandBack | null;
+  /** portal#3004: the latest rejection (hadron-server#6054); null when the task was never rejected. */
+  rejection?: AgentTaskRejection | null;
   /**
    * portal#1340 (hadron-server#2420): the task's OWN optional JSON object, opaque to the platform.
    * Never inherited from a parent; null when unset. The detail query selects it, so it needs a server that has the field
