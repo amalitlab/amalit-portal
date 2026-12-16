@@ -15,6 +15,7 @@ import {
   DELETE_SCOPE_MUTATION,
   ORG_SKILL_BUNDLE_QUERY,
   ORG_SYSTEM_MEMORY_IDS_QUERY,
+  SELF_CAN_READ_QUERY,
   SKILL_PLAN_EXPORT_QUERY,
   SKILL_PLAN_STATUS_QUERY,
 } from '$lib/server/queries';
@@ -36,7 +37,7 @@ async function post(body: unknown, token: string | null = 'tok') {
       body: typeof body === 'string' ? body : JSON.stringify(body),
     }),
     params: { id: 'org-1' },
-    locals: { token },
+    locals: { token, user: token ? { id: 'user-1' } : null },
   } as never);
   return { status: res.status, body: await res.json() };
 }
@@ -70,6 +71,7 @@ function route(opts: {
       if (opts.deleteThrows) throw new Error('delete boom');
       return { deleteScope: !opts.deleteFalse };
     }
+    if (query === SELF_CAN_READ_QUERY) return { effectiveAccess: { canRead: true } };
     if (query === ORG_SYSTEM_MEMORY_IDS_QUERY) {
       if (opts.systemThrow) throw new Error('system boom');
       const items = opts.system ?? [];
@@ -192,6 +194,17 @@ describe('POST /app/orgs/[id]/tasks/plugin', () => {
     expect(r.status).toBe(200);
     expect((r.body as { scopeIncomplete: boolean }).scopeIncomplete).toBe(false);
     expect(mockRequest.mock.calls.filter(([q]) => q === ORG_SYSTEM_MEMORY_IDS_QUERY)).toHaveLength(1);
+  });
+
+  it('#3343: an org with no READABLE memory is no-memories, and nothing is scoped or planned', async () => {
+    route({ memories: [], system: [{ id: 'sys-1', appId: null }] });
+    const answer = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation(async (query: string, vars?: Record<string, unknown>) =>
+      query === SELF_CAN_READ_QUERY ? { effectiveAccess: { canRead: false } } : answer(query, vars),
+    );
+    const r = await post({ host: 'claudeSkill' });
+    expect(r).toEqual({ status: 409, body: { code: 'no-memories' } });
+    expect(mockRequest.mock.calls.filter(([q]) => q === CREATE_SCOPE_MUTATION || q === SKILL_PLAN_EXPORT_QUERY || q === SKILL_PLAN_STATUS_QUERY)).toHaveLength(0);
   });
 
   it('an org with no memories issues NO skillPlan at all', async () => {

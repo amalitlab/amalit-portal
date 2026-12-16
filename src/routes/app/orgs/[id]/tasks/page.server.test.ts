@@ -16,6 +16,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   NODE_PROPERTIES_READ_QUERY,
   ORG_SYSTEM_MEMORY_IDS_QUERY,
+  SELF_CAN_READ_QUERY,
   ORG_TASK_MEMORY_IDS_QUERY,
   RUNNABLE_NODES_QUERY,
 } from '$lib/server/queries';
@@ -36,7 +37,7 @@ async function importLoad() {
 function ev(orgId = 'org-1') {
   return {
     params: { id: orgId },
-    locals: { token: 'tok' },
+    locals: { token: 'tok', user: { id: 'user-1' } },
   } as unknown as Parameters<Awaited<ReturnType<typeof importLoad>>>[0];
 }
 
@@ -50,6 +51,7 @@ function route(opts: {
 }) {
   mockRequest.mockImplementation(async (query: string) => {
     // #1689: the org's system-class memories are a request of their own.
+    if (query === SELF_CAN_READ_QUERY) return { effectiveAccess: { canRead: true } };
     if (query === ORG_SYSTEM_MEMORY_IDS_QUERY) {
       if (opts.systemThrow) throw new Error('system boom');
       const items = opts.system ?? [];
@@ -160,6 +162,7 @@ describe('org tasks load()', () => {
     routeAction({ node: storedTask({ memoryId: 'sys-1' }) });
     const base = mockRequest.getMockImplementation()!;
     mockRequest.mockImplementation(async (q: string, v: unknown) => {
+      if (q === SELF_CAN_READ_QUERY) return { effectiveAccess: { canRead: true } };
       if (q === ORG_SYSTEM_MEMORY_IDS_QUERY) throw new Error('system boom');
       return base(q, v);
     });
@@ -300,7 +303,7 @@ function actionEv(fields: Record<string, string>, orgId = 'org-1', token: string
   return {
     request: new Request('http://x/app/orgs/org-1/tasks?/setExport', { method: 'POST', body }),
     params: { id: orgId },
-    locals: { token },
+    locals: { token, user: token ? { id: 'user-1' } : null },
   } as unknown as Parameters<Awaited<ReturnType<typeof importActions>>['setExport']>[0];
 }
 
@@ -325,6 +328,7 @@ function routeAction(opts: {
 }) {
   const writes: Array<[string, unknown]> = [];
   mockRequest.mockImplementation(async (query: string, vars: unknown) => {
+    if (query === SELF_CAN_READ_QUERY) return { effectiveAccess: { canRead: true } };
     if (query === ORG_SYSTEM_MEMORY_IDS_QUERY) {
       const items = opts.system ?? [];
       return { memories: { items, total: items.length } };
@@ -484,6 +488,7 @@ describe('org tasks load() — #3098 the first-N flag at the server page cap', (
     });
     const reads: Vars[] = [];
     mockRequest.mockImplementation(async (query: string, vars: Vars) => {
+      if (query === SELF_CAN_READ_QUERY) return { effectiveAccess: { canRead: true } };
       if (query === ORG_SYSTEM_MEMORY_IDS_QUERY) return { memories: { items: [], total: 0 } };
       if (query === ORG_TASK_MEMORY_IDS_QUERY) return { organization: { id: 'org-1', memories: [{ id: 'mem-1' }] } };
       if (query === RUNNABLE_NODES_QUERY) {

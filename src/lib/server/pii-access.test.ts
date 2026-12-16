@@ -104,6 +104,22 @@ describe('the list form', () => {
     expect(parseListForm(form(big))).toMatchObject({ code: 'PII_ACCESS_LIST_TOO_LARGE' });
     expect(parseListForm(form([['kind', 'PATH'], ['pattern', 'x'.repeat(1024)]]))).toHaveProperty('entries');
   });
+  it('counts code points, as the server does, for each entry and for the list together', () => {
+    const astral = '\u{1F512}'; // one code point, two UTF-16 units
+    expect(parseListForm(form([['kind', 'TOOL'], ['pattern', astral.repeat(128)]]))).toHaveProperty('entries');
+    expect(parseListForm(form([['kind', 'TOOL'], ['pattern', astral.repeat(129)]]))).toMatchObject({ code: 'PII_ACCESS_LIST_TOO_LARGE' });
+    expect(parseListForm(form([['kind', 'PATH'], ['pattern', astral.repeat(1024)]]))).toHaveProperty('entries');
+    expect(parseListForm(form([['kind', 'PATH'], ['pattern', astral.repeat(1025)]]))).toMatchObject({ code: 'PII_ACCESS_LIST_TOO_LARGE' });
+    const paths = (n: number) => Array.from({ length: n }, () => [['kind', 'PATH'], ['pattern', astral.repeat(1024)]] as [string, string][]).flat();
+    expect(parseListForm(form(paths(32)))).toHaveProperty('entries'); // 32768 exactly
+    expect(parseListForm(form([...paths(32), ['kind', 'TOOL'], ['pattern', 'x']]))).toMatchObject({ code: 'PII_ACCESS_LIST_TOO_LARGE' });
+  });
+  it('an over-long entry is refused by its number and its own limit, not by the list-wide one', () => {
+    const tool = parseListForm(form([['kind', 'PATH'], ['pattern', 'a'], ['kind', 'TOOL'], ['pattern', ''], ['kind', 'TOOL'], ['pattern', 'x'.repeat(129)]]));
+    expect(tool).toEqual({ invalid: 'Entry 3 is too long. A tool pattern can be at most 128 characters.', code: 'PII_ACCESS_LIST_TOO_LARGE' });
+    const path = parseListForm(form([['kind', 'PATH'], ['pattern', 'x'.repeat(1025)]]));
+    expect(path).toEqual({ invalid: 'Entry 1 is too long. A path pattern can be at most 1024 characters.', code: 'PII_ACCESS_LIST_TOO_LARGE' });
+  });
   it('an invalid kind is INVALID, not the empty-list code', async () => {
     expect(await saveList(client, 'app-1', form([['kind', 'FILE'], ['pattern', 'x']]))).toMatchObject({ ok: false, code: 'INVALID' });
     expect(request).not.toHaveBeenCalled();
@@ -113,6 +129,7 @@ describe('the list form', () => {
     server({ record: { response: { errors: [{ message: 'p', extensions: { code: 'X_CODE' } }], data: { piiAccessRecords: { items: [{ path: 'secret/a.csv' }] } } } }, manages: false });
     await loadPiiAccessPanel(true, client, 'a', {} as never);
     const logged = warn.mock.calls.flat().join(' ');
+    expect(logged).toContain('failed: X_CODE');
     expect(logged).not.toContain('secret/a.csv');
   });
   it('saving sends exactly the entries and the App, and refusals are plain words', async () => {
