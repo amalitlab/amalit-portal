@@ -114,6 +114,12 @@ describe('the list form', () => {
     expect(parseListForm(form(paths(32)))).toHaveProperty('entries'); // 32768 exactly
     expect(parseListForm(form([...paths(32), ['kind', 'TOOL'], ['pattern', 'x']]))).toMatchObject({ code: 'PII_ACCESS_LIST_TOO_LARGE' });
   });
+  it('an over-long entry is refused by its number and its own limit, not by the list-wide one', () => {
+    const tool = parseListForm(form([['kind', 'PATH'], ['pattern', 'a'], ['kind', 'TOOL'], ['pattern', ''], ['kind', 'TOOL'], ['pattern', 'x'.repeat(129)]]));
+    expect(tool).toEqual({ invalid: 'Entry 3 is too long. A tool pattern can be at most 128 characters.', code: 'PII_ACCESS_LIST_TOO_LARGE' });
+    const path = parseListForm(form([['kind', 'PATH'], ['pattern', 'x'.repeat(1025)]]));
+    expect(path).toEqual({ invalid: 'Entry 1 is too long. A path pattern can be at most 1024 characters.', code: 'PII_ACCESS_LIST_TOO_LARGE' });
+  });
   it('an invalid kind is INVALID, not the empty-list code', async () => {
     expect(await saveList(client, 'app-1', form([['kind', 'FILE'], ['pattern', 'x']]))).toMatchObject({ ok: false, code: 'INVALID' });
     expect(request).not.toHaveBeenCalled();
