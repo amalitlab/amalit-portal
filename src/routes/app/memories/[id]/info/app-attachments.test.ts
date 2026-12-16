@@ -21,7 +21,6 @@ const named = (handle: string, over: Partial<AppLinkRow> = {}): AppLinkRow => ({
   createdAt: '2026-12-01T00:00:00Z',
   app: { id: 'app-1', name: 'Docs bot', urn: 'hrn:app:acme.com:docs-bot' },
   attachedByHandle: 'rae',
-  attachedById: 'u1',
   ...over,
 });
 const page = (items: AppLinkRow[], total = items.length) => ({ memory: { appLinksPage: { items, total } } });

@@ -6,6 +6,13 @@ vi.mock('$lib/server/api', () => ({
   gqlClient: () => ({ request: mockRequest }),
 }));
 
+// portal#3420: these pins are about owner attribution. The App attachments read is pinned in app-attachments.test.ts and
+// would add its own request to every call count here.
+vi.mock('./app-attachments', () => ({
+  readAppAttachments: async () => ({ state: 'withheld' }),
+  detachAppAttachment: vi.fn(),
+}));
+
 import { load, type MemoryOwnerAttribution } from './+page.server';
 
 const member = {
