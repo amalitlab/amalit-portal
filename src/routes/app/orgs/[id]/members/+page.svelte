@@ -363,6 +363,15 @@
        document outline (per the caption-ownership convention; PR #378). -->
   <h1 class="sr-only">Team</h1>
 
+  <!-- #3355: a platform admin who is not a member reaches this page without the org chrome, so the page itself says
+       which organization it is. Name, then its URN directly below. -->
+  {#if data.platformAdminOrgId}
+    <div data-testid="platform-admin-org" class="min-w-0">
+      <p class="text-lg font-semibold text-zinc-900 dark:text-white">{org.name}</p>
+      <div class="mt-1 flex min-w-0"><Urn value={org.urn} type="org" /></div>
+    </div>
+  {/if}
+
   {#if updateActionError || removeActionError || leaveActionError || impersonateActionError}
     <div role="alert" class="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-200">
       {updateActionError ?? removeActionError ?? leaveActionError ?? impersonateActionError}

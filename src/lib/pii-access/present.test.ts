@@ -33,6 +33,18 @@ describe('the four row kinds', () => {
     expect(actorLabel({ ...actor, name: null, erased: true })).toBe('Person: Removed account (u1)');
     expect(actorLabel({ id: 'w1', kind: 'WORKER', name: 'Gemma', erased: false })).toBe('Worker: Gemma (w1)');
   });
+  it('#3408: a null name on an account that still exists is not called removed; the id is shown', () => {
+    const label = actorLabel({ ...actor, name: null, erased: false });
+    expect(label).not.toContain('Removed account');
+    expect(label).toBe('Person: No name shown (u1)');
+    expect(actorLabel({ id: 'w1', kind: 'WORKER', name: null, erased: false })).toBe('Worker: No name shown (w1)');
+  });
+  it('#3408: an erased actor is removed even when the server still sends a name', () => {
+    expect(actorLabel({ ...actor, name: 'Ada', erased: true })).toBe('Person: Removed account (u1)');
+  });
+  it('#3408: a reviewer whose name is null is named by id in the replaced line', () => {
+    expect(summary(row({ kind: 'REVIEWERS_CHANGE', reviewerUserIds: ['u1', 'u9'] }), { u1: null, u9: 'Bo' })).toBe('Reviewers replaced: u1, Bo');
+  });
   it('a kind a newer server adds is named, never a blank', () => {
     expect(kindLabel('REDACTION' as never)).toBe('REDACTION');
     expect(summary(row({ kind: 'REDACTION' as never }))).toContain('REDACTION');
