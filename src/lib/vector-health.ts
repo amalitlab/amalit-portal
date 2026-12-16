@@ -81,6 +81,20 @@ export interface MemoryVectorIndex {
  */
 export type VectorIndexRead = { status: 'ok'; value: MemoryVectorIndex | null } | { status: 'unavailable' };
 
+/** portal#3372: what the counts endpoint answered, checked before it replaces what the page shows. */
+export function isVectorIndexRead(x: unknown): x is VectorIndexRead {
+  if (typeof x !== 'object' || x === null) return false;
+  const r = x as { status?: unknown; value?: unknown };
+  if (r.status === 'unavailable') return true;
+  if (r.status !== 'ok') return false;
+  if (r.value === null) return true;
+  if (typeof r.value !== 'object') return false;
+  const v = r.value as Record<string, unknown>;
+  return ['indexed', 'waiting', 'failed'].every((k) => typeof v[k] === 'number')
+    && (v.lastError === null || typeof v.lastError === 'string')
+    && (v.lastErrorAt === null || typeof v.lastErrorAt === 'string');
+}
+
 export type VectorIndexSummary =
   | { kind: 'hidden' }
   | { kind: 'unavailable' }

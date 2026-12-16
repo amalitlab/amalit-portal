@@ -7,6 +7,7 @@ import { gqlClient } from '$lib/server/api';
 import { fetchAllItems } from '$lib/server/paginate';
 import { extractGqlError, extractGqlErrorCode } from '$lib/server/gqlError';
 import { requireNonConsumer } from '$lib/server/guards';
+import { readMemoryVectorIndex } from '$lib/server/memory-vector-index';
 import { t } from '$lib/i18n/t';
 import {
   UPDATE_MEMORY_MUTATION,
@@ -18,9 +19,8 @@ import {
   TRANSFER_MEMORY_OWNERSHIP_MUTATION,
   MEMORY_TRANSFER_ACCESS_QUERY,
   USER_PROFILE_QUERY,
-  MEMORY_VECTOR_INDEX_QUERY,
 } from '$lib/server/queries';
-import { VECTOR_HEALTH_LIMIT, embedFailedView, type MemoryVectorIndex, type ValidateMemoryResult, type VectorIndexRead } from '$lib/vector-health';
+import { VECTOR_HEALTH_LIMIT, embedFailedView, type ValidateMemoryResult } from '$lib/vector-health';
 import { toBareMemorySlugInput } from '$lib/urn/form-validation';
 import { memorySlugIsFixed } from '$lib/memory-slug';
 import type { Memory, Organization } from '$lib/types';
@@ -220,21 +220,8 @@ export const load: PageServerLoad = async ({ locals, parent, params }) => {
     superValidate<RetryFailedEmbeddingsForm>({}, retryFailedEmbeddingsFormAdapter, { errors: false }),
   ]);
   const roleConfigAvailable = await rulebookAvailable(gqlClient(locals.token), params.id).catch(() => false);
-  // portal#3360: the index counts, in a query of their own. The server answers `null` for anyone who may not
-  // manage the memory, and that stays `ok` with a null value (the panel shows nothing about indexing). A read
-  // that FAILED is a different fact and must not collapse into it, so it is `unavailable` and the page says
-  // index health could not be loaded. The failure is contained here: the rest of the page still loads.
-  let vectorIndex: VectorIndexRead;
-  try {
-    const d = await gqlClient(locals.token).request<{ memory: { vectorIndex: MemoryVectorIndex | null } | null }>(
-      MEMORY_VECTOR_INDEX_QUERY,
-      { ref: params.id },
-    );
-    vectorIndex = d?.memory ? { status: 'ok', value: d.memory.vectorIndex ?? null } : { status: 'unavailable' };
-  } catch (e) {
-    console.warn(`[memory-settings] vector index read failed for ${params.id}:`, e);
-    vectorIndex = { status: 'unavailable' };
-  }
+  // portal#3360: the index counts, in a read of their own, so a failure of it cannot take the page down.
+  const vectorIndex = await readMemoryVectorIndex(locals.token, params.id);
   return { roleConfigAvailable, allOrgs, owner, ownerUserId, transferCanDelete, vectorIndex, form, vectorForm, marketplaceForm, schemaForm, deleteForm, retryEmbedsForm };
 };
 

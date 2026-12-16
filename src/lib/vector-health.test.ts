@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { VECTOR_HEALTH_LIMIT, embedFailedView, vectorIndexSummary, type MemoryVectorIndex, type ValidateMemoryResult, type VectorIndexRead } from './vector-health';
+import { VECTOR_HEALTH_LIMIT, embedFailedView, isVectorIndexRead, vectorIndexSummary, type MemoryVectorIndex, type ValidateMemoryResult, type VectorIndexRead } from './vector-health';
 
 const finding = (kind: string, n: number, detail = `detail ${n}`) => ({
   kind, nodeId: `id-${n}`, nodeLoc: `loc:${n}`, nodeUrn: `hrn:node:acme.com:mem:loc:${n}`, detail,
@@ -113,4 +113,20 @@ describe('vectorIndexSummary (#3360)', () => {
   it('a failed read is its own state, never the hidden one', () => {
     expect(vectorIndexSummary({ status: 'unavailable' }, true)).toEqual({ kind: 'unavailable' });
   });
+});
+
+describe('portal#3372 isVectorIndexRead', () => {
+  const ok = { indexed: 1, waiting: 2, failed: 3, lastError: null, lastErrorAt: null };
+  it.each([
+    [{ status: 'unavailable' }],
+    [{ status: 'ok', value: null }],
+    [{ status: 'ok', value: ok }],
+    [{ status: 'ok', value: { ...ok, lastError: 'dimension-mismatch', lastErrorAt: '2026-12-16T12:00:00.000Z' } }],
+  ])('accepts %j', (x) => expect(isVectorIndexRead(x)).toBe(true));
+  it.each([
+    [null], [undefined], ['ok'], [{}], [{ status: 'ok' }], [{ status: 'partial', value: ok }],
+    [{ status: 'ok', value: { ...ok, failed: '3' } }],
+    [{ status: 'ok', value: { indexed: 1, waiting: 2 } }],
+    [{ status: 'ok', value: { ...ok, lastError: 7 } }],
+  ])('refuses %j, so a malformed answer is never shown as counts', (x) => expect(isVectorIndexRead(x)).toBe(false));
 });

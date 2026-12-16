@@ -219,6 +219,27 @@ describe('#695 re-drive control visibility', () => {
   });
 });
 
+// portal#3372: a `system` memory is always indexed whatever its setting says (hrn:node:hadronmemory.com:specs:cor:rag:010:01),
+// and the server's retry queues work for it, so the control follows "the memory is indexed", not the saved setting alone.
+// Who may retry stays a separate test: a plain reader of a system memory is refused by the server.
+describe('re-drive control on a system memory with the setting off (#3372)', () => {
+  it('offers it to someone who manages the memory', async () => {
+    const html = await renderSettings({ savedVectorIndexEnabled: false, graphOverrides: { class: 'system' } });
+    expect(html).toContain(RETRY_CONTROL);
+    expect(html).toContain('?/retryFailedEmbeddings');
+  });
+
+  it('withholds it from a plain reader', async () => {
+    const html = await renderSettings({ savedVectorIndexEnabled: false, graphOverrides: { class: 'system' }, user: STRANGER, orgRole: 'READER' });
+    expect(html).not.toContain(RETRY_CONTROL);
+  });
+
+  it('still withholds it from a memory that is not a system memory and not indexed', async () => {
+    const html = await renderSettings({ savedVectorIndexEnabled: false, graphOverrides: { class: 'knowledge' } });
+    expect(html).not.toContain(RETRY_CONTROL);
+  });
+});
+
 describe('#695 re-drive control — who is offered it (@codex P2 on #837)', () => {
   it('offers it to the memory owner', async () => {
     const html = await renderSettings({ savedVectorIndexEnabled: true });

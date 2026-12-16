@@ -15,7 +15,7 @@ setStubPage('https://example.test/app/memories/mem-1/settings', { id: 'mem-1' })
 import Page from './+page.svelte';
 
 type Read = { status: 'ok'; value: unknown } | { status: 'unavailable' };
-const COUNTS = { indexed: 41, waiting: 7, failed: 3, lastError: 'dimension-mismatch', lastErrorAt: '2026-12-16T09:00:00.000Z' };
+const COUNTS = { indexed: 41, waiting: 7, failed: 3, lastError: 'dimension-mismatch', lastErrorAt: '2026-12-16T12:00:00.000Z' };
 
 async function renderSettings(vectorIndex: Read | undefined, graphOver: Record<string, unknown> = {}) {
   const graph = settingsGraph({ vectorIndexEnabled: true, ...graphOver });
@@ -30,7 +30,9 @@ async function renderSettings(vectorIndex: Read | undefined, graphOver: Record<s
 /** The counts region only: the page around it carries Tailwind classes and copy of its own. */
 const region = (html: string) => {
   const i = html.indexOf('data-testid="vector-index-region"');
-  return i < 0 ? '' : html.slice(i, i + 1400);
+  // A missing region must fail the test that asked for it, not pass every "does not contain" check on an empty string.
+  if (i < 0) throw new Error('the counts region is not on the page');
+  return html.slice(i, i + 1400);
 };
 const counts = (html: string) => html.match(/data-testid="vector-index-counts"/g)?.length ?? 0;
 
@@ -54,6 +56,7 @@ describe('Memory.vectorIndex counts in the vector-health panel (#3360)', () => {
   it('shows no percentage, and does not call a failed node permanently failed', async () => {
     const html = await renderSettings({ status: 'ok', value: COUNTS });
     expect(region(html)).toContain('data-testid="vector-index-counts"');
+    expect(region(html)).toContain('data-testid="vector-index-failed"');
     expect(region(html)).not.toContain('%');
     expect(region(html)).not.toMatch(/permanent/i);
   });
@@ -106,7 +109,7 @@ describe('Memory.vectorIndex counts in the vector-health panel (#3360)', () => {
     const html = await renderSettings(undefined);
     expect(counts(html)).toBe(0);
   });
-  // Blind P2-1 (Georgia, #3369): a failed read must not surface a panel for a feature that is off.
+  // A failed read must not surface a panel for a feature that is off.
   it('shows no panel for a failed read of a memory that is not indexed', async () => {
     const html = await renderSettings({ status: 'unavailable' }, { vectorIndexEnabled: false, class: 'knowledge' });
     expect(html).not.toContain('data-testid="vector-index-unavailable"');
@@ -118,7 +121,7 @@ describe('Memory.vectorIndex counts in the vector-health panel (#3360)', () => {
     expect(html).toContain('data-testid="vector-index-unavailable"');
   });
 
-  // Blind P2-2: the on-demand scan is for an indexed memory; "Not indexed" offers no scan.
+  // The on-demand scan is for an indexed memory; "Not indexed" offers no scan.
   it('offers no scan button beside "Not indexed"', async () => {
     const html = await renderSettings({ status: 'ok', value: { indexed: 0, waiting: 0, failed: 0, lastError: null, lastErrorAt: null } }, { vectorIndexEnabled: false, class: 'knowledge' });
     expect(html).toContain('data-testid="vector-index-not-indexed"');
@@ -132,7 +135,18 @@ describe('Memory.vectorIndex counts in the vector-health panel (#3360)', () => {
 
   it('shows the last-error time', async () => {
     const html = await renderSettings({ status: 'ok', value: COUNTS });
+    expect(region(html)).toContain('data-testid="vector-index-last-error"');
     expect(region(html)).toMatch(/Dec 16, 2026/);
+  });
+
+  // A `system` memory is indexed whatever its setting says, so a manager-less (null) read still shows the panel and the
+  // scan; only the counts stay hidden. The counts are the server's answer to someone who may manage the memory.
+  it('shows a system memory with the setting off and a null read the panel and the scan, but no counts', async () => {
+    const html = await renderSettings({ status: 'ok', value: null }, { vectorIndexEnabled: false, class: 'system' });
+    expect(html).toContain('Vector index health');
+    expect(html).toContain('?/checkVectorIndexHealth');
+    expect(region(html)).not.toContain('data-testid="vector-index-counts"');
+    expect(counts(html)).toBe(0);
   });
 
   it('shows nothing about indexing for null with the setting off on a knowledge memory', async () => {

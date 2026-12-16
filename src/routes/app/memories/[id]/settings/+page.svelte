@@ -25,7 +25,7 @@
   import { canEditMemorySettings } from '$lib/memory/can-access-settings';
   import { enhance } from '$app/forms';
   import VectorHealthTable from '$lib/components/VectorHealthTable.svelte';
-  import { vectorIndexSummary } from '$lib/vector-health';
+  import { isVectorIndexRead, vectorIndexSummary, type VectorIndexRead } from '$lib/vector-health';
   import SchemaBuilder from '$lib/components/SchemaBuilder.svelte';
   import { hasBuilderShape as canBuildSchema } from '$lib/schema/schema-builder';
   import { schemaBuilderStrings } from '$lib/i18n/schema-builder-strings';
@@ -496,6 +496,8 @@
     onError: memoryFencedOnError('retry', (): MessageSink => retryEmbedsMessage, postFailureText({ kind: 'change', what: t('form.memory-retry-embeds.unconfirmed', 'the retry was started') })),
     validators: zod4Client(retryFailedEmbeddingsSchema),
     clearOnSubmit: 'none',
+    // portal#3372: the retry changes the counts (a retried node moves from failed to waiting), and the page does not reload.
+    onResult: ({ result }) => { if (result.type === 'success') void refreshIndexCounts(); },
     // @copilot on #837: do NOT invalidate. Superforms invalidates by default,
     // and here that default is expensive and buys nothing — this route's layout
     // loader pages the memory's ENTIRE graph to completion (2000 nodes and
@@ -541,7 +543,10 @@
         // after the reader moved to B. Applying it would show A's findings under B's heading.
         // A stale result is dropped; it is never B's data.
         // Only the newest scan, and only while its own memory is on screen (A1 -> B -> A -> A2: A1 is stale on A too).
-        if (pendingScan === mine && g.id === mine.memoryId) await update({ reset: false, invalidateAll: false });
+        if (pendingScan === mine && g.id === mine.memoryId) {
+          await update({ reset: false, invalidateAll: false });
+          void refreshIndexCounts();
+        }
       } finally {
         if (pendingScan === mine) pendingScan = null;
       }
@@ -551,9 +556,38 @@
   // setting says (hrn:node:hadronmemory.com:specs:cor:rag:010:01), so "indexed" is the saved setting OR the class. Who may see the counts is the
   // server's call, not worked out here: a null field is the answer.
   const memoryIsIndexed = $derived(!!g.vectorIndexEnabled || g.class === 'system');
-  const indexSummary = $derived(vectorIndexSummary(data.vectorIndex ?? { status: 'ok', value: null }, memoryIsIndexed));
+  // portal#3372: the retry and the scan run without reloading the page (an unsaved settings draft must survive, and the
+  // layout would page the memory's whole graph), so the counts are read again on their own after either one. A read
+  // belongs to the memory that asked and to the page load it was made against: it is dropped if the reader moved to
+  // another memory, or a reload has since brought newer counts. One that fails shows "could not be loaded", never the
+  // old numbers or zeros as if they were new.
+  let refreshedCounts = $state.raw<{ memoryId: string; base: unknown; read: VectorIndexRead } | null>(null);
+  const indexRead = $derived<VectorIndexRead>(
+    refreshedCounts && refreshedCounts.memoryId === g.id && refreshedCounts.base === data.vectorIndex
+      ? refreshedCounts.read
+      : (data.vectorIndex ?? { status: 'ok', value: null }),
+  );
+  let refreshSeq = 0;
+  async function refreshIndexCounts() {
+    const memoryId = g.id;
+    const base = data.vectorIndex;
+    const mine = ++refreshSeq;
+    let read: VectorIndexRead;
+    try {
+      const res = await fetch(`/app/memories/${encodeURIComponent(memoryId)}/settings/vector-index`, { headers: { accept: 'application/json' } });
+      const body: unknown = res.ok ? await res.json() : null;
+      read = isVectorIndexRead(body) ? body : { status: 'unavailable' };
+    } catch {
+      read = { status: 'unavailable' };
+    }
+    if (mine !== refreshSeq) return;
+    if (g.id !== memoryId || data.vectorIndex !== base) return;
+    refreshedCounts = { memoryId, base, read };
+  }
+  const indexSummary = $derived(vectorIndexSummary(indexRead, memoryIsIndexed));
   // A failed read is shown for an indexed memory only: for one with indexing off there is no health to lose, and a
-  // transient failure must not raise a panel nobody would otherwise see (#3369 blind). Null stays hidden.
+  // transient failure must not raise a panel nobody would otherwise see. A null read stays hidden for a
+  // memory that is not indexed; an indexed one (a `system` memory is, whatever its setting) still shows the panel and the scan.
   const showHealthPanel = $derived(memoryIsIndexed || (indexSummary.kind !== 'hidden' && indexSummary.kind !== 'unavailable'));
   const vectorHealth = $derived(form?.vectorHealth ?? null);
   const vectorHealthError = $derived(form?.vectorHealthError ?? null);
@@ -1208,7 +1242,8 @@
          A sibling form, not a control inside the one above: nesting forms is
          invalid HTML, and a re-drive must not carry that form's unsaved dials.
 
-         Gated on `g.vectorIndexEnabled` — the SAVED state — and deliberately
+         Gated on `memoryIsIndexed` — the SAVED setting, or a `system` memory, which is always indexed
+         (hrn:node:hadronmemory.com:specs:cor:rag:010:01) — and deliberately
          NOT on `$vectorForm.vectorIndexEnabled`, which is the checkbox's
          current value and may be an unsaved tick. On an unsaved tick the
          memory is not indexed yet, so the mutation returns 0 and the reader
@@ -1221,8 +1256,9 @@
          `Memory` nor this page has one. Counting a fetched page of nodes would
          be a summary that disagrees with the server whenever the failures are
          on page two. So the action is always offered while the index is on,
-         and the server's returned count is the only claim made. -->
-    {#if g.vectorIndexEnabled && canRetryEmbeds}
+         and the server's returned count is the only claim made. Who may retry stays a separate test (`canRetryEmbeds`):
+         the server refuses everyone else. -->
+    {#if memoryIsIndexed && canRetryEmbeds}
       <form method="POST" action="?/retryFailedEmbeddings" use:retryEmbedsEnhance
         class="mt-4 rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900 space-y-3" novalidate>
         <input type="hidden" name="_kind" value="retryFailedEmbeddings" />
@@ -1276,9 +1312,10 @@
     {/if}
 
     <!-- portal#1346: vector index health. The on-demand scan is offered for an indexed memory only (the saved
-         setting, or a `system` memory), like the re-drive above, and is not in the loader: validateMemory is a
+         setting, or a `system` memory), as the re-drive above is, and is not in the loader: validateMemory is a
          whole-memory scan. portal#3360: the counts from Memory.vectorIndex show beside it whenever the server
-         answers them, so a system memory with the setting off still shows its health. -->
+         answers them, so a system memory with the setting off still shows its health. portal#3372: they are read again
+         after the retry above and after a scan. -->
     {#if showHealthPanel}
       <div class="mt-4 space-y-3 rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
         <div>
@@ -1289,7 +1326,7 @@
         </div>
 
         <!-- portal#3360: the counts come from Memory.vectorIndex and show at once; the list of failed nodes
-             below stays behind the button. Null (the server's answer for a non-manager) shows nothing here.
+             below stays behind the button. Null (the server's answer for a non-manager) shows no counts here.
              `failed` includes nodes the server retries by itself, so it is not called permanent, and the
              counts need not add up to the node count, so there is no percentage. -->
         <LiveRegion data-testid="vector-index-region">
@@ -1321,21 +1358,21 @@
         </LiveRegion>
 
         {#if memoryIsIndexed}
-        <form method="POST" action="?/checkVectorIndexHealth" use:enhance={checkHealth}>
-          <button type="submit" disabled={checkingHealth}
-            class="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800">
-            {checkingHealth
-              ? t('memory-settings.vector-health.checking', 'Checking...')
-              : t('memory-settings.vector-health.check', 'Check vector index health')}
-          </button>
-          <LiveRegion data-testid="vector-health-region">
-            {#if !vectorHealthError && vectorHealth && !vectorHealth.skipped && vectorHealth.failed.length === 0}
-              <p data-testid="vector-health-empty" class="mt-3 text-sm text-zinc-600 dark:text-zinc-300">
-                {t('memory-settings.vector-health.none', 'No failed embeddings among the findings returned.')}
-              </p>
-            {/if}
-          </LiveRegion>
-        </form>
+          <form method="POST" action="?/checkVectorIndexHealth" use:enhance={checkHealth}>
+            <button type="submit" disabled={checkingHealth}
+              class="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800">
+              {checkingHealth
+                ? t('memory-settings.vector-health.checking', 'Checking...')
+                : t('memory-settings.vector-health.check', 'Check vector index health')}
+            </button>
+            <LiveRegion data-testid="vector-health-region">
+              {#if !vectorHealthError && vectorHealth && !vectorHealth.skipped && vectorHealth.failed.length === 0}
+                <p data-testid="vector-health-empty" class="mt-3 text-sm text-zinc-600 dark:text-zinc-300">
+                  {t('memory-settings.vector-health.none', 'No failed embeddings among the findings returned.')}
+                </p>
+              {/if}
+            </LiveRegion>
+          </form>
         {/if}
 
         {#if vectorHealthError}
