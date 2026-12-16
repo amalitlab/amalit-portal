@@ -48,10 +48,11 @@ function route(opts: {
   systemThrow?: boolean;
   nodes?: unknown[];
   nodesThrow?: boolean;
+  canRead?: boolean;
 }) {
   mockRequest.mockImplementation(async (query: string) => {
     // #1689: the org's system-class memories are a request of their own.
-    if (query === SELF_CAN_READ_QUERY) return { effectiveAccess: { canRead: true } };
+    if (query === SELF_CAN_READ_QUERY) return { effectiveAccess: { canRead: opts.canRead ?? true } };
     if (query === ORG_SYSTEM_MEMORY_IDS_QUERY) {
       if (opts.systemThrow) throw new Error('system boom');
       const items = opts.system ?? [];
@@ -178,6 +179,15 @@ describe('org tasks load()', () => {
     const out = await actions.setExport(actionEv({ nodeId: 'n1', enable: 'true' }));
     expect(out).not.toMatchObject({ status: 404 });
     expect(writes.length).toBeGreaterThan(0);
+  });
+
+  it('#3365: a system memory the caller cannot read is not scoped, and that is not a failed check', async () => {
+    route({ memories: [{ id: 'mem-1' }], system: [{ id: 'sys-1', appId: null }], canRead: false });
+    const load = await importLoad();
+    const result = (await load(ev())) as { scopeIncomplete: boolean };
+    expect(mockRequest.mock.calls.filter(([q]) => q === SELF_CAN_READ_QUERY)).toHaveLength(1);
+    expect(mockRequest.mock.calls.find(([q]) => q === RUNNABLE_NODES_QUERY)?.[1]).toMatchObject({ memoryIds: ['mem-1'] });
+    expect(result.scopeIncomplete).toBe(false);
   });
 
   it('an org with no memories issues NO nodes query at all', async () => {
@@ -325,10 +335,11 @@ function routeAction(opts: {
   memories?: Array<{ id: string }>;
   system?: Array<{ id: string; appId: string | null }>;
   writeError?: unknown;
+  canRead?: boolean;
 }) {
   const writes: Array<[string, unknown]> = [];
   mockRequest.mockImplementation(async (query: string, vars: unknown) => {
-    if (query === SELF_CAN_READ_QUERY) return { effectiveAccess: { canRead: true } };
+    if (query === SELF_CAN_READ_QUERY) return { effectiveAccess: { canRead: opts.canRead ?? true } };
     if (query === ORG_SYSTEM_MEMORY_IDS_QUERY) {
       const items = opts.system ?? [];
       return { memories: { items, total: items.length } };
@@ -365,6 +376,20 @@ describe('setExport action — #879', () => {
     const out = await actions.setExport(actionEv({ nodeId: 'n1', enable: 'false' }));
     expect(out).toEqual({ exportSaved: { nodeId: 'n1' } });
     expect(writes).toHaveLength(1);
+  });
+
+  // The node read answers with the node: only the access check stands between it and the write.
+  it('#3365: refuses a node in a system memory the caller cannot read as not-found, writing nothing', async () => {
+    const writes = routeAction({
+      node: storedTask({ memoryId: 'sys-1' }),
+      system: [{ id: 'sys-1', appId: null }],
+      canRead: false,
+    });
+    const actions = await importActions();
+    const out = await actions.setExport(actionEv({ nodeId: 'n1', enable: 'true' }));
+    expect(mockRequest.mock.calls.filter(([q]) => q === SELF_CAN_READ_QUERY)).toHaveLength(1);
+    expect(out).toMatchObject({ status: 404, data: { exportFailed: { nodeId: 'n1', code: 'not-found' } } });
+    expect(writes).toHaveLength(0);
   });
 
   it('refuses an anonymous POST before any API call (@copilot on #890)', async () => {
