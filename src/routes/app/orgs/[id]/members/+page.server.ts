@@ -2,7 +2,7 @@ import { fail, redirect } from '@sveltejs/kit';
 import { message, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
-import { extractGqlError } from '$lib/server/gqlError';
+import { extractGqlError, extractGqlErrorCode } from '$lib/server/gqlError';
 import { requireNonConsumer } from '$lib/server/guards';
 import {
   ADD_MEMBER_MUTATION,
@@ -31,6 +31,22 @@ const leaveOrgFormAdapter = zod4(leaveOrgSchema);
 const inviteMemberFormAdapter = zod4(inviteMemberSchema);
 const impersonateMemberFormAdapter = zod4(impersonateMemberSchema);
 
+// #3328 (cor:dmo:040:03): the owner doors answer FORBIDDEN (not an owner or platform admin) and CONFLICT (the change
+// would leave no live owner). Each keeps the server's words and its own status; anything else stays a 500.
+const OWNER_DOOR_REFUSALS = ['CONFLICT'] as const;
+function refusalStatus(e: unknown): 403 | 409 | 500 {
+  const code = extractGqlErrorCode(e);
+  return code === 'FORBIDDEN' ? 403 : code === 'CONFLICT' ? 409 : 500;
+}
+function refusal(form: Parameters<typeof message>[0], e: unknown, fallback: string) {
+  return message(form, { type: 'error', text: extractGqlError(e, fallback, OWNER_DOOR_REFUSALS) }, { status: refusalStatus(e) });
+}
+// A display hint from the session token (the same ADMIN-or-OWNER test as can-access-settings.ts); an impersonated
+// session carries no roles, so it reads false. It only decides which controls render: the server is the authority.
+function sessionIsPlatformAdmin(roles: readonly string[] | undefined): boolean {
+  return roles?.includes('ADMIN') === true || roles?.includes('OWNER') === true;
+}
+
 // #1297: each form carries an explicit Superforms id (its _kind). The default id hashes the
 // schema's SHAPE, so same-shaped forms (Remove/Impersonate, Add/Update) shared one client
 // store. The actions answer under the same id, or the client would ignore their result.
@@ -56,6 +72,7 @@ export const load: PageServerLoad = async ({ params, locals, parent }) => {
     org: orgData.organization,
     currentUserId: locals.user?.id ?? null,
     isImpersonating: locals.impersonation !== null,
+    isPlatformAdmin: sessionIsPlatformAdmin(locals.user?.roles),
     addForm,
     updateForm,
     removeForm,
@@ -78,7 +95,7 @@ export const actions: Actions = {
       });
       return message(form, { type: 'success', text: 'Member added.' });
     } catch (e: unknown) {
-      return message(form, { type: 'error', text: extractGqlError(e, 'Failed to add member') }, { status: 500 });
+      return refusal(form, e, 'Failed to add member');
     }
   },
 
@@ -94,7 +111,7 @@ export const actions: Actions = {
       });
       return message(form, { type: 'success', text: 'Member updated.' });
     } catch (e: unknown) {
-      return message(form, { type: 'error', text: extractGqlError(e, 'Failed to update member') }, { status: 500 });
+      return refusal(form, e, 'Failed to update member');
     }
   },
 
@@ -109,7 +126,7 @@ export const actions: Actions = {
       });
       return message(form, { type: 'success', text: 'Member removed.' });
     } catch (e: unknown) {
-      return message(form, { type: 'error', text: extractGqlError(e, 'Failed to remove member') }, { status: 500 });
+      return refusal(form, e, 'Failed to remove member');
     }
   },
 
@@ -137,7 +154,7 @@ export const actions: Actions = {
       // (name preferred, email as fallback, null when neither was given).
       return { form, inviteUrl, inviteName: name ?? email };
     } catch (e: unknown) {
-      return message(form, { type: 'error', text: extractGqlError(e, 'Failed to create invitation') }, { status: 500 });
+      return refusal(form, e, 'Failed to create invitation');
     }
   },
 

@@ -22,7 +22,7 @@ afterEach(() => {
 });
 
 const member = (id: string, name: string, role: string) => ({
-  role, user: { id, name, handle: id, email: null, githubUsername: null, avatarUrl: null },
+  id: `m-${id}`, role, user: { id, name, handle: id, email: null, githubUsername: null, avatarUrl: null },
 });
 const OTHERS = [member('o2', 'Olga', 'OWNER'), member('u2', 'Ada', 'CONTRIBUTOR')];
 
