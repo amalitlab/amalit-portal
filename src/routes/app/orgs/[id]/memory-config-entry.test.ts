@@ -30,6 +30,7 @@ describe('organization memory-config entry (#1749 B1)', () => {
           nodeAdvice: [],
           impersonation: null,
           isConsumerMode: false,
+          platformAdminOrgId: null,
           org,
         },
         children,

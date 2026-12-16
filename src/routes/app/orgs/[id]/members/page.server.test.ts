@@ -14,8 +14,9 @@ vi.mock('$lib/server/api', () => ({
   gqlClient: () => ({ request: mockRequest }),
 }));
 
+const mockGuard = vi.fn().mockResolvedValue(undefined);
 vi.mock('$lib/server/guards', () => ({
-  requireNonConsumer: vi.fn().mockResolvedValue(undefined),
+  requireNonConsumer: (...args: unknown[]) => mockGuard(...args),
 }));
 
 const fakeOrg = {
@@ -30,6 +31,16 @@ const fakeOrg = {
 
 beforeEach(() => {
   mockRequest.mockReset();
+});
+
+describe('#3355: the members loader names the org it guards', () => {
+  it('passes its own org id to requireNonConsumer, so a platform-admin mark for another org cannot open it', async () => {
+    mockRequest.mockResolvedValue({ organization: fakeOrg });
+    mockGuard.mockClear();
+    const { load } = await importMod();
+    await load(loadEv({ orgId: 'org-7' }));
+    expect(mockGuard).toHaveBeenCalledWith(expect.any(Function), 'org-7');
+  });
 });
 
 async function importMod() {
