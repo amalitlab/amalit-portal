@@ -35,6 +35,11 @@ describe('who gets what', () => {
     expect(li.querySelector('p')!.textContent!.trim()).toBe('u7');
     expect(li.querySelector('button')!.getAttribute('aria-label')).toBe('Remove u7');
   });
+  it('#3408 QA: a long id in the reviewer row breaks instead of running under Remove (390px)', () => {
+    const t = mountIt(panel({ reviewers: ok([{ userId: 'u'.repeat(40), name: null }]) }));
+    const p = t.querySelector('input[name="userRef"]')!.closest('li')!.querySelector('p')!;
+    expect(p.className).toContain('break-all');
+  });
   it('a manager gets both blocks, each its own form, with the helper sentences', () => {
     const t = mountIt(panel());
     expect(forms(t).map((f) => f.getAttribute('action'))).toEqual([
