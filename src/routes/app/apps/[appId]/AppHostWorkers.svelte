@@ -38,11 +38,6 @@
       case 'never-registered': return t('app.hosts.state.never-registered', 'Never registered');
     }
   }
-  const stateTone = (s: HostState) =>
-    s.kind === 'live' ? 'text-emerald-700 dark:text-emerald-300'
-    : s.kind === 'lost' ? 'text-red-700 dark:text-red-300'
-    : 'text-zinc-600 dark:text-zinc-300';
-
   const muted = 'text-sm text-zinc-500 dark:text-zinc-400';
   const failedMessage = t('app.hosts.failed', 'Hosts could not be loaded; try again in a moment.');
   const refusedMessage = t('app.hosts.refused', 'You can’t see the hosts of this App.');
@@ -53,7 +48,13 @@
   <li class="min-w-0">
     <span class="font-medium">{label}</span>
     <code class="block break-all text-xs text-zinc-500 dark:text-zinc-400">{hostId}</code>
-    <span class="text-xs {stateTone(state)}" data-host-state={state.kind}>{stateText(state)}</span>
+    {#if state.kind === 'live'}
+      <span class="text-xs text-emerald-700 dark:text-emerald-300" data-host-state={state.kind}>{stateText(state)}</span>
+    {:else if state.kind === 'lost'}
+      <span class="text-xs text-red-700 dark:text-red-300" data-host-state={state.kind}>{stateText(state)}</span>
+    {:else}
+      <span class="text-xs text-zinc-600 dark:text-zinc-300" data-host-state={state.kind}>{stateText(state)}</span>
+    {/if}
     {#if detail}<span class="block text-xs text-zinc-500 dark:text-zinc-400">{detail}</span>{/if}
   </li>
 {/snippet}
@@ -85,7 +86,7 @@
                 {/each}
               </ul>
               {#if r.placedHostsTruncated}
-                <p class="mt-1 text-xs text-amber-700 dark:text-amber-300">
+                <p class="mt-1 text-xs font-medium text-zinc-700 dark:text-zinc-200">
                   {t('app.hosts.cut', 'The list is cut: {shown} of {total} hosts shown.', { shown: r.placedHosts.length, total: r.placedHostsTotal })}
                 </p>
               {/if}
@@ -102,7 +103,7 @@
                 {/each}
               </ul>
               {#if r.registeredOnlyTruncated}
-                <p class="mt-1 text-xs text-amber-700 dark:text-amber-300">
+                <p class="mt-1 text-xs font-medium text-zinc-700 dark:text-zinc-200">
                   {t('app.hosts.cut', 'The list is cut: {shown} of {total} hosts shown.', { shown: r.registeredOnly.length, total: r.registeredOnlyTotal })}
                 </p>
               {/if}
