@@ -415,3 +415,18 @@ describe('org members load() isPlatformAdmin (#3328)', () => {
       expect((await loadWithRoles(roles as string[] | undefined | null)).isPlatformAdmin).toBe(expected);
     });
 });
+
+// #3328 blind P2: leaving is the same removeOrgMember door aimed at oneself, so the last owner leaving is refused as
+// CONFLICT too, and a stale page can still offer Leave.
+describe('org members leave refusals (#3328)', () => {
+  it('CONFLICT answers 409 with the server\'s words', async () => {
+    mockRequest.mockRejectedValueOnce(refusal('CONFLICT', 'An organization needs one owner.'));
+    const result = await runLeave({ _kind: 'leaveOrg' }, { userId: 'user-self' });
+    expect(result).toMatchObject({ status: 409 });
+    expect(superFormFrom(result)?.message).toEqual({ type: 'error', text: 'An organization needs one owner.' });
+  });
+  it('FORBIDDEN answers 403', async () => {
+    mockRequest.mockRejectedValueOnce(refusal('FORBIDDEN', 'No.'));
+    expect(await runLeave({ _kind: 'leaveOrg' }, { userId: 'user-self' })).toMatchObject({ status: 403 });
+  });
+});
