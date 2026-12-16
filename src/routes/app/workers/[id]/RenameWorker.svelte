@@ -8,7 +8,7 @@
   import { applyAction, enhance } from '$app/forms';
   import type { SubmitFunction } from '@sveltejs/kit';
   import { t } from '$lib/i18n/t';
-  import type { RenamePreviewResult, RenameRefusal, RenameResult } from '$lib/workers/rename-worker';
+  import { isNameRefusal, type RenamePreviewResult, type RenameRefusal, type RenameResult } from '$lib/workers/rename-worker';
   import RenameWorkerDialog from './RenameWorkerDialog.svelte';
 
   let { worker, workerKey, previewAction = '?/renameWorkerPreview', renameAction = '?/renameWorker' }: {
@@ -27,6 +27,7 @@
   let refusal = $state<RenameRefusal | null>(null);
   let done = $state<string | null>(null);
   let input: HTMLInputElement | undefined = $state();
+  let submitButton: HTMLButtonElement | undefined = $state();
 
   const readCounts: SubmitFunction = ({ cancel }) => {
     // An unchanged name is not a rename: no dialog, nothing sent.
@@ -59,7 +60,7 @@
   <form method="POST" action={previewAction} use:enhance={readCounts} class="space-y-2">
     <label for="worker-rename-name" class="block text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('worker.rename.name', 'Name')}</label>
     <input id="worker-rename-name" name="name" bind:this={input} bind:value={typed} autocomplete="off"
-      aria-invalid={refusal ? 'true' : undefined} aria-describedby={refusal ? 'worker-rename-error' : 'worker-rename-help'}
+      aria-invalid={isNameRefusal(refusal) ? 'true' : undefined} aria-describedby={refusal ? 'worker-rename-error' : 'worker-rename-help'}
       class="w-full rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white" />
     <p id="worker-rename-help" class="text-xs text-zinc-500 dark:text-zinc-400">{t('worker.rename.help', 'The URN and slug stay as they are. The old name stays reserved for this worker.')}</p>
     {#if refusal}
@@ -70,10 +71,10 @@
     <LiveRegion>
       {#if done}<p class="text-sm text-green-700 dark:text-green-300" data-testid="rename-done">{t('worker.rename.done', 'Renamed to {name}.', { name: done })}</p>{/if}
     </LiveRegion>
-    <button type="submit" aria-disabled={reading ? 'true' : undefined} class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 aria-disabled:opacity-50">{t('worker.rename.submit', 'Rename')}</button>
+    <button bind:this={submitButton} type="submit" aria-disabled={reading ? 'true' : undefined} class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 aria-disabled:opacity-50">{t('worker.rename.submit', 'Rename')}</button>
   </form>
 </section>
 
 {#if preview}
-  <RenameWorkerDialog {worker} name={preview.name} counts={preview.counts} {workerKey} action={renameAction} onresult={answered} onclose={() => (preview = null)} />
+  <RenameWorkerDialog {worker} name={preview.name} counts={preview.counts} {workerKey} returnFocusTo={submitButton} action={renameAction} onresult={answered} onclose={() => (preview = null)} />
 {/if}

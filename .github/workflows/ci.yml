@@ -255,6 +255,10 @@ jobs:
       - name: Check ViewToggle focus ring
         run: pnpm test:view-toggle-focus
 
+      # portal#3385: the rename dialog survives a second Escape and hands focus back (Cancel, refusal) in real Chromium.
+      - name: Check Rename worker focus
+        run: pnpm test:rename-worker-focus
+
       # portal#1756: real App/worker prompt components at 390px and 1280px;
       # synthetic transport only, including a concealed ID that must never render.
       - name: Check boot prompt layout and concealed provenance
