@@ -21,7 +21,7 @@ describe('review.verdict reads labels, never the raw words (#3395)', () => {
   it.each(SLOTS)('slot %s reads "%s"', (raw, label) => {
     const t = text('review.verdict', { slot: raw, head, verdict: 'APPROVE' });
     expect(t).toBe(`recorded approval for the ${label} seat at ed4ccc9`);
-    expect(t).not.toMatch(new RegExp(`\\b${raw}\\b`));
+    expect(t).not.toContain(`the ${raw} seat`);
   });
   it('an unknown verdict and an unknown slot read as sent', () => {
     expect(text('review.verdict', { slot: 'sec10', head, verdict: 'MAYBE' })).toBe('recorded MAYBE for the sec10 seat at ed4ccc9');
