@@ -283,13 +283,17 @@
      scroll and the pagination footer below stays visible. The `<thead>`
      is sticky so column headers remain while the body scrolls. -->
 <div class="relative" style="{phoneEndColumnWidth !== undefined ? `--scroll-cue-pin: ${phoneEndColumnWidth}px;` : ''}{phoneStartColumnWidth !== undefined ? ` --scroll-cue-start-pin: ${phoneStartColumnWidth}px;` : ''}">
-<div bind:this={scrollerEl} use:scrollHint data-testid="data-table-scroller" class="scroll-pt-[var(--header-h)] has-[thead:focus-within]:scroll-pt-0 overflow-auto rounded-lg border border-zinc-200 dark:border-zinc-800" style="max-height: {scrollerMaxHeight}; --header-h: {headerPx}px;">
+<!-- portal#3399: on a phone the pinned columns cover both edges of the scroll port, so a control focused by keyboard is
+     scrolled clear of them: the scroll padding is the pinned widths (the same two properties the scroll cues use). A control
+     inside a pinned cell is already in view, so the padding is dropped while focus is in one (it would scroll the table). -->
+<div bind:this={scrollerEl} use:scrollHint data-testid="data-table-scroller" class="scroll-pt-[var(--header-h)] has-[thead:focus-within]:scroll-pt-0 max-sm:scroll-pl-[var(--scroll-cue-start-pin,0px)] max-sm:scroll-pr-[var(--scroll-cue-pin,0px)] max-sm:has-[[data-pinned]:focus-within]:scroll-px-0 overflow-auto rounded-lg border border-zinc-200 dark:border-zinc-800" style="max-height: {scrollerMaxHeight}; --header-h: {headerPx}px;">
   <table aria-labelledby={labelledBy} class="table-fixed w-[var(--table-desktop-w)] max-sm:w-[var(--phone-table-w)] text-sm" style="--table-desktop-w: {desktopTableWidth}; --phone-table-w: {phoneTableWidth};{phoneEndColumnWidth !== undefined ? ` --phone-end-w: ${phoneEndColumnWidth}px;` : ''}{phoneStartColumnWidth !== undefined ? ` --phone-start-w: ${phoneStartColumnWidth}px;` : ''}">
     <thead bind:this={headerEl}>
       {#each table.getHeaderGroups() as headerGroup (headerGroup.id)}
         <tr class="text-left text-xs font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
           {#each headerGroup.headers as header (header.id)}
             <th
+              data-pinned={header.column.id === stickyStartColumn || header.column.id === stickyEndColumn ? '' : undefined}
               class="sticky top-0 z-10 select-none border-b border-r last:border-r-0 border-zinc-200 bg-zinc-50 px-4 py-2.5 dark:border-zinc-800 dark:bg-zinc-900 w-[var(--col-w)] {header.column.getCanSort() && !sortButtons ? 'cursor-pointer hover:text-zinc-700 dark:hover:text-zinc-200' : ''} {header.column.id === stickyEndColumn ? 'max-sm:left-0 max-sm:right-0 max-sm:z-20' : ''}{startColumn?.id === header.column.id ? ' max-sm:left-0 max-sm:z-20 max-sm:w-[var(--phone-start-w)]' : ''}{endColumn?.id === header.column.id && !singleColumnFit ? ' max-sm:w-[var(--phone-end-w)]' : ''}{singleColumnFit ? ' max-sm:w-full' : ''}{phoneHidden.includes(header.column.id) ? ' max-sm:hidden' : ''}{singleColumnFit ? ' max-sm:border-r-0' : ''}"
               style="--col-w: {header.getSize()}px;"
               tabindex={!sortButtons && header.column.getCanSort() ? 0 : undefined}
@@ -352,7 +356,7 @@
                  placed against the page and widen it). It clips nothing new: a cell clips only what its own box contains, and the one cell menu,
                  NodeActionsMenu, is its own `relative` root with a `fixed` variant, so its containing block was already inside the cell. Pinned in
                  DataTable.td-anchor.test.ts. -->
-            <td data-cell-contained={containCells ? '' : undefined} class="relative {containCells ? 'overflow-hidden [overflow-wrap:anywhere]' : ''} border-r last:border-r-0 border-zinc-200 px-4 py-2.5 text-zinc-600 dark:border-zinc-800 dark:text-zinc-400 {phoneHidden.includes(c.column.id) ? 'max-sm:hidden ' : ''}{singleColumnFit ? 'max-sm:border-r-0 ' : ''}{c.column.id === stickyStartColumn && c.column.id !== stickyEndColumn ? 'max-sm:sticky max-sm:left-0 max-sm:z-[1] max-sm:bg-inherit max-sm:[overflow-wrap:anywhere] max-sm:focus-within:z-[5] max-sm:has-[[data-menu-open]]:z-30 ' : ''}{c.column.id === stickyEndColumn ? 'max-sm:sticky max-sm:left-0 max-sm:right-0 max-sm:z-[1] max-sm:bg-inherit max-sm:focus-within:z-[5] max-sm:has-[[data-menu-open]]:z-30' : ''}">
+            <td data-cell-contained={containCells ? '' : undefined} data-pinned={c.column.id === stickyStartColumn || c.column.id === stickyEndColumn ? '' : undefined} class="relative {containCells ? 'overflow-hidden [overflow-wrap:anywhere]' : ''} border-r last:border-r-0 border-zinc-200 px-4 py-2.5 text-zinc-600 dark:border-zinc-800 dark:text-zinc-400 {phoneHidden.includes(c.column.id) ? 'max-sm:hidden ' : ''}{singleColumnFit ? 'max-sm:border-r-0 ' : ''}{c.column.id === stickyStartColumn && c.column.id !== stickyEndColumn ? 'max-sm:sticky max-sm:left-0 max-sm:z-[1] max-sm:bg-inherit max-sm:[overflow-wrap:anywhere] max-sm:focus-within:z-[5] max-sm:has-[[data-menu-open]]:z-30 ' : ''}{c.column.id === stickyEndColumn ? 'max-sm:sticky max-sm:left-0 max-sm:right-0 max-sm:z-[1] max-sm:bg-inherit max-sm:focus-within:z-[5] max-sm:has-[[data-menu-open]]:z-30' : ''}">
               {@render cell(c, row.original)}
             </td>
           {/each}
