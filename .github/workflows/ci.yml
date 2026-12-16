@@ -307,6 +307,11 @@ jobs:
       - name: Check Waiting on me layout
         run: pnpm test:waiting-on-me-layout
 
+      # portal#3420: the memory Info tab's App attachments: every row's Detach is reachable with the table
+      # unscrolled and nothing runs under a pinned cell, phone to desktop, in real Chromium with the compiled CSS.
+      - name: Check App attachments layout
+        run: pnpm test:app-attachments-layout
+
       # portal#1711: the TaskHistory link values — touch targets, wrapping and
       # overflow at 390px and 1280px, in real Chromium with compiled CSS.
       - name: Check TaskHistory link layout

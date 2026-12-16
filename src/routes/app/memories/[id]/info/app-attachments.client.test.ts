@@ -175,6 +175,19 @@ describe('detaching', () => {
     } finally { m.unmount(); submit.mockRestore(); }
   });
 
+  it('the phone Detach inside the App cell opens the same question as the Actions column’s', async () => {
+    const m = mountComponent(AppAttachments as never, await props(ok([named('h1')])));
+    try {
+      await tick();
+      m.target.querySelector<HTMLButtonElement>('[data-testid=app-attachment-detach-phone]')!.click();
+      await tick(3);
+      const dialog = document.body.querySelector('[data-testid=app-attachment-detach-dialog]')!;
+      expect(text(dialog)).toContain('every attachment of this memory to this App');
+      button(dialog, 'Cancel')!.click();
+      await tick(3);
+    } finally { m.unmount(); }
+  });
+
   it('the dialog for an unnamed row names no App', async () => {
     const m = mountComponent(AppAttachments as never, await props(ok([unnamed('h2')])));
     try {

@@ -59,10 +59,11 @@
 
   let search = $state('');
   const columns: PortalColumnDef<Row>[] = [
-    { accessorKey: 'app', id: 'app', header: t('memory-info.apps.col.app', 'App'), enableHiding: false, size: 300 },
-    { accessorKey: 'by', id: 'by', header: t('memory-info.apps.col.by', 'Attached by'), size: 160 },
-    { accessorFn: (r: Row) => r.attached, id: 'attached', header: t('memory-info.apps.col.attached', 'Attached'), size: 130 },
-    { id: 'actions', header: t('memory-info.apps.col.actions', 'Actions'), enableSorting: false, enableHiding: false, size: 110 },
+    { accessorKey: 'app', id: 'app', header: t('memory-info.apps.col.app', 'App'), enableHiding: false, size: 240 },
+    // Sized so all four columns fit at 640px (the first desktop width): 240 + 130 + 110 + 100.
+    { accessorKey: 'by', id: 'by', header: t('memory-info.apps.col.by', 'Attached by'), size: 130 },
+    { accessorFn: (r: Row) => r.attached, id: 'attached', header: t('memory-info.apps.col.attached', 'Attached'), size: 110 },
+    { id: 'actions', header: t('memory-info.apps.col.actions', 'Actions'), enableSorting: false, enableHiding: false, size: 100 },
   ];
   const fmt: ColumnFormatters = { attached: (v) => (Number.isNaN(Number(v)) ? '' : formatPortalDate(new Date(Number(v)).toISOString())) };
   const table = createSvelteTable<Row>({
@@ -107,7 +108,8 @@
       <p class="text-sm text-zinc-500 dark:text-zinc-400">{t('memory-info.apps.none', 'Not attached to any App.')}</p>
     {:else}
       <DataTable {table} listKey="memory:app-attachments"
-        searchPlaceholder={t('memory-info.apps.search', 'Search Apps…')} searchAriaLabel={t('memory-info.apps.search', 'Search Apps…')} bind:globalFilter={search}>
+        searchPlaceholder={t('memory-info.apps.search', 'Search Apps…')} searchAriaLabel={t('memory-info.apps.search', 'Search Apps…')} bind:globalFilter={search}
+        fitOnPhone phoneHiddenColumns={['by', 'attached', 'actions']}>
         {#snippet cell(cell, row)}
           {#if cell.column.id === 'app'}
             {#if row.appUrn}
@@ -119,6 +121,14 @@
               <span data-testid="app-attachment-inactive" class="ml-2 rounded border border-amber-500 px-1.5 py-0.5 text-xs text-amber-800 dark:border-amber-400 dark:text-amber-200">{inactiveText}</span>
             {/if}
             {#if row.appUrn}<div class="mt-1"><Urn value={row.appUrn} type="app" size={10} /></div>{/if}
+            <!-- Below `sm` the Attached by, Attached and Actions columns are hidden, so this cell carries what they hold. -->
+            <div class="sm:hidden">
+              {#if row.by || row.attachedText}
+                <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{[row.by ? t('memory-info.apps.by', 'Attached by {name}', { name: row.by }) : '', row.attachedText].filter(Boolean).join(' · ')}</p>
+              {/if}
+              <button type="button" data-testid="app-attachment-detach-phone" aria-label={t('memory-info.apps.detach-aria', 'Detach {name}', { name: row.app })} onclick={() => { pending = row; }}
+                class="mt-2 rounded-lg border border-zinc-300 px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800">{t('memory-info.apps.detach-button', 'Detach')}</button>
+            </div>
           {:else if cell.column.id === 'attached'}
             <div class="truncate">{cellText(row.attachedText)}</div>
           {:else if cell.column.id === 'actions'}
