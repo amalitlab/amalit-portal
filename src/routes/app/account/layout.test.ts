@@ -90,3 +90,13 @@ describe('account layout extension tabs (C2, #2568)', () => {
     expect(l.filter(([, cur]) => cur)).toEqual([['Account', true]]);
   });
 });
+
+describe('the Deleted Apps tab (portal#3415)', () => {
+  it('sits in the account strip and is the active tab under its path', async () => {
+    pathname.value = '/app/account/deleted-apps';
+    const Layout = (await import('./+layout.svelte')).default;
+    const { body } = render(Layout, { props: { children: createRawSnippet(() => ({ render: () => '<i></i>' })) } });
+    expect(body).toContain('href="/app/account/deleted-apps"');
+    expect(body).toMatch(/<a[^>]*aria-current="page"[^>]*href="\/app\/account\/deleted-apps"|<a[^>]*href="\/app\/account\/deleted-apps"[^>]*aria-current="page"/);
+  });
+});

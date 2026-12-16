@@ -6,9 +6,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   APP_PII_ACCESS_LIST_QUERY,
   APP_SECURITY_REVIEWERS_QUERY,
+  DELETED_APPS_WITH_RECORD_QUERY,
   PII_ACCESS_RECORDS_QUERY,
   SET_APP_PII_ACCESS_LIST_MUTATION,
   SET_APP_SECURITY_REVIEWERS_MUTATION,
+  loadDeletedApps,
   loadPiiAccessPanel,
   parseListForm,
   parseReviewersForm,
@@ -167,7 +169,38 @@ describe('the reviewers form', () => {
     request.mockRejectedValue(gqlError('SECURITY_REVIEWER_NOT_ELIGIBLE'));
     expect(await saveReviewers(client, 'app-1', form([['userRef', 'u9']]))).toMatchObject({ ok: false, code: 'SECURITY_REVIEWER_NOT_ELIGIBLE' });
   });
+  it('an ineligible reviewer is told the rule the server applies, owner and members of a person-owned App included', () => {
+    expect(refusalText(gqlError('SECURITY_REVIEWER_NOT_ELIGIBLE')).message).toBe(
+      "Someone chosen cannot be a security reviewer of this App. A reviewer is a member of the App's organization or, for an App a person owns, its owner or a member of the App.",
+    );
+  });
   it('a refusal of the App itself says the person cannot change this', () => {
     expect(refusalText(gqlError('APP_NOT_FOUND'))).toEqual({ code: 'APP_NOT_FOUND', message: 'You cannot change this.' });
+  });
+});
+
+describe('the deleted Apps that keep a record (portal#3415)', () => {
+  it('reads one page by cursor, and nothing but the id, the name at deletion and the deletion time', async () => {
+    const page = { hasMore: true, endCursor: 'c1', items: [{ appId: 'a1', name: 'Old', deletedAt: '2026-12-01T00:00:00Z' }] };
+    request.mockReset();
+    request.mockResolvedValue({ deletedAppsWithPiiAccessRecord: page });
+    expect(await loadDeletedApps(client, 'c0')).toEqual({ kind: 'ok', value: page });
+    expect(request.mock.calls[0][0]).toBe(DELETED_APPS_WITH_RECORD_QUERY);
+    expect(request.mock.calls[0][1]).toEqual({ after: 'c0', limit: 20 });
+    expect(DELETED_APPS_WITH_RECORD_QUERY).not.toMatch(/\burn\b/);
+  });
+  it('asks for the first page with no cursor', async () => {
+    request.mockReset();
+    request.mockResolvedValue({ deletedAppsWithPiiAccessRecord: { hasMore: false, endCursor: null, items: [] } });
+    await loadDeletedApps(client, null);
+    expect(request.mock.calls[0][1]).toEqual({ limit: 20 });
+  });
+  it('a refusal is not-found and any other failure is failed, never an empty page', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    request.mockReset();
+    request.mockRejectedValue(gqlError('APP_NOT_FOUND'));
+    expect(await loadDeletedApps(client, null)).toEqual({ kind: 'not-found' });
+    request.mockRejectedValue(gqlError('INTERNAL_SERVER_ERROR'));
+    expect(await loadDeletedApps(client, null)).toEqual({ kind: 'failed' });
   });
 });
