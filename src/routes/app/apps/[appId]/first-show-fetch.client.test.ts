@@ -125,6 +125,20 @@ describe('portal#2240: a tab the first screen did not read', () => {
     expect(readsOf('keys')).toHaveLength(1);
   });
 
+  // portal#3400: the Scopes column was decided once, at page setup, when a tab switch has no scopes read yet.
+  it('the Keys tab reached by clicking shows the Scopes column once the read answers ok, and not when it fails', async () => {
+    for (const [keyScopes, column] of [[{ kind: 'ok', byKey: { 'k-abc123': [] } }, true], [{ kind: 'failed' }, false]] as const) {
+      const { target } = await mountPage();
+      await show(target, 'keys');
+      readsOf('keys')[0].resolve(json({ ...keysPayload('abc123'), keyScopes }));
+      await wait(0); await tick(3);
+      expect(keyShown(target, 'abc123')).toBe(true);
+      const headers = [...panel(target, 'keys')!.querySelectorAll('th')].map((th) => th.textContent?.trim() ?? '');
+      expect(headers.some((h) => h.startsWith('Scopes'))).toBe(column);
+      mounted.pop()!.unmount();
+    }
+  });
+
   it('a read in flight is not asked again when the tab is shown again', async () => {
     const { target } = await mountPage();
     await show(target, 'keys');
