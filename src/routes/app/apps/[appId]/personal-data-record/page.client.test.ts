@@ -124,4 +124,22 @@ describe('paging', () => {
     await vi.waitFor(() => expect(texts.filter((x) => x === '2 older entries added').length).toBeGreaterThanOrEqual(2));
     expect(texts).toContain('');
   });
+  it('Show older stays focusable while it loads, so a keyboard user keeps their place', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    vi.stubGlobal('fetch', vi.fn(async () => { await gate; return { ok: true, json: async () => ({ items: [row('r9')], hasMore: true, endCursor: 'c2' }) }; }));
+    const t = mountIt(data({ first: { items: [row('r1')], hasMore: true, endCursor: 'c1' } }));
+    const btn = byText(t, 'Show older')!;
+    btn.focus();
+    btn.click();
+    flushSync();
+    expect(btn.disabled).toBe(false);
+    expect(btn.getAttribute('aria-disabled')).toBe('true');
+    expect(document.activeElement).toBe(btn);
+    btn.click(); // a second press while loading does nothing
+    release();
+    await vi.waitFor(() => expect(btn.getAttribute('aria-disabled')).toBe('false'));
+    expect(document.activeElement).toBe(btn);
+    expect((fetch as unknown as ReturnType<typeof vi.fn>).mock.calls).toHaveLength(1);
+  });
 });

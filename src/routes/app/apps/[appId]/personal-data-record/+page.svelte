@@ -23,6 +23,7 @@
   let pagesRead = $state(1);
   let loading = $state(false);
   let failed = $state(false);
+  // "Show older" is aria-disabled while it loads, never `disabled`: a disabled button drops keyboard focus to the body.
   // Said in the live region, and where focus goes when the control that held it leaves.
   let note = $state('');
   let listEl = $state<HTMLElement>();
@@ -146,7 +147,7 @@
     </DataTable>
     </div>
     {#if more}
-      <button type="button" onclick={older} disabled={loading} class="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800">{t('app.pii.record.older', 'Show older')}</button>
+      <button type="button" onclick={older} aria-disabled={loading} class="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100 aria-disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800">{t('app.pii.record.older', 'Show older')}</button>
     {/if}
     <LiveRegion data-testid="pii-record-say">
       {#if note && !failed}<div class="text-sm text-zinc-600 dark:text-zinc-400">{note}</div>{/if}

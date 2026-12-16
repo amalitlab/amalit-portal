@@ -81,7 +81,9 @@
   let reviewersSay = $state<Say>(null);
   let busy = $state<'list' | 'reviewers' | null>(null);
   function submitter(block: 'list' | 'reviewers') {
-    return () => {
+    return ({ cancel }: { cancel: () => void }) => {
+      // A second press while one save runs is dropped, not sent.
+      if (busy !== null) { cancel(); return; }
       busy = block;
       return async ({ result }: { result: { type: string; data?: Record<string, unknown> } }) => {
         busy = null;
@@ -142,7 +144,7 @@
             <span class="text-sm text-zinc-500 dark:text-zinc-400" data-testid="pii-count">{t('app.pii.count', '{n} of {max}', { n: String(filled), max: String(MAX_LIST_ENTRIES) })}</span>
           </div>
           <p class="text-sm text-zinc-500 dark:text-zinc-400">{t('app.pii.list.help', 'Saving replaces the whole list. A list can be shortened but never emptied. Each save is a row of the access record, readable by managers and reviewers.')}</p>
-          <button type="submit" aria-describedby={filled === 0 ? 'pii-save-why' : undefined} disabled={busy !== null || filled === 0} class="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">{t('app.pii.save', 'Save')}</button>
+          <button type="submit" aria-describedby={filled === 0 ? 'pii-save-why' : undefined} disabled={filled === 0} aria-disabled={busy !== null} class="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50 aria-disabled:opacity-50">{t('app.pii.save', 'Save')}</button>
           {#if filled === 0}<span id="pii-save-why" data-testid="pii-save-why" class="ml-2 text-sm text-zinc-500 dark:text-zinc-400">{t('app.pii.save-why', 'Add at least one entry to save.')}</span>{/if}
           <LiveRegion data-testid="pii-list-say">
             {#if listSay}<div class={listSay.ok ? 'rounded-lg border border-green-200 bg-green-50 p-2 text-sm text-green-800 dark:border-green-900 dark:bg-green-950/40 dark:text-green-200' : 'rounded-lg border border-red-200 bg-red-50 p-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200'}>{listSay.message}</div>{/if}
@@ -185,7 +187,7 @@
           {/if}
           <button type="button" aria-haspopup="dialog" aria-expanded={pickerOpen} onclick={() => (pickerOpen = true)} disabled={people.length >= MAX_REVIEWERS} class="rounded-lg px-3 py-1.5 text-sm font-medium text-indigo-700 hover:bg-indigo-50 disabled:opacity-50 dark:text-indigo-300 dark:hover:bg-indigo-950/40">{t('app.pii.reviewers.add', 'Add reviewer')}</button>
           <p class="text-sm text-zinc-500 dark:text-zinc-400">{t('app.pii.reviewers.help', 'Saving replaces all reviewers. Saving none names nobody.')}</p>
-          <button type="submit" disabled={busy !== null} class="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">{t('app.pii.save', 'Save')}</button>
+          <button type="submit" aria-disabled={busy !== null} class="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50 aria-disabled:opacity-50">{t('app.pii.save', 'Save')}</button>
           <LiveRegion data-testid="pii-reviewers-say">
             {#if reviewersSay}<div class={reviewersSay.ok ? 'rounded-lg border border-green-200 bg-green-50 p-2 text-sm text-green-800 dark:border-green-900 dark:bg-green-950/40 dark:text-green-200' : 'rounded-lg border border-red-200 bg-red-50 p-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200'}>{reviewersSay.message}</div>{/if}
           </LiveRegion>

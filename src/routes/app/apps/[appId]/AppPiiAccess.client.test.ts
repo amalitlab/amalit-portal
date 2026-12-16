@@ -124,4 +124,19 @@ describe('the list form', () => {
     await vi.waitFor(() => expect(say(t, 'pii-reviewers-say')).toBe('Reviewers saved.'));
     expect(t.querySelectorAll<HTMLInputElement>('input[name="pattern"]')[0].value).toBe('unsaved/**');
   });
+  it('a save in flight keeps its button focusable (aria-disabled, not disabled), and a second press is dropped', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false })));
+    const t = mountIt(panel());
+    const save = forms(t)[1].querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    const deliver = await beginEnhanced(forms(t)[1]);
+    flushSync();
+    expect(save.disabled).toBe(false);
+    expect(save.getAttribute('aria-disabled')).toBe('true');
+    let cancelled = false;
+    await beginEnhanced(forms(t)[1], { onCancel: () => { cancelled = true; } }).catch(() => {});
+    expect(cancelled).toBe(true);
+    await deliver({ type: 'success', status: 200, data: { piiAccess: { block: 'reviewers', ok: true, message: 'Reviewers saved.' } } });
+    flushSync();
+    expect(save.getAttribute('aria-disabled')).toBe('false');
+  });
 });
