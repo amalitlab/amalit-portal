@@ -10,11 +10,12 @@ const MIN_TAIL = 6;
 const present = (s: string | null | undefined): s is string => typeof s === 'string' && s.trim() !== '';
 
 /**
- * portal#3331: the one label a member goes by on the page, for the row text, the avatar alt and the role select's
- * name. A member with no name, username or email is "Unknown user {id}", where {id} is the shortest tail of userId,
- * at least 6 characters, that no other identity-less member shares (Uma's ruling, amended): the group lengthens by
- * one character at a time, and stops at the whole id, which ids being unique makes distinct. Members who share a
- * real label keep it as chosen: no suffix is added there.
+ * The one label a member goes by on the page, for the row text, the avatar alt and the role select's name, so the
+ * accessible name contains what a sighted reader sees. A member with no name, username or email is "Unknown user {id}",
+ * where {id} is the shortest tail of userId, at least 6 characters, that no other identity-less member shares: the
+ * group lengthens by one character at a time and stops at the whole id, which being unique makes them distinct. The
+ * suffix is always shown for such a member, so the label does not change when a different member is added. Members who
+ * share a real label keep it as chosen: no suffix is added there (portal#3331).
  */
 export function memberLabels(members: readonly MemberIdentity[]): Map<string, string> {
   const labels = new Map<string, string>();

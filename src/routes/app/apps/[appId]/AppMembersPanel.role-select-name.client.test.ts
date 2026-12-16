@@ -18,10 +18,10 @@ afterEach(() => {
   resetKitAppliedResults();
 });
 
-type Who = { name?: string | null; githubUsername?: string | null; email?: string | null };
+type Who = { name?: string | null; githubUsername?: string | null; email?: string | null; avatarUrl?: string | null };
 const member = (userId: string, who: Who = {}) => ({
   appId: 'a1', userId, role: 'member',
-  user: { id: userId, handle: null, githubUsername: who.githubUsername ?? null, name: who.name ?? null, avatarUrl: null, email: who.email ?? null },
+  user: { id: userId, handle: null, githubUsername: who.githubUsername ?? null, name: who.name ?? null, avatarUrl: who.avatarUrl ?? null, email: who.email ?? null },
   createdAt: '2026-01-01T00:00:00.000Z', updatedAt: null,
 });
 
@@ -81,6 +81,28 @@ describe('a member role select has an accessible name (portal#3331)', () => {
     expect(rowText(t, 'user-a1b2c3d4e5f6')).toBe('Unknown user d4e5f6');
     expect(nameOf(t, 'user-a1b2c3d4e5f6')).toBe('Role for Unknown user d4e5f6');
     expect(t.textContent).not.toMatch(/Unknown(?! user)/);
+  });
+
+  it('the avatar alt is the same label, for a named member and for an identity-less one', async () => {
+    const t = await mountPanel([member('u1', { name: 'Ada', avatarUrl: 'https://img.test/a.png' }), member('user-a1b2c3d4e5f6', { avatarUrl: 'https://img.test/b.png' })]);
+    expect(t.querySelector<HTMLImageElement>('img[src="https://img.test/a.png"]')!.alt).toBe('Ada');
+    expect(t.querySelector<HTMLImageElement>('img[src="https://img.test/b.png"]')!.alt).toBe('Unknown user d4e5f6');
+  });
+
+  it('a blank name or username falls through to the next tier, as an absent one does', async () => {
+    const t = await mountPanel([member('u1', { name: '   ', githubUsername: '', email: 'ada@example.test' })]);
+    expect(rowText(t, 'u1')).toBe('ada@example.test');
+    expect(nameOf(t, 'u1')).toBe('Role for ada@example.test');
+  });
+
+  it('keeps the name on a select whose stored role the App no longer offers', async () => {
+    const t = await mountPanel([{ ...member('u1', { name: 'Ada' }), role: 'retired' }]);
+    expect(nameOf(t, 'u1')).toBe('Role for Ada');
+  });
+
+  it('shows no member select for an empty roster', async () => {
+    const t = await mountPanel([]);
+    expect(t.querySelector('select[data-user-id]')).toBeNull();
   });
 
   it('shows the suffix even for a single identity-less member, and the bare "Unknown" is gone', async () => {
