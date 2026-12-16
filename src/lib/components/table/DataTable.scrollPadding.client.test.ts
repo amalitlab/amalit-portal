@@ -34,11 +34,11 @@ describe('DataTable scroll padding under the sticky header (#3386)', () => {
     const watcher = instances.find((i) => i.targets.has(header))!;
     watcher.cb();
     flushSync();
-    expect(scroller.style.scrollPaddingTop).toBe('37px');
+    expect(scroller.style.getPropertyValue('--header-h')).toBe('37px');
     headerPx = 65;
     watcher.cb();
     flushSync();
-    expect(scroller.style.scrollPaddingTop).toBe('65px');
+    expect(scroller.style.getPropertyValue('--header-h')).toBe('65px');
     m.unmount();
     expect(watcher.targets.size).toBe(0);
   });

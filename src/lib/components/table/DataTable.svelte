@@ -153,7 +153,8 @@
   }
   // portal#3386: focus() counts a control under the sticky header as already in view, so Shift+Tab
   // left it covered. The scroller's scroll padding is the header's measured height (it differs
-  // with sort buttons and wrapping), in every column.
+  // with sort buttons and wrapping), in every column. It is dropped while focus is in the header
+  // itself: those controls sit inside that band, and revealing one scrolled the rows away.
   let headerEl = $state<HTMLElement>();
   let headerPx = $state(0);
   $effect(() => {
@@ -282,7 +283,7 @@
      scroll and the pagination footer below stays visible. The `<thead>`
      is sticky so column headers remain while the body scrolls. -->
 <div class="relative" style="{phoneEndColumnWidth !== undefined ? `--scroll-cue-pin: ${phoneEndColumnWidth}px;` : ''}{phoneStartColumnWidth !== undefined ? ` --scroll-cue-start-pin: ${phoneStartColumnWidth}px;` : ''}">
-<div bind:this={scrollerEl} use:scrollHint data-testid="data-table-scroller" class="overflow-auto rounded-lg border border-zinc-200 dark:border-zinc-800" style="max-height: {scrollerMaxHeight}; scroll-padding-top: {headerPx}px;">
+<div bind:this={scrollerEl} use:scrollHint data-testid="data-table-scroller" class="scroll-pt-[var(--header-h)] has-[thead:focus-within]:scroll-pt-0 overflow-auto rounded-lg border border-zinc-200 dark:border-zinc-800" style="max-height: {scrollerMaxHeight}; --header-h: {headerPx}px;">
   <table aria-labelledby={labelledBy} class="table-fixed w-[var(--table-desktop-w)] max-sm:w-[var(--phone-table-w)] text-sm" style="--table-desktop-w: {desktopTableWidth}; --phone-table-w: {phoneTableWidth};{phoneEndColumnWidth !== undefined ? ` --phone-end-w: ${phoneEndColumnWidth}px;` : ''}{phoneStartColumnWidth !== undefined ? ` --phone-start-w: ${phoneStartColumnWidth}px;` : ''}">
     <thead bind:this={headerEl}>
       {#each table.getHeaderGroups() as headerGroup (headerGroup.id)}
