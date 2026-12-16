@@ -24,6 +24,11 @@ function activeOrgCookieName(userId: string): string {
   return `${ACTIVE_ORG_COOKIE_PREFIX}_${userId}`;
 }
 
+// `/app/orgs/<id>/members`, with or without a trailing slash, and no deeper.
+function isOrgMembersPath(pathname: string): boolean {
+  return /^\/app\/orgs\/[^/]+\/members\/?$/.test(pathname);
+}
+
 export const load: LayoutServerLoad = async ({ locals, url, params, cookies, parent }) => {
   if (!locals.user) {
     // #761: `url.search`, not `url.pathname` alone. This is the redirect a
@@ -192,7 +197,23 @@ export const load: LayoutServerLoad = async ({ locals, url, params, cookies, par
   // 3 is the AGENT id, not an org id. Without this gate the layout
   // rewrote the agent id to the active org id and the agent detail
   // page 404'd on a URL it never asked for.
+  //
+  // #3355 (QPH A): the one exception is the MEMBERS page of an org the caller is
+  // not in, opened by a platform ADMIN or OWNER. The server already lets them
+  // read and change an org's members (`requireOrgRole`; hrn:node:hadronmemory.com:specs:cor:dmo:040:03), so the
+  // portal stops rewriting that one URL. Nothing else changes: the active org,
+  // the nav list and the switcher stay memberships-only, every other org page
+  // still rewrites, and the flag below only lets the page's own guard through.
+  // The roles are a display hint from the session token; the server decides.
+  const platformAdminOrgId =
+    paramsId &&
+    sessionUser.roles?.some((r) => r === 'ADMIN' || r === 'OWNER') &&
+    !memberOrgs.some((o) => o.id === paramsId) &&
+    isOrgMembersPath(url.pathname)
+      ? paramsId
+      : null;
   if (
+    !platformAdminOrgId &&
     url.pathname.startsWith('/app/orgs/') &&
     paramsId &&
     resolution.activeOrgId &&
@@ -224,6 +245,9 @@ export const load: LayoutServerLoad = async ({ locals, url, params, cookies, par
     // nav everywhere.
     navOrgs: memberOrgs,
     isConsumerMode,
+    // #3355: the org id of a members page a non-member platform admin may open
+    // (null otherwise); read by `requireNonConsumer`.
+    platformAdminOrgId,
     activeOrgId: resolution.activeOrgId,
     activeOrg: resolution.activeOrg,
   };

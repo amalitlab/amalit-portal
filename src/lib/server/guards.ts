@@ -4,6 +4,9 @@ export async function requireNonConsumer(
   parent: () => Promise<{
     isConsumerMode?: boolean;
     activeOrgId?: string | null;
+    // #3355: set by the App layout only for a platform admin opening the
+    // members page of an org they are not in; the server stays the authority.
+    platformAdminOrgId?: string | null;
     // #627: the memory-detail layout provides `graph`; when present and
     // org-less (organizationId == null) the caller is on a memory THEY own, so
     // the consumer-mode bounce must NOT apply. Absent on org-scoped routes.
@@ -16,7 +19,7 @@ export async function requireNonConsumer(
   // from org-scoped surfaces; the server's per-memory write-access check remains
   // the canonical gate, so this only governs the UX redirect.
   const ownsOrglessMemory = !!data.graph && data.graph.organizationId == null;
-  if (data.isConsumerMode && !ownsOrglessMemory) {
+  if (data.isConsumerMode && !ownsOrglessMemory && !data.platformAdminOrgId) {
     // Bounce a consumer (individual) off org-scoped surfaces. Post-#627 an
     // individual is org-less — no memberships, so no active org — and their
     // home is the org-less memories surface. It must NOT be `/app/orgs/`, which
