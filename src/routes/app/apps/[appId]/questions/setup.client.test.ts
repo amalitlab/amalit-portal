@@ -45,6 +45,12 @@ describe('the form (no log yet)', () => {
     expect(form.querySelector('button[type=submit]')?.textContent?.trim()).toBe('Create question log');
   });
 
+  it('carries the view’s canonical query in its action, so a refusal re-renders the same view (portal#3334)', async () => {
+    const view = { status: 'all', assignee: { kind: 'all' }, sort: 'newest', priority: ['low', 'urgent'], search: 'abc', offset: 50 };
+    const m = await mount(noLog({ filter: view }));
+    expect(setupForm(m)!.getAttribute('action')).toBe('?/createQuestionLog&status=all&assignee=all&sort=newest&priority=low%2Curgent&search=abc&offset=50');
+  });
+
   it('offers the memories in a select, labelled', async () => {
     const m = await mount(noLog());
     const select = setupForm(m)!.querySelector<HTMLSelectElement>('select[name=memoryId]')!;

@@ -36,7 +36,7 @@ beforeEach(() => {
 });
 
 const creates = () => request.mock.calls.filter((c) => c[0] === CREATE_QUESTION_LOG_MUTATION);
-async function submit(fields: Record<string, string | string[]>, locals: Record<string, unknown> = {}) {
+async function submit(fields: Record<string, string | string[]>, locals: Record<string, unknown> = {}, search = '') {
   const { actions } = await import('./+page.server');
   const body = new FormData();
   for (const [k, v] of Object.entries(fields)) for (const x of Array.isArray(v) ? v : [v]) body.append(k, x);
@@ -44,7 +44,7 @@ async function submit(fields: Record<string, string | string[]>, locals: Record<
     request: new Request('http://localhost/app/apps/app-1/questions', { method: 'POST', body }),
     params: { appId: 'app-1' },
     locals: { token: 'tok', user: { id: 'u1', name: 'Ada' }, impersonation: null, ...locals },
-    url: new URL('http://localhost/app/apps/app-1/questions'),
+    url: new URL(`http://localhost/app/apps/app-1/questions${search}`),
   });
 }
 const outcome = async (p: Promise<unknown>): Promise<{ returned?: any; thrown?: any }> => p.then((v) => ({ returned: v as any }), (e) => ({ thrown: e as any }));
@@ -187,5 +187,39 @@ describe('the choices the form offers', () => {
       .toMatchObject({ fixed: false, people: [{ id: 'u1' }, { id: 'u2' }] });
     expect(setupDeciderChoices({ people: [], withheld: true, failed: false }, viewer)).toMatchObject({ fixed: true, reason: 'withheld', people: [{ id: 'u1', name: 'Ada' }] });
     expect(setupDeciderChoices({ people: [], withheld: false, failed: true }, viewer)).toMatchObject({ fixed: true, reason: 'failed', people: [{ id: 'u1' }] });
+  });
+});
+
+/** portal#3334: the view's own query survives the submit, in the loader's canonical form, and the path never comes from the query. */
+describe('the Questions view survives a successful submit', () => {
+  const ok = { memoryId: 'm1', deciders: ['u1'] };
+  const location = async (search: string) => (await outcome(submit(ok, {}, search))).thrown?.location;
+
+  it('redirects to the canonical form of the view parameters; duplicates keep the first, unknown keys are dropped', async () => {
+    expect(await location('?status=all&assignee=all&sort=newest&priority=urgent,low&search=%20abc%20&offset=50&status=pending&x=1&/createQuestionLog'))
+      .toBe('/app/apps/app-1/questions?status=all&assignee=all&sort=newest&priority=low%2Curgent&search=abc&offset=50');
+  });
+  it('drops a malformed value', async () => {
+    expect(await location('?status=bogus&sort=oldest')).toBe('/app/apps/app-1/questions?sort=oldest');
+  });
+  it('is the bare path with no view query', async () => {
+    expect(await location('')).toBe('/app/apps/app-1/questions');
+    expect(await location('?/createQuestionLog')).toBe('/app/apps/app-1/questions');
+  });
+  it('cannot be steered off the App’s Questions path by a view parameter', async () => {
+    for (const evil of ['//evil.example/x', 'https://evil.example', '/app/apps/other/questions', '../../x']) {
+      const to = await location(`?search=${encodeURIComponent(evil)}&assignee=${encodeURIComponent(evil)}&status=${encodeURIComponent(evil)}`);
+      expect(to.startsWith('/app/apps/app-1/questions')).toBe(true);
+      expect(to).not.toContain('evil.example');
+    }
+  });
+});
+
+describe('a refusal is unchanged by the view query', () => {
+  it('keeps its status, text and submitted choices', async () => {
+    createError = gqlError('QUESTION_LOG_EXISTS');
+    const r = await outcome(submit({ memoryId: 'm1', deciders: ['u1'] }, {}, '?status=all&search=abc'));
+    expect(r.returned.status).toBe(questionLogRefusal('QUESTION_LOG_EXISTS')!.status);
+    expect(r.returned.data.createLog.values).toEqual({ memoryId: 'm1', deciders: ['u1'] });
   });
 });
