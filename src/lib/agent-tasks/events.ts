@@ -202,6 +202,31 @@ function taskWarningLabel(code: unknown): string | null {
 }
 
 /**
+ * portal#3395: the verdicts of REVIEW_VERDICTS (hadron-server prProtocol.ts, a closed list) and the three review slots
+ * the team's schedules use, as words for a reader. A slot is a free-form id the coordinator records, so any other slot
+ * and any verdict the server adds later shows as sent: never hidden, never guessed.
+ */
+function verdictWord(raw: string): string {
+  switch (raw) {
+    case 'APPROVE': return t('app.tasks.history.verdict-approve', 'approval');
+    case 'CHANGES_REQUESTED': return t('app.tasks.history.verdict-changes-requested', 'changes requested');
+    case 'PASS': return t('app.tasks.history.verdict-pass', 'pass');
+    case 'FAIL': return t('app.tasks.history.verdict-fail', 'fail');
+    case 'CARRY': return t('app.tasks.history.verdict-carry', 'carry');
+    case 'REFUSED': return t('app.tasks.history.verdict-refused', 'refusal');
+    default: return raw;
+  }
+}
+function slotWord(raw: string): string {
+  switch (raw) {
+    case 'local': return t('app.tasks.history.slot-local', 'local review');
+    case 'blind': return t('app.tasks.history.slot-blind', 'blind review');
+    case 'qa': return t('app.tasks.history.slot-qa', 'QA');
+    default: return raw;
+  }
+}
+
+/**
  * Why a waiting mark ended (hadron-server WAITING_END_CAUSES), one whole message per cause so each can be translated as a
  * sentence. `cleared` is the caller's own clear. History prints the actor first, so each is a verb phrase.
  */
@@ -349,7 +374,7 @@ export function eventSentence(
       const slot = str(p.slot);
       const head = shortHead(p.head);
       const text = verdict && slot && head
-        ? t('app.tasks.history.verdict-withdrawn', 'withdrew the {verdict} verdict for the {slot} seat at {head}', { verdict, slot, head })
+        ? t('app.tasks.history.verdict-withdrawn', 'withdrew the {verdict} verdict for the {slot} seat at {head}', { verdict: verdictWord(verdict), slot: slotWord(slot), head })
         : t('app.tasks.history.verdict-withdrawn-bare', 'withdrew a review verdict');
       return withLinks(text, [link(t('app.tasks.history.link.receipt', 'Receipt'), p.receipt)]);
     }
@@ -402,7 +427,7 @@ export function eventSentence(
       const slot = str(p.slot);
       const head = shortHead(p.head);
       const text = verdict && slot && head
-        ? t('app.tasks.history.verdict', 'recorded {verdict} for the {slot} seat at {head}', { verdict, slot, head })
+        ? t('app.tasks.history.verdict', 'recorded {verdict} for the {slot} seat at {head}', { verdict: verdictWord(verdict), slot: slotWord(slot), head })
         : t('app.tasks.history.verdict-bare', 'recorded a review verdict');
       return withLinks(text, [link(t('app.tasks.history.link.node', 'Review node'), p.node), link(t('app.tasks.history.link.receipt', 'Receipt'), p.receipt)]);
     }

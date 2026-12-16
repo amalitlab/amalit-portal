@@ -38,13 +38,13 @@ describe('PR-protocol events', () => {
     const receipt = `${PR}#issuecomment-1`;
     expect(eventSentence(ev('review.verdict', { slot: 'local', head: HEAD, verdict: 'APPROVE', node: 'hrn:node:acme.com:m:reviews:x', receipt }))).toEqual({
       known: true,
-      text: 'recorded APPROVE for the local seat at 92bc8ad',
+      text: 'recorded approval for the local review seat at 92bc8ad',
       links: [
         { label: 'Review node', kind: 'nodeUrn', value: 'hrn:node:acme.com:m:reviews:x' },
         { label: 'Receipt', kind: 'url', value: receipt },
       ],
     });
-    expect(eventSentence(ev('review.verdict', { slot: 'qa', head: HEAD, verdict: 'CARRY', node: null, receipt: null }))).toEqual({ known: true, text: 'recorded CARRY for the qa seat at 92bc8ad' });
+    expect(eventSentence(ev('review.verdict', { slot: 'qa', head: HEAD, verdict: 'CARRY', node: null, receipt: null }))).toEqual({ known: true, text: 'recorded carry for the QA seat at 92bc8ad' });
   });
 
   it('pr.ready says the head it was called at', () => {
