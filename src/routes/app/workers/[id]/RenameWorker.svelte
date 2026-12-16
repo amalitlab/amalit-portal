@@ -30,7 +30,8 @@
 
   const readCounts: SubmitFunction = ({ cancel }) => {
     // An unchanged name is not a rename: no dialog, nothing sent.
-    if (reading || typed.trim() === worker.name) { cancel(); return; }
+    if (reading) { cancel(); return; }
+    if (typed.trim() === worker.name) { refusal = null; done = null; cancel(); return; }
     reading = true; refusal = null; done = null;
     return async ({ result }) => {
       reading = false;

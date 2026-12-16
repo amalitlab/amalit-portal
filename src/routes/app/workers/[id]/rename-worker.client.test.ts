@@ -181,6 +181,16 @@ describe('#3367 fix head: focus, redirects, unchanged name, refusal layout', () 
     expect((await submitEnhanced(previewForm())).cancelled).toBe(true);
     expect(dialog()).toBeNull();
   });
+  it('restoring the old name clears a stale refusal', async () => {
+    mount(); type('');
+    await submitEnhancedWithResult(previewForm(), { type: 'failure', status: 400, data: { renamePreview: { key: 'w-1', name: '', counts: null, refusal: { code: 'WORKER_NAME_TAKEN', outcomeUnknown: false, message: 'Pick another.' } } } });
+    flushSync(); await tick();
+    expect(document.querySelector('[data-testid="rename-refusal"]')).not.toBeNull();
+    type('Dara');
+    expect((await submitEnhanced(previewForm())).cancelled).toBe(true);
+    flushSync(); await tick();
+    expect(document.querySelector('[data-testid="rename-refusal"]')).toBeNull();
+  });
   it('the refusal code sits on its own line, apart from the sentence', async () => {
     mount(); type('');
     await submitEnhancedWithResult(previewForm(), { type: 'failure', status: 400, data: { renamePreview: { key: 'w-1', name: '', counts: null, refusal: { code: 'WORKER_NAME_TAKEN', outcomeUnknown: false, message: 'Pick another.' } } } });

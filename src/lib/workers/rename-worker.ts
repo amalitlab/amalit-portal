@@ -41,6 +41,8 @@ export function renameWorkerRefusal(code: string | null, definite = false): Rena
       return known(400, 'reserved', 'That name is reserved because it would mention everyone. Pick another.');
     case 'WORKER_NAME_RESERVED_TEAM_PREFIX':
       return known(400, 'reserved-team-prefix', 'That name is reserved because it starts like a team’s name. Pick another.');
+    case 'IMPERSONATION_READ_ONLY':
+      return known(403, 'impersonating', 'You’re viewing as another user, and that can’t make changes. Stop viewing as them to rename this worker.');
     case 'WORKER_RETIRED':
       return known(409, 'retired', 'This worker is retired and can’t be renamed.');
     case 'WORKER_NOT_FOUND':
@@ -48,7 +50,7 @@ export function renameWorkerRefusal(code: string | null, definite = false): Rena
     default:
       // A refusal the server gave before it wrote anything (UNAUTHENTICATED, BAD_USER_INPUT, an unlisted code
       // of a refusing kind) is definite: say so, never "we couldn't tell whether this worked".
-      if (definite) return known(400, 'refused', 'This worker couldn’t be renamed. Check the name and try again.');
+      if (definite) return known(400, 'refused', 'This worker couldn’t be renamed. Reload the page and try again, and sign in again if it keeps happening.');
       return {
         code,
         status: 502,

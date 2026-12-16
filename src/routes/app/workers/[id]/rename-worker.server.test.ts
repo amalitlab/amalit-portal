@@ -84,6 +84,15 @@ describe('renameWorker: the call', () => {
     expect(r.data!.rename.refusal.message).not.toContain(code);
   });
 
+  it('IMPERSONATION_READ_ONLY is a definite refusal that says why, with nothing written', async () => {
+    mockRequest.mockRejectedValue(gqlError('IMPERSONATION_READ_ONLY'));
+    const r = await act('renameWorker');
+    expect(r.status).toBe(403);
+    expect(r.data!.rename.refusal).toMatchObject({ code: 'IMPERSONATION_READ_ONLY', outcomeUnknown: false });
+    expect(r.data!.rename.refusal.message).toMatch(/viewing as another user/i);
+    expect(r.data!.rename.refusal.message).not.toMatch(/couldn.t tell/i);
+  });
+
   it.each(['UNAUTHENTICATED', 'BAD_USER_INPUT'])('%s is a definite refusal, never "we couldn’t tell whether this worked"', async (code) => {
     mockRequest.mockRejectedValue(gqlError(code));
     const r = await act('renameWorker');
