@@ -1680,6 +1680,33 @@ describe('App key scope grant dialog (portal#1487)', () => {
     expect(document.getElementById('grant-scope-read-help')).toBeNull();
   });
 
+  // portal#3337 (cor:agt:070:04, hadron-server#6716): granting host:operate ends the key's MCP access for good, and
+  // revoking the scope does not bring it back. The dialog says so on the pick, before Grant is pressed, for that scope only.
+  it('host:operate warns that the key loses MCP access for good, before anything is sent, and no other scope does (#3337)', async () => {
+    const panel = await mountKeys();
+    const dialog = await openGrant(panel);
+    const warning = () => document.getElementById('grant-scope-host-mcp-warning');
+    for (const scope of APP_KEY_SCOPES.filter((s) => s !== 'host:operate')) {
+      await chooseScope(dialog, scope);
+      expect(warning(), scope).toBeNull();
+      expect(scopeSelect(dialog).getAttribute('aria-describedby') ?? '', scope).not.toContain('grant-scope-host-mcp-warning');
+    }
+    await chooseScope(dialog, 'host:operate');
+    const el = warning()!;
+    expect(el).not.toBeNull();
+    expect(dialog.contains(el)).toBe(true);
+    expect(el.textContent).toContain('can no longer use MCP');
+    expect(el.textContent).toContain('also after the scope is revoked');
+    expect(el.textContent).toContain('separate App key');
+    // A screen reader reaches it from the picker that caused it: the picker names it by an id that resolves.
+    const describedBy = scopeSelect(dialog).getAttribute('aria-describedby')!.split(/\s+/);
+    expect(describedBy).toContain('grant-scope-host-mcp-warning');
+    for (const id of describedBy) expect(document.getElementById(id), id).not.toBeNull();
+    // Picking another scope takes it away again; nothing was submitted on the way.
+    await chooseScope(dialog, 'attention:deliver');
+    expect(warning()).toBeNull();
+  });
+
   it('the host group names its help by id, and the alert too once a refusal shows (#1487 review: aria wiring)', async () => {
     const panel = await mountKeys();
     const dialog = await openGrant(panel);
