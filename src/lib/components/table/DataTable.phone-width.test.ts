@@ -89,9 +89,52 @@ describe('DataTable phone width in SSR markup', () => {
     expect(cells(body, 'td').flat().filter((t) => t === 'sticky')).toEqual([]);
   });
 
-  it('raises the pinned start cell above its neighbours while it is focused or holds an open menu (#3358)', () => {
+  // The z-index a token such as `max-sm:focus-within:z-[5]` or `max-sm:z-20` sets, or undefined.
+  const zOf = (tokens: string[], prefix: string) => {
+    const t = tokens.find((x) => x.startsWith(prefix));
+    return t === undefined ? undefined : Number(/z-\[?(\d+)\]?$/.exec(t)?.[1]);
+  };
+
+  it('raises the pinned start cell above its neighbours while it holds an open menu (#3358)', () => {
     const [firstCell] = cells(html({ multiColumn: true, stickyStartColumn: 'name' }), 'td');
-    expect(firstCell).toEqual(expect.arrayContaining(['max-sm:focus-within:z-30', 'max-sm:has-[[data-menu-open]]:z-30']));
+    expect(firstCell).toContain('max-sm:has-[[data-menu-open]]:z-30');
+  });
+
+  it('a focused pinned cell stays below the sticky header, for both pinned columns (#3371)', () => {
+    // Above its own row's neighbours (z-[1]) but under the header (z-10, and z-20 for a pinned header cell): a focused cell
+    // scrolled up under the header must not paint over it.
+    const body = html({ multiColumn: true, stickyStartColumn: 'name', stickyEndColumn: 'second' });
+    const headers = cells(body, 'th');
+    const bodyCells = cells(body, 'td');
+    for (let i = 0; i < 2; i += 1) {
+      const focus = zOf(bodyCells[i], 'max-sm:focus-within:z-');
+      expect(focus, `cell ${i} raises on focus`).toBeDefined();
+      expect(focus!, `cell ${i} is above an unfocused pinned cell`).toBeGreaterThan(zOf(bodyCells[i], 'max-sm:z-')!);
+      expect(focus!, `cell ${i} is below its pinned header`).toBeLessThan(zOf(headers[i], 'max-sm:z-')!);
+      expect(focus!, `cell ${i} is below the plain header`).toBeLessThan(zOf(headers[i], 'z-')!);
+      expect(bodyCells[i], 'no focus rule left at z-30').not.toContain('max-sm:focus-within:z-30');
+    }
+  });
+
+  it('lets a long unbroken name in the pinned start cell wrap on the phone only (#3371)', () => {
+    const body = html({ multiColumn: true, stickyStartColumn: 'name' });
+    const [firstCell, secondCell] = cells(body, 'td');
+    expect(firstCell).toContain('max-sm:[overflow-wrap:anywhere]');
+    expect(secondCell).not.toContain('max-sm:[overflow-wrap:anywhere]');
+    // Desktop wrapping is untouched.
+    for (const tokens of cells(body, 'td')) expect(tokens).not.toContain('[overflow-wrap:anywhere]');
+  });
+
+  it('hides the resize handle of the pinned start column on the phone, like the end column (#3371)', () => {
+    // The start cell is capped at 180px on the phone, so a drag past it changes the saved width and aria-valuenow but nothing visible.
+    const body = html({ multiColumn: true, stickyStartColumn: 'name' });
+    const separators = [...body.matchAll(/<div[^>]*?class="([^"]*)"[^>]*?role="separator"/g)].map((m) => m[1].split(/\s+/));
+    expect(separators).toHaveLength(2);
+    expect(separators[0]).toContain('max-sm:hidden');
+    expect(separators[1]).not.toContain('max-sm:hidden');
+    // Without a start column nothing is hidden.
+    const plain = [...html({ multiColumn: true }).matchAll(/<div[^>]*?class="([^"]*)"[^>]*?role="separator"/g)].map((m) => m[1].split(/\s+/));
+    for (const tokens of plain) expect(tokens).not.toContain('max-sm:hidden');
   });
 
   it('pins nothing at the start when no start column is named (#3358)', () => {
