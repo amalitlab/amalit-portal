@@ -108,4 +108,30 @@ describe('DataTable phone width in SSR markup', () => {
     expect(td.filter((t) => t === 'max-sm:sticky')).toHaveLength(1);
     expect(td.filter((t) => t === 'max-sm:bg-inherit')).toHaveLength(1);
   });
+
+  it('caps a widened start column on the phone, and the phone table with it, but keeps desktop sizing (#3358)', () => {
+    // A column resized wide must not fill the 356px phone scroller and hide every other column.
+    const body = html({ multiColumn: true, stickyStartColumn: 'name', firstSize: 400 });
+    expect(body).toContain('--table-desktop-w: max(100%, 800px)');
+    expect(body).toContain('--phone-start-w: 180px');
+    // 800 - (400 - 180): the excess no longer widens the phone table.
+    expect(body).toContain('--phone-table-w: max(100%, 580px)');
+    expect(cells(body, 'th')[0]).toContain('max-sm:w-[var(--phone-start-w)]');
+    expect(cells(body, 'th')[1]).not.toContain('max-sm:w-[var(--phone-start-w)]');
+  });
+
+  it('keeps a narrow start column at its own width on the phone: a cap, not a floor (#3358)', () => {
+    const body = html({ multiColumn: true, stickyStartColumn: 'name', firstSize: 120 });
+    expect(body).toContain('--phone-start-w: 120px');
+    expect(body).toContain('--phone-table-w: max(100%, 520px)');
+  });
+
+  it('moves the start scroll cue to where the pin ends, as the end cue does (#3358)', () => {
+    const pinned = html({ multiColumn: true, stickyStartColumn: 'name', firstSize: 400 });
+    expect(pinned).toContain('--scroll-cue-start-pin: 180px');
+    expect(pinned).toMatch(/data-testid="data-table-scroll-cue-start"[^>]*max-sm:left-\[calc\(1px\+var\(--scroll-cue-start-pin\)\)\]/);
+    const plain = html({ multiColumn: true });
+    expect(plain).not.toContain('--scroll-cue-start-pin');
+    expect(plain).not.toContain('--phone-start-w');
+  });
 });

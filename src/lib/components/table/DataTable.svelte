@@ -90,9 +90,10 @@
     /** Keep one row-action column reachable on phones, independent of saved order. */
     stickyEndColumn?: string;
     /** Keep one identifying column (usually the first) in view while the table scrolls sideways
-     *  on phones. Phone only, like `stickyEndColumn`; never name a `phoneHiddenColumns` id. The
-     *  column keeps its own width, so name a narrow identifying one: a wide column leaves little room
-     *  to read the scrolled ones. It pins where it sits, so it should be (and stay) the first column. */
+     *  on phones. Phone only, like `stickyEndColumn`; never name a `phoneHiddenColumns` id. On the
+     *  phone its width is capped (PHONE_START_COLUMN_MAX_PX) so a column resized wide leaves room for the
+     *  others. It pins where it sits, so it should be (and stay) the first column. Not meant to be combined
+     *  with `stickyEndColumn` on a phone: the two together would cover the viewport. */
     stickyStartColumn?: string;
     /** Extra classes for a body row (e.g. dim revoked rows). Must not
      * replace the row's opaque background: the phone sticky cell inherits
@@ -202,6 +203,14 @@
   const endColumn = $derived(stickyEndColumn
     ? table.getVisibleLeafColumns().find(column => column.id === stickyEndColumn)
     : undefined);
+  // A pinned start column keeps its saved desktop width, but on the phone it is capped so a column
+  // resized wide can't leave no room to read the others (#3358 local review). Not a floor: a narrower
+  // column keeps its own width. Unlike the end column, which is a flat 170 because row actions must stay reachable.
+  const PHONE_START_COLUMN_MAX_PX = 180;
+  const startColumn = $derived(stickyStartColumn && stickyStartColumn !== stickyEndColumn
+    ? table.getVisibleLeafColumns().find(column => column.id === stickyStartColumn)
+    : undefined);
+  const phoneStartColumnWidth = $derived(startColumn ? Math.min(startColumn.getSize(), PHONE_START_COLUMN_MAX_PX) : undefined);
   const desktopTableWidth = $derived(`max(100%, ${table.getCenterTotalSize()}px)`);
   // A restored wide desktop action column must not cover the phone viewport.
   // Adjust table AND header together; keep the stored TanStack size untouched.
@@ -211,7 +220,7 @@
   // past the desktop total while the header still clamps to 170.
   const phoneTableWidth = $derived(singleColumnFit
     ? '100%'
-    : `max(100%, ${table.getCenterTotalSize() - (endColumn ? Math.max(endColumn.getSize(), PHONE_END_COLUMN_PX) - PHONE_END_COLUMN_PX : 0)}px)`);
+    : `max(100%, ${table.getCenterTotalSize() - (endColumn ? Math.max(endColumn.getSize(), PHONE_END_COLUMN_PX) - PHONE_END_COLUMN_PX : 0) - (startColumn ? startColumn.getSize() - (phoneStartColumnWidth ?? 0) : 0)}px)`);
   // The RENDERED phone width stays a flat 170 floor — min(size, 170) was
   // considered and declined in the #1973 review: the sticky column exists to
   // keep row actions reachable on the phone INDEPENDENT of saved state
@@ -260,15 +269,15 @@
 <!-- Bounded, internally-scrolling container so the page itself doesn't
      scroll and the pagination footer below stays visible. The `<thead>`
      is sticky so column headers remain while the body scrolls. -->
-<div class="relative" style={phoneEndColumnWidth !== undefined ? `--scroll-cue-pin: ${phoneEndColumnWidth}px;` : undefined}>
+<div class="relative" style="{phoneEndColumnWidth !== undefined ? `--scroll-cue-pin: ${phoneEndColumnWidth}px;` : ''}{phoneStartColumnWidth !== undefined ? ` --scroll-cue-start-pin: ${phoneStartColumnWidth}px;` : ''}">
 <div bind:this={scrollerEl} use:scrollHint data-testid="data-table-scroller" class="overflow-auto rounded-lg border border-zinc-200 dark:border-zinc-800" style="max-height: {scrollerMaxHeight};">
-  <table aria-labelledby={labelledBy} class="table-fixed w-[var(--table-desktop-w)] max-sm:w-[var(--phone-table-w)] text-sm" style="--table-desktop-w: {desktopTableWidth}; --phone-table-w: {phoneTableWidth};{phoneEndColumnWidth !== undefined ? ` --phone-end-w: ${phoneEndColumnWidth}px;` : ''}">
+  <table aria-labelledby={labelledBy} class="table-fixed w-[var(--table-desktop-w)] max-sm:w-[var(--phone-table-w)] text-sm" style="--table-desktop-w: {desktopTableWidth}; --phone-table-w: {phoneTableWidth};{phoneEndColumnWidth !== undefined ? ` --phone-end-w: ${phoneEndColumnWidth}px;` : ''}{phoneStartColumnWidth !== undefined ? ` --phone-start-w: ${phoneStartColumnWidth}px;` : ''}">
     <thead>
       {#each table.getHeaderGroups() as headerGroup (headerGroup.id)}
         <tr class="text-left text-xs font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
           {#each headerGroup.headers as header (header.id)}
             <th
-              class="sticky top-0 z-10 select-none border-b border-r last:border-r-0 border-zinc-200 bg-zinc-50 px-4 py-2.5 dark:border-zinc-800 dark:bg-zinc-900 w-[var(--col-w)] {header.column.getCanSort() && !sortButtons ? 'cursor-pointer hover:text-zinc-700 dark:hover:text-zinc-200' : ''} {header.column.id === stickyEndColumn ? 'max-sm:left-0 max-sm:right-0 max-sm:z-20' : ''}{header.column.id === stickyStartColumn && header.column.id !== stickyEndColumn ? ' max-sm:left-0 max-sm:z-20' : ''}{endColumn?.id === header.column.id && !singleColumnFit ? ' max-sm:w-[var(--phone-end-w)]' : ''}{singleColumnFit ? ' max-sm:w-full' : ''}{phoneHidden.includes(header.column.id) ? ' max-sm:hidden' : ''}{singleColumnFit ? ' max-sm:border-r-0' : ''}"
+              class="sticky top-0 z-10 select-none border-b border-r last:border-r-0 border-zinc-200 bg-zinc-50 px-4 py-2.5 dark:border-zinc-800 dark:bg-zinc-900 w-[var(--col-w)] {header.column.getCanSort() && !sortButtons ? 'cursor-pointer hover:text-zinc-700 dark:hover:text-zinc-200' : ''} {header.column.id === stickyEndColumn ? 'max-sm:left-0 max-sm:right-0 max-sm:z-20' : ''}{startColumn?.id === header.column.id ? ' max-sm:left-0 max-sm:z-20 max-sm:w-[var(--phone-start-w)]' : ''}{endColumn?.id === header.column.id && !singleColumnFit ? ' max-sm:w-[var(--phone-end-w)]' : ''}{singleColumnFit ? ' max-sm:w-full' : ''}{phoneHidden.includes(header.column.id) ? ' max-sm:hidden' : ''}{singleColumnFit ? ' max-sm:border-r-0' : ''}"
               style="--col-w: {header.getSize()}px;"
               tabindex={!sortButtons && header.column.getCanSort() ? 0 : undefined}
               aria-sort={header.column.getIsSorted() === 'asc' ? 'ascending' : header.column.getIsSorted() === 'desc' ? 'descending' : undefined}
@@ -342,7 +351,7 @@
 <!-- #2461: the edge cues that say the table scrolls sideways (see .table-scroll-cue in app.css).
      #2503: on the phone a pinned end column is opaque and sits on the scroller's right edge, so the end cue stops at the
      pin (--scroll-cue-pin) instead of painting under it; from `sm` up the pin is not sticky and the cue keeps the edge. -->
-<div aria-hidden="true" data-testid="data-table-scroll-cue-start" class="table-scroll-cue table-scroll-cue-start pointer-events-none absolute inset-y-px left-px w-6 rounded-l-lg transition-opacity"></div>
+<div aria-hidden="true" data-testid="data-table-scroll-cue-start" class="table-scroll-cue table-scroll-cue-start pointer-events-none absolute inset-y-px left-px w-6 rounded-l-lg transition-opacity {phoneStartColumnWidth !== undefined ? 'max-sm:left-[calc(1px+var(--scroll-cue-start-pin))] max-sm:rounded-none' : ''}"></div>
 <div aria-hidden="true" data-testid="data-table-scroll-cue-end" class="table-scroll-cue table-scroll-cue-end pointer-events-none absolute inset-y-px right-px w-6 rounded-r-lg transition-opacity {phoneEndColumnWidth !== undefined ? 'max-sm:right-[calc(1px+var(--scroll-cue-pin))] max-sm:rounded-none' : ''}"></div>
 </div>
 </TableFrame>
