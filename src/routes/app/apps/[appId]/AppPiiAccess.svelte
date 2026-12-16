@@ -56,7 +56,7 @@
 
   // ── the reviewers form ────────────────────────────────────────────
   type Person = { userId: string; name: string; urn: string | null };
-  const reviewersFromServer = (): Person[] => (data.reviewers?.kind === 'ok' ? data.reviewers.value.map((r) => ({ userId: r.userId, name: r.name, urn: null })) : []);
+  const reviewersFromServer = (): Person[] => (data.reviewers?.kind === 'ok' ? data.reviewers.value.map((r) => ({ userId: r.userId, name: r.name || r.userId, urn: null })) : []);
   let people = $state<Person[]>([]);
   let peopleFor: string | null = null;
   // The same rule for the reviewers: reset only when the server's set differs from the one last taken.
