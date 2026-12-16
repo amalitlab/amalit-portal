@@ -1,0 +1,97 @@
+/**
+ * portal#3360 — the counts from `Memory.vectorIndex` on the memory settings page, inside the existing
+ * "Vector index health" panel (no second panel). Shown at once, with no `validateMemory` call.
+ */
+import { describe, expect, it, vi } from 'vitest';
+import { render } from 'svelte/server';
+import { setStubPage } from '$lib/test/stubs/app-stores';
+import { OWNER, OWNER_ID, settingsForms, settingsGraph } from './settings-page.fixture';
+
+vi.mock('$app/forms', () => import('$lib/test/stubs/app-forms'));
+vi.mock('$app/navigation', () => import('$lib/test/stubs/app-navigation'));
+vi.mock('$app/environment', () => ({ browser: false, dev: false, building: false, version: 'test' }));
+setStubPage('https://example.test/app/memories/mem-1/settings', { id: 'mem-1' });
+
+import Page from './+page.svelte';
+
+type Read = { status: 'ok'; value: unknown } | { status: 'unavailable' };
+const COUNTS = { indexed: 41, waiting: 7, failed: 3, lastError: 'dimension-mismatch', lastErrorAt: '2026-12-16T09:00:00.000Z' };
+
+async function renderSettings(vectorIndex: Read | undefined, graphOver: Record<string, unknown> = {}) {
+  const graph = settingsGraph({ vectorIndexEnabled: true, ...graphOver });
+  const f = await settingsForms(graph, graph.vectorIndexEnabled);
+  return render(Page, {
+    props: {
+      data: { graph, user: OWNER, ownerUserId: OWNER_ID, owner: { id: OWNER_ID, handle: 'holger', name: 'Holger' }, org: null, allOrgs: [], transferCanDelete: false, vectorIndex, ...f } as never,
+      form: null as never,
+    },
+  }).body;
+}
+const counts = (html: string) => html.match(/data-testid="vector-index-counts"/g)?.length ?? 0;
+
+describe('Memory.vectorIndex counts in the vector-health panel (#3360)', () => {
+  it('shows indexed, waiting and failed, the last error code and its time, without pressing the button', async () => {
+    const html = await renderSettings({ status: 'ok', value: COUNTS });
+    expect(html).toContain('data-testid="vector-index-counts"');
+    expect(html).toMatch(/data-testid="vector-index-indexed"[^>]*>[^<]*41/);
+    expect(html).toMatch(/data-testid="vector-index-waiting"[^>]*>[^<]*7/);
+    expect(html).toMatch(/data-testid="vector-index-failed"[^>]*>[^<]*3/);
+    expect(html).toContain('dimension-mismatch');
+    expect(html).not.toContain('data-testid="vector-health-row"');
+  });
+
+  it('shows the counts inside the existing panel: one "Vector index health" heading, not two', async () => {
+    const html = await renderSettings({ status: 'ok', value: COUNTS });
+    expect(html.match(/Vector index health/g)?.length).toBe(1);
+    expect(html).toContain('?/checkVectorIndexHealth');
+  });
+
+  it('shows no percentage, and does not call a failed node permanently failed', async () => {
+    const html = await renderSettings({ status: 'ok', value: COUNTS });
+    expect(html).not.toContain('%');
+    expect(html).not.toMatch(/permanent/i);
+  });
+
+  it('shows a code the portal does not know as it is', async () => {
+    const html = await renderSettings({ status: 'ok', value: { ...COUNTS, lastError: 'a-code-from-the-future' } });
+    expect(html).toContain('a-code-from-the-future');
+  });
+
+  it('shows no last-error line when nothing has failed', async () => {
+    const html = await renderSettings({ status: 'ok', value: { indexed: 9, waiting: 0, failed: 0, lastError: null, lastErrorAt: null } });
+    expect(counts(html)).toBe(1);
+    expect(html).not.toContain('data-testid="vector-index-last-error"');
+  });
+
+  it('shows no counts for null, whatever the setting says', async () => {
+    for (const enabled of [true, false]) {
+      const html = await renderSettings({ status: 'ok', value: null }, { vectorIndexEnabled: enabled });
+      expect(counts(html)).toBe(0);
+      expect(html).not.toContain('data-testid="vector-index-unavailable"');
+    }
+  });
+
+  it('shows a system memory its health although its setting is off: the server answers non-null, not the checkbox', async () => {
+    const html = await renderSettings({ status: 'ok', value: COUNTS }, { vectorIndexEnabled: false, class: 'system' });
+    expect(counts(html)).toBe(1);
+    expect(html).toContain('Vector index health');
+  });
+
+  it('reads zeros of a memory that is not indexed as "not indexed", not as three zeros', async () => {
+    const html = await renderSettings({ status: 'ok', value: { indexed: 0, waiting: 0, failed: 0, lastError: null, lastErrorAt: null } }, { vectorIndexEnabled: false, class: 'knowledge' });
+    expect(html).toContain('data-testid="vector-index-not-indexed"');
+    expect(counts(html)).toBe(0);
+  });
+
+  it('says index health could not be loaded when the read failed, and keeps the rest of the page', async () => {
+    const html = await renderSettings({ status: 'unavailable' });
+    expect(html).toContain('data-testid="vector-index-unavailable"');
+    expect(counts(html)).toBe(0);
+    expect(html).toContain('Property schema');
+  });
+
+  it('renders without the field at all (an old payload) as nothing about indexing counts', async () => {
+    const html = await renderSettings(undefined);
+    expect(counts(html)).toBe(0);
+  });
+});

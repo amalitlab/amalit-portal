@@ -1319,3 +1319,48 @@ describe('memory-detail `update` action: a fixed slug (#2653)', () => {
     expect((successMessage(result) as { type: string }).type).toBe('success');
   });
 });
+
+// ── portal#3360: Memory.vectorIndex on the settings load ────────────────────
+
+describe('memory settings load: vector-index health (#3360)', () => {
+  beforeEach(() => {
+    mockFetchAllItems.mockReset();
+    mockFetchAllItems.mockResolvedValue([]);
+  });
+  // A system memory with no owner and a null viewer: the load makes no owner or transfer-access read,
+  // so the field read is the only request.
+  const graph = { id: 'mem-1', urn: 'hrn:mem:acme.com:docs', name: 'Docs', class: 'system', organizationId: 'org-1', userId: null, vectorIndexEnabled: false, embeddingSource: 'abstract' };
+  async function runLoad() {
+    const { load } = await import('./+page.server');
+    return (await load({ locals: { token: 'tok' }, params: { id: 'mem-1' }, parent: async () => ({ graph, user: null }) } as never)) as { vectorIndex: unknown };
+  }
+  const counts = { indexed: 4, waiting: 1, failed: 2, lastError: 'http-5xx', lastErrorAt: '2026-12-16T09:00:00Z' };
+
+  it('reads the counts with the memory ref in a query of their own, so a failure cannot take the layout query down', async () => {
+    mockRequest.mockResolvedValueOnce({ memory: { vectorIndex: counts } });
+    const res = await runLoad();
+    expect(res.vectorIndex).toEqual({ status: 'ok', value: counts });
+    expect(mockRequest).toHaveBeenCalledTimes(1);
+    const [query, vars] = mockRequest.mock.calls[0];
+    expect(String(query)).toContain('vectorIndex');
+    expect(String(query)).not.toContain('validateMemory');
+    expect(vars).toEqual({ ref: 'mem-1' });
+  });
+
+  it('keeps null as null: the server hides the field from anyone who may not manage the memory', async () => {
+    mockRequest.mockResolvedValueOnce({ memory: { vectorIndex: null } });
+    expect((await runLoad()).vectorIndex).toEqual({ status: 'ok', value: null });
+  });
+
+  it('answers a failed read as unavailable, never as null, and still returns the page data', async () => {
+    mockRequest.mockRejectedValueOnce(new Error('boom'));
+    const res = (await runLoad()) as { vectorIndex: unknown; form: unknown };
+    expect(res.vectorIndex).toEqual({ status: 'unavailable' });
+    expect(res.form).toBeDefined();
+  });
+
+  it('answers a response without the memory as unavailable', async () => {
+    mockRequest.mockResolvedValueOnce({ memory: null });
+    expect((await runLoad()).vectorIndex).toEqual({ status: 'unavailable' });
+  });
+});
