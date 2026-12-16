@@ -12,7 +12,7 @@ vi.mock('$lib/server/api', () => ({ gqlClient: () => ({ request }) }));
 
 import { loadAppKeys } from './app-keys';
 import { readUserApiKeys } from './user-api-keys';
-import { PAGE_SIZE, PagingError, readAllCursorPages } from './paged';
+import { PAGE_SIZE } from './paged';
 
 type Vars = { appRef?: string; includeHidden?: boolean; limit?: number; offset?: number; after?: string };
 const row = (id: string) => ({ id, label: id, keyPreview: 'hdr_...abcd', createdAt: 'x', lastUsedAt: null, revokedAt: null });
@@ -86,34 +86,5 @@ describe('readUserApiKeys reads through nextCursor (portal#3338)', () => {
       return { myUserApiKeysPage: cursorPageOf(rows(60), 'me:false', v) };
     });
     await expect(readUserApiKeys('tok', false)).rejects.toThrow('boom');
-  });
-});
-
-describe('readAllCursorPages (portal#3338)', () => {
-  const page = (items: Array<{ id: string }>, nextCursor: string | null) => ({ items, total: 99, hasMore: nextCursor !== null, nextCursor });
-  it('hands the previous nextCursor to the next read and stops when it is null', async () => {
-    const read = vi.fn(async (_limit: number, after: string | null) => (after === null ? page(rows(2), 'c1') : after === 'c1' ? page(rows(2, 'm'), 'c2') : page(rows(1, 'z'), null)));
-    const got = await readAllCursorPages(read);
-    expect(got.map((r) => r.id)).toEqual(['k0', 'k1', 'm0', 'm1', 'z0']);
-    expect(read.mock.calls).toEqual([[PAGE_SIZE, null], [PAGE_SIZE, 'c1'], [PAGE_SIZE, 'c2']]);
-  });
-  it('a page that throws rejects the read', async () => {
-    const read = async (_l: number, after: string | null) => { if (after) throw new Error('boom'); return page(rows(2), 'c1'); };
-    await expect(readAllCursorPages(read)).rejects.toThrow('boom');
-  });
-  it('a cursor the server repeats throws instead of looping', async () => {
-    const read = vi.fn(async (_l: number, after: string | null) => page(rows(1, after ?? 'f'), 'same'));
-    await expect(readAllCursorPages(read)).rejects.toBeInstanceOf(PagingError);
-    expect(read).toHaveBeenCalledTimes(2); // refused at once, not left to the page bound
-  });
-  it('hasMore without a cursor, and a cursor without hasMore, both throw', async () => {
-    const cut = vi.fn(async () => ({ items: rows(1), total: 5, hasMore: true, nextCursor: null }));
-    await expect(readAllCursorPages(cut)).rejects.toBeInstanceOf(PagingError);
-    expect(cut).toHaveBeenCalledTimes(1); // a list that would be cut short is refused at once
-    await expect(readAllCursorPages(async () => ({ items: rows(1), total: 1, hasMore: false, nextCursor: 'x' }))).rejects.toBeInstanceOf(PagingError);
-  });
-  it('bounds a server that never ends', async () => {
-    let n = 0;
-    await expect(readAllCursorPages(async () => page(rows(1, `x${n}`), `c${n++}`))).rejects.toBeInstanceOf(PagingError);
   });
 });

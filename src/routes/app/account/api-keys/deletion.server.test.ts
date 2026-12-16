@@ -119,7 +119,7 @@ describe('#1011 P2 deletion wire', () => {
     });
 
   it('opens the no-JS confirmation only for a key in the loaded list', async () => {
-    const page = { myUserApiKeysPage: { items: [{ id: 'own-live', keyPreview: 'abcd', label: null, createdAt: '2026-11-03T00:00:00Z', lastUsedAt: null, revokedAt: null, hiddenAt: null, issuedVia: 'portal' }], total: 1, hasMore: false } };
+    const page = { myUserApiKeysPage: { items: [{ id: 'own-live', keyPreview: 'abcd', label: null, createdAt: '2026-11-03T00:00:00Z', lastUsedAt: null, revokedAt: null, hiddenAt: null, issuedVia: 'portal' }], total: 1, hasMore: false, nextCursor: null } };
     const event = (search: string) => ({ locals: { token: 'synthetic-session' }, url: new URL(`http://localhost/app/account/api-keys${search}`) }) as never;
     request.mockResolvedValue(page);
     expect(await load(event('?confirmDelete=own-live'))).toMatchObject({ deleteTarget: 'own-live' });

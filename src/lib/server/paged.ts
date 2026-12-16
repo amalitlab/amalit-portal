@@ -4,12 +4,15 @@
  * The API-key lists decide things (a truncated key inventory hides a live key from revocation), so a consumer must follow the
  * pages to the end rather than show page one as the whole list. The page size is PAGE_SIZE (20, the spec's default for a client
  * whose user asked for no more) and is never raised to save round trips. Every list is read through the server's cursor
- * (readAllCursorPages, portal#3338, portal#3376); the offset reader this file once held is gone, with its restart and total checks.
+ * (readAllCursorPages, portal#3338, portal#3376).
  */
 export const PAGE_SIZE = 20;
 export const MAX_PAGES = 500;
 
 export class PagingError extends Error {}
+
+/** The server always answers a selected `nextCursor` with a string or null; `undefined` means the query forgot to select it. */
+export type CursorPageEnvelope<T> = { items: T[]; total: number; hasMore: boolean; nextCursor: string | null };
 
 /**
  * portal#3338 — follow a cursor-paged list to its end (hrn:node:hadronmemory.com:specs:cor:api:120:05).
@@ -21,21 +24,27 @@ export class PagingError extends Error {}
  *
  * A page that throws propagates, the caller shows its usual error state, never the pages read so far as the list. An answer the
  * contract forbids throws instead of guessing: `hasMore` without a cursor (the list would be cut short), a cursor on the last page,
- * or a cursor already used in this read (a loop). MAX_PAGES bounds a server that never ends. The page size stays PAGE_SIZE.
+ * a cursor already used in this read (a loop), a row id that comes back twice, or a page without the `nextCursor` field at all.
+ * MAX_PAGES bounds a server that never ends. The page size stays PAGE_SIZE.
  */
-export type CursorPageEnvelope<T> = { items: T[]; total: number; hasMore: boolean; nextCursor: string | null };
-
-export async function readAllCursorPages<T>(
+export async function readAllCursorPages<T extends { id: string }>(
   readPage: (limit: number, after: string | null) => Promise<CursorPageEnvelope<T>>,
 ): Promise<T[]> {
   const out: T[] = [];
   const used = new Set<string>();
+  const seen = new Set<string>();
   let after: string | null = null;
   for (let pages = 0; pages < MAX_PAGES; pages += 1) {
     const page: CursorPageEnvelope<T> = await readPage(PAGE_SIZE, after);
-    out.push(...page.items);
+    for (const item of page.items) {
+      // cor:api:120:05: a cursor read repeats no row, so a repeated id means the server broke the rule; keeping it once would hide that.
+      if (seen.has(item.id)) throw new PagingError('a row came back twice');
+      seen.add(item.id);
+      out.push(item);
+    }
+    if (page.nextCursor === undefined) throw new PagingError('the page has no nextCursor field (the query did not select it)');
     if (!page.hasMore) {
-      if (page.nextCursor !== null && page.nextCursor !== undefined) throw new PagingError('the last page carried a cursor');
+      if (page.nextCursor !== null) throw new PagingError('the last page carried a cursor');
       return out;
     }
     if (typeof page.nextCursor !== 'string' || page.nextCursor === '') throw new PagingError('the page has more but no cursor');
