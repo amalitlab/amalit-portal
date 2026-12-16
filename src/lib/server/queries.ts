@@ -1112,6 +1112,16 @@ export const ORG_SYSTEM_MEMORY_IDS_QUERY = /* GraphQL */ `
 `;
 
 /**
+ * #3343 — may the caller read this memory? A self-audit. `resource` MUST be the
+ * memory's `hrn:mem:` URN: a bare id is read as an AiServiceConfig id.
+ */
+export const SELF_CAN_READ_QUERY = /* GraphQL */ `
+  query SelfCanRead($user: ID!, $resource: ID!) {
+    effectiveAccess(user: $user, resource: $resource) { canRead }
+  }
+`;
+
+/**
  * #879 — what the Task Nodes download needs about its org: the memory ids that
  * scope `skillPlan` (the same security boundary as ORG_TASK_MEMORY_IDS_QUERY —
  * an empty set must never reach the server) and the name the plugin is named
