@@ -1685,6 +1685,8 @@ describe('App key scope grant dialog (portal#1487)', () => {
   it('host:operate warns that the key loses MCP access for good, before anything is sent, and no other scope does (#3337)', async () => {
     const panel = await mountKeys();
     const dialog = await openGrant(panel);
+    let submitted = 0;
+    grantForm(dialog).addEventListener('submit', () => { submitted += 1; });
     const warning = () => document.getElementById('grant-scope-host-mcp-warning');
     for (const scope of APP_KEY_SCOPES.filter((s) => s !== 'host:operate')) {
       await chooseScope(dialog, scope);
@@ -1696,6 +1698,8 @@ describe('App key scope grant dialog (portal#1487)', () => {
     expect(el).not.toBeNull();
     expect(dialog.contains(el)).toBe(true);
     expect(el.textContent).toContain('can no longer use MCP');
+    // Announced: the region that holds it is mounted before the pick and only its content comes and goes (portal#2344).
+    expect(el.closest('[aria-live]')?.getAttribute('role')).toBe('status');
     expect(el.textContent).toContain('also after the scope is revoked');
     expect(el.textContent).toContain('separate App key');
     // A screen reader reaches it from the picker that caused it: the picker names it by an id that resolves.
@@ -1705,6 +1709,7 @@ describe('App key scope grant dialog (portal#1487)', () => {
     // Picking another scope takes it away again; nothing was submitted on the way.
     await chooseScope(dialog, 'attention:deliver');
     expect(warning()).toBeNull();
+    expect(submitted).toBe(0);
   });
 
   it('the host group names its help by id, and the alert too once a refusal shows (#1487 review: aria wiring)', async () => {

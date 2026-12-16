@@ -4768,11 +4768,13 @@
                   </p>
                 {/if}
                 <!-- portal#3337 (hrn:node:hadronmemory.com:specs:cor:agt:070:04): a host key gets no MCP tools, and the refusal outlives the scope. -->
-                {#if $grantKeyScopeForm.scope === 'host:operate'}
-                  <p id="grant-scope-host-mcp-warning" data-testid="grant-scope-host-mcp-warning" class="mt-1 text-xs text-amber-800 dark:text-amber-300">
-                    {t('app.keys.grant.host-mcp-warning', 'This key can no longer use MCP, also after the scope is revoked. Use a separate App key for a host.')}
-                  </p>
-                {/if}
+                <LiveRegion>
+                  {#if $grantKeyScopeForm.scope === 'host:operate'}
+                    <p id="grant-scope-host-mcp-warning" data-testid="grant-scope-host-mcp-warning" class="mt-1 text-xs text-amber-800 dark:text-amber-300">
+                      {t('app.keys.grant.host-mcp-warning', 'Granting this scope means the key can no longer use MCP, also after the scope is revoked. Use a separate App key for a host.')}
+                    </p>
+                  {/if}
+                </LiveRegion>
               </div>
               {#if $grantKeyScopeForm.scope === 'host:operate'}
                 <div>
