@@ -913,7 +913,7 @@ describe('updateEntryCondition', () => {
     expect(mockRequest).not.toHaveBeenCalled();
   });
 
-  // portal#3056 item 1, cor:cht:020:02: a setup or fallback conversation is judged by its condition like the rest.
+  // portal#3056 item 1, hrn:node:hadronmemory.com:specs:cor:cht:020:02: a setup or fallback conversation is judged by its condition like the rest.
   describe.each([
     ['setup', { isSetup: true }],
     ['fallback', { isFallback: true }],

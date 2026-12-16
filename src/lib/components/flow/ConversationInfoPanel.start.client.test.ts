@@ -55,7 +55,7 @@ const move = (t: HTMLElement, label: string) =>
   t.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
 
 describe('Start section', () => {
-  // portal#3056 item 1, cor:cht:020:02: setup and fallback are judged by their condition like the rest, and
+  // portal#3056 item 1, hrn:node:hadronmemory.com:specs:cor:cht:020:02: setup and fallback are judged by their condition like the rest, and
   // still carry no start order.
   it.each([['setup', { isSetup: true }], ['fallback', { isFallback: true }]])('shows the builder, and no order, for a %s conversation', async (_k, flag) => {
     const t = await open({ ...flag, startOrder: null, startTotal: null });
@@ -64,6 +64,8 @@ describe('Start section', () => {
     expect(t.textContent).toContain('Always');
     expect(t.querySelector('button[value="save"]')).not.toBeNull();
     expect(t.textContent).not.toContain('Start order');
+    expect(t.textContent).not.toContain('Only conversation');
+    expect(t.querySelector('form[action="?/moveConversation"]')).toBeNull();
     expect(move(t, 'Move earlier')).toBeNull();
     expect(move(t, 'Move later')).toBeNull();
   });
