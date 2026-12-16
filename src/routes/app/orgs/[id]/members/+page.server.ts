@@ -214,7 +214,7 @@ export const actions: Actions = {
     try {
       await gqlClient(locals.token).request(REMOVE_MEMBER_MUTATION, { orgRef: params.id, userRef: locals.user.id });
     } catch (e: unknown) {
-      return message(form, { type: 'error', text: extractGqlError(e, 'Failed to leave organization') }, { status: 500 });
+      return refusal(form, e, 'Failed to leave organization');
     }
     redirect(303, '/app/orgs');
   },
