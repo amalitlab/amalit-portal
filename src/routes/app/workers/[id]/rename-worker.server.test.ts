@@ -43,6 +43,31 @@ describe('renameWorkerPreview: reads the counts and writes nothing', () => {
     expect(mockRequest.mock.calls.some((c) => String(c[0]).includes('mutation'))).toBe(false);
   });
 
+  it.each([
+    ['WORKER_NOT_FOUND', 404],
+    ['FORBIDDEN', 403],
+    ['IMPERSONATION_READ_ONLY', 403],
+    ['WORKER_RETIRED', 409],
+  ])('%s from the read is a refusal with its code (no dialog, no counts), not a 502', async (code, status) => {
+    mockRequest.mockRejectedValue(gqlError(code));
+    const r = await act('renameWorkerPreview');
+    expect(r.status).toBe(status);
+    expect(r.data!.renamePreview).toMatchObject({ key: 'w-1', counts: null, refusal: { code, outcomeUnknown: false } });
+  });
+
+  it('WORKER_NOT_FOUND shows the server’s own text and adds no name or ref of its own', async () => {
+    mockRequest.mockRejectedValue(gqlError('WORKER_NOT_FOUND', 'No such worker.'));
+    const r = await act('renameWorkerPreview');
+    expect(r.data!.renamePreview.refusal.message).toBe('No such worker.');
+  });
+
+  it('an unrecognised code stays a failed read: no refusal, counts null, 502', async () => {
+    mockRequest.mockRejectedValue(gqlError('SOMETHING_NEW'));
+    const r = await act('renameWorkerPreview');
+    expect(r.status).toBe(502);
+    expect(r.data!.renamePreview).toEqual({ key: 'w-1', name: 'Dara', counts: null });
+  });
+
   it('a blank name is refused with its code and reads nothing', async () => {
     const r = await act('renameWorkerPreview', { name: '   ' });
     expect(mockRequest).not.toHaveBeenCalled();

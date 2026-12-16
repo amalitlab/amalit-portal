@@ -10,7 +10,7 @@
   import { t } from '$lib/i18n/t';
   import type { RenameResult, WorkerHistoryCounts } from '$lib/workers/rename-worker';
 
-  let { worker, name, counts, workerKey, onresult, onclose, action = '?/renameWorker' }: {
+  let { worker, name, counts, workerKey, onresult, onclose, returnFocusTo, action = '?/renameWorker' }: {
     worker: { name: string; urn: string | null };
     /** The new name, as typed. */
     name: string;
@@ -20,6 +20,8 @@
     /** The mutation answered (a refusal or the new name); the parent shows it and closes this. */
     onresult: (result: RenameResult) => void;
     onclose: () => void;
+    /** Where focus goes on close. A click does not focus a button in Safari or Firefox on macOS, so activeElement is not the opener there. */
+    returnFocusTo?: HTMLElement;
     action?: string;
   } = $props();
 
@@ -27,15 +29,30 @@
   let firstButton = $state<HTMLButtonElement | undefined>();
   let pending = $state(false);
   let alive = true;
+  let tearingDown = false;
+  // The name this dialog was opened for. A successful rename refreshes `worker.name` under an open dialog.
+  // svelte-ignore state_referenced_locally
+  const oldName = worker.name;
 
   onMount(() => {
-    const opener = document.activeElement;
+    const active = document.activeElement;
+    // Whatever holds focus is the opener (Enter in the field leaves it there); when nothing does, as after a
+    // click in Safari, the button that was pressed.
+    const opener = active && active !== document.body ? active : returnFocusTo;
     dialog.showModal();
     firstButton?.focus();
-    return () => { dialog.close(); if (opener instanceof HTMLElement && opener.isConnected) opener.focus(); };
+    return () => { tearingDown = true; dialog.close(); if (opener instanceof HTMLElement && opener.isConnected) opener.focus(); };
   });
   onDestroy(() => { alive = false; });
   function close() { if (!pending) onclose(); }
+  // Some browsers close the modal on a second Escape despite preventDefault() on `cancel`. The dialog
+  // is then closed while the parent still holds the preview, so Rename could not reopen it: report the
+  // close, or, while the rename is in flight, put the modal back.
+  function closed() {
+    if (tearingDown || !alive) return;
+    if (pending) { if (!dialog.open) dialog.showModal(); return; }
+    onclose();
+  }
 
   const submit: SubmitFunction = ({ cancel }) => {
     if (pending || !counts) { cancel(); return; }
@@ -61,9 +78,10 @@
 
 <dialog bind:this={dialog} aria-labelledby="rename-worker-title" aria-describedby="rename-worker-description"
   oncancel={(event) => { event.preventDefault(); close(); }}
+  onclose={closed}
   data-testid="rename-dialog"
   class="m-auto w-[calc(100%-2rem)] max-w-lg max-h-[85dvh] overflow-auto rounded-xl border border-zinc-200 bg-white p-5 text-zinc-900 shadow-xl backdrop:bg-black/60 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white">
-  <h2 id="rename-worker-title" class="text-lg font-semibold break-words">{t('worker.rename.dialog.title', 'Rename {old} to {new}?', { old: worker.name, new: name })}</h2>
+  <h2 id="rename-worker-title" class="text-lg font-semibold break-words">{t('worker.rename.dialog.title', 'Rename {old} to {new}?', { old: oldName, new: name })}</h2>
   {#if worker.urn}<div class="mt-2"><Urn value={worker.urn} type="worker" size={11} /></div>{/if}
 
   {#if counts}
