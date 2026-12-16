@@ -23,6 +23,7 @@ import {
   DELETE_SCOPE_MUTATION,
   ORG_APP_RUNS_QUERY,
   ORG_SYSTEM_MEMORY_IDS_QUERY,
+  SELF_CAN_READ_QUERY,
   RUNNABLE_NODES_QUERY,
   SKILL_PLAN_EXPORT_QUERY,
   USAGE_EVENTS_QUERY,
@@ -94,6 +95,12 @@ describe('#1075 Task Nodes operations match the server snapshot', () => {
     expect(directSelections(ORG_SYSTEM_MEMORY_IDS_QUERY, 'items')).toContain('appId');
     // A selection the snapshot refuses cannot hold this file green.
     expect(errors('query Q { memories { items { noSuchField } } }').join('\n')).toContain('Cannot query field "noSuchField"');
+  });
+
+  // #3343 — the access check is asked by URN, so the list must select it.
+  it('#3343: the system-memory ids query selects urn, and the access check matches the snapshot', () => {
+    expect(directSelections(ORG_SYSTEM_MEMORY_IDS_QUERY, 'items')).toContain('urn');
+    expect(errors(SELF_CAN_READ_QUERY)).toEqual([]);
   });
 
   // The pin must separate a DIRECT selection from a nested one, which the old

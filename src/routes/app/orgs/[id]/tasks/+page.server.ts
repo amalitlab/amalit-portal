@@ -28,14 +28,14 @@ type RunnableNode = Pick<MemoryNode, 'id' | 'memoryId' | 'loc' | 'name' | 'descr
   memory?: { id: string; urn: string; name: string } | null;
 };
 
-async function orgMemoryIds(token: string | null | undefined, orgId: string) {
+async function orgMemoryIds(locals: App.Locals, orgId: string) {
   // #845: the layout carries chrome only; this tab needs the full org.
   // #1689: plus its system-class memories, which `Organization.memories` omits.
-  return orgTaskMemoryIds(token, orgId, ORG_TASK_MEMORY_IDS_QUERY);
+  return orgTaskMemoryIds(locals.token, locals.user?.id, orgId, ORG_TASK_MEMORY_IDS_QUERY);
 }
 
 export const load: PageServerLoad = async ({ params, locals }) => {
-  const { ids: memoryIds, systemFailed } = await orgMemoryIds(locals.token, params.id);
+  const { ids: memoryIds, systemFailed } = await orgMemoryIds(locals, params.id);
 
   // No org memories → no tasks. Critically, do NOT call nodes() with an empty
   // memoryIds set: the server treats "omit memoryIds" as "every accessible
@@ -137,7 +137,7 @@ export const actions: Actions = {
     // The page acts on ITS rows: a node outside this org's memories is not one,
     // whatever the caller may write elsewhere. Reported as not-found, the same
     // answer as a node that does not exist, so the list is no existence probe.
-    const scope = node ? await orgMemoryIds(locals.token, params.id) : null;
+    const scope = node ? await orgMemoryIds(locals, params.id) : null;
     if (!node || !scope?.ids.includes(node.memoryId)) {
       // The system-memory lookup failing means "not found" is a guess: the node
       // may be a role agent's task whose memory we could not list. Say so.

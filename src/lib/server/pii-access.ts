@@ -112,6 +112,8 @@ export function refusalText(e: unknown): { code: string; message: string } {
 /** The list a form posts: `kind` and `pattern` repeat once per row; a row with no pattern is dropped. */
 export function parseListForm(fd: FormData): { entries: ListEntry[] } | { invalid: string; code: string } {
   const kinds = fd.getAll('kind').map(String);
+  // The form row each entry came from, so a refusal can name it: blank rows are dropped but still numbered on screen.
+  const rows: number[] = [];
   const patterns = fd.getAll('pattern').map((p) => String(p).trim());
   const entries: ListEntry[] = [];
   for (let i = 0; i < patterns.length; i++) {
@@ -119,12 +121,22 @@ export function parseListForm(fd: FormData): { entries: ListEntry[] } | { invali
     const kind = kinds[i];
     if (kind !== 'PATH' && kind !== 'TOOL') return { invalid: t('app.pii.invalid.kind', 'Choose Path or Tool for every entry.'), code: 'INVALID' };
     entries.push({ kind, pattern: patterns[i] });
+    rows.push(i + 1);
   }
   if (entries.length === 0) return { invalid: REFUSALS.PII_ACCESS_LIST_EMPTY(), code: 'PII_ACCESS_LIST_EMPTY' };
   // The server's bounds, said before the call: 200 entries, 1024 characters for a path and 128 for a tool, 32768 together.
-  const tooLong = entries.some((e) => e.pattern.length > (e.kind === 'PATH' ? 1024 : 128));
-  const total = entries.reduce((n, e) => n + e.pattern.length, 0);
-  if (entries.length > MAX_LIST_ENTRIES || tooLong || total > 32768) return { invalid: REFUSALS.PII_ACCESS_LIST_TOO_LARGE(), code: 'PII_ACCESS_LIST_TOO_LARGE' };
+  // Counted as the server counts them, in code points of the patterns (kinds do not count), not UTF-16 units.
+  const lengths = entries.map((e) => [...e.pattern].length);
+  const over = entries.findIndex((e, i) => lengths[i] > (e.kind === 'PATH' ? 1024 : 128));
+  if (over >= 0) {
+    const n = String(rows[over]);
+    const invalid = entries[over].kind === 'PATH'
+      ? t('app.pii.invalid.path-length', 'Entry {n} is too long. A path pattern can be at most 1024 characters.', { n })
+      : t('app.pii.invalid.tool-length', 'Entry {n} is too long. A tool pattern can be at most 128 characters.', { n });
+    return { invalid, code: 'PII_ACCESS_LIST_TOO_LARGE' };
+  }
+  const total = lengths.reduce((n, l) => n + l, 0);
+  if (entries.length > MAX_LIST_ENTRIES || total > 32768) return { invalid: REFUSALS.PII_ACCESS_LIST_TOO_LARGE(), code: 'PII_ACCESS_LIST_TOO_LARGE' };
   return { entries };
 }
 

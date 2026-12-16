@@ -86,6 +86,10 @@ describe('the list form', () => {
     expect(say(t, 'pii-save-why')).toBe('Add at least one entry to save.');
     expect(forms(t)[0].querySelector('button[type="submit"]')!.getAttribute('aria-describedby')).toBe('pii-save-why');
   });
+  it('the browser never cuts a pattern: no maxlength, which counts UTF-16 units and drops the rest silently', () => {
+    const t = mountIt(panel());
+    expect([...t.querySelectorAll('input[name="pattern"]')].map((i) => i.getAttribute('maxlength'))).toEqual([null, null]);
+  });
   it('a refusal is said beside the list and the person\'s edits stay in the form', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false })));
     const t = mountIt(panel());
