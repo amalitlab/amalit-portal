@@ -18,8 +18,9 @@ import {
   TRANSFER_MEMORY_OWNERSHIP_MUTATION,
   MEMORY_TRANSFER_ACCESS_QUERY,
   USER_PROFILE_QUERY,
+  MEMORY_VECTOR_INDEX_QUERY,
 } from '$lib/server/queries';
-import { VECTOR_HEALTH_LIMIT, embedFailedView, type ValidateMemoryResult } from '$lib/vector-health';
+import { VECTOR_HEALTH_LIMIT, embedFailedView, type MemoryVectorIndex, type ValidateMemoryResult, type VectorIndexRead } from '$lib/vector-health';
 import { toBareMemorySlugInput } from '$lib/urn/form-validation';
 import { memorySlugIsFixed } from '$lib/memory-slug';
 import type { Memory, Organization } from '$lib/types';
@@ -219,7 +220,22 @@ export const load: PageServerLoad = async ({ locals, parent, params }) => {
     superValidate<RetryFailedEmbeddingsForm>({}, retryFailedEmbeddingsFormAdapter, { errors: false }),
   ]);
   const roleConfigAvailable = await rulebookAvailable(gqlClient(locals.token), params.id).catch(() => false);
-  return { roleConfigAvailable, allOrgs, owner, ownerUserId, transferCanDelete, form, vectorForm, marketplaceForm, schemaForm, deleteForm, retryEmbedsForm };
+  // portal#3360: the index counts, in a query of their own. The server answers `null` for anyone who may not
+  // manage the memory, and that stays `ok` with a null value (the panel shows nothing about indexing). A read
+  // that FAILED is a different fact and must not collapse into it, so it is `unavailable` and the page says
+  // index health could not be loaded. The failure is contained here: the rest of the page still loads.
+  let vectorIndex: VectorIndexRead;
+  try {
+    const d = await gqlClient(locals.token).request<{ memory: { vectorIndex: MemoryVectorIndex | null } | null }>(
+      MEMORY_VECTOR_INDEX_QUERY,
+      { ref: params.id },
+    );
+    vectorIndex = d?.memory ? { status: 'ok', value: d.memory.vectorIndex ?? null } : { status: 'unavailable' };
+  } catch (e) {
+    console.warn(`[memory-settings] vector index read failed for ${params.id}:`, e);
+    vectorIndex = { status: 'unavailable' };
+  }
+  return { roleConfigAvailable, allOrgs, owner, ownerUserId, transferCanDelete, vectorIndex, form, vectorForm, marketplaceForm, schemaForm, deleteForm, retryEmbedsForm };
 };
 
 export const actions: Actions = {

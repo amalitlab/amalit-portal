@@ -292,6 +292,16 @@ export const MEMORY_BY_ID_QUERY = /* GraphQL */ `
   }
 `;
 
+// portal#3360 (hadron-server#6771): the memory settings page reads the vector-index counts in a query of
+// its own, not through MEMORY_FIELDS, so a failure of this one field cannot take the layout query down.
+export const MEMORY_VECTOR_INDEX_QUERY = /* GraphQL */ `
+  query MemoryVectorIndex($ref: ID!) {
+    memory(ref: $ref) {
+      vectorIndex { indexed waiting failed lastError lastErrorAt }
+    }
+  }
+`;
+
 // hadron-server#473: orgSystemMemories(orgId:) is now the uniform
 // memories(orgId:, filter: { memoryClasses: [system] }) list. NOTE: the new
 // query is membership-gated with NO platform-admin bypass — an admin who is
