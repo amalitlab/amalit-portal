@@ -4747,7 +4747,7 @@
               </p>
               <div>
                 <label for="grant-scope" class="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('app.keys.grant.scope', 'Scope')}</label>
-                <select id="grant-scope" name="scope" bind:value={$grantKeyScopeForm.scope} onchange={clearGrantHostError} aria-describedby={[hostsBlocked ? 'grant-scope-help' : null, $grantKeyScopeForm.scope === 'grant:read' ? 'grant-scope-read-help' : null].filter(Boolean).join(' ') || undefined} class={inputClass}>
+                <select id="grant-scope" name="scope" bind:value={$grantKeyScopeForm.scope} onchange={clearGrantHostError} aria-describedby={[hostsBlocked ? 'grant-scope-help' : null, $grantKeyScopeForm.scope === 'grant:read' ? 'grant-scope-read-help' : null, $grantKeyScopeForm.scope === 'host:operate' ? 'grant-scope-host-mcp-warning' : null].filter(Boolean).join(' ') || undefined} class={inputClass}>
                   {#each APP_KEY_SCOPES as scope (scope)}
                     <option value={scope} disabled={scope === 'host:operate' && (hostsBlocked || hostsState.kind === 'loading')}>{scope}</option>
                   {/each}
@@ -4765,6 +4765,12 @@
                 {#if $grantKeyScopeForm.scope === 'grant:read'}
                   <p id="grant-scope-read-help" data-testid="grant-scope-read-help" class="mt-1 text-xs text-zinc-500">
                     {t('app.keys.grant.read-help', 'This key reads only the memories a memory.read grant names — never the organization’s knowledge.')}
+                  </p>
+                {/if}
+                <!-- portal#3337 (cor:agt:070:04): a host key gets no MCP tools, and the refusal outlives the scope. -->
+                {#if $grantKeyScopeForm.scope === 'host:operate'}
+                  <p id="grant-scope-host-mcp-warning" data-testid="grant-scope-host-mcp-warning" class="mt-1 text-xs text-amber-700 dark:text-amber-400">
+                    {t('app.keys.grant.host-mcp-warning', 'This key can no longer use MCP, also after the scope is revoked. Use a separate App key for a host.')}
                   </p>
                 {/if}
               </div>
