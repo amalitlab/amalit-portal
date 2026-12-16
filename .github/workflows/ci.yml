@@ -293,6 +293,11 @@ jobs:
       - name: Check DataTable scroll cue layout
         run: pnpm test:data-table-scroll-cue-layout
 
+      # portal#3386: Shift+Tab to a control under the DataTable's sticky header brings it
+      # into view, at phone and desktop width, in real Chromium with the compiled CSS.
+      - name: Check DataTable focus under the sticky header
+        run: pnpm test:data-table-focus-layout
+
       # portal#1711: the TaskHistory link values — touch targets, wrapping and
       # overflow at 390px and 1280px, in real Chromium with compiled CSS.
       - name: Check TaskHistory link layout
