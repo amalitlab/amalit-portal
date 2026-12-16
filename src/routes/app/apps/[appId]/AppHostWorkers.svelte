@@ -1,4 +1,5 @@
 <script lang="ts">
+  import LiveRegion from '$lib/components/LiveRegion.svelte';
   import DataTable from '$lib/components/table/DataTable.svelte';
   import ListPageNav from '$lib/components/ListPageNav.svelte';
   import { createSvelteTable } from '$lib/table/createSvelteTable.svelte';
@@ -17,7 +18,6 @@
   let { read, nav }: { read: HostWorkersRead; nav: ListPageNavigation | null } = $props();
 
   const rows = $derived<HostWorkerRow[]>(read.kind === 'ok' ? read.page.items : []);
-  const total = $derived(read.kind === 'ok' ? read.page.total : 0);
 
   const columns: PortalColumnDef<HostWorkerRow>[] = [
     { id: 'worker', accessorFn: (r) => r.workerName, header: t('app.hosts.worker', 'Worker'), size: 220, enableHiding: false, enableSorting: false },
@@ -60,13 +60,16 @@
 {/snippet}
 
 <div class="space-y-3">
-  {#if read.kind === 'refused'}
-    <p role="status" class={muted}>{refusedMessage}</p>
-  {:else if read.kind === 'failed'}
-    <p role="status" class={muted}>{failedMessage}</p>
-  {:else if rows.length === 0}
-    <p role="status" class={muted}>{emptyMessage}</p>
-  {:else}
+  <LiveRegion>
+    {#if read.kind === 'refused'}
+      <p class={muted}>{refusedMessage}</p>
+    {:else if read.kind === 'failed'}
+      <p class={muted}>{failedMessage}</p>
+    {:else if rows.length === 0}
+      <p class={muted}>{emptyMessage}</p>
+    {/if}
+  </LiveRegion>
+  {#if read.kind === 'ok' && rows.length > 0}
     <p class={muted}>
       {t('app.hosts.intro', 'Where each worker is placed, and which hosts list it. A host can list a worker it was not placed for.')}
     </p>
@@ -113,6 +116,5 @@
       {/snippet}
     </DataTable>
     {#if nav}<ListPageNav page={nav} label={t('app.hosts.pages', 'Worker pages')} />{/if}
-    <p class="sr-only" aria-live="polite">{t('app.hosts.total', '{total} workers', { total })}</p>
   {/if}
 </div>
