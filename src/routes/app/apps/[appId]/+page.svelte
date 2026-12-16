@@ -497,7 +497,9 @@
   const keyControlsUnknownNote = () => t('app.keys.manager-unknown', 'Couldn’t check whether you can manage this App’s keys. If you can’t, the change will be refused.');
   // The full ID is 32 characters, too wide for the grid; the cell shows head and tail, the title attribute the whole.
   const shortKeyId = (id: string) => (id.length > 16 ? `${id.slice(0, 8)}…${id.slice(-4)}` : id);
-  const appKeyColumns: PortalColumnDef<AppKey>[] = [
+  // portal#3400: derived, not read once at setup: a tab switch mounts before the scopes read answers.
+  const scopesColumnShown = $derived(tabData.keyScopes?.kind === 'ok');
+  const appKeyColumns: PortalColumnDef<AppKey>[] = $derived([
     { accessorKey: 'id', header: t('app.keys.column.id', 'ID'), size: 140 },
     { accessorKey: 'label', header: t('app.keys.column.label', 'Name'), enableHiding: false, size: 190 },
     { accessorKey: 'keyPreview', header: t('app.keys.column.preview', 'Preview'), size: 185 },
@@ -508,11 +510,11 @@
     // the server answered the scopes read; for anyone else it isn't there at
     // all, never an empty chip. Read-only: giving and taking back scopes is S7b.
     // Size 200: the chips wrap (break-all) inside the cell, and the old 90 made every scope a tall one-word column (portal#2488).
-    ...(untrack(() => tabData.keyScopes?.kind === 'ok')
+    ...(scopesColumnShown
       ? [{ id: 'scopes', accessorFn: (row: AppKey) => keyScopesText(row.id), header: t('app.keys.column.scopes', 'Scopes'), enableSorting: false, size: 200 } satisfies PortalColumnDef<AppKey>]
       : []),
     { id: 'actions', header: '', enableSorting: false, enableHiding: false, size: 56 },
-  ];
+  ]);
   const appKeyFmt: Record<string, (v: unknown) => string> = {
     label: (v) => (v as string | null) ?? '—',
     createdAt: (v) => (v == null ? '—' : new Date(v as number).toLocaleString()),
@@ -522,7 +524,9 @@
     get data() {
       return appKeys;
     },
-    columns: appKeyColumns,
+    get columns() {
+      return appKeyColumns;
+    },
     enableMultiSort: false,
     enableColumnResizing: true,
     columnResizeMode: 'onChange',
