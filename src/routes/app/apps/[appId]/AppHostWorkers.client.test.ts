@@ -74,6 +74,18 @@ describe('the view', () => {
   });
 });
 
+describe('the worker column stays in view on a phone (#3358)', () => {
+  it('pins the worker header and its cells at the start', () => {
+    const t = mountIt(okRead([row()]));
+    const th = [...t.querySelectorAll('th')].find((h) => h.textContent?.trim() === 'Worker')!;
+    expect(th.classList).toContain('max-sm:left-0');
+    const td = t.querySelector('tbody td')!;
+    expect(td.classList).toContain('max-sm:sticky');
+    expect(td.classList).toContain('max-sm:left-0');
+    expect(t.querySelectorAll('tbody td.max-sm\\:sticky')).toHaveLength(1);
+  });
+});
+
 describe('a page past the end', () => {
   it('says so instead of "no workers", and keeps the way back', () => {
     const nav = { offset: 40, count: 0, total: 25, firstHref: '/x?hostsOffset=0', previousHref: '/x?hostsOffset=20', nextHref: null };

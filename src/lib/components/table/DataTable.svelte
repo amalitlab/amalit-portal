@@ -90,7 +90,9 @@
     /** Keep one row-action column reachable on phones, independent of saved order. */
     stickyEndColumn?: string;
     /** Keep one identifying column (usually the first) in view while the table scrolls sideways
-     *  on phones. Phone only, like `stickyEndColumn`; never name a `phoneHiddenColumns` id. */
+     *  on phones. Phone only, like `stickyEndColumn`; never name a `phoneHiddenColumns` id. The
+     *  column keeps its own width, so name a narrow identifying one: a wide column leaves little room
+     *  to read the scrolled ones. It pins where it sits, so it should be (and stay) the first column. */
     stickyStartColumn?: string;
     /** Extra classes for a body row (e.g. dim revoked rows). Must not
      * replace the row's opaque background: the phone sticky cell inherits
@@ -328,7 +330,7 @@
                  placed against the page and widen it). It clips nothing new: a cell clips only what its own box contains, and the one cell menu,
                  NodeActionsMenu, is its own `relative` root with a `fixed` variant, so its containing block was already inside the cell. Pinned in
                  DataTable.td-anchor.test.ts. -->
-            <td data-cell-contained={containCells ? '' : undefined} class="relative {containCells ? 'overflow-hidden [overflow-wrap:anywhere]' : ''} border-r last:border-r-0 border-zinc-200 px-4 py-2.5 text-zinc-600 dark:border-zinc-800 dark:text-zinc-400 {phoneHidden.includes(c.column.id) ? 'max-sm:hidden ' : ''}{singleColumnFit ? 'max-sm:border-r-0 ' : ''}{c.column.id === stickyStartColumn && c.column.id !== stickyEndColumn ? 'max-sm:sticky max-sm:left-0 max-sm:z-[1] max-sm:bg-inherit ' : ''}{c.column.id === stickyEndColumn ? 'max-sm:sticky max-sm:left-0 max-sm:right-0 max-sm:z-[1] max-sm:bg-inherit max-sm:focus-within:z-30 max-sm:has-[[data-menu-open]]:z-30' : ''}">
+            <td data-cell-contained={containCells ? '' : undefined} class="relative {containCells ? 'overflow-hidden [overflow-wrap:anywhere]' : ''} border-r last:border-r-0 border-zinc-200 px-4 py-2.5 text-zinc-600 dark:border-zinc-800 dark:text-zinc-400 {phoneHidden.includes(c.column.id) ? 'max-sm:hidden ' : ''}{singleColumnFit ? 'max-sm:border-r-0 ' : ''}{c.column.id === stickyStartColumn && c.column.id !== stickyEndColumn ? 'max-sm:sticky max-sm:left-0 max-sm:z-[1] max-sm:bg-inherit max-sm:focus-within:z-30 max-sm:has-[[data-menu-open]]:z-30 ' : ''}{c.column.id === stickyEndColumn ? 'max-sm:sticky max-sm:left-0 max-sm:right-0 max-sm:z-[1] max-sm:bg-inherit max-sm:focus-within:z-30 max-sm:has-[[data-menu-open]]:z-30' : ''}">
               {@render cell(c, row.original)}
             </td>
           {/each}
