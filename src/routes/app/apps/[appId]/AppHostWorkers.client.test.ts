@@ -1,0 +1,87 @@
+/**
+ * portal#3323 — the host-by-worker view, mounted: the wording, the five host states, the cut list and the three
+ * non-answers (empty, refused, failed).
+ */
+import { afterEach, describe, expect, it } from 'vitest';
+import { flushSync } from 'svelte';
+import { mountComponent, type Mounted } from '$lib/test/mountComponent';
+import AppHostWorkers from './AppHostWorkers.svelte';
+import type { HostWorkerRow, HostWorkersRead } from '$lib/host-workers/types';
+
+const mounted: Array<Mounted<Record<string, unknown>>> = [];
+afterEach(() => { while (mounted.length) mounted.pop()!.unmount(); });
+
+const T = '2026-12-16T02:00:00Z';
+const row = (o: Partial<HostWorkerRow> = {}): HostWorkerRow => ({
+  workerId: 'w1', workerName: 'Gemma',
+  placedHosts: [], placedHostsTotal: 0, placedHostsTruncated: false,
+  registeredOnly: [], registeredOnlyTotal: 0, registeredOnlyTruncated: false, ...o,
+});
+const okRead = (items: HostWorkerRow[], total = items.length): HostWorkersRead => ({ kind: 'ok', page: { items, total, hasMore: false } });
+function mountIt(read: HostWorkersRead, nav: unknown = null) {
+  const m = mountComponent(AppHostWorkers as never, { read, nav });
+  mounted.push(m as never);
+  flushSync();
+  return m.target;
+}
+const states = (t: HTMLElement) => [...t.querySelectorAll('[data-host-state]')].map((e) => [e.getAttribute('data-host-state'), e.textContent!.trim()]);
+
+describe('the view', () => {
+  it('links each worker to its page and says placed on / listed by, never running', () => {
+    const t = mountIt(okRead([row()]));
+    expect(t.querySelector('a[href="/app/workers/w1"]')?.textContent).toBe('Gemma');
+    expect(t.textContent).toContain('Placed on');
+    expect(t.textContent).toContain('Listed by');
+    expect(t.textContent!.toLowerCase()).not.toContain('running');
+  });
+
+  it('tells the five host states apart', () => {
+    const base = { hostId: 'h', label: 'H', family: 'claude' };
+    const t = mountIt(okRead([row({
+      placedHosts: [
+        { ...base, hostId: 'p1', workdir: '/a', live: true, refreshedAt: T, lostAt: null },
+        { ...base, hostId: 'p2', workdir: '/a', live: false, refreshedAt: T, lostAt: null },
+        { ...base, hostId: 'p3', workdir: '/a', live: false, refreshedAt: T, lostAt: T },
+        { ...base, hostId: 'p4', workdir: '/a', live: false, refreshedAt: null, lostAt: null },
+      ], placedHostsTotal: 4,
+      registeredOnly: [{ ...base, hostId: 'r1', live: false, refreshedAt: T, lostAt: T }], registeredOnlyTotal: 1,
+    })]));
+    const s = states(t);
+    expect(s.map(([k]) => k)).toEqual(['live', 'not-live', 'lost', 'never-registered', 'lost-or-removed']);
+    expect(s[1][1]).toBe('Not live, not marked lost yet');
+    expect(s[2][1]).toMatch(/^Lost .+/);
+    expect(s[4][1]).toMatch(/^Lost or removed .+/);
+  });
+
+  it('a listing-only host is not drawn as a fault', () => {
+    const t = mountIt(okRead([row({ registeredOnly: [{ hostId: 'r', label: 'R', family: 'claude', live: true, refreshedAt: T, lostAt: null }], registeredOnlyTotal: 1 })]));
+    expect(t.querySelector('[role="alert"]')).toBeNull();
+    expect(t.querySelector('.text-red-700')).toBeNull();
+  });
+
+  it('a cut host list says so with the real total', () => {
+    const hosts = Array.from({ length: 50 }, (_, i) => ({ hostId: `h${i}`, label: `H${i}`, family: 'claude', live: true, refreshedAt: T, lostAt: null }));
+    const t = mountIt(okRead([row({ registeredOnly: hosts, registeredOnlyTotal: 73, registeredOnlyTruncated: true })]));
+    expect(t.textContent).toContain('The list is cut: 50 of 73 hosts shown.');
+  });
+
+  it('shows the real worker total beside the pager', () => {
+    const t = mountIt(okRead([row()], 57), { offset: 0, count: 1, total: 57, previousHref: null, nextHref: '/x' });
+    expect(t.textContent).toContain('of 57');
+  });
+});
+
+describe('the non-answers', () => {
+  const text = (r: HostWorkersRead) => mountIt(r).textContent!.trim();
+  it('empty, refused and failed read differently', () => {
+    const empty = text(okRead([]));
+    const refused = text({ kind: 'refused' });
+    const failed = text({ kind: 'failed' });
+    expect(new Set([empty, refused, failed]).size).toBe(3);
+    expect(empty).toContain('no workers');
+  });
+  it('the refusal does not say whether the App is missing or hidden', () => {
+    const refused = text({ kind: 'refused' }).toLowerCase();
+    expect(refused).not.toMatch(/exist|missing|not found|permission/);
+  });
+});

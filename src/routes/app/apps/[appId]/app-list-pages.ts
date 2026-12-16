@@ -13,7 +13,7 @@ export function appListOffset(params: URLSearchParams, key: string): number {
 
 /** Both queries return an ordered { items, total } page; never auto-drain a display list. */
 export function appListNavigation(
-  url: URL, key: string, tab: 'worklog' | 'ai-configs' | 'memory' | 'runs' | 'chats' | 'history', offset: number, count: number, total: number,
+  url: URL, key: string, tab: 'worklog' | 'hosts' | 'ai-configs' | 'memory' | 'runs' | 'chats' | 'history', offset: number, count: number, total: number,
   options: { hasMore?: boolean } = {},
 ): ListPageNavigation {
   function href(next: number) {

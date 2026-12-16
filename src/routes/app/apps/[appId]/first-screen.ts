@@ -62,6 +62,8 @@ export const READ_GROUP_KEYS = {
   channels: ['channelsPanel'],
   register: ['registerPanel'],
   piiAccess: ['piiAccessPanel'],
+  // portal#3323: the host-by-worker view, paged by ?hostsOffset.
+  hostWorkers: ['hostWorkersView'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type ReadGroup = keyof typeof READ_GROUP_KEYS;
@@ -75,6 +77,7 @@ export const TAB_READS: Record<AppTabId, readonly ReadGroup[]> = {
   runs: ['runs'],
   staff: ['staff', 'roster', 'installMarks'],
   members: ['members'],
+  hosts: ['hostWorkers'],
   events: ['activity'],
   usage: ['activityUsage'],
   agents: ['availableAgents', 'bootPointers', 'installMarks', 'canManage'],

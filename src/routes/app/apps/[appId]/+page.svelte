@@ -24,6 +24,7 @@
   import StopBanner from '$lib/components/stops/StopBanner.svelte';
   import { rosterOf, countOf } from '$lib/withheld';
   import { hasMemberProjection, notShown, orNotShown } from '$lib/app-withheld';
+  import AppHostWorkers from './AppHostWorkers.svelte';
   import SelectHost, { type HostsState } from '$lib/components/SelectHost.svelte';
   import { publicServerBaseUrl } from '$lib/public-server-base-url';
   // portal#2249: one source for the App type's labels — Profile row, Settings
@@ -1006,7 +1007,7 @@
   // is unit-testable independent of the Svelte component lifecycle.
   type TabId = AppTabId;
   /** The strip entry that shows a view: Team is `staff` for both its views, Activity is `events` for both. */
-  const stripTab = (id: TabId): TabId => (id === 'members' ? 'staff' : id === 'usage' ? 'events' : id);
+  const stripTab = (id: TabId): TabId => (id === 'members' || id === 'hosts' ? 'staff' : id === 'usage' ? 'events' : id);
   const hasChatSurface = $derived(hasChatSurfaceFn(app.surfaces));
   // The agent-chat ENTRY renders the agent-chat platform when an Agent is
   // linked, and an empty state otherwise.
@@ -3678,15 +3679,16 @@
        App context, so names render BARE (`hrn:node:hadronmemory.com:specs:cor:agt:020:02` — per-App uniqueness
        makes them unambiguous here). The app-qualified compound belongs on
        org-wide surfaces, never here. -->
-  {#if activeTab === 'staff' || activeTab === 'members'}
+  {#if activeTab === 'staff' || activeTab === 'members' || activeTab === 'hosts'}
     <ViewToggle
       label={t('app.team.view-label', 'Team view')}
       class="mb-3 ml-auto"
       options={[
         { id: 'members', label: t('app.team.view-human', 'Human team') },
         { id: 'staff', label: t('app.team.view-ai', 'AI team') },
+        { id: 'hosts', label: t('app.team.view-hosts', 'Hosts') },
       ]}
-      value={activeTab === 'members' ? 'members' : 'staff'}
+      value={activeTab === 'members' ? 'members' : activeTab === 'hosts' ? 'hosts' : 'staff'}
       onselect={(id, button) => { void focusTab(id, button); }}
     />
   {/if}
@@ -3701,6 +3703,15 @@
       value={activeTab === 'usage' ? 'usage' : 'events'}
       onselect={(id, button) => { void focusTab(id, button); }}
     />
+  {/if}
+  {#if activeTab === 'hosts' && tabShown('hosts')}
+    <div id="panel-hosts" role="tabpanel" aria-labelledby="tab-staff" tabindex="0" class="rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500">
+      {#if tabData.hostWorkersView}
+        <AppHostWorkers read={tabData.hostWorkersView.read} nav={tabData.hostWorkersView.nav} />
+      {:else}
+        {@render tabArriving('hosts')}
+      {/if}
+    </div>
   {/if}
   {#if activeTab === 'events' && tabShown('events') && tabData.activityView}
     <div id="panel-events" role="tabpanel" aria-labelledby="tab-events" tabindex="0" class="rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500">
