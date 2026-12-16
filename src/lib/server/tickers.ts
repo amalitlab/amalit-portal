@@ -1,5 +1,5 @@
 import type { GraphQLClient } from 'graphql-request';
-import { readAllPages, type PageEnvelope } from '$lib/server/paged';
+import { readAllCursorPages, type CursorPageEnvelope } from '$lib/server/paged';
 import { extractGqlErrorCode } from '$lib/server/gqlError';
 import type {
   AppTickerSettings,
@@ -131,14 +131,15 @@ export const APPLY_AGENT_TICKER_TEMPLATES_MUTATION = /* GraphQL */ `
 // a non-null list member nulls the whole list. Selected beside the keys, it
 // would empty the App Keys tab for every non-manager.
 export const APP_KEY_SCOPES_QUERY = /* GraphQL */ `
-  query AppKeyScopes($appRef: ID!, $limit: Int, $offset: Int) {
-    appKeysPage(appRef: $appRef, limit: $limit, offset: $offset) {
+  query AppKeyScopes($appRef: ID!, $limit: Int, $after: String) {
+    appKeysPage(appRef: $appRef, limit: $limit, after: $after) {
       items {
         id
         scopes { scope hostId grantedAt }
       }
       total
       hasMore
+      nextCursor
     }
   }
 `;
@@ -267,11 +268,12 @@ export type KeyScopesRead = { kind: 'ok'; byKey: Record<string, KeyScope[]> } | 
 
 export async function loadAppKeyScopes(client: GraphQLClient, appRef: string): Promise<KeyScopesRead> {
   try {
-    // Its own request, followed to the end like the key list (portal#1615);
-    // the two lists are joined by key id, never by position.
-    const keys = await readAllPages((limit, offset) =>
+    // Its own request, followed to the end by the server's cursor like the key list (portal#1615, portal#3376,
+    // hrn:node:hadronmemory.com:specs:cor:api:120:05); the two lists are joined by key id, never by position.
+    // A refused later page (FORBIDDEN included) is the whole read's answer, never a partial map.
+    const keys = await readAllCursorPages((limit, after) =>
       client
-        .request<{ appKeysPage: PageEnvelope<{ id: string; scopes: KeyScope[] }> }>(APP_KEY_SCOPES_QUERY, { appRef, limit, offset })
+        .request<{ appKeysPage: CursorPageEnvelope<{ id: string; scopes: KeyScope[] }> }>(APP_KEY_SCOPES_QUERY, { appRef, limit, after: after ?? undefined })
         .then((r) => r.appKeysPage),
     );
     return { kind: 'ok', byKey: Object.fromEntries(keys.map((k) => [k.id, k.scopes])) };

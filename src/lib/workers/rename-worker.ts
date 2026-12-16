@@ -20,8 +20,9 @@ export type RenameResult =
   | { key: string; ok: true; name: string; refusal?: undefined }
   | { key: string; ok?: undefined; refusal: RenameRefusal };
 
-export function renameResultFor<T extends { key: string }>(result: T | null | undefined, key: string): T | null {
-  return result && result.key === key ? result : null;
+/** A refusal about the typed name itself (taken, reserved, confusable, blank): the only kind that makes the field invalid. */
+export function isNameRefusal(refusal: RenameRefusal | null | undefined): boolean {
+  return !!refusal?.code && refusal.code.startsWith('WORKER_NAME_');
 }
 
 /** The server's refusals for this call, in plain words. Anything else is outcome-unknown. */

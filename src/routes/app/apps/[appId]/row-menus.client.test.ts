@@ -238,6 +238,16 @@ describe('App Keys tab row ⋯ menu (#1020)', () => {
     expect(hint.textContent).toBe('This key holds no scope to revoke.');
   });
 
+  // portal#3392: a key the ok map lacks has unknown scopes, not zero.
+  it('Revoke scope does not claim a key the scopes map lacks holds no scope', async () => {
+    const target = await mountTab('keys', { keyScopes: { kind: 'ok', byKey: {} } });
+    const item = openMenu(target, 'Actions for key abc123').find((i) => i.textContent?.includes('Revoke scope'))!;
+    expect(item.getAttribute('aria-disabled')).toBe('true');
+    expect(item.textContent).not.toContain('holds no scope');
+    const hint = document.getElementById(item.getAttribute('aria-describedby')!)!;
+    expect(hint.textContent).toBe('What this key may do is not known.');
+  });
+
   it('Revoke scope does not claim a failure while the scopes are still loading', async () => {
     const target = await mountTab('keys', { keyScopes: null });
     const item = openMenu(target, 'Actions for key abc123').find((i) => i.textContent?.includes('Revoke scope'))!;

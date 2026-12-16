@@ -6,7 +6,9 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { flushSync } from 'svelte';
 import { mountComponent, tick } from '$lib/test/mountComponent';
 import { kitAppliedResults, resetKitAppliedResults, submitEnhanced, submitEnhancedWithResult } from '$lib/test/stubs/app-forms';
+import { liveWorkerProps } from '$lib/test/fixtures/rename-worker-live-props.svelte';
 import RenameWorker from './RenameWorker.svelte';
+import RenameWorkerDialog from './RenameWorkerDialog.svelte';
 
 let oldShow: PropertyDescriptor | undefined, oldClose: PropertyDescriptor | undefined;
 beforeAll(() => {
@@ -116,7 +118,7 @@ describe('P4/P6: confirm sends one rename, whatever the size of the counts', () 
 });
 
 describe('P5: each name refusal is inline with its code and the typed value stays', () => {
-  it.each(['WORKER_NAME_TAKEN', 'WORKER_NAME_RESERVED', 'WORKER_NAME_RESERVED_TEAM_PREFIX'])('%s', async (code) => {
+  it.each(['WORKER_NAME_TAKEN', 'WORKER_NAME_CONFUSABLE', 'WORKER_NAME_RESERVED', 'WORKER_NAME_RESERVED_TEAM_PREFIX'])('%s', async (code) => {
     await open();
     await submitEnhancedWithResult(confirmForm(), { type: 'failure', status: 409, data: { rename: { key: 'w-1', refusal: { code, outcomeUnknown: false, message: 'Say it plainly.' } } } });
     flushSync(); await tick();
@@ -196,5 +198,124 @@ describe('#3367 fix head: focus, redirects, unchanged name, refusal layout', () 
     await submitEnhancedWithResult(previewForm(), { type: 'failure', status: 400, data: { renamePreview: { key: 'w-1', name: '', counts: null, refusal: { code: 'WORKER_NAME_TAKEN', outcomeUnknown: false, message: 'Pick another.' } } } });
     flushSync(); await tick();
     expect(document.querySelector('[data-testid="rename-refusal-code"]')?.className).toContain('block');
+  });
+});
+
+const renameDone = { type: 'success', status: 200, data: { rename: { key: 'w-1', ok: true, name: 'Dora' } } } as const;
+const refusedWith = (code: string | null) => ({ type: 'failure' as const, status: 409, data: { rename: { key: 'w-1', refusal: { code, outcomeUnknown: false, message: 'Refused.' } } } });
+const holdOpen = () => { let release!: () => void; const hold = new Promise<void>((r) => { release = r; }); return { hold, release }; };
+
+describe('#3385: the dialog closes only through the parent, and names the worker it was opened for', () => {
+  it('a close the browser makes itself (a second Escape) is reported, so Rename opens the dialog again', async () => {
+    await open();
+    dialog()!.dispatchEvent(new Event('close')); flushSync(); await tick();
+    expect(dialog()).toBeNull();
+    await submitEnhancedWithResult(previewForm(), counts()); flushSync(); await tick();
+    expect(dialog()).not.toBeNull();
+  });
+  it('a browser close while the rename is in flight puts the modal back and keeps the preview', async () => {
+    await open();
+    const { hold, release } = holdOpen();
+    const sent = submitEnhancedWithResult(confirmForm(), renameDone, { beforeResult: () => hold });
+    await tick();
+    dialog()!.open = false;
+    dialog()!.dispatchEvent(new Event('close')); flushSync(); await tick();
+    expect(dialog()).not.toBeNull();
+    expect(dialog()!.open).toBe(true);
+    release(); await sent; flushSync(); await tick();
+    expect(dialog()).toBeNull();
+  });
+  it('Escape while a rename is pending does not close the dialog; Cancel is disabled', async () => {
+    await open();
+    const { hold, release } = holdOpen();
+    const sent = submitEnhancedWithResult(confirmForm(), renameDone, { beforeResult: () => hold });
+    await tick();
+    const esc = new Event('cancel', { cancelable: true });
+    dialog()!.dispatchEvent(esc); flushSync(); await tick();
+    expect(esc.defaultPrevented).toBe(true);
+    expect(dialog()).not.toBeNull();
+    expect([...dialog()!.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Cancel')!.disabled).toBe(true);
+    release(); await sent;
+  });
+  it('the title keeps the name the dialog opened for when a rename refreshes worker.name under it', async () => {
+    const live = liveWorkerProps(worker, 'w-1');
+    mounted = mountComponent(RenameWorker, live.props);
+    type('Dora');
+    await submitEnhancedWithResult(previewForm(), counts()); flushSync(); await tick();
+    expect(document.querySelector('#rename-worker-title')?.textContent).toBe('Rename Dara to Dora?');
+    live.setName('Dora'); flushSync(); await tick();
+    expect(document.querySelector('#rename-worker-title')?.textContent).toBe('Rename Dara to Dora?');
+  });
+  it('focus returns to the Rename button even when the click never focused it (Safari, Firefox on macOS)', async () => {
+    mount(); type('Dora');
+    (document.activeElement as HTMLElement | null)?.blur();
+    expect(document.activeElement).toBe(document.body);
+    await submitEnhancedWithResult(previewForm(), counts()); flushSync(); await tick();
+    dialog()!.dispatchEvent(new Event('cancel', { cancelable: true })); flushSync(); await tick();
+    expect(document.activeElement).toBe(renameButton());
+  });
+});
+
+describe('#3385: an error result, a foreign key and a refusal that is not about the name', () => {
+  it('an error result from the counts read is a failed read: the dialog offers no confirm', async () => {
+    mount(); type('Dora');
+    await submitEnhancedWithResult(previewForm(), { type: 'error', status: 500, error: new Error('x') } as never); flushSync(); await tick();
+    expect(document.querySelector('[data-testid="rename-counts-failed"]')).not.toBeNull();
+    expect(confirmForm()).toBeNull();
+  });
+  it('an error result from the rename says we could not tell, and the typed name stays', async () => {
+    await open();
+    await submitEnhancedWithResult(confirmForm(), { type: 'error', status: 500, error: new Error('x') } as never); flushSync(); await tick();
+    expect(dialog()).toBeNull();
+    expect(document.querySelector('[data-testid="rename-refusal"]')?.textContent).toMatch(/couldn.t tell/i);
+    expect(nameInput().value).toBe('Dora');
+  });
+  it('a rename answer keyed to another worker is not trusted: it reads as "we couldn’t tell", never as done', async () => {
+    await open();
+    await submitEnhancedWithResult(confirmForm(), { ...renameDone, data: { rename: { key: 'w-OTHER', ok: true, name: 'Dora' } } } as never); flushSync(); await tick();
+    expect(document.querySelector('[data-testid="rename-done"]')).toBeNull();
+    expect(document.querySelector('[data-testid="rename-refusal"]')?.textContent).toMatch(/couldn.t tell/i);
+  });
+  it.each(['FORBIDDEN', 'WORKER_RETIRED', 'IMPERSONATION_READ_ONLY', null])('a %s refusal is shown but does not mark the name field invalid', async (code) => {
+    await open();
+    await submitEnhancedWithResult(confirmForm(), refusedWith(code)); flushSync(); await tick();
+    expect(document.querySelector('[data-testid="rename-refusal"]')).not.toBeNull();
+    expect(nameInput().hasAttribute('aria-invalid')).toBe(false);
+  });
+  it('a refusal from the counts read (the worker is gone) is shown on the form and opens no dialog', async () => {
+    mount(); type('Dora');
+    await submitEnhancedWithResult(previewForm(), { type: 'failure', status: 404, data: { renamePreview: { key: 'w-1', name: 'Dora', counts: null, refusal: { code: 'WORKER_NOT_FOUND', outcomeUnknown: false, message: 'Gone.' } } } });
+    flushSync(); await tick();
+    expect(dialog()).toBeNull();
+    expect(document.querySelector('[data-testid="rename-refusal-code"]')?.textContent).toBe('WORKER_NOT_FOUND');
+    expect(nameInput().hasAttribute('aria-invalid')).toBe(false);
+  });
+});
+
+describe('#3385: teardown', () => {
+  const mountDialog = () => {
+    const onresult = vi.fn(); const onclose = vi.fn();
+    mounted = mountComponent(RenameWorkerDialog, { worker, name: 'Dora', counts: { sessions: 1, chatMessages: 2, workRecords: 3 }, workerKey: 'w-1', onresult, onclose } as never);
+    return { onresult, onclose };
+  };
+  it('an answer that lands after the dialog is gone reports nothing to the parent', async () => {
+    const { onresult } = mountDialog();
+    const { hold, release } = holdOpen();
+    const sent = submitEnhancedWithResult(confirmForm(), renameDone, { beforeResult: () => hold });
+    await tick();
+    mounted!.unmount();
+    release(); await sent; await tick();
+    expect(onresult).not.toHaveBeenCalled();
+  });
+  it('the close event our own teardown causes is not reported as the reader closing the dialog', async () => {
+    // Real browsers fire `close` after dialog.close(); the harness stub does not, so make it.
+    const stub = Object.getOwnPropertyDescriptor(HTMLDialogElement.prototype, 'close')!;
+    Object.defineProperty(HTMLDialogElement.prototype, 'close', { configurable: true, value() { this.open = false; this.dispatchEvent(new Event('close')); } });
+    try {
+      const { onclose } = mountDialog();
+      mounted!.unmount();
+      await tick();
+      expect(onclose).not.toHaveBeenCalled();
+    } finally { Object.defineProperty(HTMLDialogElement.prototype, 'close', stub); }
   });
 });

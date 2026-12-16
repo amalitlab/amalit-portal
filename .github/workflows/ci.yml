@@ -255,6 +255,10 @@ jobs:
       - name: Check ViewToggle focus ring
         run: pnpm test:view-toggle-focus
 
+      # portal#3385: the rename dialog survives a second Escape and hands focus back (Cancel, refusal) in real Chromium.
+      - name: Check Rename worker focus
+        run: pnpm test:rename-worker-focus
+
       # portal#1756: real App/worker prompt components at 390px and 1280px;
       # synthetic transport only, including a concealed ID that must never render.
       - name: Check boot prompt layout and concealed provenance
@@ -292,6 +296,11 @@ jobs:
       # dark-mode shade, in real Chromium with the compiled CSS.
       - name: Check DataTable scroll cue layout
         run: pnpm test:data-table-scroll-cue-layout
+
+      # portal#3386: Shift+Tab to a control under the DataTable's sticky header brings it
+      # into view, at phone and desktop width, in real Chromium with the compiled CSS.
+      - name: Check DataTable focus under the sticky header
+        run: pnpm test:data-table-focus-layout
 
       # portal#1711: the TaskHistory link values — touch targets, wrapping and
       # overflow at 390px and 1280px, in real Chromium with compiled CSS.

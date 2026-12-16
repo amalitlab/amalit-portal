@@ -458,9 +458,18 @@
   // dead branches into the grid would have made a column that always reads
   // "active".
   let appKeyFilter = $state('');
-  const keyScopesOf = (id: string) => (tabData.keyScopes?.kind === 'ok' ? (tabData.keyScopes.byKey[id] ?? []) : []);
+  // portal#3392: null is "not known": the key list and the scopes map are two
+  // reads, so a listed key can be absent from an ok map. [] is "holds none".
+  const keyScopesOf = (id: string) => (tabData.keyScopes?.kind === 'ok' ? (tabData.keyScopes.byKey[id] ?? null) : null);
   const scopeLabel = (s: { scope: string; hostId: string | null }) => (s.hostId ? `${s.scope} · ${s.hostId}` : s.scope);
-  const keyScopesText = (id: string) => keyScopesOf(id).map(scopeLabel).join(' ');
+  const scopesNoneText = () => t('app.keys.scopes.none', 'None');
+  const scopesUnknownText = () => t('app.keys.scopes.unknown', 'Not known');
+  // What the Scopes cell reads, so the grid's search matches it.
+  const keyScopesText = (id: string) => {
+    const scopes = keyScopesOf(id);
+    if (!scopes) return scopesUnknownText();
+    return scopes.length ? scopes.map(scopeLabel).join(' ') : scopesNoneText();
+  };
   const appKeys = $derived(tabData.appKeys?.kind === 'ok' ? tabData.appKeys.keys : []);
   // portal#1068: hidden (not a manager) and failed are states of their own, never "no keys".
   const keysState = $derived(tabData.appKeys?.kind ?? 'ok');
@@ -2062,7 +2071,7 @@
       : t('app.keys.grant.host-failed', 'The hosts could not be loaded, so host:operate is unavailable.'),
   );
   const heldHostId = $derived(
-    grantScopeKey ? (keyScopesOf(grantScopeKey.id).find((s) => s.scope === 'host:operate')?.hostId ?? null) : null,
+    grantScopeKey ? (keyScopesOf(grantScopeKey.id)?.find((s) => s.scope === 'host:operate')?.hostId ?? null) : null,
   );
   async function loadGrantHosts() {
     const appId = app.id;
@@ -2199,7 +2208,7 @@
   // server's revoke takes the scope alone. grant:read (#2688) joins the list.
   const heldScopesOf = (id: string): AppKeyScope[] => {
     const out: AppKeyScope[] = [];
-    for (const s of keyScopesOf(id)) {
+    for (const s of keyScopesOf(id) ?? []) {
       // The constant only types the list; a scope the server returns that it does not name is not revocable here.
       if ((APP_KEY_SCOPES as readonly string[]).includes(s.scope) && !out.includes(s.scope as AppKeyScope)) out.push(s.scope as AppKeyScope);
     }
@@ -2212,6 +2221,8 @@
         ? t('app.keys.revoke-scope.menu-unknown', 'Couldn’t load what this key may do.')
         : kind !== 'ok'
           ? t('app.keys.revoke-scope.menu-pending', 'What this key may do isn’t available yet.')
+          : keyScopesOf(key.id) === null
+            ? t('app.keys.revoke-scope.menu-not-known', 'What this key may do is not known.')
           : heldScopesOf(key.id).length === 0
             ? t('app.keys.revoke-scope.menu-none', 'This key holds no scope to revoke.')
             : null;
@@ -4674,8 +4685,10 @@
                 <span class="block truncate font-mono text-xs text-zinc-500" title={key.keyPreview}>{key.keyPreview}</span>
               {:else if cell.column.id === 'scopes'}
                 {@const scopes = keyScopesOf(key.id)}
-                {#if scopes.length === 0}
-                  <span class="text-zinc-400">{t('app.keys.scopes.none', 'None')}</span>
+                {#if !scopes}
+                  <span class="text-zinc-400">{scopesUnknownText()}</span>
+                {:else if scopes.length === 0}
+                  <span class="text-zinc-400">{scopesNoneText()}</span>
                 {:else}
                   <span class="flex flex-wrap gap-1" data-testid="key-scopes">
                     {#each scopes as sc (scopeLabel(sc))}

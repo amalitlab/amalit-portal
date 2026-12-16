@@ -4,7 +4,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as tickers from './tickers';
-import { pageOf } from '$lib/test/pagedFixture';
+import { cursorPageOf, pageOf } from '$lib/test/pagedFixture';
 
 const request = vi.fn();
 const client = { request } as never;
@@ -102,22 +102,43 @@ describe('loadAppKeyScopes', () => {
       byKey: { k1: [{ scope: 'attention:deliver', hostId: null, grantedAt: 'x' }] },
     });
   });
-  it.each([21, 201])('%i keys: every key has its scopes, joined by id, 20 per call (portal#1615)', async (n) => {
+  it.each([21, 201])('%i keys: every key has its scopes, joined by id, 20 per call, by cursor (portal#3376)', async (n) => {
     const all = Array.from({ length: n }, (_, i) => ({ id: `k${i}`, scopes: [{ scope: 'attention:deliver', hostId: null, grantedAt: `g${i}` }] }));
-    request.mockImplementation(async (_q: string, v: { limit?: number; offset?: number }) => ({ appKeysPage: pageOf(all, v) }));
+    request.mockImplementation(async (_q: string, v: { limit?: number; offset?: number; after?: string }) => ({ appKeysPage: cursorPageOf(all, 'app-1', v) }));
     const r = await tickers.loadAppKeyScopes(client, 'app-1');
     expect(r.kind).toBe('ok');
     if (r.kind === 'ok') {
       expect(Object.keys(r.byKey)).toHaveLength(n);
-      expect(r.byKey[`k${n - 1}`][0].grantedAt).toBe(`g${n - 1}`);
+      for (let i = 0; i < n; i += 1) expect(r.byKey[`k${i}`][0].grantedAt).toBe(`g${i}`);
     }
-    expect(request).toHaveBeenCalledTimes(Math.ceil(n / 20) + 1);
+    expect(request).toHaveBeenCalledTimes(Math.ceil(n / 20));
     for (const [, v] of request.mock.calls) expect(v.limit).toBeLessThanOrEqual(20);
   });
-  it('a refused later page hides the column with no partial map', async () => {
-    request.mockImplementation(async (_q: string, v: { offset?: number }) => {
-      if ((v.offset ?? 0) >= 20) throw gqlError('FORBIDDEN');
-      return { appKeysPage: pageOf(Array.from({ length: 30 }, (_, i) => ({ id: `k${i}`, scopes: [] })), v) };
+  it('page one sends neither offset nor after; later pages send the previous nextCursor and never offset (cor:api:120:05)', async () => {
+    const all = Array.from({ length: 45 }, (_, i) => ({ id: `k${i}`, scopes: [] }));
+    request.mockImplementation(async (_q: string, v: { limit?: number; offset?: number; after?: string }) => ({ appKeysPage: cursorPageOf(all, 'app-1', v) }));
+    await tickers.loadAppKeyScopes(client, 'app-1');
+    const vars = request.mock.calls.map(([, v]) => v);
+    expect(vars[0].after ?? null).toBeNull();
+    expect(vars[1].after).toBe('cur|app-1|20');
+    expect(vars[2].after).toBe('cur|app-1|40');
+    for (const v of vars) expect('offset' in v).toBe(false);
+    expect(tickers.APP_KEY_SCOPES_QUERY).toMatch(/nextCursor/);
+    expect(tickers.APP_KEY_SCOPES_QUERY).not.toMatch(/offset/);
+  });
+  it('a failed later page is failed, never a partial map', async () => {
+    const all = Array.from({ length: 45 }, (_, i) => ({ id: `k${i}`, scopes: [] }));
+    request.mockImplementation(async (_q: string, v: { after?: string }) => {
+      if (v.after) throw gqlError('INTERNAL_SERVER_ERROR');
+      return { appKeysPage: cursorPageOf(all, 'app-1', v) };
+    });
+    await expect(tickers.loadAppKeyScopes(client, 'app-1')).resolves.toEqual({ kind: 'failed' });
+  });
+  it('FORBIDDEN on a later page hides the column with no partial map (the right can be lost between pages)', async () => {
+    const all = Array.from({ length: 45 }, (_, i) => ({ id: `k${i}`, scopes: [] }));
+    request.mockImplementation(async (_q: string, v: { after?: string }) => {
+      if (v.after) throw gqlError('FORBIDDEN');
+      return { appKeysPage: cursorPageOf(all, 'app-1', v) };
     });
     await expect(tickers.loadAppKeyScopes(client, 'app-1')).resolves.toEqual({ kind: 'hidden' });
   });

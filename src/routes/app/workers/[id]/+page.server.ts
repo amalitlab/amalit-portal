@@ -12,7 +12,7 @@ import type { TeamWorkItem, Worker, WorkerSession } from '$lib/types';
 import { APPLY_AGENT_TICKER_TEMPLATES_MUTATION, loadAppTickerSettings, loadWakeSettings } from '$lib/server/tickers';
 import { applyRefusal } from '$lib/tickers/apply';
 import { changeAgentRefusal } from '$lib/workers/change-agent';
-import { renameWorkerRefusal } from '$lib/workers/rename-worker';
+import { renameWorkerRefusal, type WorkerHistoryCounts } from '$lib/workers/rename-worker';
 import { castableAgentOptions } from '../../apps/[appId]/cast-agents';
 import { readDeleteWorkerPost, deleteWorkerFailureRefusal, type DeleteWorkerRefusal, type DeleteWorkerResult } from '$lib/workers/delete-worker';
 import { withTimeout } from '$lib/server/with-timeout';
@@ -318,10 +318,20 @@ export const actions: Actions = {
       return fail(status, { renamePreview: { key: params.id, name, counts: null, refusal } });
     }
     try {
-      const r = await gqlClient(locals.token).request<{ workerHistoryCounts: { sessions: number; chatMessages: number; workRecords: number } }>(WORKER_HISTORY_COUNTS_QUERY, { workerRef: params.id });
+      const r = await gqlClient(locals.token).request<{ workerHistoryCounts: WorkerHistoryCounts }>(WORKER_HISTORY_COUNTS_QUERY, { workerRef: params.id });
       const { sessions, chatMessages, workRecords } = r.workerHistoryCounts;
       return { renamePreview: { key: params.id, name, counts: { sessions, chatMessages, workRecords } } };
     } catch (e: unknown) {
+      // A refusal the server named (not found, forbidden, impersonating, retired) is shown on the form and
+      // opens no dialog: the counts are the decided warning, so Rename is never reachable without them.
+      // WORKER_NOT_FOUND carries the server's own text: it quotes no name or ref (hrn:node:hadronmemory.com:specs:cor:agt:020:08).
+      const code = extractGqlErrorCode(e);
+      const known = renameWorkerRefusal(code);
+      if (!known.outcomeUnknown) {
+        const { status, ...refusal } = known;
+        const message = code === 'WORKER_NOT_FOUND' ? extractGqlError(e, refusal.message, ['WORKER_NOT_FOUND']) : refusal.message;
+        return fail(status, { renamePreview: { key: params.id, name, counts: null, refusal: { ...refusal, message } } });
+      }
       console.warn(`[worker-page] history counts for ${params.id} failed:`, e);
       return fail(502, { renamePreview: { key: params.id, name, counts: null } });
     }
