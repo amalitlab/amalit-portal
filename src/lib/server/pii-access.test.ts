@@ -1,0 +1,138 @@
+/**
+ * portal#3335 — the personal-data access section's reads and writes: who reads what, each refusal in plain words,
+ * the forms' parsing, and that a write sends exactly what the form held.
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  APP_PII_ACCESS_LIST_QUERY,
+  APP_SECURITY_REVIEWERS_QUERY,
+  PII_ACCESS_RECORDS_QUERY,
+  SET_APP_PII_ACCESS_LIST_MUTATION,
+  SET_APP_SECURITY_REVIEWERS_MUTATION,
+  loadPiiAccessPanel,
+  parseListForm,
+  parseReviewersForm,
+  refusalText,
+  saveList,
+  saveReviewers,
+} from './pii-access';
+import { APP_VIEWER_MANAGES_QUERY } from './stop-signals';
+
+vi.mock('$lib/server/impersonation-label', () => ({ impersonationLabel: async () => null }));
+
+const request = vi.fn();
+const client = { request } as never;
+const gqlError = (code: string) => ({ response: { errors: [{ message: 'server words', extensions: { code } }] } });
+const form = (pairs: [string, string][]) => { const fd = new FormData(); for (const [k, v] of pairs) fd.append(k, v); return fd; };
+
+function server(over: { manages?: boolean | null; list?: unknown; record?: unknown; reviewers?: unknown } = {}) {
+  request.mockImplementation(async (q: string) => {
+    const pick = (v: unknown, dflt: unknown) => { const x = v === undefined ? dflt : v; if (x && typeof x === 'object' && 'response' in (x as object)) throw x; return x; };
+    if (q === APP_VIEWER_MANAGES_QUERY) return { app: { id: 'a', viewerManages: over.manages === undefined ? true : over.manages } };
+    if (q === APP_PII_ACCESS_LIST_QUERY) return pick(over.list, { appPiiAccessList: { revision: 2, entries: [{ kind: 'PATH', pattern: '**/*.csv' }] } });
+    if (q === APP_SECURITY_REVIEWERS_QUERY) return pick(over.reviewers, { appSecurityReviewers: [{ userId: 'u1', name: 'Ada' }] });
+    if (q === PII_ACCESS_RECORDS_QUERY) return pick(over.record, { piiAccessRecords: { hasMore: false, endCursor: null, items: [] } });
+    throw new Error(`unexpected ${q}`);
+  });
+}
+const calls = (q: string) => request.mock.calls.filter((c) => c[0] === q);
+beforeEach(() => { request.mockReset(); vi.spyOn(console, 'warn').mockImplementation(() => {}); });
+
+describe('the section panel', () => {
+  it('reads nothing until the section is asked for', async () => {
+    expect(await loadPiiAccessPanel(false, client, 'a', {} as never)).toBeNull();
+    expect(request).not.toHaveBeenCalled();
+  });
+  it('a manager reads the list and the reviewers, and the record is theirs without a probe', async () => {
+    server();
+    const p = (await loadPiiAccessPanel(true, client, 'a', {} as never))!;
+    expect(p.manages).toBe('yes');
+    expect(p.reviewers).toMatchObject({ kind: 'ok', value: [{ userId: 'u1', name: 'Ada' }] });
+    expect(p.recordReadable).toBe(true);
+    expect(calls(PII_ACCESS_RECORDS_QUERY)).toHaveLength(0);
+  });
+  it('a reviewer who does not manage reads the list, never the reviewers, and the record door shows when a one-row read works', async () => {
+    server({ manages: false });
+    const p = (await loadPiiAccessPanel(true, client, 'a', {} as never))!;
+    expect(p.reviewers).toBeNull();
+    expect(calls(APP_SECURITY_REVIEWERS_QUERY)).toHaveLength(0);
+    expect(calls(PII_ACCESS_RECORDS_QUERY)[0][1]).toMatchObject({ appRef: 'a', limit: 1 });
+    expect(p.recordReadable).toBe(true);
+  });
+  it('a participant who may not read the record gets no door', async () => {
+    server({ manages: false, record: gqlError('APP_NOT_FOUND') });
+    expect((await loadPiiAccessPanel(true, client, 'a', {} as never))!.recordReadable).toBe(false);
+  });
+  it('a person the server does not admit sees not-found, with no probe and no door', async () => {
+    server({ manages: false, list: gqlError('APP_NOT_FOUND') });
+    const p = (await loadPiiAccessPanel(true, client, 'a', {} as never))!;
+    expect(p.list).toEqual({ kind: 'not-found' });
+    expect(p.recordReadable).toBe(false);
+    expect(calls(PII_ACCESS_RECORDS_QUERY)).toHaveLength(0);
+  });
+  it('a failed list read is failed, never an empty list', async () => {
+    server({ list: gqlError('INTERNAL_SERVER_ERROR') });
+    expect((await loadPiiAccessPanel(true, client, 'a', {} as never))!.list).toEqual({ kind: 'failed' });
+  });
+  it('an unknown manager hint gives no editor and no reviewers read', async () => {
+    server({ manages: null });
+    const p = (await loadPiiAccessPanel(true, client, 'a', {} as never))!;
+    expect(p.manages).toBe('unknown');
+    expect(p.reviewers).toBeNull();
+  });
+});
+
+describe('the list form', () => {
+  it('keeps the rows in order and drops a row with no pattern', () => {
+    expect(parseListForm(form([['kind', 'PATH'], ['pattern', ' a/** '], ['kind', 'TOOL'], ['pattern', ''], ['kind', 'TOOL'], ['pattern', 'Read']]))).toEqual({
+      entries: [{ kind: 'PATH', pattern: 'a/**' }, { kind: 'TOOL', pattern: 'Read' }],
+    });
+  });
+  it('refuses an empty list in the server words for it, before any call', () => {
+    const r = parseListForm(form([['kind', 'PATH'], ['pattern', '  ']]));
+    expect(r).toEqual({ invalid: expect.stringContaining('never emptied') });
+  });
+  it('refuses more than 200 entries, and a kind that is neither Path nor Tool', () => {
+    const many = Array.from({ length: 201 }, (_, i) => [['kind', 'TOOL'], ['pattern', `t${i}`]] as [string, string][]).flat();
+    expect(parseListForm(form(many))).toEqual({ invalid: expect.stringContaining('200') });
+    expect(parseListForm(form([['kind', 'FILE'], ['pattern', 'x']]))).toEqual({ invalid: expect.stringContaining('Path or Tool') });
+  });
+  it('saving sends exactly the entries and the App, and refusals are plain words', async () => {
+    request.mockResolvedValue({});
+    const ok = await saveList(client, 'app-1', form([['kind', 'PATH'], ['pattern', 'p']]));
+    expect(ok).toMatchObject({ ok: true });
+    expect(request).toHaveBeenCalledWith(SET_APP_PII_ACCESS_LIST_MUTATION, { appRef: 'app-1', entries: [{ kind: 'PATH', pattern: 'p' }] });
+    for (const code of ['PII_ACCESS_LIST_EMPTY', 'PII_ACCESS_LIST_TOO_LARGE', 'PII_ACCESS_PATTERN_INVALID']) {
+      request.mockRejectedValue(gqlError(code));
+      const r = await saveList(client, 'app-1', form([['kind', 'PATH'], ['pattern', 'p']]));
+      expect(r).toMatchObject({ ok: false, code });
+      expect((r as { message: string }).message).not.toContain('server words');
+    }
+  });
+  it('an unknown failure is one fixed sentence, never the server text', async () => {
+    request.mockRejectedValue(new Error('SQL exploded'));
+    const r = await saveList(client, 'app-1', form([['kind', 'PATH'], ['pattern', 'p']]));
+    expect(r).toMatchObject({ ok: false, message: 'Saving failed. Try again.' });
+  });
+});
+
+describe('the reviewers form', () => {
+  it('names each person once, and naming nobody is a valid save', () => {
+    expect(parseReviewersForm(form([['userRef', 'u1'], ['userRef', 'u1'], ['userRef', 'u2']]))).toEqual({ userRefs: ['u1', 'u2'] });
+    expect(parseReviewersForm(form([]))).toEqual({ userRefs: [] });
+  });
+  it('refuses more than 20', () => {
+    const many = Array.from({ length: 21 }, (_, i) => ['userRef', `u${i}`] as [string, string]);
+    expect(parseReviewersForm(form(many))).toEqual({ invalid: expect.stringContaining('20') });
+  });
+  it('saving sends the references, and an ineligible reviewer is said in plain words', async () => {
+    request.mockResolvedValue({});
+    await saveReviewers(client, 'app-1', form([['userRef', 'u1']]));
+    expect(request).toHaveBeenCalledWith(SET_APP_SECURITY_REVIEWERS_MUTATION, { appRef: 'app-1', userRefs: ['u1'] });
+    request.mockRejectedValue(gqlError('SECURITY_REVIEWER_NOT_ELIGIBLE'));
+    expect(await saveReviewers(client, 'app-1', form([['userRef', 'u9']]))).toMatchObject({ ok: false, code: 'SECURITY_REVIEWER_NOT_ELIGIBLE' });
+  });
+  it('a refusal of the App itself says the person cannot change this', () => {
+    expect(refusalText(gqlError('APP_NOT_FOUND'))).toEqual({ code: 'APP_NOT_FOUND', message: 'You cannot change this.' });
+  });
+});

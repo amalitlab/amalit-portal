@@ -1,4 +1,4 @@
-# Exported from hadron-server a6681c636479b4f3c9b4eae7511ac12a1ece6e5f (origin/main, 2026-12-15T17:53:30Z) by pnpm gql:schema — do not edit.
+# Exported from hadron-server 22212ec795e52c7bd184e3acc9cb70d83672b118 (origin/main, 2026-12-15T21:08:11Z) by pnpm gql:schema — do not edit.
 """
 issue #323: one reason a subject has (or would have) access to a resource.
 """
@@ -60,6 +60,22 @@ enum AccessSource {
 
   """resource is publicly / universally visible."""
   PUBLIC_VISIBILITY
+}
+
+"""
+#6309 — one login of a model account of a team App: its expiry, owner and which warnings were posted.
+"""
+type AccountLogin {
+  family: String!
+  host: String!
+  label: String!
+
+  """Null until the first report."""
+  loginExpiresAt: DateTime
+  ownerUserId: ID
+  ownerWorkerId: ID
+  warned6At: DateTime
+  warned24At: DateTime
 }
 
 """
@@ -1279,6 +1295,9 @@ type AgentTask {
   it exists. Empty when none.
   """
   references: [AgentTaskReference!]!
+
+  """#6054: the latest rejection; the text is stored only on the task."""
+  rejection: AgentTaskRejection
   requirements: AgentTaskRequirements
 
   """Set only on a finished task."""
@@ -1393,6 +1412,11 @@ enum AgentTaskExternalIdChangeKind {
   """The assignee handed the task back to the queue."""
   HANDED_BACK
   REASSIGNED
+
+  """
+  #6054: the assignee rejected the task to backlog; its external id remains held.
+  """
+  REJECTED
 
   """The external id was released (cleared); externalId is the released id."""
   RELEASED
@@ -1732,6 +1756,13 @@ enum AgentTaskReferenceKind {
 
   """An absolute http or https URL."""
   URL
+}
+
+"""#6054: the latest rejection, readable by whoever may read the task."""
+type AgentTaskRejection {
+  code: AgentTaskHandBackCode!
+  rejectedAt: DateTime!
+  text: String
 }
 
 """
@@ -3367,6 +3398,20 @@ enum AppMemorySourceKind {
   TEAM_SPACE
 }
 
+"""
+The personal-data paths and tools an App's managers watch. Hadron ships no default: an App without a list has revision 0
+and no entries, and its hooks record nothing.
+"""
+type AppPiiAccessList {
+  appId: ID!
+  entries: [PiiAccessListEntry!]!
+
+  """
+  Goes up by one with each replace. An access entry names the revision it matched under.
+  """
+  revision: Int!
+}
+
 """#4921 — one of an App's role lists after a set."""
 type AppRoleList {
   appId: ID!
@@ -3699,6 +3744,14 @@ type AppScopedMemoryPage {
   Size of the caller's whole scope, so a client knows when it has every page.
   """
   total: Int!
+}
+
+"""
+A person the App's managers named to read its personal-data access record.
+"""
+type AppSecurityReviewer {
+  name: String!
+  userId: ID!
 }
 
 """
@@ -6634,6 +6687,11 @@ type DueTaskReason {
   """A stable label for the reason, e.g. TASK:<id>:assigned."""
   ref: String!
 
+  """
+  #6054: the lowercase reason code for a REJECTED wake, as in the event; read the text from the task.
+  """
+  rejectionCode: String
+
   """The task's title, for the nudge text."""
   title: String!
 }
@@ -6898,7 +6956,11 @@ false and role null) is a first-class 'no access' answer, NOT an error.
 type EffectiveAccess {
   canDelete: Boolean!
 
-  """Manage grants / settings (admin/owner-equivalent)."""
+  """
+  Manage grants / settings (admin/owner-equivalent). One narrower case: for a platform ADMIN/OWNER on a memory a person
+  owns it means acts on the memory itself, today only deleting it (canDelete); its settings and shares stay the owner's
+  (hrn:node:hadronmemory.com:specs:cor:acl:010:01).
+  """
   canManage: Boolean!
   canRead: Boolean!
   canWrite: Boolean!
@@ -10337,6 +10399,16 @@ type Mutation {
   clearAgentTaskWaiting(taskRef: ID!): AgentTask!
 
   """
+  #1734: clear an App's AI provider config without returning or decrypting keys. True once nothing it clears is left
+  (idempotent).
+  
+  Auth: whoever may change the App's settings (updateApp): for an App a person owns, that person, or a platform
+  ADMIN/OWNER, who may not set, update or test one. It removes every named configuration of a person's App, and only the
+  one named 'default' of an organization's App. hrn:node:hadronmemory.com:specs:cor:dmo:050:12
+  """
+  clearAppAIConfig(appRef: ID!): Boolean!
+
+  """
   Delete ALL NodeRevision rows for a node, returning the count deleted (#617).
   'nodeRef' is the node's PK or fully-qualified URN. Auth: the node's memory
   write access. An unknown ref throws NODE_NOT_FOUND. Reachable on a
@@ -10773,7 +10845,8 @@ type Mutation {
   Mint a new AppKey for an App. Only whoever manages the App, as themselves
   (hrn:node:hadronmemory.com:specs:cor:dmo:050:05; hrn:node:hadronmemory.com:specs:cor:acl:010:01).
   Person-only (hrn:node:hadronmemory.com:specs:cor:dmo:050:12, #3277): never a worker session in any shape, a run principal, an impersonation or an App key, even when the worker's holder manages the App. New keys hold no scopes.
-  Granting or revoking scopes uses the same manager audience.
+  Not a platform admin on an App a person owns, unless they manage it as a member: they list and revoke its keys, and neither mint, rotate nor give a scope (#1734, hrn:node:hadronmemory.com:specs:cor:dmo:050:12).
+  Granting or revoking scopes otherwise uses the same manager audience.
   
   Accepts the entity's ID or URN.
   """
@@ -11637,6 +11710,9 @@ type Mutation {
   """
   Soft-delete a Memory.
   
+  #1734 (hrn:node:hadronmemory.com:specs:cor:acl:010:01): a platform ADMIN/OWNER, as themselves, may also delete a memory
+  a person owns, without reading it; never a personal or private one, nor a per-user chat's.
+  
   Accepts the entity's ID or URN.
   """
   deleteMemory(ref: ID!): Boolean!
@@ -12044,8 +12120,9 @@ type Mutation {
   role does NOT trigger the maxMembers check. The primary installed Agent
   (the oldest AppAgent) supplies this policy; no installed Agent refuses
   OrphanAppError. Only an App member manager may call this: the user-owner,
-  an owner-role AppMember, or owning-org ADMIN (including platform admins
-  for org-owned Apps). The manager gate runs before target-user lookup.
+  an owner-role AppMember, owning-org ADMIN, or a platform ADMIN/OWNER, who
+  on a person's App may not add themselves or change their own role (#1734,
+  hrn:node:hadronmemory.com:specs:cor:dmo:050:12). The manager gate runs before target-user lookup.
   
   #6154: on an organization's App the owner role goes only to a live member of that organization
   (hrn:node:hadronmemory.com:specs:cor:dmo:050:12); anyone else is refused OWNER_NOT_ORG_MEMBER, with fixed text,
@@ -12316,7 +12393,8 @@ type Mutation {
     - AppUninstalledError — the App is in the spec-021 soft-uninstall
       lifecycle phase.
     - SelfJoinNotAllowedError — the App's Agent has not opted into
-      self-service joining (including an App with no installed Agent).
+      self-service joining (including an App with no installed Agent),
+      or the caller is a platform ADMIN/OWNER and a person owns the App.
       Checked before capacity, so it reveals nothing about maxMembers.
     - OrphanAppError — the App lost its installed Agents while the
       join was in flight.
@@ -12684,6 +12762,14 @@ type Mutation {
   recordNodeContentValidationReport(nodeRef: ID!, nodeRevision: Int!, outcome: NodeContentValidationOutcome!, runId: String, validationTaskRef: ID!, validationTaskRevision: Int!): NodeContentValidationReportReceipt!
 
   """
+  Append one entry to the App's personal-data access record. For a worker session of the App, or a participant acting as
+  themself; anyone else, and any session that is not the caller's own open worker session in this App, gets APP_NOT_FOUND
+  and nothing is written. The server sets the actor and the time. At most 600 appends a minute and 20000 a day (UTC) for
+  one actor, then RATE_LIMITED with extensions.retryAfterSeconds.
+  """
+  recordPiiAccess(appRef: ID!, entry: PiiAccessEntryInput!): PiiAccessReceipt!
+
+  """
   #3448 — build assignee records pr.ready only when every current scheduled seat is finished with APPROVE, PASS or CARRY at the frozen head. Its verdict actor must differ from both the build's current assignee and the newest pr.frozen actor; Worker/person identity stays distinct from holder credentials. PR_NOT_READY carries failing slots; event facts only, never opaque properties (hrn:node:hadronmemory.com:specs:cor:agt:050:28).
   """
   recordReadyCall(head: String!, taskRef: ID!): PrProtocolResult!
@@ -12812,6 +12898,15 @@ type Mutation {
   extensions carry appId and urn. A worker that is still dark opens a NEW episode on the next sweep.
   """
   reinstallApp(ref: ID!): Boolean!
+
+  """
+  #6054: the assignee rejects a pending or started task to backlog, clearing its assignment and leaving it out of
+  the matcher (hrn:node:hadronmemory.com:specs:cor:agt:050:02). The optional reason text is trimmed and limited to
+  2,000 characters; it stays on the task. The event carries only the code. Worker owner, creator and root owner
+  recipients are woken once except the rejecting worker; people read the event and task. Unknown tasks, other assignees and ended tasks are
+  refused with TASK_NOT_FOUND, TASK_NOT_ASSIGNEE and TASK_ENDED respectively.
+  """
+  rejectAgentTask(reason: AgentTaskHandBackInput!, taskRef: ID!): AgentTask!
 
   """
   #4084 (hrn:node:hadronmemory.com:specs:cor:agt:120:02; who may release is Proposed, V87) — give a task's outside item
@@ -13041,6 +13136,11 @@ type Mutation {
   #1606 — reply in a thread; commentRef may be any comment of it. Allowed on a resolved thread, which stays resolved (Holger, DAB).
   """
   replyToComment(body: String!, commentRef: ID!): Comment!
+
+  """
+  #6309 (a Proposed rule, not yet in the corpus) — report when one model account's login lapses. A caller with write access to the App's team space; a host key is refused (ACCOUNT_LOGIN_NOT_PERMITTED). The platform warns the account's owner in the team chat at 24 hours and at 6 hours before it, once each; a later expiry beyond 24 hours clears both. host is the reporter's claim, not proven. Only claude and codex logins have an expiry.
+  """
+  reportAccountLoginExpiry(input: ReportAccountLoginExpiryInput!): AccountLogin!
 
   """
   #2162 / #3255 (hrn:node:hadronmemory.com:specs:cor:agt:050:27): the old agent stopped; its resetting mark now lasts until the relaunched agent's first activity. Optional lateStopMs records the host's late signal once. For an ended reset, a positive annotation from the collected host holding its stop-grant epoch records telemetry only and changes no reset, task, outcome, availability or alarm state.
@@ -13437,6 +13537,11 @@ type Mutation {
     userMessage: String!
   ): ChatPromptResult!
   sendContactMessage(email: String!, message: String!, name: String!): Boolean!
+
+  """
+  #6309 — name the owner of an account's login warnings: a live worker of the App or a participant, or neither to clear. Whoever manages the App, as a person (a participant who may not manage it gets HOST_ASSIGNMENT_NOT_PERMITTED, as for assignHostWorker; a stranger gets APP_NOT_FOUND). An empty reference is refused (BAD_USER_INPUT).
+  """
+  setAccountOwner(input: SetAccountOwnerInput!): AccountLogin!
   setAgentAssetUploadEnabled(input: SetAgentAssetUploadEnabledInput!): App!
 
   """
@@ -13508,7 +13613,7 @@ type Mutation {
   it; every other stall alarm still applies. The task's assignee, or whoever may assign it (hrn:node:hadronmemory.com:specs:cor:agt:050:01).
   reason: 1 to 2000 characters, readable as the task is and never put into an event. until: in the future and no later
   than the App's waitingMaxMinutes (agentTaskStallSchedule) from now; omitted, it is exactly that cap. The mark ends at
-  until, on clearAgentTaskWaiting, or when the task finishes, is cancelled, is handed back or is reassigned; the
+  until, on clearAgentTaskWaiting, or when the task finishes, is cancelled, is handed back, is rejected or is reassigned; the
   no-progress window then counts from that end. One task.waiting.set event (payload until and renewed) naming the actor.
   Refusals: TASK_NOT_FOUND, TASK_NOT_OWNER, TASK_ENDED, TASK_INVALID_TRANSITION (not started), BAD_USER_INPUT, APP_UNINSTALLED.
   """
@@ -13550,6 +13655,14 @@ type Mutation {
   setAppModelGroup(appRef: ID!, instruction: ActInstructionInput, name: String!, patterns: [String!]!): ModelGroup!
 
   """
+  Replace the whole list of personal-data paths and tools the App watches. For whoever manages the App, as a person; anyone
+  else gets APP_NOT_FOUND. From 1 to 200 entries, 32768 characters of patterns together: PII_ACCESS_LIST_EMPTY,
+  PII_ACCESS_LIST_TOO_LARGE, or PII_ACCESS_PATTERN_INVALID for an entry that is not in the pattern syntax. Each replace moves
+  the revision and is itself a row of the record.
+  """
+  setAppPiiAccessList(appRef: ID!, entries: [PiiAccessListEntryInput!]!): AppPiiAccessList!
+
+  """
   #3125 S1 (hrn:node:hadronmemory.com:specs:cor:dmo:050:20) — replace the App's properties with this JSON object; null
   or an empty object clears them. Whoever manages the App only: as themselves, or through their held worker's
   session on an instruction (a worker with none, an App key, a run and an impersonation are refused). Never put a secret here. When expectedRevision is sent it must equal
@@ -13566,6 +13679,14 @@ type Mutation {
   #4921 — set ONE of the App's role lists, the whole list at once. Whoever manages the App only (hrn:node:hadronmemory.com:specs:cor:dmo:050:12): a participant who does not manage it gets APP_MANAGER_REQUIRED, a caller who cannot see the App gets the missing App's answer. Names are trimmed and lower-cased and duplicates collapse; at most 32 names of 1 to 64 characters with no ':' or whitespace; an empty list clears it. DEFECT_LINK controls defect linking (empty: every lead); REVIEW_WITHDRAW controls withdrawal in addition to the recorder and App managers (empty: only the recorder and managers); REGISTER_PICK is stored but not read by the register pick yet (#5776).
   """
   setAppRoleList(appRef: ID!, instruction: ActInstructionInput, purpose: AppRolePurpose!, roles: [String!]!): AppRoleList!
+
+  """
+  Replace the whole set of people who may read the App's personal-data access record besides its managers; an empty set
+  names nobody. For whoever manages the App, as a person; anyone else gets APP_NOT_FOUND. At most 20, each a member of the
+  App's organization, or the owner of a person-owned App (SECURITY_REVIEWER_NOT_ELIGIBLE). Each replace is itself a row of
+  the record.
+  """
+  setAppSecurityReviewers(appRef: ID!, userRefs: [ID!]!): [AppSecurityReviewer!]!
 
   """
   #4224 (S3 of #4229) — set the App's sweep mode, as whoever manages the App. OFF (the default) restores today's
@@ -14226,6 +14347,10 @@ type Mutation {
   Accepts the entity's ID or URN. An uninstalled App is kept read-only
   (hrn:node:hadronmemory.com:specs:cor:dmo:050:21): this refuses it with
   APP_UNINSTALLED, for every field, after the access gate, writing nothing.
+  
+  Auth: ADMIN on the owning organization, the person who owns the App, or a platform ADMIN/OWNER. On a person's App the
+  AI arguments (aiProvider, aiModel, aiApiKey) are its owner's alone: a platform admin is refused them and clears with
+  clearAppAIConfig (#1734, hrn:node:hadronmemory.com:specs:cor:dmo:050:12).
   """
   updateApp(
     """Ruling DY-3: see App.agentSessionsExpire."""
@@ -16563,6 +16688,142 @@ type PasskeyWindow {
   registrationMethod: String
 }
 
+"""
+Who a record names. An account or worker that no longer exists keeps its id and shows no name.
+"""
+type PiiAccessActor {
+  erased: Boolean!
+  id: ID!
+  kind: PiiAccessActorKind!
+  name: String
+}
+
+enum PiiAccessActorKind {
+  PERSON
+  WORKER
+}
+
+"""
+One entry for an App's personal-data access record. It carries no actor and no time (the server sets both), no outcome, and
+never content: no file text, no tool argument beyond the path, no prompt. A field that is too long is refused, never cut.
+"""
+input PiiAccessEntryInput {
+  """GAP: required. The first time of the gap."""
+  gapFirstAt: DateTime
+
+  """GAP: required. The last time of the gap."""
+  gapLastAt: DateTime
+
+  """
+  The agent harness, for example claude or codex. Required for ACCESS, at most 32 characters.
+  """
+  harness: String
+  kind: PiiAccessEntryKind!
+
+  """ACCESS: required. The revision of the list the access matched under."""
+  listRevision: Int
+
+  """GAP: required, from 1 to 1000000."""
+  missedCount: Int
+
+  """
+  ACCESS: the path or resource id, at most 1024 characters. Omit it for a listed tool that names none.
+  """
+  path: String
+
+  """
+  The caller's own open worker session in this App, at most 64 characters. When given, the worker is recorded as the actor. Without it the request's bound session counts, then the person.
+  """
+  sessionId: ID
+
+  """ACCESS: required, at most 128 characters."""
+  toolName: String
+}
+
+enum PiiAccessEntryKind {
+  """A tool call on a listed path or a listed tool."""
+  ACCESS
+
+  """Accesses a hook could not post: how many, and between which times."""
+  GAP
+}
+
+type PiiAccessListEntry {
+  kind: PiiAccessListEntryKind!
+  pattern: String!
+}
+
+input PiiAccessListEntryInput {
+  kind: PiiAccessListEntryKind!
+
+  """At most 1024 characters for PATH, 128 for TOOL. Stored as given."""
+  pattern: String!
+}
+
+"""
+What an entry of an App's personal-data list watches: a path pattern or one tool.
+"""
+enum PiiAccessListEntryKind {
+  """
+  A glob over a path. * is within one segment, ** is any number of whole segments, ? is one character; no braces, classes, negation or escapes; case-sensitive; / separates. Matched against the path relative to the worktree root, or the absolute normalized path outside it. A pattern that starts with / matches absolute paths only.
+  """
+  PATH
+
+  """A tool name, matched exactly."""
+  TOOL
+}
+
+type PiiAccessReceipt {
+  id: ID!
+
+  """The database's time."""
+  recordedAt: DateTime!
+}
+
+"""
+One row of an App's personal-data access record. Never changed, and deleted 13 months after recordedAt.
+"""
+type PiiAccessRecord {
+  actor: PiiAccessActor!
+  entries: [PiiAccessListEntry!]
+  gapFirstAt: DateTime
+  gapLastAt: DateTime
+  harness: String
+  id: ID!
+  kind: PiiAccessRecordKind!
+  listRevision: Int
+  missedCount: Int
+  path: String
+  recordedAt: DateTime!
+  reviewerUserIds: [ID!]
+
+  """The worker session, when the actor is a worker."""
+  sessionId: ID
+  toolName: String
+}
+
+enum PiiAccessRecordKind {
+  ACCESS
+  GAP
+
+  """The App's list was replaced. entries holds the whole new list."""
+  LIST_CHANGE
+
+  """
+  The App's security reviewers were replaced. reviewerUserIds holds the whole new set.
+  """
+  REVIEWERS_CHANGE
+}
+
+type PiiAccessRecordsPage {
+  """Pass as after for the next page. Null on an empty page."""
+  endCursor: String
+
+  """Whether older rows remain past this page."""
+  hasMore: Boolean!
+  items: [PiiAccessRecord!]!
+}
+
 """One layer's verdict in an explained policy evaluation (#510)."""
 type PolicyLayerVerdict {
   """The layer's allow-list, for display; null when absent."""
@@ -16994,7 +17255,7 @@ type Query {
   """
   #4084 (hrn:node:hadronmemory.com:specs:cor:agt:120, minimal write-back) — what changed on this App's tasks that carry an
   external id, for a team's reconcile pass: an assignment (by hand or by the platform), a reassignment, a hand-back, a
-  cancel, a finish and a release of the id. Each change is one team event, read inside the same gate as agentTeamEvents
+  rejection, a cancel, a finish and a release of the id. Each change is one team event, read inside the same gate as agentTeamEvents
   (hrn:node:hadronmemory.com:specs:cor:agt:050:21); anyone else is refused APP_NOT_FOUND. A RELEASED change carries the id
   the release cleared (its task no longer holds it); a change before the release in this read's own order — the
   (tx_id, created_at, id) key the page is served by, not wall-clock time — carries that id too, and a change after it in
@@ -17545,6 +17806,13 @@ type Query {
   appNodesPage(appRef: ID!, filter: NodeFilter, limit: Int, offset: Int): NodePage!
 
   """
+  The personal-data paths and tools an App watches, with the list's revision. For whoever manages the App, its named
+  security reviewers, its participants, and a worker session of the App (the harness hook, which matches against it).
+  Anyone else gets APP_NOT_FOUND, the same as for a missing App.
+  """
+  appPiiAccessList(appRef: ID!): AppPiiAccessList!
+
+  """
   #4921 — the App's role lists, one per purpose (link a defect, the register pick's role route, withdraw a negative review verdict). For whoever may read the App's roster, refused as the roster is (hrn:node:hadronmemory.com:specs:cor:agt:050:21).
   """
   appRoleLists(appRef: ID!): AppRoleLists!
@@ -17593,6 +17861,12 @@ type Query {
   document that declares either variable as String no longer validates; declare it ID.
   """
   appRuns(appRef: ID, limit: Int, offset: Int, orgRef: ID, parentRunRef: ID, sortBy: AppRunSortField, sortDir: SortDirection, status: AppRunStatus @deprecated(reason: "Use statuses (#836) - a single value cannot express PENDING-or-RUNNING."), statuses: [AppRunStatus!]): AppRunsPage!
+
+  """
+  The people named to read the App's personal-data access record and still eligible to. For whoever manages the App, as a
+  person. At most 20.
+  """
+  appSecurityReviewers(appRef: ID!): [AppSecurityReviewer!]!
 
   """
   #1747 — an App's ticker settings: the cadence floor, the default self-subscription cadence, the live-ticker cap and the daily wake budget (hrn:node:hadronmemory.com:specs:cor:agt:080:05).
@@ -19045,6 +19319,16 @@ type Query {
   The owner limits of an organization or a person, one row per measure (hadron-server issue 5009). Give exactly one ref. An organization's: its ADMIN or OWNER. A person's: that person in their own session. A platform admin reads any, and so does the BILLING platform role in its own session (never an impersonated session, an App key or a run acting for its user; hadron-server issue 5114, hrn:node:hadronmemory.com:specs:cor:acl:150:06).
   """
   ownerLimits(orgRef: String, userRef: ID): [OwnerLimitUsage!]!
+
+  """
+  An App's personal-data access record, newest first. For whoever manages the App and its named security reviewers, each as
+  a person; never a worker session, an App key, a run or an impersonated session, and not a person merely because the record
+  names them. Everyone else gets APP_NOT_FOUND. Default 20, at most 200; pass endCursor as after for the next page.
+  An append still being written while the pages are read can land above a cursor already passed, and the later pages then
+  leave it out, like one written after the read began. So a complete audit starts again from the top, and the newest entry
+  seen is not a mark that everything before it has been read.
+  """
+  piiAccessRecords(after: String, appRef: ID!, limit: Int): PiiAccessRecordsPage!
 
   """
   #3457: what a schedule would do before it exists (org ADMIN of the App, checked first; writes nothing). Admin, App, Agent and timing refusals are createAgentSchedule's errors; an entry create would store UNADOPTED is the typed outcome CANNOT_BE_ADOPTED.
@@ -21011,6 +21295,16 @@ type RemoveMemoryMemberPayload {
   userId: ID!
 }
 
+input ReportAccountLoginExpiryInput {
+  appRef: String!
+  expiresAt: DateTime!
+
+  """claude or codex."""
+  family: String!
+  host: String!
+  label: String!
+}
+
 input ReportContextResetRelaunchFailedInput {
   appRef: String!
   epoch: Int!
@@ -22572,6 +22866,21 @@ enum SessionState {
   LIVE
 }
 
+input SetAccountOwnerInput {
+  appRef: String!
+  family: String!
+  host: String!
+  label: String!
+
+  """A participant of the App: a user id or URN."""
+  ownerUserRef: String
+
+  """
+  A worker of the App: its id, URN or name. At most one of the two owners.
+  """
+  ownerWorkerRef: String
+}
+
 input SetAgentAssetUploadEnabledInput {
   """
   Agent reference. Accepts the entity's ID (CUID / 32-char hex) or its
@@ -23696,6 +24005,9 @@ enum TaskWakeEvent {
   """
   MATCHED
   REASSIGNED
+
+  """#6054: the task was rejected to its owner."""
+  REJECTED
 }
 
 """#1706 — every availability record in one App."""

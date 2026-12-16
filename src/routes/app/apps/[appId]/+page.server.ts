@@ -96,6 +96,8 @@ import { loadTemplatesPanel, TEMPLATES_TAB_ID } from './templates-panel';
 import { loadSecretsPanel } from './secrets-panel';
 import { loadTickersPanel } from './tickers-panel';
 import { loadStopsPanel } from './stops-panel';
+import { loadPiiAccessPanel } from '$lib/server/pii-access';
+import { setPiiAccessList, setSecurityReviewers } from './pii-access-actions';
 import { channelErrorText, loadChannelsPanel } from './channels-panel';
 import { loadRegisterPanel } from './register-panel';
 import { channelLoc, createChannelSchema, deleteChannelSchema, renameChannelSchema } from './channels-schema';
@@ -1208,6 +1210,8 @@ export async function _loadAppPage(
   const stopsPanel = await loadStopsPanel(wants('stops'), client, app.id, locals, url.searchParams.get('after'));
   // #942: the channels section's data (the list, the register and the forms), when the section is asked for.
   const channelsPanel = await loadChannelsPanel(wants('channels'), client, app.id, locals);
+  // portal#3335: the personal-data access section's data (list, reviewers, the record's door), when the section is asked for.
+  const piiAccessPanel = await loadPiiAccessPanel(wants('piiAccess'), client, app.id, locals);
   // portal#1649: the action register's data, when the section is asked for; the asking Agent and the paging are the URL's.
   const registerPanel = await loadRegisterPanel(wants('register'), client, app.id, url.searchParams);
   // portal#1949: each Activity view reads only when it is the view shown; both classify their own refusals.
@@ -1222,6 +1226,7 @@ export async function _loadAppPage(
     stopsPanel,
     channelsPanel,
     registerPanel,
+    piiAccessPanel,
     activityView,
     usageView,
     runsPanel: runsSection && runsExtras && flowsData ? {
@@ -1374,6 +1379,9 @@ export const actions: Actions = {
     writeCustomisation(gqlClient(locals.token), params.appId, await request.formData(), true),
   saveCustomisation: async ({ request, params, locals }) =>
     writeCustomisation(gqlClient(locals.token), params.appId, await request.formData(), false),
+  // portal#3335: the personal-data access list and the security reviewers (see pii-access-actions.ts).
+  setPiiAccessList,
+  setSecurityReviewers,
   // #1005: the Human Team tab's actions (see member-actions.ts).
   addMember,
   ensureMember,

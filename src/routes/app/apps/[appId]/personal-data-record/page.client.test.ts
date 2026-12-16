@@ -1,0 +1,96 @@
+/**
+ * portal#3335 — the personal-data access record page, mounted: what it says before it shows a row, the four row
+ * kinds, and that paging by cursor never claims to be a complete audit.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { flushSync } from 'svelte';
+import { mountComponent, type Mounted } from '$lib/test/mountComponent';
+import Page from './+page.svelte';
+
+const mounted: Array<Mounted<Record<string, unknown>>> = [];
+afterEach(() => { while (mounted.length) mounted.pop()!.unmount(); vi.unstubAllGlobals(); });
+
+const actor = { id: 'u1', kind: 'PERSON', name: 'Ada', erased: false };
+const row = (id: string, over: Record<string, unknown> = {}) => ({
+  id, kind: 'LIST_CHANGE', recordedAt: '2026-12-01T10:00:00Z', actor, harness: null, toolName: null, path: null, listRevision: null,
+  missedCount: null, gapFirstAt: null, gapLastAt: null, entries: [{ kind: 'PATH', pattern: 'a/**' }], reviewerUserIds: null, sessionId: null, ...over,
+});
+const data = (over: Record<string, unknown> = {}) => ({
+  appId: 'app-1', appName: 'Team', reviewerNames: { u1: 'Ada' },
+  first: { items: [row('r1')], hasMore: false, endCursor: null }, ...over,
+});
+function mountIt(d: unknown) {
+  const m = mountComponent(Page as never, { data: d });
+  mounted.push(m as never);
+  flushSync();
+  return m.target;
+}
+const byText = (t: HTMLElement, text: string) => [...t.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === text);
+
+describe('the record page', () => {
+  it('says what the record is before any row, with one title', () => {
+    const t = mountIt(data());
+    expect(t.querySelectorAll('h1')).toHaveLength(1);
+    expect(t.querySelector('h1')!.textContent).toBe('Personal data access record');
+    expect(t.textContent).toContain('This record logs access attempts. It shows neither the outcome nor what was read.');
+  });
+  it('says no agent has recorded access while no ACCESS row exists, and stops saying it once one does', () => {
+    expect(mountIt(data()).querySelector('[data-testid="pii-no-harness"]')).not.toBeNull();
+    const access = row('r2', { kind: 'ACCESS', toolName: 'Read', path: 'a.csv', entries: null });
+    expect(mountIt(data({ first: { items: [access], hasMore: false, endCursor: null } })).querySelector('[data-testid="pii-no-harness"]')).toBeNull();
+  });
+  it('an empty record says nothing has been recorded', () => {
+    expect(mountIt(data({ first: { items: [], hasMore: false, endCursor: null } })).textContent).toContain('Nothing has been recorded yet.');
+  });
+  it('shows all four row kinds, and a change row expands to the whole new list or the people named', () => {
+    const items = [
+      row('a', { kind: 'ACCESS', toolName: 'Read', path: 'x.csv', entries: null }),
+      row('g', { kind: 'GAP', missedCount: 3, gapFirstAt: '2026-12-01T09:00:00Z', gapLastAt: '2026-12-01T09:30:00Z', entries: null }),
+      row('l'),
+      row('v', { kind: 'REVIEWERS_CHANGE', reviewerUserIds: ['u1'], entries: null }),
+    ];
+    const t = mountIt(data({ first: { items, hasMore: false, endCursor: null } }));
+    const text = t.textContent!;
+    expect(text).toContain('Read on x.csv');
+    expect(text).toMatch(/3 accesses were missed between/);
+    expect(text).toContain('List replaced, 1 entries');
+    expect(text).toContain('Reviewers replaced: Ada');
+    expect(text).not.toContain('a/**');
+    for (const b of [...t.querySelectorAll<HTMLButtonElement>('button[aria-expanded]')]) b.click();
+    flushSync();
+    expect(t.textContent).toContain('a/**');
+  });
+});
+
+describe('paging', () => {
+  const older = { items: [row('r9')], hasMore: false, endCursor: 'c2' };
+  it('offers "Show older" only while older rows remain, and no page-number footer', () => {
+    expect(byText(mountIt(data()), 'Show older')).toBeUndefined();
+    const t = mountIt(data({ first: { items: [row('r1')], hasMore: true, endCursor: 'c1' } }));
+    expect(byText(t, 'Show older')).toBeDefined();
+    expect(t.textContent).not.toMatch(/Page \d/);
+  });
+  it('the first page carries no audit note; reading further adds it, and "Start again" goes back to the top', async () => {
+    const fetchMock = vi.fn(async () => ({ ok: true, json: async () => older }));
+    vi.stubGlobal('fetch', fetchMock);
+    const t = mountIt(data({ first: { items: [row('r1')], hasMore: true, endCursor: 'c1' } }));
+    expect(t.querySelector('[data-testid="pii-not-an-audit"]')).toBeNull();
+    byText(t, 'Show older')!.click();
+    await vi.waitFor(() => expect(t.querySelector('[data-testid="pii-not-an-audit"]')).not.toBeNull());
+    expect(fetchMock).toHaveBeenCalledWith('/app/apps/app-1/personal-data-record/page?after=c1', expect.anything());
+    expect(t.querySelector('[data-testid="pii-not-an-audit"]')!.textContent).toContain('Entries written while you read may be missing. For a full audit, start again from the top.');
+    expect(byText(t, 'Show older')).toBeUndefined();
+    byText(t, 'Start again')!.click();
+    flushSync();
+    expect(t.querySelector('[data-testid="pii-not-an-audit"]')).toBeNull();
+    expect(byText(t, 'Show older')).toBeDefined();
+  });
+  it('a failed older read says so and keeps what is shown', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false })));
+    const t = mountIt(data({ first: { items: [row('r1')], hasMore: true, endCursor: 'c1' } }));
+    byText(t, 'Show older')!.click();
+    await vi.waitFor(() => expect(t.querySelector('[data-testid="pii-record-say"]')!.textContent).toContain('Older entries'));
+    expect(t.querySelector('[data-testid="pii-record-say"]')!.textContent).toContain('Older entries could not be read');
+    expect(byText(t, 'Show older')).toBeDefined();
+  });
+});

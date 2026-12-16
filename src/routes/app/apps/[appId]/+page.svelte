@@ -196,6 +196,7 @@
   import AppStops from './AppStops.svelte';
   import AppChannels from './AppChannels.svelte';
   import AppRegister from './AppRegister.svelte';
+  import AppPiiAccess from './AppPiiAccess.svelte';
   import { hasChatSurface as hasChatSurfaceFn } from '$lib/app-surfaces';
   import { holderForHold, holderLabel, workerHold } from '$lib/worker-hold';
   import { reportsToOf, reportsToSortKey, teamPlacementOf } from '$lib/worker-reports-to';
@@ -5066,6 +5067,15 @@
           <AppRegister appId={app.id} panel={tabData.registerPanel} />
         {:else}
           {@render tabArriving('register')}
+        {/if}
+      </CollapsibleSection>
+
+      <!-- portal#3335: the personal-data access list and the security reviewers. Read when the section unfolds; its writes are the page's own actions. -->
+      <CollapsibleSection id="pii-access" title={t('app.settings.section.pii-access', 'Personal data access')} bind:open={openSections['pii-access']}>
+        {#if tabData.piiAccessPanel}
+          <AppPiiAccess appId={app.id} panel={tabData.piiAccessPanel} />
+        {:else}
+          {@render tabArriving('pii-access')}
         {/if}
       </CollapsibleSection>
 

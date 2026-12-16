@@ -61,6 +61,7 @@ export const READ_GROUP_KEYS = {
   stops: ['stopsPanel'],
   channels: ['channelsPanel'],
   register: ['registerPanel'],
+  piiAccess: ['piiAccessPanel'],
 } as const satisfies Record<string, readonly string[]>;
 
 export type ReadGroup = keyof typeof READ_GROUP_KEYS;
@@ -88,6 +89,7 @@ export const TAB_READS: Record<AppTabId, readonly ReadGroup[]> = {
   stops: ['stops'],
   channels: ['channels'],
   register: ['register'],
+  'pii-access': ['piiAccess'],
   // The Client tab's plugin grid (canManage) and its key status (appKeys).
   client: ['canManage', 'appKeys'],
 };
