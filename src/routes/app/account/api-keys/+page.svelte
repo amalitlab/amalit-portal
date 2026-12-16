@@ -547,8 +547,11 @@
         {/if}
       </div>
     </div>
+    <!-- #3373: a failed read says nothing about how many keys exist, so it gets no empty-list text. -->
     {#if keys.length === 0}
-      <p class="text-sm text-zinc-500 dark:text-zinc-400">{data.includeHidden ? i18n.emptyState() : i18n.noVisibleKeys()}</p>
+      {#if !loadError}
+        <p class="text-sm text-zinc-500 dark:text-zinc-400">{data.includeHidden ? i18n.emptyState() : i18n.noVisibleKeys()}</p>
+      {/if}
     {:else}
       <DataTable
         {table}
