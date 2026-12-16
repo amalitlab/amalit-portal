@@ -123,7 +123,9 @@ describe('DataTable phone width', () => {
     // Promotion keys on the menu's own open flag — a descendant's ARIA role
     // (role="menu", role="listbox", …) must not decide paint order.
     expect(sticky).toContain('max-sm:has-[[data-menu-open]]:z-30');
-    expect(sticky).toContain('max-sm:focus-within:z-30');
+    // Raised on focus, but below the sticky header (z-10 / z-20) (#3371).
+    expect(sticky).toContain('max-sm:focus-within:z-[5]');
+    expect(sticky).not.toContain('max-sm:focus-within:z-30');
     expect(sticky).not.toContain('has-[[role=menu]]');
   });
 
