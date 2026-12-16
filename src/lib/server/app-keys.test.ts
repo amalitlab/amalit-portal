@@ -8,7 +8,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { APP_FIELDS, APP_QUERY, APPS_QUERY, ORGANIZATIONS_QUERY, CREATE_APP_MUTATION, UPDATE_APP_MUTATION } from './queries';
 import * as appKeys from './app-keys';
-import { cursorPageOf, pageOf } from '$lib/test/pagedFixture';
+import { cursorPageOf } from '$lib/test/pagedFixture';
 
 const request = vi.fn();
 const client = { request } as never;
@@ -36,11 +36,11 @@ describe('no operation selects App.keys', () => {
 
 describe('loadAppKeys', () => {
   it('ok carries the keys', async () => {
-    request.mockResolvedValueOnce({ appKeysPage: pageOf([key('k1')]) });
+    request.mockResolvedValueOnce({ appKeysPage: cursorPageOf([key('k1')], 'app-1') });
     await expect(appKeys.loadAppKeys(client, 'app-1')).resolves.toEqual({ kind: 'ok', keys: [key('k1')] });
   });
   it('ok with no keys is an empty list, distinct from hidden and failed', async () => {
-    request.mockResolvedValueOnce({ appKeysPage: pageOf([]) });
+    request.mockResolvedValueOnce({ appKeysPage: cursorPageOf([], 'app-1') });
     await expect(appKeys.loadAppKeys(client, 'app-1')).resolves.toEqual({ kind: 'ok', keys: [] });
   });
   it('FORBIDDEN (not a manager) is hidden', async () => {
@@ -84,7 +84,7 @@ describe('loadAppKeys follows every page (portal#1615, cursor: portal#3338)', ()
 describe('loadActiveKeyCounts', () => {
   const apps = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `app-${i}` }));
   it('counts per App; zero is a real zero only from ok', async () => {
-    request.mockImplementation(async (_q: string, v: { appRef: string }) => ({ appKeysPage: pageOf(v.appRef === 'app-0' ? [key('a'), key('b')] : []) }));
+    request.mockImplementation(async (_q: string, v: { appRef: string }) => ({ appKeysPage: cursorPageOf(v.appRef === 'app-0' ? [key('a'), key('b')] : [], 'app-1') }));
     await expect(appKeys.loadActiveKeyCounts(client, apps(2))).resolves.toEqual({
       'app-0': { kind: 'ok', count: 2 },
       'app-1': { kind: 'ok', count: 0 },
@@ -94,7 +94,7 @@ describe('loadActiveKeyCounts', () => {
     request.mockImplementation(async (_q: string, v: { appRef: string }) => {
       if (v.appRef === 'app-0') throw gqlError('FORBIDDEN');
       if (v.appRef === 'app-1') throw gqlError('INTERNAL_SERVER_ERROR');
-      return { appKeysPage: pageOf([key('a')]) };
+      return { appKeysPage: cursorPageOf([key('a')], 'app-1') };
     });
     const out = await appKeys.loadActiveKeyCounts(client, apps(3));
     expect(out['app-0']).toEqual({ kind: 'hidden' });
@@ -102,7 +102,7 @@ describe('loadActiveKeyCounts', () => {
     expect(out['app-2']).toEqual({ kind: 'ok', count: 1 });
   });
   it('apps past the cap are unknown and are not requested', async () => {
-    request.mockResolvedValue({ appKeysPage: pageOf([]) });
+    request.mockResolvedValue({ appKeysPage: cursorPageOf([], 'app-1') });
     const out = await appKeys.loadActiveKeyCounts(client, apps(appKeys.ACTIVE_KEY_COUNT_CAP + 1));
     expect(request).toHaveBeenCalledTimes(appKeys.ACTIVE_KEY_COUNT_CAP);
     expect(out[`app-${appKeys.ACTIVE_KEY_COUNT_CAP}`]).toEqual({ kind: 'unknown' });
@@ -115,7 +115,7 @@ describe('loadActiveKeyCounts', () => {
       peak = Math.max(peak, inFlight);
       await new Promise((r) => setTimeout(r, 1));
       inFlight--;
-      return { appKeysPage: pageOf([]) };
+      return { appKeysPage: cursorPageOf([], 'app-1') };
     });
     await appKeys.loadActiveKeyCounts(client, apps(20));
     expect(peak).toBeLessThanOrEqual(appKeys.ACTIVE_KEY_COUNT_CONCURRENCY);

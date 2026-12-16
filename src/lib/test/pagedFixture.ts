@@ -1,10 +1,3 @@
-/** portal#1615 — a server's `{ items, total, hasMore }` answer over `all`, honouring limit and offset like the real page fields (default 20, cap 200). */
-export function pageOf<T>(all: readonly T[], vars: { limit?: number | null; offset?: number | null } = {}) {
-  const limit = Math.min(Math.max(vars.limit ?? 20, 0), 200);
-  const offset = Math.max(vars.offset ?? 0, 0);
-  return { items: all.slice(offset, offset + limit), total: all.length, hasMore: offset + limit < all.length, nextCursor: null as string | null };
-}
-
 /**
  * portal#3338 — a cursor-paged server answer (hrn:node:hadronmemory.com:specs:cor:api:120:05) over `all`: `{ items, total, hasMore,
  * nextCursor }`. The cursor is opaque and BOUND to one list (`list`: the App, the includeHidden value), as the server's is: a cursor
