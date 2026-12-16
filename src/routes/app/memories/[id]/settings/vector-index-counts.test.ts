@@ -15,22 +15,23 @@ setStubPage('https://example.test/app/memories/mem-1/settings', { id: 'mem-1' })
 import Page from './+page.svelte';
 
 type Read = { status: 'ok'; value: unknown } | { status: 'unavailable' };
-const COUNTS = { indexed: 41, waiting: 7, failed: 3, lastError: 'dimension-mismatch', lastErrorAt: '2026-12-16T09:00:00.000Z' };
+const COUNTS = { indexed: 41, waiting: 7, failed: 3, lastError: 'dimension-mismatch', lastErrorAt: '2026-12-16T12:30:00.000Z' };
 
-async function renderSettings(vectorIndex: Read | undefined, graphOver: Record<string, unknown> = {}) {
+async function renderSettings(vectorIndex: Read | undefined, graphOver: Record<string, unknown> = {}, formResult: Record<string, unknown> | null = null) {
   const graph = settingsGraph({ vectorIndexEnabled: true, ...graphOver });
   const f = await settingsForms(graph, graph.vectorIndexEnabled);
   return render(Page, {
     props: {
       data: { graph, user: OWNER, ownerUserId: OWNER_ID, owner: { id: OWNER_ID, handle: 'holger', name: 'Holger' }, org: null, allOrgs: [], transferCanDelete: false, vectorIndex, ...f } as never,
-      form: null as never,
+      form: formResult as never,
     },
   }).body;
 }
 /** The counts region only: the page around it carries Tailwind classes and copy of its own. */
 const region = (html: string) => {
   const i = html.indexOf('data-testid="vector-index-region"');
-  return i < 0 ? '' : html.slice(i, i + 1400);
+  if (i < 0) throw new Error('the counts region is missing from the page');
+  return html.slice(i, i + 1400);
 };
 const counts = (html: string) => html.match(/data-testid="vector-index-counts"/g)?.length ?? 0;
 
@@ -106,7 +107,7 @@ describe('Memory.vectorIndex counts in the vector-health panel (#3360)', () => {
     const html = await renderSettings(undefined);
     expect(counts(html)).toBe(0);
   });
-  // Blind P2-1 (Georgia, #3369): a failed read must not surface a panel for a feature that is off.
+  // A failed read must not surface a panel for a feature that is off.
   it('shows no panel for a failed read of a memory that is not indexed', async () => {
     const html = await renderSettings({ status: 'unavailable' }, { vectorIndexEnabled: false, class: 'knowledge' });
     expect(html).not.toContain('data-testid="vector-index-unavailable"');
@@ -118,7 +119,7 @@ describe('Memory.vectorIndex counts in the vector-health panel (#3360)', () => {
     expect(html).toContain('data-testid="vector-index-unavailable"');
   });
 
-  // Blind P2-2: the on-demand scan is for an indexed memory; "Not indexed" offers no scan.
+  // The on-demand scan is for an indexed memory; "Not indexed" offers no scan.
   it('offers no scan button beside "Not indexed"', async () => {
     const html = await renderSettings({ status: 'ok', value: { indexed: 0, waiting: 0, failed: 0, lastError: null, lastErrorAt: null } }, { vectorIndexEnabled: false, class: 'knowledge' });
     expect(html).toContain('data-testid="vector-index-not-indexed"');
@@ -138,5 +139,30 @@ describe('Memory.vectorIndex counts in the vector-health panel (#3360)', () => {
   it('shows nothing about indexing for null with the setting off on a knowledge memory', async () => {
     const html = await renderSettings({ status: 'ok', value: null }, { vectorIndexEnabled: false, class: 'knowledge' });
     expect(html).not.toContain('Vector index health');
+  });
+});
+
+// #3372 items 3 and 5: the panel for an indexed memory whose counts the server withheld.
+describe('an indexed memory whose counts are null (#3372)', () => {
+  it('a `system` memory with the setting off shows the panel and the scan but no counts: being indexed is a fact of its class', async () => {
+    const html = await renderSettings({ status: 'ok', value: null }, { vectorIndexEnabled: false, class: 'system' });
+    expect(html).toContain('Vector index health');
+    expect(html).toContain('?/checkVectorIndexHealth');
+    expect(counts(html)).toBe(0);
+    expect(region(html)).not.toContain('data-testid="vector-index-unavailable"');
+  });
+});
+
+// #3372 item 1: the action results carry a fresh read, and it is what the page shows.
+describe('the counts an action left behind (#3372)', () => {
+  it('shows the read the action returned, not the one the page loaded with', async () => {
+    const html = await renderSettings({ status: 'ok', value: COUNTS }, {}, { retriedCount: 3, vectorIndex: { status: 'ok', value: { ...COUNTS, waiting: 10, failed: 0 } } });
+    expect(region(html)).toMatch(/data-testid="vector-index-failed"[^>]*>[^<]*0/);
+    expect(region(html)).toMatch(/data-testid="vector-index-waiting"[^>]*>[^<]*10/);
+  });
+  it('says the counts could not be loaded when the refresh failed, and shows none of the old ones', async () => {
+    const html = await renderSettings({ status: 'ok', value: COUNTS }, {}, { retriedCount: 3, vectorIndex: { status: 'unavailable' } });
+    expect(region(html)).toContain('data-testid="vector-index-unavailable"');
+    expect(counts(html)).toBe(0);
   });
 });
