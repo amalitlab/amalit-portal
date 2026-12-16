@@ -37,7 +37,7 @@ export async function readAllCursorPages<T extends { id: string }>(
   for (let pages = 0; pages < MAX_PAGES; pages += 1) {
     const page: CursorPageEnvelope<T> = await readPage(PAGE_SIZE, after);
     for (const item of page.items) {
-      // cor:api:120:05: a cursor read repeats no row, so a repeated id means the server broke the rule; keeping it once would hide that.
+      // hrn:node:hadronmemory.com:specs:cor:api:120:05: a cursor read repeats no row, so a repeated id means the server broke the rule; keeping it once would hide that.
       if (seen.has(item.id)) throw new PagingError('a row came back twice');
       seen.add(item.id);
       out.push(item);
