@@ -342,7 +342,7 @@ export const actions: Actions = {
       const r = await gqlClient(locals.token).request<{ renameWorker: { id: string; name: string } }>(RENAME_WORKER_MUTATION, { workerRef: params.id, name });
       return { rename: { key: params.id, ok: true as const, name: r.renameWorker.name } };
     } catch (e: unknown) {
-      const { status, ...refusal } = renameWorkerRefusal(extractGqlErrorCode(e));
+      const { status, ...refusal } = renameWorkerRefusal(extractGqlErrorCode(e), isDefiniteRefusal(e));
       if (refusal.outcomeUnknown) console.warn(`[worker-page] rename for ${params.id} failed:`, e);
       return fail(status, { rename: { key: params.id, refusal } });
     }

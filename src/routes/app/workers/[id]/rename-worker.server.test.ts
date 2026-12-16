@@ -84,6 +84,13 @@ describe('renameWorker: the call', () => {
     expect(r.data!.rename.refusal.message).not.toContain(code);
   });
 
+  it.each(['UNAUTHENTICATED', 'BAD_USER_INPUT'])('%s is a definite refusal, never "we couldn’t tell whether this worked"', async (code) => {
+    mockRequest.mockRejectedValue(gqlError(code));
+    const r = await act('renameWorker');
+    expect(r.data!.rename.refusal).toMatchObject({ code, outcomeUnknown: false });
+    expect(r.data!.rename.refusal.message).not.toMatch(/couldn.t tell/i);
+  });
+
   it('FORBIDDEN does not read as "you do not manage this App"', async () => {
     mockRequest.mockRejectedValue(gqlError('FORBIDDEN'));
     expect((await act('renameWorker')).data!.rename.refusal.message).not.toMatch(/manage/i);

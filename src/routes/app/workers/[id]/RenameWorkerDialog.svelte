@@ -3,7 +3,7 @@
   // history counts from the server and offers Confirm only while it has all three numbers on
   // screen: a failed read shows an error and a Close, and the rename is never sent.
   import { onMount, onDestroy } from 'svelte';
-  import { enhance } from '$app/forms';
+  import { applyAction, enhance } from '$app/forms';
   import type { SubmitFunction } from '@sveltejs/kit';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import Urn from '$lib/components/Urn.svelte';
@@ -41,6 +41,8 @@
     if (pending || !counts) { cancel(); return; }
     pending = true;
     return async ({ result, update }) => {
+      // An expired session answers with a redirect to sign-in: follow it, never report it as unknown.
+      if (result.type === 'redirect') { await applyAction(result); if (alive) pending = false; return; }
       const data = result.type === 'success' || result.type === 'failure' ? (result.data as { rename?: RenameResult } | undefined)?.rename : undefined;
       if (result.type === 'success') await update({ reset: false });
       if (!alive) return;

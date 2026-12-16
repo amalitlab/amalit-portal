@@ -5,7 +5,7 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
 import { mountComponent, tick } from '$lib/test/mountComponent';
-import { submitEnhanced, submitEnhancedWithResult } from '$lib/test/stubs/app-forms';
+import { kitAppliedResults, resetKitAppliedResults, submitEnhanced, submitEnhancedWithResult } from '$lib/test/stubs/app-forms';
 import RenameWorker from './RenameWorker.svelte';
 
 let oldShow: PropertyDescriptor | undefined, oldClose: PropertyDescriptor | undefined;
@@ -18,7 +18,7 @@ afterAll(() => {
   for (const [key, old] of [['showModal', oldShow], ['close', oldClose]] as const) { if (old) Object.defineProperty(HTMLDialogElement.prototype, key, old); else Reflect.deleteProperty(HTMLDialogElement.prototype, key); }
 });
 let mounted: ReturnType<typeof mountComponent> | undefined;
-afterEach(() => { mounted?.unmount(); mounted = undefined; });
+afterEach(() => { mounted?.unmount(); mounted = undefined; resetKitAppliedResults(); });
 
 const worker = { name: 'Dara', urn: 'hrn:worker:hadronmemory.com:team:dara' };
 const mount = () => { mounted = mountComponent(RenameWorker, { worker, workerKey: 'w-1' }); return mounted.target; };
@@ -133,5 +133,58 @@ describe('P5: each name refusal is inline with its code and the typed value stay
     flushSync(); await tick();
     expect(dialog()).toBeNull();
     expect(document.querySelector('[data-testid="rename-refusal-code"]')?.textContent).toBe('WORKER_NAME_REQUIRED');
+  });
+});
+
+const renameButton = () => document.querySelector<HTMLButtonElement>('form[action="?/renameWorkerPreview"] button[type="submit"]')!;
+const redirect = { type: 'redirect', status: 303, location: '/signin' } as never;
+
+describe('#3367 fix head: focus, redirects, unchanged name, refusal layout', () => {
+  it('the Rename button is aria-disabled, never disabled, while the counts are read, so it keeps focus for the dialog to return to', async () => {
+    mount(); type('Dora');
+    renameButton().focus();
+    let release!: () => void;
+    const hold = new Promise<void>((r) => { release = r; });
+    const read = submitEnhancedWithResult(previewForm(), counts(), { beforeResult: () => hold });
+    await tick(); flushSync();
+    expect(renameButton().disabled).toBe(false);
+    expect(renameButton().getAttribute('aria-disabled')).toBe('true');
+    release(); await read; flushSync(); await tick();
+    expect(document.activeElement?.textContent?.trim()).toBe('Cancel');
+    dialog()!.dispatchEvent(new Event('cancel', { cancelable: true })); flushSync(); await tick();
+    expect(dialog()).toBeNull();
+    expect(document.activeElement).toBe(renameButton());
+  });
+  it('a refusal in the dialog leaves focus on the name field once the modal is gone', async () => {
+    await open();
+    await submitEnhancedWithResult(confirmForm(), { type: 'failure', status: 409, data: { rename: { key: 'w-1', refusal: { code: 'WORKER_NAME_TAKEN', outcomeUnknown: false, message: 'Taken.' } } } });
+    flushSync(); await tick(); await tick();
+    expect(dialog()).toBeNull();
+    expect(document.activeElement).toBe(nameInput());
+  });
+  it('a redirect from the counts read is applied, and opens no dialog', async () => {
+    mount(); type('Dora');
+    await submitEnhancedWithResult(previewForm(), redirect); flushSync(); await tick();
+    expect(kitAppliedResults).toEqual([redirect]);
+    expect(dialog()).toBeNull();
+  });
+  it('a redirect from the rename is applied and never reads as "we couldn’t tell"', async () => {
+    await open();
+    await submitEnhancedWithResult(confirmForm(), redirect); flushSync(); await tick();
+    expect(kitAppliedResults).toEqual([redirect]);
+    expect(document.body.textContent).not.toMatch(/couldn.t tell/i);
+  });
+  it('an unchanged name opens no dialog and sends nothing', async () => {
+    mount();
+    expect((await submitEnhanced(previewForm())).cancelled).toBe(true);
+    type('  Dara  ');
+    expect((await submitEnhanced(previewForm())).cancelled).toBe(true);
+    expect(dialog()).toBeNull();
+  });
+  it('the refusal code sits on its own line, apart from the sentence', async () => {
+    mount(); type('');
+    await submitEnhancedWithResult(previewForm(), { type: 'failure', status: 400, data: { renamePreview: { key: 'w-1', name: '', counts: null, refusal: { code: 'WORKER_NAME_TAKEN', outcomeUnknown: false, message: 'Pick another.' } } } });
+    flushSync(); await tick();
+    expect(document.querySelector('[data-testid="rename-refusal-code"]')?.className).toContain('block');
   });
 });

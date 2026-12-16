@@ -25,7 +25,7 @@ export function renameResultFor<T extends { key: string }>(result: T | null | un
 }
 
 /** The server's refusals for this call, in plain words. Anything else is outcome-unknown. */
-export function renameWorkerRefusal(code: string | null): RenameRefusal & { status: number } {
+export function renameWorkerRefusal(code: string | null, definite = false): RenameRefusal & { status: number } {
   const known = (status: number, id: string, text: string) => ({ code, status, outcomeUnknown: false, message: t(`worker.rename.error.${id}`, text) });
   switch (code) {
     case 'FORBIDDEN':
@@ -46,6 +46,9 @@ export function renameWorkerRefusal(code: string | null): RenameRefusal & { stat
     case 'WORKER_NOT_FOUND':
       return known(404, 'not-found', 'This worker could not be found. Reload the page.');
     default:
+      // A refusal the server gave before it wrote anything (UNAUTHENTICATED, BAD_USER_INPUT, an unlisted code
+      // of a refusing kind) is definite: say so, never "we couldn't tell whether this worked".
+      if (definite) return known(400, 'refused', 'This worker couldn’t be renamed. Check the name and try again.');
       return {
         code,
         status: 502,

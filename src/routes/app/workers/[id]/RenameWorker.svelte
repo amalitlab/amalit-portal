@@ -4,7 +4,8 @@
   // from its page. Offered by the loader only to an App manager acting as themselves; the server stays
   // the authority and its refusals are shown, never pre-empted. Submit reads the history counts and
   // opens the confirmation; only Confirm there sends the rename.
-  import { enhance } from '$app/forms';
+  import { tick } from 'svelte';
+  import { applyAction, enhance } from '$app/forms';
   import type { SubmitFunction } from '@sveltejs/kit';
   import { t } from '$lib/i18n/t';
   import type { RenamePreviewResult, RenameRefusal, RenameResult } from '$lib/workers/rename-worker';
@@ -28,10 +29,13 @@
   let input: HTMLInputElement | undefined = $state();
 
   const readCounts: SubmitFunction = ({ cancel }) => {
-    if (reading) { cancel(); return; }
+    // An unchanged name is not a rename: no dialog, nothing sent.
+    if (reading || typed.trim() === worker.name) { cancel(); return; }
     reading = true; refusal = null; done = null;
     return async ({ result }) => {
       reading = false;
+      // An expired session answers with a redirect to sign-in: follow it, never swallow it.
+      if (result.type === 'redirect') { await applyAction(result); return; }
       const data = result.type === 'success' || result.type === 'failure' ? (result.data as { renamePreview?: RenamePreviewResult } | undefined)?.renamePreview : undefined;
       if (data && data.key === workerKey && data.refusal) { refusal = data.refusal; return; }
       // No usable answer is a failed read: the dialog then offers no confirm.
@@ -39,10 +43,13 @@
     };
   };
 
-  function answered(result: RenameResult) {
+  async function answered(result: RenameResult) {
     preview = null;
-    if (result.ok) { done = result.name; typed = result.name; refusal = null; }
-    else { refusal = result.refusal; input?.focus(); }
+    if (result.ok) { done = result.name; typed = result.name; refusal = null; return; }
+    refusal = result.refusal;
+    // The modal is still open until the next flush; focus the field once it is gone, or the focus is lost.
+    await tick();
+    input?.focus();
   }
 </script>
 
@@ -56,13 +63,13 @@
     <p id="worker-rename-help" class="text-xs text-zinc-500 dark:text-zinc-400">{t('worker.rename.help', 'The URN and slug stay as they are. The old name stays reserved for this worker.')}</p>
     {#if refusal}
       <p id="worker-rename-error" role="alert" class="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-300" data-testid="rename-refusal">
-        {refusal.message}{#if refusal.code} <code class="text-xs" data-testid="rename-refusal-code">{refusal.code}</code>{/if}
+        {refusal.message}{#if refusal.code}<code class="mt-1 block text-xs" data-testid="rename-refusal-code">{refusal.code}</code>{/if}
       </p>
     {/if}
     <LiveRegion>
       {#if done}<p class="text-sm text-green-700 dark:text-green-300" data-testid="rename-done">{t('worker.rename.done', 'Renamed to {name}.', { name: done })}</p>{/if}
     </LiveRegion>
-    <button type="submit" disabled={reading} class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50">{t('worker.rename.submit', 'Rename')}</button>
+    <button type="submit" aria-disabled={reading ? 'true' : undefined} class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 aria-disabled:opacity-50">{t('worker.rename.submit', 'Rename')}</button>
   </form>
 </section>
 
