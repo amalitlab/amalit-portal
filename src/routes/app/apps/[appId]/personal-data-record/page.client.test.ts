@@ -91,7 +91,7 @@ describe('paging', () => {
     expect(t.querySelector('[data-testid="pii-not-an-audit"]')!.textContent).toContain('Entries written while you read may be missing. For a full audit, start again from the top.');
     expect(byText(t, 'Show older')).toBeUndefined();
     // Loading is announced, and focus moves to the list because the button that held it is gone.
-    expect(t.querySelector('[data-testid="pii-record-say"]')!.textContent).toContain('1 older entries added');
+    expect(t.querySelector('[data-testid="pii-record-say"]')!.textContent).toContain('1 older entry added');
     expect(document.activeElement).toBe(t.querySelector('[data-testid="pii-record-list"]'));
     // "Start again" reads the newest page anew: a row written meanwhile appears.
     const fresh = { items: [row('r0-new'), row('r1')], hasMore: true, endCursor: 'c1' };
@@ -101,6 +101,37 @@ describe('paging', () => {
     expect(fetchMock).toHaveBeenLastCalledWith('/app/apps/app-1/personal-data-record/page', expect.anything());
     expect(byText(t, 'Show older')).toBeDefined();
     expect(t.textContent!.match(/List replaced/g)).toHaveLength(2);
+  });
+  it('one older entry is said in the singular', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => older })));
+    const t = mountIt(data({ first: { items: [row('r1')], hasMore: true, endCursor: 'c1' } }));
+    byText(t, 'Show older')!.click();
+    await vi.waitFor(() => expect(t.querySelector('[data-testid="pii-record-say"]')!.textContent!.trim()).toBe('1 older entry added'));
+  });
+  it('a failed "Start again" says the restart failed, not that older entries could not be read', async () => {
+    const fetchMock = vi.fn(async (): Promise<unknown> => ({ ok: true, json: async () => older }));
+    vi.stubGlobal('fetch', fetchMock);
+    const t = mountIt(data({ first: { items: [row('r1')], hasMore: true, endCursor: 'c1' } }));
+    byText(t, 'Show older')!.click();
+    await vi.waitFor(() => expect(byText(t, 'Start again')).toBeDefined());
+    fetchMock.mockImplementation(async () => ({ ok: false }));
+    byText(t, 'Start again')!.click();
+    const say = () => t.querySelector('[data-testid="pii-record-say"]')!.textContent!.trim();
+    await vi.waitFor(() => expect(say()).toBe('Could not start again from the newest entries. Try again.'));
+    expect(t.textContent!.match(/List replaced/g)).toHaveLength(2);
+  });
+  it('a read started for the new App before the page has caught up with the change is kept', async () => {
+    const fetchMock = vi.fn(async () => ({ ok: true, json: async () => ({ items: [row('b2'), row('b3')], hasMore: false, endCursor: 'd2' }) }));
+    vi.stubGlobal('fetch', fetchMock);
+    const reactive = reactiveProps({ data: data({ first: { items: [row('r1')], hasMore: true, endCursor: 'c1' } }) });
+    const m = mountComponent(Page as never, reactive as never);
+    mounted.push(m as never);
+    flushSync();
+    const button = byText(m.target, 'Show older')!;
+    reactive.data = data({ appId: 'app-2', first: { items: [row('x1')], hasMore: true, endCursor: 'd1' } });
+    button.click(); // no flush: the data has changed, effects have not run
+    await vi.waitFor(() => expect(m.target.textContent!.match(/List replaced/g)).toHaveLength(3));
+    expect(fetchMock).toHaveBeenCalledWith('/app/apps/app-2/personal-data-record/page?after=d1', expect.anything());
   });
   it('a failed older read says so and keeps what is shown', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false })));
