@@ -1,0 +1,97 @@
+/**
+ * portal#3303 (hadron-server#4531): the dark-team window control on the Settings tab. A manager reads and changes
+ * it with the range and default stated; the server's sentence for a refusal shows in place; a participant reads
+ * the value and gets no controls; an absent or failed read is never shown as the default.
+ */
+import { afterEach, describe, expect, it } from 'vitest';
+import { flushSync } from 'svelte';
+import { mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
+import { submitEnhancedWithResult } from '$lib/test/stubs/app-forms';
+import { navigationCalls, resetNavigationCalls } from '$lib/test/stubs/app-navigation';
+import AppDarkWindow from './AppDarkWindow.svelte';
+
+const mounted: Array<Mounted<Record<string, unknown>>> = [];
+afterEach(() => {
+  while (mounted.length) mounted.pop()!.unmount();
+});
+function mountIt(props: Record<string, unknown>) {
+  const m = mountComponent(AppDarkWindow as never, props as never) as Mounted<Record<string, unknown>>;
+  mounted.push(m);
+  return m.target;
+}
+const ok = (seconds: number) => ({ kind: 'ok', seconds });
+const field = (root: HTMLElement) => root.querySelector<HTMLInputElement>('input[name="seconds"]')!;
+function type(root: HTMLElement, v: string) {
+  const i = field(root);
+  i.value = v;
+  i.dispatchEvent(new Event('input', { bubbles: true }));
+  flushSync();
+}
+
+describe('dark-team window control (portal#3303)', () => {
+  it('a manager sees the stored value, with the range and the default stated', async () => {
+    const root = mountIt({ read: ok(3600), canManage: true });
+    await tick();
+    expect(field(root).value).toBe('3600');
+    expect(root.textContent).toMatch(/600/);
+    expect(root.textContent).toMatch(/86[, ]?400/);
+    expect(root.textContent).toMatch(/1[, ]?800/);
+    expect(root.querySelector('label[for]')).not.toBeNull();
+  });
+
+  it('Save is off until the value changes, then sends what was typed', async () => {
+    const root = mountIt({ read: ok(1800), canManage: true });
+    await tick();
+    const save = root.querySelector<HTMLButtonElement>('form button[type="submit"]')!;
+    expect(save.disabled).toBe(true);
+    type(root, '900');
+    expect(save.disabled).toBe(false);
+    expect(field(root).value).toBe('900');
+  });
+
+  it('shows the server sentence in place for a refusal and keeps what was typed', async () => {
+    const root = mountIt({ read: ok(1800), canManage: true });
+    await tick();
+    type(root, '5');
+    await submitEnhancedWithResult(root.querySelector('form')!, { type: 'failure', status: 400, data: { teamDarkWindowError: 'Must be between 600 and 86400.' } });
+    await tick(3);
+    expect(root.querySelector('[role="alert"]')?.textContent).toContain('Must be between 600 and 86400.');
+    expect(field(root).value).toBe('5');
+  });
+
+  it('an unconfirmed save re-reads and keeps the draft', async () => {
+    resetNavigationCalls();
+    const root = mountIt({ read: ok(1800), canManage: true });
+    await tick();
+    type(root, '900');
+    await submitEnhancedWithResult(root.querySelector('form')!, { type: 'failure', status: 502, data: { teamDarkWindowError: 'x', uncertain: true } });
+    await tick(3);
+    expect(navigationCalls.some((c) => c.fn === 'invalidateAll')).toBe(true);
+    expect(root.querySelector('[role="alert"]')?.textContent).not.toMatch(/not saved/i);
+    expect(field(root).value).toBe('900');
+  });
+
+  it('a participant who does not manage reads the value and gets no controls', async () => {
+    const root = mountIt({ read: ok(3600), canManage: false });
+    await tick();
+    expect(root.textContent).toMatch(/3[, ]?600/);
+    expect(root.querySelector('form')).toBeNull();
+    expect(root.querySelector('input')).toBeNull();
+    expect(root.querySelector('button')).toBeNull();
+    expect(root.textContent).toMatch(/Only whoever manages this App/);
+  });
+
+  it('a refused read leaves the setting absent', async () => {
+    const root = mountIt({ read: { kind: 'hidden' }, canManage: false });
+    await tick();
+    expect(root.querySelector('section')).toBeNull();
+  });
+
+  it('a failed read says so and never shows the default or a form', async () => {
+    const root = mountIt({ read: { kind: 'failed' }, canManage: true });
+    await tick();
+    expect(root.querySelector('[role="alert"]')?.textContent).toMatch(/couldn.t be loaded/);
+    expect(root.querySelector('form')).toBeNull();
+    expect(root.querySelector('input')).toBeNull();
+  });
+});
