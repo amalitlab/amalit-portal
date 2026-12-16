@@ -6773,6 +6773,20 @@ export const CHANGE_WORKER_AGENT_MUTATION = /* GraphQL */ `
   }
 `;
 
+/** portal#3306 (hadron-server#1077): a worker's history in numbers, read before a rename is confirmed. */
+export const WORKER_HISTORY_COUNTS_QUERY = /* GraphQL */ `
+  query WorkerHistoryCounts($workerRef: ID!) {
+    workerHistoryCounts(workerRef: $workerRef) { workerId sessions chatMessages workRecords }
+  }
+`;
+
+/** portal#3306 (hadron-server#1077): a person acts as themselves, so no instruction is sent. */
+export const RENAME_WORKER_MUTATION = /* GraphQL */ `
+  mutation RenameWorker($workerRef: ID!, $name: String!) {
+    renameWorker(workerRef: $workerRef, name: $name) { id name urn }
+  }
+`;
+
 /** The Agents installed in an App, with the persona role the picker policy filters on. */
 export const APP_CASTABLE_AGENTS_QUERY = /* GraphQL */ `
   query AppCastableAgents($ref: ID!) {
