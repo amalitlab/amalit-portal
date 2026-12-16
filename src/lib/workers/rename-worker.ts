@@ -50,7 +50,7 @@ export function renameWorkerRefusal(code: string | null, definite = false): Rena
     default:
       // A refusal the server gave before it wrote anything (UNAUTHENTICATED, BAD_USER_INPUT, an unlisted code
       // of a refusing kind) is definite: say so, never "we couldn't tell whether this worked".
-      if (definite) return known(400, 'refused', 'This worker couldn’t be renamed. Reload the page and try again, and sign in again if it keeps happening.');
+      if (definite) return known(400, 'refused', 'This worker wasn’t renamed.');
       return {
         code,
         status: 502,

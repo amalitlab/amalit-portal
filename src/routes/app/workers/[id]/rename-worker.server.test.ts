@@ -98,6 +98,7 @@ describe('renameWorker: the call', () => {
     const r = await act('renameWorker');
     expect(r.data!.rename.refusal).toMatchObject({ code, outcomeUnknown: false });
     expect(r.data!.rename.refusal.message).not.toMatch(/couldn.t tell/i);
+    expect(r.data!.rename.refusal.message).toBe('This worker wasn’t renamed.');
   });
 
   it('FORBIDDEN does not read as "you do not manage this App"', async () => {
