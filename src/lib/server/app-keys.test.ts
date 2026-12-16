@@ -8,7 +8,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { APP_FIELDS, APP_QUERY, APPS_QUERY, ORGANIZATIONS_QUERY, CREATE_APP_MUTATION, UPDATE_APP_MUTATION } from './queries';
 import * as appKeys from './app-keys';
-import { pageOf } from '$lib/test/pagedFixture';
+import { cursorPageOf, pageOf } from '$lib/test/pagedFixture';
 
 const request = vi.fn();
 const client = { request } as never;
@@ -58,24 +58,24 @@ describe('loadAppKeys', () => {
   });
 });
 
-describe('loadAppKeys follows every page (portal#1615)', () => {
+describe('loadAppKeys follows every page (portal#1615, cursor: portal#3338)', () => {
   const many = (n: number) => Array.from({ length: n }, (_, i) => key(`k${i}`));
   it.each([21, 201, 450])('%i keys: every key is shown, 20 per call', async (n) => {
-    request.mockImplementation(async (_q: string, v: { limit?: number; offset?: number }) => ({ appKeysPage: pageOf(many(n), v) }));
+    request.mockImplementation(async (_q: string, v: { limit?: number; after?: string }) => ({ appKeysPage: cursorPageOf(many(n), 'app-1', v) }));
     const r = await appKeys.loadAppKeys(client, 'app-1');
     expect(r).toEqual({ kind: 'ok', keys: many(n) });
-    expect(request).toHaveBeenCalledTimes(Math.ceil(n / 20) + 1);
+    expect(request).toHaveBeenCalledTimes(Math.ceil(n / 20));
     for (const [, v] of request.mock.calls) expect(v.limit).toBeLessThanOrEqual(20);
   });
   it('a refused later page is the same refusal state, with no partial list', async () => {
-    request.mockImplementation(async (_q: string, v: { offset?: number }) => {
-      if ((v.offset ?? 0) >= 20) throw gqlError('FORBIDDEN');
-      return { appKeysPage: pageOf(many(60), v) };
+    request.mockImplementation(async (_q: string, v: { after?: string }) => {
+      if (v.after) throw gqlError('FORBIDDEN');
+      return { appKeysPage: cursorPageOf(many(60), 'app-1', v) };
     });
     await expect(appKeys.loadAppKeys(client, 'app-1')).resolves.toEqual({ kind: 'hidden' });
-    request.mockImplementation(async (_q: string, v: { offset?: number }) => {
-      if ((v.offset ?? 0) >= 40) throw gqlError('INTERNAL_SERVER_ERROR');
-      return { appKeysPage: pageOf(many(60), v) };
+    request.mockImplementation(async (_q: string, v: { after?: string }) => {
+      if (v.after?.endsWith('|40')) throw gqlError('INTERNAL_SERVER_ERROR');
+      return { appKeysPage: cursorPageOf(many(60), 'app-1', v) };
     });
     await expect(appKeys.loadAppKeys(client, 'app-1')).resolves.toEqual({ kind: 'failed' });
   });

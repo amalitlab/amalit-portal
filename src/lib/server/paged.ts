@@ -80,3 +80,38 @@ export async function readAllPages<T extends { id: string }>(
   }
   throw new PagingError('list kept changing while it was read');
 }
+
+/**
+ * portal#3338 — follow a cursor-paged list to its end (hrn:node:hadronmemory.com:specs:cor:api:120:05).
+ *
+ * The server's `nextCursor` continues one list from exactly where the previous page stopped, so a key revoked, hidden or created
+ * between two pages cannot shift a row past the read: none of the restarts, total checks and page-one re-read that offsets needed.
+ * Page one is asked with no cursor and no offset; every later page with the previous page's `nextCursor` and no offset. The cursor
+ * lives in this call's own state, so it cannot reach another list, App or `includeHidden` value.
+ *
+ * A page that throws propagates, the caller shows its usual error state, never the pages read so far as the list. An answer the
+ * contract forbids throws instead of guessing: `hasMore` without a cursor (the list would be cut short), a cursor on the last page,
+ * or a cursor already used in this read (a loop). MAX_PAGES bounds a server that never ends. The page size stays PAGE_SIZE.
+ */
+export type CursorPageEnvelope<T> = { items: T[]; total: number; hasMore: boolean; nextCursor: string | null };
+
+export async function readAllCursorPages<T>(
+  readPage: (limit: number, after: string | null) => Promise<CursorPageEnvelope<T>>,
+): Promise<T[]> {
+  const out: T[] = [];
+  const used = new Set<string>();
+  let after: string | null = null;
+  for (let pages = 0; pages < MAX_PAGES; pages += 1) {
+    const page: CursorPageEnvelope<T> = await readPage(PAGE_SIZE, after);
+    out.push(...page.items);
+    if (!page.hasMore) {
+      if (page.nextCursor !== null && page.nextCursor !== undefined) throw new PagingError('the last page carried a cursor');
+      return out;
+    }
+    if (typeof page.nextCursor !== 'string' || page.nextCursor === '') throw new PagingError('the page has more but no cursor');
+    if (used.has(page.nextCursor)) throw new PagingError('the cursor was already used');
+    used.add(page.nextCursor);
+    after = page.nextCursor;
+  }
+  throw new PagingError('too many pages');
+}
