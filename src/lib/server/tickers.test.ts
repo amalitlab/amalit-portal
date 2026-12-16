@@ -4,7 +4,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as tickers from './tickers';
-import { cursorPageOf, pageOf } from '$lib/test/pagedFixture';
+import { cursorPageOf } from '$lib/test/pagedFixture';
 
 const request = vi.fn();
 const client = { request } as never;
@@ -96,7 +96,7 @@ describe('loadWakeSettings', () => {
 
 describe('loadAppKeyScopes', () => {
   it('maps scopes by key', async () => {
-    request.mockResolvedValueOnce({ appKeysPage: pageOf([{ id: 'k1', scopes: [{ scope: 'attention:deliver', hostId: null, grantedAt: 'x' }] }]) });
+    request.mockResolvedValueOnce({ appKeysPage: cursorPageOf([{ id: 'k1', scopes: [{ scope: 'attention:deliver', hostId: null, grantedAt: 'x' }] }], 'app-1') });
     await expect(tickers.loadAppKeyScopes(client, 'app-1')).resolves.toEqual({
       kind: 'ok',
       byKey: { k1: [{ scope: 'attention:deliver', hostId: null, grantedAt: 'x' }] },

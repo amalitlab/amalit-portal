@@ -11,7 +11,7 @@
  * value control + call-signature assertion (mutation variables, etc.).
  */
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { cursorPageOf, pageOf } from '$lib/test/pagedFixture';
+import { cursorPageOf } from '$lib/test/pagedFixture';
 import { expectDistinctFormIds } from '$lib/test/expectDistinctFormIds';
 
 // Mock the GraphQL client BEFORE importing the module under test.
@@ -63,7 +63,7 @@ function fieldError(result: unknown, field: string): string | undefined {
 
 describe('load /app/account/api-keys', () => {
   it('#1320 gives the create and revoke forms their own Superforms ids', async () => {
-    mockRequest.mockResolvedValueOnce({ myUserApiKeysPage: pageOf([]) });
+    mockRequest.mockResolvedValueOnce({ myUserApiKeysPage: cursorPageOf([], 'mine') });
     const { load } = await importMod();
     expectDistinctFormIds(await load(loadEvent('tok')), 2);
   });
@@ -80,7 +80,7 @@ describe('load /app/account/api-keys', () => {
         issuedVia: 'portal',
       },
     ];
-    mockRequest.mockResolvedValueOnce({ myUserApiKeysPage: pageOf(sampleKeys) });
+    mockRequest.mockResolvedValueOnce({ myUserApiKeysPage: cursorPageOf(sampleKeys, 'mine') });
     const { load } = await importMod();
     const result = await load(loadEvent('jwt-token'));
     expect(result).toMatchObject({ keys: sampleKeys, form: { valid: true } });
