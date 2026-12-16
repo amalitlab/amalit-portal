@@ -58,7 +58,8 @@ async function readOf<T>(what: string, appRef: string, run: () => Promise<T>): P
     return { kind: 'ok', value: await run() };
   } catch (e) {
     if (extractGqlErrorCode(e) === 'APP_NOT_FOUND') return { kind: 'not-found' };
-    console.warn(`[pii-access] ${what} read for ${appRef} failed:`, e);
+    // The code only: a partial-data GraphQL error can carry record rows (a path, a tool), which logs must not.
+    console.warn(`[pii-access] ${what} read for ${appRef} failed: ${extractGqlErrorCode(e) ?? 'no code'}`);
     return { kind: 'failed' };
   }
 }
@@ -109,18 +110,21 @@ export function refusalText(e: unknown): { code: string; message: string } {
 }
 
 /** The list a form posts: `kind` and `pattern` repeat once per row; a row with no pattern is dropped. */
-export function parseListForm(fd: FormData): { entries: ListEntry[] } | { invalid: string } {
+export function parseListForm(fd: FormData): { entries: ListEntry[] } | { invalid: string; code: string } {
   const kinds = fd.getAll('kind').map(String);
   const patterns = fd.getAll('pattern').map((p) => String(p).trim());
   const entries: ListEntry[] = [];
   for (let i = 0; i < patterns.length; i++) {
     if (patterns[i] === '') continue;
     const kind = kinds[i];
-    if (kind !== 'PATH' && kind !== 'TOOL') return { invalid: t('app.pii.invalid.kind', 'Choose Path or Tool for every entry.') };
+    if (kind !== 'PATH' && kind !== 'TOOL') return { invalid: t('app.pii.invalid.kind', 'Choose Path or Tool for every entry.'), code: 'INVALID' };
     entries.push({ kind, pattern: patterns[i] });
   }
-  if (entries.length === 0) return { invalid: REFUSALS.PII_ACCESS_LIST_EMPTY() };
-  if (entries.length > MAX_LIST_ENTRIES) return { invalid: REFUSALS.PII_ACCESS_LIST_TOO_LARGE() };
+  if (entries.length === 0) return { invalid: REFUSALS.PII_ACCESS_LIST_EMPTY(), code: 'PII_ACCESS_LIST_EMPTY' };
+  // The server's bounds, said before the call: 200 entries, 1024 characters for a path and 128 for a tool, 32768 together.
+  const tooLong = entries.some((e) => e.pattern.length > (e.kind === 'PATH' ? 1024 : 128));
+  const total = entries.reduce((n, e) => n + e.pattern.length, 0);
+  if (entries.length > MAX_LIST_ENTRIES || tooLong || total > 32768) return { invalid: REFUSALS.PII_ACCESS_LIST_TOO_LARGE(), code: 'PII_ACCESS_LIST_TOO_LARGE' };
   return { entries };
 }
 
@@ -133,7 +137,7 @@ export function parseReviewersForm(fd: FormData): { userRefs: string[] } | { inv
 
 export async function saveList(client: GraphQLClient, appRef: string, fd: FormData): Promise<WriteResult> {
   const parsed = parseListForm(fd);
-  if ('invalid' in parsed) return { ok: false, code: 'PII_ACCESS_LIST_EMPTY', message: parsed.invalid };
+  if ('invalid' in parsed) return { ok: false, code: parsed.code, message: parsed.invalid };
   try {
     await client.request(SET_APP_PII_ACCESS_LIST_MUTATION, { appRef, entries: parsed.entries.map((e) => ({ kind: e.kind, pattern: e.pattern })) });
     return { ok: true, message: t('app.pii.saved.list', 'List saved.') };

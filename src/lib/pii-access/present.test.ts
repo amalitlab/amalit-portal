@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fmtRunTime } from '$lib/flow/runs';
 import { actorLabel, kindLabel, summary } from './present';
 import type { PiiRecord } from './types';
 
@@ -19,10 +20,12 @@ describe('the four row kinds', () => {
   it('GAP says how many accesses were missed, and between which times', () => {
     const s = summary(row({ kind: 'GAP', missedCount: 7, gapFirstAt: '2026-12-01T10:00:00Z', gapLastAt: '2026-12-01T11:00:00Z' }));
     expect(s).toMatch(/^7 accesses were missed between .+ and .+\.$/);
-    expect(s).toContain('Dec');
+    expect(s).toContain(fmtRunTime('2026-12-01T10:00:00Z'));
+    expect(summary(row({ kind: 'GAP', missedCount: 1, gapFirstAt: '2026-12-01T10:00:00Z', gapLastAt: '2026-12-01T10:00:00Z' }))).toMatch(/^1 access was missed/);
   });
   it('LIST_CHANGE counts the new list; REVIEWERS_CHANGE names who, by name when known and by id when not', () => {
     expect(summary(row({ kind: 'LIST_CHANGE', entries: [{ kind: 'PATH', pattern: 'x' }, { kind: 'TOOL', pattern: 'y' }] }))).toBe('List replaced, 2 entries');
+    expect(summary(row({ kind: 'LIST_CHANGE', entries: [{ kind: 'PATH', pattern: 'x' }] }))).toBe('List replaced, 1 entry');
     expect(summary(row({ kind: 'REVIEWERS_CHANGE', reviewerUserIds: ['u1', 'u9'] }), { u1: 'Ada' })).toBe('Reviewers replaced: Ada, u9');
     expect(summary(row({ kind: 'REVIEWERS_CHANGE', reviewerUserIds: [] }))).toBe('Reviewers replaced: nobody is named.');
   });

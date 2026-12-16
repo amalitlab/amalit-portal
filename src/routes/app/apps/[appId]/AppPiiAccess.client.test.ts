@@ -100,4 +100,21 @@ describe('the list form', () => {
     expect(say(t, 'pii-reviewers-say')).toContain('cannot be a security reviewer');
     expect(say(t, 'pii-list-say')).toBe('');
   });
+  it('saving the reviewers does not discard unsaved edits to the list', async () => {
+    const m = mountComponent(AppPiiAccess as never, { appId: 'app-1', panel: panel() });
+    mounted.push(m as never);
+    flushSync();
+    const t = m.target;
+    const input = t.querySelectorAll<HTMLInputElement>('input[name="pattern"]')[0];
+    input.value = 'unsaved/**';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    flushSync();
+    // The reviewers save succeeds; the section re-reads and hands over a fresh panel with the same list.
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ piiAccessPanel: panel({ reviewers: ok([{ userId: 'u1', name: 'Ada' }]) }) }) })));
+    const deliver = await beginEnhanced(forms(t)[1]);
+    await deliver({ type: 'success', status: 200, data: { piiAccess: { block: 'reviewers', ok: true, message: 'Reviewers saved.' } } });
+    await tick();
+    await vi.waitFor(() => expect(say(t, 'pii-reviewers-say')).toBe('Reviewers saved.'));
+    expect(t.querySelectorAll<HTMLInputElement>('input[name="pattern"]')[0].value).toBe('unsaved/**');
+  });
 });

@@ -10,7 +10,7 @@ import type { PageServerLoad } from './$types';
  */
 const APP_NAME_QUERY = /* GraphQL */ `
   query PiiRecordApp($ref: ID!) {
-    app(ref: $ref) { id name viewerManages }
+    app(ref: $ref) { id name }
   }
 `;
 
@@ -20,7 +20,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
   if (first.kind === 'not-found') throw error(404, 'Not found');
   if (first.kind === 'failed') throw error(503, 'The record could not be read. Try again in a moment.');
   const [app, reviewers] = await Promise.all([
-    client.request<{ app: { id: string; name: string; viewerManages: boolean | null } | null }>(APP_NAME_QUERY, { ref: params.appId }).then((r) => r.app, () => null),
+    client.request<{ app: { id: string; name: string } | null }>(APP_NAME_QUERY, { ref: params.appId }).then((r) => r.app, () => null),
     loadSecurityReviewers(client, params.appId),
   ]);
   return {

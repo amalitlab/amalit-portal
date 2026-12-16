@@ -40,11 +40,13 @@
   type Row = ListEntry & { key: number };
   const rowsOf = (entries: ListEntry[]): Row[] => entries.map((e) => ({ ...e, key: nextKey++ }));
   let rows = $state<Row[]>([]);
-  let rowsFor: unknown = null;
-  // Edits stay in the form; the rows reset only when the server's list is a new one (after a save).
+  let rowsFor: string | null = null;
+  // Edits stay in the form; the rows reset only when the server's list is a new revision. Saving the reviewers
+  // re-reads the section, and that must not discard unsaved edits to the list.
   $effect(() => {
-    if (list && rowsFor !== list) {
-      rowsFor = list;
+    const sig = list ? `${list.revision}:${JSON.stringify(list.entries)}` : null;
+    if (list && rowsFor !== sig) {
+      rowsFor = sig;
       rows = rowsOf(list.entries);
     }
   });
@@ -56,10 +58,12 @@
   type Person = { userId: string; name: string; urn: string | null };
   const reviewersFromServer = (): Person[] => (data.reviewers?.kind === 'ok' ? data.reviewers.value.map((r) => ({ userId: r.userId, name: r.name, urn: null })) : []);
   let people = $state<Person[]>([]);
-  let peopleFor: unknown = null;
+  let peopleFor: string | null = null;
+  // The same rule for the reviewers: reset only when the server's set differs from the one last taken.
   $effect(() => {
-    if (data.reviewers && peopleFor !== data.reviewers) {
-      peopleFor = data.reviewers;
+    const sig = data.reviewers?.kind === 'ok' ? data.reviewers.value.map((r) => r.userId).sort().join(',') : null;
+    if (data.reviewers && peopleFor !== sig) {
+      peopleFor = sig;
       people = reviewersFromServer();
     }
   });

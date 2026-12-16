@@ -25,10 +25,16 @@ export function summary(r: PiiRecord, names: Record<string, string> = {}): strin
       const what = r.path ?? t('app.pii.record.no-path', 'no path');
       return t('app.pii.record.access', '{tool} on {path}', { tool: r.toolName ?? '', path: what }) + (r.harness ? ` (${r.harness})` : '');
     }
-    case 'GAP':
-      return t('app.pii.record.gap', '{n} accesses were missed between {from} and {to}.', { n: String(r.missedCount ?? 0), from: fmtRunTime(r.gapFirstAt), to: fmtRunTime(r.gapLastAt) });
-    case 'LIST_CHANGE':
-      return t('app.pii.record.list-change', 'List replaced, {n} entries', { n: String(r.entries?.length ?? 0) });
+    case 'GAP': {
+      const times = { from: fmtRunTime(r.gapFirstAt), to: fmtRunTime(r.gapLastAt) };
+      return r.missedCount === 1
+        ? t('app.pii.record.gap-one', '1 access was missed between {from} and {to}.', times)
+        : t('app.pii.record.gap', '{n} accesses were missed between {from} and {to}.', { n: String(r.missedCount ?? 0), ...times });
+    }
+    case 'LIST_CHANGE': {
+      const n = r.entries?.length ?? 0;
+      return n === 1 ? t('app.pii.record.list-change-one', 'List replaced, 1 entry') : t('app.pii.record.list-change', 'List replaced, {n} entries', { n: String(n) });
+    }
     case 'REVIEWERS_CHANGE': {
       const ids = r.reviewerUserIds ?? [];
       return ids.length === 0

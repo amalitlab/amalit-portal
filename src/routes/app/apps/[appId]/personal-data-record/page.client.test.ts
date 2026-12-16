@@ -53,7 +53,7 @@ describe('the record page', () => {
     const text = t.textContent!;
     expect(text).toContain('Read on x.csv');
     expect(text).toMatch(/3 accesses were missed between/);
-    expect(text).toContain('List replaced, 1 entries');
+    expect(text).toContain('List replaced, 1 entry');
     expect(text).toContain('Reviewers replaced: Ada');
     expect(text).not.toContain('a/**');
     for (const b of [...t.querySelectorAll<HTMLButtonElement>('button[aria-expanded]')]) b.click();
@@ -80,10 +80,14 @@ describe('paging', () => {
     expect(fetchMock).toHaveBeenCalledWith('/app/apps/app-1/personal-data-record/page?after=c1', expect.anything());
     expect(t.querySelector('[data-testid="pii-not-an-audit"]')!.textContent).toContain('Entries written while you read may be missing. For a full audit, start again from the top.');
     expect(byText(t, 'Show older')).toBeUndefined();
+    // "Start again" reads the newest page anew: a row written meanwhile appears.
+    const fresh = { items: [row('r0-new'), row('r1')], hasMore: true, endCursor: 'c1' };
+    fetchMock.mockImplementation(async () => ({ ok: true, json: async () => fresh }));
     byText(t, 'Start again')!.click();
-    flushSync();
-    expect(t.querySelector('[data-testid="pii-not-an-audit"]')).toBeNull();
+    await vi.waitFor(() => expect(t.querySelector('[data-testid="pii-not-an-audit"]')).toBeNull());
+    expect(fetchMock).toHaveBeenLastCalledWith('/app/apps/app-1/personal-data-record/page', expect.anything());
     expect(byText(t, 'Show older')).toBeDefined();
+    expect(t.textContent!.match(/List replaced/g)).toHaveLength(2);
   });
   it('a failed older read says so and keeps what is shown', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false })));

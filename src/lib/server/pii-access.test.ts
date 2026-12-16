@@ -90,12 +90,30 @@ describe('the list form', () => {
   });
   it('refuses an empty list in the server words for it, before any call', () => {
     const r = parseListForm(form([['kind', 'PATH'], ['pattern', '  ']]));
-    expect(r).toEqual({ invalid: expect.stringContaining('never emptied') });
+    expect(r).toMatchObject({ invalid: expect.stringContaining('never emptied') });
   });
   it('refuses more than 200 entries, and a kind that is neither Path nor Tool', () => {
     const many = Array.from({ length: 201 }, (_, i) => [['kind', 'TOOL'], ['pattern', `t${i}`]] as [string, string][]).flat();
-    expect(parseListForm(form(many))).toEqual({ invalid: expect.stringContaining('200') });
-    expect(parseListForm(form([['kind', 'FILE'], ['pattern', 'x']]))).toEqual({ invalid: expect.stringContaining('Path or Tool') });
+    expect(parseListForm(form(many))).toMatchObject({ invalid: expect.stringContaining('200') });
+    expect(parseListForm(form([['kind', 'FILE'], ['pattern', 'x']]))).toMatchObject({ invalid: expect.stringContaining('Path or Tool') });
+  });
+  it('refuses an entry past the server\'s length bound, and a list past 32768 characters together, before any call', () => {
+    expect(parseListForm(form([['kind', 'TOOL'], ['pattern', 'x'.repeat(129)]]))).toMatchObject({ code: 'PII_ACCESS_LIST_TOO_LARGE' });
+    expect(parseListForm(form([['kind', 'PATH'], ['pattern', 'x'.repeat(1025)]]))).toMatchObject({ code: 'PII_ACCESS_LIST_TOO_LARGE' });
+    const big = Array.from({ length: 40 }, () => [['kind', 'PATH'], ['pattern', 'y'.repeat(1000)]] as [string, string][]).flat();
+    expect(parseListForm(form(big))).toMatchObject({ code: 'PII_ACCESS_LIST_TOO_LARGE' });
+    expect(parseListForm(form([['kind', 'PATH'], ['pattern', 'x'.repeat(1024)]]))).toHaveProperty('entries');
+  });
+  it('an invalid kind is INVALID, not the empty-list code', async () => {
+    expect(await saveList(client, 'app-1', form([['kind', 'FILE'], ['pattern', 'x']]))).toMatchObject({ ok: false, code: 'INVALID' });
+    expect(request).not.toHaveBeenCalled();
+  });
+  it('a failed read logs the code only, never the error body that may carry record rows', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    server({ record: { response: { errors: [{ message: 'p', extensions: { code: 'X_CODE' } }], data: { piiAccessRecords: { items: [{ path: 'secret/a.csv' }] } } } }, manages: false });
+    await loadPiiAccessPanel(true, client, 'a', {} as never);
+    const logged = warn.mock.calls.flat().join(' ');
+    expect(logged).not.toContain('secret/a.csv');
   });
   it('saving sends exactly the entries and the App, and refusals are plain words', async () => {
     request.mockResolvedValue({});

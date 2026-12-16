@@ -52,8 +52,18 @@ describe('the older-page endpoint', () => {
     expect(request.mock.calls[0][1]).toEqual({ appRef: 'app-1', limit: 50, after: 'c1' });
     expect(await res.json()).toEqual(page);
   });
-  it('refuses a missing or oversize cursor without a read', async () => {
-    expect(await status(get(''))).toBe(400);
+  it('no cursor is the newest page, which is what "Start again" reads', async () => {
+    request.mockResolvedValue({ piiAccessRecords: page });
+    await get('');
+    expect(request.mock.calls[0][1]).toEqual({ appRef: 'app-1', limit: 50 });
+  });
+  it('reads the App the route names, never one a query value names', async () => {
+    request.mockResolvedValue({ piiAccessRecords: page });
+    await get('?after=c&appId=other&appRef=other');
+    expect(request.mock.calls[0][1]).toMatchObject({ appRef: 'app-1' });
+  });
+  it('refuses an empty or oversize cursor without a read', async () => {
+    expect(await status(get('?after='))).toBe(400);
     expect(await status(get(`?after=${'x'.repeat(600)}`))).toBe(400);
     expect(request).not.toHaveBeenCalled();
   });

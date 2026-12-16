@@ -15,15 +15,18 @@
    * to be a complete audit: an entry written while pages are read can be left out.
    */
   let { data } = $props();
+  // The newest page as last read: the loader's, until "Start again" reads it anew.
+  let head = $state<RecordPage | null>(null);
   let extra = $state<PiiRecord[]>([]);
   let tail = $state<{ hasMore: boolean; endCursor: string | null } | null>(null);
   let pagesRead = $state(1);
   let loading = $state(false);
   let failed = $state(false);
 
-  const items = $derived([...data.first.items, ...extra]);
-  const more = $derived(tail ? tail.hasMore : data.first.hasMore);
-  const cursor = $derived(tail ? tail.endCursor : data.first.endCursor);
+  const first = $derived(head ?? (data.first as RecordPage));
+  const items = $derived([...first.items, ...extra]);
+  const more = $derived(tail ? tail.hasMore : first.hasMore);
+  const cursor = $derived(tail ? tail.endCursor : first.endCursor);
   const anyAccess = $derived(items.some((r) => r.kind === 'ACCESS'));
 
   async function older() {
@@ -43,11 +46,22 @@
       loading = false;
     }
   }
-  function startAgain() {
-    extra = [];
-    tail = null;
-    pagesRead = 1;
+  async function startAgain() {
+    if (loading) return;
+    loading = true;
     failed = false;
+    try {
+      const res = await fetch(`/app/apps/${data.appId}/personal-data-record/page`, { headers: { accept: 'application/json' } });
+      if (!res.ok) throw new Error(String(res.status));
+      head = (await res.json()) as RecordPage;
+      extra = [];
+      tail = null;
+      pagesRead = 1;
+    } catch {
+      failed = true;
+    } finally {
+      loading = false;
+    }
   }
 
   let open = $state<Record<string, boolean>>({});
@@ -84,6 +98,7 @@
   {#if items.length === 0}
     <p class="text-sm text-zinc-500 dark:text-zinc-400">{t('app.pii.record.empty', 'Nothing has been recorded yet.')}</p>
   {:else}
+    <p class="text-sm text-zinc-500 dark:text-zinc-400">{t('app.pii.record.search-scope', 'Search covers the entries loaded so far.')}</p>
     <DataTable
       {table}
       listKey="app-pii-access-record"
@@ -97,7 +112,7 @@
           {kindLabel(row.kind)}
         {:else}
           <p class="text-sm text-zinc-900 dark:text-zinc-100">{summary(row, data.reviewerNames)}</p>
-          {#if row.kind === 'ACCESS' || row.kind === 'LIST_CHANGE' || row.kind === 'REVIEWERS_CHANGE'}
+          {#if true}
             <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{actorLabel(row.actor)}</p>
           {/if}
           {#if row.kind === 'LIST_CHANGE' || row.kind === 'REVIEWERS_CHANGE'}
