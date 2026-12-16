@@ -1517,6 +1517,30 @@ describe('App Keys Scopes column (portal#1099)', () => {
     expect(panel.textContent).toContain('None');
   });
 
+  // portal#3392: the key list and the scopes map are two reads, so a listed key
+  // can be absent from an ok map. That is not "holds no scope".
+  it('a key the ok scopes map lacks reads Not known, never None', async () => {
+    const panel = await mountKeys({ kind: 'ok', byKey: {} });
+    const cells = [...panel.querySelectorAll('td')].map((td) => td.textContent?.trim());
+    expect(cells).toContain('Not known');
+    expect(cells).not.toContain('None');
+  });
+
+  it('search matches what the Scopes cell reads, Not known or None, and nothing it does not read', async () => {
+    for (const [byKey, shown, absent] of [[{}, 'not known', 'none'], [{ k1: [] }, 'none', 'not known']] as const) {
+      const panel = await mountKeys({ kind: 'ok', byKey });
+      const search = panel.querySelector<HTMLInputElement>('input[aria-label="Search app keys"]')!;
+      const find = async (text: string) => {
+        search.value = text;
+        search.dispatchEvent(new Event('input', { bubbles: true }));
+        await tick(2);
+        return panel.textContent!.includes('router');
+      };
+      expect(await find(shown)).toBe(true);
+      expect(await find(absent)).toBe(false);
+    }
+  });
+
   it('for anyone the server refused (not a manager), there is no Scopes column at all', async () => {
     const panel = await mountKeys({ kind: 'hidden' });
     expect(headers(panel).some((h) => h.startsWith('Scopes'))).toBe(false);
