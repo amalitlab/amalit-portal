@@ -122,8 +122,10 @@ export function parseListForm(fd: FormData): { entries: ListEntry[] } | { invali
   }
   if (entries.length === 0) return { invalid: REFUSALS.PII_ACCESS_LIST_EMPTY(), code: 'PII_ACCESS_LIST_EMPTY' };
   // The server's bounds, said before the call: 200 entries, 1024 characters for a path and 128 for a tool, 32768 together.
-  const tooLong = entries.some((e) => e.pattern.length > (e.kind === 'PATH' ? 1024 : 128));
-  const total = entries.reduce((n, e) => n + e.pattern.length, 0);
+  // Counted as the server counts them, in code points of the patterns (kinds do not count), not UTF-16 units.
+  const lengths = entries.map((e) => [...e.pattern].length);
+  const tooLong = entries.some((e, i) => lengths[i] > (e.kind === 'PATH' ? 1024 : 128));
+  const total = lengths.reduce((n, l) => n + l, 0);
   if (entries.length > MAX_LIST_ENTRIES || tooLong || total > 32768) return { invalid: REFUSALS.PII_ACCESS_LIST_TOO_LARGE(), code: 'PII_ACCESS_LIST_TOO_LARGE' };
   return { entries };
 }

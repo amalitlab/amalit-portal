@@ -235,6 +235,19 @@ describe('paging', () => {
       await vi.waitFor(() => expect(m.target.textContent).toContain('from-B'));
       expect(m.target.textContent).not.toContain('from-A');
     });
+    it('Show older: A\'s last page, answering late, does not move focus on B\'s record', async () => {
+      const a = gate();
+      vi.stubGlobal('fetch', vi.fn(async () => { await a.p; return page([fromA('A-last')], false, null); }));
+      const { m, reactive } = open({ items: [fromA('A1')], hasMore: true, endCursor: 'a1' });
+      byText(m.target, 'Show older')!.click();
+      flushSync();
+      await toApp2(reactive, { items: [fromB('B1')], hasMore: true, endCursor: 'b1' });
+      const here = byText(m.target, 'Show older')!;
+      here.focus();
+      a.release();
+      await settle();
+      expect(document.activeElement).toBe(here);
+    });
     it('Start again: A\'s fresh page does not replace B\'s first page', async () => {
       const g1 = gate();
       const g2 = gate();

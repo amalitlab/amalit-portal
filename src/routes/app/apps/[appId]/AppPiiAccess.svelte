@@ -134,7 +134,7 @@
                   <option value="PATH">{t('app.pii.kind.path', 'Path')}</option>
                   <option value="TOOL">{t('app.pii.kind.tool', 'Tool')}</option>
                 </select>
-                <input name="pattern" bind:value={row.pattern} aria-label={t('app.pii.row.pattern', 'Pattern, entry {n}', { n: String(i + 1) })} maxlength={row.kind === 'PATH' ? 1024 : 128} class="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 font-mono text-sm dark:border-zinc-700 dark:bg-zinc-900" />
+                <input name="pattern" bind:value={row.pattern} aria-label={t('app.pii.row.pattern', 'Pattern, entry {n}', { n: String(i + 1) })} maxlength={row.kind === 'PATH' ? 2048 : 256} class="min-w-0 flex-1 rounded-lg border border-zinc-300 bg-white px-3 py-1.5 font-mono text-sm dark:border-zinc-700 dark:bg-zinc-900" />
                 <button type="button" aria-label={t('app.pii.row.remove', 'Remove entry {n}', { n: String(i + 1) })} onclick={() => removeRow(row.key)} disabled={rows.length <= 1} class="rounded-lg px-2 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-50 dark:text-zinc-300 dark:hover:bg-zinc-800">{t('app.pii.remove', 'Remove')}</button>
               </li>
             {/each}
