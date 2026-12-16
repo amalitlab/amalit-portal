@@ -270,6 +270,8 @@
   {/if}
 
   {#if shown.length > 0}
+    <!-- portal#3407: the container the title cell measures its phone room against (the table's own width, not the screen's). -->
+    <div class="@container">
     <DataTable
       {table}
       listKey="questions:waiting"
@@ -284,7 +286,9 @@
       {#snippet cell(c, row)}
         {@const who = asker(row.askedBy)}
         {#if c.column.id === 'title'}
-          <div class="flex min-w-0 flex-col gap-0.5">
+          <!-- portal#3407: on a phone the title keeps clear of the pinned Answer column: the table's width, less that column (170px,
+               DataTable's PHONE_END_COLUMN_PX; keep the two in step: scripts/test-waiting-on-me-layout.mjs fails if they drift), this cell's left padding, the scroller's borders and a 12px gap. It wraps instead of being cut. -->
+          <div class="flex min-w-0 flex-col gap-0.5 max-sm:max-w-[calc(100cqw-200px)]">
             {#if row.portalUrl}<a href={row.portalUrl} class="[overflow-wrap:anywhere] font-medium text-indigo-600 hover:underline dark:text-indigo-300">{row.title}</a>{:else}<span class="[overflow-wrap:anywhere] font-medium">{row.title}</span>{/if}
             {#if answeredHere[row.id]}<span class="text-xs font-medium text-emerald-700 dark:text-emerald-300">{answeredMark(row.state)}</span>{/if}
             {#if stopped[row.id]}<span data-testid="waiting-stopped" class="text-xs font-medium text-amber-800 dark:text-amber-300">{t('waiting.no-longer', 'No longer waiting')}</span>{:else if refusals[row.id]}<span data-testid="waiting-not-saved" class="text-xs font-medium text-red-700 dark:text-red-300">{t('waiting.not-saved', 'Not saved')}</span>{/if}
@@ -327,6 +331,7 @@
         {/if}
       {/snippet}
     </DataTable>
+    </div>
   {/if}
 
   {#if selected}

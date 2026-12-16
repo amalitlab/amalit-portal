@@ -302,6 +302,11 @@ jobs:
       - name: Check DataTable focus under the sticky header
         run: pnpm test:data-table-focus-layout
 
+      # portal#3407: the Waiting on me question title link ends left of the pinned Answer cell at
+      # phone width and the title column stays 340px at desktop, in real Chromium with the compiled CSS.
+      - name: Check Waiting on me layout
+        run: pnpm test:waiting-on-me-layout
+
       # portal#1711: the TaskHistory link values — touch targets, wrapping and
       # overflow at 390px and 1280px, in real Chromium with compiled CSS.
       - name: Check TaskHistory link layout

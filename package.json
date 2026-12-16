@@ -33,6 +33,7 @@
     "test:urn-compact-layout": "node scripts/test-urn-compact-layout.mjs",
     "test:data-table-fill-layout": "node scripts/test-data-table-fill-layout.mjs",
     "test:data-table-focus-layout": "node scripts/test-data-table-focus-layout.mjs",
+    "test:waiting-on-me-layout": "node scripts/test-waiting-on-me-layout.mjs",
     "test:data-table-scroll-cue-layout": "node scripts/test-data-table-scroll-cue-layout.mjs",
     "test:live-outcome-layout": "node scripts/test-live-outcome-layout.mjs",
     "test:questions-layout": "node scripts/test-questions-layout.mjs",

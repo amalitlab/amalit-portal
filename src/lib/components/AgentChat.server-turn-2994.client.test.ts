@@ -20,6 +20,7 @@ const CHOICES: ChatAiChoiceOption[] = [
 ];
 
 let resumeGate: Promise<void> | null = null;
+let startGate: Promise<void> | null = null;
 let startAnswer: Record<string, unknown> = {};
 type Turn = (body: Record<string, unknown>) => Response | Promise<Response>;
 const bodies: Array<{ url: string; body: Record<string, unknown> }> = [];
@@ -32,6 +33,7 @@ function stub(turn: Turn) {
     bodies.push({ url, body });
     if (url.includes('/api/agent-chat/list')) return json({ chats: [] });
     if (url.includes('/api/agent-chat/start')) {
+      if (startGate) await startGate;
       return json({ chatId: 'chats:c1', conversationName: 'c', stageName: 's', welcomeMessage: null, welcomeError: null, scope: 'private', ...startAnswer });
     }
     if (url.includes('/api/agent-chat/resume')) {
@@ -76,6 +78,7 @@ afterEach(() => {
   }
   live.clear();
   resumeGate = null;
+  startGate = null;
   vi.unstubAllGlobals();
 });
 
@@ -274,11 +277,16 @@ describe('AgentChat: the server-owned turn (#2994)', () => {
     stub(() => json({ assistantMessage: 'ok' }));
     const m = mountComponent(AgentChat, { agentId: 'a1', appId: 'app-1' }) as unknown as Mounted<Record<string, unknown>>;
     live.add(m);
+    let release!: () => void;
+    startGate = new Promise<void>((r) => { release = r; });
     await until(() => bodies.some((b) => b.url === '/api/agent-chat/list'), 'the chat list');
     startNewChat();
-    await tick();
+    await until(() => bodies.some((b) => b.url === '/api/agent-chat/start'), 'the start request, held pending');
+    // The start answer is held: the region is already in the page, and empty, so the text arrives as a change.
     const region = document.querySelector('[role="status"][data-testid="welcome-notice"]');
     expect(region).not.toBeNull();
+    expect(region!.textContent?.trim()).toBe('');
+    release();
     await until(() => region!.textContent!.includes("This chat can't run."), 'the reason');
     expect(document.querySelector('[data-testid="welcome-notice"]')).toBe(region);
   });
