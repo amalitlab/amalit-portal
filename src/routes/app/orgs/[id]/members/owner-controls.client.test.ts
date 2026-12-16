@@ -1,5 +1,5 @@
 /**
- * #3328 (cor:dmo:040:03): only an organization owner or a platform admin may grant the owner role, change an
+ * #3328 (hrn:node:hadronmemory.com:specs:cor:dmo:040:03): only an organization owner or a platform admin may grant the owner role, change an
  * owner's role or remove an owner. The page offers those controls to exactly them; the server stays the authority
  * and answers FORBIDDEN to anyone else, so hiding a control here is presentation, not authorization.
  */

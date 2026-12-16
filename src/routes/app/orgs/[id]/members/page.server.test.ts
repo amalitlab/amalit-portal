@@ -365,7 +365,7 @@ describe('org members invite action', () => {
 });
 
 
-// #3328 (cor:dmo:040:03): the server refuses an owner grant, owner change or owner removal from anyone but an
+// #3328 (hrn:node:hadronmemory.com:specs:cor:dmo:040:03): the server refuses an owner grant, owner change or owner removal from anyone but an
 // organization owner or a platform admin (FORBIDDEN), and a change that would leave no live owner (CONFLICT). Both
 // reach the reader as their own refusal, not as a 500, and keep the server's words.
 function refusal(code: string, text: string) {

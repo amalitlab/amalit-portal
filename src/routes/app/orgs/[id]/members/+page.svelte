@@ -42,7 +42,7 @@
   const members = $derived((org.members ?? []) as OrgMember[]);
 
   const isOwner = $derived(members.some((m) => m.role === 'OWNER' && m.user.id === data.currentUserId));
-  // #3328 (cor:dmo:040:03): an organization owner or a platform admin (a display hint from the session; the server
+  // #3328 (hrn:node:hadronmemory.com:specs:cor:dmo:040:03): an organization owner or a platform admin (a display hint from the session; the server
   // refuses anyone else) may grant Owner and change or remove members, owners included.
   const canManageOwners = $derived(isOwner || data.isPlatformAdmin === true);
   // The caller's own role in this org — drives the impersonation affordance

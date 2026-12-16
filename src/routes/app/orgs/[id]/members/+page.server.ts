@@ -31,7 +31,7 @@ const leaveOrgFormAdapter = zod4(leaveOrgSchema);
 const inviteMemberFormAdapter = zod4(inviteMemberSchema);
 const impersonateMemberFormAdapter = zod4(impersonateMemberSchema);
 
-// #3328 (cor:dmo:040:03): the owner doors answer FORBIDDEN (not an owner or platform admin) and CONFLICT (the change
+// #3328 (hrn:node:hadronmemory.com:specs:cor:dmo:040:03): the owner doors answer FORBIDDEN (not an owner or platform admin) and CONFLICT (the change
 // would leave no live owner). Each keeps the server's words and its own status; anything else stays a 500.
 const OWNER_DOOR_REFUSALS = ['CONFLICT'] as const;
 function refusalStatus(e: unknown): 403 | 409 | 500 {
