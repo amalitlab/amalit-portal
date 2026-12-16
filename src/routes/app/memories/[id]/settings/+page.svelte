@@ -550,8 +550,11 @@
   // portal#3360: the loader's read of Memory.vectorIndex. A `system` memory is always indexed whatever its
   // setting says (hrn:node:hadronmemory.com:specs:cor:rag:010:01), so "indexed" is the saved setting OR the class. Who may see the counts is the
   // server's call, not worked out here: a null field is the answer.
-  const indexSummary = $derived(vectorIndexSummary(data.vectorIndex ?? { status: 'ok', value: null }, !!g.vectorIndexEnabled || g.class === 'system'));
-  const showHealthPanel = $derived(!!g.vectorIndexEnabled || indexSummary.kind !== 'hidden');
+  const memoryIsIndexed = $derived(!!g.vectorIndexEnabled || g.class === 'system');
+  const indexSummary = $derived(vectorIndexSummary(data.vectorIndex ?? { status: 'ok', value: null }, memoryIsIndexed));
+  // A failed read is shown for an indexed memory only: for one with indexing off there is no health to lose, and a
+  // transient failure must not raise a panel nobody would otherwise see (#3369 blind). Null stays hidden.
+  const showHealthPanel = $derived(memoryIsIndexed || (indexSummary.kind !== 'hidden' && indexSummary.kind !== 'unavailable'));
   const vectorHealth = $derived(form?.vectorHealth ?? null);
   const vectorHealthError = $derived(form?.vectorHealthError ?? null);
 
@@ -1272,8 +1275,10 @@
       </form>
     {/if}
 
-    <!-- portal#1346: vector index health. Gated on the SAVED state like the
-         re-drive above. Not in the loader: validateMemory is a whole-memory scan. -->
+    <!-- portal#1346: vector index health. The on-demand scan is offered for an indexed memory only (the saved
+         setting, or a `system` memory), like the re-drive above, and is not in the loader: validateMemory is a
+         whole-memory scan. portal#3360: the counts from Memory.vectorIndex show beside it whenever the server
+         answers them, so a system memory with the setting off still shows its health. -->
     {#if showHealthPanel}
       <div class="mt-4 space-y-3 rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
         <div>
@@ -1315,6 +1320,7 @@
           {/if}
         </LiveRegion>
 
+        {#if memoryIsIndexed}
         <form method="POST" action="?/checkVectorIndexHealth" use:enhance={checkHealth}>
           <button type="submit" disabled={checkingHealth}
             class="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800">
@@ -1330,6 +1336,7 @@
             {/if}
           </LiveRegion>
         </form>
+        {/if}
 
         {#if vectorHealthError}
           <div role="alert" class="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-200">{vectorHealthError}</div>

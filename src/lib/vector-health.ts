@@ -88,15 +88,15 @@ export type VectorIndexSummary =
   | ({ kind: 'counts' } & MemoryVectorIndex);
 
 /**
- * @param indexed whether the memory is indexed at all: its saved setting is on, or it is a `system`
+ * @param memoryIsIndexed whether the memory is indexed at all: its saved setting is on, or it is a `system`
  *   memory, which is always indexed whatever the setting says (hrn:node:hadronmemory.com:specs:cor:rag:010:01). A memory that is not
  *   indexed reads all zeros, and zeros there are not "healthy", so they read as "not indexed".
  */
-export function vectorIndexSummary(read: VectorIndexRead, indexed: boolean): VectorIndexSummary {
+export function vectorIndexSummary(read: VectorIndexRead, memoryIsIndexed: boolean): VectorIndexSummary {
   if (read.status === 'unavailable') return { kind: 'unavailable' };
   const v = read.value;
   if (v === null) return { kind: 'hidden' };
   const allZero = v.indexed === 0 && v.waiting === 0 && v.failed === 0 && v.lastError === null;
-  if (!indexed && allZero) return { kind: 'not-indexed' };
+  if (!memoryIsIndexed && allZero) return { kind: 'not-indexed' };
   return { kind: 'counts', indexed: v.indexed, waiting: v.waiting, failed: v.failed, lastError: v.lastError, lastErrorAt: v.lastErrorAt };
 }
