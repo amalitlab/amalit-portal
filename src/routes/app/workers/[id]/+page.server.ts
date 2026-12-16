@@ -6,12 +6,13 @@ import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
 import { extractGqlError, extractGqlErrorCode, isDefiniteRefusal } from '$lib/server/gqlError';
 import { t } from '$lib/i18n/t';
-import { APP_CASTABLE_AGENTS_QUERY, CHANGE_WORKER_AGENT_MUTATION, DELETE_WORKER_MUTATION, RETIRE_WORKER_MUTATION, SET_WORKER_BOOT_PROMPT_MUTATION, SET_WORKER_LEAVE_ALONE_MUTATION, TEAM_WORK_ITEMS_QUERY, UPDATE_WORKER_SIGNATURE_MUTATION, USER_PROFILE_QUERY, WORKER_APP_QUERY, WORKER_BOOT_POINTER_QUERY, WORKER_QUERY, WORKER_SESSIONS_QUERY } from '$lib/server/queries';
+import { APP_CASTABLE_AGENTS_QUERY, CHANGE_WORKER_AGENT_MUTATION, RENAME_WORKER_MUTATION, WORKER_HISTORY_COUNTS_QUERY, DELETE_WORKER_MUTATION, RETIRE_WORKER_MUTATION, SET_WORKER_BOOT_PROMPT_MUTATION, SET_WORKER_LEAVE_ALONE_MUTATION, TEAM_WORK_ITEMS_QUERY, UPDATE_WORKER_SIGNATURE_MUTATION, USER_PROFILE_QUERY, WORKER_APP_QUERY, WORKER_BOOT_POINTER_QUERY, WORKER_QUERY, WORKER_SESSIONS_QUERY } from '$lib/server/queries';
 import { pointerAction, readPointer, selfCanManage } from '$lib/server/boot-prompt-pointer';
 import type { TeamWorkItem, Worker, WorkerSession } from '$lib/types';
 import { APPLY_AGENT_TICKER_TEMPLATES_MUTATION, loadAppTickerSettings, loadWakeSettings } from '$lib/server/tickers';
 import { applyRefusal } from '$lib/tickers/apply';
 import { changeAgentRefusal } from '$lib/workers/change-agent';
+import { renameWorkerRefusal } from '$lib/workers/rename-worker';
 import { castableAgentOptions } from '../../apps/[appId]/cast-agents';
 import { readDeleteWorkerPost, deleteWorkerFailureRefusal, type DeleteWorkerRefusal, type DeleteWorkerResult } from '$lib/workers/delete-worker';
 import { withTimeout } from '$lib/server/with-timeout';
@@ -234,6 +235,9 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
     bootPointer,
     canManageWorkerApp,
     canChangeAgent,
+    // portal#3306: Rename is offered with the same gate as Change agent, and not on a retired worker
+    // (the server has not ruled on that). The server stays the authority.
+    canRenameWorker: canChangeAgent && !worker.retiredAt,
     changeAgentOptions,
     // The key a change result carries (the action's own params.id; the route may spell the worker as its URN).
     changeAgentKey: params.id,
@@ -299,6 +303,48 @@ export const actions: Actions = {
       const { status, ...refusal } = changeAgentRefusal(extractGqlErrorCode(e));
       if (refusal.outcomeUnknown) console.warn(`[worker-page] change agent for ${params.id} failed:`, e);
       return fail(status, { changeAgent: { key: params.id, refusal } });
+    }
+  },
+
+  /**
+   * portal#3306 (hadron-server#1077) — step one of a rename: read the worker's history counts so the
+   * dialog can show them. NO COUNTS, NO RENAME: a failed read comes back as `counts: null` and the
+   * dialog offers no confirm. Nothing is written here. The worker is the route's, never a posted field.
+   */
+  renameWorkerPreview: async ({ request, params, locals }) => {
+    const name = String((await request.formData()).get('name') ?? '').trim();
+    if (!name) {
+      const { status, ...refusal } = renameWorkerRefusal('WORKER_NAME_REQUIRED');
+      return fail(status, { renamePreview: { key: params.id, name, counts: null, refusal } });
+    }
+    try {
+      const r = await gqlClient(locals.token).request<{ workerHistoryCounts: { sessions: number; chatMessages: number; workRecords: number } }>(WORKER_HISTORY_COUNTS_QUERY, { workerRef: params.id });
+      const { sessions, chatMessages, workRecords } = r.workerHistoryCounts;
+      return { renamePreview: { key: params.id, name, counts: { sessions, chatMessages, workRecords } } };
+    } catch (e: unknown) {
+      console.warn(`[worker-page] history counts for ${params.id} failed:`, e);
+      return fail(502, { renamePreview: { key: params.id, name, counts: null } });
+    }
+  },
+
+  /**
+   * portal#3306 (hadron-server#1077) — step two, sent only from the dialog that showed the counts.
+   * The worker is the route's; the server decides who may. A person acts as themselves. A refusal
+   * comes back keyed to this worker; an unrecognised failure is outcome-unknown and never retried.
+   */
+  renameWorker: async ({ request, params, locals }) => {
+    const name = String((await request.formData()).get('name') ?? '').trim();
+    if (!name) {
+      const { status, ...refusal } = renameWorkerRefusal('WORKER_NAME_REQUIRED');
+      return fail(status, { rename: { key: params.id, refusal } });
+    }
+    try {
+      const r = await gqlClient(locals.token).request<{ renameWorker: { id: string; name: string } }>(RENAME_WORKER_MUTATION, { workerRef: params.id, name });
+      return { rename: { key: params.id, ok: true as const, name: r.renameWorker.name } };
+    } catch (e: unknown) {
+      const { status, ...refusal } = renameWorkerRefusal(extractGqlErrorCode(e));
+      if (refusal.outcomeUnknown) console.warn(`[worker-page] rename for ${params.id} failed:`, e);
+      return fail(status, { rename: { key: params.id, refusal } });
     }
   },
 

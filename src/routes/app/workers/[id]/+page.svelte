@@ -20,6 +20,7 @@
   import WorkerSignatureSection from './WorkerSignatureSection.svelte';
   import WorkerTitleRow from './WorkerTitleRow.svelte';
   import ChangeWorkerAgent from './ChangeWorkerAgent.svelte';
+  import RenameWorker from './RenameWorker.svelte';
   import { changeAgentResultFor, type ChangeAgentResult } from '$lib/workers/change-agent';
   import { renderChatMarkdown } from '$lib/markdown/chat-markdown';
   import DOMPurify from 'dompurify';
@@ -513,6 +514,13 @@
           options={data.changeAgentOptions}
           result={changeAgentResultFor((form as { changeAgent?: ChangeAgentResult } | null)?.changeAgent, data.changeAgentKey)}
         />
+      {/key}
+    {/if}
+
+    <!-- portal#3306: rename, offered with the Change agent gate (the loader decides). -->
+    {#if data.canRenameWorker}
+      {#key data.worker.id}
+        <RenameWorker worker={{ name: worker.name, urn: worker.urn ?? null }} workerKey={data.changeAgentKey} />
       {/key}
     {/if}
 
