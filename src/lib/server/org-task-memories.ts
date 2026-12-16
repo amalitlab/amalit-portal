@@ -76,7 +76,8 @@ export async function orgTaskMemoryIds(
       'memories',
       { orgRef: org.id },
     );
-    const candidates = system.filter((m) => !m.appId && !ids.includes(m.id));
+    // #3365: keyed by id, so a row repeated by page overlap is checked and kept once.
+    const candidates = [...new Map(system.filter((m) => !m.appId && !ids.includes(m.id)).map((m) => [m.id, m])).values()];
     if (!userId) {
       systemFailed = candidates.length > 0;
     } else {

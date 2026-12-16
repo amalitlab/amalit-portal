@@ -75,4 +75,15 @@ describe('orgTaskMemoryIds, readability of system memories (#3343)', () => {
     server({ 'sys-a': true });
     expect(await run(null)).toMatchObject({ ids: ['mem-1'], systemFailed: true });
   });
+
+  // #3365: page overlap can repeat a row in the system list.
+  it('checks an id listed twice once, and scopes it once', async () => {
+    const row = { id: 'sys-a', appId: null, urn: 'hrn:mem:acme.com:sys-a' };
+    mockRequest.mockImplementation(async (query: string) => {
+      if (query === ORG_SYSTEM_MEMORY_IDS_QUERY) return { memories: { items: [row, row], total: 2 } };
+      return { effectiveAccess: { canRead: true } };
+    });
+    expect((await run()).ids).toEqual(['mem-1', 'sys-a']);
+    expect(mockRequest.mock.calls.filter(([q]) => q === SELF_CAN_READ_QUERY)).toHaveLength(1);
+  });
 });
