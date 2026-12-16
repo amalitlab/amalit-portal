@@ -1449,8 +1449,12 @@ export const actions: Actions = {
   // non-participant and a deleted App, so its copy never says the App is gone.
   setTeamDarkWindow: async ({ request, params, locals }) => {
     const raw = String((await request.formData()).get('seconds') ?? '').trim();
-    if (!/^[0-9]+$/.test(raw) || !Number.isSafeInteger(Number(raw)) || Number(raw) > 2147483647) {
+    if (!/^[0-9]+$/.test(raw)) {
       return fail(400, { teamDarkWindowError: t('app.dark-window.error.invalid', 'Enter a whole number of seconds.') });
+    }
+    // Past GraphQL's Int the server can't be asked, so its range sentence can't come back.
+    if (Number(raw) > 2147483647) {
+      return fail(400, { teamDarkWindowError: t('app.dark-window.error.too-large', 'That number is too large. Enter from 600 to 86400.') });
     }
     try {
       await gqlClient(locals.token).request(UPDATE_TEAM_DARK_WINDOW_MUTATION, { ref: params.appId, teamDarkWindowSeconds: Number(raw) });

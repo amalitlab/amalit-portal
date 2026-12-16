@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { flushSync } from 'svelte';
 import { mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
-import { applyAction, beginEnhanced, submitEnhancedWithResult } from '$lib/test/stubs/app-forms';
+import { applyAction, beginEnhanced, submitEnhanced, submitEnhancedWithResult } from '$lib/test/stubs/app-forms';
 import { navigationCalls, navigationHooks, resetNavigationCalls } from '$lib/test/stubs/app-navigation';
 import { reactiveProps } from '$lib/test/reactiveProps.svelte';
 import AppDarkWindow from './AppDarkWindow.svelte';
@@ -158,15 +158,10 @@ describe('dark-team window control (portal#3303)', () => {
     const root = mountIt({ read: ok(1800), canManage: true });
     await tick();
     const form = root.querySelector('form')!;
-    let cancelled = 0;
-    const onCancel = () => cancelled++;
-    await beginEnhanced(form, { onCancel });
-    expect(cancelled).toBe(1);
+    expect((await submitEnhanced(form)).cancelled).toBe(true);
     type(root, '900');
-    await beginEnhanced(form, { onCancel });
-    expect(cancelled).toBe(1);
-    await beginEnhanced(form, { onCancel });
-    expect(cancelled).toBe(2);
+    expect((await submitEnhanced(form)).cancelled).toBe(false);
+    expect((await submitEnhanced(form)).cancelled).toBe(true);
   });
 
   it.each([
