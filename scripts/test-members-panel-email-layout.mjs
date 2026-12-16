@@ -132,7 +132,7 @@ try {
           assert.ok(got.select, `${label}: precondition: the member's role select is on screen`);
           assert.ok(got.textWidth > 0, `${label}: precondition: the line paints`);
           // The rows come from the line's first text node, so they must add up to the whole line.
-          assert.equal(got.rows.join(''), LINES[kind], `${label}: precondition: the measured rows are the whole line`);
+          assert.equal(got.rows.join(''), LINES[kind], `${label}: precondition: the measured rows are the whole line: ${got.rows.join('|')}`);
           assert.equal(got.saving, pending, `${label}: precondition: the Saving line shows only while pending`);
           assert.deepEqual(pageErrors, [], `${label}: uncaught page errors`);
           if (got.textRight > got.columnRight + 0.5) failures.push(`${label}: the line runs past its column (${got.textRight} > ${got.columnRight})`);
@@ -141,10 +141,12 @@ try {
           if (got.pageOverflow > 0) failures.push(`${label}: the page scrolls sideways by ${got.pageOverflow}px`);
           // Desktop is unchanged: there is room, so the text stays on one line.
           if (width === 1280 && got.rows.length !== 1) failures.push(`${label}: the line wraps at desktop width`);
-          // Precondition at phone width: a column wide enough for the whole line would prove nothing.
-          if (width === 390) assert.ok(got.rows.length > 1, `${label}: precondition: the line wraps at this width (column ${got.columnWidth}px)`);
+          // At phone width every line has to wrap: one that fits would prove nothing, and one that stays on a
+          // row by overflowing is the regression. Recorded, not thrown, so the failures above are still reported.
+          if (width === 390 && got.rows.length === 1) {
+            failures.push(`${label}: the line does not wrap at this width (column ${got.columnWidth}px): ${got.rows[0]}`);
           // portal#3357: the hyphen is room enough to wrap, so no word is split.
-          if (width === 390 && kind === 'hyphen' && got.rows.join('|') !== 'alpha-|admin@e2e.test') {
+          } else if (width === 390 && kind === 'hyphen' && got.rows.join('|') !== 'alpha-|admin@e2e.test') {
             failures.push(`${label}: split inside a word: ${got.rows.join('|')} (column ${got.columnWidth}px)`);
           }
           const reloaded = reloads.explain(reloadMark, label);
