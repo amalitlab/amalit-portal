@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { VECTOR_HEALTH_LIMIT, embedFailedView, type ValidateMemoryResult } from './vector-health';
+import { VECTOR_HEALTH_LIMIT, embedFailedView, vectorIndexSummary, type MemoryVectorIndex, type ValidateMemoryResult, type VectorIndexRead } from './vector-health';
 
 const finding = (kind: string, n: number, detail = `detail ${n}`) => ({
   kind, nodeId: `id-${n}`, nodeLoc: `loc:${n}`, nodeUrn: `hrn:node:acme.com:mem:loc:${n}`, detail,
@@ -73,5 +73,44 @@ describe('#1346 embedFailedView', () => {
   it('keeps a null nodeUrn as absent', () => {
     const f = { ...finding('EMBED_FAILED', 1), nodeUrn: null };
     expect(embedFailedView(result({ findings: [f], totalFindings: 1 })).failed[0].nodeUrn).toBeNull();
+  });
+});
+
+// ── portal#3360: Memory.vectorIndex (hadron-server#6771) ─────────────────────
+
+describe('vectorIndexSummary (#3360)', () => {
+  const counts = (over: Partial<MemoryVectorIndex> = {}): MemoryVectorIndex => ({ indexed: 5, waiting: 2, failed: 1, lastError: 'timeout', lastErrorAt: '2026-12-16T09:00:00Z', ...over });
+  const ok = (value: MemoryVectorIndex | null): VectorIndexRead => ({ status: 'ok', value });
+
+  it('shows nothing for null: the server answers null to anyone who may not manage the memory', () => {
+    expect(vectorIndexSummary(ok(null), true)).toEqual({ kind: 'hidden' });
+    expect(vectorIndexSummary(ok(null), false)).toEqual({ kind: 'hidden' });
+  });
+
+  it('carries the three counts, the code and its time through unchanged', () => {
+    expect(vectorIndexSummary(ok(counts()), true)).toEqual({ kind: 'counts', ...counts() });
+  });
+
+  it('keeps a code the portal does not know exactly as the server sent it', () => {
+    const s = vectorIndexSummary(ok(counts({ lastError: 'a-code-from-the-future' })), true);
+    expect(s).toMatchObject({ kind: 'counts', lastError: 'a-code-from-the-future' });
+  });
+
+  it('reads zeros as "not indexed" when the memory is not indexed, not as three zeros', () => {
+    const zeros = counts({ indexed: 0, waiting: 0, failed: 0, lastError: null, lastErrorAt: null });
+    expect(vectorIndexSummary(ok(zeros), false)).toEqual({ kind: 'not-indexed' });
+  });
+
+  it('keeps the zeros of an indexed memory: an empty index is a fact, not "not indexed"', () => {
+    const zeros = counts({ indexed: 0, waiting: 0, failed: 0, lastError: null, lastErrorAt: null });
+    expect(vectorIndexSummary(ok(zeros), true)).toMatchObject({ kind: 'counts', indexed: 0, waiting: 0, failed: 0 });
+  });
+
+  it('never calls a memory with leftover counts "not indexed"', () => {
+    expect(vectorIndexSummary(ok(counts()), false)).toMatchObject({ kind: 'counts' });
+  });
+
+  it('a failed read is its own state, never the hidden one', () => {
+    expect(vectorIndexSummary({ status: 'unavailable' }, true)).toEqual({ kind: 'unavailable' });
   });
 });

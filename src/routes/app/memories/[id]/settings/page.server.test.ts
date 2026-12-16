@@ -869,7 +869,8 @@ describe('memory settings load — the owner (#652)', () => {
     const res = await runLoad(personal({ class: 'knowledge', organizationId: 'org-1', userId: null }));
     expect(res.ownerUserId).toBeNull();
     expect(res.owner).toBeNull();
-    expect(mockRequest).toHaveBeenCalledTimes(2);
+    // The role-config probe and (#3360) the vector-index read; no owner read.
+    expect(mockRequest).toHaveBeenCalledTimes(3);
     expect(mockRequest.mock.calls[0]![1]).toEqual({ user: 'viewer-1', resource: 'mem-1' });
     expect(mockRequest.mock.calls[1]![0]).toContain('MemoryRoleConfigAvailable');
     expect(mockRequest.mock.calls[1]![1]).toEqual({ ref: 'mem-1' });
@@ -1317,5 +1318,57 @@ describe('memory-detail `update` action: a fixed slug (#2653)', () => {
     const [, vars] = mockRequest.mock.calls[0]! as [unknown, Record<string, unknown>];
     expect(vars.urn).toBeUndefined();
     expect((successMessage(result) as { type: string }).type).toBe('success');
+  });
+});
+
+// ── portal#3360: Memory.vectorIndex on the settings load ────────────────────
+
+describe('memory settings load: vector-index health (#3360)', () => {
+  beforeEach(() => {
+    mockFetchAllItems.mockReset();
+    mockFetchAllItems.mockResolvedValue([]);
+  });
+  // A system memory with no owner and a null viewer: the load makes no owner or transfer-access read,
+  // so the field read is the only request.
+  const graph = { id: 'mem-1', urn: 'hrn:mem:acme.com:docs', name: 'Docs', class: 'system', organizationId: 'org-1', userId: null, vectorIndexEnabled: false, embeddingSource: 'abstract' };
+  async function runLoad() {
+    const { load } = await import('./+page.server');
+    return (await load({ locals: { token: 'tok' }, params: { id: 'mem-1' }, parent: async () => ({ graph, user: null }) } as never)) as { vectorIndex: unknown };
+  }
+  const counts = { indexed: 4, waiting: 1, failed: 2, lastError: 'http-5xx', lastErrorAt: '2026-12-16T09:00:00Z' };
+  // The load makes other reads (the role-config probe); route the field read by its query text, not by call order.
+  const isRead = (q: unknown) => String(q).includes('vectorIndex');
+  const answer = (result: unknown) => mockRequest.mockImplementation(async (q: unknown) => {
+    if (!isRead(q)) return {};
+    if (result instanceof Error) throw result;
+    return result;
+  });
+  const readCall = () => mockRequest.mock.calls.find((c) => isRead(c[0]))!;
+
+  it('reads the counts with the memory ref in a query of their own, so a failure cannot take the layout query down', async () => {
+    answer({ memory: { vectorIndex: counts } });
+    const res = await runLoad();
+    expect(res.vectorIndex).toEqual({ status: 'ok', value: counts });
+    const [query, vars] = readCall();
+    expect(String(query)).toContain('vectorIndex');
+    expect(String(query)).not.toContain('validateMemory');
+    expect(vars).toEqual({ ref: 'mem-1' });
+  });
+
+  it('keeps null as null: the server hides the field from anyone who may not manage the memory', async () => {
+    answer({ memory: { vectorIndex: null } });
+    expect((await runLoad()).vectorIndex).toEqual({ status: 'ok', value: null });
+  });
+
+  it('answers a failed read as unavailable, never as null, and still returns the page data', async () => {
+    answer(new Error('boom'));
+    const res = (await runLoad()) as { vectorIndex: unknown; form: unknown };
+    expect(res.vectorIndex).toEqual({ status: 'unavailable' });
+    expect(res.form).toBeDefined();
+  });
+
+  it('answers a response without the memory as unavailable', async () => {
+    answer({ memory: null });
+    expect((await runLoad()).vectorIndex).toEqual({ status: 'unavailable' });
   });
 });
