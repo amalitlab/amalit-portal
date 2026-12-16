@@ -163,4 +163,64 @@ describe('paging', () => {
     expect(m.target.querySelector('[data-testid="pii-not-an-audit"]')).toBeNull();
     expect(m.target.textContent!.match(/List replaced/g)).toHaveLength(1);
   });
+
+  describe('an answer that lands after the reader moved to another App\'s record', () => {
+    const fromA = (id: string) => row(id, { kind: 'REVIEWERS_CHANGE', entries: null, reviewerUserIds: ['from-A'] });
+    const fromB = (id: string) => row(id, { kind: 'REVIEWERS_CHANGE', entries: null, reviewerUserIds: ['from-B'] });
+    const gate = () => { let release!: () => void; const p = new Promise<void>((r) => { release = r; }); return { p, release }; };
+    const page = (items: unknown[], hasMore: boolean, endCursor: string | null) => ({ ok: true, json: async () => ({ items, hasMore, endCursor }) });
+    const settle = () => new Promise((r) => setTimeout(r, 20));
+    function open(first: unknown) {
+      const reactive = reactiveProps({ data: data({ first }) });
+      const m = mountComponent(Page as never, reactive as never);
+      mounted.push(m as never);
+      flushSync();
+      return { m, reactive };
+    }
+    async function toApp2(reactive: { data: unknown }, first: unknown) {
+      reactive.data = data({ appId: 'app-2', first });
+      flushSync();
+      await tick();
+    }
+    it('Show older: A\'s rows and cursor never reach B, and a dropped read does not release B\'s own', async () => {
+      const a = gate();
+      const calls: string[] = [];
+      vi.stubGlobal('fetch', vi.fn(async (u: string) => { calls.push(u); if (calls.length === 1) { await a.p; return page([fromA('A-late')], true, 'A-cursor'); } return b.p.then(() => page([fromB('B2')], false, 'b2')); }));
+      const b = gate();
+      const { m, reactive } = open({ items: [fromA('A1')], hasMore: true, endCursor: 'a1' });
+      byText(m.target, 'Show older')!.click();
+      flushSync();
+      await toApp2(reactive, { items: [fromB('B1')], hasMore: true, endCursor: 'b1' });
+      byText(m.target, 'Show older')!.click(); // B's own read, still loading
+      flushSync();
+      a.release(); // A's answer lands while B's read is in flight
+      await settle();
+      expect(m.target.textContent).not.toContain('from-A');
+      expect(m.target.querySelector('[data-testid="pii-not-an-audit"]')).toBeNull();
+      byText(m.target, 'Show older')!.click(); // must still be dropped: B is loading
+      flushSync();
+      expect(calls).toEqual(['/app/apps/app-1/personal-data-record/page?after=a1', '/app/apps/app-2/personal-data-record/page?after=b1']);
+      b.release();
+      await vi.waitFor(() => expect(m.target.textContent).toContain('from-B'));
+      expect(m.target.textContent).not.toContain('from-A');
+    });
+    it('Start again: A\'s fresh page does not replace B\'s first page', async () => {
+      const g1 = gate();
+      const g2 = gate();
+      let n = 0;
+      vi.stubGlobal('fetch', vi.fn(async () => { n += 1; if (n === 1) { await g1.p; return page([fromA('A2')], true, 'a2'); } await g2.p; return page([fromA('A-fresh')], false, null); }));
+      const { m, reactive } = open({ items: [fromA('A1')], hasMore: true, endCursor: 'a1' });
+      byText(m.target, 'Show older')!.click();
+      g1.release();
+      await vi.waitFor(() => expect(byText(m.target, 'Start again')).toBeDefined());
+      byText(m.target, 'Start again')!.click();
+      flushSync();
+      await toApp2(reactive, { items: [fromB('B1')], hasMore: false, endCursor: null });
+      g2.release();
+      await settle();
+      expect(m.target.textContent).not.toContain('from-A');
+      expect(m.target.textContent).toContain('from-B');
+      expect(m.target.querySelector('[data-testid="pii-not-an-audit"]')).toBeNull();
+    });
+  });
 });

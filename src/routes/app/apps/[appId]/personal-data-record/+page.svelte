@@ -37,10 +37,14 @@
   let open = $state<Record<string, boolean>>({});
   // One component serves every App's record when a link hops between Apps: what was read for one is not the other's.
   let shownApp = untrack(() => data.appId);
+  // Counts App changes. A read remembers it before its fetch and is dropped if it moved: an answer that lands after the
+  // reader followed a link to another App's record is not that record's, and must neither show nor clear anything of it.
+  let epoch = 0;
   $effect(() => {
     if (data.appId === shownApp) return;
     shownApp = data.appId;
-    head = null; extra = []; tail = null; pagesRead = 1; failed = false; note = ''; open = {};
+    epoch += 1;
+    head = null; extra = []; tail = null; pagesRead = 1; failed = false; note = ''; open = {}; loading = false;
   });
 
   async function older() {
@@ -49,20 +53,23 @@
     failed = false;
     // Emptied first, so an equal message after an equal-size page is inserted anew and read again.
     note = '';
+    const mine = epoch;
+    const appId = data.appId;
     try {
-      const res = await fetch(`/app/apps/${data.appId}/personal-data-record/page?after=${encodeURIComponent(cursor)}`, { headers: { accept: 'application/json' } });
+      const res = await fetch(`/app/apps/${appId}/personal-data-record/page?after=${encodeURIComponent(cursor)}`, { headers: { accept: 'application/json' } });
       if (!res.ok) throw new Error(String(res.status));
       const next = (await res.json()) as RecordPage;
+      if (mine !== epoch) return;
       extra = [...extra, ...next.items];
       tail = { hasMore: next.hasMore, endCursor: next.endCursor };
       pagesRead += 1;
       note = t('app.pii.record.older-added', '{n} older entries added', { n: String(next.items.length) });
       // The button goes with the last page while it holds focus: keep focus on something that stays.
-      if (!next.hasMore) { await tick(); listEl?.focus(); }
+      if (!next.hasMore) { await tick(); if (mine === epoch) listEl?.focus(); }
     } catch {
-      failed = true;
+      if (mine === epoch) failed = true;
     } finally {
-      loading = false;
+      if (mine === epoch) loading = false;
     }
   }
   async function startAgain() {
@@ -70,20 +77,24 @@
     loading = true;
     failed = false;
     note = '';
+    const mine = epoch;
+    const appId = data.appId;
     try {
-      const res = await fetch(`/app/apps/${data.appId}/personal-data-record/page`, { headers: { accept: 'application/json' } });
+      const res = await fetch(`/app/apps/${appId}/personal-data-record/page`, { headers: { accept: 'application/json' } });
       if (!res.ok) throw new Error(String(res.status));
-      head = (await res.json()) as RecordPage;
+      const fresh = (await res.json()) as RecordPage;
+      if (mine !== epoch) return;
+      head = fresh;
       extra = [];
       tail = null;
       pagesRead = 1;
       note = t('app.pii.record.restarted', 'Started again from the newest entries');
       await tick();
-      listEl?.focus();
+      if (mine === epoch) listEl?.focus();
     } catch {
-      failed = true;
+      if (mine === epoch) failed = true;
     } finally {
-      loading = false;
+      if (mine === epoch) loading = false;
     }
   }
 
