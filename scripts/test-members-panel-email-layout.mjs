@@ -41,7 +41,10 @@ const reloads = watchViteReloads(server);
 const shots = process.env.MEMBERS_EMAIL_SHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
 
-/** The text each leg expects on the member line. Made-up addresses and handles only. */
+/**
+ * The text each leg expects on the member line. Made-up addresses and handles only.
+ * Mirrors MEMBER_LINES in the harness; a mismatch fails the "line is on screen" precondition.
+ */
 const LINES = {
   email: 'ada.lovelace.with.a.long.address@example-organization.com',
   handle: '@adalovelacewithaverylonggithubhandle123',
@@ -51,6 +54,7 @@ const LINES = {
 /** The line's painted text (not its box, which the overflow escapes) against its column and neighbours. */
 function measure(expected) {
   const line = [...document.querySelectorAll('#host p')].find((p) => p.textContent.trim() === expected);
+  if (!line) return null;
   const range = document.createRange();
   range.selectNodeContents(line);
   const text = [...range.getClientRects()];
@@ -78,6 +82,7 @@ function measure(expected) {
     textWidth: Math.max(0, ...text.map((r) => r.width)),
     textRight: Math.max(...text.map((r) => r.right)),
     columnRight: line.parentElement.getBoundingClientRect().right,
+    columnWidth: line.parentElement.getBoundingClientRect().width,
     rows,
     saving: !!saving,
     overSelect: hits(select),
@@ -123,8 +128,11 @@ try {
           if (shots) await page.screenshot({ path: join(shots, `members-${kind}-${width}-${scheme}-${pending ? 'pending' : 'idle'}.png`) });
           console.log(`${label}: ${JSON.stringify(got)}`);
           // Preconditions: with no member select or no painted email, the overlap checks below would pass on nothing.
+          assert.ok(got, `${label}: precondition: no member line reads "${LINES[kind]}" (do LINES and the harness's MEMBER_LINES still match?)`);
           assert.ok(got.select, `${label}: precondition: the member's role select is on screen`);
           assert.ok(got.textWidth > 0, `${label}: precondition: the line paints`);
+          // The rows come from the line's first text node, so they must add up to the whole line.
+          assert.equal(got.rows.join(''), LINES[kind], `${label}: precondition: the measured rows are the whole line: ${got.rows.join('|')}`);
           assert.equal(got.saving, pending, `${label}: precondition: the Saving line shows only while pending`);
           assert.deepEqual(pageErrors, [], `${label}: uncaught page errors`);
           if (got.textRight > got.columnRight + 0.5) failures.push(`${label}: the line runs past its column (${got.textRight} > ${got.columnRight})`);
@@ -133,11 +141,13 @@ try {
           if (got.pageOverflow > 0) failures.push(`${label}: the page scrolls sideways by ${got.pageOverflow}px`);
           // Desktop is unchanged: there is room, so the text stays on one line.
           if (width === 1280 && got.rows.length !== 1) failures.push(`${label}: the line wraps at desktop width`);
+          // At phone width every line has to wrap: one that fits would prove nothing, and one that stays on a
+          // row by overflowing is the regression. Recorded, not thrown, so the failures above are still reported.
+          if (width === 390 && got.rows.length === 1) {
+            failures.push(`${label}: the line does not wrap at this width (column ${got.columnWidth}px): ${got.rows[0]}`);
           // portal#3357: the hyphen is room enough to wrap, so no word is split.
-          if (width === 390 && kind === 'hyphen') {
-            // Precondition: a column wide enough for the whole address would prove nothing.
-            assert.ok(got.rows.length > 1, `${label}: precondition: the address wraps at this width`);
-            if (got.rows.join('|') !== 'alpha-|admin@e2e.test') failures.push(`${label}: split inside a word: ${got.rows.join('|')}`);
+          } else if (width === 390 && kind === 'hyphen' && got.rows.join('|') !== 'alpha-|admin@e2e.test') {
+            failures.push(`${label}: split inside a word: ${got.rows.join('|')} (column ${got.columnWidth}px)`);
           }
           const reloaded = reloads.explain(reloadMark, label);
           if (reloaded) throw reloaded;

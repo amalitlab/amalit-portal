@@ -46,7 +46,7 @@ export async function mountMembersPanel(target: HTMLElement, variant: MembersPan
   return () => unmount(component);
 }
 
-/** portal#3336: one member whose email has no break point, for scripts/test-members-panel-email-layout.mjs. */
+/** portal#3336: one member with an email too long for the column (its only natural break is a hyphen), for scripts/test-members-panel-email-layout.mjs. */
 export const LONG_EMAIL = 'ada.lovelace.with.a.long.address@example-organization.com';
 
 /** portal#3357: a GitHub handle of the longest length (39) with no break point. Made up. */
@@ -54,29 +54,32 @@ export const LONG_HANDLE = 'adalovelacewithaverylonggithubhandle123';
 /** portal#3357: an address with a natural break point, after the hyphen. */
 export const HYPHEN_EMAIL = 'alpha-admin@e2e.test';
 
-/** The member lines the layout script measures. A handle is shown in place of the email. */
+/**
+ * The member lines the layout script measures. A handle is shown in place of the email.
+ * `roles` are the roles the App offers: they set the width of the select beside the line.
+ * portal#3357: `hyphen` offers a longer role name, so at 390px its column is narrower than the
+ * address and the natural break point is what's under test.
+ */
 export const MEMBER_LINES = {
-  email: { githubUsername: null, email: LONG_EMAIL },
-  handle: { githubUsername: LONG_HANDLE, email: null },
-  hyphen: { githubUsername: null, email: HYPHEN_EMAIL },
+  email: { githubUsername: null, email: LONG_EMAIL, roles: ['member', 'admin'] },
+  handle: { githubUsername: LONG_HANDLE, email: null, roles: ['member', 'admin'] },
+  hyphen: { githubUsername: null, email: HYPHEN_EMAIL, roles: ['member', 'admin', 'administrator'] },
 } as const;
 
 /** `pending` picks another role and holds the request open, so the "Saving" line stays up. */
 export async function mountMemberRow(target: HTMLElement, pending: boolean, line: keyof typeof MEMBER_LINES) {
+  const { roles, ...identity } = MEMBER_LINES[line];
   const app: App = {
     id: 'a1', name: 'Digest', urn: 'hrn:app:example.com:digest', organizationId: 'o1', agentId: 'ag1',
     appType: 'AGENT', role: 'OWNER', description: null, agentTools: [], expiresAt: null,
     createUserPermission: 'DENY', identifyUserMethod: 'USER_ID', sessionTimeoutSeconds: 3600, anonymousTtlDays: 30,
     agent: { id: 'ag1', urn: 'hrn:agent:example.com:one', name: 'One', description: null, installationPolicy: { memberRoles: ['member', 'admin'], maxMembers: 'unlimited' } },
-    agents: [], availableMemberRoles: ['member', 'admin'],
+    agents: [], availableMemberRoles: [...roles],
     surfaces: [], memberCount: 1, trainingMode: false, createdAt: '2026-01-01T00:00:00Z', updatedAt: null,
   };
-  // portal#3357: a longer role name widens the select, so at 390px the column is narrower than
-  // the address and the natural break point is what's under test.
-  if (line === 'hyphen') app.availableMemberRoles = ['member', 'admin', 'administrator'];
   const props: ComponentProps<typeof AppMembersPanel> = {
     app,
-    members: [{ appId: 'a1', userId: 'u2', role: 'member', user: { id: 'u2', handle: 'ada', name: 'Ada Lovelace', avatarUrl: null, ...MEMBER_LINES[line] }, createdAt: '2026-01-01T00:00:00Z', updatedAt: null }],
+    members: [{ appId: 'a1', userId: 'u2', role: 'member', user: { id: 'u2', handle: 'ada', name: 'Ada Lovelace', avatarUrl: null, ...identity }, createdAt: '2026-01-01T00:00:00Z', updatedAt: null }],
     membersError: false, membersWithheld: false,
     addMemberForm: await superValidate(zod4(addAppMemberSchema), { errors: false }),
     ensureMemberForm: await superValidate(zod4(ensureAppMemberSchema), { errors: false, id: 'ensure-member' }),
