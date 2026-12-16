@@ -17,6 +17,7 @@
    */
   let { read, nav }: { read: HostWorkersRead; nav: ListPageNavigation | null } = $props();
 
+  const total = $derived(read.kind === 'ok' ? read.page.total : 0);
   const rows = $derived<HostWorkerRow[]>(read.kind === 'ok' ? read.page.items : []);
 
   const columns: PortalColumnDef<HostWorkerRow>[] = [
@@ -32,7 +33,7 @@
   function stateText(s: HostState): string {
     switch (s.kind) {
       case 'live': return t('app.hosts.state.live', 'Live');
-      case 'not-live': return t('app.hosts.state.not-live', 'Not live, not marked lost yet');
+      case 'not-live': return t('app.hosts.state.not-live', 'Not live, not yet marked lost');
       case 'lost': return t('app.hosts.state.lost', 'Lost {when}', { when: fmtRunTime(s.at) });
       case 'lost-or-removed': return t('app.hosts.state.lost-or-removed', 'Lost or removed {when}', { when: fmtRunTime(s.at) });
       case 'never-registered': return t('app.hosts.state.never-registered', 'Never registered');
@@ -41,7 +42,8 @@
   const muted = 'text-sm text-zinc-500 dark:text-zinc-400';
   const failedMessage = t('app.hosts.failed', 'Hosts could not be loaded; try again in a moment.');
   const refusedMessage = t('app.hosts.refused', 'You can’t see the hosts of this App.');
-  const emptyMessage = t('app.hosts.empty', 'This App has no workers to show hosts for.');
+  const pastEndMessage = $derived(t('app.hosts.past-end', 'No workers on this page. The App has {total} workers; go back to see them.', { total }));
+  const emptyMessage = t('app.hosts.empty', 'No workers to show.');
 </script>
 
 {#snippet hostLine(label: string, hostId: string, state: HostState, detail: string | null)}
@@ -65,13 +67,17 @@
       <p class={muted}>{refusedMessage}</p>
     {:else if read.kind === 'failed'}
       <p class={muted}>{failedMessage}</p>
+    {:else if rows.length === 0 && total > 0}
+      <p class={muted}>{pastEndMessage}</p>
     {:else if rows.length === 0}
       <p class={muted}>{emptyMessage}</p>
     {/if}
   </LiveRegion>
-  {#if read.kind === 'ok' && rows.length > 0}
+  {#if read.kind === 'ok' && rows.length === 0 && total > 0 && nav}
+    <ListPageNav page={nav} label={t('app.hosts.pages', 'Worker pages')} />
+  {:else if read.kind === 'ok' && rows.length > 0}
     <p class={muted}>
-      {t('app.hosts.intro', 'Where each worker is placed, and which hosts list it. A host can list a worker it was not placed for.')}
+      {t('app.hosts.intro', 'Where each worker is placed, and which hosts list it. Placed means the platform chose that host for the worker; a host can also list a worker it was not placed for.')}
     </p>
     <DataTable {table} listKey="apps:hosts:workers" showSearch={false} searchPlaceholder="" searchAriaLabel="" showFooter={false}>
       {#snippet cell(cell, r)}

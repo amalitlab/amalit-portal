@@ -35,6 +35,8 @@ export const HOST_WORKER_PAGE_SIZE = 20;
 export async function loadHostWorkers(client: GraphQLClient, appRef: string, offset: number): Promise<HostWorkersRead> {
   try {
     const r = await client.request<{ hostWorkerView: HostWorkerPage }>(HOST_WORKER_VIEW_QUERY, { appRef, limit: HOST_WORKER_PAGE_SIZE, offset });
+    // The field is non-null in the schema; a null with no error is a broken answer, never an empty App.
+    if (!r.hostWorkerView) return { kind: 'failed' };
     return { kind: 'ok', page: r.hostWorkerView };
   } catch (e) {
     const code = extractGqlErrorCode(e);

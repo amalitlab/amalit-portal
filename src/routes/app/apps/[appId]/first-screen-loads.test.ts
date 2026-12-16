@@ -108,8 +108,9 @@ const h = vi.hoisted(() => {
     // Stops (a section of Settings, read when it is asked for): the signals page, the roster and the people who set stops.
     StopWorkers: () => ({ teamRoster: { workers: [] } }),
     StopPeople: () => ({ app: { members: [] } }),
-    // Personal data access (a section of Settings): the list, the reviewers (a manager) and the record's one-row door probe.
+    // The Team tab's Hosts view (portal#3323).
     HostWorkerView: () => ({ hostWorkerView: { items: [], total: 0, hasMore: false } }),
+    // Personal data access (a section of Settings): the list, the reviewers (a manager) and the record's one-row door probe.
     AppPiiAccessList: () => ({ appPiiAccessList: { revision: 0, entries: [] } }),
     AppSecurityReviewers: () => ({ appSecurityReviewers: [] }),
     PiiAccessRecords: () => ({ piiAccessRecords: { hasMore: false, endCursor: null, items: [] } }),

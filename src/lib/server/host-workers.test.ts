@@ -15,8 +15,13 @@ describe('loadHostWorkers', () => {
   it('an empty page is ok, not a refusal', async () => {
     expect(await loadHostWorkers(clientOf(async () => page), 'a', 0)).toEqual({ kind: 'ok', page: page.hostWorkerView });
   });
+  // The codes are the server's: hostWorkerView reads through withReadableApp, which answers APP_NOT_FOUND for a missing or
+  // unseen App (the same refusal as hostRegistrations), and FORBIDDEN only to a host key (hadron-server resolvers.hostAssignment.ts).
   it.each(['FORBIDDEN', 'NOT_FOUND', 'APP_NOT_FOUND'])('%s is the one refusal', async (code) => {
     expect(await loadHostWorkers(clientOf(async () => { throw gqlError(code); }), 'a', 0)).toEqual({ kind: 'refused' });
+  });
+  it('a null page with no error is failed, not a crash', async () => {
+    expect(await loadHostWorkers(clientOf(async () => ({ hostWorkerView: null })), 'a', 0)).toEqual({ kind: 'failed' });
   });
   it('an outage is failed, and carries no server text', async () => {
     const r = await loadHostWorkers(clientOf(async () => { throw new Error('boom secret'); }), 'a', 0);

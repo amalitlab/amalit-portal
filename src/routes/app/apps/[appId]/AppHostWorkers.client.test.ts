@@ -48,13 +48,16 @@ describe('the view', () => {
     })]));
     const s = states(t);
     expect(s.map(([k]) => k)).toEqual(['live', 'not-live', 'lost', 'never-registered', 'lost-or-removed']);
-    expect(s[1][1]).toBe('Not live, not marked lost yet');
+    expect(s[1][1]).toBe('Not live, not yet marked lost');
     expect(s[2][1]).toMatch(/^Lost .+/);
     expect(s[4][1]).toMatch(/^Lost or removed .+/);
   });
 
-  it('a listing-only host is not drawn as a fault', () => {
-    const t = mountIt(okRead([row({ registeredOnly: [{ hostId: 'r', label: 'R', family: 'claude', live: true, refreshedAt: T, lostAt: null }], registeredOnlyTotal: 1 })]));
+  it('a listing-only host is not drawn as a fault, lost or removed included', () => {
+    const t = mountIt(okRead([row({ registeredOnly: [
+      { hostId: 'r', label: 'R', family: 'claude', live: true, refreshedAt: T, lostAt: null },
+      { hostId: 'r2', label: 'R2', family: 'claude', live: false, refreshedAt: T, lostAt: T },
+    ], registeredOnlyTotal: 2 })]));
     expect(t.querySelector('[role="alert"]')).toBeNull();
     expect(t.querySelector('.text-red-700')).toBeNull();
   });
@@ -71,6 +74,22 @@ describe('the view', () => {
   });
 });
 
+describe('a page past the end', () => {
+  it('says so instead of "no workers", and keeps the way back', () => {
+    const nav = { offset: 40, count: 0, total: 25, firstHref: '/x?hostsOffset=0', previousHref: '/x?hostsOffset=20', nextHref: null };
+    const t = mountIt(okRead([], 25), nav);
+    expect(t.textContent).toContain('No workers on this page');
+    expect(t.textContent).toContain('25 workers');
+    expect(t.textContent).not.toContain('No workers to show');
+    expect(t.querySelector('a[href="/x?hostsOffset=20"]')?.textContent).toBe('Previous');
+  });
+  it('an App with no workers at all still says so, with no pager', () => {
+    const t = mountIt(okRead([], 0), { offset: 0, count: 0, total: 0, previousHref: null, nextHref: null });
+    expect(t.textContent).toContain('No workers to show');
+    expect(t.textContent).not.toContain('No workers on this page');
+  });
+});
+
 describe('the non-answers', () => {
   const text = (r: HostWorkersRead) => mountIt(r).textContent!.trim();
   it('empty, refused and failed read differently', () => {
@@ -78,7 +97,7 @@ describe('the non-answers', () => {
     const refused = text({ kind: 'refused' });
     const failed = text({ kind: 'failed' });
     expect(new Set([empty, refused, failed]).size).toBe(3);
-    expect(empty).toContain('no workers');
+    expect(empty).toContain('No workers to show');
   });
   it('the refusal does not say whether the App is missing or hidden', () => {
     const refused = text({ kind: 'refused' }).toLowerCase();
