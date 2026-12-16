@@ -2656,7 +2656,7 @@ describe('#851 — the App-detail org lookup classifies its failures', () => {
 // classified read, so a refusal there is a state, not a 404.
 describe('load: key inventory (portal#1068)', () => {
   const forbidden = { response: { errors: [{ message: 'no', extensions: { code: 'FORBIDDEN' } }] } };
-  async function loadWith(keysRead: (vars: { limit?: number; offset?: number; after?: string }) => Promise<unknown>, managesRead: () => Promise<unknown> = () => Promise.resolve({ app: { id: 'app-1', viewerManages: true } })) {
+  async function loadWith(keysRead: (vars: { limit?: number; after?: string }) => Promise<unknown>, managesRead: () => Promise<unknown> = () => Promise.resolve({ app: { id: 'app-1', viewerManages: true } })) {
     mockFetchAllItems.mockResolvedValue([]);
     mockRequest.mockImplementation((query, vars) => {
       if (query === APP_QUERY) {
@@ -2669,7 +2669,10 @@ describe('load: key inventory (portal#1068)', () => {
           },
         });
       }
-      if (query === APP_KEYS_QUERY) return keysRead(vars as { limit?: number; offset?: number; after?: string });
+      if (query === APP_KEYS_QUERY) {
+        expect(vars).not.toHaveProperty('offset'); // portal#3338: the key list is read by cursor, never by offset
+        return keysRead(vars as { limit?: number; after?: string });
+      }
       if (query === APP_VIEWER_MANAGES_QUERY) return managesRead();
       if (query === APP_MEMBERS_QUERY) return Promise.resolve({ app: { members: [] } });
       if (query === APP_NODES_PAGE_QUERY) return Promise.resolve({ appNodesPage: { items: [], total: 0, hasMore: false } });

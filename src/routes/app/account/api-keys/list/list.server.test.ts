@@ -10,7 +10,7 @@ const request = vi.fn(); const gqlClient = vi.fn((_token: unknown) => ({ request
 vi.mock('$lib/server/api', () => ({ gqlClient: (...args: unknown[]) => gqlClient(args[0]) }));
 
 const key = (id: string) => ({ id, keyPreview: `pv${id}`, label: null, createdAt: '2026-10-28T00:00:00Z', lastUsedAt: null, revokedAt: null, hiddenAt: null, issuedVia: 'portal' });
-const page = (items: unknown[]) => ({ myUserApiKeysPage: { items, total: items.length, hasMore: false } });
+const page = (items: unknown[]) => ({ myUserApiKeysPage: { items, total: items.length, hasMore: false, nextCursor: null } });
 
 beforeEach(() => { request.mockReset(); gqlClient.mockClear(); });
 

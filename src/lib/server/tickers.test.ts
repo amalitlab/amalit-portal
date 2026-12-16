@@ -118,10 +118,12 @@ describe('loadAppKeyScopes', () => {
     const all = Array.from({ length: 45 }, (_, i) => ({ id: `k${i}`, scopes: [] }));
     request.mockImplementation(async (_q: string, v: { limit?: number; offset?: number; after?: string }) => ({ appKeysPage: cursorPageOf(all, 'app-1', v) }));
     await tickers.loadAppKeyScopes(client, 'app-1');
+    for (const [, v] of request.mock.calls) expect(v.appRef).toBe('app-1');
     const vars = request.mock.calls.map(([, v]) => v);
     expect(vars[0].after ?? null).toBeNull();
     expect(vars[1].after).toBe('cur|app-1|20');
     expect(vars[2].after).toBe('cur|app-1|40');
+    expect(vars).toHaveLength(3);
     for (const v of vars) expect('offset' in v).toBe(false);
     expect(tickers.APP_KEY_SCOPES_QUERY).toMatch(/nextCursor/);
     expect(tickers.APP_KEY_SCOPES_QUERY).not.toMatch(/offset/);

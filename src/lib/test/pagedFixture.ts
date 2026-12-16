@@ -2,7 +2,7 @@
 export function pageOf<T>(all: readonly T[], vars: { limit?: number | null; offset?: number | null } = {}) {
   const limit = Math.min(Math.max(vars.limit ?? 20, 0), 200);
   const offset = Math.max(vars.offset ?? 0, 0);
-  return { items: all.slice(offset, offset + limit), total: all.length, hasMore: offset + limit < all.length };
+  return { items: all.slice(offset, offset + limit), total: all.length, hasMore: offset + limit < all.length, nextCursor: null as string | null };
 }
 
 /**
