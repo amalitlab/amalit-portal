@@ -21,8 +21,8 @@ const REPO = 'hadron-memory/hadron-server';
 // The server's switch, from hadron-server#3208 (merge 99246d46): each module
 // binds `const off = offTeamTool(server)` and registers a disabled tool with
 // `off('hadron_…'`. If the switch is renamed or removed, this changes with it.
-// (Since hadron-server#6153 the module is `src/composition/mcp/disabledTools.ts`.)
-export const SWITCH = { module: 'src/mcp/disabledTools.ts', helper: 'offTeamTool' };
+// (Since hadron-server#6908 the module is `src/shared/mcp/disabledTools.ts`.)
+export const SWITCH = { module: 'src/shared/mcp/disabledTools.ts', helper: 'offTeamTool' };
 
 // On what's hosted: the switched-off names alone would clear it on the registrations.
 export const MIN_HOSTED = 50;
