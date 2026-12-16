@@ -2469,11 +2469,12 @@ export const APP_VIEWER_MANAGES_QUERY = /* GraphQL */ `
 `;
 
 export const APP_KEYS_QUERY = /* GraphQL */ `
-  query AppKeys($appRef: ID!, $limit: Int, $offset: Int) {
-    appKeysPage(appRef: $appRef, limit: $limit, offset: $offset) {
+  query AppKeys($appRef: ID!, $limit: Int, $after: String) {
+    appKeysPage(appRef: $appRef, limit: $limit, after: $after) {
       items { id label keyPreview lastUsedAt createdAt revokedAt }
       total
       hasMore
+      nextCursor
     }
   }
 `;
@@ -5378,8 +5379,8 @@ export const AGENT_OWNED_APPS_QUERY = /* GraphQL */ `
 // ---------------------------------------------------------------------------
 
 export const MY_USER_API_KEYS_QUERY = /* GraphQL */ `
-  query MyUserApiKeys($includeHidden: Boolean = false, $limit: Int, $offset: Int) {
-    myUserApiKeysPage(includeHidden: $includeHidden, limit: $limit, offset: $offset) {
+  query MyUserApiKeys($includeHidden: Boolean = false, $limit: Int, $after: String) {
+    myUserApiKeysPage(includeHidden: $includeHidden, limit: $limit, after: $after) {
       items {
         id
         keyPreview
@@ -5392,6 +5393,7 @@ export const MY_USER_API_KEYS_QUERY = /* GraphQL */ `
       }
       total
       hasMore
+      nextCursor
     }
   }
 `;

@@ -1,6 +1,6 @@
 import type { GraphQLClient } from 'graphql-request';
 import { extractGqlErrorCode } from '$lib/server/gqlError';
-import { readAllPages, type PageEnvelope } from '$lib/server/paged';
+import { readAllCursorPages, type CursorPageEnvelope } from '$lib/server/paged';
 import { mapWithConcurrency } from '$lib/server/concurrency';
 import { APP_KEYS_QUERY, APP_VIEWER_MANAGES_QUERY } from '$lib/server/queries';
 import type { AppKey } from '$lib/types';
@@ -48,10 +48,11 @@ export const ACTIVE_KEY_COUNT_CONCURRENCY = 5;
 
 export async function loadAppKeys(client: GraphQLClient, appRef: string): Promise<KeysRead> {
   try {
-    // portal#1615: every page, 20 at a time; a refused page is the whole read's
-    // refusal, never the pages so far presented as the inventory.
-    const keys = await readAllPages((limit, offset) =>
-      client.request<{ appKeysPage: PageEnvelope<AppKey> }>(APP_KEYS_QUERY, { appRef, limit, offset }).then((r) => r.appKeysPage),
+    // portal#1615, portal#3338: every page, 20 at a time, each continued with the
+    // previous page's nextCursor; a refused page is the whole read's refusal,
+    // never the pages so far presented as the inventory.
+    const keys = await readAllCursorPages((limit, after) =>
+      client.request<{ appKeysPage: CursorPageEnvelope<AppKey> }>(APP_KEYS_QUERY, { appRef, limit, after: after ?? undefined }).then((r) => r.appKeysPage),
     );
     return { kind: 'ok', keys };
   } catch (e) {

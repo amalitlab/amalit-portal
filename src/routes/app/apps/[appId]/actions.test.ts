@@ -1,4 +1,4 @@
-import { pageOf } from '$lib/test/pagedFixture';
+import { cursorPageOf, pageOf } from '$lib/test/pagedFixture';
 import { castWorkerSchema } from './schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parse, Kind, type SelectionSetNode } from 'graphql';
@@ -2656,7 +2656,7 @@ describe('#851 — the App-detail org lookup classifies its failures', () => {
 // classified read, so a refusal there is a state, not a 404.
 describe('load: key inventory (portal#1068)', () => {
   const forbidden = { response: { errors: [{ message: 'no', extensions: { code: 'FORBIDDEN' } }] } };
-  async function loadWith(keysRead: (vars: { limit?: number; offset?: number }) => Promise<unknown>, managesRead: () => Promise<unknown> = () => Promise.resolve({ app: { id: 'app-1', viewerManages: true } })) {
+  async function loadWith(keysRead: (vars: { limit?: number; offset?: number; after?: string }) => Promise<unknown>, managesRead: () => Promise<unknown> = () => Promise.resolve({ app: { id: 'app-1', viewerManages: true } })) {
     mockFetchAllItems.mockResolvedValue([]);
     mockRequest.mockImplementation((query, vars) => {
       if (query === APP_QUERY) {
@@ -2669,7 +2669,7 @@ describe('load: key inventory (portal#1068)', () => {
           },
         });
       }
-      if (query === APP_KEYS_QUERY) return keysRead(vars as { limit?: number; offset?: number });
+      if (query === APP_KEYS_QUERY) return keysRead(vars as { limit?: number; offset?: number; after?: string });
       if (query === APP_VIEWER_MANAGES_QUERY) return managesRead();
       if (query === APP_MEMBERS_QUERY) return Promise.resolve({ app: { members: [] } });
       if (query === APP_NODES_PAGE_QUERY) return Promise.resolve({ appNodesPage: { items: [], total: 0, hasMore: false } });
@@ -2697,13 +2697,13 @@ describe('load: key inventory (portal#1068)', () => {
   it.each([21, 201])('a manager with %i keys gets all of them (20 per call)', async (n) => {
     const all = Array.from({ length: n }, (_, i) => ({ id: `k${i}` }));
     const limits: (number | undefined)[] = [];
-    const r = await loadWith((v) => { limits.push(v.limit); return Promise.resolve({ appKeysPage: pageOf(all, v) }); });
+    const r = await loadWith((v) => { limits.push(v.limit); return Promise.resolve({ appKeysPage: cursorPageOf(all, 'app-1', v) }); });
     expect(r.appKeys).toEqual({ kind: 'ok', keys: all });
     expect(Math.max(...(limits as number[]))).toBeLessThanOrEqual(20);
   });
   it('a refused later page is failed, not a partial list', async () => {
     const all = Array.from({ length: 60 }, (_, i) => ({ id: `k${i}` }));
-    const r = await loadWith((v) => ((v.offset ?? 0) >= 20 ? Promise.reject(new Error('boom')) : Promise.resolve({ appKeysPage: pageOf(all, v) })));
+    const r = await loadWith((v) => (v.after ? Promise.reject(new Error('boom')) : Promise.resolve({ appKeysPage: cursorPageOf(all, 'app-1', v) })));
     expect(r.appKeys).toEqual({ kind: 'failed' });
   });
   it('a non-manager still gets the App (no false 404) and a hidden inventory', async () => {

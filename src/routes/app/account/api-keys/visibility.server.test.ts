@@ -15,10 +15,10 @@ describe('#1011 hidden UserApiKey wire', () => {
   it('requests default / included / default at the server, and keeps the selected state', async () => {
     for (const [search, includeHidden] of [['', false], ['?includeHidden=true', true], ['', false]] as const) {
       const result = await load(event(search));
-      expect(request).toHaveBeenLastCalledWith(MY_USER_API_KEYS_QUERY, { includeHidden, limit: 20, offset: 0 });
+      expect(request).toHaveBeenLastCalledWith(MY_USER_API_KEYS_QUERY, { includeHidden, limit: 20, after: undefined });
       expect(result).toMatchObject({ includeHidden });
     }
-    expect(print(parse(MY_USER_API_KEYS_QUERY))).toContain('myUserApiKeysPage(includeHidden: $includeHidden, limit: $limit, offset: $offset)');
+    expect(print(parse(MY_USER_API_KEYS_QUERY))).toContain('myUserApiKeysPage(includeHidden: $includeHidden, limit: $limit, after: $after)');
     expect(print(parse(MY_USER_API_KEYS_QUERY))).toContain('hiddenAt');
   });
   it.each(['true', 'false'])('sends explicit hidden=%s and id, forwarding only the caller credential', async hidden => {

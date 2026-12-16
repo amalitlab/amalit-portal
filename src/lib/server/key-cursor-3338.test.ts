@@ -102,10 +102,14 @@ describe('readAllCursorPages (portal#3338)', () => {
     await expect(readAllCursorPages(read)).rejects.toThrow('boom');
   });
   it('a cursor the server repeats throws instead of looping', async () => {
-    await expect(readAllCursorPages(async (_l, after) => page(rows(1, after ?? 'f'), 'same'))).rejects.toBeInstanceOf(PagingError);
+    const read = vi.fn(async (_l: number, after: string | null) => page(rows(1, after ?? 'f'), 'same'));
+    await expect(readAllCursorPages(read)).rejects.toBeInstanceOf(PagingError);
+    expect(read).toHaveBeenCalledTimes(2); // refused at once, not left to the page bound
   });
   it('hasMore without a cursor, and a cursor without hasMore, both throw', async () => {
-    await expect(readAllCursorPages(async () => ({ items: rows(1), total: 5, hasMore: true, nextCursor: null }))).rejects.toBeInstanceOf(PagingError);
+    const cut = vi.fn(async () => ({ items: rows(1), total: 5, hasMore: true, nextCursor: null }));
+    await expect(readAllCursorPages(cut)).rejects.toBeInstanceOf(PagingError);
+    expect(cut).toHaveBeenCalledTimes(1); // a list that would be cut short is refused at once
     await expect(readAllCursorPages(async () => ({ items: rows(1), total: 1, hasMore: false, nextCursor: 'x' }))).rejects.toBeInstanceOf(PagingError);
   });
   it('bounds a server that never ends', async () => {
