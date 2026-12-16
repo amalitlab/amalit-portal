@@ -287,7 +287,7 @@
         {@const who = asker(row.askedBy)}
         {#if c.column.id === 'title'}
           <!-- portal#3407: on a phone the title keeps clear of the pinned Answer column: the table's width, less that column (170px,
-               DataTable's PHONE_END_COLUMN_PX), this cell's left padding, the scroller's borders and a 12px gap. It wraps instead of being cut. -->
+               DataTable's PHONE_END_COLUMN_PX; keep the two in step: scripts/test-waiting-on-me-layout.mjs fails if they drift), this cell's left padding, the scroller's borders and a 12px gap. It wraps instead of being cut. -->
           <div class="flex min-w-0 flex-col gap-0.5 max-sm:max-w-[calc(100cqw-200px)]">
             {#if row.portalUrl}<a href={row.portalUrl} class="[overflow-wrap:anywhere] font-medium text-indigo-600 hover:underline dark:text-indigo-300">{row.title}</a>{:else}<span class="[overflow-wrap:anywhere] font-medium">{row.title}</span>{/if}
             {#if answeredHere[row.id]}<span class="text-xs font-medium text-emerald-700 dark:text-emerald-300">{answeredMark(row.state)}</span>{/if}

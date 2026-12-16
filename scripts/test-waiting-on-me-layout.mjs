@@ -7,7 +7,8 @@ import { createServer } from 'vite';
 import { chromium } from 'playwright';
 
 const frames = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 100)))));
-const RELOADED = /Execution context was destroyed|navigation/i;
+// Only the reload Vite triggers on the first import of the harness; any other error is a real failure.
+const RELOADED = /Execution context was destroyed/;
 
 const server = await createServer({ server: { host: '127.0.0.1', port: 0 } });
 let browser;
@@ -17,7 +18,8 @@ try {
   const origin = server.resolvedUrls.local[0];
   const css = await (await fetch(new URL('src/app.css?direct', origin))).text();
   browser = await chromium.launch({ headless: true });
-  for (const width of [390, 320, 1280]) {
+  // 639 and 640 are the `sm` breakpoint: 639 is the last phone width, 640 the first with the desktop layout.
+  for (const width of [390, 320, 639, 640, 1280]) {
     for (const dark of [false, true]) {
       const page = await browser.newPage({ viewport: { width, height: 900 } });
       await page.route('**/__waiting_fixture*', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>waiting</title>' }));
@@ -49,18 +51,26 @@ try {
           scrollLeft: scroller.scrollLeft,
           pinLeft: pin.left,
           titleColumn: scroller.querySelector('thead th').getBoundingClientRect().width,
+          // The title cap is measured against the @container wrapper, so the wrapper must be exactly as wide as the scroller.
+          wrapperWidth: scroller.closest('.\\@container').getBoundingClientRect().width,
+          scrollerWidth: scroller.getBoundingClientRect().width,
           links: links.map((a) => ({ text: a.textContent.slice(0, 24), lines: [...a.getClientRects()].map((r) => r.right), width: a.getBoundingClientRect().width })),
         };
       });
       assert.equal(got.links.length, 3, `${label}: precondition: three title links`);
       assert.equal(got.scrollLeft, 0, `${label}: precondition: the table is unscrolled`);
+      if (Math.abs(got.wrapperWidth - got.scrollerWidth) > 0.5) failures.push(`${label}: the container is ${got.wrapperWidth}px but the scroller ${got.scrollerWidth}px`);
       if (width < 640) {
         for (const l of got.links) {
           // Every line box, not only the first: a wrapped link's last line is as wide as any.
           const right = Math.max(...l.lines);
           if (right > got.pinLeft - 0.5) failures.push(`${label}: "${l.text}" ends at ${right.toFixed(1)}px, ${(right - got.pinLeft).toFixed(1)}px under the pinned Answer cell at ${got.pinLeft.toFixed(1)}px`);
         }
-      } else if (Math.abs(got.titleColumn - 340) > 0.5) failures.push(`${label}: the title column is ${got.titleColumn}px, not 340px`);
+      } else {
+        if (Math.abs(got.titleColumn - 340) > 0.5) failures.push(`${label}: the title column is ${got.titleColumn}px, not 340px`);
+        // Desktop: the cap does not apply, so a title uses the whole column (340px less the cell's padding and its right border).
+        if (!got.links.some((l) => l.width > 280)) failures.push(`${label}: no title link uses the desktop column width (widest ${Math.max(...got.links.map((l) => l.width))}px)`);
+      }
       if (process.env.WAITING_SHOTS) await page.screenshot({ path: `${process.env.WAITING_SHOTS}/waiting-${width}-${dark ? 'dark' : 'light'}.png` });
       await page.close();
     }
