@@ -33,4 +33,8 @@ describe('the four row kinds', () => {
     expect(actorLabel({ ...actor, name: null, erased: true })).toBe('Person: Removed account (u1)');
     expect(actorLabel({ id: 'w1', kind: 'WORKER', name: 'Gemma', erased: false })).toBe('Worker: Gemma (w1)');
   });
+  it('a kind a newer server adds is named, never a blank', () => {
+    expect(kindLabel('REDACTION' as never)).toBe('REDACTION');
+    expect(summary(row({ kind: 'REDACTION' as never }))).toContain('REDACTION');
+  });
 });

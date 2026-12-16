@@ -8,6 +8,7 @@ export function kindLabel(kind: RecordKind): string {
     case 'GAP': return t('app.pii.record.kind.gap', 'Gap');
     case 'LIST_CHANGE': return t('app.pii.record.kind.list', 'List changed');
     case 'REVIEWERS_CHANGE': return t('app.pii.record.kind.reviewers', 'Reviewers changed');
+    default: return String(kind); // a kind a newer server adds is named, never a blank cell
   }
 }
 
@@ -41,5 +42,7 @@ export function summary(r: PiiRecord, names: Record<string, string> = {}): strin
         ? t('app.pii.record.reviewers-none', 'Reviewers replaced: nobody is named.')
         : t('app.pii.record.reviewers-change', 'Reviewers replaced: {names}', { names: ids.map((id) => names[id] ?? id).join(', ') });
     }
+    default:
+      return t('app.pii.record.unknown', 'An entry of a kind this screen does not know: {kind}', { kind: String((r as { kind: string }).kind) });
   }
 }

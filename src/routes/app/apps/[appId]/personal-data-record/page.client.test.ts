@@ -4,8 +4,9 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
-import { mountComponent, type Mounted } from '$lib/test/mountComponent';
+import { mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
 import Page from './+page.svelte';
+import { reactiveProps } from '$lib/test/reactiveProps.svelte';
 
 const mounted: Array<Mounted<Record<string, unknown>>> = [];
 afterEach(() => { while (mounted.length) mounted.pop()!.unmount(); vi.unstubAllGlobals(); });
@@ -141,5 +142,25 @@ describe('paging', () => {
     await vi.waitFor(() => expect(btn.getAttribute('aria-disabled')).toBe('false'));
     expect(document.activeElement).toBe(btn);
     expect((fetch as unknown as ReturnType<typeof vi.fn>).mock.calls).toHaveLength(1);
+  });
+  it('shows no page-number footer however many rows are loaded, and every row stays', () => {
+    const items = Array.from({ length: 1200 }, (_, i) => row(`b${i}`));
+    const t = mountIt(data({ first: { items, hasMore: false, endCursor: null } }));
+    expect(t.textContent).not.toMatch(/Page \d|Rows per page/i);
+    expect(t.textContent!.match(/List replaced/g)).toHaveLength(1200);
+  });
+  it('another App\'s record starts from its own first page, not the last App\'s older pages', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ items: [row('old')], hasMore: false, endCursor: 'c2' }) })));
+    const reactive = reactiveProps({ data: data({ first: { items: [row('r1')], hasMore: true, endCursor: 'c1' } }) });
+    const m = mountComponent(Page as never, reactive as never);
+    mounted.push(m as never);
+    flushSync();
+    byText(m.target, 'Show older')!.click();
+    await vi.waitFor(() => expect(m.target.querySelector('[data-testid="pii-not-an-audit"]')).not.toBeNull());
+    reactive.data = data({ appId: 'app-2', first: { items: [row('x1')], hasMore: true, endCursor: 'd1' } });
+    flushSync();
+    await tick();
+    expect(m.target.querySelector('[data-testid="pii-not-an-audit"]')).toBeNull();
+    expect(m.target.textContent!.match(/List replaced/g)).toHaveLength(1);
   });
 });

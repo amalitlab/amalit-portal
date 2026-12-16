@@ -5,7 +5,7 @@
   import { createSvelteTable } from '$lib/table/createSvelteTable.svelte';
   import type { PortalColumnDef } from '$lib/table/features';
   import { fmtRunTime } from '$lib/flow/runs';
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { t } from '$lib/i18n/t';
   import type { PiiRecord, RecordPage } from '$lib/pii-access/types';
   import { actorLabel, kindLabel, summary } from '$lib/pii-access/present';
@@ -33,6 +33,15 @@
   const more = $derived(tail ? tail.hasMore : first.hasMore);
   const cursor = $derived(tail ? tail.endCursor : first.endCursor);
   const anyAccess = $derived(items.some((r) => r.kind === 'ACCESS'));
+
+  let open = $state<Record<string, boolean>>({});
+  // One component serves every App's record when a link hops between Apps: what was read for one is not the other's.
+  let shownApp = untrack(() => data.appId);
+  $effect(() => {
+    if (data.appId === shownApp) return;
+    shownApp = data.appId;
+    head = null; extra = []; tail = null; pagesRead = 1; failed = false; note = ''; open = {};
+  });
 
   async function older() {
     if (!cursor || loading) return;
@@ -78,7 +87,6 @@
     }
   }
 
-  let open = $state<Record<string, boolean>>({});
   const columns: PortalColumnDef<PiiRecord>[] = [
     { id: 'when', accessorFn: (r) => r.recordedAt, header: t('app.pii.record.col.when', 'When'), enableSorting: false, enableGlobalFilter: false, size: 190 },
     { id: 'kind', accessorFn: (r) => kindLabel(r.kind), header: t('app.pii.record.col.kind', 'Kind'), enableSorting: false, size: 150 },
@@ -89,7 +97,8 @@
     columns,
     enableColumnResizing: true,
     columnResizeMode: 'onChange',
-    initialState: { pagination: { pageIndex: 0, pageSize: 1000 } },
+    // Every loaded row is shown: no page-number footer, so no page size to outgrow.
+    initialState: { pagination: { pageIndex: 0, pageSize: 1_000_000 } },
   });
 </script>
 
@@ -117,6 +126,7 @@
     <DataTable
       {table}
       listKey="app-pii-access-record"
+      showFooter={false}
       searchPlaceholder={t('app.pii.record.search', 'Search the record…')}
       searchAriaLabel={t('app.pii.record.search', 'Search the record…')}
     >
