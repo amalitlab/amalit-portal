@@ -3603,6 +3603,14 @@ describe('App memory scope inventory (#1043)', () => {
     expect(m.target.textContent).not.toContain('withheld-agent');
     expect(m.target.textContent).toContain('Agent link');
   });
+  it('labels an attached memory, alone or beside another source, and never shows the raw kind (#3384)', async () => {
+    const both = scopeRow('both');
+    both.sources.push({ kind: 'ATTACHED', agentId: null });
+    const m = await showSettings([scopeRow('attached', 'ATTACHED'), both]);
+    const sourcesOf = (name: string) => [...m.target.querySelectorAll('tbody tr')].find(tr => tr.textContent?.includes(name))?.querySelector('td:last-child')?.textContent?.trim();
+    expect(sourcesOf('Scope attached')).toBe('Attached');
+    expect(sourcesOf('Scope both')).toBe('Agent link, Attached');
+  });
   it('renders failed scope as an error, never as an empty inventory', async () => {
     const m=await showSettings(null);expect([...m.target.querySelectorAll('[role="alert"]')].some(el => el.textContent?.includes('Could not load'))).toBe(true);expect(m.target.textContent).not.toContain('No accessible memories');
   });
