@@ -29,6 +29,17 @@ const forms = (t: HTMLElement) => [...t.querySelectorAll('form')];
 const say = (t: HTMLElement, id: string) => t.querySelector(`[data-testid="${id}"]`)?.textContent?.trim() ?? '';
 
 describe('who gets what', () => {
+  it('#3408: a reviewer with a null name shows the id in the row and in the Remove button name', () => {
+    const t = mountIt(panel({ reviewers: ok([{ userId: 'u7', name: null }]) }));
+    const li = t.querySelector('input[name="userRef"]')!.closest('li')!;
+    expect(li.querySelector('p')!.textContent!.trim()).toBe('u7');
+    expect(li.querySelector('button')!.getAttribute('aria-label')).toBe('Remove u7');
+  });
+  it('#3408 QA: a long id in the reviewer row breaks instead of running under Remove (390px)', () => {
+    const t = mountIt(panel({ reviewers: ok([{ userId: 'u'.repeat(40), name: null }]) }));
+    const p = t.querySelector('input[name="userRef"]')!.closest('li')!.querySelector('p')!;
+    expect(p.className).toContain('break-all');
+  });
   it('a manager gets both blocks, each its own form, with the helper sentences', () => {
     const t = mountIt(panel());
     expect(forms(t).map((f) => f.getAttribute('action'))).toEqual([

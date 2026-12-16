@@ -13,7 +13,8 @@ export interface PiiList {
 }
 export interface Reviewer {
   userId: string;
-  name: string;
+  /** Null when the person has no name or the caller may not see it (hadron-server 0.96.0). */
+  name: string | null;
 }
 export type RecordKind = 'ACCESS' | 'GAP' | 'LIST_CHANGE' | 'REVIEWERS_CHANGE';
 export interface RecordActor {
