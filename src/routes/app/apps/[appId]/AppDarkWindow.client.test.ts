@@ -48,6 +48,9 @@ describe('dark-team window control (portal#3303)', () => {
     type(root, '900');
     expect(save.getAttribute('aria-disabled')).toBe('false');
     expect(field(root).value).toBe('900');
+    const { cancelled, formData } = await submitEnhanced(root.querySelector('form')!, true);
+    expect(cancelled).toBe(false);
+    expect(formData.get('seconds')).toBe('900');
   });
 
   it('shows the server sentence in place for a refusal and keeps what was typed', async () => {
@@ -151,6 +154,19 @@ describe('dark-team window control (portal#3303)', () => {
     expect(save.getAttribute('aria-disabled')).toBe('true');
     await deliver({ type: 'success', status: 200, data: {} });
     await tick(6);
+    expect(document.activeElement).toBe(control);
+  });
+
+  it.each(['input[name="seconds"]', 'button[type="submit"]'])('%s keeps keyboard focus through a refusal (UX P2)', async (selector) => {
+    const root = mountIt({ read: ok(1800), canManage: true });
+    await tick();
+    type(root, '5');
+    const control = root.querySelector<HTMLInputElement>(selector)!;
+    control.focus();
+    await submitEnhancedWithResult(root.querySelector('form')!, { type: 'failure', status: 400, data: { teamDarkWindowError: 'No.' } });
+    await tick(3);
+    expect(root.querySelector('[role="alert"]')).not.toBeNull();
+    expect(control.disabled).toBe(false);
     expect(document.activeElement).toBe(control);
   });
 
