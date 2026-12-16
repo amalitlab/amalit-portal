@@ -1105,7 +1105,7 @@ export const ORG_TASK_MEMORY_IDS_QUERY = /* GraphQL */ `
 export const ORG_SYSTEM_MEMORY_IDS_QUERY = /* GraphQL */ `
   query OrgSystemMemoryIds($orgRef: ID!, $limit: Int, $offset: Int) {
     memories(orgRef: $orgRef, filter: { memoryClasses: [system] }, limit: $limit, offset: $offset) {
-      items { id appId }
+      items { id appId urn }
       total
     }
   }
