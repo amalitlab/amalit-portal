@@ -7,7 +7,11 @@ import { MEMORY_OWNER_PUBLIC_ORG_QUERY, MEMORY_SHARES_QUERY, VALIDATE_MEMORY_QUE
 import type { Organization } from '$lib/types';
 import { memoryOwnerOrgUrn } from '$lib/urn/memory-owner-attribution';
 import { parseUrn } from '$lib/urn/parse-urn';
+import { superValidate } from 'sveltekit-superforms/server';
+import { zod4 } from 'sveltekit-superforms/adapters';
 import type { Actions, PageServerLoad } from './$types';
+import { detachAppAttachment, detachAppFormId, readAppAttachments } from './app-attachments';
+import { detachAppAttachmentSchema } from './schema';
 
 export type MemoryOwnerAttribution =
   | { id: string; name: string; urn: string; source: 'member' | 'public' }
@@ -39,7 +43,7 @@ function isLegacyMemoryUrn(value: string | null | undefined): boolean {
 // Only the Info tab needs non-member attribution. Keeping this read out of the
 // shared memory layout avoids a second organization round trip on every other
 // tab, and keeps the sanitized projection separate from member-only `data.org`.
-export const load: PageServerLoad = async ({ parent, locals }) => {
+export const load: PageServerLoad = async ({ parent, locals, params }) => {
   const { graph, org, orgReadFailed } = await parent();
   let ownerAttribution: MemoryOwnerAttribution | null = null;
 
@@ -96,10 +100,19 @@ export const load: PageServerLoad = async ({ parent, locals }) => {
     }
   }
 
-  return { ownerAttribution, personalAccess };
+  // portal#3420: the memory's App attachments. Read last and never allowed to fail the page: the section says it could
+  // not load, which is not "withheld" (section left out) and not "none" (an empty list).
+  const [appAttachments, detachAppForm] = await Promise.all([
+    readAppAttachments(gqlClient(locals.token), graph.id),
+    superValidate(zod4(detachAppAttachmentSchema), { id: detachAppFormId(params.id), errors: false }),
+  ]);
+
+  return { ownerAttribution, personalAccess, appAttachments, detachAppForm };
 };
 
 export const actions: Actions = {
+  // portal#3420: detach every attachment of this memory to the App a row's handle names.
+  detachApp: detachAppAttachment,
   // hadron-portal#2837: on demand only, never from the loader (validateMemory scans
   // the whole memory). The ref is the route's, never the form's.
   validate: async ({ params, locals }) => {
