@@ -354,7 +354,11 @@ describe('AgentChat: the server-owned turn (#2994)', () => {
 
     it('a late success with a stage transition adds no reply, moves no stage and shows no toast there', async () => {
       await sendThenOpenOther();
+      const lists = () => bodies.filter((b) => b.url === '/api/agent-chat/list').length;
+      const before = lists();
       await land(moved());
+      // The sent chat's row still moved, so the list is read again.
+      expect(lists()).toBe(before + 1);
       expect(text()).toContain('hello there');
       expect(text()).not.toContain('late reply');
       expect(text()).not.toContain('NEXT-STAGE');
@@ -376,9 +380,14 @@ describe('AgentChat: the server-owned turn (#2994)', () => {
       await sendThenOpenOther();
       row('First chat').click();
       await until(() => reads() === 2 && text().includes('hello there'), 'the first chat again');
+      // Held, so what the screen shows before the reload returns is what is checked.
+      let release!: () => void;
+      resumeGate = new Promise<void>((r) => { release = r; });
       await land(json({ assistantMessage: 'late reply' }));
       await until(() => reads() === 3, 'the reload');
       expect(text()).not.toContain('late reply');
+      release();
+      await wait(30);
       expect(box().value).toBe('');
     });
   });

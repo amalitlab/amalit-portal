@@ -737,12 +737,19 @@
       return;
     }
     const { ok, status, body } = answer;
+    // portal#3429: the reader may have opened another chat while the send was out. Nothing about this answer belongs
+    // there: no bubble, stage, toast, rollback, draft or notice. A saved reply still moves this chat's list row.
+    if (destroyed || activeChatId !== chatId) {
+      sending = false;
+      if (!destroyed && (ok || body.partialTurn === true)) refreshChatList();
+      return;
+    }
+    // The same chat, left and reopened since, is a fresh window loaded from the server: it holds no optimistic bubble
+    // to take back, and it may already hold this turn's reply.
+    const reopened = windowGeneration !== issuedWindow;
     try {
       if (notStored) {
-        // The reader may have moved on while the send was out: this refusal is about one chat, and one window of it.
-        if (destroyed || activeChatId !== chatId) return;
-        // A reopened chat was loaded from the server, so it holds no optimistic bubble to take back.
-        if (windowGeneration === issuedWindow) messages = messages.slice(0, -1);
+        if (!reopened) messages = messages.slice(0, -1);
         input = text;
         setTurnError(typeof body.error === 'string' ? body.error : 'Turn failed');
         return;
@@ -758,17 +765,19 @@
         throw new Error(typeof body.error === 'string' ? body.error : 'Turn failed');
       }
 
-      // Assistant bubble
-      messages = [
-        ...messages,
-        {
-          role: 'assistant',
-          content: typeof body.assistantMessage === 'string' ? body.assistantMessage : '',
-          seq: nextOptimisticSeq(),
-          createdAt: new Date().toISOString(),
-        },
-      ];
-      scrollMessagesToBottom();
+      // Assistant bubble. A reopened window is reloaded below instead.
+      if (!reopened) {
+        messages = [
+          ...messages,
+          {
+            role: 'assistant',
+            content: typeof body.assistantMessage === 'string' ? body.assistantMessage : '',
+            seq: nextOptimisticSeq(),
+            createdAt: new Date().toISOString(),
+          },
+        ];
+        scrollMessagesToBottom();
+      }
 
       const newStageName = typeof body.newStageName === 'string' ? body.newStageName : '';
       const handoff = typeof body.conversationHandoff === 'string' ? body.conversationHandoff : '';
@@ -789,12 +798,13 @@
 
       applyRouting(chatId, body);
 
-      // Refresh the list so lastMessageAt + derived title update
-      refreshChatList();
+      // Refresh the list so lastMessageAt + derived title update. The reload does that itself.
+      if (reopened) await handlePartialTurn(chatId, windowGeneration, null);
+      else refreshChatList();
     } catch (e) {
       setTurnError(e instanceof Error ? e.message : 'Turn failed');
       // Rollback the optimistic user bubble
-      messages = messages.slice(0, -1);
+      if (!reopened) messages = messages.slice(0, -1);
       input = text;
     } finally {
       sending = false;
