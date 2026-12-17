@@ -101,8 +101,10 @@
   // represent is shown read-only and written back unchanged.
   const seededStart = untrack(() => seedConditionState(conversation.entryCondition));
   let startCondition = $state<UiCondition>(seededStart.ui);
-  let focusWasInStartForm = false;
-  let startFormEl: HTMLFormElement | null = null;
+  // portal#3433: the element that holds the reader's focus while a start post is in flight (null when
+  // the post began outside the form and the reader has not focused anything since).
+  let startPostFocus: HTMLElement | null = null;
+  let startPostPending = false;
   let saveButton = $state<HTMLButtonElement | null>(null);
   let startConditionUnrepresentable = $state<string | null>(seededStart.error);
   const initialStartForm = untrack(() => startConditionForm);
@@ -139,15 +141,19 @@
       // applied, and a confirmed Clear unmounts the button that held it. Note
       // whether focus was in the form, and hand it to Save afterwards.
       onSubmit({ formElement }) {
-        startFormEl = formElement;
-        focusWasInStartForm = formElement.contains(document.activeElement);
+        startPostPending = true;
+        startPostFocus = formElement.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
       },
       onUpdated() {
-        // Kit's reset has already put focus on body, so body alone cannot tell a
-        // reader who moved on during the post; onfocusin below clears the flag then.
-        if (focusWasInStartForm) {
-          focusWasInStartForm = false;
-          saveButton?.focus();
+        // Kit's reset has already put focus on body, so give it back to where the
+        // reader had it: onfocusin below follows them during the post. Clear is
+        // gone once the condition is, so Save stands in for it.
+        if (startPostPending) {
+          startPostPending = false;
+          const back = startPostFocus;
+          startPostFocus = null;
+          if (back?.isConnected && back.dataset.startIntent !== 'clear') back.focus();
+          else if (back) saveButton?.focus();
         }
         startData.update((current) => (
           current.condition === startConditionJson ? current : { ...current, condition: startConditionJson }
@@ -236,7 +242,7 @@
 <!-- portal#3433: a reader who focuses something else while a start post is in flight keeps their place. -->
 <svelte:document onfocusin={(e) => {
   const target = e.target as Node | null;
-  if (focusWasInStartForm && target && target !== document.body && !startFormEl?.contains(target)) focusWasInStartForm = false;
+  if (startPostPending && target instanceof HTMLElement && target !== document.body) startPostFocus = target;
 }} />
 
 <aside
@@ -399,6 +405,7 @@
               type="submit"
               name="intent"
               value="clear"
+              data-start-intent="clear"
               aria-disabled={$startSubmitting ? 'true' : undefined}
               onclick={(e) => { if ($startSubmitting) e.preventDefault(); }}
               class="min-h-11 rounded-lg px-2 text-xs text-zinc-600 hover:bg-zinc-100 hover:underline active:bg-zinc-200 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:active:bg-zinc-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:focus-visible:outline-white aria-disabled:opacity-50"

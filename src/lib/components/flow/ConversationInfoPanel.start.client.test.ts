@@ -253,8 +253,8 @@ describe('results the server answers with', () => {
       elsewhere.focus();
       await finish(okResult('save', 'Saved.'));
       await tick(5);
-      // Kit's reset blurs whatever holds focus; the restore must not then pull a reader who left the form back into it.
-      expect(document.activeElement).not.toBe(save);
+      // Kit's reset blurs whatever holds focus; the reader's own target gets it back, and Save does not take it.
+      expect(document.activeElement).toBe(elsewhere);
     } finally { elsewhere.remove(); }
   });
 
@@ -267,14 +267,18 @@ describe('results the server answers with', () => {
     expect(document.activeElement).toBe(document.body);
   });
 
-  it('keeps focus on Save after a refused save too', async () => {
+  it('a refused save returns focus to the field the reader is using, not to Save', async () => {
     const t = await open({ entryCondition: stored });
     const form = t.querySelector<HTMLFormElement>('form[action="?/updateEntryCondition"]')!;
     const save = t.querySelector<HTMLButtonElement>('button[value="save"]')!;
+    const field = [...form.querySelectorAll<HTMLElement>('select, input:not([type="hidden"]), textarea, button')].find((el) => el !== save && !(el as HTMLButtonElement).value?.match(/^(save|clear)$/));
+    expect(field).toBeTruthy();
     save.focus();
-    await submitEnhancedWithResult(form, { type: 'failure', status: 400, data: { form: { id: 'conversationEntryCondition', valid: false, errors: {}, posted: true, data: { systemMemoryId: 'mem-1', convLoc: 'conversations:demo', condition: JSON.stringify(stored), intent: 'save' }, message: { type: 'error', text: 'Refused.' } } } });
+    const { finish } = await submitEnhancedDeferred(form);
+    field!.focus();
+    await finish({ type: 'failure', status: 400, data: { form: { id: 'conversationEntryCondition', valid: false, errors: {}, posted: true, data: { systemMemoryId: 'mem-1', convLoc: 'conversations:demo', condition: JSON.stringify(stored), intent: 'save' }, message: { type: 'error', text: 'Refused.' } } } });
     await tick(5);
-    expect(document.activeElement).toBe(save);
+    expect(document.activeElement).toBe(field);
   });
 
   it('moves focus to Save when a confirmed Clear removes the Clear button', async () => {
