@@ -7,7 +7,8 @@
  * below SIMULATES that server default (it does not run the real server), so a query that omits `nodeType` sees an empty list, as QA did.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ORGANIZATIONS_QUERY } from '$lib/server/queries';
+import { AGENT_SYSTEM_MEMORY_IDENTITY_QUERY } from '$lib/server/agent-profile';
+import { CONVERSATION_EDITOR_AGENT_QUERY } from '$lib/server/editor-agent';
 
 const mockRequest = vi.fn();
 vi.mock('$lib/server/api', () => ({
@@ -28,14 +29,10 @@ const UNQUALIFIED_EXCLUDED = ['system', 'chat-message'];
 beforeEach(() => {
   mockRequest.mockReset();
   mockRequest.mockImplementation(async (query: string, vars?: Record<string, unknown>) => {
-    if (query === ORGANIZATIONS_QUERY) {
-      return {
-        organizations: {
-          items: [{ id: 'org-a', name: 'A', urn: 'u', agents: [{ id: 'agent-aaa', organizationId: 'org-a', systemMemoryId: 'sys-mem-a' }] }],
-          total: 1,
-        },
-      };
+    if (query === CONVERSATION_EDITOR_AGENT_QUERY) {
+      return { agent: { id: 'agent-aaa', organizationId: 'org-a', systemMemoryId: 'sys-mem-a' } };
     }
+    if (query === AGENT_SYSTEM_MEMORY_IDENTITY_QUERY) return { memory: { id: 'sys-mem-a', name: 'System', urn: 'u' } };
     if (query.includes('findNodes')) {
       if (vars?.offset) return { findNodes: { hits: [] } };
       const qualified = vars?.nodeType as string | undefined;

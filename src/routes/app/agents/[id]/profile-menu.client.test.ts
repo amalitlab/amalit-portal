@@ -41,7 +41,8 @@ it.each([true, false])('offers the conversation editor only when the instruction
   const m = mountComponent(Page as never, { data, form: null } as never); mounted.push(m); await tick(5);
   const tab = (label: string) => [...m.target.querySelectorAll('[role=tab]')].find((x) => x.textContent?.trim() === label);
   expect(!!tab('Chatbot Control')).toBe(!unreadable);
-  (m.target.querySelector('[aria-label="Agent actions"]') as HTMLButtonElement).click(); await tick(5);
+  // With nothing else to offer, an unreadable Agent has no actions button at all.
+  (m.target.querySelector('[aria-label="Agent actions"]') as HTMLButtonElement | null)?.click(); await tick(5);
   expect(!!m.target.querySelector('[role=menuitem][href="/app/agents/a/conversations"]')).toBe(!unreadable);
   (tab('Settings') as HTMLButtonElement).click(); await tick(5);
   expect(!!m.target.querySelector('#panel-settings a[href="/app/agents/a/conversations"]')).toBe(!unreadable);
