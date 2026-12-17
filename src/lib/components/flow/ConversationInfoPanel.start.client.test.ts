@@ -55,13 +55,42 @@ const move = (t: HTMLElement, label: string) =>
   t.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
 
 describe('Start section', () => {
-  it('is absent for a setup or fallback conversation (Q13)', async () => {
-    for (const over of [{ isSetup: true, startOrder: null, startTotal: null }, { isFallback: true, startOrder: null, startTotal: null }]) {
-      const t = await open(over);
-      expect(t.textContent).not.toContain('Start order');
-      expect(t.querySelector('#convStartHeading')).toBeNull();
-      mounted?.unmount();
-    }
+  // portal#3056 item 1, hrn:node:hadronmemory.com:specs:cor:cht:020:02: setup and fallback are judged by their condition like the rest, and
+  // still carry no start order.
+  it.each([['setup', { isSetup: true }], ['fallback', { isFallback: true }]])('shows the builder, and no order, for a %s conversation', async (_k, flag) => {
+    const t = await open({ ...flag, startOrder: null, startTotal: null });
+    expect(t.querySelector('#convStartHeading')?.textContent).toContain('Start');
+    expect(t.textContent).toContain('Starts a chat when:');
+    expect(t.textContent).toContain('Always');
+    expect(t.querySelector('button[value="save"]')).not.toBeNull();
+    expect(t.textContent).not.toContain('Start order');
+    expect(t.textContent).not.toContain('Only conversation');
+    expect(t.querySelector('form[action="?/moveConversation"]')).toBeNull();
+    expect(move(t, 'Move earlier')).toBeNull();
+    expect(move(t, 'Move later')).toBeNull();
+  });
+
+  it.each([['setup', { isSetup: true }], ['fallback', { isFallback: true }]])('shows a stored condition, and Clear, for a %s conversation', async (_k, flag) => {
+    const t = await open({ ...flag, startOrder: null, startTotal: null, entryCondition: { '==': [{ var: 'memory.a' }, 1] } });
+    expect(t.querySelector('button[value="clear"]')?.textContent).toContain('Clear');
+    expect(t.textContent).not.toContain('Always');
+  });
+
+  it.each([['setup', { isSetup: true }], ['fallback', { isFallback: true }]])('offers a %s conversation only memory and agent facts', async (_k, flag) => {
+    const t = await open({ ...flag, startOrder: null, startTotal: null, entryCondition: { '==': [{ var: 'memory.a' }, 1] } });
+    const options = [...t.querySelectorAll('datalist option')].map((o) => (o as HTMLOptionElement).value);
+    expect(options.length).toBeGreaterThan(0);
+    expect(options.filter((v) => v.startsWith('chat.') || v.startsWith('message.'))).toEqual([]);
+  });
+
+  it.each([['setup', { isSetup: true }], ['fallback', { isFallback: true }]])('tells the author a %s conversation can still open when its condition fails', async (_k, flag) => {
+    const t = await open({ ...flag, startOrder: null, startTotal: null });
+    expect(t.querySelector('[data-testid="start-fallthrough"]')?.textContent).toContain('It can still open when its condition fails');
+    expect(t.querySelector('[data-testid="start-fallthrough"]')?.textContent).toContain("If no conversation's condition holds, the setup conversation opens, then the fallback.");
+  });
+
+  it('gives an ordinary conversation no fall-through note', async () => {
+    expect((await open()).querySelector('[data-testid="start-fallthrough"]')).toBeNull();
   });
 
   it('says "Start order: 2 of 4" with Move earlier and Move later', async () => {
