@@ -220,7 +220,7 @@
     onResult: ({ result }) => { if (result.type === 'success') editEndFor = null; },
   });
   const endError = $derived(
-    scopedActionError<UpdateShareEndForm>(form, 'updateShareEnd', $endMessage, $endErrors, ['granteeRef', 'role', 'clear', '_kind']) ?? unconfirmedPostText($endMessage),
+    scopedActionError<UpdateShareEndForm>(form, 'updateShareEnd', $endMessage, $endErrors, ['endsAt', 'granteeRef', 'role', 'clear', '_kind']) ?? unconfirmedPostText($endMessage),
   );
   // One row's end-time form is open at a time, keyed on the grantee like the revoke confirm.
   let editEndFor = $state<string | null>(null);
