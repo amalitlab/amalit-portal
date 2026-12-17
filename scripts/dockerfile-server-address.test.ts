@@ -2,92 +2,113 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 /**
- * AT0.15485: the Dockerfile takes the server address as a build input for an
- * image served against another hadron-server, WITHOUT changing the image we
- * build for our own. Docker builds the LAST stage when no --target is given, and
- * a stage's cache key is its instruction text plus its parents', so "our image
- * is unchanged" is a property of the file's shape, pinned here:
- *   - the default path keeps its Doppler build, its Doppler runtime and stays last;
- *   - the own-server path is a separate target that never touches Doppler and
- *     refuses to build without the address.
+ * AT0.15485: a second Dockerfile takes the server address as a build arg for an
+ * image served against another hadron-server, and our own image is built from a
+ * Dockerfile that does not change. They are separate FILES on purpose: with a
+ * second target in one file, a builder that does not skip unused stages (the
+ * legacy one) would build it on every plain `docker build .`, and its required-arg
+ * guard would fail our own build (blind and local reviews, portal#3454).
  */
 
-const dockerfile = readFileSync(new URL('../Dockerfile', import.meta.url), 'utf8');
+const own = read('../Dockerfile.own-server');
+const dflt = read('../Dockerfile');
 
-type Stage = { name: string | null; from: string; body: string };
-
-function stages(src: string): Stage[] {
-  const out: Stage[] = [];
-  let cur: Stage | null = null;
-  for (const line of src.split('\n')) {
-    const m = /^FROM\s+(\S+)(?:\s+AS\s+(\S+))?\s*$/i.exec(line);
-    if (m) {
-      cur = { name: m[2] ?? null, from: m[1], body: '' };
-      out.push(cur);
-    } else if (cur && !/^\s*#/.test(line)) cur.body += `${line}\n`; // instructions only: a comment is not part of a layer
-  }
-  return out;
+function read(rel: string): string {
+  return readFileSync(new URL(rel, import.meta.url), 'utf8');
 }
 
-const all = stages(dockerfile);
-const last = all[all.length - 1];
-const own = all.find((s) => s.name === 'own-server');
-const ownBuild = all.find((s) => s.name === 'build-own-server');
+/** Instructions only, one per line: comments and blank lines are not part of a layer. */
+function instructions(src: string): string[] {
+  return src.split('\n').filter((l) => l.trim() !== '' && !/^\s*#/.test(l));
+}
 
-describe('the default image (no --target) is the one built today', () => {
-  it('is the last stage, anonymous, with the Doppler runtime', () => {
-    expect(last.name).toBeNull();
-    expect(last.body).toContain('CMD ["doppler", "run", "--", "node", "build"]');
-    expect(last.body).toContain('COPY --from=build /app/build ./build');
+describe('our own image: Dockerfile is exactly what it was', () => {
+  // The whole file, instruction by instruction. Any added ARG, ENV, stage or
+  // changed command is a change to the image we ship and must be a decision, not
+  // a side effect of an own-server change.
+  it('has the instructions it had before AT0.15485', () => {
+    expect(instructions(dflt)).toEqual([
+      'FROM node:22-alpine AS build',
+      'RUN apk add --no-cache curl gnupg && \\',
+      "    curl -sLf --retry 3 --tlsv1.2 --proto \"=https\" 'https://cli.doppler.com/install.sh' | sh && \\",
+      '    apk del curl gnupg',
+      'RUN corepack enable',
+      'WORKDIR /app',
+      'COPY package.json pnpm-lock.yaml ./',
+      'RUN pnpm install --frozen-lockfile',
+      'COPY . .',
+      'ARG DOPPLER_TOKEN',
+      'RUN doppler run -- pnpm run build',
+      'FROM node:22-alpine',
+      'RUN apk add --no-cache curl gnupg && \\',
+      "    curl -sLf --retry 3 --tlsv1.2 --proto \"=https\" 'https://cli.doppler.com/install.sh' | sh && \\",
+      '    apk del curl gnupg',
+      'WORKDIR /app',
+      'COPY --from=build /app/build ./build',
+      'COPY --from=build /app/package.json ./',
+      'COPY --from=build /app/node_modules ./node_modules',
+      'EXPOSE 10400',
+      'CMD ["doppler", "run", "--", "node", "build"]',
+    ]);
   });
 
-  it('builds with Doppler, from the same dependency layers', () => {
-    const build = all.find((s) => s.name === 'build');
-    expect(build).toBeDefined();
-    expect(build!.body).toContain('ARG DOPPLER_TOKEN');
-    expect(build!.body).toContain('RUN doppler run -- pnpm run build');
-  });
-
-  it('does not take the server address as an argument', () => {
-    expect(last.body).not.toContain('PUBLIC_SERVER_URL');
-    expect(all.find((s) => s.name === 'build')!.body).not.toContain('PUBLIC_SERVER_URL');
+  it('knows nothing of the own-server image', () => {
+    expect(dflt).not.toContain('PUBLIC_SERVER_URL');
+    expect(dflt).not.toContain('own-server');
   });
 });
 
-describe('the own-server target', () => {
-  it('exists as a build stage and a runtime stage, both before the default one', () => {
-    expect(ownBuild).toBeDefined();
-    expect(own).toBeDefined();
-    expect(all.indexOf(own!)).toBeLessThan(all.length - 1);
-    expect(all.indexOf(ownBuild!)).toBeLessThan(all.length - 1);
+describe('Dockerfile.own-server', () => {
+  const lines = instructions(own);
+  const stageFroms = lines.filter((l) => l.startsWith('FROM '));
+
+  it('is a build stage and a runtime stage, the runtime one last', () => {
+    expect(stageFroms).toEqual(['FROM node:22-alpine AS build', 'FROM node:22-alpine']);
   });
 
   it('takes the address as the PUBLIC_SERVER_URL build arg and refuses to build without it', () => {
-    expect(ownBuild!.body).toMatch(/^ARG PUBLIC_SERVER_URL$/m);
-    expect(ownBuild!.body).toMatch(/test -n "\$PUBLIC_SERVER_URL"/);
+    expect(lines).toContain('ARG PUBLIC_SERVER_URL');
+    expect(own).toMatch(/RUN test -n "\$PUBLIC_SERVER_URL"/);
   });
 
-  it('proves the address was baked, right after the build', () => {
-    const b = ownBuild!.body;
-    expect(b.indexOf('pnpm run build')).toBeGreaterThan(-1);
-    expect(b.indexOf('scripts/assert-baked-server-origin.mjs')).toBeGreaterThan(b.indexOf('pnpm run build'));
+  it('builds, and only then proves the address was baked', () => {
+    const build = lines.indexOf('RUN pnpm run build');
+    expect(build).toBeGreaterThan(-1);
+    expect(lines.indexOf('RUN node scripts/assert-baked-server-origin.mjs')).toBe(build + 1);
+    expect(lines.indexOf('RUN pnpm run build')).toBeGreaterThan(lines.findIndex((l) => l.startsWith('RUN test -n')));
   });
 
-  it('runs no Doppler command in its two stages (the CLI sits in the shared deps layer, and the final stage has none)', () => {
-    expect(ownBuild!.body.toLowerCase()).not.toContain('doppler');
-    expect(own!.body.toLowerCase()).not.toContain('doppler');
+  it('runs no Doppler command and installs no Doppler CLI, anywhere in the file', () => {
+    expect(lines.join('\n').toLowerCase()).not.toContain('doppler');
   });
 
   it('defaults the runtime address to the one baked in, and does not run as root', () => {
-    expect(own!.body).toMatch(/^ARG PUBLIC_SERVER_URL$/m);
-    expect(own!.body).toMatch(/^ENV PUBLIC_SERVER_URL=\$PUBLIC_SERVER_URL$/m);
-    expect(own!.body).toMatch(/^USER node$/m);
+    const runtime = lines.slice(lines.lastIndexOf('FROM node:22-alpine'));
+    expect(runtime).toContain('ARG PUBLIC_SERVER_URL');
+    expect(runtime).toContain('ENV PUBLIC_SERVER_URL=$PUBLIC_SERVER_URL');
+    expect(runtime).toContain('USER node');
   });
 
-  it('runs node directly and serves the same port', () => {
-    expect(own!.body).toContain('CMD ["node", "build"]');
-    expect(own!.body).toContain('EXPOSE 10400');
-    expect(own!.body).toContain('COPY --from=build-own-server /app/build ./build');
+  it('runs node directly, serves the same port and ships the same three things', () => {
+    expect(lines).toContain('CMD ["node", "build"]');
+    expect(lines).toContain('EXPOSE 10400');
+    for (const p of ['build ./build', 'package.json ./', 'node_modules ./node_modules']) {
+      expect(lines).toContain(`COPY --from=build /app/${p}`);
+    }
+  });
+
+  it('installs the same way our own image does (so the two files cannot drift apart)', () => {
+    const shared = [
+      'RUN corepack enable',
+      'WORKDIR /app',
+      'COPY package.json pnpm-lock.yaml ./',
+      'RUN pnpm install --frozen-lockfile',
+      'COPY . .',
+    ];
+    for (const file of [instructions(dflt), lines]) {
+      const at = file.indexOf(shared[0]);
+      expect(file.slice(at, at + shared.length)).toEqual(shared);
+    }
   });
 });
 
@@ -98,8 +119,8 @@ describe('the CI job that proves the own-server image builds', () => {
     .filter((l) => !/^\s*#/.test(l))
     .join('\n');
 
-  it('builds the own-server target with a placeholder address', () => {
-    expect(instructions).toContain('--target own-server --build-arg PUBLIC_SERVER_URL="$SERVER"');
+  it('builds Dockerfile.own-server with a placeholder address', () => {
+    expect(instructions).toContain('-f Dockerfile.own-server --build-arg PUBLIC_SERVER_URL="$SERVER"');
     expect(instructions).toMatch(/SERVER: https:\/\/api\.example\.com/);
   });
 

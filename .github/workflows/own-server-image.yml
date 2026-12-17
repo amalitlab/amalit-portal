@@ -1,4 +1,4 @@
-# AT0.15485 — prove the `own-server` Docker target builds and starts WITHOUT our
+# AT0.15485 — prove `Dockerfile.own-server` builds and starts WITHOUT our
 # Doppler token or any value from our Doppler config.
 #
 # An image for another hadron-server takes the server address as a build arg
@@ -38,15 +38,15 @@ jobs:
 
       - name: The build refuses to run without the server address
         run: |
-          if docker build --progress=plain --target own-server -t "$IMAGE:no-arg" . > no-arg.log 2>&1; then
-            echo "::error::the own-server target built without PUBLIC_SERVER_URL" >&2
+          if docker build --progress=plain -f Dockerfile.own-server -t "$IMAGE:no-arg" . > no-arg.log 2>&1; then
+            echo "::error::Dockerfile.own-server built without PUBLIC_SERVER_URL" >&2
             exit 1
           fi
           # Refused for the right reason, not for a network error or a broken layer.
           grep -qF 'build arg PUBLIC_SERVER_URL is required' no-arg.log || { cat no-arg.log; echo "::error::it failed, but not on the missing address" >&2; exit 1; }
 
-      - name: Build the own-server target, no token, nothing pushed
-        run: docker build --target own-server --build-arg PUBLIC_SERVER_URL="$SERVER" -t "$IMAGE:ci" .
+      - name: Build Dockerfile.own-server, no token, nothing pushed
+        run: docker build -f Dockerfile.own-server --build-arg PUBLIC_SERVER_URL="$SERVER" -t "$IMAGE:ci" .
 
       - name: The image has no Doppler
         run: |

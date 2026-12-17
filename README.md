@@ -47,26 +47,26 @@ The match is on the exact origin (scheme, host and port), not on the machine: `h
 
 ## Building an image for another hadron-server
 
-The portal fixes its server's origin at BUILD time: `svelte.config.js` puts it in the CSP `connect-src`, the one cross-origin call the browser makes (the sign-in POST). A portal served against a different hadron-server therefore needs its own image. Our own image is the default build and does not change; the `own-server` target is the one that takes the address:
+The portal fixes its server's origin at BUILD time: `svelte.config.js` puts it in the CSP `connect-src`, which is what lets the browser's sign-in POST reach that server. A portal served against a different hadron-server therefore needs its own image. Our own image is built from `Dockerfile` and nothing about it changes; `Dockerfile.own-server` is the separate file that takes the address:
 
 ```bash
-docker build --target own-server \
+docker build -f Dockerfile.own-server \
   --build-arg PUBLIC_SERVER_URL=https://<the server's origin> \
   -t hadron-portal:<tag> .
 ```
 
-- The build refuses to start without `PUBLIC_SERVER_URL`, and fails if the address did not end up in the built CSP (`scripts/assert-baked-server-origin.mjs`).
-- It never runs Doppler, in the build or in the container (the Doppler CLI sits in the shared dependency layer of the build stage, which is not shipped): the image runs `node build`, and every runtime variable comes from the container's environment.
+- The build refuses to start without `PUBLIC_SERVER_URL`, and fails if the address did not end up in the built CSP `connect-src` (`scripts/assert-baked-server-origin.mjs`).
+- It never runs Doppler, in the build or in the container, and does not install it: the image runs `node build` as the `node` user, and every runtime variable comes from the container's environment.
+- It is a separate file so that no builder, BuildKit or not, can build it by accident when our own image is built from `Dockerfile`. The install steps of both files are kept identical by a test.
 - Build from a clean checkout of the commit you mean to ship (the build context is the whole directory, `.env` files included; the build arg wins over them, because `svelte.config.js` reads the process environment, but a clean checkout keeps them out of the image's build stage).
-- It needs BuildKit (the default since Docker 23). A plain `docker build .` still builds only our own image, which is the last stage.
 
 Set these when you run it:
 
 | Variable | Value |
 |---|---|
-| `PUBLIC_SERVER_URL` | defaults to the build arg's address; links and ceremony checks read it at runtime, so override it only on purpose |
+| `PUBLIC_SERVER_URL` | defaults to the build arg's address. At runtime it sets the links, the ceremony origin and the CSP `form-action`. Nothing checks at start that it equals the baked address: a different value leaves the sign-in POST blocked by `connect-src`, so override it only on purpose |
 | `LOCAL_SERVER_URL` | how the portal's container reaches the server, server-side only |
-| `PUBLIC_ASSET_STORAGE_ORIGIN` | the origin of the object store the browser uploads to (the server's `ASSET_STORAGE_ENDPOINT` origin); read at start and added to the CSP then, never at build time |
+| `PUBLIC_ASSET_STORAGE_ORIGIN` | the origin of the object store the browser uploads to (the server's `ASSET_STORAGE_ENDPOINT` origin); read at start and added to `connect-src` then, never at build time |
 | `ORIGIN` | the portal's own public origin, which adapter-node needs behind a proxy; `PORT` defaults to 10400 |
 | `PUBLIC_TURNSTILE_SITE_KEY`, `PUBLIC_HADRON_GITHUB_APP_SLUG` | optional |
 
