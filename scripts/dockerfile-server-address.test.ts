@@ -1,0 +1,86 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+
+/**
+ * AT0.15485: the Dockerfile takes the server address as a build input for an
+ * image served against another hadron-server, WITHOUT changing the image we
+ * build for our own. Docker builds the LAST stage when no --target is given, and
+ * a stage's cache key is its instruction text plus its parents', so "our image
+ * is unchanged" is a property of the file's shape, pinned here:
+ *   - the default path keeps its Doppler build, its Doppler runtime and stays last;
+ *   - the own-server path is a separate target that never touches Doppler and
+ *     refuses to build without the address.
+ */
+
+const dockerfile = readFileSync(new URL('../Dockerfile', import.meta.url), 'utf8');
+
+type Stage = { name: string | null; from: string; body: string };
+
+function stages(src: string): Stage[] {
+  const out: Stage[] = [];
+  let cur: Stage | null = null;
+  for (const line of src.split('\n')) {
+    const m = /^FROM\s+(\S+)(?:\s+AS\s+(\S+))?\s*$/i.exec(line);
+    if (m) {
+      cur = { name: m[2] ?? null, from: m[1], body: '' };
+      out.push(cur);
+    } else if (cur) cur.body += `${line}\n`;
+  }
+  return out;
+}
+
+const all = stages(dockerfile);
+const last = all[all.length - 1];
+const own = all.find((s) => s.name === 'own-server');
+const ownBuild = all.find((s) => s.name === 'build-own-server');
+
+describe('the default image (no --target) is the one built today', () => {
+  it('is the last stage, anonymous, with the Doppler runtime', () => {
+    expect(last.name).toBeNull();
+    expect(last.body).toContain('CMD ["doppler", "run", "--", "node", "build"]');
+    expect(last.body).toContain('COPY --from=build /app/build ./build');
+  });
+
+  it('builds with Doppler, from the same dependency layers', () => {
+    const build = all.find((s) => s.name === 'build');
+    expect(build).toBeDefined();
+    expect(build!.body).toContain('ARG DOPPLER_TOKEN');
+    expect(build!.body).toContain('RUN doppler run -- pnpm run build');
+  });
+
+  it('does not take the server address as an argument', () => {
+    expect(last.body).not.toContain('PUBLIC_SERVER_URL');
+    expect(all.find((s) => s.name === 'build')!.body).not.toContain('PUBLIC_SERVER_URL');
+  });
+});
+
+describe('the own-server target', () => {
+  it('exists as a build stage and a runtime stage, both before the default one', () => {
+    expect(ownBuild).toBeDefined();
+    expect(own).toBeDefined();
+    expect(all.indexOf(own!)).toBeLessThan(all.length - 1);
+    expect(all.indexOf(ownBuild!)).toBeLessThan(all.length - 1);
+  });
+
+  it('takes the address as the PUBLIC_SERVER_URL build arg and refuses to build without it', () => {
+    expect(ownBuild!.body).toMatch(/^ARG PUBLIC_SERVER_URL$/m);
+    expect(ownBuild!.body).toMatch(/test -n "\$PUBLIC_SERVER_URL"/);
+  });
+
+  it('proves the address was baked, right after the build', () => {
+    const b = ownBuild!.body;
+    expect(b.indexOf('pnpm run build')).toBeGreaterThan(-1);
+    expect(b.indexOf('scripts/assert-baked-server-origin.mjs')).toBeGreaterThan(b.indexOf('pnpm run build'));
+  });
+
+  it('never touches Doppler, in the build or at runtime', () => {
+    expect(ownBuild!.body.toLowerCase()).not.toContain('doppler');
+    expect(own!.body.toLowerCase()).not.toContain('doppler');
+  });
+
+  it('runs node directly and serves the same port', () => {
+    expect(own!.body).toContain('CMD ["node", "build"]');
+    expect(own!.body).toContain('EXPOSE 10400');
+    expect(own!.body).toContain('COPY --from=build-own-server /app/build ./build');
+  });
+});
