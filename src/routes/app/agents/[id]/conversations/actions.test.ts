@@ -34,7 +34,7 @@ beforeEach(() => {
 });
 
 async function runAction(
-  name: 'addConversation' | 'addStage' | 'updateEdge' | 'updateExtractionSpec' | 'updateGoals' | 'moveConversation' | 'updateEntryCondition' | 'updatePrompt' | 'addEdge' | 'savePosition',
+  name: 'addConversation' | 'addStage' | 'updateEdge' | 'updateExtractionSpec' | 'updateGoals' | 'updateEntryCondition' | 'updatePrompt' | 'addEdge' | 'savePosition',
   fields: Record<string, string>,
 ) {
   const { actions } = await import('./+page.server');
@@ -775,81 +775,11 @@ function routeConversationTraffic(
   return writes;
 }
 
-describe('moveConversation (start order, B4)', () => {
-  const rows: Row[] = [
-    { id: 'c1', loc: 'conversations:a', seq: 10 },
-    { id: 'c2', loc: 'conversations:b', seq: 20 },
-    { id: 'c3', loc: 'conversations:c', seq: 30 },
-    { id: 'c4', loc: 'conversations:setup', seq: null, data: { isSetup: true } },
-  ];
-
-  it('writes only seq for the two swapped conversations, never data', async () => {
-    const writes = routeConversationTraffic(rows);
-    const result = await runAction('moveConversation', {
-      systemMemoryId: 'mem-1', convLoc: 'conversations:b', direction: 'earlier',
-    });
-    expect(result).toMatchObject({ form: { valid: true, message: { type: 'success' } } });
-    expect(writes.map((w) => w.input)).toEqual([
-      { memoryRef: 'mem-1', loc: 'conversations:a', seq: 20 },
-      { memoryRef: 'mem-1', loc: 'conversations:b', seq: 10 },
-    ]);
-    expect(writes.every((w) => !('data' in w.input))).toBe(true);
-  });
-
-  it('renumbers every ordinary conversation 1..n when one has no seq, leaving setup alone', async () => {
-    const writes = routeConversationTraffic([
-      { id: 'c1', loc: 'conversations:a', seq: null },
-      { id: 'c2', loc: 'conversations:b', seq: 7 },
-      { id: 'c3', loc: 'conversations:setup', seq: null, data: { isSetup: true } },
-    ]);
-    await runAction('moveConversation', { systemMemoryId: 'mem-1', convLoc: 'conversations:a', direction: 'earlier' });
-    // Displayed order b (7), a (no seq, so last); after the move a, b.
-    expect(writes.map((w) => [w.loc, w.input.seq])).toEqual([
-      ['conversations:a', 1],
-      ['conversations:b', 2],
-    ]);
-  });
-
-  it('stops at the first refused write: earlier writes stay, later ones are never attempted, and the error says it was partial', async () => {
-    const writes = routeConversationTraffic(
-      [
-        { id: 'c1', loc: 'conversations:a', seq: null },
-        { id: 'c2', loc: 'conversations:b', seq: null },
-        { id: 'c3', loc: 'conversations:c', seq: null },
-      ],
-      { failWriteAt: 1 },
-    );
-    const result = (await runAction('moveConversation', {
-      systemMemoryId: 'mem-1', convLoc: 'conversations:c', direction: 'earlier',
-    })) as { status: number; data: { form: { message: { type: string; text: string } } } };
-    // Plan: a=1, c=2, b=3. Write 0 (a→1) lands, write 1 (c→2) is refused, b→3 is never tried.
-    expect(writes).toHaveLength(2);
-    expect(writes.every((w) => !('data' in w.input))).toBe(true);
-    expect(result.status).toBe(500);
-    expect(result.data.form.message).toEqual({ type: 'error', text: 'Start order was only partly saved, so the order shown may be out of date. Reload it, then try again.' });
-  });
-
-  it('does not show the raw server message for a refused write', async () => {
-    routeConversationTraffic(rows, { failWriteAt: 0, failWith: { response: { errors: [{ message: 'secret internals', extensions: { code: 'SOMETHING_ODD' } }] } } });
-    const result = (await runAction('moveConversation', {
-      systemMemoryId: 'mem-1', convLoc: 'conversations:b', direction: 'earlier',
-    })) as { data: { form: { message: { text: string } } } };
-    expect(result.data.form.message.text).not.toContain('secret internals');
-  });
-
-  it('does nothing for a move off the end of the order', async () => {
-    const writes = routeConversationTraffic(rows);
-    const result = await runAction('moveConversation', { systemMemoryId: 'mem-1', convLoc: 'conversations:a', direction: 'earlier' });
-    expect(result).toMatchObject({ form: { valid: true } });
-    expect(writes).toEqual([]);
-  });
-
-  it('rejects a stage loc and an unknown direction before any request', async () => {
-    const bad1 = (await runAction('moveConversation', { systemMemoryId: 'mem-1', convLoc: 'conversations:a:s', direction: 'earlier' })) as { status: number };
-    const bad2 = (await runAction('moveConversation', { systemMemoryId: 'mem-1', convLoc: 'conversations:a', direction: 'sideways' })) as { status: number };
-    expect(bad1.status).toBe(400);
-    expect(bad2.status).toBe(400);
-    expect(mockRequest).not.toHaveBeenCalled();
+// portal#3056: the portal offers no start order, so no action writes `seq`.
+describe('start order', () => {
+  it('has no action that moves a conversation', async () => {
+    const { actions } = await import('./+page.server');
+    expect(Object.keys(actions)).not.toContain('moveConversation');
   });
 });
 
@@ -1380,14 +1310,7 @@ describe('savePosition', () => {
 describe('the kind door, across every routed write', () => {
   /** Reads (the calls carrying `ref`) serve `node`; writes resolve. */
   function serve(node: Record<string, unknown>) {
-    mockRequest.mockImplementation(async (query: string, vars: Record<string, unknown>) => {
-      // moveConversation lists the conversations before it writes (S7).
-      if (typeof query === 'string' && query.includes('findNodes')) {
-        return vars?.offset ? { findNodes: { hits: [] } } : { findNodes: { hits: [
-          { node: { id: 'c1', memoryId: 'mem-1', loc: 'conversations:demo', seq: 1, data: {} } },
-          { node: { id: 'c2', memoryId: 'mem-1', loc: 'conversations:other', seq: 2, data: {} } },
-        ] } };
-      }
+    mockRequest.mockImplementation(async (_query: string, vars: Record<string, unknown>) => {
       return vars && 'ref' in vars ? { node } : {};
     });
   }
@@ -1420,9 +1343,6 @@ describe('the kind door, across every routed write', () => {
     ['updateEntryCondition', 'updateEntryCondition', {
       systemMemoryId: 'mem-1', convLoc: 'conversations:demo',
       condition: JSON.stringify({ '==': [{ var: 'memory.a' }, 1] }), intent: 'save',
-    }],
-    ['moveConversation', 'moveConversation', {
-      systemMemoryId: 'mem-1', convLoc: 'conversations:other', direction: 'earlier',
     }],
   ];
 
