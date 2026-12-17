@@ -385,6 +385,11 @@ jobs:
       - name: Check Subscriptions Add form layout
         run: pnpm test:subscriptions-add-form-layout
 
+      # portal#3432: a condition clause's remove button stays clear of its Value input in a narrow
+      # builder, down to the side panels at 390px (real Chromium, compiled CSS, the real ConditionBuilder).
+      - name: Check condition clause layout
+        run: pnpm test:condition-clause-layout
+
       - name: Check memory share Shared-by cell containment (portal#2509)
         run: pnpm test:memory-shares-granted-by-layout
 
