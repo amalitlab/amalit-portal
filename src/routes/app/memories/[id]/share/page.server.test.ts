@@ -345,8 +345,8 @@ describe('share mutation documents (hadron-server#4137, portal#2455)', () => {
       [q.CREATE_MEMORY_SHARE_MUTATION, 'createMemoryShare'],
       [q.UPDATE_MEMORY_SHARE_ROLE_MUTATION, 'updateMemoryShareRole'],
     ] as const) {
-      expect(doc).toContain('($memoryRef: ID!, $granteeRef: ID!, $role: MemoryShareRole!)');
-      expect(doc).toContain(`${field}(memoryRef: $memoryRef, granteeRef: $granteeRef, role: $role)`);
+      expect(doc).toContain('($memoryRef: ID!, $granteeRef: ID!, $role: MemoryShareRole!');
+      expect(doc).toContain(`${field}(memoryRef: $memoryRef, granteeRef: $granteeRef, role: $role`);
       expect(doc).not.toContain('memoryId');
     }
   });

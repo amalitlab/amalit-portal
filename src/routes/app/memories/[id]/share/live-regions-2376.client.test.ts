@@ -11,7 +11,7 @@ import { mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
 import { reactiveProps } from '$lib/test/reactiveProps.svelte';
 import { setStubPage } from '$lib/test/stubs/app-stores';
 import { expectLiveRegionLifecycle } from '$lib/test/expectLiveRegionLifecycle';
-import { createShareSchema, revokeShareSchema, updateShareRoleSchema } from './schema';
+import { createShareSchema, revokeShareSchema, updateShareEndSchema, updateShareRoleSchema } from './schema';
 import Page from './+page.svelte';
 
 let mounted: Mounted<Record<string, unknown>> | undefined;
@@ -24,12 +24,13 @@ const owner = { id: 'owner-1', handle: 'holger', roles: [] };
 
 async function open() {
   setStubPage('https://example.test/app/memories/mem-1/share', { id: 'mem-1' });
-  const [createForm, roleForm, revokeForm] = await Promise.all([
+  const [createForm, roleForm, revokeForm, endForm] = await Promise.all([
     superValidate({ granteeRef: '', role: 'reader' as const }, zod4(createShareSchema), { errors: false }),
     superValidate(zod4(updateShareRoleSchema), { errors: false }),
     superValidate(zod4(revokeShareSchema), { errors: false }),
+    superValidate(zod4(updateShareEndSchema), { errors: false }),
   ]);
-  const base = { createForm, roleForm, revokeForm, shares: [] };
+  const base = { createForm, roleForm, revokeForm, endForm, shares: [] };
   const props = reactiveProps<Record<string, unknown>>({ data: { ...base, shareMemory: memory(), user: owner }, form: null });
   mounted = mountComponent(Page as never, props as never) as Mounted<Record<string, unknown>>;
   await tick();

@@ -9,7 +9,7 @@ import { superValidate } from 'sveltekit-superforms';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
 import { setStubPage } from '$lib/test/stubs/app-stores';
-import { createShareSchema, revokeShareSchema, updateShareRoleSchema } from './schema';
+import { createShareSchema, revokeShareSchema, updateShareEndSchema, updateShareRoleSchema } from './schema';
 import Page from './+page.svelte';
 
 let mounted: Mounted<Record<string, unknown>> | undefined;
@@ -25,10 +25,11 @@ const TEXT: Record<Which, string> = {
 /** Mount the page as the memory's owner with ONE form carrying an unconfirmed-POST error message. */
 async function mountWithError(which: Which): Promise<HTMLElement> {
   setStubPage('https://example.test/app/memories/mem-1/share', { id: 'mem-1' });
-  const [createForm, roleForm, revokeForm] = await Promise.all([
+  const [createForm, roleForm, revokeForm, endForm] = await Promise.all([
     superValidate({ granteeRef: '', role: 'reader' as const }, zod4(createShareSchema), { errors: false }),
     superValidate(zod4(updateShareRoleSchema), { errors: false }),
     superValidate(zod4(revokeShareSchema), { errors: false }),
+    superValidate(zod4(updateShareEndSchema), { errors: false }),
   ]);
   const forms = { create: createForm, role: roleForm, revoke: revokeForm };
   forms[which].message = { type: 'error', text: TEXT[which], unconfirmed: true } as never;
@@ -37,7 +38,7 @@ async function mountWithError(which: Which): Promise<HTMLElement> {
       shareMemory: { id: 'mem-1', name: 'Notes', urn: 'hrn:mem:acme.com:notes', class: 'personal', userId: 'owner-1', shareable: true, canSeeShares: true, shares: [] },
       shares: [],
       user: { id: 'owner-1', handle: 'holger', roles: [] },
-      createForm, roleForm, revokeForm,
+      createForm, roleForm, revokeForm, endForm,
     },
     form: null,
   } as never) as Mounted<Record<string, unknown>>;
