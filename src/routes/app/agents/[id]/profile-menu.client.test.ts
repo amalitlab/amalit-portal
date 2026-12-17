@@ -33,3 +33,16 @@ it('keeps unreadable system identity absent and retains org-less install restric
   expect([...m.target.querySelectorAll('[role=menuitem]')].some(x => x.textContent?.includes('Install into app'))).toBe(false);
   expect(m.target.querySelector('[role=menuitem][href="/app/agents/private/conversations"]')).not.toBeNull();
 });
+
+// portal#3440: a memory the server says the caller can't read is not offered as an editor or a tab.
+it.each([true, false])('offers the conversation editor only when the instructions are readable (unreadable=%s)', async (unreadable) => {
+  setStubPage('http://localhost/app/agents/a');
+  const data = { ...await pageData('a', null, { systemMemoryId: 'mem-sys' }), systemMemoryIdentity: null, systemMemoryUnreadable: unreadable };
+  const m = mountComponent(Page as never, { data, form: null } as never); mounted.push(m); await tick(5);
+  const tab = (label: string) => [...m.target.querySelectorAll('[role=tab]')].find((x) => x.textContent?.trim() === label);
+  expect(!!tab('Chatbot Control')).toBe(!unreadable);
+  (m.target.querySelector('[aria-label="Agent actions"]') as HTMLButtonElement).click(); await tick(5);
+  expect(!!m.target.querySelector('[role=menuitem][href="/app/agents/a/conversations"]')).toBe(!unreadable);
+  (tab('Settings') as HTMLButtonElement).click(); await tick(5);
+  expect(!!m.target.querySelector('#panel-settings a[href="/app/agents/a/conversations"]')).toBe(!unreadable);
+});
