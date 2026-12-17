@@ -57,15 +57,16 @@ docker build --target own-server \
 
 - The build refuses to start without `PUBLIC_SERVER_URL`, and fails if the address did not end up in the built CSP (`scripts/assert-baked-server-origin.mjs`).
 - It never runs Doppler, in the build or in the container (the Doppler CLI sits in the shared dependency layer of the build stage, which is not shipped): the image runs `node build`, and every runtime variable comes from the container's environment.
-- Build from a clean checkout of the commit you mean to ship (the build context is the whole directory).
+- Build from a clean checkout of the commit you mean to ship (the build context is the whole directory, `.env` files included; the build arg wins over them, because `svelte.config.js` reads the process environment, but a clean checkout keeps them out of the image's build stage).
+- It needs BuildKit (the default since Docker 23). A plain `docker build .` still builds only our own image, which is the last stage.
 
 Set these when you run it:
 
 | Variable | Value |
 |---|---|
-| `PUBLIC_SERVER_URL` | the same address as the build arg (links and ceremony checks read it at runtime) |
+| `PUBLIC_SERVER_URL` | defaults to the build arg's address; links and ceremony checks read it at runtime, so override it only on purpose |
 | `LOCAL_SERVER_URL` | how the portal's container reaches the server, server-side only |
-| `PUBLIC_ASSET_STORAGE_ORIGIN` | the origin of the object store the browser uploads to (the server's `ASSET_STORAGE_ENDPOINT` origin) |
+| `PUBLIC_ASSET_STORAGE_ORIGIN` | the origin of the object store the browser uploads to (the server's `ASSET_STORAGE_ENDPOINT` origin); read at start and added to the CSP then, never at build time |
 | `ORIGIN` | the portal's own public origin, which adapter-node needs behind a proxy; `PORT` defaults to 10400 |
 | `PUBLIC_TURNSTILE_SITE_KEY`, `PUBLIC_HADRON_GITHUB_APP_SLUG` | optional |
 

@@ -21,8 +21,9 @@ RUN doppler run -- pnpm run build
 # Doppler. No Doppler token is needed or used, in the build or at runtime:
 #   docker build --target own-server \
 #     --build-arg PUBLIC_SERVER_URL=https://<server origin> -t <tag> .
-# Run it with PUBLIC_SERVER_URL set to the same address (README, "Environment
-# variables"): the build arg fixes the CSP, the runtime variable the links.
+# The build arg fixes the CSP; the image's runtime PUBLIC_SERVER_URL (links,
+# ceremony origin) defaults to the same address. Needs BuildKit (the default
+# since Docker 23): a legacy builder would build every stage, this one included.
 FROM deps AS build-own-server
 ARG PUBLIC_SERVER_URL
 RUN test -n "$PUBLIC_SERVER_URL" || { echo "build arg PUBLIC_SERVER_URL is required: --build-arg PUBLIC_SERVER_URL=https://<server origin>" >&2; exit 1; }
@@ -34,7 +35,12 @@ WORKDIR /app
 COPY --from=build-own-server /app/build ./build
 COPY --from=build-own-server /app/package.json ./
 COPY --from=build-own-server /app/node_modules ./node_modules
+# The runtime address defaults to the one baked into the CSP, so the two cannot
+# drift unless someone overrides it on purpose.
+ARG PUBLIC_SERVER_URL
+ENV PUBLIC_SERVER_URL=$PUBLIC_SERVER_URL
 ENV PORT=10400
+USER node
 EXPOSE 10400
 CMD ["node", "build"]
 

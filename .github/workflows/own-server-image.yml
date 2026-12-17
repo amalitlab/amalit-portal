@@ -12,22 +12,8 @@ name: own-server-image
 
 on:
   pull_request:
-    paths:
-      - Dockerfile
-      - svelte.config.js
-      - package.json
-      - pnpm-lock.yaml
-      - scripts/assert-baked-server-origin.mjs
-      - .github/workflows/own-server-image.yml
   push:
     branches: [main]
-    paths:
-      - Dockerfile
-      - svelte.config.js
-      - package.json
-      - pnpm-lock.yaml
-      - scripts/assert-baked-server-origin.mjs
-      - .github/workflows/own-server-image.yml
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
@@ -52,20 +38,21 @@ jobs:
 
       - name: The build refuses to run without the server address
         run: |
-          if docker build --target own-server -t "$IMAGE:no-arg" . ; then
+          if docker build --progress=plain --target own-server -t "$IMAGE:no-arg" . > no-arg.log 2>&1; then
             echo "::error::the own-server target built without PUBLIC_SERVER_URL" >&2
             exit 1
           fi
+          # Refused for the right reason, not for a network error or a broken layer.
+          grep -qF 'build arg PUBLIC_SERVER_URL is required' no-arg.log || { cat no-arg.log; echo "::error::it failed, but not on the missing address" >&2; exit 1; }
 
       - name: Build the own-server target, no token, nothing pushed
         run: docker build --target own-server --build-arg PUBLIC_SERVER_URL="$SERVER" -t "$IMAGE:ci" .
 
       - name: The image has no Doppler
         run: |
-          if docker run --rm --entrypoint sh "$IMAGE:ci" -c 'command -v doppler'; then
-            echo "::error::the own-server image contains the Doppler CLI" >&2
-            exit 1
-          fi
+          docker image inspect "$IMAGE:ci" > /dev/null
+          out=$(docker run --rm --entrypoint sh "$IMAGE:ci" -c 'if command -v doppler > /dev/null; then echo found; else echo absent; fi')
+          [ "$out" = absent ] || { echo "::error::expected 'absent', got '$out'" >&2; exit 1; }
 
       - name: It starts with only its own environment and serves the baked address
         run: |
@@ -75,14 +62,18 @@ jobs:
             -e PUBLIC_ASSET_STORAGE_ORIGIN=https://assets.example.com \
             -e ORIGIN="$PORTAL" \
             "$IMAGE:ci"
+          up=
           for i in $(seq 1 30); do
-            curl -fsS -o /dev/null http://127.0.0.1:10400/signin && break
+            if curl -fsS -o /dev/null http://127.0.0.1:10400/signin; then up=1; break; fi
             sleep 1
           done
+          [ -n "$up" ] || { echo "::error::the container did not answer /signin within 30 s" >&2; exit 1; }
           csp=$(curl -fsS -D - -o /dev/null http://127.0.0.1:10400/signin | tr -d '\r' | grep -i '^content-security-policy:')
           echo "$csp"
-          echo "$csp" | grep -qF "connect-src 'self' $SERVER " || { echo "::error::the server address is not in connect-src" >&2; exit 1; }
-          echo "$csp" | grep -qF "form-action 'self' $SERVER" || { echo "::error::the server address is not in form-action" >&2; exit 1; }
+          # A directive's tokens, so a longer origin that merely starts with ours does not pass.
+          has() { echo "$csp" | tr ';' '\n' | grep -iE "^ *$1 " | tr ' ' '\n' | grep -qxF "$SERVER"; }
+          has connect-src || { echo "::error::the server address is not in connect-src" >&2; exit 1; }
+          has form-action || { echo "::error::the server address is not in form-action" >&2; exit 1; }
 
       - name: Container log, if anything failed
         if: failure()
