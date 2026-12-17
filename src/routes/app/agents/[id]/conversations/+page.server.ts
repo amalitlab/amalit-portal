@@ -632,7 +632,7 @@ export const actions: Actions = {
       return message(form, {
         type: 'success',
         text: clearing
-          ? t('conversation.infoPanel.start.cleared', 'Cleared. This conversation now always starts.')
+          ? t('conversation.infoPanel.start.cleared', 'Cleared. With no condition, this conversation always counts when a chat starts.')
           : t('conversation.infoPanel.start.saved', 'Start condition saved.'),
       });
     } catch (e: unknown) {

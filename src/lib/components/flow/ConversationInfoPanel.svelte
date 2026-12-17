@@ -199,13 +199,24 @@
     </button>
   </div>
 
-  <section class="mb-4 space-y-3 border-b border-zinc-200 pb-4 dark:border-zinc-800" aria-labelledby="convStartHeading">
+  <!-- Setup and fallback have no goals form below, so no rule to separate it from (#3434). -->
+  <section class="mb-4 space-y-3 {conversation.isSetup || conversation.isFallback ? '' : 'border-b border-zinc-200 pb-4 dark:border-zinc-800'}" aria-labelledby="convStartHeading">
       <h4 id="convStartHeading" class="text-xs font-semibold text-zinc-900 dark:text-white">
         {t('conversation.infoPanel.start', 'Start')}
       </h4>
 
+      <!-- The last sentence says what happens when nothing holds, once: about this
+           conversation when it is setup or fallback and has a condition (without one
+           it always holds, so that path never opens it). -->
       <p class="text-xs text-zinc-600 dark:text-zinc-400" data-testid="start-rule">
-        {t('conversation.infoPanel.start.rule', 'A new chat opens in the conversation whose condition holds. If several hold, the first by URN opens, compared character by character, so chat-10 comes before chat-2. A conversation with no condition always counts. If none holds, the setup conversation opens. The fallback opens that way only when there is no setup conversation.')}
+        {t('conversation.infoPanel.start.rule', 'A new chat opens in the conversation whose condition holds. If several hold, the first by URN opens, compared character by character, so chat-10 comes before chat-2. A conversation with no condition always counts.')}
+        {#if conversation.isSetup && conversation.entryCondition != null}
+          {t('conversation.infoPanel.start.noneHolds.setup', "If no conversation's condition holds, a new chat opens here anyway.")}
+        {:else if conversation.isFallback && conversation.entryCondition != null}
+          {t('conversation.infoPanel.start.noneHolds.fallback', "If no conversation's condition holds, the setup conversation opens. This one opens only if there is no setup conversation.")}
+        {:else}
+          {t('conversation.infoPanel.start.noneHolds', 'If none holds, the setup conversation opens. The fallback opens that way only when there is no setup conversation.')}
+        {/if}
       </p>
 
       <form method="POST" action="?/updateEntryCondition" use:startEnhance class="space-y-2" novalidate>
@@ -227,7 +238,7 @@
           <ConditionBuilder
             bind:value={startCondition}
             allowedScopes={ENTRY_CONDITION_SCOPES}
-            emptyLabel={t('conversation.infoPanel.start.always', 'Always')}
+            emptyLabel={t('conversation.infoPanel.start.always', 'No condition: this conversation always counts')}
           />
         {/if}
         {#if startConditionFieldError || startConditionError}
