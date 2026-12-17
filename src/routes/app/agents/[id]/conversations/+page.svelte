@@ -23,7 +23,6 @@
   import { conversationEdgePanelSchema } from '$lib/flow/conversation-edge-panel-form';
   import { conversationEntryConditionSchema } from '$lib/flow/conversation-entry-condition-form';
   import { conversationGoalsSchema } from '$lib/flow/conversation-goals-form';
-  import { conversationMoveSchema } from '$lib/flow/conversation-move-form';
   import { conversationPromptSchema } from '$lib/flow/conversation-prompt-form';
   import { conversationStageExtractionSchema } from '$lib/flow/conversation-stage-extraction-form';
   import { t } from '$lib/i18n/t';
@@ -38,7 +37,6 @@
   type ConversationEdgePanelForm = Infer<typeof conversationEdgePanelSchema, 'zod4'>;
   type ConversationGoalsForm = Infer<typeof conversationGoalsSchema, 'zod4'>;
   type ConversationEntryConditionForm = Infer<typeof conversationEntryConditionSchema, 'zod4'>;
-  type ConversationMoveForm = Infer<typeof conversationMoveSchema, 'zod4'>;
   type ConversationPromptForm = Infer<typeof conversationPromptSchema, 'zod4'>;
   type ConversationStageExtractionForm = Infer<typeof conversationStageExtractionSchema, 'zod4'>;
   type AddEdgeSuperform = SuperValidated<AddEdgeForm, App.Superforms.Message, AddEdgeForm>;
@@ -62,9 +60,6 @@
   } | null;
   type UpdateEntryConditionActionResult = {
     form?: SuperValidated<ConversationEntryConditionForm, App.Superforms.Message, ConversationEntryConditionForm>;
-  } | null;
-  type MoveConversationActionResult = {
-    form?: SuperValidated<ConversationMoveForm, App.Superforms.Message, ConversationMoveForm>;
   } | null;
   type UpdatePromptActionResult = {
     form?: SuperValidated<ConversationPromptForm, App.Superforms.Message, ConversationPromptForm>;
@@ -268,8 +263,6 @@
       label: n.description || n.name || n.loc,
       isSetup: d.isSetup === true,
       isFallback: d.isFallback === true,
-      startOrder: canvasNode?.startOrder ?? null,
-      startTotal: canvasNode?.startTotal ?? null,
       entryCondition: d.entryCondition ?? null,
       goalDescriptions: Array.isArray(d.goalDescriptions)
         ? (d.goalDescriptions as unknown[]).filter((g): g is string => typeof g === 'string')
@@ -476,10 +469,6 @@
     const actionForm = (form as UpdateEntryConditionActionResult)?.form ?? null;
     return actionForm?.data._kind === 'updateEntryCondition' ? actionForm : null;
   });
-  const moveActionForm = $derived.by(() => {
-    const actionForm = (form as MoveConversationActionResult)?.form ?? null;
-    return actionForm?.data._kind === 'moveConversation' ? actionForm : null;
-  });
   const startConditionSaved = $derived.by(() => {
     if (!formIsLive || !startConditionActionForm) return null;
     return startConditionActionForm.message?.type === 'success' && startConditionActionForm.data?.convLoc === selectedConversation?.loc
@@ -490,12 +479,6 @@
     if (!formIsLive || !startConditionActionForm) return null;
     return startConditionActionForm.message?.type === 'error' && startConditionActionForm.data?.convLoc === selectedConversation?.loc
       ? startConditionActionForm.message.text
-      : null;
-  });
-  const moveError = $derived.by(() => {
-    if (!formIsLive || !moveActionForm) return null;
-    return moveActionForm.message?.type === 'error' && moveActionForm.data?.convLoc === selectedConversation?.loc
-      ? moveActionForm.message.text
       : null;
   });
   // Seeds stay the load-time forms: a result echoes the posted values, and the
@@ -807,8 +790,6 @@
           startConditionForm={selectedConversationStartForms.condition}
           {startConditionSaved}
           {startConditionError}
-          moveForm={selectedConversationStartForms.move}
-          {moveError}
           {publishState}
           onClose={() => select(null)}
           onSelectNode={select}

@@ -13,7 +13,7 @@
 
 import { conditionTextOf } from './canvas';
 import { extractionSpecOf } from './fields';
-import { orderOrdinaryConversations } from './conversation-order';
+import { byCodeUnit } from './conversation-order';
 
 export interface ConversationGraphNodeInput {
   id: string;
@@ -63,10 +63,6 @@ export interface ConversationCanvasNode {
   height: number;
   isSetup: boolean;
   isFallback: boolean;
-  /** 1-based place in the start order; null for setup, fallback, stages and topics (Q13). */
-  startOrder: number | null;
-  /** How many ordinary conversations share the start order; null where startOrder is. */
-  startTotal: number | null;
   goalCount: number;
   /** 1-based slot in the conversation's stage sequence (stages only). */
   stageIndex: number | null;
@@ -215,17 +211,10 @@ export function buildConversationCanvas(
   edges: readonly ConversationGraphEdgeInput[],
 ): ConversationCanvasModel {
   const topics = nodes.filter((n) => isTopicLoc(n.loc)).sort((a, b) => a.loc.localeCompare(b.loc));
-  // Ordinary conversations first, in start order; setup and fallback follow by
-  // loc and carry no number (Q13, Q14, Q14a).
-  const allConversations = nodes.filter((n) => isConversationLoc(n.loc));
-  const ordinary = orderOrdinaryConversations(allConversations);
-  const startOrderByLoc = new Map(ordinary.map((c, i) => [c.loc, i + 1]));
-  const conversations = [
-    ...ordinary,
-    ...allConversations
-      .filter((n) => !startOrderByLoc.has(n.loc))
-      .sort((a, b) => a.loc.localeCompare(b.loc)),
-  ];
+  // One list in code-unit URN order (loc order within one memory), setup and
+  // fallback among them: the order the server settles a tie by
+  // (hrn:node:hadronmemory.com:specs:cor:cht:020:02). `seq` plays no part.
+  const conversations = nodes.filter((n) => isConversationLoc(n.loc)).sort((a, b) => byCodeUnit(a.loc, b.loc));
   const stagesByConv = new Map<string, ConversationGraphNodeInput[]>();
   for (const n of nodes) {
     if (!isStageLoc(n.loc)) continue;
@@ -251,8 +240,6 @@ export function buildConversationCanvas(
       height: TOPIC_HEIGHT,
       isSetup: false,
       isFallback: false,
-      startOrder: null,
-      startTotal: null,
       goalCount: 0,
       stageIndex: null,
       extractionFields: [],
@@ -288,8 +275,6 @@ export function buildConversationCanvas(
         height: STAGE_HEIGHT,
         isSetup: false,
         isFallback: false,
-        startOrder: null,
-        startTotal: null,
         goalCount: 0,
         stageIndex: i + 1,
         extractionFields: extractionSpecOf(stage.data).map((f) => f.field),
@@ -316,8 +301,6 @@ export function buildConversationCanvas(
       height,
       isSetup: convData.isSetup === true,
       isFallback: convData.isFallback === true,
-      startOrder: startOrderByLoc.get(conv.loc) ?? null,
-      startTotal: startOrderByLoc.has(conv.loc) ? ordinary.length : null,
       goalCount: goals.length,
       stageIndex: null,
       extractionFields: [],
