@@ -73,9 +73,15 @@ describe('the own-server target', () => {
     expect(b.indexOf('scripts/assert-baked-server-origin.mjs')).toBeGreaterThan(b.indexOf('pnpm run build'));
   });
 
-  it('never runs Doppler, in its build stage or at runtime', () => {
+  it('runs no Doppler command in its two stages (the CLI sits in the shared deps layer, and the final stage has none)', () => {
     expect(ownBuild!.body.toLowerCase()).not.toContain('doppler');
     expect(own!.body.toLowerCase()).not.toContain('doppler');
+  });
+
+  it('defaults the runtime address to the one baked in, and does not run as root', () => {
+    expect(own!.body).toMatch(/^ARG PUBLIC_SERVER_URL$/m);
+    expect(own!.body).toMatch(/^ENV PUBLIC_SERVER_URL=\$PUBLIC_SERVER_URL$/m);
+    expect(own!.body).toMatch(/^USER node$/m);
   });
 
   it('runs node directly and serves the same port', () => {
@@ -106,6 +112,19 @@ describe('the CI job that proves the own-server image builds', () => {
     expect(instructions).not.toMatch(/docker\s+push|--push|docker\s+login|docker\/login-action|push:\s*true/);
   });
 
+  it('runs on every pull request: a src/ change can break the build, so no path filter', () => {
+    expect(instructions).not.toMatch(/^\s*paths(-ignore)?:/m);
+  });
+
+  it('judges a CSP directive by its tokens, not by a substring that a longer origin would satisfy', () => {
+    expect(instructions).not.toContain("connect-src 'self' $SERVER ");
+    expect(instructions).toMatch(/grep -qxF "\$SERVER"/);
+  });
+
+  it('fails loudly when the container never answers', () => {
+    expect(instructions).toMatch(/did not answer/);
+  });
+
   it('uses only example.com addresses', () => {
     const hosts = [...instructions.matchAll(/https?:\/\/([a-z0-9.-]+)/gi)].map((m) => m[1]);
     for (const h of hosts) expect(h === 'example.com' || h.endsWith('.example.com') || h === '127.0.0.1').toBe(true);
@@ -114,6 +133,9 @@ describe('the CI job that proves the own-server image builds', () => {
   it('checks the refusal without the arg, the absence of Doppler and the served CSP', () => {
     expect(instructions).toContain('built without PUBLIC_SERVER_URL');
     expect(instructions).toContain("command -v doppler");
-    expect(instructions).toContain("connect-src 'self' $SERVER ");
+    expect(instructions).toContain('built without PUBLIC_SERVER_URL');
+    expect(instructions).toContain('build arg PUBLIC_SERVER_URL is required');
+    expect(instructions).toContain('connect-src');
+    expect(instructions).toContain('form-action');
   });
 });

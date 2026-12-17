@@ -2,7 +2,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { bakedServerOriginProblem } from './assert-baked-server-origin.mjs';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { bakedServerOriginProblem } from './baked-server-origin.mjs';
 
 /**
  * The image built for another hadron-server bakes that server's origin into the
@@ -71,7 +73,52 @@ describe('bakedServerOriginProblem', () => {
     expect(bakedServerOriginProblem(value, dir)).toMatch(/PUBLIC_SERVER_URL/);
   });
 
+  it.each([['file:///x'], ['data:text/plain,x']])('refuses an address with no origin: %s', (value) => {
+    const dir = buildWith('"self", "https://api.example.test"');
+    expect(bakedServerOriginProblem(value, dir)).toMatch(/origin/);
+  });
+
+  it('accepts when only one of several chunks carries the origin', () => {
+    const root = buildWith('"self", "https://elsewhere.test"');
+    writeFileSync(join(root, 'chunks', 'index-two.js'), 'const csp = {"connect-src": ["self", "https://api.example.test"]};');
+    writeFileSync(join(root, 'chunks', 'index-three.js'), 'const unrelated = 1;');
+    expect(bakedServerOriginProblem('https://api.example.test', root)).toBeNull();
+  });
+
+  it('ignores a source map: the text there is a copy, not the build', () => {
+    const root = buildWith('"self", "https://elsewhere.test"');
+    writeFileSync(join(root, 'chunks', 'index-abc.js.map'), '{"connect-src": ["self", "https://api.example.test"]}');
+    expect(bakedServerOriginProblem('https://api.example.test', root)).not.toBeNull();
+  });
+
   it('refuses a build directory with no server output', () => {
     expect(bakedServerOriginProblem('https://api.example.test', join(tmpdir(), 'no-such-dir-xyz'))).toMatch(/build/i);
+  });
+});
+
+describe('the command line', () => {
+  const cli = fileURLToPath(new URL('./assert-baked-server-origin.mjs', import.meta.url));
+  const run = (url: string | undefined, dir: string) =>
+    spawnSync(process.execPath, [cli, dir], {
+      env: { PATH: process.env.PATH ?? '', ...(url === undefined ? {} : { PUBLIC_SERVER_URL: url }) },
+      encoding: 'utf8',
+    });
+
+  it('exits 0 and names the origin when it is baked', () => {
+    const r = run('https://api.example.test', buildWith('"self", "https://api.example.test"'));
+    expect(r.status).toBe(0);
+    expect(r.stdout).toContain('https://api.example.test');
+  });
+
+  it('exits 1 with the reason on stderr when it is not', () => {
+    const r = run('https://api.example.test', buildWith('"self", "https://srv.other.test"'));
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(/api\.example\.test/);
+  });
+
+  it('exits 1 when PUBLIC_SERVER_URL is unset (it never passes by doing nothing)', () => {
+    const r = run(undefined, buildWith('"self", "https://api.example.test"'));
+    expect(r.status).toBe(1);
+    expect(r.stderr).toMatch(/PUBLIC_SERVER_URL/);
   });
 });
