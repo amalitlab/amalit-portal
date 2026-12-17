@@ -759,7 +759,8 @@
         // invite a resend that duplicates the turn, so reload instead. The route sets the flag only for a
         // recognised structured marker; without it this is today's failure path, unchanged.
         if (status === 409 && body.partialTurn === true) {
-          await handlePartialTurn(chatId, issuedWindow, typeof body.error === 'string' && body.error.trim() !== '' ? body.error : t('agent-chat.partial-turn.generic', "Your message was sent and the reply was saved. You don't need to send it again."));
+          // portal#3447: a reopened window may have been read before the server saved this turn, so it is reloaded too.
+          await handlePartialTurn(chatId, windowGeneration, typeof body.error === 'string' && body.error.trim() !== '' ? body.error : t('agent-chat.partial-turn.generic', "Your message was sent and the reply was saved. You don't need to send it again."));
           return;
         }
         throw new Error(typeof body.error === 'string' ? body.error : 'Turn failed');
