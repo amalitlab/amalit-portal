@@ -22,6 +22,7 @@ const CHOICES: ChatAiChoiceOption[] = [
 let resumeGate: Promise<void> | null = null;
 let startGate: Promise<void> | null = null;
 let startAnswer: Record<string, unknown> = {};
+let listed: Array<Record<string, unknown>> = [];
 type Turn = (body: Record<string, unknown>) => Response | Promise<Response>;
 const bodies: Array<{ url: string; body: Record<string, unknown> }> = [];
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json' } });
@@ -31,7 +32,7 @@ function stub(turn: Turn) {
     const url = String(input).replace(/\?.*/, '');
     const body = init?.body ? JSON.parse(String(init.body)) : {};
     bodies.push({ url, body });
-    if (url.includes('/api/agent-chat/list')) return json({ chats: [] });
+    if (url.includes('/api/agent-chat/list')) return json({ chats: listed });
     if (url.includes('/api/agent-chat/start')) {
       if (startGate) await startGate;
       return json({ chatId: 'chats:c1', conversationName: 'c', stageName: 's', welcomeMessage: null, welcomeError: null, scope: 'private', ...startAnswer });
@@ -73,6 +74,7 @@ async function openNewChat(props: Partial<ComponentProps<typeof AgentChat>> = {}
 }
 afterEach(() => {
   startAnswer = {};
+  listed = [];
   for (const m of live) {
     try { m.unmount(); } catch { /* already unmounted */ }
   }
@@ -227,6 +229,93 @@ describe('AgentChat: the server-owned turn (#2994)', () => {
     await until(() => text().includes('still being written'), 'the refusal');
     expect(box().value).toBe('hello there');
     expect(bodies.some((b) => b.url === '/api/agent-chat/resume')).toBe(false);
+  });
+
+  // portal#3421 (hadron-server#7007): a returned QUOTA_EXCEEDED stored nothing. It is told apart by its code alone.
+  const NOT_SENT = "This App's AI allowance for today ran out, so your message was not sent.";
+  const quotaRefusal = () => json({ error: NOT_SENT, code: 'turnQuotaExceeded' }, 429);
+  const bubbles = () => [...document.querySelectorAll('[data-testid="chat-message"], .justify-end')].filter((e) => e.textContent?.includes('keep my words'));
+  const resumed = () => bodies.some((b) => b.url === '/api/agent-chat/resume');
+
+  it('a quota refusal keeps the typed text, says it was not sent, and a resend is a new turn (a)', async () => {
+    stub(quotaRefusal);
+    await openNewChat();
+    await send('keep my words');
+    await until(() => text().includes('was not sent'), 'the refusal');
+    expect(box().value).toBe('keep my words');
+    expect(bubbles()).toHaveLength(0);
+    expect(resumed()).toBe(false);
+    await send('keep my words');
+    await until(() => turns().length === 2 && box().value === 'keep my words', 'the second refusal');
+    expect(turns()[1].clientKey).not.toBe(turns()[0].clientKey);
+  });
+
+  it('a lost answer, then the quota refusal replayed on the same-key retry: the text is kept (b)', async () => {
+    let n = 0;
+    stub(() => {
+      if (++n === 1) throw new TypeError('Failed to fetch');
+      return quotaRefusal();
+    });
+    await openNewChat();
+    await send('keep my words');
+    await until(() => text().includes('was not sent'), 'the refusal');
+    expect(turns()).toHaveLength(2);
+    expect(turns()[1].clientKey).toBe(turns()[0].clientKey);
+    expect(box().value).toBe('keep my words');
+    expect(bubbles()).toHaveLength(0);
+    expect(resumed()).toBe(false);
+    expect(text()).not.toMatch(/couldn't confirm/);
+  });
+
+  it('a thrown quota refusal on the retry says nothing about the first attempt: still reload, no refill (c)', async () => {
+    let n = 0;
+    stub(() => {
+      if (++n === 1) throw new TypeError('Failed to fetch');
+      return json({ error: 'Nothing was sent.', code: 'quotaExceeded' }, 429);
+    });
+    await openNewChat();
+    await send('keep my words');
+    await until(resumed, 'the reload');
+    expect(box().value).toBe('');
+  });
+
+  it('a quota refusal that lands after the reader moved to another chat changes nothing there', async () => {
+    listed = [{ id: 'chats:c2', loc: 'chats:c2', title: 'Other chat', scope: 'private' }];
+    let answer!: (r: Response) => void;
+    stub(() => new Promise<Response>((r) => { answer = r; }));
+    await openNewChat();
+    await send('keep my words');
+    await until(() => turns().length === 1, 'the send');
+    [...document.querySelectorAll('button')].find((b) => b.textContent?.includes('Other chat'))!.click();
+    await until(() => text().includes('hello there'), 'the other chat');
+    answer(quotaRefusal());
+    await wait(30);
+    await tick();
+    expect(text()).toContain('hello there');
+    expect(text()).not.toContain('was not sent');
+    expect(box().value).toBe('');
+  });
+
+  it('a quota refusal that lands after the chat was left and reopened keeps the loaded messages and the text', async () => {
+    listed = [
+      { id: 'chats:c1', loc: 'chats:c1', title: 'First chat', scope: 'private' },
+      { id: 'chats:c2', loc: 'chats:c2', title: 'Other chat', scope: 'private' },
+    ];
+    let answer!: (r: Response) => void;
+    stub(() => new Promise<Response>((r) => { answer = r; }));
+    const row = (title: string) => [...document.querySelectorAll('button')].find((b) => b.textContent?.includes(title))!;
+    await openNewChat();
+    await send('keep my words');
+    await until(() => turns().length === 1, 'the send');
+    const reads = () => bodies.filter((b) => b.url === '/api/agent-chat/resume').length;
+    row('Other chat').click();
+    await until(() => reads() === 1 && text().includes('hello there'), 'the other chat');
+    row('First chat').click();
+    await until(() => reads() === 2 && text().includes('hello there'), 'the first chat again');
+    answer(quotaRefusal());
+    await until(() => text().includes('was not sent'), 'the refusal');
+    expect(text()).toContain('hello there');
+    expect(box().value).toBe('keep my words');
   });
 
   it('a started chat keeps its AI config picker usable, and the turn sends the pick (server#6226)', async () => {
