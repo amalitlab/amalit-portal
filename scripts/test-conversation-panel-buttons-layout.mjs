@@ -128,6 +128,7 @@ try {
       const blocked = await page.evaluate(([s, aria]) => { const b = document.querySelector(s); return aria ? b.getAttribute('aria-disabled') === 'true' && !b.disabled : b.disabled; }, [SEL[k], k === 'save']);
       assert.ok(blocked, `${label}: ${k} is not disabled while saving`);
       assert.ok(sm[k].h >= 44, `${label}: saving ${k} is ${sm[k].h}px`);
+      if (k === 'save') assert.equal(await page.evaluate((s) => document.querySelector(s).getAttribute('aria-disabled'), SEL.clear), 'true', `${label}: Clear is not blocked while saving`);
       if (k === 'save') assert.ok(sm.clear.h >= 44, `${label}: disabled Clear is ${sm.clear.h}px`);
       release();
       await page.unroute(`**/*?/${action}*`);

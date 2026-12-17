@@ -101,7 +101,8 @@
   // represent is shown read-only and written back unchanged.
   const seededStart = untrack(() => seedConditionState(conversation.entryCondition));
   let startCondition = $state<UiCondition>(seededStart.ui);
-  let startFocusWasInForm = false;
+  let focusWasInStartForm = false;
+  let startFormEl: HTMLFormElement | null = null;
   let saveButton = $state<HTMLButtonElement | null>(null);
   let startConditionUnrepresentable = $state<string | null>(seededStart.error);
   const initialStartForm = untrack(() => startConditionForm);
@@ -138,12 +139,15 @@
       // applied, and a confirmed Clear unmounts the button that held it. Note
       // whether focus was in the form, and hand it to Save afterwards.
       onSubmit({ formElement }) {
-        startFocusWasInForm = formElement.contains(document.activeElement);
+        startFormEl = formElement;
+        focusWasInStartForm = formElement.contains(document.activeElement);
       },
       onUpdated() {
-        if (startFocusWasInForm) {
-          startFocusWasInForm = false;
-          if (!document.activeElement || document.activeElement === document.body) saveButton?.focus();
+        // Kit's reset has already put focus on body, so body alone cannot tell a
+        // reader who moved on during the post; onfocusin below clears the flag then.
+        if (focusWasInStartForm) {
+          focusWasInStartForm = false;
+          saveButton?.focus();
         }
         startData.update((current) => (
           current.condition === startConditionJson ? current : { ...current, condition: startConditionJson }
@@ -228,6 +232,12 @@
   const moveUnconfirmed = $derived(unconfirmedPostText($moveMessage));
   const addStageUnconfirmed = $derived(unconfirmedPostText($addStageMessage));
 </script>
+
+<!-- portal#3433: a reader who focuses something else while a start post is in flight keeps their place. -->
+<svelte:document onfocusin={(e) => {
+  const target = e.target as Node | null;
+  if (focusWasInStartForm && target && target !== document.body && !startFormEl?.contains(target)) focusWasInStartForm = false;
+}} />
 
 <aside
   class="flex w-full shrink-0 flex-col overflow-y-auto rounded-xl border border-zinc-200 bg-white p-4 max-lg:max-h-[50%] lg:h-full lg:w-96 dark:border-zinc-800 dark:bg-zinc-900"

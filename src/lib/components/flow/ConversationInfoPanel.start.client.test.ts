@@ -241,6 +241,42 @@ describe('results the server answers with', () => {
     await finish(okResult('save', 'Saved.'));
   });
 
+  it('leaves focus where the reader moved it while the post was in flight', async () => {
+    const t = await open({ entryCondition: stored });
+    const form = t.querySelector<HTMLFormElement>('form[action="?/updateEntryCondition"]')!;
+    const save = t.querySelector<HTMLButtonElement>('button[value="save"]')!;
+    const elsewhere = document.createElement('button');
+    document.body.appendChild(elsewhere);
+    try {
+      save.focus();
+      const { finish } = await submitEnhancedDeferred(form);
+      elsewhere.focus();
+      await finish(okResult('save', 'Saved.'));
+      await tick(5);
+      // Kit's reset blurs whatever holds focus; the restore must not then pull a reader who left the form back into it.
+      expect(document.activeElement).not.toBe(save);
+    } finally { elsewhere.remove(); }
+  });
+
+  it('does not take focus when the post started outside the form', async () => {
+    const t = await open({ entryCondition: stored });
+    const form = t.querySelector<HTMLFormElement>('form[action="?/updateEntryCondition"]')!;
+    (document.activeElement as HTMLElement | null)?.blur?.();
+    await submitEnhancedWithResult(form, okResult('save', 'Saved.'));
+    await tick(5);
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('keeps focus on Save after a refused save too', async () => {
+    const t = await open({ entryCondition: stored });
+    const form = t.querySelector<HTMLFormElement>('form[action="?/updateEntryCondition"]')!;
+    const save = t.querySelector<HTMLButtonElement>('button[value="save"]')!;
+    save.focus();
+    await submitEnhancedWithResult(form, { type: 'failure', status: 400, data: { form: { id: 'conversationEntryCondition', valid: false, errors: {}, posted: true, data: { systemMemoryId: 'mem-1', convLoc: 'conversations:demo', condition: JSON.stringify(stored), intent: 'save' }, message: { type: 'error', text: 'Refused.' } } } });
+    await tick(5);
+    expect(document.activeElement).toBe(save);
+  });
+
   it('moves focus to Save when a confirmed Clear removes the Clear button', async () => {
     const t = await open({ entryCondition: stored });
     const form = t.querySelector<HTMLFormElement>('form[action="?/updateEntryCondition"]')!;
