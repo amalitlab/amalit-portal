@@ -252,6 +252,22 @@ describe('#3342 end time — createShare', () => {
     expect(mockRequest).not.toHaveBeenCalled();
   });
 
+  it('refuses typed text that produced no instant, instead of making a share that never ends (LOCAL, #3446)', async () => {
+    const { actions } = await importMod();
+    const result = await actions.createShare(ev({ _kind: 'createShare', granteeRef: 'u-2', role: 'reader', endsAt: '', endsAtLocal: '2030-06-15T' }));
+    expect(formOf(result)?.valid).toBe(false);
+    expect(mockRequest).not.toHaveBeenCalled();
+  });
+
+  it('accepts the typed text when it came with its instant, and an empty typed text with none', async () => {
+    await run({ endsAt: FUTURE, endsAtLocal: '2030-06-15T09:30' });
+    await run({ endsAt: '', endsAtLocal: '' });
+    const [, a] = mockRequest.mock.calls[1]! as [unknown, Record<string, unknown>];
+    const [, b] = mockRequest.mock.calls[3]! as [unknown, Record<string, unknown>];
+    expect(a).toHaveProperty('endsAt', FUTURE);
+    expect(b).not.toHaveProperty('endsAt');
+  });
+
   it('shows the server’s refusal of a past time verbatim', async () => {
     mockRequest
       .mockResolvedValueOnce({ memory: memory() })
@@ -284,11 +300,17 @@ describe('#3342 end time — updateShareEnd', () => {
     expect(vars).toHaveProperty('endsAt', null);
   });
 
+  it('Clear wins over the time the form was seeded with: an untouched form pressed on Clear still clears', async () => {
+    await call({ endsAt: FUTURE, clear: 'true' });
+    const [, vars] = mockRequest.mock.calls[1]! as [unknown, Record<string, unknown>];
+    expect(vars).toHaveProperty('endsAt', null);
+  });
+
   it.each([
     ['a blank field', { endsAt: '' }],
     ['no field at all', {}],
-    ['both a time and a clear', { endsAt: FUTURE, clear: 'true' }],
     ['a time with no zone', { endsAt: '2030-06-15T09:30' }],
+    ['typed text and no instant', { endsAt: '', endsAtLocal: '2030-06-15T' }],
     ['a clear that is not literally true', { clear: 'yes' }],
   ])('refuses %s before the server sees it: an accidental clear must never lift the limit', async (_n, fields) => {
     const { actions } = await importMod();

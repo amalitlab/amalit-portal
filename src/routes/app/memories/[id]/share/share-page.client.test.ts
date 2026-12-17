@@ -295,6 +295,38 @@ describe('#3342 changing an end time', () => {
     }
   });
 
+  it('Clear on an untouched form posts what the schema accepts as a clear (BLIND, #3446)', async () => {
+    const { target, unmount } = await mountShare([share('u-2', 'ada', { endsAt: '2099-01-01T00:00:00.000Z', ended: false })]);
+    try {
+      pickEnd(target, 0, 'Change end time');
+      const f = endForm(target)!;
+      const clear = f.querySelector<HTMLButtonElement>('button[name="clear"]')!;
+      const posted = Object.fromEntries(new FormData(f, clear).entries());
+      expect(posted.clear).toBe('true');
+      const parsed = updateShareEndSchema.safeParse(posted);
+      expect(parsed.success).toBe(true);
+      expect(parsed.data?.clear).toBe('true');
+    } finally {
+      unmount();
+    }
+  });
+
+  it('a half-filled field blocks Save and says why, instead of reading as no end time (LOCAL, #3446)', async () => {
+    const { target, unmount } = await mountShare([share('u-2', 'ada')]);
+    try {
+      pickEnd(target, 0, 'Change end time');
+      const f = endForm(target)!;
+      const local = f.querySelector<HTMLInputElement>('input[type="datetime-local"]')!;
+      Object.defineProperty(local, 'validity', { value: { badInput: true }, configurable: true });
+      local.dispatchEvent(new Event('input', { bubbles: true }));
+      flushSync();
+      expect(f.textContent).toContain('Enter a complete date and time');
+      expect(f.querySelector<HTMLButtonElement>('button[type="submit"]:not([name])')?.disabled).toBe(true);
+    } finally {
+      unmount();
+    }
+  });
+
   it('calls it Renew on a share that has ended', async () => {
     const { target, unmount } = await mountShare([share('u-2', 'ada', { endsAt: '2020-01-01T00:00:00.000Z', ended: true })]);
     try {

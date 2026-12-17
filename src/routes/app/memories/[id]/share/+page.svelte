@@ -179,6 +179,7 @@
       if (result.type === 'success') {
         createForm.update((c) => ({ ...c, granteeRef: '', endsAt: undefined }), { taint: false });
         newEndLocal = '';
+        newEndBad = false;
         picked = null;
       }
     },
@@ -195,8 +196,13 @@
   const tzName = $derived(tz || t('memory-share.end.zone-fallback', 'your browser’s time zone'));
 
   let newEndLocal = $state('');
-  function onNewEnd(value: string) {
+  // A half-filled `datetime-local` reads as '' but is not empty (`validity.badInput`): treated as "no end time" it would
+  // make a share that never ends, so it is flagged and the form will not submit (LOCAL, #3446).
+  let newEndBad = $state(false);
+  const badEndText = $derived(t('memory-share.end.incomplete', 'Enter a complete date and time, or empty the field.'));
+  function onNewEnd(value: string, badInput = false) {
     newEndLocal = value;
+    newEndBad = badInput || (value !== '' && localInputToIso(value) === null);
     const iso = localInputToIso(value);
     createForm.update((c) => ({ ...c, endsAt: iso ?? undefined }), { taint: false });
   }
@@ -222,12 +228,15 @@
   let editEndIso = $state('');
   function openEnd(row: ShareRow) {
     editEndFor = row.granteeId;
+    editEndBad = false;
     editEndLocal = row.ended ? '' : isoToLocalInput(row.endsAt);
     editEndIso = row.ended ? '' : (row.endsAt ?? '');
   }
-  function onEditEnd(value: string) {
+  let editEndBad = $state(false);
+  function onEditEnd(value: string, badInput = false) {
     editEndLocal = value;
     editEndIso = localInputToIso(value) ?? '';
+    editEndBad = badInput || (value !== '' && editEndIso === '');
   }
 
   // ── Change role / revoke ─────────────────────────────────────────────────
@@ -407,18 +416,20 @@
                   {row.ended ? t('memory-share.end.renew-label', 'New end time') : t('memory-share.end.label', 'End time')}
                 </label>
                 <input id="end-{row.granteeId}" name="endsAtLocal" type="datetime-local" value={editEndLocal}
-                  oninput={(e) => onEditEnd(e.currentTarget.value)}
+                  oninput={(e) => onEditEnd(e.currentTarget.value, e.currentTarget.validity.badInput)}
                   aria-describedby="end-zone-{row.granteeId}"
                   aria-invalid={endError ? 'true' : undefined}
                   class="{inputClass} py-1" />
                 <p id="end-zone-{row.granteeId}" class="text-xs text-zinc-500 dark:text-zinc-400">
                   {t('memory-share.end.zone', 'Time zone: {zone}', { zone: tzName })}
                 </p>
-                {#if endError}
+                {#if editEndBad}
+                  <p role="alert" class="text-xs text-red-700 dark:text-red-300">{badEndText}</p>
+                {:else if endError}
                   <p role="alert" class="text-xs text-red-700 dark:text-red-300">{endError}</p>
                 {/if}
                 <div class="flex flex-wrap items-center gap-2">
-                  <button type="submit" disabled={$endSubmitting}
+                  <button type="submit" disabled={$endSubmitting || editEndBad}
                     class="rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
                     {t('memory-share.end.save', 'Save')}
                   </button>
@@ -516,7 +527,7 @@
               <option value="reader">{roleLabel('reader')}</option>
               <option value="writer">{roleLabel('writer')}</option>
             </select>
-            <button type="submit" disabled={!$createForm.granteeRef || $createSubmitting}
+            <button type="submit" disabled={!$createForm.granteeRef || $createSubmitting || newEndBad}
               class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50">
               {$createSubmitting ? t('memory-share.add.sharing', 'Sharing…') : t('memory-share.add.submit', 'Share')}
             </button>
@@ -527,8 +538,11 @@
             </label>
             <input type="hidden" name="endsAt" value={$createForm.endsAt ?? ''} />
             <input id="newShareEnd" name="endsAtLocal" type="datetime-local" value={newEndLocal}
-              oninput={(e) => onNewEnd(e.currentTarget.value)}
+              oninput={(e) => onNewEnd(e.currentTarget.value, e.currentTarget.validity.badInput)}
               aria-describedby="share-end-hint" class={inputClass} />
+            {#if newEndBad}
+              <p role="alert" class="text-xs text-red-700 dark:text-red-300">{badEndText}</p>
+            {/if}
             <p id="share-end-hint" class="text-xs text-zinc-500 dark:text-zinc-400">
               {t('memory-share.add.end-hint', 'Optional. Leave it empty and the access has no end. Time zone: {zone}', { zone: tzName })}
             </p>

@@ -26,12 +26,25 @@ const granteeRef = z.string().trim().min(1, 'Choose someone to share with.');
 const instant = z.iso.datetime({ offset: true, message: 'Enter the end time as a date and time.' });
 const optionalInstant = z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? undefined : v), instant.optional());
 
-export const createShareSchema = z.object({
-  _kind: z.literal('createShare').default('createShare'),
-  granteeRef,
-  role: roleField.default('reader'),
-  endsAt: optionalInstant,
-});
+// The text the owner typed. The page writes `endsAt` from it as they type; if something was typed but no instant came of
+// it (a half-filled field, a time that does not exist, a submit before the page loaded), the share would silently never
+// end. So typed text with no instant is refused, never read as "no end time" (LOCAL, #3446).
+const typedEnd = z.string().optional();
+const refuseUnreadableEnd = (v: { endsAt?: string; endsAtLocal?: string }, ctx: z.RefinementCtx) => {
+  if (v.endsAt === undefined && (v.endsAtLocal ?? '').trim() !== '') {
+    ctx.addIssue({ code: 'custom', path: ['endsAt'], message: 'Enter a complete date and time, or empty the field.' });
+  }
+};
+
+export const createShareSchema = z
+  .object({
+    _kind: z.literal('createShare').default('createShare'),
+    granteeRef,
+    role: roleField.default('reader'),
+    endsAt: optionalInstant,
+    endsAtLocal: typedEnd,
+  })
+  .superRefine(refuseUnreadableEnd);
 
 export const updateShareRoleSchema = z.object({
   _kind: z.literal('updateShareRole').default('updateShareRole'),
@@ -39,8 +52,10 @@ export const updateShareRoleSchema = z.object({
   role: roleField,
 });
 
-// Set, renew or clear the end time of one share. Exactly one of a time or an explicit `clear`: the access limit
-// must never be lifted by an empty field, so "no time" is an error and only the Clear button's `clear=true` clears.
+// Set, renew or clear the end time of one share. A time, or an explicit `clear=true`, and never neither: the access limit
+// must not be lifted by an empty field, so "no time" is an error and only the Clear button's `clear=true` clears.
+// When both arrive, the explicit `clear` wins: the form is seeded with the share's current end time, so an untouched form
+// pressed on Clear posts both (BLIND, #3446), and `clear` is the one only a press of that button sends.
 // `role` is the row's current role, because `updateMemoryShareRole` requires one.
 export const updateShareEndSchema = z
   .object({
@@ -48,13 +63,13 @@ export const updateShareEndSchema = z
     granteeRef,
     role: roleField,
     endsAt: optionalInstant,
+    endsAtLocal: typedEnd,
     clear: z.literal('true').optional(),
   })
   .superRefine((v, ctx) => {
-    if (v.clear === 'true' && v.endsAt !== undefined) {
-      ctx.addIssue({ code: 'custom', path: ['endsAt'], message: 'Choose a new end time, or clear it, not both.' });
-    } else if (v.clear !== 'true' && v.endsAt === undefined) {
-      ctx.addIssue({ code: 'custom', path: ['endsAt'], message: 'Choose an end time, or use Clear.' });
+    if (v.clear === 'true') return;
+    if (v.endsAt === undefined) {
+      ctx.addIssue({ code: 'custom', path: ['endsAt'], message: (v.endsAtLocal ?? '').trim() !== '' ? 'Enter a complete date and time.' : 'Choose an end time, or use Clear.' });
     }
   });
 
