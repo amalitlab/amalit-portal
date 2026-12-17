@@ -101,6 +101,8 @@
   // represent is shown read-only and written back unchanged.
   const seededStart = untrack(() => seedConditionState(conversation.entryCondition));
   let startCondition = $state<UiCondition>(seededStart.ui);
+  let startFocusWasInForm = false;
+  let saveButton = $state<HTMLButtonElement | null>(null);
   let startConditionUnrepresentable = $state<string | null>(seededStart.error);
   const initialStartForm = untrack(() => startConditionForm);
   const {
@@ -132,7 +134,17 @@
       // The server echoes the posted condition back into the form after the
       // result; put the builder's value over it so the hidden field never
       // re-arms a cleared condition.
+      // portal#3433: kit's applyAction drops focus to <body> once the result is
+      // applied, and a confirmed Clear unmounts the button that held it. Note
+      // whether focus was in the form, and hand it to Save afterwards.
+      onSubmit({ formElement }) {
+        startFocusWasInForm = formElement.contains(document.activeElement);
+      },
       onUpdated() {
+        if (startFocusWasInForm) {
+          startFocusWasInForm = false;
+          if (!document.activeElement || document.activeElement === document.body) saveButton?.focus();
+        }
         startData.update((current) => (
           current.condition === startConditionJson ? current : { ...current, condition: startConditionJson }
         ), { taint: false });
@@ -364,8 +376,10 @@
             type="submit"
             name="intent"
             value="save"
-            disabled={$startSubmitting}
-            class="min-h-11 rounded-lg px-3 text-xs font-semibold text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-50"
+            bind:this={saveButton}
+            aria-disabled={$startSubmitting ? 'true' : undefined}
+            onclick={(e) => { if ($startSubmitting) e.preventDefault(); }}
+            class="min-h-11 rounded-lg px-3 text-xs font-semibold text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:focus-visible:outline-white aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
             style="background: #fb8500;"
           >
             {$startSubmitting ? t('conversation.infoPanel.start.saving', 'Saving...') : t('conversation.infoPanel.start.save', 'Save')}
@@ -375,8 +389,9 @@
               type="submit"
               name="intent"
               value="clear"
-              disabled={$startSubmitting}
-              class="min-h-11 rounded-lg px-2 text-xs text-zinc-600 hover:bg-zinc-100 hover:underline active:bg-zinc-200 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:active:bg-zinc-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:focus-visible:outline-white disabled:opacity-50"
+              aria-disabled={$startSubmitting ? 'true' : undefined}
+              onclick={(e) => { if ($startSubmitting) e.preventDefault(); }}
+              class="min-h-11 rounded-lg px-2 text-xs text-zinc-600 hover:bg-zinc-100 hover:underline active:bg-zinc-200 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:active:bg-zinc-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:focus-visible:outline-white aria-disabled:opacity-50"
             >
               {t('conversation.infoPanel.start.clear', 'Clear')}
             </button>
