@@ -56,7 +56,7 @@
 
   // ── the reviewers form ────────────────────────────────────────────
   type Person = { userId: string; name: string; urn: string | null };
-  const reviewersFromServer = (): Person[] => (data.reviewers?.kind === 'ok' ? data.reviewers.value.map((r) => ({ userId: r.userId, name: r.name, urn: null })) : []);
+  const reviewersFromServer = (): Person[] => (data.reviewers?.kind === 'ok' ? data.reviewers.value.map((r) => ({ userId: r.userId, name: r.name || r.userId, urn: null })) : []);
   let people = $state<Person[]>([]);
   let peopleFor: string | null = null;
   // The same rule for the reviewers: reset only when the server's set differs from the one last taken.
@@ -176,7 +176,7 @@
               {#each people as p (p.userId)}
                 <li class="flex items-start justify-between gap-3">
                   <div class="min-w-0">
-                    <p class="text-sm text-zinc-900 dark:text-zinc-100">{p.name}</p>
+                    <p class="break-words text-sm text-zinc-900 dark:text-zinc-100">{p.name}</p>
                     {#if p.urn}<div class="mt-1"><Urn value={p.urn} type="user" /></div>{/if}
                   </div>
                   <input type="hidden" name="userRef" value={p.userId} />
@@ -186,7 +186,7 @@
             </ul>
           {/if}
           <button type="button" aria-haspopup="dialog" aria-expanded={pickerOpen} onclick={() => (pickerOpen = true)} disabled={people.length >= MAX_REVIEWERS} class="rounded-lg px-3 py-1.5 text-sm font-medium text-indigo-700 hover:bg-indigo-50 disabled:opacity-50 dark:text-indigo-300 dark:hover:bg-indigo-950/40">{t('app.pii.reviewers.add', 'Add reviewer')}</button>
-          <p class="text-sm text-zinc-500 dark:text-zinc-400">{t('app.pii.reviewers.help', 'Saving replaces all reviewers. Saving none names nobody.')}</p>
+          <p class="text-sm text-zinc-500 dark:text-zinc-400">{t('app.pii.reviewers.help', "Saving replaces all reviewers. Saving none names nobody. A reviewer is a member of the App's organization or, for an App a person owns, its owner or a member of the App.")}</p>
           <button type="submit" aria-disabled={busy !== null} class="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-50 aria-disabled:opacity-50">{t('app.pii.save', 'Save')}</button>
           <LiveRegion data-testid="pii-reviewers-say">
             {#if reviewersSay}<div class={reviewersSay.ok ? 'rounded-lg border border-green-200 bg-green-50 p-2 text-sm text-green-800 dark:border-green-900 dark:bg-green-950/40 dark:text-green-200' : 'rounded-lg border border-red-200 bg-red-50 p-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950/40 dark:text-red-200'}>{reviewersSay.message}</div>{/if}

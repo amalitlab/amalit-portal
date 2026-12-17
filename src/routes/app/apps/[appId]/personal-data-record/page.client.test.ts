@@ -28,6 +28,20 @@ function mountIt(d: unknown) {
 }
 const byText = (t: HTMLElement, text: string) => [...t.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === text);
 
+describe('the record page, for an App that is gone', () => {
+  it('renders with no name and no reviewers, and links to no App page that is not there', () => {
+    const t = mountIt(data({ appName: null, reviewerNames: {} }));
+    expect(t.querySelector('h1')!.textContent).toBe('Personal data access record');
+    const crumbs = [...t.querySelectorAll('nav a')].map((a) => a.getAttribute('href'));
+    expect(crumbs).toEqual(['/app/apps']);
+    expect(t.querySelector('nav')!.textContent).toContain('app-1');
+  });
+  it('a readable App still links back to its settings', () => {
+    const t = mountIt(data());
+    expect([...t.querySelectorAll('nav a')].map((a) => a.getAttribute('href'))).toContain('/app/apps/app-1?tab=settings&section=pii-access');
+  });
+});
+
 describe('the record page', () => {
   it('says what the record is before any row, with one title', () => {
     const t = mountIt(data());

@@ -117,7 +117,8 @@
   <Breadcrumb
     items={[
       { label: t('app.pii.record.apps', 'Apps'), href: '/app/apps' },
-      { label: data.appName ?? data.appId, href: `/app/apps/${data.appId}?tab=settings&section=pii-access` },
+      // A deleted or uninstalled App's name is not readable, and its settings page is not there: the id, unlinked (portal#3415).
+      data.appName ? { label: data.appName, href: `/app/apps/${data.appId}?tab=settings&section=pii-access` } : { label: data.appId },
       { label: t('app.pii.record.title', 'Personal data access record') },
     ]}
   />

@@ -12,15 +12,20 @@ export function kindLabel(kind: RecordKind): string {
   }
 }
 
-/** Who did it. An account that no longer exists keeps its id and shows no name; it is never a blank. */
+/**
+ * Who did it. Only `erased` says the account is gone (a null name alone does not: the person may have no name, or
+ * the caller may not see it), so a null name on a live account reads as no name shown. The id always follows.
+ */
 export function actorLabel(a: RecordActor): string {
-  const who = a.erased || !a.name ? t('app.pii.record.actor.gone', 'Removed account') : a.name;
+  const who = a.erased
+    ? t('app.pii.record.actor.gone', 'Removed account')
+    : a.name || t('app.pii.record.actor.no-name', 'No name shown');
   const kind = a.kind === 'WORKER' ? t('app.pii.record.actor.worker', 'Worker') : t('app.pii.record.actor.person', 'Person');
   return `${kind}: ${who} (${a.id})`;
 }
 
 /** One plain sentence per row kind. */
-export function summary(r: PiiRecord, names: Record<string, string> = {}): string {
+export function summary(r: PiiRecord, names: Record<string, string | null> = {}): string {
   switch (r.kind) {
     case 'ACCESS': {
       const what = r.path ?? t('app.pii.record.no-path', 'no path');

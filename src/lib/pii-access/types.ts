@@ -13,7 +13,8 @@ export interface PiiList {
 }
 export interface Reviewer {
   userId: string;
-  name: string;
+  /** Null when the person has no name or the caller may not see it (hadron-server 0.96.0). */
+  name: string | null;
 }
 export type RecordKind = 'ACCESS' | 'GAP' | 'LIST_CHANGE' | 'REVIEWERS_CHANGE';
 export interface RecordActor {
@@ -40,6 +41,18 @@ export interface PiiRecord {
 }
 export interface RecordPage {
   items: PiiRecord[];
+  hasMore: boolean;
+  endCursor: string | null;
+}
+
+/** portal#3415: a deleted App that still has a record. Read by its id, never a URN, which may name a newer App. */
+export interface DeletedApp {
+  appId: string;
+  name: string;
+  deletedAt: string;
+}
+export interface DeletedAppsPage {
+  items: DeletedApp[];
   hasMore: boolean;
   endCursor: string | null;
 }

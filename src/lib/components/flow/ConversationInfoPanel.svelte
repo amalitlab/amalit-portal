@@ -46,7 +46,7 @@
       label: string;
       isSetup: boolean;
       isFallback: boolean;
-      /** 1-based place in the start order; null for setup and fallback (Q13). */
+      /** 1-based place in the start order; null for setup and fallback, which have no place in it (Q13) but are judged by their condition like the rest (hrn:node:hadronmemory.com:specs:cor:cht:020:02). */
       startOrder: number | null;
       startTotal: number | null;
       entryCondition: unknown;
@@ -248,12 +248,13 @@
     </button>
   </div>
 
-  {#if conversation.startOrder != null && conversation.startTotal != null}
+  {#if conversation.startOrder != null || conversation.isSetup || conversation.isFallback}
     <section class="mb-4 space-y-3 border-b border-zinc-200 pb-4 dark:border-zinc-800" aria-labelledby="convStartHeading">
       <h4 id="convStartHeading" class="text-xs font-semibold text-zinc-900 dark:text-white">
         {t('conversation.infoPanel.start', 'Start')}
       </h4>
 
+      {#if conversation.startOrder != null && conversation.startTotal != null}
       <form method="POST" action="?/moveConversation" use:moveEnhance novalidate>
         <input type="hidden" name="systemMemoryId" value={$moveData.systemMemoryId} />
         <input type="hidden" name="convLoc" value={$moveData.convLoc} />
@@ -317,6 +318,7 @@
           </div>
         {/if}
       </form>
+      {/if}
 
       <form method="POST" action="?/updateEntryCondition" use:startEnhance class="space-y-2" novalidate>
         <input type="hidden" name="systemMemoryId" value={$startData.systemMemoryId} />
@@ -380,6 +382,11 @@
             </button>
           {/if}
         </div>
+        {#if conversation.isSetup || conversation.isFallback}
+          <p class="text-[10px] text-zinc-500 dark:text-zinc-400" data-testid="start-fallthrough">
+            {t('conversation.infoPanel.start.fallthrough', "It can still open when its condition fails. If no conversation's condition holds, the setup conversation opens, then the fallback.")}
+          </p>
+        {/if}
         <!-- B5: only what holds in every case. A flat "after you publish" is false
              for an Agent with no published version, so that case shows no note,
              and an unknown state says it conditionally. The order control gets no

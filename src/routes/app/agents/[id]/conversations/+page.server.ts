@@ -700,17 +700,6 @@ export const actions: Actions = {
         { ref: convLoc, memoryRef: systemMemoryId },
       );
       const convData = (convNode.node?.data as Record<string, unknown>) ?? {};
-      // Setup and fallback never start by condition (Q13).
-      if (convData.isSetup === true || convData.isFallback === true) {
-        return message(
-          form,
-          {
-            type: 'error',
-            text: t('conversation.infoPanel.start.notOrdinary', 'Setup and fallback conversations have no start condition.'),
-          },
-          { status: 400 },
-        );
-      }
       const { entryCondition: _previous, ...rest } = convData;
       const input = {
         memoryRef: systemMemoryId,

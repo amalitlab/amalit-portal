@@ -913,13 +913,33 @@ describe('updateEntryCondition', () => {
     expect(mockRequest).not.toHaveBeenCalled();
   });
 
-  it('refuses to put a start condition on a setup or fallback conversation', async () => {
-    const writes = routeConversationTraffic([{ id: 'c1', loc: 'conversations:setup', seq: null, data: { isSetup: true } }]);
-    const result = (await runAction('updateEntryCondition', {
-      systemMemoryId: 'mem-1', convLoc: 'conversations:setup', condition: JSON.stringify(cond), intent: 'save',
-    })) as { status: number };
-    expect(result.status).toBe(400);
-    expect(writes).toEqual([]);
+  // portal#3056 item 1, hrn:node:hadronmemory.com:specs:cor:cht:020:02: a setup or fallback conversation is judged by its condition like the rest.
+  describe.each([
+    ['setup', { isSetup: true }],
+    ['fallback', { isFallback: true }],
+  ])('a %s conversation', (_kind, flag) => {
+    const loc = 'conversations:special';
+    const row = (data: Record<string, unknown>) => [{ id: 'c1', loc, seq: null, data: { ...flag, ...data } }];
+    it('saves a start condition and keeps its flag and every other key', async () => {
+      const writes = routeConversationTraffic(row({ position: { x: 1, y: 2 } }));
+      const result = await runAction('updateEntryCondition', { systemMemoryId: 'mem-1', convLoc: loc, condition: JSON.stringify(cond), intent: 'save' });
+      expect(result).toMatchObject({ form: { valid: true, message: { type: 'success', text: 'Start condition saved.' } } });
+      expect(writes[0].input).toEqual({ memoryRef: 'mem-1', loc, data: { ...flag, position: { x: 1, y: 2 }, entryCondition: cond } });
+    });
+    it('clears it and keeps its flag', async () => {
+      const writes = routeConversationTraffic(row({ entryCondition: cond }));
+      await runAction('updateEntryCondition', { systemMemoryId: 'mem-1', convLoc: loc, condition: 'null', intent: 'clear' });
+      expect(writes[0].input).toEqual({ memoryRef: 'mem-1', loc, data: { ...flag } });
+    });
+    it('shows a refused condition by its reason', async () => {
+      routeConversationTraffic(row({}), {
+        failWriteAt: 0,
+        failWith: { response: { errors: [{ message: 'raw server words', extensions: { code: 'INVALID_ENTRY_CONDITION', reason: 'SCOPE_NOT_AVAILABLE_AT_START', detail: { field: 'chat.x' } } }] } },
+      });
+      const result = (await runAction('updateEntryCondition', { systemMemoryId: 'mem-1', convLoc: loc, condition: JSON.stringify(cond), intent: 'save' })) as { status: number; data: { form: { message: { text: string } } } };
+      expect(result.status).toBe(500);
+      expect(result.data.form.message.text).toBe('A start condition can use only memory and agent facts. Choose one of those.');
+    });
   });
 
   it.each([

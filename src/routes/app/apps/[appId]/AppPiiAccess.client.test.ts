@@ -29,6 +29,20 @@ const forms = (t: HTMLElement) => [...t.querySelectorAll('form')];
 const say = (t: HTMLElement, id: string) => t.querySelector(`[data-testid="${id}"]`)?.textContent?.trim() ?? '';
 
 describe('who gets what', () => {
+  it('#3408: a reviewer with a null name shows the id in the row and in the Remove button name', () => {
+    const t = mountIt(panel({ reviewers: ok([{ userId: 'u7', name: null }]) }));
+    const li = t.querySelector('input[name="userRef"]')!.closest('li')!;
+    expect(li.querySelector('p')!.textContent!.trim()).toBe('u7');
+    expect(li.querySelector('button')!.getAttribute('aria-label')).toBe('Remove u7');
+  });
+  it('#3408 QA, #3423: a long id in the reviewer row wraps, and an ordinary name keeps its words whole', () => {
+    const t = mountIt(panel({ reviewers: ok([{ userId: 'u'.repeat(40), name: null }]) }));
+    const p = t.querySelector('input[name="userRef"]')!.closest('li')!.querySelector('p')!;
+    expect(p.classList.contains('break-words')).toBe(true);
+    expect(p.classList.contains('break-all')).toBe(false);
+    // break-words only holds inside the flex row while the name's column may shrink.
+    expect(p.parentElement!.classList.contains('min-w-0')).toBe(true);
+  });
   it('a manager gets both blocks, each its own form, with the helper sentences', () => {
     const t = mountIt(panel());
     expect(forms(t).map((f) => f.getAttribute('action'))).toEqual([
@@ -40,6 +54,7 @@ describe('who gets what', () => {
     expect(text).toContain('A list can be shortened but never emptied.');
     expect(text).toContain('Each save is a row of the access record');
     expect(text).toContain('Saving replaces all reviewers. Saving none names nobody.');
+    expect(text).toContain("A reviewer is a member of the App's organization or, for an App a person owns, its owner or a member of the App.");
     expect(say(t, 'pii-count')).toBe('2 of 200');
     // Every control is told apart by its row, and the two Save buttons by their form.
     expect([...t.querySelectorAll('select[name="kind"]')].map((e) => e.getAttribute('aria-label'))).toEqual(['Kind, entry 1', 'Kind, entry 2']);
