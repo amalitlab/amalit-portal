@@ -24,7 +24,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { render } from 'svelte/server';
 import { superValidate } from 'sveltekit-superforms';
 import { zod4 } from 'sveltekit-superforms/adapters';
-import { createShareSchema, revokeShareSchema, updateShareRoleSchema } from './schema';
+import { createShareSchema, revokeShareSchema, updateShareEndSchema, updateShareRoleSchema } from './schema';
 
 vi.mock('$app/forms', () => ({ enhance: () => ({}) }));
 vi.mock('$app/navigation', () => ({ goto: vi.fn(), invalidateAll: vi.fn(), beforeNavigate: () => {} }));
@@ -57,6 +57,8 @@ const share = (over: Record<string, unknown> = {}) => ({
   role: 'reader',
   createdAt: '1789430400000',
   updatedAt: null,
+  endsAt: null as string | null,
+  ended: false,
   grantee: { id: 'u-2', urn: 'hrn:user:ada', handle: 'ada', name: 'Ada Lovelace', email: 'ada@x.test', avatarUrl: null },
   grantor: { id: 'owner-1', urn: 'hrn:user:holger', handle: 'holger', name: 'Holger' },
   ...over,
@@ -76,10 +78,11 @@ async function renderShare(opts: {
   /** The server's `Memory.canSeeShares`. Default: what the server answers for the owner, not impersonated. */
   canSeeShares?: boolean | null;
 }) {
-  const [createForm, roleForm, revokeForm] = await Promise.all([
+  const [createForm, roleForm, revokeForm, endForm] = await Promise.all([
     superValidate({ granteeRef: '', role: 'reader' as const }, zod4(createShareSchema), { errors: false }),
     superValidate(zod4(updateShareRoleSchema), { errors: false }),
     superValidate(zod4(revokeShareSchema), { errors: false }),
+    superValidate(zod4(updateShareEndSchema), { errors: false }),
   ]);
   const shareMemory = {
     id: 'mem-1', name: 'Notes', urn: 'hrn:mem:acme.com:notes',
@@ -97,7 +100,7 @@ async function renderShare(opts: {
         shares: opts.shares,
         user: opts.user ?? OWNER,
         impersonation: opts.impersonating ? { adminId: 'admin-1' } : null,
-        createForm, roleForm, revokeForm,
+        createForm, roleForm, revokeForm, endForm,
       } as never,
       form: null as never,
     },
@@ -325,5 +328,46 @@ describe('#2927 the page reads Memory.canSeeShares and the add-share form has it
     expect(html).not.toContain(ADD_FORM);
     expect(html).not.toContain('?/updateShareRole');
     expect(html).not.toContain(REVOKE_BUTTON);
+  });
+});
+
+
+describe('#3342 Sharing tab — the end time column', () => {
+  it('marks a share that has ended IN TEXT, not by colour alone, and still lists it', async () => {
+    const html = await renderShare({
+      shares: [share({ endsAt: '2026-12-01T10:00:00.000Z', ended: true })],
+    });
+    expect(html).toContain('Ada Lovelace');
+    expect(html).toContain('Ended');
+  });
+
+  it('does not mark a live share that has an end time as ended, but shows the time', async () => {
+    const html = await renderShare({
+      shares: [share({ endsAt: '2099-12-01T10:00:00.000Z', ended: false })],
+    });
+    expect(html).toContain('2099');
+    expect(html).not.toContain('>Ended<');
+    expect(html).not.toMatch(/Ended\b/);
+  });
+
+  it('says a share with no end time has none, rather than leaving the cell blank', async () => {
+    const html = await renderShare({ shares: [share()] });
+    expect(html).toContain('No end time');
+  });
+
+  it('offers the end time on the grant form, with the zone it is read in', async () => {
+    const html = await renderShare({ shares: [] });
+    expect(html).toContain('name="endsAtLocal"');
+    expect(html).toContain('type="datetime-local"');
+    expect(html).toContain('Time zone');
+  });
+
+  it('a non-owner sees none of it', async () => {
+    const html = await renderShare({
+      shares: [share({ endsAt: '2026-12-01T10:00:00.000Z', ended: true })],
+      user: STRANGER,
+    });
+    expect(html).not.toContain('Ended');
+    expect(html).not.toContain('endsAtLocal');
   });
 });
