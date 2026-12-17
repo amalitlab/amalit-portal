@@ -28,6 +28,7 @@ export type AppLinkRow = {
 export type AppAttachments =
   | { state: 'withheld' }
   | { state: 'failed' }
+  | { state: 'signed-out' }
   | { state: 'ok'; rows: AppLinkRow[]; total: number };
 
 /** The server's own cap on one page (hrn:node:hadronmemory.com:specs:cor:api:120:02). */
@@ -83,13 +84,22 @@ export async function readAppAttachments(client: Client, memoryRef: string): Pro
     let data: LinksResponse | undefined;
     try {
       data = await client.request<LinksResponse>(MEMORY_APP_LINKS_QUERY, { ref: memoryRef, limit: PAGE_LIMIT, offset: rows.length });
-    } catch {
+    } catch (e: unknown) {
+      const code = extractGqlErrorCode(e);
+      // FORBIDDEN is the server's answer for an App key, a run, a worker session and an impersonated session
+      // (hrn:node:hadronmemory.com:specs:cor:api:120:02): the list is not for this caller and a reload never changes that,
+      // so it reads as withheld. UNAUTHENTICATED is a sign-in problem, not a load failure.
+      if (page === 0 && code === 'FORBIDDEN') return { state: 'withheld' };
+      if (page === 0 && code === 'UNAUTHENTICATED') return { state: 'signed-out' };
+      // The code only, never the error's text: it may carry the server's own wording or a variable.
+      console.error('[memory-app-attachments] read failed', code ?? 'no-code');
       return { state: 'failed' };
     }
     if (!data?.memory) return { state: 'failed' };
     const list = data.memory.appLinksPage;
     if (list == null) return page === 0 ? { state: 'withheld' } : { state: 'failed' };
-    rows.push(...list.items);
+    // A row that names no App carries no attacher into the page payload, even if the server sent one.
+    rows.push(...list.items.map((l) => ({ ...l, attachedByHandle: l.app ? l.attachedByHandle : null })));
     total = list.total;
     // An empty page while the total says more would loop for ever: stop and let "N of M" say the rest.
     if (list.items.length === 0 || rows.length >= total) break;

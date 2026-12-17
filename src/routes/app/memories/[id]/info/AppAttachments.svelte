@@ -102,7 +102,9 @@
 {#if attachments.state !== 'withheld'}
   <section>
     <h2 class="mb-3 font-semibold text-zinc-900 dark:text-white">{t('memory-info.apps', 'App attachments')}</h2>
-    {#if attachments.state === 'failed'}
+    {#if attachments.state === 'signed-out'}
+      <p class="text-sm text-zinc-500 dark:text-zinc-400">{t('memory-info.apps.signed-out', 'Sign in again to see this memory’s App attachments.')}</p>
+    {:else if attachments.state === 'failed'}
       <p class="text-sm text-red-600 dark:text-red-400">{t('memory-info.apps.failed', 'We couldn’t load this memory’s App attachments. Reload the page to try again.')}</p>
     {:else if rows.length === 0}
       <p class="text-sm text-zinc-500 dark:text-zinc-400">{t('memory-info.apps.none', 'Not attached to any App.')}</p>
@@ -154,6 +156,6 @@
     <input type="hidden" name="linkHandle" value={$values.linkHandle} />
   </form>
   {#if pending}
-    <AppAttachmentDetachDialog app={pending.appUrn ? { name: pending.app, urn: pending.appUrn } : null} onconfirm={detach} oncancel={() => { pending = null; }} />
+    <AppAttachmentDetachDialog app={pending.appUrn ? { name: pending.app, urn: pending.appUrn } : null} attachedText={pending.attachedText} onconfirm={detach} oncancel={() => { pending = null; }} />
   {/if}
 {/if}

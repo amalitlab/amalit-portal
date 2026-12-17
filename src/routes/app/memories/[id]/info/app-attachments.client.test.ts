@@ -36,6 +36,16 @@ describe('what the section says when the list is not a list', () => {
     } finally { m.unmount(); }
   });
 
+  it('a signed-out read says to sign in, not that it could not load', async () => {
+    const m = mountComponent(AppAttachments as never, await props({ state: 'signed-out' }));
+    try {
+      await tick();
+      expect(text(m.target)).toContain('Sign in again');
+      expect(text(m.target)).not.toContain('couldn’t load');
+      expect(text(m.target)).not.toContain('Not attached to any App');
+    } finally { m.unmount(); }
+  });
+
   it('a failed read says it could not load, and does not claim there are none', async () => {
     const m = mountComponent(AppAttachments as never, await props({ state: 'failed' }));
     try {
@@ -198,6 +208,34 @@ describe('detaching', () => {
       expect(text(dialog)).toContain('an App in another organization');
       expect(text(dialog)).toContain('every attachment of this memory to this App');
       expect(dialog.querySelector('[title^="hrn:"]')).toBeNull();
+      button(dialog, 'Cancel')!.click();
+      await tick(3);
+    } finally { m.unmount(); }
+  });
+
+  it('the dialog for an unnamed row shows when it was attached, so two such rows can be told apart', async () => {
+    const m = mountComponent(AppAttachments as never, await props(ok([unnamed('h2', { createdAt: '2026-12-05T00:00:00Z' })])));
+    try {
+      await tick();
+      m.target.querySelector<HTMLButtonElement>('[data-testid=app-attachment-detach]')!.click();
+      await tick(3);
+      const dialog = document.body.querySelector('[data-testid=app-attachment-detach-dialog]')!;
+      expect(text(dialog)).toContain('Attached Dec 5, 2026');
+      button(dialog, 'Cancel')!.click();
+      await tick(3);
+    } finally { m.unmount(); }
+  });
+
+  it('focus starts on Cancel in the confirm, not on the destructive button', async () => {
+    const m = mountComponent(AppAttachments as never, await props(ok([named('h1')])));
+    try {
+      await tick();
+      m.target.querySelector<HTMLButtonElement>('[data-testid=app-attachment-detach]')!.click();
+      await tick(3);
+      const dialog = document.body.querySelector('[data-testid=app-attachment-detach-dialog]')!;
+      // jsdom has no layout, so the trap's own focus move cannot be observed here; the attribute is what it reads.
+      expect(button(dialog, 'Cancel')!.hasAttribute('data-initial-focus')).toBe(true);
+      expect(button(dialog, 'Detach')!.hasAttribute('data-initial-focus')).toBe(false);
       button(dialog, 'Cancel')!.click();
       await tick(3);
     } finally { m.unmount(); }

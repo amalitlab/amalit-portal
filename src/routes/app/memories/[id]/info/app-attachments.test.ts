@@ -54,6 +54,33 @@ describe('reading the attachments', () => {
     expect(await readAppAttachments({ request: mockRequest } as never, 'mem-1')).toEqual({ state: 'failed' });
   });
 
+  it('a FORBIDDEN answer (App key, run, worker session, impersonation) is withheld: reloading never changes it', async () => {
+    mockRequest.mockRejectedValueOnce(gqlError('FORBIDDEN'));
+    expect(await readAppAttachments({ request: mockRequest } as never, 'mem-1')).toEqual({ state: 'withheld' });
+  });
+
+  it('an UNAUTHENTICATED answer is its own state, not a load failure', async () => {
+    mockRequest.mockRejectedValueOnce(gqlError('UNAUTHENTICATED'));
+    expect(await readAppAttachments({ request: mockRequest } as never, 'mem-1')).toEqual({ state: 'signed-out' });
+  });
+
+  it('a failed read leaves the code in the server log, never the error text', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      mockRequest.mockRejectedValueOnce(gqlError('SOMETHING_ELSE'));
+      await readAppAttachments({ request: mockRequest } as never, 'mem-1');
+      expect(log).toHaveBeenCalledTimes(1);
+      expect(String(log.mock.calls[0].join(' '))).toContain('SOMETHING_ELSE');
+    } finally { log.mockRestore(); }
+  });
+
+  it('an unnamed row carries no attacher in the page payload, even if the server sent one', async () => {
+    mockRequest.mockResolvedValueOnce(page([{ ...named('h1'), app: null, attachedByHandle: 'should-not-travel' }]));
+    const out = (await readAppAttachments({ request: mockRequest } as never, 'mem-1')) as { rows: AppLinkRow[] };
+    expect(out.rows[0].attachedByHandle).toBeNull();
+    expect(JSON.stringify(out)).not.toContain('should-not-travel');
+  });
+
   it('an unreadable memory is "failed", not withheld', async () => {
     mockRequest.mockResolvedValueOnce({ memory: null });
     expect(await readAppAttachments({ request: mockRequest } as never, 'mem-1')).toEqual({ state: 'failed' });

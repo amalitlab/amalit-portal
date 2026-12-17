@@ -6,8 +6,10 @@
   // portal#3420: asks once before the memory is detached from an App. The server removes every attachment of this
   // memory to that App, not only the row that was chosen (hrn:node:hadronmemory.com:specs:cor:dmo:060:22), so the
   // question says so. An App the viewer may not see is not named: its row reads "an App in another organization".
-  let { app, onconfirm, oncancel }: {
+  let { app, attachedText = '', onconfirm, oncancel }: {
     app: { name: string; urn: string } | null;
+    /** When the row was attached: shown for an unnamed App, so two such rows can be told apart. */
+    attachedText?: string;
     onconfirm: () => void;
     oncancel: () => void;
   } = $props();
@@ -27,10 +29,11 @@
       <div class="mt-1"><Urn value={app.urn} type="app" size={10} /></div>
     {:else}
       <p class="mt-3 text-sm font-medium text-zinc-900 dark:text-white">{t('memory-info.apps.unnamed', 'an App in another organization')}</p>
+      {#if attachedText}<p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{t('memory-info.apps.attached-on', 'Attached {date}', { date: attachedText })}</p>{/if}
     {/if}
     <p class="mt-3 text-sm text-zinc-600 dark:text-zinc-300">{t('memory-info.apps.detach-help', 'This removes every attachment of this memory to this App, not only this row. The memory keeps its name, address and content, and can be attached again.')}</p>
     <div class="mt-5 flex justify-end gap-2">
-      <button type="button" onclick={() => oncancel()} class="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800">{t('memory-info.apps.detach-cancel', 'Cancel')}</button>
+      <button type="button" data-initial-focus onclick={() => oncancel()} class="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800">{t('memory-info.apps.detach-cancel', 'Cancel')}</button>
       <button type="button" onclick={() => onconfirm()} data-testid="app-attachment-detach-confirm"
         class="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700">{t('memory-info.apps.detach-confirm', 'Detach')}</button>
     </div>
