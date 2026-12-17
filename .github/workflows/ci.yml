@@ -390,6 +390,11 @@ jobs:
       - name: Check condition clause layout
         run: pnpm test:condition-clause-layout
 
+      # portal#3441: the node edge page does not scroll sideways at 390px with a nested condition group
+      # (real Chromium, compiled CSS, the real page).
+      - name: Check edge page layout
+        run: pnpm test:edge-page-layout
+
       - name: Check memory share Shared-by cell containment (portal#2509)
         run: pnpm test:memory-shares-granted-by-layout
 
