@@ -16,6 +16,8 @@ const dataFor = (id: string, role: 'ADMIN' | 'MEMBER' = 'ADMIN') => ({
   org: { id: 'org-1', name: 'Acme', urn: 'hrn:org:acme.com', members: [{ id: 'm', role, user: { id: 'u1' } }] },
   orgReadFailed: false, canManageMemory: role === 'ADMIN', canWriteMemory: true, impersonation: null,
   ownerAttribution: null, personalAccess: null, nodesOff: true,
+  // portal#3420: a withheld attachments list renders nothing, so these pins keep their meaning.
+  appAttachments: { state: 'withheld' }, detachAppForm: { id: `detachAppAttachment:${id}`, valid: false, posted: false, errors: {}, data: { _kind: 'detachAppAttachment', linkHandle: '' } },
 });
 async function mountOn(form: unknown = null, role: 'ADMIN' | 'MEMBER' = 'ADMIN', id = 'mem-A') {
   setStubPage(`http://localhost/app/memories/${id}/info`, { id });
