@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { mountComponent, tick } from '$lib/test/mountComponent';
+import { submitEnhancedDeferred } from '$lib/test/stubs/app-forms';
 import AppAttachments from './AppAttachments.svelte';
 import { detachAppAttachmentSchema } from './schema';
 import type { AppAttachments as Attachments, AppLinkRow } from './app-attachments';
@@ -237,6 +238,39 @@ describe('detaching', () => {
       expect(button(dialog, 'Cancel')!.hasAttribute('data-initial-focus')).toBe(true);
       expect(button(dialog, 'Detach')!.hasAttribute('data-initial-focus')).toBe(false);
       button(dialog, 'Cancel')!.click();
+      await tick(3);
+    } finally { m.unmount(); }
+  });
+
+  it('while a detach is in flight the Detach buttons are disabled, and they come back when it answers', async () => {
+    const m = mountComponent(AppAttachments as never, await props(ok([named('h1')])));
+    try {
+      await tick();
+      const buttons = () => [...m.target.querySelectorAll<HTMLButtonElement>('[data-testid^=app-attachment-detach]')];
+      expect(buttons().length).toBeGreaterThan(0);
+      expect(buttons().every((b) => !b.disabled)).toBe(true);
+      const sent = await submitEnhancedDeferred(m.target.querySelector<HTMLFormElement>('form[action="?/detachApp"]')!);
+      await tick(3);
+      expect(buttons().every((b) => b.disabled)).toBe(true);
+      const posted = await superValidate({}, zod4(detachAppAttachmentSchema), { id: 'detachAppAttachment', errors: false });
+      await sent.finish({ type: 'success', status: 200, data: { form: { ...posted, valid: true, posted: true, data: { _kind: 'detachAppAttachment', linkHandle: 'h1' }, message: { type: 'success', text: 'Attachment removed. The memory itself is unchanged.' } } } });
+      await tick(3);
+      expect(buttons().every((b) => !b.disabled)).toBe(true);
+    } finally { m.unmount(); }
+  });
+
+  it('the confirm button is disabled while a detach is in flight', async () => {
+    const m = mountComponent(AppAttachments as never, await props(ok([named('h1'), named('h2')])));
+    try {
+      await tick();
+      m.target.querySelector<HTMLButtonElement>('[data-testid=app-attachment-detach]')!.click();
+      await tick(3);
+      const dialog = document.body.querySelector('[data-testid=app-attachment-detach-dialog]')!;
+      expect(button(dialog, 'Detach')!.disabled).toBe(false);
+      await submitEnhancedDeferred(m.target.querySelector<HTMLFormElement>('form[action="?/detachApp"]')!);
+      await tick(3);
+      expect(button(document.body.querySelector('[data-testid=app-attachment-detach-dialog]')!, 'Detach')!.disabled).toBe(true);
+      button(document.body.querySelector('[data-testid=app-attachment-detach-dialog]')!, 'Cancel')!.click();
       await tick(3);
     } finally { m.unmount(); }
   });

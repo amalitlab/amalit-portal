@@ -128,14 +128,14 @@
               {#if row.by || row.attachedText}
                 <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{[row.by ? t('memory-info.apps.by', 'Attached by {name}', { name: row.by }) : '', row.attachedText].filter(Boolean).join(' · ')}</p>
               {/if}
-              <button type="button" data-testid="app-attachment-detach-phone" aria-label={t('memory-info.apps.detach-aria', 'Detach {name}', { name: row.app })} onclick={() => { pending = row; }}
-                class="mt-2 rounded-lg border border-zinc-300 px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800">{t('memory-info.apps.detach-button', 'Detach')}</button>
+              <button type="button" data-testid="app-attachment-detach-phone" aria-label={t('memory-info.apps.detach-aria', 'Detach {name}', { name: row.app })} disabled={$submitting} onclick={() => { pending = row; }}
+                class="mt-2 rounded-lg border border-zinc-300 px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800">{t('memory-info.apps.detach-button', 'Detach')}</button>
             </div>
           {:else if cell.column.id === 'attached'}
             <div class="truncate">{cellText(row.attachedText)}</div>
           {:else if cell.column.id === 'actions'}
-            <button type="button" data-testid="app-attachment-detach" aria-label={t('memory-info.apps.detach-aria', 'Detach {name}', { name: row.app })} onclick={() => { pending = row; }}
-              class="rounded-lg border border-zinc-300 px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800">{t('memory-info.apps.detach-button', 'Detach')}</button>
+            <button type="button" data-testid="app-attachment-detach" aria-label={t('memory-info.apps.detach-aria', 'Detach {name}', { name: row.app })} disabled={$submitting} onclick={() => { pending = row; }}
+              class="rounded-lg border border-zinc-300 px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-100 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800">{t('memory-info.apps.detach-button', 'Detach')}</button>
           {:else}
             <div class="truncate">{cellText(cell.getValue() as string | null)}</div>
           {/if}
@@ -156,6 +156,6 @@
     <input type="hidden" name="linkHandle" value={$values.linkHandle} />
   </form>
   {#if pending}
-    <AppAttachmentDetachDialog app={pending.appUrn ? { name: pending.app, urn: pending.appUrn } : null} attachedText={pending.attachedText} onconfirm={detach} oncancel={() => { pending = null; }} />
+    <AppAttachmentDetachDialog app={pending.appUrn ? { name: pending.app, urn: pending.appUrn } : null} attachedText={pending.attachedText} busy={$submitting} onconfirm={detach} oncancel={() => { pending = null; }} />
   {/if}
 {/if}
