@@ -42,6 +42,7 @@
     "test:members-panel-urn-layout": "node scripts/test-members-panel-urn-layout.mjs",
     "test:members-panel-email-layout": "node scripts/test-members-panel-email-layout.mjs",
     "test:condition-clause-layout": "node scripts/test-condition-clause-layout.mjs",
+    "test:members-org-name-layout": "node scripts/test-members-org-name-layout.mjs",
     "test:subscriptions-add-form-layout": "node scripts/test-subscriptions-add-form-layout.mjs",
     "test:memory-shares-granted-by-layout": "node scripts/test-memory-shares-granted-by-layout.mjs",
     "test:impersonation-banner-layout": "node scripts/test-impersonation-banner-layout.mjs",
