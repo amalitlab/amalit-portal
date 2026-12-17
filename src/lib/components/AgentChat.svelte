@@ -728,13 +728,25 @@
     // refusal of the retry (busy, a rate limit, a lapsed session) says nothing about it (blind review on #3052). Never
     // roll back and refill (a resend would be a second turn); reload what the server has. A partial turn keeps its own
     // notice below. `sending` stays true until the reload is done, so a new send can't be overwritten by it.
-    if (answer.kind === 'unknown' || (retried && !answer.ok && answer.body.partialTurn !== true)) {
+    // portal#3421: a RETURNED quota refusal is different, on the retry too: it is the stored turn for this key, and it
+    // stored no message (hadron-server#7007). The code alone tells it apart.
+    const notStored = answer.kind === 'answer' && answer.body.code === 'turnQuotaExceeded';
+    if (answer.kind === 'unknown' || (retried && !answer.ok && answer.body.partialTurn !== true && !notStored)) {
       await handlePartialTurn(chatId, issuedWindow, t('agent-chat.turn.unconfirmed', "We couldn't confirm your message was sent, so the chat has been reloaded to check. Look before you send it again."));
       sending = false;
       return;
     }
     const { ok, status, body } = answer;
     try {
+      if (notStored) {
+        // The reader may have moved on while the send was out: this refusal is about one chat, and one window of it.
+        if (destroyed || activeChatId !== chatId) return;
+        // A reopened chat was loaded from the server, so it holds no optimistic bubble to take back.
+        if (windowGeneration === issuedWindow) messages = messages.slice(0, -1);
+        input = text;
+        setTurnError(typeof body.error === 'string' ? body.error : 'Turn failed');
+        return;
+      }
       if (!ok) {
         // portal#916: the server saved both messages before refusing the extraction. A rollback plus refill would
         // invite a resend that duplicates the turn, so reload instead. The route sets the flag only for a

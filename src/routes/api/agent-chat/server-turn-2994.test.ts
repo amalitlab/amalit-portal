@@ -227,7 +227,6 @@ describe('turn route: returned FAILED / UNKNOWN (the user message is stored) rel
     ['FAILED', 'LLM_CALL_FAILED', null, 'turnLlmFailed'],
     ['UNKNOWN', 'LLM_OUTCOME_UNKNOWN', null, 'turnOutcomeUnknown'],
     ['FAILED', 'INVALID_MODEL_RESPONSE', null, 'turnInvalidResponse'],
-    ['FAILED', 'QUOTA_EXCEEDED', null, 'turnQuotaExceeded'],
     ['FAILED', 'DEADLINE_EXCEEDED', null, 'turnDeadline'],
     ['UNKNOWN', 'TURN_ABANDONED', null, 'turnAbandoned'],
     ['FAILED', 'AUTHORING_ATTESTATION_MISSING', 'msg-1', 'partialTurnAttestationMissing'],
@@ -244,6 +243,18 @@ describe('turn route: returned FAILED / UNKNOWN (the user message is stored) rel
     expect(body).toMatchObject({ code: portalCode, partialTurn: true });
     expect(JSON.stringify(body)).not.toContain(String(errorCode === 'SOMETHING_NEW' ? errorCode : 'sentinel'));
     // UNKNOWN is never re-sent by the portal, with this key or a new one.
+    expect(calls.filter((c) => c.op === 'runChatTurn')).toHaveLength(1);
+  });
+
+  // portal#3421: since hadron-server#7007 a returned QUOTA_EXCEEDED stored nothing, so it is not a partial turn.
+  it('FAILED QUOTA_EXCEEDED → 429, not a partial turn, and the copy says the message was not sent', async () => {
+    handlers.runChatTurn = () => applied({ state: 'FAILED', errorCode: 'QUOTA_EXCEEDED', response: null, assistantMessageId: null });
+    const { res, body } = await turnRoute(TURN);
+    expect(res.status).toBe(429);
+    expect(body.code).toBe('turnQuotaExceeded');
+    expect(body.partialTurn).toBeUndefined();
+    expect(body.error).toMatch(/was not sent/);
+    expect(body.error).not.toMatch(/saved/);
     expect(calls.filter((c) => c.op === 'runChatTurn')).toHaveLength(1);
   });
 
@@ -321,6 +332,16 @@ describe('tester: test-run, persona and fixtures run on the server', () => {
     const body = JSON.parse(await res.text());
     expect(body.assertion.verdict).toBe('unevaluated');
     expect(body.assertion.detail).not.toContain('sentinel-server-prose');
+  });
+
+  it('test-run: a turn returned FAILED for quota says the message was not sent (portal#3421)', async () => {
+    handlers.startChat = () => startChat();
+    handlers.runChatTurn = (v) => (v.userMessage === null ? applied() : applied({ state: 'FAILED', errorCode: 'QUOTA_EXCEEDED', response: null, assistantMessageId: null }));
+    const { POST } = await import('./test-run/+server');
+    const res = await POST({ request: post('test-run', { agentId: 'a', appId: 'app-1', message: 'hi' }), locals: { token: 't', user: { id: 'u' } } } as never);
+    const body = JSON.parse(await res.text());
+    expect(body.code).toBe('turnQuotaExceeded');
+    expect(body.error).toMatch(/was not sent/);
   });
 
   it('test-run: a refused turn answers with the refusal\'s own copy', async () => {

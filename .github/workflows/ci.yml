@@ -381,6 +381,10 @@ jobs:
       - name: Check members panel email layout
         run: pnpm test:members-panel-email-layout
 
+      # portal#3425: a long organization name wraps in the members page header at 390 and 1280px.
+      - name: Check members page organization name layout
+        run: pnpm test:members-org-name-layout
+
       # portal#3311: the Subscriptions Add form with an organization chosen, at 390 and 1280px (real Chromium,
       # compiled CSS, the real page): the URN chip reads in full, copy buttons beside it, no sideways scroll.
       - name: Check Subscriptions Add form layout
