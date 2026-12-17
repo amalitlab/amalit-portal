@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { superValidate } from 'sveltekit-superforms';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { mountComponent, tick, wait, type Mounted } from '$lib/test/mountComponent';
-import { kitAppliedResults, resetKitAppliedResults, submitEnhancedWithResult } from '$lib/test/stubs/app-forms';
+import { kitAppliedResults, resetKitAppliedResults, submitEnhancedDeferred, submitEnhancedWithResult } from '$lib/test/stubs/app-forms';
 import { navigationCalls, navigationHooks, resetNavigationCalls } from '$lib/test/stubs/app-navigation';
 import ConversationInfoPanel from './ConversationInfoPanel.svelte';
 import { conversationEntryConditionDefaults, conversationEntryConditionSchema } from '$lib/flow/conversation-entry-condition-form';
@@ -204,6 +204,51 @@ describe('publish note (B5)', () => {
 
 describe('results the server answers with', () => {
   const stored = { '==': [{ var: 'memory.a' }, 1] };
+
+  // portal#3433: a disabled button drops focus to <body>, so Save and Clear use
+  // aria-disabled while a post is in flight, as the order buttons do.
+  const okResult = (intent: string, text: string) => ({ type: 'success' as const, status: 200, data: { form: { id: 'conversationEntryCondition', valid: true, errors: {}, posted: true, data: { systemMemoryId: 'mem-1', convLoc: 'conversations:demo', condition: JSON.stringify(stored), intent }, message: { type: 'success', text } } } });
+
+  it('keeps focus on Save after a Save from the keyboard, and never disables it', async () => {
+    const t = await open({ entryCondition: stored });
+    const form = t.querySelector<HTMLFormElement>('form[action="?/updateEntryCondition"]')!;
+    const save = t.querySelector<HTMLButtonElement>('button[value="save"]')!;
+    save.focus();
+    const { finish } = await submitEnhancedDeferred(form);
+    await tick(3);
+    expect(save.disabled).toBe(false);
+    expect(save.getAttribute('aria-disabled')).toBe('true');
+    expect(document.activeElement).toBe(save);
+    await finish(okResult('save', 'Saved.'));
+    await tick(5);
+    expect(document.activeElement).toBe(save);
+    expect(save.getAttribute('aria-disabled')).toBeNull();
+  });
+
+  it('swallows a second click on Save and on Clear while a post is in flight', async () => {
+    const t = await open({ entryCondition: stored });
+    const form = t.querySelector<HTMLFormElement>('form[action="?/updateEntryCondition"]')!;
+    const { finish } = await submitEnhancedDeferred(form);
+    await tick(3);
+    for (const v of ['save', 'clear']) {
+      const btn = t.querySelector<HTMLButtonElement>(`button[value="${v}"]`)!;
+      expect(btn.disabled).toBe(false);
+      expect(btn.getAttribute('aria-disabled')).toBe('true');
+      const ev = new MouseEvent('click', { bubbles: true, cancelable: true });
+      btn.dispatchEvent(ev);
+      expect(ev.defaultPrevented).toBe(true);
+    }
+    await finish(okResult('save', 'Saved.'));
+  });
+
+  it('moves focus to Save when a confirmed Clear removes the Clear button', async () => {
+    const t = await open({ entryCondition: stored });
+    const form = t.querySelector<HTMLFormElement>('form[action="?/updateEntryCondition"]')!;
+    t.querySelector<HTMLButtonElement>('button[value="clear"]')!.focus();
+    await submitEnhancedWithResult(form, okResult('clear', 'Cleared.'));
+    await tick(5);
+    expect(document.activeElement).toBe(t.querySelector('button[value="save"]'));
+  });
 
   it('a confirmed Clear empties the builder so the next Save cannot restore the old condition', async () => {
     const t = await open({ entryCondition: stored });
