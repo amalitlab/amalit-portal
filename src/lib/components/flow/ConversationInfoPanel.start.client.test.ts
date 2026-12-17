@@ -50,7 +50,13 @@ const move = (t: HTMLElement, label: string) =>
 
 // portal#3056 items 2-4, hrn:node:hadronmemory.com:specs:cor:cht:020:02: there is no author-set start order.
 const RULE =
-  'A new chat opens in the conversation whose condition holds. If several hold, the first by URN opens, compared character by character, so chat-10 comes before chat-2. A conversation with no condition always counts. If none holds, the setup conversation opens. The fallback opens that way only when there is no setup conversation.';
+  'A new chat opens in the conversation whose condition holds. If several hold, the first by URN opens, compared character by character, so chat-10 comes before chat-2. A conversation with no condition always counts.';
+// The last sentence of the note, said once: per conversation for setup and fallback with a condition (portal#3434).
+const NONE_HOLDS = 'If none holds, the setup conversation opens. The fallback opens that way only when there is no setup conversation.';
+const NONE_HOLDS_SETUP = "If no conversation's condition holds, a new chat opens here anyway.";
+const NONE_HOLDS_FALLBACK = "If no conversation's condition holds, the setup conversation opens. This one opens only if there is no setup conversation.";
+const held = { '==': [{ var: 'memory.a' }, 1] };
+const noteText = (t: HTMLElement) => t.querySelector('[data-testid="start-rule"]')?.textContent?.replace(/\s+/g, ' ').trim();
 
 describe('Start section', () => {
   const kinds: Array<[string, Over]> = [
@@ -71,19 +77,39 @@ describe('Start section', () => {
     expect(move(t, 'Move later')).toBeNull();
   });
 
-  it.each(kinds)('states the start rule once, inside the Start section, for a %s conversation', async (_k, flag) => {
-    const t = await open(flag);
+  it.each<[string, Over, string]>([
+    ['ordinary without a condition', {}, NONE_HOLDS],
+    ['ordinary with a condition', { entryCondition: held }, NONE_HOLDS],
+    ['setup without a condition', { isSetup: true }, NONE_HOLDS],
+    ['setup with a condition', { isSetup: true, entryCondition: held }, NONE_HOLDS_SETUP],
+    ['fallback without a condition', { isFallback: true }, NONE_HOLDS],
+    ['fallback with a condition', { isFallback: true, entryCondition: held }, NONE_HOLDS_FALLBACK],
+  ])('states the start rule once, inside the Start section: %s', async (_k, over, last) => {
+    const t = await open(over);
     const section = t.querySelector('section[aria-labelledby="convStartHeading"]')!;
-    expect(section.querySelector('[data-testid="start-rule"]')?.textContent?.replace(/\s+/g, ' ').trim()).toBe(RULE);
+    expect(section.querySelector('[data-testid="start-rule"]')).not.toBeNull();
+    expect(noteText(t)).toBe(`${RULE} ${last}`);
     expect(t.textContent!.split('A new chat opens in the conversation').length - 1).toBe(1);
+    expect(t.textContent!.match(/If (none holds|no conversation's condition holds)/g)).toHaveLength(1);
     // Never "setup, then fallback": the fallback is not a second step after setup.
     expect(t.textContent).not.toContain('then the fallback');
+  });
+
+  it.each<[string, Over]>([['setup', { isSetup: true }], ['fallback', { isFallback: true }]])(
+    'draws no rule under Start on a %s conversation, which has no goals form to separate', async (_k, flag) => {
+      const section = (await open(flag)).querySelector('section[aria-labelledby="convStartHeading"]')!;
+      expect(section.className.split(/\s+/)).not.toContain('border-b');
+    });
+
+  it('keeps the rule between Start and goals on an ordinary conversation', async () => {
+    const section = (await open()).querySelector('section[aria-labelledby="convStartHeading"]')!;
+    expect(section.className.split(/\s+/)).toContain('border-b');
   });
 
   it.each([['setup', { isSetup: true }], ['fallback', { isFallback: true }]])('shows a stored condition, and Clear, for a %s conversation', async (_k, flag) => {
     const t = await open({ ...flag, entryCondition: { '==': [{ var: 'memory.a' }, 1] } });
     expect(t.querySelector('button[value="clear"]')?.textContent).toContain('Clear');
-    expect(t.textContent).not.toContain('Always');
+    expect(t.textContent).not.toContain('No condition: this conversation always counts');
   });
 
   it.each([['setup', { isSetup: true }], ['fallback', { isFallback: true }]])('offers a %s conversation only memory and agent facts', async (_k, flag) => {
@@ -95,10 +121,10 @@ describe('Start section', () => {
 });
 
 describe('entry condition', () => {
-  it('leads with "Starts a chat when:" and reads "Always" when none is set', async () => {
+  it('leads with "Starts a chat when:" and says the conversation always counts when none is set', async () => {
     const t = await open();
     expect(t.textContent).toContain('Starts a chat when:');
-    expect(t.textContent).toContain('Always');
+    expect(t.textContent).toContain('No condition: this conversation always counts');
     expect(t.querySelector('button[value="clear"]')).toBeNull();
   });
 

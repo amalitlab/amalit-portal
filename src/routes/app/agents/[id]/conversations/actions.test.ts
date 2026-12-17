@@ -820,7 +820,7 @@ describe('updateEntryCondition', () => {
       systemMemoryId: 'mem-1', convLoc: 'conversations:demo', condition: JSON.stringify(cond), intent: 'clear',
     });
     expect(writes[0].input).toEqual({ memoryRef: 'mem-1', loc: 'conversations:demo', data: stored });
-    expect(result).toMatchObject({ form: { message: { type: 'success', text: 'Cleared. This conversation now always starts.' } } });
+    expect(result).toMatchObject({ form: { message: { type: 'success', text: 'Cleared. With no condition, this conversation always counts when a chat starts.' } } });
   });
 
   it('saving an emptied builder clears the condition rather than storing null', async () => {
@@ -858,7 +858,8 @@ describe('updateEntryCondition', () => {
     });
     it('clears it and keeps its flag', async () => {
       const writes = routeConversationTraffic(row({ entryCondition: cond }));
-      await runAction('updateEntryCondition', { systemMemoryId: 'mem-1', convLoc: loc, condition: 'null', intent: 'clear' });
+      const result = await runAction('updateEntryCondition', { systemMemoryId: 'mem-1', convLoc: loc, condition: 'null', intent: 'clear' });
+      expect(result).toMatchObject({ form: { message: { type: 'success', text: 'Cleared. With no condition, this conversation always counts when a chat starts.' } } });
       expect(writes[0].input).toEqual({ memoryRef: 'mem-1', loc, data: { ...flag } });
     });
     it('shows a refused condition by its reason', async () => {
@@ -1370,11 +1371,11 @@ describe('the kind door, across every routed write', () => {
       new URL('./+page.server.ts', import.meta.url),
       'utf8',
     );
-    // Eight call sites, seven actions: updatePrompt routes from two of them (the
+    // Seven call sites, six actions: updatePrompt routes from two of them (the
     // ordinary update and the adopt-the-winner retry).
     const callSites = src.match(/client\.request\(nodeUpdateDocument\(/g) ?? [];
-    expect(callSites).toHaveLength(8);
-    expect(routed).toHaveLength(7);
+    expect(callSites).toHaveLength(7);
+    expect(routed).toHaveLength(6);
   });
 });
 
