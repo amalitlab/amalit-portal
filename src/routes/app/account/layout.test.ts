@@ -78,7 +78,7 @@ describe('account layout extension tabs (C2, #2568)', () => {
   it('with no extension the labels are today\'s, in order', () => {
     fx.exts = [];
     expect(links('/app/account').map(([l]) => l)).toEqual([
-      'Account', 'Organization', 'Node-role templates', 'Invite', 'API Keys', 'Grants',
+      'Account', 'Organization', 'Node-role templates', 'Invite', 'API Keys', 'Grants', 'Deleted Apps',
     ]);
   });
 
@@ -88,5 +88,15 @@ describe('account layout extension tabs (C2, #2568)', () => {
     expect(l.at(-1)).toEqual(['Mine', false]);
     // Unnamespaced, both tabs share the id "account" and BOTH read as current.
     expect(l.filter(([, cur]) => cur)).toEqual([['Account', true]]);
+  });
+});
+
+describe('the Deleted Apps tab (portal#3415)', () => {
+  it('sits in the account strip and is the active tab under its path', async () => {
+    pathname.value = '/app/account/deleted-apps';
+    const Layout = (await import('./+layout.svelte')).default;
+    const { body } = render(Layout, { props: { children: createRawSnippet(() => ({ render: () => '<i></i>' })) } });
+    expect(body).toContain('href="/app/account/deleted-apps"');
+    expect(body).toMatch(/<a[^>]*aria-current="page"[^>]*href="\/app\/account\/deleted-apps"|<a[^>]*href="\/app\/account\/deleted-apps"[^>]*aria-current="page"/);
   });
 });

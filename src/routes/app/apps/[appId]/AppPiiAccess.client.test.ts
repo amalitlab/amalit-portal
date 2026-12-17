@@ -54,6 +54,7 @@ describe('who gets what', () => {
     expect(text).toContain('A list can be shortened but never emptied.');
     expect(text).toContain('Each save is a row of the access record');
     expect(text).toContain('Saving replaces all reviewers. Saving none names nobody.');
+    expect(text).toContain("A reviewer is a member of the App's organization or, for an App a person owns, its owner or a member of the App.");
     expect(say(t, 'pii-count')).toBe('2 of 200');
     // Every control is told apart by its row, and the two Save buttons by their form.
     expect([...t.querySelectorAll('select[name="kind"]')].map((e) => e.getAttribute('aria-label'))).toEqual(['Kind, entry 1', 'Kind, entry 2']);
