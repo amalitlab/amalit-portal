@@ -14,7 +14,6 @@ import ConversationStagePanel from './ConversationStagePanel.svelte';
 import FlowEdgePanel from './FlowEdgePanel.svelte';
 import { conversationEdgePanelDefaults, conversationEdgePanelSchema } from '$lib/flow/conversation-edge-panel-form';
 import { conversationEntryConditionDefaults, conversationEntryConditionSchema } from '$lib/flow/conversation-entry-condition-form';
-import { conversationMoveDefaults, conversationMoveSchema } from '$lib/flow/conversation-move-form';
 import { conversationGoalsDefaults, conversationGoalsSchema } from '$lib/flow/conversation-goals-form';
 import { addStageDefaults, addStageSchema } from '$lib/flow/conversation-add-stage-form';
 import { conversationPromptDefaults, conversationPromptSchema } from '$lib/flow/conversation-prompt-form';
@@ -55,13 +54,12 @@ async function stage() {
 
 async function info() {
   const loc = 'conversations:demo';
-  const conversation = { id: 'c1', loc, label: 'Demo', isSetup: false, isFallback: false, startOrder: 2, startTotal: 4, entryCondition: null, goalDescriptions: [], goalSignals: [], stages: [] };
+  const conversation = { id: 'c1', loc, label: 'Demo', isSetup: false, isFallback: false, entryCondition: null, goalDescriptions: [], goalSignals: [], stages: [] };
   return mount(ConversationInfoPanel, {
     conversation,
     goalsForm: await validated(conversationGoalsSchema, conversationGoalsDefaults({ loc, goalDescriptions: [], goalSignals: [] }, 'mem-1')), goalsSaved: null, goalsError: null,
     addStageForm: await validated(addStageSchema, addStageDefaults({ loc }, 'mem-1')), addStageSaved: null, addStageError: null,
     startConditionForm: await validated(conversationEntryConditionSchema, conversationEntryConditionDefaults({ loc, entryCondition: null }, 'mem-1'), 'conversationEntryCondition'), startConditionSaved: null, startConditionError: null,
-    moveForm: await validated(conversationMoveSchema, conversationMoveDefaults({ loc }, 'mem-1'), 'conversationMove'), moveError: null,
     publishState: 'unknown', onClose: () => {}, onSelectNode: () => {},
   });
 }
@@ -72,7 +70,6 @@ const cases: ReadonlyArray<readonly [string, () => Promise<Mounted<Record<string
   ['flow edge: save', flowEdge, 'form[action="?/updateEdge"]', "We couldn't confirm that the edge was saved. You can try again."],
   ['stage: prompt', stage, 'form[action="?/updatePrompt"]', "We couldn't confirm that the prompt was saved. You can try again."],
   ['stage: extraction spec', stage, 'form[action="?/updateExtractionSpec"]', "We couldn't confirm that the extraction spec was saved. You can try again."],
-  ['conversation: move', info, 'form[action="?/moveConversation"]', "We couldn't confirm that the conversation was moved. You can try again."],
   ['conversation: start condition', info, 'form[action="?/updateEntryCondition"]', "We couldn't confirm that the start condition was saved. You can try again."],
   ['conversation: goals', info, 'form[action="?/updateGoals"]', "We couldn't confirm that the goals were saved. You can try again."],
   ['conversation: add stage', info, 'form[action="?/addStage"]', "We couldn't confirm that the stage was created. Check the stages on this canvas before you try again"],

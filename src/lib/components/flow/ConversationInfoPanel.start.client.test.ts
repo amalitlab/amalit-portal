@@ -1,16 +1,14 @@
 /**
- * S7 (portal#2064): the "Start" section of the conversation panel — order
- * buttons, entry-condition builder, publish note (B5) and its scope guard (Q15).
+ * S7 (portal#2064): the "Start" section of the conversation panel — the start
+ * rule, entry-condition builder, publish note (B5) and its scope guard (Q15).
  */
 import { afterEach, describe, expect, it } from 'vitest';
 import { superValidate } from 'sveltekit-superforms';
 import { zod4 } from 'sveltekit-superforms/adapters';
-import { mountComponent, tick, wait, type Mounted } from '$lib/test/mountComponent';
-import { kitAppliedResults, resetKitAppliedResults, submitEnhancedDeferred, submitEnhancedWithResult } from '$lib/test/stubs/app-forms';
-import { navigationCalls, navigationHooks, resetNavigationCalls } from '$lib/test/stubs/app-navigation';
+import { mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
+import { submitEnhancedDeferred, submitEnhancedWithResult } from '$lib/test/stubs/app-forms';
 import ConversationInfoPanel from './ConversationInfoPanel.svelte';
 import { conversationEntryConditionDefaults, conversationEntryConditionSchema } from '$lib/flow/conversation-entry-condition-form';
-import { conversationMoveDefaults, conversationMoveSchema } from '$lib/flow/conversation-move-form';
 import { conversationGoalsDefaults, conversationGoalsSchema } from '$lib/flow/conversation-goals-form';
 import { addStageDefaults, addStageSchema } from '$lib/flow/conversation-add-stage-form';
 
@@ -21,8 +19,7 @@ afterEach(() => {
 });
 
 type Over = Partial<{
-  isSetup: boolean; isFallback: boolean; startOrder: number | null; startTotal: number | null;
-  entryCondition: unknown; publishState: 'yes' | 'no' | 'unknown'; moveError: string | null;
+  isSetup: boolean; isFallback: boolean; entryCondition: unknown; publishState: 'yes' | 'no' | 'unknown';
 }>;
 
 async function open(over: Over = {}) {
@@ -30,7 +27,6 @@ async function open(over: Over = {}) {
   const entryCondition = 'entryCondition' in over ? over.entryCondition : null;
   const conversation = {
     id: 'c1', loc, label: 'Demo', isSetup: over.isSetup ?? false, isFallback: over.isFallback ?? false,
-    startOrder: 'startOrder' in over ? over.startOrder! : 2, startTotal: 'startTotal' in over ? over.startTotal! : 4,
     entryCondition, goalDescriptions: [], goalSignals: [], stages: [],
   };
   const props = {
@@ -41,8 +37,6 @@ async function open(over: Over = {}) {
     addStageSaved: null, addStageError: null,
     startConditionForm: await superValidate(conversationEntryConditionDefaults({ loc, entryCondition }, 'mem-1'), zod4(conversationEntryConditionSchema), { errors: false, id: 'conversationEntryCondition' }),
     startConditionSaved: null, startConditionError: null,
-    moveForm: await superValidate(conversationMoveDefaults({ loc }, 'mem-1'), zod4(conversationMoveSchema), { errors: false, id: 'conversationMove' }),
-    moveError: over.moveError ?? null,
     publishState: over.publishState ?? 'unknown',
     onClose: () => {}, onSelectNode: () => {},
   };
@@ -54,14 +48,27 @@ async function open(over: Over = {}) {
 const move = (t: HTMLElement, label: string) =>
   t.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`);
 
+// portal#3056 items 2-4, hrn:node:hadronmemory.com:specs:cor:cht:020:02: there is no author-set start order.
+const RULE =
+  'A new chat opens in the conversation whose condition holds. If several hold, the first by URN opens, compared character by character, so chat-10 comes before chat-2. A conversation with no condition always counts.';
+// The last sentence of the note, said once: per conversation for setup and fallback with a condition (portal#3434).
+const NONE_HOLDS = 'If none holds, the setup conversation opens. The fallback opens that way only when there is no setup conversation.';
+const NONE_HOLDS_SETUP = "If no conversation's condition holds, a new chat opens here anyway.";
+const NONE_HOLDS_FALLBACK = "If no conversation's condition holds, the setup conversation opens. This one opens only if there is no setup conversation.";
+const held = { '==': [{ var: 'memory.a' }, 1] };
+const noteText = (t: HTMLElement) => t.querySelector('[data-testid="start-rule"]')?.textContent?.replace(/\s+/g, ' ').trim();
+
 describe('Start section', () => {
-  // portal#3056 item 1, hrn:node:hadronmemory.com:specs:cor:cht:020:02: setup and fallback are judged by their condition like the rest, and
-  // still carry no start order.
-  it.each([['setup', { isSetup: true }], ['fallback', { isFallback: true }]])('shows the builder, and no order, for a %s conversation', async (_k, flag) => {
-    const t = await open({ ...flag, startOrder: null, startTotal: null });
+  const kinds: Array<[string, Over]> = [
+    ['ordinary', {}],
+    ['setup', { isSetup: true }],
+    ['fallback', { isFallback: true }],
+  ];
+
+  it.each(kinds)('shows the builder, and no start order, for a %s conversation', async (_k, flag) => {
+    const t = await open(flag);
     expect(t.querySelector('#convStartHeading')?.textContent).toContain('Start');
     expect(t.textContent).toContain('Starts a chat when:');
-    expect(t.textContent).toContain('Always');
     expect(t.querySelector('button[value="save"]')).not.toBeNull();
     expect(t.textContent).not.toContain('Start order');
     expect(t.textContent).not.toContain('Only conversation');
@@ -70,72 +77,54 @@ describe('Start section', () => {
     expect(move(t, 'Move later')).toBeNull();
   });
 
+  it.each<[string, Over, string]>([
+    ['ordinary without a condition', {}, NONE_HOLDS],
+    ['ordinary with a condition', { entryCondition: held }, NONE_HOLDS],
+    ['setup without a condition', { isSetup: true }, NONE_HOLDS],
+    ['setup with a condition', { isSetup: true, entryCondition: held }, NONE_HOLDS_SETUP],
+    ['fallback without a condition', { isFallback: true }, NONE_HOLDS],
+    ['fallback with a condition', { isFallback: true, entryCondition: held }, NONE_HOLDS_FALLBACK],
+  ])('states the start rule once, inside the Start section: %s', async (_k, over, last) => {
+    const t = await open(over);
+    const section = t.querySelector('section[aria-labelledby="convStartHeading"]')!;
+    expect(section.querySelector('[data-testid="start-rule"]')).not.toBeNull();
+    expect(noteText(t)).toBe(`${RULE} ${last}`);
+    expect(t.textContent!.split('A new chat opens in the conversation').length - 1).toBe(1);
+    expect(t.textContent!.match(/If (none holds|no conversation's condition holds)/g)).toHaveLength(1);
+    // Never "setup, then fallback": the fallback is not a second step after setup.
+    expect(t.textContent).not.toContain('then the fallback');
+  });
+
+  it.each<[string, Over]>([['setup', { isSetup: true }], ['fallback', { isFallback: true }]])(
+    'draws no rule under Start on a %s conversation, which has no goals form to separate', async (_k, flag) => {
+      const section = (await open(flag)).querySelector('section[aria-labelledby="convStartHeading"]')!;
+      expect(section.className.split(/\s+/)).not.toContain('border-b');
+    });
+
+  it('keeps the rule between Start and goals on an ordinary conversation', async () => {
+    const section = (await open()).querySelector('section[aria-labelledby="convStartHeading"]')!;
+    expect(section.className.split(/\s+/)).toContain('border-b');
+  });
+
   it.each([['setup', { isSetup: true }], ['fallback', { isFallback: true }]])('shows a stored condition, and Clear, for a %s conversation', async (_k, flag) => {
-    const t = await open({ ...flag, startOrder: null, startTotal: null, entryCondition: { '==': [{ var: 'memory.a' }, 1] } });
+    const t = await open({ ...flag, entryCondition: { '==': [{ var: 'memory.a' }, 1] } });
     expect(t.querySelector('button[value="clear"]')?.textContent).toContain('Clear');
-    expect(t.textContent).not.toContain('Always');
+    expect(t.textContent).not.toContain('No condition: this conversation always counts');
   });
 
   it.each([['setup', { isSetup: true }], ['fallback', { isFallback: true }]])('offers a %s conversation only memory and agent facts', async (_k, flag) => {
-    const t = await open({ ...flag, startOrder: null, startTotal: null, entryCondition: { '==': [{ var: 'memory.a' }, 1] } });
+    const t = await open({ ...flag, entryCondition: { '==': [{ var: 'memory.a' }, 1] } });
     const options = [...t.querySelectorAll('datalist option')].map((o) => (o as HTMLOptionElement).value);
     expect(options.length).toBeGreaterThan(0);
     expect(options.filter((v) => v.startsWith('chat.') || v.startsWith('message.'))).toEqual([]);
   });
-
-  it.each([['setup', { isSetup: true }], ['fallback', { isFallback: true }]])('tells the author a %s conversation can still open when its condition fails', async (_k, flag) => {
-    const t = await open({ ...flag, startOrder: null, startTotal: null });
-    expect(t.querySelector('[data-testid="start-fallthrough"]')?.textContent).toContain('It can still open when its condition fails');
-    expect(t.querySelector('[data-testid="start-fallthrough"]')?.textContent).toContain("If no conversation's condition holds, the setup conversation opens, then the fallback.");
-  });
-
-  it('gives an ordinary conversation no fall-through note', async () => {
-    expect((await open()).querySelector('[data-testid="start-fallthrough"]')).toBeNull();
-  });
-
-  it('says "Start order: 2 of 4" with Move earlier and Move later', async () => {
-    const t = await open();
-    expect(t.textContent).toContain('Start order: 2 of 4');
-    expect(move(t, 'Move earlier')?.getAttribute('aria-disabled')).toBeNull();
-    expect(move(t, 'Move later')?.getAttribute('aria-disabled')).toBeNull();
-  });
-
-  it('uses aria-disabled, not disabled, at both ends so focus is not dropped', async () => {
-    const first = await open({ startOrder: 1 });
-    expect(move(first, 'Move earlier')?.getAttribute('aria-disabled')).toBe('true');
-    expect(move(first, 'Move earlier')?.disabled).toBe(false);
-    expect(move(first, 'Move later')?.getAttribute('aria-disabled')).toBeNull();
-    mounted?.unmount();
-    const last = await open({ startOrder: 4 });
-    expect(move(last, 'Move later')?.getAttribute('aria-disabled')).toBe('true');
-    expect(move(last, 'Move later')?.disabled).toBe(false);
-  });
-
-  it('swallows a click on a disabled end instead of posting', async () => {
-    const t = await open({ startOrder: 1 });
-    const btn = move(t, 'Move earlier')!;
-    const ev = new MouseEvent('click', { bubbles: true, cancelable: true });
-    btn.dispatchEvent(ev);
-    expect(ev.defaultPrevented).toBe(true);
-  });
-
-  it('shows "Only conversation" and no buttons when it is the only one', async () => {
-    const t = await open({ startOrder: 1, startTotal: 1 });
-    expect(t.textContent).toContain('Only conversation');
-    expect(move(t, 'Move earlier')).toBeNull();
-  });
-
-  it('shows a refused move beside the control as an alert', async () => {
-    const t = await open({ moveError: 'Start order was only partly saved, so the order shown may be out of date. Reload it, then try again.' });
-    expect(t.querySelector('[role="alert"]')?.textContent).toContain('only partly saved');
-  });
 });
 
 describe('entry condition', () => {
-  it('leads with "Starts a chat when:" and reads "Always" when none is set', async () => {
+  it('leads with "Starts a chat when:" and says the conversation always counts when none is set', async () => {
     const t = await open();
     expect(t.textContent).toContain('Starts a chat when:');
-    expect(t.textContent).toContain('Always');
+    expect(t.textContent).toContain('No condition: this conversation always counts');
     expect(t.querySelector('button[value="clear"]')).toBeNull();
   });
 
@@ -193,12 +182,6 @@ describe('publish note (B5)', () => {
       mounted?.unmount();
       expect((await open({ publishState: state })).textContent).not.toMatch(/after you publish/i);
     }
-  });
-
-  it('puts no publish note on the order control', async () => {
-    const t = await open({ publishState: 'yes' });
-    const orderForm = t.querySelector('form[action="?/moveConversation"]')!;
-    expect(orderForm.textContent).not.toMatch(/publish/i);
   });
 });
 
@@ -281,6 +264,16 @@ describe('results the server answers with', () => {
     expect(document.activeElement).toBe(field);
   });
 
+  it('a refused Clear leaves focus on Clear, so the next Enter does not save', async () => {
+    const t = await open({ entryCondition: stored });
+    const form = t.querySelector<HTMLFormElement>('form[action="?/updateEntryCondition"]')!;
+    const clear = t.querySelector<HTMLButtonElement>('button[value="clear"]')!;
+    clear.focus();
+    await submitEnhancedWithResult(form, { type: 'failure', status: 400, data: { form: { id: 'conversationEntryCondition', valid: false, errors: {}, posted: true, data: { systemMemoryId: 'mem-1', convLoc: 'conversations:demo', condition: JSON.stringify(stored), intent: 'clear' }, message: { type: 'error', text: 'Refused.' } } } });
+    await tick(5);
+    expect(document.activeElement).toBe(clear);
+  });
+
   it('moves focus to Save when a confirmed Clear removes the Clear button', async () => {
     const t = await open({ entryCondition: stored });
     const form = t.querySelector<HTMLFormElement>('form[action="?/updateEntryCondition"]')!;
@@ -308,46 +301,5 @@ describe('results the server answers with', () => {
     await submitEnhancedWithResult(form, { type: 'success', status: 200, data: { form: posted } });
     await tick(5);
     expect(JSON.parse(t.querySelector<HTMLInputElement>('input[name="condition"]')!.value)).toEqual(stored);
-  });
-
-  it('a failed reorder reloads the stored order itself, a success leaves that to superforms', async () => {
-    resetNavigationCalls();
-    const t = await open();
-    const form = t.querySelector<HTMLFormElement>('form[action="?/moveConversation"]')!;
-    const data = { id: 'conversationMove', valid: true, errors: {}, posted: true, data: {}, message: { type: 'error', text: 'partly saved' } };
-    await submitEnhancedWithResult(form, { type: 'failure', status: 500, data: { form: data } });
-    await tick(5);
-    expect(navigationCalls.filter((c) => c.fn === 'invalidateAll')).toHaveLength(1);
-  });
-
-  it('applies a failed reorder\'s message only after the reload has finished', async () => {
-    resetNavigationCalls();
-    const t = await open();
-    const form = t.querySelector<HTMLFormElement>('form[action="?/moveConversation"]')!;
-    let reloaded = false;
-    navigationHooks.onInvalidateAll = async () => { await wait(20); reloaded = true; };
-    const data = { id: 'conversationMove', valid: true, errors: {}, posted: true, data: {}, message: { type: 'error', text: 'partly saved' } };
-    await submitEnhancedWithResult(form, { type: 'failure', status: 500, data: { form: data } });
-    expect(reloaded).toBe(true);
-  });
-
-  // The alert itself is the page's `form` (moveError is derived from it), which
-  // superforms hands to Kit through applyAction: the failure must reach that call
-  // even when the reload rejects or is slow.
-  it.each([
-    ['rejects', async () => { throw new Error('navigation interrupted'); }],
-    ['is held', async () => { await wait(20); }],
-  ])('still applies the failure result when the reload %s', async (_label, hook) => {
-    resetNavigationCalls();
-    const t = await open();
-    const form = t.querySelector<HTMLFormElement>('form[action="?/moveConversation"]')!;
-    navigationHooks.onInvalidateAll = hook;
-    resetKitAppliedResults();
-    const data = { id: 'conversationMove', valid: true, errors: {}, posted: true, data: {}, message: { type: 'error', text: 'partly saved' } };
-    await submitEnhancedWithResult(form, { type: 'failure', status: 500, data: { form: data } });
-    await tick(5);
-    expect(kitAppliedResults).toHaveLength(1);
-    resetKitAppliedResults();
-    resetNavigationCalls();
   });
 });

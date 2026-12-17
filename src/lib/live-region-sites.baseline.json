@@ -18,9 +18,6 @@
   "src/lib/components/SelectMemory.svelte": [
     "p:d503ccea"
   ],
-  "src/lib/components/flow/ConversationInfoPanel.svelte": [
-    "div:f5ed1424"
-  ],
   "src/lib/components/memory-config/BulkApply.svelte": [
     "p:93003cab"
   ],

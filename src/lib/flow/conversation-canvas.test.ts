@@ -200,37 +200,31 @@ describe('buildConversationEdgeDetails', () => {
   });
 });
 
-describe('start order on the canvas (S7, Q13/Q14/Q14a)', () => {
+describe('conversation order on the canvas (portal#3056, cor:cht:020:02)', () => {
+  // seq runs the other way round on purpose: it decides nothing about the start.
   const ns: ConversationGraphNodeInput[] = [
-    { id: 'c-b', loc: 'conversations:b', name: 'b', seq: 2 },
-    { id: 'c-a', loc: 'conversations:a', name: 'a', seq: 2 },
-    { id: 'c-z', loc: 'conversations:z', name: 'z', seq: 1 },
-    { id: 'c-n', loc: 'conversations:n', name: 'n', seq: null },
-    { id: 'c-up', loc: 'conversations:B', name: 'B' },
-    { id: 'c-s', loc: 'conversations:setup', name: 'setup', seq: 1, data: { isSetup: true } },
-    { id: 'c-f', loc: 'conversations:fallback', name: 'fallback', seq: 2, data: { isFallback: true } },
+    { id: 'c-2', loc: 'conversations:chat-2', name: 'two', seq: 1 },
+    { id: 'c-10', loc: 'conversations:chat-10', name: 'ten', seq: 2 },
+    { id: 'c-s', loc: 'conversations:setup', name: 'setup', seq: 0, data: { isSetup: true } },
+    { id: 'c-f', loc: 'conversations:fallback', name: 'fallback', seq: 3, data: { isFallback: true } },
+    { id: 'c-z', loc: 'conversations:zed', name: 'zed', seq: 4 },
+    { id: 'c-up', loc: 'conversations:Zed', name: 'Zed' },
   ];
 
-  it('numbers ordinary conversations by seq, nulls last, ties by code-unit loc', () => {
+  it('lays every conversation out in code-unit URN order, setup and fallback among them', () => {
     const model = buildConversationCanvas(ns, []);
     const order = model.nodes
-      .filter((n) => n.kind === 'conversation' && n.startOrder != null)
-      .sort((x, y) => x.startOrder! - y.startOrder!)
+      .filter((n) => n.kind === 'conversation')
+      .sort((x, y) => x.position.y - y.position.y)
       .map((n) => n.loc);
     expect(order).toEqual([
-      'conversations:z',
-      'conversations:a',
-      'conversations:b',
-      'conversations:B',
-      'conversations:n',
+      'conversations:Zed',
+      'conversations:chat-10',
+      'conversations:chat-2',
+      'conversations:fallback',
+      'conversations:setup',
+      'conversations:zed',
     ]);
-  });
-
-  it('gives setup and fallback conversations no start number', () => {
-    const model = buildConversationCanvas(ns, []);
-    const byLoc = Object.fromEntries(model.nodes.map((n) => [n.loc, n]));
-    expect(byLoc['conversations:setup'].startOrder).toBeNull();
-    expect(byLoc['conversations:fallback'].startOrder).toBeNull();
   });
 });
 
