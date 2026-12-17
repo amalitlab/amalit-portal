@@ -376,6 +376,16 @@ describe('AgentChat: the server-owned turn (#2994)', () => {
       expect(box().value).toBe('keep my words');
     });
 
+    it('a late partial turn in the reopened chat reloads it and says the message is saved (portal#3447)', async () => {
+      await sendThenOpenOther();
+      row('First chat').click();
+      await until(() => reads() === 2 && text().includes('hello there'), 'the first chat again');
+      await land(json({ partialTurn: true, error: 'Your reply was saved here.' }, 409));
+      await until(() => reads() === 3, 'the reload');
+      expect(text()).toContain('Your reply was saved here.');
+      expect(box().value).toBe('');
+    });
+
     it('a late success in the reopened chat reloads it instead of appending the reply a second time', async () => {
       await sendThenOpenOther();
       row('First chat').click();
