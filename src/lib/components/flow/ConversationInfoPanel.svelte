@@ -11,14 +11,12 @@
   import { conditionJsonFor, seedConditionState } from '$lib/flow/edge-editing';
   import { ENTRY_CONDITION_SCOPES, conversationEntryConditionSchema } from '$lib/flow/conversation-entry-condition-form';
   import { conversationGoalsSchema } from '$lib/flow/conversation-goals-form';
-  import { conversationMoveSchema } from '$lib/flow/conversation-move-form';
   import { t } from '$lib/i18n/t';
   import { postFailureOnError, postFailureText, unconfirmedPostText, type MessageSink } from '$lib/forms/post-failure';
 
   type AddStageForm = Infer<typeof addStageSchema, 'zod4'>;
   type ConversationGoalsForm = Infer<typeof conversationGoalsSchema, 'zod4'>;
   type ConversationEntryConditionForm = Infer<typeof conversationEntryConditionSchema, 'zod4'>;
-  type ConversationMoveForm = Infer<typeof conversationMoveSchema, 'zod4'>;
 
   // Conversation side panel for the conversation canvas: goals & signals
   // (the routing surface) and the ordered stage list with add-stage. The
@@ -34,8 +32,6 @@
     startConditionForm,
     startConditionSaved,
     startConditionError,
-    moveForm,
-    moveError,
     publishState,
     onClose,
     onSelectNode,
@@ -46,9 +42,6 @@
       label: string;
       isSetup: boolean;
       isFallback: boolean;
-      /** 1-based place in the start order; null for setup and fallback, which have no place in it (Q13) but are judged by their condition like the rest (hrn:node:hadronmemory.com:specs:cor:cht:020:02). */
-      startOrder: number | null;
-      startTotal: number | null;
       entryCondition: unknown;
       goalDescriptions: string[];
       goalSignals: string[];
@@ -63,8 +56,6 @@
     startConditionForm: SuperValidated<ConversationEntryConditionForm, App.Superforms.Message, ConversationEntryConditionForm>;
     startConditionSaved: string | null;
     startConditionError: string | null;
-    moveForm: SuperValidated<ConversationMoveForm, App.Superforms.Message, ConversationMoveForm>;
-    moveError: string | null;
     /** Whether the Agent has a published version: 'yes', 'no', or 'unknown' (not loaded). */
     publishState: 'yes' | 'no' | 'unknown';
     onClose: () => void;
@@ -149,45 +140,6 @@
   });
   const startConditionFieldError = $derived($startErrors.condition?.[0] ?? null);
 
-  // Order moves: one click is one post. 'force' reloads the stored order even
-  // when the post fails, because a partly-saved move leaves the page showing a
-  // stale order (B4).
-  let moved = $state(false);
-  const initialMoveForm = untrack(() => moveForm);
-  const {
-    form: moveData,
-    submitting: moveSubmitting,
-    enhance: moveEnhance,
-    message: moveMessage,
-  } = superForm<ConversationMoveForm, App.Superforms.Message, ConversationMoveForm>(
-    initialMoveForm,
-    {
-      id: 'conversationMove',
-      // portal#2751: the POST may have gone through, so say it is unconfirmed.
-      onError: postFailureOnError((): MessageSink => moveMessage, postFailureText({ kind: 'change', what: t('form.conversation-move.unconfirmed', 'the conversation was moved') })),
-      validators: zod4Client(conversationMoveSchema),
-      validationMethod: 'onsubmit',
-      invalidateAll: 'force',
-      clearOnSubmit: 'none',
-      onSubmit() { moved = false; },
-      // Awaited: superforms waits for onResult before it applies the failure
-      // message, so a late reload cannot erase the 'partly saved' alert.
-      async onResult({ result }) {
-        moved = result.type === 'success';
-        // superforms only invalidates on success, so a partly-saved move
-        // (failure 500, or a thrown action) must reload the stored order itself (B4).
-        if (result.type === 'failure' || result.type === 'error') {
-          // A rejected reload must not take the failure message with it.
-          try { await invalidateAll(); } catch { /* the failure message must still apply */ }
-        }
-      },
-    },
-  );
-  // aria-disabled, not disabled: a disabled button drops focus after the last
-  // move. The click is swallowed instead.
-  const atFirst = $derived(conversation.startOrder === 1);
-  const atLast = $derived(conversation.startOrder === conversation.startTotal);
-
   const initialAddStageForm = untrack(() => addStageForm);
   const {
     form: addStageData,
@@ -213,7 +165,6 @@
   );
   const goalsUnconfirmed = $derived(unconfirmedPostText($goalsMessage));
   const startUnconfirmed = $derived(unconfirmedPostText($startMessage));
-  const moveUnconfirmed = $derived(unconfirmedPostText($moveMessage));
   const addStageUnconfirmed = $derived(unconfirmedPostText($addStageMessage));
 </script>
 
@@ -248,77 +199,14 @@
     </button>
   </div>
 
-  {#if conversation.startOrder != null || conversation.isSetup || conversation.isFallback}
-    <section class="mb-4 space-y-3 border-b border-zinc-200 pb-4 dark:border-zinc-800" aria-labelledby="convStartHeading">
+  <section class="mb-4 space-y-3 border-b border-zinc-200 pb-4 dark:border-zinc-800" aria-labelledby="convStartHeading">
       <h4 id="convStartHeading" class="text-xs font-semibold text-zinc-900 dark:text-white">
         {t('conversation.infoPanel.start', 'Start')}
       </h4>
 
-      {#if conversation.startOrder != null && conversation.startTotal != null}
-      <form method="POST" action="?/moveConversation" use:moveEnhance novalidate>
-        <input type="hidden" name="systemMemoryId" value={$moveData.systemMemoryId} />
-        <input type="hidden" name="convLoc" value={$moveData.convLoc} />
-        {#if conversation.startTotal > 1}
-          <div class="flex items-center gap-2">
-            <span class="text-xs text-zinc-700 dark:text-zinc-300">
-              {t('conversation.infoPanel.start.order', 'Start order: {n} of {total}', {
-                n: conversation.startOrder,
-                total: conversation.startTotal,
-              })}
-            </span>
-            <button
-              type="submit"
-              name="direction"
-              value="earlier"
-              aria-label={t('conversation.infoPanel.start.earlier', 'Move earlier')}
-              title={t('conversation.infoPanel.start.earlier', 'Move earlier')}
-              aria-disabled={atFirst || $moveSubmitting ? 'true' : undefined}
-              onclick={(e) => { if (atFirst || $moveSubmitting) e.preventDefault(); }}
-              class="flex h-11 w-11 items-center justify-center rounded-lg border border-zinc-300 text-zinc-700 hover:bg-zinc-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
-            >
-              <span aria-hidden="true">↑</span>
-            </button>
-            <button
-              type="submit"
-              name="direction"
-              value="later"
-              aria-label={t('conversation.infoPanel.start.later', 'Move later')}
-              title={t('conversation.infoPanel.start.later', 'Move later')}
-              aria-disabled={atLast || $moveSubmitting ? 'true' : undefined}
-              onclick={(e) => { if (atLast || $moveSubmitting) e.preventDefault(); }}
-              class="flex h-11 w-11 items-center justify-center rounded-lg border border-zinc-300 text-zinc-700 hover:bg-zinc-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-40 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
-            >
-              <span aria-hidden="true">↓</span>
-            </button>
-          </div>
-        {:else}
-          <p class="text-xs text-zinc-500 dark:text-zinc-400">
-            {t('conversation.infoPanel.start.only', 'Only conversation')}
-          </p>
-        {/if}
-        <div role="status" class="sr-only">
-          {#if moved}
-            {t('conversation.infoPanel.start.moved', 'Moved to {n} of {total}', {
-              n: conversation.startOrder,
-              total: conversation.startTotal,
-            })}
-          {/if}
-        </div>
-        {#if moveError}
-          <div
-            role="alert"
-            class="mt-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-300"
-          >
-            {moveError}
-          </div>
-        {/if}
-        {#if moveUnconfirmed}
-          <div role="alert" class="mt-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-300">
-            {moveUnconfirmed}
-          </div>
-        {/if}
-      </form>
-      {/if}
+      <p class="text-xs text-zinc-600 dark:text-zinc-400" data-testid="start-rule">
+        {t('conversation.infoPanel.start.rule', 'A new chat opens in the conversation whose condition holds. If several hold, the first by URN opens, compared character by character, so chat-10 comes before chat-2. A conversation with no condition always counts. If none holds, the setup conversation opens. The fallback opens that way only when there is no setup conversation.')}
+      </p>
 
       <form method="POST" action="?/updateEntryCondition" use:startEnhance class="space-y-2" novalidate>
         <input type="hidden" name="systemMemoryId" value={$startData.systemMemoryId} />
@@ -382,16 +270,9 @@
             </button>
           {/if}
         </div>
-        {#if conversation.isSetup || conversation.isFallback}
-          <p class="text-[10px] text-zinc-500 dark:text-zinc-400" data-testid="start-fallthrough">
-            {t('conversation.infoPanel.start.fallthrough', "It can still open when its condition fails. If no conversation's condition holds, the setup conversation opens, then the fallback.")}
-          </p>
-        {/if}
         <!-- B5: only what holds in every case. A flat "after you publish" is false
              for an Agent with no published version, so that case shows no note,
-             and an unknown state says it conditionally. The order control gets no
-             publish note: whether a reorder applies at once depends on the
-             snapshot format. -->
+             and an unknown state says it conditionally. -->
         {#if publishState === 'yes'}
           <p class="text-[10px] text-zinc-500 dark:text-zinc-400">
             {t('conversation.infoPanel.start.publishNote', 'New chats keep using the published version until you publish again.')}
@@ -407,8 +288,7 @@
           </div>
         {/if}
       </form>
-    </section>
-  {/if}
+  </section>
 
   {#if !conversation.isSetup && !conversation.isFallback}
     <form method="POST" action="?/updateGoals" use:goalsEnhance class="space-y-2" novalidate>

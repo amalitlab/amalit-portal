@@ -1,4 +1,4 @@
-/** portal#3056: no start-position badge on the canvas card (cor:cht:020:02). */
+/** portal#3056: no start-position badge on the canvas card (hrn:node:hadronmemory.com:specs:cor:cht:020:02). */
 import { describe, expect, it, vi } from 'vitest';
 import { render } from 'svelte/server';
 

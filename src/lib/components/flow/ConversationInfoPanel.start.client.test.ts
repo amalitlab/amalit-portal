@@ -9,7 +9,6 @@ import { mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
 import { submitEnhancedWithResult } from '$lib/test/stubs/app-forms';
 import ConversationInfoPanel from './ConversationInfoPanel.svelte';
 import { conversationEntryConditionDefaults, conversationEntryConditionSchema } from '$lib/flow/conversation-entry-condition-form';
-import { conversationMoveDefaults, conversationMoveSchema } from '$lib/flow/conversation-move-form';
 import { conversationGoalsDefaults, conversationGoalsSchema } from '$lib/flow/conversation-goals-form';
 import { addStageDefaults, addStageSchema } from '$lib/flow/conversation-add-stage-form';
 
@@ -20,8 +19,7 @@ afterEach(() => {
 });
 
 type Over = Partial<{
-  isSetup: boolean; isFallback: boolean; startOrder: number | null; startTotal: number | null;
-  entryCondition: unknown; publishState: 'yes' | 'no' | 'unknown'; moveError: string | null;
+  isSetup: boolean; isFallback: boolean; entryCondition: unknown; publishState: 'yes' | 'no' | 'unknown';
 }>;
 
 async function open(over: Over = {}) {
@@ -29,7 +27,6 @@ async function open(over: Over = {}) {
   const entryCondition = 'entryCondition' in over ? over.entryCondition : null;
   const conversation = {
     id: 'c1', loc, label: 'Demo', isSetup: over.isSetup ?? false, isFallback: over.isFallback ?? false,
-    startOrder: 'startOrder' in over ? over.startOrder! : 2, startTotal: 'startTotal' in over ? over.startTotal! : 4,
     entryCondition, goalDescriptions: [], goalSignals: [], stages: [],
   };
   const props = {
@@ -40,8 +37,6 @@ async function open(over: Over = {}) {
     addStageSaved: null, addStageError: null,
     startConditionForm: await superValidate(conversationEntryConditionDefaults({ loc, entryCondition }, 'mem-1'), zod4(conversationEntryConditionSchema), { errors: false, id: 'conversationEntryCondition' }),
     startConditionSaved: null, startConditionError: null,
-    moveForm: await superValidate(conversationMoveDefaults({ loc }, 'mem-1'), zod4(conversationMoveSchema), { errors: false, id: 'conversationMove' }),
-    moveError: over.moveError ?? null,
     publishState: over.publishState ?? 'unknown',
     onClose: () => {}, onSelectNode: () => {},
   };

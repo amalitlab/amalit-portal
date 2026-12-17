@@ -905,7 +905,7 @@ describe('updateEntryCondition', () => {
 
 
 describe('load', () => {
-  it('seeds each conversation a Start condition form (from data.entryCondition) and a move form with their own ids (S7)', async () => {
+  it('seeds each conversation a Start condition form (from data.entryCondition) with its own id (S7)', async () => {
     mockFetchAllItems.mockResolvedValueOnce([
       { id: 'org-1', agents: [{ id: 'agent-1', systemMemoryId: 'mem-1' }] },
     ]);
@@ -914,15 +914,14 @@ describe('load', () => {
       findNodes: { hits: [{ node: { id: 'c1', memoryId: 'mem-1', loc: 'conversations:demo', name: 'demo', seq: 1, data: { entryCondition: cond }, outgoingEdges: [] } }] },
     }));
     const result = (await runLoad()) as unknown as {
-      conversationStartForms: Record<string, { condition: { id: string; data: Record<string, unknown> }; move: { id: string; data: Record<string, unknown> } }>;
+      conversationStartForms: Record<string, { condition: { id: string; data: Record<string, unknown> } }>;
       conversationGoalForms: Record<string, { id: string }>;
       addStageForms: Record<string, { id: string }>;
     };
     const start = result.conversationStartForms.c1;
     expect(JSON.parse(start.condition.data.condition as string)).toEqual(cond);
     expect(start.condition.id).toBe('conversationEntryCondition');
-    expect(start.move.id).toBe('conversationMove');
-    const ids = [start.condition.id, start.move.id, result.conversationGoalForms.c1.id, result.addStageForms.c1.id];
+    const ids = [start.condition.id, result.conversationGoalForms.c1.id, result.addStageForms.c1.id];
     expect(new Set(ids).size).toBe(ids.length);
   });
 
