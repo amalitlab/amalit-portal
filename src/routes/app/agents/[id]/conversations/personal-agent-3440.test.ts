@@ -60,7 +60,9 @@ async function list() {
 
 const askedForNodes = () => request.mock.calls.some(([document]) => String(document).includes('findNodes'));
 
-beforeEach(() => request.mockReset());
+beforeEach(() => {
+  request.mockReset();
+});
 
 describe('conversation editor load', () => {
   it('opens for a personal Agent, with no organization', async () => {

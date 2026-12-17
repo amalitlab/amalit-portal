@@ -43,13 +43,20 @@ export async function loadAgentExtensions(client: GraphQLClient, ref: string, af
   }
 }
 
-export async function loadSystemMemoryIdentity(client: GraphQLClient, ref: string | null) {
-  if (!ref) return null;
+/**
+ * The Agent's system memory as this caller sees it. `memory(ref:)` answers null,
+ * without an error, for a memory the caller can't read, so `failed: false` with
+ * no identity means unreadable; a failed read says nothing about access
+ * (portal#3440). The URN is never composed from the Agent's memory id.
+ */
+export async function loadSystemMemory(
+  client: GraphQLClient,
+  ref: string,
+): Promise<{ failed: false; identity: AgentIdentity | null } | { failed: true; identity: null; error: unknown }> {
   try {
     const { memory } = await client.request<{ memory: AgentIdentity | null }>(AGENT_SYSTEM_MEMORY_IDENTITY_QUERY, { ref });
-    return memory ?? null;
-  } catch {
-    // Unreadable or unavailable: do not guess a URN from the Agent's memory id.
-    return null;
+    return { failed: false, identity: memory ?? null };
+  } catch (error) {
+    return { failed: true, identity: null, error };
   }
 }
