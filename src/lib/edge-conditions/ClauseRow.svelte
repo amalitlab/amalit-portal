@@ -107,7 +107,7 @@
             value={variablePath}
             oninput={(e) => onVariableChange((e.currentTarget as HTMLInputElement).value)}
             placeholder="agent.config.threshold"
-            class="flex-1 rounded border border-zinc-300 px-2 py-1 text-xs dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+            class="min-w-0 flex-1 rounded border border-zinc-300 px-2 py-1 text-xs dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
           />
         {:else}
           <input
@@ -118,7 +118,7 @@
             placeholder={clause.operator === 'in'
               ? t('edge-conditions.builder.value.in.placeholder', 'tech, healthcare, retail')
               : t('edge-conditions.builder.value.literal.placeholder', 'tech')}
-            class="flex-1 rounded border border-zinc-300 px-2 py-1 text-xs dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
+            class="min-w-0 flex-1 rounded border border-zinc-300 px-2 py-1 text-xs dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"
           />
         {/if}
       </div>
