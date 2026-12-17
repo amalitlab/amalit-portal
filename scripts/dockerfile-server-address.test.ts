@@ -24,7 +24,7 @@ function stages(src: string): Stage[] {
     if (m) {
       cur = { name: m[2] ?? null, from: m[1], body: '' };
       out.push(cur);
-    } else if (cur) cur.body += `${line}\n`;
+    } else if (cur && !/^\s*#/.test(line)) cur.body += `${line}\n`; // instructions only: a comment is not part of a layer
   }
   return out;
 }
@@ -73,7 +73,7 @@ describe('the own-server target', () => {
     expect(b.indexOf('scripts/assert-baked-server-origin.mjs')).toBeGreaterThan(b.indexOf('pnpm run build'));
   });
 
-  it('never touches Doppler, in the build or at runtime', () => {
+  it('never runs Doppler, in its build stage or at runtime', () => {
     expect(ownBuild!.body.toLowerCase()).not.toContain('doppler');
     expect(own!.body.toLowerCase()).not.toContain('doppler');
   });
@@ -82,5 +82,38 @@ describe('the own-server target', () => {
     expect(own!.body).toContain('CMD ["node", "build"]');
     expect(own!.body).toContain('EXPOSE 10400');
     expect(own!.body).toContain('COPY --from=build-own-server /app/build ./build');
+  });
+});
+
+describe('the CI job that proves the own-server image builds', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/own-server-image.yml', import.meta.url), 'utf8');
+  const instructions = workflow
+    .split('\n')
+    .filter((l) => !/^\s*#/.test(l))
+    .join('\n');
+
+  it('builds the own-server target with a placeholder address', () => {
+    expect(instructions).toContain('--target own-server --build-arg PUBLIC_SERVER_URL="$SERVER"');
+    expect(instructions).toMatch(/SERVER: https:\/\/api\.example\.com/);
+  });
+
+  it('reads no secret and names no Doppler value', () => {
+    expect(instructions).not.toMatch(/secrets\./);
+    expect(instructions.toLowerCase()).not.toContain('doppler_token');
+  });
+
+  it('pushes nothing and logs in nowhere', () => {
+    expect(instructions).not.toMatch(/docker\s+push|--push|docker\s+login|docker\/login-action|push:\s*true/);
+  });
+
+  it('uses only example.com addresses', () => {
+    const hosts = [...instructions.matchAll(/https?:\/\/([a-z0-9.-]+)/gi)].map((m) => m[1]);
+    for (const h of hosts) expect(h === 'example.com' || h.endsWith('.example.com') || h === '127.0.0.1').toBe(true);
+  });
+
+  it('checks the refusal without the arg, the absence of Doppler and the served CSP', () => {
+    expect(instructions).toContain('built without PUBLIC_SERVER_URL');
+    expect(instructions).toContain("command -v doppler");
+    expect(instructions).toContain("connect-src 'self' $SERVER ");
   });
 });

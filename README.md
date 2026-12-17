@@ -45,6 +45,30 @@ Both variables point to the same server; the `PUBLIC_` prefix makes SvelteKit ex
 
 The match is on the exact origin (scheme, host and port), not on the machine: `http://localhost:4000` and `http://127.0.0.1:4000` are different origins. Set `PUBLIC_SERVER_URL` to exactly the origin the server mints ceremony links with. If they differ, the portal refuses the link by design, and what you see depends on the ceremony. A protected secret change is staged on the server, and you see "This change was staged on the server, but this portal cannot offer its signing page"; no request is added to the tracked list. A grant signature answers 503 with "The grant request could not be completed. Refresh before trying again." Nothing else flags the cause, so when either message appears, check this variable first.
 
+## Building an image for another hadron-server
+
+The portal fixes its server's origin at BUILD time: `svelte.config.js` puts it in the CSP `connect-src`, the one cross-origin call the browser makes (the sign-in POST). A portal served against a different hadron-server therefore needs its own image. Our own image is the default build and does not change; the `own-server` target is the one that takes the address:
+
+```bash
+docker build --target own-server \
+  --build-arg PUBLIC_SERVER_URL=https://<the server's origin> \
+  -t hadron-portal:<tag> .
+```
+
+- The build refuses to start without `PUBLIC_SERVER_URL`, and fails if the address did not end up in the built CSP (`scripts/assert-baked-server-origin.mjs`).
+- It never runs Doppler, in the build or in the container (the Doppler CLI sits in the shared dependency layer of the build stage, which is not shipped): the image runs `node build`, and every runtime variable comes from the container's environment.
+- Build from a clean checkout of the commit you mean to ship (the build context is the whole directory).
+
+Set these when you run it:
+
+| Variable | Value |
+|---|---|
+| `PUBLIC_SERVER_URL` | the same address as the build arg (links and ceremony checks read it at runtime) |
+| `LOCAL_SERVER_URL` | how the portal's container reaches the server, server-side only |
+| `PUBLIC_ASSET_STORAGE_ORIGIN` | the origin of the object store the browser uploads to (the server's `ASSET_STORAGE_ENDPOINT` origin) |
+| `ORIGIN` | the portal's own public origin, which adapter-node needs behind a proxy; `PORT` defaults to 10400 |
+| `PUBLIC_TURNSTILE_SITE_KEY`, `PUBLIC_HADRON_GITHUB_APP_SLUG` | optional |
+
 ## Auth flow
 
 Authentication is handled by hadron-server. Two identity providers are supported:

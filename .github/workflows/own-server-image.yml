@@ -1,0 +1,89 @@
+# AT0.15485 — prove the `own-server` Docker target builds and starts WITHOUT our
+# Doppler token or any value from our Doppler config.
+#
+# An image for another hadron-server takes the server address as a build arg
+# (see "Building an image for another hadron-server" in README.md). This job
+# builds that target with a PLACEHOLDER address on a hosted runner, starts it with
+# only the environment below, and checks the address reached the built CSP. It
+# pushes nothing and reads no secret: the repository is public, so the run log
+# must never carry a real address. Real addresses go in the build command someone
+# runs on their own host, never here.
+name: own-server-image
+
+on:
+  pull_request:
+    paths:
+      - Dockerfile
+      - svelte.config.js
+      - package.json
+      - pnpm-lock.yaml
+      - scripts/assert-baked-server-origin.mjs
+      - .github/workflows/own-server-image.yml
+  push:
+    branches: [main]
+    paths:
+      - Dockerfile
+      - svelte.config.js
+      - package.json
+      - pnpm-lock.yaml
+      - scripts/assert-baked-server-origin.mjs
+      - .github/workflows/own-server-image.yml
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: hadron-portal-own-server-ci
+  SERVER: https://api.example.com
+  PORTAL: https://portal.example.com
+
+jobs:
+  own-server-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: The build refuses to run without the server address
+        run: |
+          if docker build --target own-server -t "$IMAGE:no-arg" . ; then
+            echo "::error::the own-server target built without PUBLIC_SERVER_URL" >&2
+            exit 1
+          fi
+
+      - name: Build the own-server target, no token, nothing pushed
+        run: docker build --target own-server --build-arg PUBLIC_SERVER_URL="$SERVER" -t "$IMAGE:ci" .
+
+      - name: The image has no Doppler
+        run: |
+          if docker run --rm --entrypoint sh "$IMAGE:ci" -c 'command -v doppler'; then
+            echo "::error::the own-server image contains the Doppler CLI" >&2
+            exit 1
+          fi
+
+      - name: It starts with only its own environment and serves the baked address
+        run: |
+          docker run -d --name portal -p 10400:10400 \
+            -e PUBLIC_SERVER_URL="$SERVER" \
+            -e LOCAL_SERVER_URL=http://127.0.0.1:1 \
+            -e PUBLIC_ASSET_STORAGE_ORIGIN=https://assets.example.com \
+            -e ORIGIN="$PORTAL" \
+            "$IMAGE:ci"
+          for i in $(seq 1 30); do
+            curl -fsS -o /dev/null http://127.0.0.1:10400/signin && break
+            sleep 1
+          done
+          csp=$(curl -fsS -D - -o /dev/null http://127.0.0.1:10400/signin | tr -d '\r' | grep -i '^content-security-policy:')
+          echo "$csp"
+          echo "$csp" | grep -qF "connect-src 'self' $SERVER " || { echo "::error::the server address is not in connect-src" >&2; exit 1; }
+          echo "$csp" | grep -qF "form-action 'self' $SERVER" || { echo "::error::the server address is not in form-action" >&2; exit 1; }
+
+      - name: Container log, if anything failed
+        if: failure()
+        run: docker logs portal || true
