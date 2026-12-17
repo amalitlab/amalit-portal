@@ -124,7 +124,9 @@ try {
       await page.click(SEL[k]);
       await page.waitForFunction(([s, t]) => document.querySelector(s)?.textContent.trim() === t, [SEL[k], text]);
       const sm = await controls(page);
-      assert.ok(await page.evaluate((s) => document.querySelector(s).disabled, SEL[k]), `${label}: ${k} is not disabled while saving`);
+      // portal#3433: the start condition's Save and Clear use aria-disabled so a post in flight does not drop focus.
+      const blocked = await page.evaluate(([s, aria]) => { const b = document.querySelector(s); return aria ? b.getAttribute('aria-disabled') === 'true' && !b.disabled : b.disabled; }, [SEL[k], k === 'save']);
+      assert.ok(blocked, `${label}: ${k} is not disabled while saving`);
       assert.ok(sm[k].h >= 44, `${label}: saving ${k} is ${sm[k].h}px`);
       if (k === 'save') assert.ok(sm.clear.h >= 44, `${label}: disabled Clear is ${sm.clear.h}px`);
       release();
