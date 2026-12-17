@@ -31,6 +31,7 @@ export interface ChatTurnResult {
  * portal#2994: a turn the server stored the user message for but returned without an applied reply (FAILED, UNKNOWN,
  * still in flight, or an APPLIED replay whose response is gone after encryption). The caller reloads the chat and never
  * re-sends: UNKNOWN may have been answered, and a new send is a new turn and a new spend (hadron-server#1418).
+ * One exception: code `turnQuotaExceeded` stored no message (hadron-server#7007, portal#3421).
  */
 export type ChatTurnOutcome =
   | { kind: 'applied'; turn: ChatTurnResult }
