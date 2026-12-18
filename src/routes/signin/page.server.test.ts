@@ -10,6 +10,10 @@ vi.mock('$lib/server/emailLogin', () => ({
   startBoundMagicLink: mockStartBoundMagicLink,
 }));
 
+vi.mock('$lib/server/signin-providers', () => ({
+  signInProviders: async () => ({ google: true, apple: false, github: false }),
+}));
+
 beforeEach(() => {
   mockStartBoundMagicLink.mockReset();
 });
@@ -215,5 +219,12 @@ describe('signin action', () => {
 
     expect(result).toMatchObject({ status: 502 });
     expect(superFormFrom(result)?.message).toEqual({ type: 'error', text: 'Could not reach the server.' });
+  });
+});
+
+describe('signin load() providers (portal#3457)', () => {
+  it('carries the providers the capabilities read reports', async () => {
+    const result = await runLoad();
+    expect((result as { providers: unknown }).providers).toEqual({ google: true, apple: false, github: false });
   });
 });

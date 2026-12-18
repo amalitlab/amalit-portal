@@ -41,16 +41,18 @@ function mountPage(component: unknown, data: Record<string, unknown>): HTMLEleme
   mounted.push(m);
   return m.target;
 }
+/** portal#3457: pages read the providers the server lists; these cases are the all-listed deployment. */
+const ALL_OFFERED = { google: true, apple: true, github: true };
 const authForm = () => defaults(zod4(authEmailSchema));
 const inviteForm = () => defaults(zod4(inviteEmailSchema));
 const cases = [
-  { name: 'sign-in', form: authForm, mount: () => mountPage(SignIn, { form: authForm(), authFailed: false }) },
-  { name: 'sign-up', form: authForm, mount: () => mountPage(SignUp, { form: authForm() }) },
+  { name: 'sign-in', form: authForm, mount: () => mountPage(SignIn, { form: authForm(), authFailed: false, providers: ALL_OFFERED }) },
+  { name: 'sign-up', form: authForm, mount: () => mountPage(SignUp, { form: authForm(), providers: ALL_OFFERED }) },
   {
     name: 'invite', form: inviteForm,
     mount: () => mountPage(Invite, {
       invitation: { organization: { name: 'Acme' }, sender: null, memberRole: 'MEMBER', activationCount: 0 },
-      isSignedIn: false, slug: 'inv-1', acceptForm: defaults(zod4(acceptInvitationSchema)), form: inviteForm(),
+      isSignedIn: false, slug: 'inv-1', acceptForm: defaults(zod4(acceptInvitationSchema)), form: inviteForm(), providers: ALL_OFFERED,
     }),
   },
 ];

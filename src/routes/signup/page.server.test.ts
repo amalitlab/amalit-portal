@@ -10,6 +10,10 @@ vi.mock('$lib/server/emailLogin', () => ({
   startBoundMagicLink: mockStartBoundMagicLink,
 }));
 
+vi.mock('$lib/server/signin-providers', () => ({
+  signInProviders: async () => ({ google: true, apple: false, github: false }),
+}));
+
 beforeEach(() => {
   mockStartBoundMagicLink.mockReset();
 });
@@ -76,6 +80,12 @@ describe('signup load()', () => {
       email: '',
     });
     expect((result as { form: { errors: Record<string, string[]> } }).form.errors).toEqual({});
+  });
+
+  it('carries the providers the capabilities read reports (portal#3457)', async () => {
+    const { load } = await importMod();
+    const result = await load({} as Parameters<typeof load>[0]);
+    expect((result as { providers: unknown }).providers).toEqual({ google: true, apple: false, github: false });
   });
 });
 
