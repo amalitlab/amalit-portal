@@ -150,3 +150,35 @@ describe('deploymentCapabilities: the endpoint’s own caching', () => {
     expect((await mod.deploymentCapabilities()).size).toBe(0);
   });
 });
+
+describe('deploymentCapabilitiesRead (portal#3457)', () => {
+  it('says ok for an answered list, even an empty one', async () => {
+    answer(caps([]));
+    expect(await mod.deploymentCapabilitiesRead()).toEqual({ capabilities: new Set(), ok: true });
+  });
+
+  it('says not ok for a refusal, a network failure and a malformed body, with no tokens', async () => {
+    answer(new Response('', { status: 503 }));
+    expect(await mod.deploymentCapabilitiesRead()).toEqual({ capabilities: new Set(), ok: false });
+    vi.advanceTimersByTime(mod.CAPABILITIES_FAILURE_RETRY_MS + 1);
+    fetchMock.mockRejectedValueOnce(new Error('down'));
+    expect((await mod.deploymentCapabilitiesRead()).ok).toBe(false);
+    vi.advanceTimersByTime(mod.CAPABILITIES_FAILURE_RETRY_MS + 1);
+    answer(new Response('{"capabilities":"nope"}', { status: 200 }));
+    expect((await mod.deploymentCapabilitiesRead()).ok).toBe(false);
+  });
+
+  it('shares the one cached read with deploymentCapabilities (no second fetch)', async () => {
+    answer(caps(['signin-google']));
+    await mod.deploymentCapabilities();
+    expect((await mod.deploymentCapabilitiesRead()).ok).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('a held failure stays not ok until its retry window passes', async () => {
+    answer(new Response('', { status: 500 }));
+    await mod.deploymentCapabilitiesRead();
+    expect((await mod.deploymentCapabilitiesRead()).ok).toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
