@@ -4,9 +4,12 @@
  */
 export type SignInProviders = { google: boolean; apple: boolean; github: boolean };
 
-/** Whether any provider button shows, so a page can drop the "or" divider above its email form. */
-export function hasAnyProvider(p: SignInProviders): boolean {
-  return p.google || p.apple || p.github;
+/** Whether any provider button shows (`among` limits it to the buttons a page has), so a page can drop the "or" divider above its email form. */
+export function hasAnyProvider(
+  p: SignInProviders,
+  among: ReadonlyArray<keyof SignInProviders> = ['google', 'apple', 'github'],
+): boolean {
+  return among.some((k) => p[k]);
 }
 
 const NAMES = { google: 'Google', apple: 'Apple', github: 'GitHub' } as const;

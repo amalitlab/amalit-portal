@@ -45,6 +45,7 @@
 
   let turnstile: TurnstileWidget | undefined = $state();
   // Names only the providers this page offers, so the failure text never points at a button that is not there.
+  // Captured once at mount on purpose: the list changes only with a server restart.
   const submitFailure = emailSubmitFailure({ providers: untrack(() => offeredProviderNames(data.providers)), resetCheck: () => turnstile?.reset() });
 
   const initialEmailForm = untrack(() => form?.form ?? data.form);

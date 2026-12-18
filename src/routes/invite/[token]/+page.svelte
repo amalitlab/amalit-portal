@@ -4,7 +4,7 @@
   import { emailSubmitFailure, submitFailure as submitFailureState } from '$lib/forms/email-submit-failure.svelte';
   import { inviteStrings } from '$lib/i18n/invite-strings';
   import GoogleLoginButton from '$lib/components/GoogleLoginButton.svelte';
-  import { offeredProviderNames } from '$lib/signin-providers';
+  import { hasAnyProvider, offeredProviderNames } from '$lib/signin-providers';
   import { untrack } from 'svelte';
   import { superForm, type Infer, type SuperValidated } from 'sveltekit-superforms';
   import { zod4Client } from 'sveltekit-superforms/adapters';
@@ -30,7 +30,7 @@
   } | null);
 
   // Google and GitHub are the only providers this page has buttons for.
-  const inviteHasProvider = $derived(data.providers.google || data.providers.github);
+  const inviteHasProvider = $derived(hasAnyProvider(data.providers, ['google', 'github']));
 
   const expired = $derived(inv?.expiresAt ? new Date(inv.expiresAt) < new Date() : false);
   const maxedOut = $derived(inv?.maxActivations ? inv.activationCount >= inv.maxActivations : false);
@@ -55,6 +55,7 @@
   });
 
   let turnstile: TurnstileWidget | undefined = $state();
+  // Names are captured once at mount on purpose: the list changes only with a server restart.
   const emailFailure = emailSubmitFailure({ providers: untrack(() => offeredProviderNames(data.providers, ['google', 'github'])), resetCheck: () => turnstile?.reset() });
 
   const initialEmailForm = untrack(() => submittedForm<InviteEmailForm>(form, 'sendEmail') as InviteEmailSuperform | null ?? data.form);

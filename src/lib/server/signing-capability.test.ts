@@ -182,3 +182,21 @@ describe('deploymentCapabilitiesRead (portal#3457)', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('deploymentCapabilitiesRead recovery and revalidation (portal#3457)', () => {
+  it('a 304 revalidation keeps ok: true with the held tokens', async () => {
+    answer(caps(['signin-google'], { 'Cache-Control': 'public, max-age=60', ETag: '"e1"' }));
+    await mod.deploymentCapabilitiesRead();
+    vi.advanceTimersByTime(61_000);
+    answer(new Response(null, { status: 304, headers: { 'Cache-Control': 'public, max-age=60', ETag: '"e1"' } }));
+    expect(await mod.deploymentCapabilitiesRead()).toEqual({ capabilities: new Set(['signin-google']), ok: true });
+  });
+
+  it('after a failure, the next attempt past the retry window recovers to ok: true', async () => {
+    answer(new Response('', { status: 503 }));
+    expect((await mod.deploymentCapabilitiesRead()).ok).toBe(false);
+    vi.advanceTimersByTime(mod.CAPABILITIES_FAILURE_RETRY_MS + 1);
+    answer(caps(['signin-google']));
+    expect(await mod.deploymentCapabilitiesRead()).toEqual({ capabilities: new Set(['signin-google']), ok: true });
+  });
+});

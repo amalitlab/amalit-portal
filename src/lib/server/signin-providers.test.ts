@@ -58,6 +58,7 @@ describe('hasAnyProvider / offeredProviderNames', () => {
     const { hasAnyProvider } = await import('$lib/signin-providers');
     expect(hasAnyProvider({ google: false, apple: false, github: false })).toBe(false);
     expect(hasAnyProvider({ google: false, apple: false, github: true })).toBe(true);
+    expect(hasAnyProvider({ google: false, apple: true, github: false }, ['google', 'github'])).toBe(false);
   });
 
   it('names the offered providers in button order, limited to the buttons a page has', async () => {
