@@ -14,7 +14,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mockRead = vi.fn();
 vi.mock('$lib/server/signing-capability', () => ({ deploymentCapabilitiesRead: mockRead }));
 
-beforeEach(() => mockRead.mockReset());
+beforeEach(() => {
+  mockRead.mockReset();
+});
 
 const answered = (...tokens: string[]) => mockRead.mockResolvedValue({ capabilities: new Set(tokens), ok: true });
 const failed = () => mockRead.mockResolvedValue({ capabilities: new Set<string>(), ok: false });
@@ -51,10 +53,18 @@ describe('signInProviders', () => {
   });
 });
 
-describe('hasAnyProvider', () => {
-  it('is false only when none is offered', async () => {
-    const { hasAnyProvider } = await import('./signin-providers');
+describe('hasAnyProvider / offeredProviderNames', () => {
+  it('hasAnyProvider is false only when none is offered', async () => {
+    const { hasAnyProvider } = await import('$lib/signin-providers');
     expect(hasAnyProvider({ google: false, apple: false, github: false })).toBe(false);
     expect(hasAnyProvider({ google: false, apple: false, github: true })).toBe(true);
+  });
+
+  it('names the offered providers in button order, limited to the buttons a page has', async () => {
+    const { offeredProviderNames } = await import('$lib/signin-providers');
+    const all = { google: true, apple: true, github: true };
+    expect(offeredProviderNames(all)).toEqual(['Google', 'Apple', 'GitHub']);
+    expect(offeredProviderNames(all, ['google', 'github'])).toEqual(['Google', 'GitHub']);
+    expect(offeredProviderNames({ google: true, apple: false, github: false })).toEqual(['Google']);
   });
 });

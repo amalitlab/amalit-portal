@@ -6,6 +6,7 @@
   import AppleLoginButton from '$lib/components/AppleLoginButton.svelte';
   import GoogleLoginButton from '$lib/components/GoogleLoginButton.svelte';
   import { authEmailSchema } from '$lib/forms/authEmail';
+  import { hasAnyProvider, offeredProviderNames } from '$lib/signin-providers';
   import { isLocalPath } from '$lib/safeRedirect';
   import { untrack } from 'svelte';
   import { superForm } from 'sveltekit-superforms';
@@ -41,7 +42,8 @@
   );
 
   let turnstile: TurnstileWidget | undefined = $state();
-  const submitFailure = emailSubmitFailure({ providers: ['Google', 'Apple', 'GitHub'], resetCheck: () => turnstile?.reset() });
+  // Names only the providers this page offers, so the failure text never points at a button that is not there.
+  const submitFailure = emailSubmitFailure({ providers: untrack(() => offeredProviderNames(data.providers)), resetCheck: () => turnstile?.reset() });
 
   const initialEmailForm = untrack(() => form?.form ?? data.form);
   const {
@@ -88,14 +90,19 @@
       {/if}
     </LiveRegion>
     {#if !successMessage}
-      <div class="mb-3">
-        <GoogleLoginButton href={googleUrl} />
-      </div>
+      {#if data.providers.google}
+        <div class="mb-3">
+          <GoogleLoginButton href={googleUrl} />
+        </div>
+      {/if}
 
-      <div class="mb-3">
-        <AppleLoginButton href={appleUrl} />
-      </div>
+      {#if data.providers.apple}
+        <div class="mb-3">
+          <AppleLoginButton href={appleUrl} />
+        </div>
+      {/if}
 
+      {#if data.providers.github}
       <!-- GitHub -->
       <a
         href={githubUrl}
@@ -106,12 +113,16 @@
         </svg>
         Continue with GitHub
       </a>
+      {/if}
 
-      <div class="my-6 flex items-center gap-3">
-        <div class="h-px flex-1 bg-zinc-200 dark:bg-zinc-800"></div>
-        <span class="text-xs text-zinc-500">or</span>
-        <div class="h-px flex-1 bg-zinc-200 dark:bg-zinc-800"></div>
-      </div>
+      <!-- portal#3457: with no provider listed there is nothing for "or" to separate. -->
+      {#if hasAnyProvider(data.providers)}
+        <div class="my-6 flex items-center gap-3">
+          <div class="h-px flex-1 bg-zinc-200 dark:bg-zinc-800"></div>
+          <span class="text-xs text-zinc-500">or</span>
+          <div class="h-px flex-1 bg-zinc-200 dark:bg-zinc-800"></div>
+        </div>
+      {/if}
 
       <!-- Email -->
       <form method="POST" use:emailEnhance novalidate>
