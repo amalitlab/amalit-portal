@@ -56,12 +56,11 @@ export const updateShareRoleSchema = z.object({
 // must not be lifted by an empty field, so "no time" is an error and only the Clear button's `clear=true` clears.
 // When both arrive, the explicit `clear` wins: the form is seeded with the share's current end time, so an untouched form
 // pressed on Clear posts both (BLIND, #3446), and `clear` is the one only a press of that button sends.
-// `role` is the row's current role, because `updateMemoryShareRole` requires one.
+// It takes no role: `updateMemoryShareRole` requires one, and the server action reads the share's current role itself (#3459).
 export const updateShareEndSchema = z
   .object({
     _kind: z.literal('updateShareEnd').default('updateShareEnd'),
     granteeRef,
-    role: roleField,
     endsAt: optionalInstant,
     endsAtLocal: typedEnd,
     clear: z.literal('true').optional(),

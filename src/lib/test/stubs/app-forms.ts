@@ -71,8 +71,9 @@ export function isEnhanced(form: HTMLFormElement): boolean {
  * is made: the callback's returned result handler is never invoked.
  */
 export async function submitEnhanced(form: HTMLFormElement): Promise<{ cancelled: boolean }>;
-export async function submitEnhanced(form: HTMLFormElement, includeFormData: true): Promise<{ cancelled: boolean; formData: FormData }>;
-export async function submitEnhanced(form: HTMLFormElement, includeFormData = false): Promise<{ cancelled: boolean; formData?: FormData }> {
+export async function submitEnhanced(form: HTMLFormElement, includeFormData: true, submitter?: HTMLElement): Promise<{ cancelled: boolean; formData: FormData }>;
+// portal#3459: `submitter` is the button pressed; it defaults to the browser's own choice (`defaultSubmitter`).
+export async function submitEnhanced(form: HTMLFormElement, includeFormData = false, submitter?: HTMLElement): Promise<{ cancelled: boolean; formData?: FormData }> {
   const submit = enhanced.get(form);
   if (!submit) throw new Error('submitEnhanced: this form was never enhanced');
   let cancelled = false;
@@ -84,7 +85,7 @@ export async function submitEnhanced(form: HTMLFormElement, includeFormData = fa
     formData,
     formElement: form,
     controller,
-    submitter: defaultSubmitter(form),
+    submitter: submitter ?? defaultSubmitter(form),
     cancel: () => {
       cancelled = true;
     },

@@ -1,9 +1,10 @@
-import { error, fail } from '@sveltejs/kit';
+import { error, fail, isHttpError } from '@sveltejs/kit';
 import type { Infer } from 'sveltekit-superforms/adapters';
 import { message, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
-import { extractGqlError } from '$lib/server/gqlError';
+import { extractGqlError, extractGqlErrorCode } from '$lib/server/gqlError';
+import { t } from '$lib/i18n/t';
 import {
   MEMORY_SHARES_QUERY,
   CREATE_MEMORY_SHARE_MUTATION,
@@ -100,15 +101,18 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 //
 // Resolving through the same query the page already ran gives the canonical id
 // and costs no extra round trip.
-//
-// Now optional (#4137: `memoryRef` takes the URN itself); kept so a non-reader gets the portal's 404 first.
-async function resolveMemoryId(token: string | null | undefined, ref: string): Promise<string> {
-  const data = await gqlClient(token).request<{ memory: { id: string } | null }>(
+async function loadShareMemory(token: string | null | undefined, ref: string): Promise<ShareMemory> {
+  const data = await gqlClient(token).request<{ memory: ShareMemory | null }>(
     MEMORY_SHARES_QUERY,
     { ref },
   );
   if (!data.memory) throw error(404, 'Memory not found');
-  return data.memory.id;
+  return data.memory;
+}
+
+// Now optional (#4137: `memoryRef` takes the URN itself); kept so a non-reader gets the portal's 404 first.
+async function resolveMemoryId(token: string | null | undefined, ref: string): Promise<string> {
+  return (await loadShareMemory(token, ref)).id;
 }
 
 export const actions: Actions = {
@@ -148,21 +152,37 @@ export const actions: Actions = {
     }
   },
 
-  // #3342: set, renew or clear when a share ends. The schema guarantees exactly one of a time or an explicit clear,
+  // #3342: set, renew or clear when a share ends. The schema takes a time, or `clear=true` (which wins), and never neither,
   // so `endsAt: null` below is only ever reached from the Clear button.
+  //
+  // `updateMemoryShareRole` requires a role and writes it, so the role is the share's CURRENT one, read from the memory
+  // loaded here, never one the form carried since it was opened: a role changed in another tab is not reverted by saving
+  // an end time (#3459, hrn:node:hadronmemory.com:specs:cor:dmo:060:08). The read and the write are two calls, so a role changed
+  // inside that one round trip can still be overwritten; closing it needs the server to take `endsAt` without a role.
   updateShareEnd: async ({ request, params, locals }) => {
     const form = await superValidate<UpdateShareEndForm>(await request.formData(), updateShareEndFormAdapter);
     if (!form.valid) return fail(400, { form });
     try {
+      const memory = await loadShareMemory(locals.token, params.id);
+      const current = (memory.shares ?? []).find((s) => s.grantee.id === form.data.granteeRef || s.grantee.urn === form.data.granteeRef);
+      if (!current) {
+        // Gone since the page was loaded (revoked elsewhere): nothing is written, and no role is guessed.
+        return message(form, { type: 'error', text: t('memory-share.end.gone', 'That person no longer has a share on this memory. Reload the page.') }, { status: 404 });
+      }
       await gqlClient(locals.token).request(UPDATE_MEMORY_SHARE_END_MUTATION, {
-        memoryRef: await resolveMemoryId(locals.token, params.id),
+        memoryRef: memory.id,
         granteeRef: form.data.granteeRef,
-        role: form.data.role,
+        role: current.role,
         endsAt: form.data.clear === 'true' ? null : form.data.endsAt,
       });
       return { form, endChangedFor: form.data.granteeRef };
     } catch (e: unknown) {
-      return message(form, { type: 'error', text: extractGqlError(e, 'Could not change that end time', ["BAD_USER_INPUT"]) }, { status: 500 });
+      // The portal's own 404 for a missing memory is not a failure to change the end time.
+      if (isHttpError(e)) throw e;
+      // A past time is the server's BAD_USER_INPUT, a caller error: 400 with its message, decided on the code and not
+      // on the wording. Any other failure stays 500 (#3459, hrn:node:hadronmemory.com:specs:cor:dmo:060:08).
+      const status = extractGqlErrorCode(e) === 'BAD_USER_INPUT' ? 400 : 500;
+      return message(form, { type: 'error', text: extractGqlError(e, 'Could not change that end time', ["BAD_USER_INPUT"]) }, { status });
     }
   },
 

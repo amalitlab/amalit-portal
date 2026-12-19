@@ -14,6 +14,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { expectDistinctFormIds } from '$lib/test/expectDistinctFormIds';
+import { updateShareEndSchema } from './schema';
 
 const mockRequest = vi.fn();
 vi.mock('$lib/server/api', () => ({ gqlClient: () => ({ request: mockRequest }) }));
@@ -280,18 +281,58 @@ describe('#3342 end time — createShare', () => {
 
 describe('#3342 end time — updateShareEnd', () => {
   const FUTURE = '2030-06-15T09:30:00.000Z';
-  const call = async (fields: Record<string, string>) => {
+  const call = async (fields: Record<string, string>, shares: unknown[] = [share({ role: 'writer' })]) => {
     mockRequest
-      .mockResolvedValueOnce({ memory: memory({ id: 'mem-canonical' }) })
+      .mockResolvedValueOnce({ memory: memory({ id: 'mem-canonical', shares }) })
       .mockResolvedValueOnce({ updateMemoryShareRole: { memoryShare: { role: 'writer' } } });
     const { actions } = await importMod();
-    return actions.updateShareEnd(ev({ _kind: 'updateShareEnd', granteeRef: 'u-2', role: 'writer', ...fields }));
+    return actions.updateShareEnd(ev({ _kind: 'updateShareEnd', granteeRef: 'u-2', ...fields }));
   };
 
-  it('sets or renews: a future instant, with the role the row shows', async () => {
+  it('sets or renews: a future instant, with the role the share has now', async () => {
     await call({ endsAt: FUTURE });
     const [, vars] = mockRequest.mock.calls[1]! as [unknown, Record<string, unknown>];
     expect(vars).toEqual({ memoryRef: 'mem-canonical', granteeRef: 'u-2', role: 'writer', endsAt: FUTURE });
+  });
+
+  it('reads the role from the loaded share, never from the form: a role changed in another tab is not reverted (#3459)', async () => {
+    await call({ endsAt: FUTURE, role: 'reader' }, [share({ role: 'writer' })]);
+    const [, vars] = mockRequest.mock.calls[1]! as [unknown, Record<string, unknown>];
+    expect(vars).toHaveProperty('role', 'writer');
+    mockRequest.mockReset();
+    await call({ clear: 'true', role: 'writer' }, [share({ role: 'reader' })]);
+    const [, clearVars] = mockRequest.mock.calls[1]! as [unknown, Record<string, unknown>];
+    expect(clearVars).toHaveProperty('role', 'reader');
+  });
+
+  it('finds the share by the grantee’s URN too, and refuses when the memory has no shares list (#3459)', async () => {
+    await call({ endsAt: FUTURE, granteeRef: 'hrn:user:ada' });
+    const [, vars] = mockRequest.mock.calls[1]! as [unknown, Record<string, unknown>];
+    expect(vars).toHaveProperty('role', 'writer');
+    mockRequest.mockReset();
+    mockRequest.mockResolvedValueOnce({ memory: { ...memory(), shares: undefined } });
+    const { actions } = await importMod();
+    const result = (await actions.updateShareEnd(ev({ _kind: 'updateShareEnd', granteeRef: 'u-2', endsAt: FUTURE }))) as { status?: number };
+    expect(result.status).toBe(404);
+    expect(mockRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets the portal’s own 404 for a missing memory through, not a 500 about the end time (#3459)', async () => {
+    mockRequest.mockResolvedValueOnce({ memory: null });
+    const { actions } = await importMod();
+    await expect(actions.updateShareEnd(ev({ _kind: 'updateShareEnd', granteeRef: 'u-2', endsAt: FUTURE }))).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('takes no role field at all', async () => {
+    const result = await call({ endsAt: FUTURE });
+    expect(formOf(result)?.valid).toBe(true);
+    expect(Object.keys(updateShareEndSchema.shape)).not.toContain('role');
+  });
+
+  it('refuses a grantee that is not among the memory’s shares, writing nothing (#3459)', async () => {
+    const result = (await call({ endsAt: FUTURE, granteeRef: 'u-9' })) as { status?: number };
+    expect(mockRequest).toHaveBeenCalledTimes(1);
+    expect(result.status).toBe(404);
   });
 
   it('clears only on an explicit clear, and then sends null, not an omission', async () => {
@@ -314,25 +355,39 @@ describe('#3342 end time — updateShareEnd', () => {
     ['a clear that is not literally true', { clear: 'yes' }],
   ])('refuses %s before the server sees it: an accidental clear must never lift the limit', async (_n, fields) => {
     const { actions } = await importMod();
-    const result = await actions.updateShareEnd(ev({ _kind: 'updateShareEnd', granteeRef: 'u-2', role: 'writer', ...fields }));
+    const result = await actions.updateShareEnd(ev({ _kind: 'updateShareEnd', granteeRef: 'u-2', ...fields }));
     expect(formOf(result)?.valid).toBe(false);
     expect(mockRequest).not.toHaveBeenCalled();
   });
 
   it('refuses a blank grantee', async () => {
     const { actions } = await importMod();
-    const result = await actions.updateShareEnd(ev({ _kind: 'updateShareEnd', granteeRef: ' ', role: 'writer', endsAt: FUTURE }));
+    const result = await actions.updateShareEnd(ev({ _kind: 'updateShareEnd', granteeRef: ' ', endsAt: FUTURE }));
     expect(formOf(result)?.valid).toBe(false);
     expect(mockRequest).not.toHaveBeenCalled();
   });
 
-  it('shows the server’s refusal of a past time verbatim', async () => {
+  const refused = (code: string) => ({ response: { errors: [{ message: 'endsAt must be in the future', extensions: { code } }] } });
+  const past = async (error: unknown) => {
     mockRequest
-      .mockResolvedValueOnce({ memory: memory() })
-      .mockRejectedValueOnce({ response: { errors: [{ message: 'endsAt must be in the future', extensions: { code: 'BAD_USER_INPUT' } }] } });
+      .mockResolvedValueOnce({ memory: memory({ shares: [share({ role: 'writer' })] }) })
+      .mockRejectedValueOnce(error);
     const { actions } = await importMod();
-    const result = await actions.updateShareEnd(ev({ _kind: 'updateShareEnd', granteeRef: 'u-2', role: 'writer', endsAt: '2020-01-01T00:00:00.000Z' }));
-    expect(JSON.stringify(formOf(result)?.message)).toContain('endsAt must be in the future');
+    return (await actions.updateShareEnd(ev({ _kind: 'updateShareEnd', granteeRef: 'u-2', endsAt: '2020-01-01T00:00:00.000Z' }))) as { status?: number; data?: { form?: { message?: unknown } } };
+  };
+
+  it('shows the server’s refusal of a past time verbatim, as a 400 (#3459)', async () => {
+    const result = await past(refused('BAD_USER_INPUT'));
+    expect(JSON.stringify(result.data?.form?.message)).toContain('endsAt must be in the future');
+    expect(result.status).toBe(400);
+  });
+
+  it('answers 400 on the refusal CODE, not on its wording, and keeps 500 for any other failure (#3459)', async () => {
+    const other = await past(refused('INTERNAL_SERVER_ERROR'));
+    expect(other.status).toBe(500);
+    mockRequest.mockReset();
+    const worded = await past({ response: { errors: [{ message: 'some other words', extensions: { code: 'BAD_USER_INPUT' } }] } });
+    expect(worded.status).toBe(400);
   });
 });
 
