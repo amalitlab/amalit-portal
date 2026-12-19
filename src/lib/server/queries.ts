@@ -2216,6 +2216,8 @@ export const AGENT_QUERY = /* GraphQL */ `
   query Agent($ref: ID!) {
     agent(ref: $ref) {
       ...AgentFields
+      # portal#3491: whether the viewer owns a personal Agent decides if the usable-installs count is theirs to see (appCount is 0 for anyone else).
+      ownerUserId
       clonedFromAgentRef
       # portal#2194 (hadron-server#4242): how long its workers run.
       lifecycle
