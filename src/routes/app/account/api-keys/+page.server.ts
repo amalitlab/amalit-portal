@@ -26,6 +26,7 @@
  * only the URL differs.
  */
 
+import { passkeyConfirmation } from '$lib/passkey-confirmation';
 import { fail } from '@sveltejs/kit';
 import { message, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
@@ -173,6 +174,10 @@ export const actions: Actions = {
         ...message(form, { type: 'success', text: i18n.mintSuccess() }),
       };
     } catch (e) {
+      // portal#3312: where the server asks for a passkey the key is NOT minted in the call. Pending is not an
+      // error and carries no key; the key shows on the server's confirmation page, once.
+      const confirmation = passkeyConfirmation(e);
+      if (confirmation) return { form, confirmation };
       return message(form, { type: 'error', text: extractGqlError(e, 'Could not mint API key.') }, { status: 500 });
     }
   },

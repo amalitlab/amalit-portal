@@ -1,3 +1,4 @@
+import { passkeyConfirmation } from '$lib/passkey-confirmation';
 import { fail, redirect } from '@sveltejs/kit';
 import { message, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
@@ -39,6 +40,10 @@ function refusalStatus(e: unknown): 403 | 409 | 500 {
   return code === 'FORBIDDEN' ? 403 : code === 'CONFLICT' ? 409 : 500;
 }
 function refusal(form: Parameters<typeof message>[0], e: unknown, fallback: string) {
+  // portal#3312: where the server asks for a passkey, the OWNER grant or invitation is NOT done in the call. Pending
+  // is not an error: the form comes back with the confirmation, and the page shows it instead of a success.
+  const confirmation = passkeyConfirmation(e);
+  if (confirmation) return { form, confirmation };
   return message(form, { type: 'error', text: extractGqlError(e, fallback, OWNER_DOOR_REFUSALS) }, { status: refusalStatus(e) });
 }
 // A display hint from the session token (the same ADMIN-or-OWNER test as can-access-settings.ts); an impersonated

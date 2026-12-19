@@ -29,6 +29,7 @@
   import { makeGlobalFilterFn } from '$lib/table/global-filter';
   import DataTable from '$lib/components/table/DataTable.svelte';
   import RawKeyReveal from '$lib/components/RawKeyReveal.svelte';
+  import PasskeyConfirmationNotice from '$lib/components/PasskeyConfirmationNotice.svelte';
   import NodeActionsMenu from '$lib/components/NodeActionsMenu.svelte';
   import ApiKeyVisibilityAction from '$lib/components/ApiKeyVisibilityAction.svelte';
   import ApiKeyDeleteDialog from '$lib/components/ApiKeyDeleteDialog.svelte';
@@ -328,6 +329,10 @@
     form && 'success' in form && form.success === 'mint' ? form.rawKey : undefined,
   );
 
+  // portal#3312: where the server asks for a passkey the key is not minted in the call: the act is pending, there is no
+  // key in the reply, and the server's confirmation page shows it once.
+  const confirmation = $derived(form && 'confirmation' in form ? form.confirmation : null);
+
   // #498: how long a freshly minted key stays on screen.
   const RAW_KEY_REVEAL_TTL_MS = 5 * 60 * 1000;
 
@@ -464,6 +469,9 @@
 
   <!-- One-shot reveal: shown after a successful mint. The key value is in
        `form.rawKey` (cleared on next nav); #498: it also expires on a timer. -->
+  {#if confirmation}
+    <PasskeyConfirmationNotice {confirmation} act="api-key" testid="api-key-confirmation" />
+  {/if}
   {#if rawKey}
     <RawKeyReveal {rawKey} ttlMs={RAW_KEY_REVEAL_TTL_MS} ondismiss={dismissReveal} />
   {/if}
