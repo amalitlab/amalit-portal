@@ -140,7 +140,7 @@ describe('entry condition', () => {
   it('gives Clear a neutral hover and pressed background in both themes', async () => {
     const t = await open({ entryCondition: { '==': [{ var: 'memory.a' }, 1] } });
     const cls = (t.querySelector('button[value="clear"]') as HTMLElement).className.split(/\s+/);
-    for (const c of ['hover:bg-zinc-100', 'active:bg-zinc-200', 'dark:hover:bg-zinc-800', 'dark:active:bg-zinc-700']) {
+    for (const c of ['not-aria-disabled:hover:bg-zinc-100', 'not-aria-disabled:active:bg-zinc-200', 'dark:not-aria-disabled:hover:bg-zinc-800', 'dark:not-aria-disabled:active:bg-zinc-700']) {
       expect(cls).toContain(c);
     }
     expect(cls.filter((c) => /(^|:)(hover|active):bg-/.test(c) && !/zinc|neutral|gray/.test(c))).toEqual([]);
