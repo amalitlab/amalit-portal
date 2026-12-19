@@ -223,6 +223,30 @@ describe('an unconfirmed post leaves focus on the pressed button (portal#3497)',
     } finally { elsewhere.remove(); }
   });
 
+  it('does not take focus from an element that holds it by the time kit has finished', async () => {
+    const { form, clear } = await open();
+    const other = document.createElement('button');
+    document.body.appendChild(other);
+    try {
+      clear.focus();
+      const { finish } = await submitEnhancedDeferred(form, { submitter: clear });
+      await finish(offline as never);
+      // Kit has put focus on body; before the hand-back runs, the reader (or a script) lands on another control.
+      other.focus();
+      await settle();
+      expect(document.activeElement).toBe(other);
+    } finally { other.remove(); }
+  });
+
+  it('hands focus back when a later onSubmit hook throws, which reaches onError with no onResult', async () => {
+    const { form, clear } = await open();
+    clear.focus();
+    throwingSubmitHook.throws = new Error('a hook failed');
+    await submitEnhancedDeferred(form, { submitter: clear }).then(() => null, () => null);
+    await settle();
+    expect(document.activeElement).toBe(clear);
+  });
+
   it('does nothing when no focus was in the form at submit', async () => {
     const { form } = await open();
     (document.activeElement as HTMLElement | null)?.blur();

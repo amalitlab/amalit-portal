@@ -1,6 +1,6 @@
 <script lang="ts">
   import LiveRegion from '$lib/components/LiveRegion.svelte';
-  import { untrack } from 'svelte';
+  import { onDestroy, untrack } from 'svelte';
   import { invalidateAll } from '$app/navigation';
   import type { Infer, SuperValidated } from 'sveltekit-superforms';
   import { superForm } from 'sveltekit-superforms';
@@ -97,6 +97,22 @@
   // portal#3433, #3449, #3471: where focus belongs once the start post is over; every exit path ends it.
   const startPost = createStartPostFocus();
   let saveButton = $state<HTMLButtonElement | null>(null);
+  // portal#3497: kit's applyAction runs after onError returns, so focus can only be handed back once it has finished.
+  // It moves focus only when nothing else holds it, and never after the panel is gone.
+  let restoreFocusTimer: ReturnType<typeof setTimeout> | null = null;
+  function restoreFocusAfterApply(post: ReturnType<typeof startPost.end>) {
+    const back = post?.focus;
+    if (!back) return;
+    if (restoreFocusTimer !== null) clearTimeout(restoreFocusTimer);
+    restoreFocusTimer = setTimeout(() => {
+      restoreFocusTimer = null;
+      const held = document.activeElement;
+      if ((!held || held === document.body) && back.isConnected) back.focus({ preventScroll: true });
+    }, 0);
+  }
+  onDestroy(() => {
+    if (restoreFocusTimer !== null) clearTimeout(restoreFocusTimer);
+  });
   let startConditionUnrepresentable = $state<string | null>(seededStart.error);
   const initialStartForm = untrack(() => startConditionForm);
   const {
@@ -111,7 +127,8 @@
       id: 'conversationEntryCondition',
       // portal#2751: the POST may have gone through, so say it is unconfirmed.
       onError: (event) => {
-        startPost.end();
+        // portal#3497: superforms runs kit's applyAction after this, which drops focus to <body>; hand it back once that is done.
+        restoreFocusAfterApply(startPost.end());
         return startUnconfirmedOnError(event);
       },
       validators: zod4Client(conversationEntryConditionSchema),
@@ -126,7 +143,8 @@
         // A result that never reaches onUpdated (an error, a redirect) still ends the post.
         // So does a success or failure that carries no superforms form: onUpdated has nothing to be called with.
         const answered = (result.type === 'success' || result.type === 'failure') && (result as { data?: { form?: unknown } }).data?.form != null;
-        if (!answered) startPost.end();
+        // portal#3497: the unanswered ones (an error among them) are followed by kit's applyAction, which drops focus to <body>.
+        if (!answered) restoreFocusAfterApply(startPost.end());
         if (result.type === 'success' && posted === 'clear') {
           startCondition = seedConditionState(null).ui;
           startConditionUnrepresentable = null;
