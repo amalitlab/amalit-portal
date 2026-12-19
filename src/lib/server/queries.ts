@@ -2219,6 +2219,8 @@ export const AGENT_QUERY = /* GraphQL */ `
       lifecycle
       # portal#2925 (hadron-server#5769): how many open tasks one of its workers may hold before the matcher gives it no more.
       openTaskLimit
+      # portal#3301 (hadron-server#6500): how much a started task that is only waiting for a child task counts toward it.
+      waitingTaskWeight
       # portal#1850 (hrn:node:hadronmemory.com:specs:cor:dmo:050:19): manager-only, null for everyone else —
       # the page renders nothing without it. Kept out of AgentFields (like
       # registerDefaults) so surfaces sharing the fragment never select it.
@@ -2295,6 +2297,13 @@ export const UPDATE_AGENT_RESET_CONTEXT_MUTATION = /* GraphQL */ `
 export const UPDATE_AGENT_OPEN_TASK_LIMIT_MUTATION = /* GraphQL */ `
   mutation UpdateAgentOpenTaskLimit($ref: ID!, $openTaskLimit: Int!) {
     updateAgent(ref: $ref, openTaskLimit: $openTaskLimit) { id openTaskLimit }
+  }
+`;
+
+// portal#3301: sends ONLY waitingTaskWeight (omitted means unchanged on the server).
+export const UPDATE_AGENT_WAITING_TASK_WEIGHT_MUTATION = /* GraphQL */ `
+  mutation UpdateAgentWaitingTaskWeight($ref: ID!, $waitingTaskWeight: Float!) {
+    updateAgent(ref: $ref, waitingTaskWeight: $waitingTaskWeight) { id waitingTaskWeight }
   }
 `;
 

@@ -101,6 +101,8 @@ export interface Agent {
   lifecycle?: 'LONG_LIVED' | 'SHORT_LIVED';
   /** portal#2925: the open-task limit (1 to 100); only the detail query selects it. */
   openTaskLimit?: number;
+  /** portal#3301: how much a started task that is only waiting for a child task counts toward the limit (0.1 to 1); only the detail query selects it. */
+  waitingTaskWeight?: number;
   organizationId: string;
   urn: string;
   name: string;
