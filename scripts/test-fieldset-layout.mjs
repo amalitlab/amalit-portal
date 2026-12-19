@@ -28,8 +28,14 @@ const SHAPES = {
   'truncated URN': URN,
   'plain field': INPUT,
 };
-// The two forms the pages use: bare, and with min-w-0 already (TemplatesManager); the bare one is the bug.
-const WRAPPERS = { 'fieldset disabled': '<fieldset disabled class="space-y-3">', 'fieldset disabled, bordered': '<fieldset disabled class="space-y-3 rounded border p-3">' };
+// The forms the pages use: bare and bordered, disabled, and one enabled fieldset (the rule is for every fieldset).
+const WRAPPERS = {
+  'fieldset disabled': '<fieldset disabled class="space-y-3">',
+  'fieldset disabled, bordered': '<fieldset disabled class="space-y-3 rounded border p-3">',
+  'fieldset enabled': '<fieldset class="space-y-3">',
+};
+// Shapes whose content is wide: without the rule they MUST widen the page at 390px (the negative control below).
+const WIDE = new Set(['wide table', 'truncated URN']);
 
 if (process.env.FIELDSET_SHOTS) mkdirSync(process.env.FIELDSET_SHOTS, { recursive: true });
 let browser;
@@ -66,9 +72,17 @@ try {
             scrollWidth: document.documentElement.scrollWidth,
             fieldsetRight: Math.round(document.querySelector('fieldset').getBoundingClientRect().right),
           }));
+          // Negative control: with the old default (the UA's min-width: min-content) the wide shapes widen the page. That proves
+          // the fixture is wide and the check can fail; a vacuous pass would show here.
+          if (width === 390 && WIDE.has(shapeName)) {
+            await page.addStyleTag({ content: 'fieldset { min-width: min-content !important; }' });
+            const control = await page.evaluate(() => document.documentElement.scrollWidth);
+            if (control <= width) failures.push(`${label}: precondition: the wide fixture does not widen the page without the rule (${control})`);
+          }
           if (process.env.FIELDSET_SHOTS) await page.screenshot({ fullPage: true, path: join(process.env.FIELDSET_SHOTS, `fieldset-${width}-${scheme}-${wrapperName.replace(/\W+/g, '-')}-${shapeName.replace(/\W+/g, '-')}.png`) });
           console.log(`${label}: scrollWidth ${got.scrollWidth}, fieldset right ${got.fieldsetRight}`);
-          if (got.scrollWidth !== width) failures.push(`${label}: the page scrolls sideways (${got.scrollWidth} > ${width})`);
+          if (got.scrollWidth !== width) failures.push(`${label}: the page scrolls sideways (scrollWidth ${got.scrollWidth}, viewport ${width})`);
+          if (got.fieldsetRight > width) failures.push(`${label}: the fieldset reaches past the viewport (right ${got.fieldsetRight} > ${width})`);
           await page.close();
         }
       }
