@@ -16,7 +16,7 @@ export const CONDITIONS = {
   'three deep': { and: [literal, { or: [variable, { and: [literal, { or: [literal, variable] }] }] }] },
 };
 
-export async function mountEdgePage(target: HTMLElement, shape: keyof typeof CONDITIONS) {
+export async function mountEdgePage(target: HTMLElement, shape: keyof typeof CONDITIONS, canWriteMemory = true) {
   setStubPage('https://example.test/app/memories/m1/nodes/n1/edges/e1', { id: 'm1', nodeId: 'n1', edgeId: 'e1' });
   const memory = { id: 'm1', urn: 'hrn:mem:example.com:flows' };
   const edge = {
@@ -28,7 +28,7 @@ export async function mountEdgePage(target: HTMLElement, shape: keyof typeof CON
   const data = {
     graph: { ...memory, name: 'Flows' },
     host: { id: 'n1', loc: 'classify', name: 'Classify', memory, outgoingEdges: [edge] },
-    edge, flowFields: [], canWriteMemory: true,
+    edge, flowFields: [], canWriteMemory,
     form: await superValidate(
       { _kind: 'updateEdge' as const, name: edge.name, description: '', isRunnable: false, priority: '0', condition: JSON.stringify(edge.condition), data: '' },
       zod4(edgeUpdateSchema), options,
