@@ -591,6 +591,16 @@ describe('org tasks load() — #3455 one read per page, hasMore from the server'
     expect(data.hasMore).toBe(true);
   });
 
+  it('probes from offset + 20 on a later page when hasMore is null', async () => {
+    const reads = serveTasks(61, { hasMore: 'null' });
+    const data = await run('?page=2');
+    expect(reads).toEqual([
+      { limit: 20, offset: 20, memoryIds: ['mem-1'] },
+      { limit: 1, offset: 40, memoryIds: ['mem-1'] },
+    ]);
+    expect(data.hasMore).toBe(true);
+  });
+
   it('reads the end of the list through the probe when hasMore is null', async () => {
     serveTasks(20, { hasMore: 'null' });
     expect((await run()).hasMore).toBe(false);
