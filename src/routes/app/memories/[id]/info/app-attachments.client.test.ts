@@ -5,7 +5,7 @@ import { mountComponent, tick } from '$lib/test/mountComponent';
 import { submitEnhancedDeferred } from '$lib/test/stubs/app-forms';
 import AppAttachments from './AppAttachments.svelte';
 import { detachAppAttachmentSchema } from './schema';
-import type { AppAttachments as Attachments, AppLinkRow } from './app-attachments';
+import type { AppAttachmentsResult as Attachments, AppLinkRow } from './app-attachments';
 
 // portal#3420: the memory page's App attachments section. Where a row is unnamed the viewer may not see the App, and the
 // page must say nothing more about it than "an App in another organization".
