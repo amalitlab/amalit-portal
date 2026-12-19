@@ -273,7 +273,9 @@
   </LiveRegion>
 
   <!-- Edit form -->
-  <fieldset disabled={data.canWriteMemory === false}>
+  <!-- portal#3441: a fieldset is as wide as its min-content unless told otherwise, so a nested
+       condition group widened the whole page at phone width. -->
+  <fieldset class="min-w-0" disabled={data.canWriteMemory === false}>
   <form method="POST" action="?/update" use:enhance class="max-w-2xl space-y-5 rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900" novalidate>
     <input type="hidden" name="_kind" value={$formData._kind} />
     <div>
