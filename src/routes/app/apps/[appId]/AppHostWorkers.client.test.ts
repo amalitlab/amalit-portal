@@ -32,20 +32,25 @@ describe('the worker URN (#3487)', () => {
   // present and the absent case can be read from (the control below proves it is reachable).
   const chips = (e: ParentNode) => e.querySelectorAll('a[href^="/app/u/"]');
   it('shows the Urn chip under the worker name, once, and no raw id line', () => {
-    const t = mountIt(okRead([row({ workerUrn: URN })]));
+    const t = mountIt(okRead([row({ workerId: 'id-3487-xyz', workerUrn: URN })]));
     expect(chips(t)).toHaveLength(1);
     const text = t.textContent!;
     expect(text.split('hadron-dev-team:gemma').length - 1).toBe(1);
-    // the bare id line is gone: the URN is the address now, and the id stays in the worker link's href
-    expect(text).not.toMatch(/\bw1\b/);
+    // the bare id line is gone: the URN is the address now, and the id stays in the worker link's href only
+    // (a distinctive id, since the cell's text runs together and a word-boundary match on a short one never fires)
+    expect(text).not.toContain('id-3487-xyz');
+    expect(t.querySelector('a[href="/app/workers/id-3487-xyz"]')).not.toBeNull();
     // the name comes first, the chip after it
     expect(text.indexOf('Gemma')).toBeLessThan(text.indexOf('hadron-dev-team:gemma'));
   });
-  it('a null URN renders no chip and no empty element in its place', () => {
+  it('a null URN renders no chip, and nothing but the name link in the worker cell', () => {
     expect(chips(mountIt(okRead([row({ workerUrn: URN })])))).toHaveLength(1); // control: the channel is reachable
     const t = mountIt(okRead([row({ workerUrn: null })]));
     expect(chips(t)).toHaveLength(0);
-    expect(t.querySelector('a[href="/app/workers/w1"]')?.textContent).toBe('Gemma');
+    const link = t.querySelector('a[href="/app/workers/w1"]');
+    expect(link?.textContent).toBe('Gemma');
+    // no sibling of the name link: no placeholder, no empty wrapper, no bare id line
+    expect(link!.parentElement!.children).toHaveLength(1);
   });
   it('a URN row and a null row side by side: only the URN row has a chip', () => {
     const t = mountIt(okRead([row({ workerUrn: URN }), row({ workerId: 'w2', workerName: 'Hugo', workerUrn: null })]));
