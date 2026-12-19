@@ -237,7 +237,8 @@ export async function submitEnhancedDeferred(
   form: HTMLFormElement,
   // portal#1462: a test that needs to see whether a LATE result reached kit's `update` passes its own.
   // portal#3449: `submitter` is the button the reader pressed; kit hands it to the submit callback, and defaults here to the first submit button.
-  opts: { update?: (o?: { reset?: boolean; invalidateAll?: boolean }) => Promise<void>; submitter?: HTMLElement } = {},
+  // portal#3488: `onCancel` lets a test see that superforms cancelled the submit (kit then sends nothing and runs no result handler).
+  opts: { update?: (o?: { reset?: boolean; invalidateAll?: boolean }) => Promise<void>; submitter?: HTMLElement; onCancel?: () => void } = {},
 ): Promise<{
   finish: (result: { type: 'success' | 'failure'; status: number; data: Record<string, unknown> }) => Promise<void>;
 }> {
@@ -249,7 +250,7 @@ export async function submitEnhancedDeferred(
   controllers.set(form, controller);
   const handler = await submit({
     action, formData, formElement: form, controller,
-    submitter: opts.submitter ?? defaultSubmitter(form), cancel: () => {},
+    submitter: opts.submitter ?? defaultSubmitter(form), cancel: () => opts.onCancel?.(),
   });
   if (typeof handler !== 'function') throw new Error('submitEnhancedDeferred: no result handler');
   return {
