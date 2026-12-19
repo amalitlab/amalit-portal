@@ -336,4 +336,137 @@ describe('DarkTeamBanner', () => {
     expect(rejections).toEqual([]);
     expect(banner()).toBeNull();
   });
+
+  // portal#3456 — freshness and hidden tabs.
+  describe('freshness (asOf / live)', () => {
+    const fresh = (over: Record<string, unknown> = {}) => openEpisode_with({ asOf: new Date(2026, 11, 18, 7, 12, 40).toISOString(), live: false, ...over });
+    function openEpisode_with(over: Record<string, unknown>) {
+      return { ...openEpisode(), ...over };
+    }
+
+    it('shows the as-of time and says an acknowledgement can take about a minute to show', async () => {
+      fetchMock.mockResolvedValue(body({ kind: 'ok', value: fresh() }));
+      const m = mount();
+      await settle();
+      const el = document.querySelector('[data-testid="dark-team-asof"]');
+      expect(el?.textContent).toContain('07:12:40');
+      expect(el?.textContent).toContain('up to about a minute');
+      m.unmount();
+    });
+
+    it('marks a live answer as worked out live, and not as an error', async () => {
+      fetchMock.mockResolvedValue(body({ kind: 'ok', value: fresh({ live: true }) }));
+      const m = mount();
+      await settle();
+      expect(document.querySelector('[data-testid="dark-team-live"]')).toBeTruthy();
+      expect(banner()).toBeTruthy();
+      expect(unknownBanner()).toBeNull();
+      m.unmount();
+    });
+
+    it('shows no live mark when live is false, and no as-of line when asOf is absent', async () => {
+      fetchMock.mockResolvedValue(body({ kind: 'ok', value: fresh() }));
+      let m = mount();
+      await settle();
+      expect(document.querySelector('[data-testid="dark-team-live"]')).toBeNull();
+      m.unmount();
+      fetchMock.mockResolvedValue(body({ kind: 'ok', value: openEpisode() }));
+      m = mount();
+      await settle();
+      expect(document.querySelector('[data-testid="dark-team-asof"]')).toBeNull();
+      m.unmount();
+    });
+  });
+
+  describe('hidden tabs and back-off', () => {
+    let state = 'visible';
+    const setVisibility = (v: 'visible' | 'hidden') => {
+      state = v;
+      document.dispatchEvent(new Event('visibilitychange'));
+    };
+    beforeEach(() => {
+      state = 'visible';
+      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => state });
+    });
+    afterEach(() => {
+      delete (document as unknown as Record<string, unknown>).visibilityState;
+    });
+
+    it('does not poll while the tab is hidden', async () => {
+      fetchMock.mockResolvedValue(body({ kind: 'ok', value: health() }));
+      const m = mount();
+      await settle();
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      setVisibility('hidden');
+      await vi.advanceTimersByTimeAsync(DARK_TEAM_BANNER_REFRESH_MS * 10);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      m.unmount();
+    });
+
+    it('does not fetch at mount in a tab that is already hidden', async () => {
+      state = 'hidden';
+      fetchMock.mockResolvedValue(body({ kind: 'ok', value: health() }));
+      const m = mount();
+      await settle();
+      await vi.advanceTimersByTimeAsync(DARK_TEAM_BANNER_REFRESH_MS * 3);
+      expect(fetchMock).not.toHaveBeenCalled();
+      m.unmount();
+    });
+
+    it('reads at once when the tab becomes visible again, then resumes the cadence', async () => {
+      fetchMock.mockResolvedValue(body({ kind: 'ok', value: health() }));
+      const m = mount();
+      await settle();
+      setVisibility('hidden');
+      await vi.advanceTimersByTimeAsync(DARK_TEAM_BANNER_REFRESH_MS * 5);
+      setVisibility('visible');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(DARK_TEAM_BANNER_REFRESH_MS);
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      m.unmount();
+    });
+
+    it('a visibility flip while visible does not double the poll', async () => {
+      fetchMock.mockResolvedValue(body({ kind: 'ok', value: health() }));
+      const m = mount();
+      await settle();
+      setVisibility('visible');
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(DARK_TEAM_BANNER_REFRESH_MS);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      m.unmount();
+    });
+
+    it('backs off while the answer is unchanged, and returns to the base when it changes', async () => {
+      const R = DARK_TEAM_BANNER_REFRESH_MS;
+      fetchMock.mockResolvedValue(body({ kind: 'ok', value: health() }));
+      const m = mount();
+      await settle(); // call 1
+      await vi.advanceTimersByTimeAsync(R); // call 2 (unchanged → next wait doubles)
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(R); // still waiting 2R
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      await vi.advanceTimersByTimeAsync(R); // call 3
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      fetchMock.mockResolvedValue(body({ kind: 'ok', value: openEpisode() }));
+      await vi.advanceTimersByTimeAsync(R * 4); // call 4 changes the answer
+      expect(fetchMock).toHaveBeenCalledTimes(4);
+      await vi.advanceTimersByTimeAsync(R); // back at the base
+      expect(fetchMock).toHaveBeenCalledTimes(5);
+      m.unmount();
+    });
+
+    it('unmount removes the visibility listener: a later visible flip fetches nothing', async () => {
+      fetchMock.mockResolvedValue(body({ kind: 'ok', value: health() }));
+      const m = mount();
+      await settle();
+      m.unmount();
+      const calls = fetchMock.mock.calls.length;
+      setVisibility('hidden');
+      setVisibility('visible');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(fetchMock.mock.calls.length).toBe(calls);
+    });
+  });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fmtDuration, isTeamHealth, wakeStats } from './present';
+import { fmtAsOf, fmtDuration, healthFingerprint, isTeamHealth, nextRefreshDelay, wakeStats } from './present';
 
 describe('fmtDuration (portal#2322: how long the episode has lasted, display formatting only)', () => {
   it('renders seconds under a minute', () => {
@@ -67,5 +67,59 @@ describe('isTeamHealth (refuse a malformed payload before it reaches the layout)
     ]) {
       expect(isTeamHealth(v)).toBe(false);
     }
+  });
+});
+
+describe('fmtAsOf (portal#3456: the time the ages were worked out)', () => {
+  it('shows the local wall-clock time with seconds', () => {
+    const iso = new Date(2026, 11, 18, 7, 12, 40).toISOString();
+    expect(fmtAsOf(iso)).toBe('07:12:40');
+  });
+  it('answers an empty string for a missing or unparsable time, never "Invalid Date"', () => {
+    expect(fmtAsOf(undefined)).toBe('');
+    expect(fmtAsOf(null)).toBe('');
+    expect(fmtAsOf('not a date')).toBe('');
+  });
+});
+
+describe('isTeamHealth asOf / live (portal#3456)', () => {
+  const base = { dark: false, episodeStart: null, workers: [] };
+  it('accepts asOf as a string and live as a boolean, and an answer without them', () => {
+    expect(isTeamHealth({ ...base, asOf: '2026-12-18T07:12:40Z', live: false })).toBe(true);
+    expect(isTeamHealth(base)).toBe(true);
+  });
+  it('refuses a mistyped asOf or live', () => {
+    expect(isTeamHealth({ ...base, asOf: 5 })).toBe(false);
+    expect(isTeamHealth({ ...base, live: 'yes' })).toBe(false);
+  });
+});
+
+describe('healthFingerprint (what "the answer has not changed" means)', () => {
+  const h = (over: Record<string, unknown> = {}) => ({
+    dark: true,
+    episodeStart: '2026-12-18T07:00:00Z',
+    asOf: '2026-12-18T07:12:40Z',
+    live: false,
+    workers: [{ workerId: 'w1', role: 'a', oldestWakeAgeSeconds: 30 }, { workerId: 'w2', role: null, oldestWakeAgeSeconds: null }],
+    ...over,
+  });
+  it('ignores asOf, live and the ages, which move on every read', () => {
+    const later = h({ asOf: '2026-12-18T07:14:40Z', live: true, workers: [{ workerId: 'w1', role: 'a', oldestWakeAgeSeconds: 150 }, { workerId: 'w2', role: null, oldestWakeAgeSeconds: null }] });
+    expect(healthFingerprint(later as never)).toBe(healthFingerprint(h() as never));
+  });
+  it('changes when darkness, the episode, or who has a wake changes', () => {
+    const f = healthFingerprint(h() as never);
+    expect(healthFingerprint(h({ dark: false }) as never)).not.toBe(f);
+    expect(healthFingerprint(h({ episodeStart: '2026-12-18T08:00:00Z' }) as never)).not.toBe(f);
+    expect(healthFingerprint(h({ workers: [{ workerId: 'w1', role: 'a', oldestWakeAgeSeconds: null }, { workerId: 'w2', role: null, oldestWakeAgeSeconds: null }] }) as never)).not.toBe(f);
+  });
+});
+
+describe('nextRefreshDelay (back off while nothing changes)', () => {
+  it('starts at the base, doubles per unchanged answer, and stops at four times the base', () => {
+    expect(nextRefreshDelay(60_000, 0)).toBe(60_000);
+    expect(nextRefreshDelay(60_000, 1)).toBe(120_000);
+    expect(nextRefreshDelay(60_000, 2)).toBe(240_000);
+    expect(nextRefreshDelay(60_000, 9)).toBe(240_000);
   });
 });

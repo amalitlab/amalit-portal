@@ -21,6 +21,11 @@ beforeEach(() => {
 });
 
 describe('loadAppTeamHealth', () => {
+  it('asks for asOf and live (hadron-server#7170) so the banner can say how fresh the ages are', () => {
+    expect(TEAM_HEALTH_QUERY).toMatch(/\basOf\b/);
+    expect(TEAM_HEALTH_QUERY).toMatch(/\blive\b/);
+  });
+
   it('maps the server\'s answer verbatim: dark, episodeStart, windowSeconds, workers', async () => {
     const value = {
       dark: true,
