@@ -116,10 +116,19 @@ describe('healthFingerprint (what "the answer has not changed" means)', () => {
 });
 
 describe('nextRefreshDelay (back off while nothing changes)', () => {
-  it('starts at the base, doubles per unchanged answer, and stops at four times the base', () => {
+  it('starts at the base, doubles once an answer repeats, and stops at twice the base', () => {
     expect(nextRefreshDelay(60_000, 0)).toBe(60_000);
     expect(nextRefreshDelay(60_000, 1)).toBe(120_000);
-    expect(nextRefreshDelay(60_000, 2)).toBe(240_000);
-    expect(nextRefreshDelay(60_000, 9)).toBe(240_000);
+    expect(nextRefreshDelay(60_000, 2)).toBe(120_000);
+    expect(nextRefreshDelay(60_000, 9)).toBe(120_000);
+  });
+});
+
+describe('healthFingerprint order', () => {
+  it('does not depend on the order the server lists workers in', () => {
+    const w1 = { workerId: 'a', role: null, oldestWakeAgeSeconds: 5 };
+    const w2 = { workerId: 'b', role: null, oldestWakeAgeSeconds: null };
+    const mk = (workers: typeof w1[]) => ({ dark: true, episodeStart: null, workers }) as never;
+    expect(healthFingerprint(mk([w1, w2]))).toBe(healthFingerprint(mk([w2, w1])));
   });
 });

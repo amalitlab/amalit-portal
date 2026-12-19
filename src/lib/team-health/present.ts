@@ -97,10 +97,10 @@ export function fmtAsOf(asOf: string | null | undefined): string {
  * differ on every poll even when nothing happened.
  */
 export function healthFingerprint(h: TeamHealth): string {
-  return JSON.stringify([h.dark, h.episodeStart, h.workers.map((w) => [w.workerId, w.oldestWakeAgeSeconds != null])]);
+  return JSON.stringify([h.dark, h.episodeStart, [...h.workers].sort((a, b) => (a.workerId < b.workerId ? -1 : a.workerId > b.workerId ? 1 : 0)).map((w) => [w.workerId, w.oldestWakeAgeSeconds != null])]);
 }
 
-/** The wait before the next read: the base, doubled per unchanged answer, never more than four times the base. */
+/** The wait before the next read: the base, doubled once an answer repeats, never more than twice the base (a monitoring surface must not go quiet for minutes). */
 export function nextRefreshDelay(baseMs: number, unchanged: number): number {
-  return baseMs * 2 ** Math.min(Math.max(0, unchanged), 2);
+  return baseMs * 2 ** Math.min(Math.max(0, unchanged), 1);
 }

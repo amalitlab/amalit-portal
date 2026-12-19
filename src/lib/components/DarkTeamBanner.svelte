@@ -50,6 +50,7 @@
   // server nothing. A tab that becomes visible reads at once.
   let unchanged = 0;
   let lastPrint: string | null = null;
+  let lastAnswerAt = 0;
 
   async function poll(): Promise<void> {
     const mine = ++seq;
@@ -62,7 +63,7 @@
         noteAnswer('hidden');
       } else if (next?.kind === 'ok' && isTeamHealth(next.value)) {
         read = { kind: 'ok', value: next.value };
-        noteAnswer(healthFingerprint(next.value));
+        noteAnswer(healthFingerprint(next.value), next.value.dark === true);
       } else degradeToFailed();
     } catch {
       if (mine === seq) degradeToFailed();
@@ -70,9 +71,11 @@
   }
 
   /** An answer that matches the last one lengthens the wait; one that differs resets it. A failed read leaves it alone. */
-  function noteAnswer(print: string): void {
-    unchanged = print === lastPrint ? unchanged + 1 : 0;
+  function noteAnswer(print: string, dark = false): void {
+    // An open episode is watched at the base cadence: back-off is for quiet teams only.
+    unchanged = !dark && print === lastPrint ? unchanged + 1 : 0;
     lastPrint = print;
+    lastAnswerAt = Date.now();
   }
 
   const isVisible = () => typeof document === 'undefined' || document.visibilityState !== 'hidden';
@@ -85,6 +88,7 @@
     read = null;
     unchanged = 0;
     lastPrint = null;
+    lastAnswerAt = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
 
@@ -111,6 +115,11 @@
       // Already waiting on a visible tab: a flip that changes nothing must not add a read.
       if (timer !== undefined) return;
       unchanged = 0;
+      // Tab flapping: an answer that landed less than half an interval ago is fresh enough.
+      if (Date.now() - lastAnswerAt < DARK_TEAM_BANNER_REFRESH_MS / 2) {
+        schedule();
+        return;
+      }
       tick();
     };
 
@@ -192,9 +201,9 @@
     {#if stats.count > 0}
       <p class={hasStart ? 'mt-1' : ''} data-testid="dark-team-wakes">{wakesText}</p>
     {/if}
-    {#if asOfText}
+    {#if asOfText || value?.live}
       <p class="mt-1 text-xs" data-testid="dark-team-asof">
-        {t('app.teamHealth.banner.asOf', 'As of {time}. An acknowledgement can take up to about a minute to show.', { time: asOfText })}
+        {#if asOfText}{t('app.teamHealth.banner.asOf', 'As of {time}. An acknowledgement can take up to about a minute to show.', { time: asOfText })}{/if}
         {#if value?.live}
           <span class="ml-1 rounded border border-red-300 px-1.5 py-0.5 font-medium dark:border-red-800" data-testid="dark-team-live">{t('app.teamHealth.banner.live', 'Worked out live')}</span>
         {/if}

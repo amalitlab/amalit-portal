@@ -339,8 +339,8 @@ describe('DarkTeamBanner', () => {
 
   // portal#3456 — freshness and hidden tabs.
   describe('freshness (asOf / live)', () => {
-    const fresh = (over: Record<string, unknown> = {}) => openEpisode_with({ asOf: new Date(2026, 11, 18, 7, 12, 40).toISOString(), live: false, ...over });
-    function openEpisode_with(over: Record<string, unknown>) {
+    const fresh = (over: Record<string, unknown> = {}) => withOpenEpisode({ asOf: new Date(2026, 11, 18, 7, 12, 40).toISOString(), live: false, ...over });
+    function withOpenEpisode(over: Record<string, unknown>) {
       return { ...openEpisode(), ...over };
     }
 
@@ -361,6 +361,14 @@ describe('DarkTeamBanner', () => {
       expect(document.querySelector('[data-testid="dark-team-live"]')).toBeTruthy();
       expect(banner()).toBeTruthy();
       expect(unknownBanner()).toBeNull();
+      m.unmount();
+    });
+
+    it('marks a live answer even when asOf is missing', async () => {
+      fetchMock.mockResolvedValue(body({ kind: 'ok', value: { ...openEpisode(), live: true } }));
+      const m = mount();
+      await settle();
+      expect(document.querySelector('[data-testid="dark-team-live"]')).toBeTruthy();
       m.unmount();
     });
 
@@ -439,35 +447,67 @@ describe('DarkTeamBanner', () => {
       m.unmount();
     });
 
-    it('backs off while the answer is unchanged, and returns to the base when it changes', async () => {
+    it('backs off to twice the base while a quiet team is unchanged, never further, and returns to the base on a change', async () => {
       const R = DARK_TEAM_BANNER_REFRESH_MS;
       fetchMock.mockResolvedValue(body({ kind: 'ok', value: health() }));
       const m = mount();
       await settle(); // call 1
-      await vi.advanceTimersByTimeAsync(R); // call 2 (unchanged → next wait doubles)
+      await vi.advanceTimersByTimeAsync(R); // call 2 (unchanged: next wait is 2R)
       expect(fetchMock).toHaveBeenCalledTimes(2);
-      await vi.advanceTimersByTimeAsync(R); // still waiting 2R
+      await vi.advanceTimersByTimeAsync(R);
       expect(fetchMock).toHaveBeenCalledTimes(2);
       await vi.advanceTimersByTimeAsync(R); // call 3
       expect(fetchMock).toHaveBeenCalledTimes(3);
-      fetchMock.mockResolvedValue(body({ kind: 'ok', value: openEpisode() }));
-      await vi.advanceTimersByTimeAsync(R * 4); // call 4 changes the answer
+      await vi.advanceTimersByTimeAsync(2 * R); // call 4: the wait never grows past 2R
       expect(fetchMock).toHaveBeenCalledTimes(4);
-      await vi.advanceTimersByTimeAsync(R); // back at the base
+      fetchMock.mockResolvedValue(body({ kind: 'ok', value: openEpisode() }));
+      await vi.advanceTimersByTimeAsync(2 * R); // call 5 changes the answer
       expect(fetchMock).toHaveBeenCalledTimes(5);
+      await vi.advanceTimersByTimeAsync(R); // an open episode is read at the base
+      expect(fetchMock).toHaveBeenCalledTimes(6);
+      await vi.advanceTimersByTimeAsync(R);
+      expect(fetchMock).toHaveBeenCalledTimes(7);
       m.unmount();
     });
 
-    it('unmount removes the visibility listener: a later visible flip fetches nothing', async () => {
+    it('a failed read leaves the back-off where it was', async () => {
+      const R = DARK_TEAM_BANNER_REFRESH_MS;
+      fetchMock.mockResolvedValue(body({ kind: 'ok', value: health() }));
+      const m = mount();
+      await settle(); // 1
+      await vi.advanceTimersByTimeAsync(R); // 2, unchanged → wait 2R
+      fetchMock.mockResolvedValue(body({ kind: 'failed' }));
+      await vi.advanceTimersByTimeAsync(2 * R); // 3 fails
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+      await vi.advanceTimersByTimeAsync(R);
+      expect(fetchMock).toHaveBeenCalledTimes(3); // still the doubled wait
+      await vi.advanceTimersByTimeAsync(R);
+      expect(fetchMock).toHaveBeenCalledTimes(4);
+      m.unmount();
+    });
+
+    it('a hung fetch does not stop the cadence', async () => {
+      const R = DARK_TEAM_BANNER_REFRESH_MS;
+      fetchMock.mockImplementation(() => new Promise(() => {}));
+      const m = mount();
+      await settle();
+      await vi.advanceTimersByTimeAsync(R * 3);
+      expect(fetchMock).toHaveBeenCalledTimes(4);
+      m.unmount();
+    });
+
+    it('returning to the tab right after an answer does not read again (tab flapping)', async () => {
       fetchMock.mockResolvedValue(body({ kind: 'ok', value: health() }));
       const m = mount();
       await settle();
-      m.unmount();
-      const calls = fetchMock.mock.calls.length;
       setVisibility('hidden');
       setVisibility('visible');
       await vi.advanceTimersByTimeAsync(0);
-      expect(fetchMock.mock.calls.length).toBe(calls);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      // The cadence continues after the flip.
+      await vi.advanceTimersByTimeAsync(DARK_TEAM_BANNER_REFRESH_MS);
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+      m.unmount();
     });
 
     it('an answer that lands after the tab was hidden schedules no further read', async () => {

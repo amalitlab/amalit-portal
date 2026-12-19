@@ -22,8 +22,7 @@ beforeEach(() => {
 
 describe('loadAppTeamHealth', () => {
   it('asks for asOf and live (hadron-server#7170) so the banner can say how fresh the ages are', () => {
-    expect(TEAM_HEALTH_QUERY).toMatch(/\basOf\b/);
-    expect(TEAM_HEALTH_QUERY).toMatch(/\blive\b/);
+    expect(TEAM_HEALTH_QUERY.match(/[A-Za-z_]+/g)).toEqual(expect.arrayContaining(['asOf', 'live']));
   });
 
   it('maps the server\'s answer verbatim: dark, episodeStart, windowSeconds, workers', async () => {
@@ -31,6 +30,8 @@ describe('loadAppTeamHealth', () => {
       dark: true,
       episodeStart: '2026-11-29T07:00:00Z',
       windowSeconds: 1800,
+      asOf: '2026-12-18T07:12:40Z',
+      live: true,
       workers: [{ workerId: 'w1', role: 'portal-engineer', oldestWakeAgeSeconds: 2400 }],
     };
     request.mockResolvedValue({ teamHealth: value });
