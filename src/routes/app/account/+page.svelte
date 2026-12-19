@@ -4,6 +4,7 @@
   import { enhance } from '$app/forms';
   import { accountProfileStrings } from '$lib/i18n/account-profile-strings';
   import { deleteAccountStrings, DELETE_CONFIRMATION_TOKEN } from '$lib/i18n/delete-account-strings';
+  import PasskeyConfirmationNotice from '$lib/components/PasskeyConfirmationNotice.svelte';
   import { t } from '$lib/i18n/t';
   import { postFailureOnError, postFailureText, type MessageSink } from '$lib/forms/post-failure';
   import Urn from '$lib/components/Urn.svelte';
@@ -73,6 +74,9 @@
   // form.
   const deleteError = $derived(form?.deleteError ?? null);
   const blockingOrgs = $derived(form?.blockingOrgs ?? []);
+  // portal#3312: where the server asks for a passkey the account is not deleted in the call; the deletion is finished
+  // on the server's page, so this one shows it as pending and offers no second submit.
+  const deleteConfirmation = $derived(form && 'deleteConfirmation' in form ? form.deleteConfirmation : null);
   let confirmDeleteOpen = $state(untrack(() => !!form?.deleteError));
   let deleteConfirmText = $state('');
   const deleteArmed = $derived(deleteConfirmText.trim() === DELETE_CONFIRMATION_TOKEN);
@@ -256,6 +260,10 @@
         {deleteAccountStrings.consequences()}
       </p>
 
+      {#if deleteConfirmation}
+        <PasskeyConfirmationNotice confirmation={deleteConfirmation} act="delete-account" testid="delete-account-confirmation" />
+      {/if}
+
       {#if deleteError}
         <div role="alert" class="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-200">
           <p>{deleteError}</p>
@@ -271,6 +279,7 @@
 
       <!-- Native disclosure: with JS disabled <summary> still toggles, so the
            POST form below stays reachable (Codex no-JS finding on #665). -->
+      {#if deleteConfirmation?.kind !== 'pending'}
       <details bind:open={confirmDeleteOpen}>
         <summary
           class="inline-block cursor-pointer select-none list-none rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-950 [&::-webkit-details-marker]:hidden"
@@ -330,6 +339,7 @@
           </div>
         </form>
       </details>
+      {/if}
     </div>
   </section>
 </div>

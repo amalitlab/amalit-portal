@@ -19,7 +19,9 @@ const create = (label = 'laptop') => {
 };
 const data = (result: unknown) => (result as { data?: Record<string, unknown> }).data ?? (result as Record<string, unknown>);
 
-beforeEach(() => request.mockReset());
+beforeEach(() => {
+  request.mockReset();
+});
 
 describe('portal#3312 createUserApiKey', () => {
   it('PASSKEY_CONFIRMATION_REQUIRED: pending with the link, no key, no success, no error banner text', async () => {

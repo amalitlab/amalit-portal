@@ -1,5 +1,6 @@
 <script lang="ts">
   import LiveRegion from '$lib/components/LiveRegion.svelte';
+  import PasskeyConfirmationNotice from '$lib/components/PasskeyConfirmationNotice.svelte';
   import { tick, untrack } from 'svelte';
   import { superForm, type Infer, type SuperValidated } from 'sveltekit-superforms';
   import { zod4Client } from 'sveltekit-superforms/adapters';
@@ -12,6 +13,7 @@
   import Urn from '$lib/components/Urn.svelte';
   import NodeActionsMenu, { type NodeMenuAction } from '$lib/components/NodeActionsMenu.svelte';
   import { submittedForm } from '$lib/forms/submitted-form';
+  import type { PasskeyConfirmation } from '$lib/passkey-confirmation';
   import { t } from '$lib/i18n/t';
   import type { OrgMember } from '$lib/types';
   import type { PageData, ActionData } from './$types';
@@ -38,6 +40,14 @@
   type ImpersonateMemberSuperform = SuperValidated<ImpersonateMemberForm, App.Superforms.Message, ImpersonateMemberForm>;
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
+
+  // portal#3312: where the server asks for a passkey the OWNER grant or invitation is not done in the call. The action
+  // answers the form it was sent with, plus the confirmation; each door shows it in its own place.
+  const confirmationOf = (kind: string): PasskeyConfirmation | null =>
+    form && 'confirmation' in form && submittedForm(form, kind as never) ? (form.confirmation as PasskeyConfirmation) : null;
+  const addConfirmation = $derived(confirmationOf('addOrgMember'));
+  const updateConfirmation = $derived(confirmationOf('updateOrgMember'));
+  const inviteConfirmation = $derived(confirmationOf('inviteOrgMember'));
   const org = $derived(data.org);
   const members = $derived((org.members ?? []) as OrgMember[]);
 
@@ -372,6 +382,9 @@
     </div>
   {/if}
 
+  {#if updateConfirmation}
+    <PasskeyConfirmationNotice confirmation={updateConfirmation} act="owner-grant" testid="update-member-confirmation" />
+  {/if}
   {#if updateActionError || removeActionError || leaveActionError || impersonateActionError}
     <div role="alert" class="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-200">
       {updateActionError ?? removeActionError ?? leaveActionError ?? impersonateActionError}
@@ -470,6 +483,9 @@
   <section class="max-w-2xl">
     <h2 class="mb-3 font-semibold text-zinc-900 dark:text-white">Add existing user</h2>
     <form method="POST" action="?/add" use:addEnhance class="flex flex-wrap items-start gap-3" novalidate>
+      {#if addConfirmation}
+        <div class="basis-full"><PasskeyConfirmationNotice confirmation={addConfirmation} act="owner-grant" testid="add-member-confirmation" /></div>
+      {/if}
       {#if addActionError}
         <div class="basis-full rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-200">{addActionError}</div>
       {:else if addActionSuccess}
@@ -543,6 +559,9 @@
         </div>
       </div>
     {:else}
+      {#if inviteConfirmation}
+        <div class="mb-3"><PasskeyConfirmationNotice confirmation={inviteConfirmation} act="owner-invite" testid="invite-member-confirmation" /></div>
+      {/if}
       <form method="POST" action="?/invite" use:inviteEnhance class="flex flex-wrap items-start gap-3" novalidate>
         <input type="hidden" name="_kind" value="inviteOrgMember" />
         {#if inviteActionError}

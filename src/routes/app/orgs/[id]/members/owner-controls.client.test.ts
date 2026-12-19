@@ -126,3 +126,49 @@ describe('#3355: a non-member platform admin is told which organization this is'
     expect(t.querySelector('[data-testid="platform-admin-org"]')).toBeNull();
   });
 });
+
+// portal#3312: an OWNER grant or invitation the server asked a passkey for is shown as pending, in its own place.
+describe('portal#3312 pending OWNER acts', () => {
+  async function mountWithForm(formKind: string, confirmation: Record<string, unknown>) {
+    setStubPage('https://example.test/app/orgs/org-1/members', { id: 'org-1' });
+    const [addForm, updateForm, removeForm, leaveForm, impersonateForm, inviteForm] = await Promise.all(
+      [addOrgMemberSchema, updateOrgMemberSchema, removeOrgMemberSchema, leaveOrgSchema, impersonateMemberSchema, inviteMemberSchema]
+        .map((schema) => superValidate(zod4(schema as never), { errors: false })),
+    );
+    const posted = { id: formKind, valid: true, posted: true, errors: {}, constraints: {}, data: { _kind: formKind, name: '', email: '', memberRole: 'OWNER', userId: '', role: 'OWNER' } };
+    const m = mountComponent(Page as never, {
+      data: {
+        org: { id: 'org-1', name: 'Acme', urn: 'hrn:org:acme', members: [member('me', 'Me', 'OWNER'), ...OTHERS] }, platformAdminOrgId: null,
+        currentUserId: 'me', isImpersonating: false, isPlatformAdmin: false, users: [],
+        addForm, updateForm, removeForm, leaveForm, impersonateForm, inviteForm,
+      },
+      form: { form: posted, confirmation },
+    } as never) as Mounted<Record<string, unknown>>;
+    mounted.push(m);
+    await tick(2);
+    return m.target;
+  }
+  const PENDING = { kind: 'pending', ceremonyUrl: 'https://hadronmemory.com/confirmations/r1' };
+
+  it.each([
+    ['addOrgMember', 'add-member-confirmation', 'has not been granted yet'],
+    ['updateOrgMember', 'update-member-confirmation', 'has not been granted yet'],
+    ['inviteOrgMember', 'invite-member-confirmation', 'has not been created yet'],
+  ] as const)('%s: its own notice, pending, with the link, and none of the others', async (kind, testid, phrase) => {
+    const t = await mountWithForm(kind, PENDING);
+    const notices = [...t.querySelectorAll('[data-testid$="-member-confirmation"]')];
+    expect(notices.map((n) => n.getAttribute('data-testid'))).toEqual([testid]);
+    expect(notices[0].textContent).toContain(phrase);
+    expect(notices[0].querySelector('a')!.getAttribute('href')).toBe('https://hadronmemory.com/confirmations/r1');
+    expect(t.textContent).not.toContain('Member added');
+    expect(t.textContent).not.toContain('unique invite link');
+  });
+
+  it('with no answer there is no notice', async () => {
+    const t = await mountWithForm('addOrgMember', PENDING);
+    mounted.pop()!.unmount();
+    const clean = await mountMembers('OWNER');
+    expect(clean.querySelector('[data-testid$="-member-confirmation"]')).toBeNull();
+    expect(t).toBeTruthy();
+  });
+});
