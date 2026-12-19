@@ -324,7 +324,7 @@ describe("App Grants manager route", () => {
     },
   );
   // hadron-portal#3031 acceptance 1, 1a, 5: the two folded names are signed
-  // Grants for an Agent or a worker, never an AppGrant (cor:agt:080:24).
+  // Grants for an Agent or a worker, never an AppGrant (hrn:node:hadronmemory.com:specs:cor:agt:080:24).
   it.each(
     ["workers.staff", "app.members"].flatMap((action) =>
       ["WORKER:worker-a", "AGENT:agent-a"].map((holder) => [action, holder]),

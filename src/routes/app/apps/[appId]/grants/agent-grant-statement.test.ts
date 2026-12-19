@@ -3,7 +3,7 @@ import { render } from "svelte/server";
 import Record from "./GrantRecord.svelte";
 import { fixtureGrant } from "./grants.fixture";
 
-// hadron-portal#3031: the rules split by holder (cor:acl:140:04, :06, :08).
+// hadron-portal#3031: the rules split by holder (hrn:node:hadronmemory.com:specs:cor:acl:140:04, :06, :08).
 const row = (changes: object) =>
   render(Record, {
     props: { grant: { ...fixtureGrant, ...changes } } as never,
