@@ -17,6 +17,7 @@ export const HOST_WORKER_VIEW_QUERY = /* GraphQL */ `
       hasMore
       items {
         workerId
+        workerUrn
         workerName
         placedHostsTotal
         placedHostsTruncated

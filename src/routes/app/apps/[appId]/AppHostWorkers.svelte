@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Urn from '$lib/components/Urn.svelte';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import DataTable from '$lib/components/table/DataTable.svelte';
   import ListPageNav from '$lib/components/ListPageNav.svelte';
@@ -86,7 +87,7 @@
       {#snippet cell(cell, r)}
         {#if cell.column.id === 'worker'}
           <a class="font-medium text-indigo-600 underline dark:text-indigo-300" href="/app/workers/{r.workerId}">{r.workerName}</a>
-          <code class="block break-all text-xs text-zinc-500 dark:text-zinc-400">{r.workerId}</code>
+          {#if r.workerUrn}<div class="mt-1"><Urn value={r.workerUrn} type="worker" size={10} linked /></div>{/if}
         {:else if cell.column.id === 'placed'}
           <div class="whitespace-normal break-words">
             {#if r.placedHosts.length === 0}
