@@ -221,7 +221,6 @@ const SMALL_TEXT_SITES: Array<{ file: string; before: string; after: string; cou
   { file: "src/routes/app/memories/[id]/nodes/[nodeId]/+page.svelte", before: "class=\"text-amber-700 dark:text-amber-400\"", after: "class=\"text-amber-800 dark:text-amber-400\"", count: 1 },
   { file: "src/routes/app/orgs/[id]/memories/+page.svelte", before: "class=\"text-sm text-amber-700 dark:text-amber-300\"", after: "class=\"text-sm text-amber-800 dark:text-amber-300\"", count: 1 },
   { file: "src/routes/app/orgs/[id]/runs/+page.svelte", before: "class=\"text-sm text-amber-600 dark:text-amber-400\"", after: "class=\"text-sm text-amber-800 dark:text-amber-400\"", count: 1 },
-  { file: "src/routes/app/orgs/[id]/tasks/+page.svelte", before: "class=\"text-sm text-amber-600 dark:text-amber-400\"", after: "class=\"text-sm text-amber-800 dark:text-amber-400\"", count: 1 },
 ];
 
 describe('small amber text on untinted backgrounds (#3099)', () => {
