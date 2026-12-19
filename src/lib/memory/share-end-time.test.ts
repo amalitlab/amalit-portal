@@ -34,14 +34,21 @@ describe('isoToLocalInput', () => {
 
 describe('formatShareEnd', () => {
   it('names the zone, so the time is not read in another one', () => {
-    const text = formatShareEnd(new Date(2030, 5, 15, 9, 30).toISOString());
+    const text = formatShareEnd(new Date(2030, 5, 15, 9, 30).toISOString(), 'en-US');
     expect(text).toContain('2030');
     expect(text).toMatch(/[A-Z]{2,5}|GMT[+-]\d/);
   });
 
+  it('is written in the locale it is given, not a fixed one (#3459)', () => {
+    const iso = new Date(2030, 5, 15, 9, 30).toISOString();
+    expect(formatShareEnd(iso, 'de-DE')).toContain('Juni');
+    expect(formatShareEnd(iso, 'en-US')).toContain('Jun');
+    expect(formatShareEnd(iso, 'en-US')).not.toContain('Juni');
+  });
+
   it('is empty for no end time or an unreadable one', () => {
-    expect(formatShareEnd(null)).toBe('');
-    expect(formatShareEnd('nope')).toBe('');
+    expect(formatShareEnd(null, 'en-US')).toBe('');
+    expect(formatShareEnd('nope', 'en-US')).toBe('');
   });
 });
 

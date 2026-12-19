@@ -16,7 +16,7 @@ import { superValidate } from 'sveltekit-superforms';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { flushSync } from 'svelte';
 import { mountComponent } from '$lib/test/mountComponent';
-import { submitEnhanced } from '$lib/test/stubs/app-forms';
+import { submitEnhanced, submitEnhancedWithResult } from '$lib/test/stubs/app-forms';
 import { setStubPage } from '$lib/test/stubs/app-stores';
 import { createShareSchema, revokeShareSchema, updateShareEndSchema, updateShareRoleSchema } from './schema';
 
@@ -38,7 +38,7 @@ const share = (id: string, handle: string, end: { endsAt: string | null; ended: 
   grantor: { id: 'owner-1', urn: 'hrn:user:holger', handle: 'holger', name: 'Holger' },
 });
 
-async function mountShare(shares: ReturnType<typeof share>[]) {
+async function mountShare(shares: ReturnType<typeof share>[], formProp: unknown = null) {
   setStubPage('https://example.test/app/memories/mem-1/share', { id: 'mem-1' });
   const [createForm, roleForm, revokeForm, endForm] = await Promise.all([
     superValidate({ granteeRef: '', role: 'reader' as const }, zod4(createShareSchema), { errors: false }),
@@ -56,7 +56,7 @@ async function mountShare(shares: ReturnType<typeof share>[]) {
       user: { id: 'owner-1', handle: 'holger', roles: [] },
       createForm, roleForm, revokeForm, endForm,
     },
-    form: null,
+    form: formProp,
   } as never);
 }
 
@@ -246,7 +246,7 @@ describe('#3342 changing an end time', () => {
   const endForm = (target: HTMLElement) => target.querySelector<HTMLFormElement>('form[action="?/updateShareEnd"]');
   const field = (f: HTMLFormElement, name: string) => f.querySelector<HTMLInputElement>(`[name="${name}"]`);
 
-  it('opens a form keyed on the grantee id, carrying the row’s role, with the time zone named', async () => {
+  it('opens a form keyed on the grantee id, with no role of its own, and the time zone named', async () => {
     const { target, unmount } = await mountShare([share('u-2', 'ada')]);
     try {
       expect(endForm(target)).toBeNull();
@@ -254,7 +254,8 @@ describe('#3342 changing an end time', () => {
       const f = endForm(target)!;
       expect(f).not.toBeNull();
       expect(field(f, 'granteeRef')?.value).toBe('u-2');
-      expect(field(f, 'role')?.value).toBe('reader');
+      // #3459: the role is read on the server from the share as loaded; the form carries none to go stale.
+      expect(field(f, 'role')).toBeNull();
       expect(f.querySelector('input[type="datetime-local"]')).not.toBeNull();
       expect(f.textContent).toContain(Intl.DateTimeFormat().resolvedOptions().timeZone);
     } finally {
@@ -373,5 +374,124 @@ describe('#3446 QA: a half-filled End time never becomes a share that does not e
     } finally {
       unmount();
     }
+  });
+});
+
+
+describe('#3459 the end-time form’s state does not leak between rows', () => {
+  const open = (target: HTMLElement, row: number) => {
+    click(rowMenus(target)[row]);
+    click([...target.querySelectorAll('[role="menuitem"]')].find((b) => b.textContent?.trim() === 'Change end time'));
+  };
+  // The page as it arrives after a refused end-time save (a refusal kit put in the page's `form`): the same
+  // superform state a refusal leaves in the stores on a client-side submit.
+  const refused = async () => {
+    const failed = await superValidate({ _kind: 'updateShareEnd' as const, granteeRef: 'u-2', endsAt: '2020-01-01T00:00:00.000Z' }, zod4(updateShareEndSchema));
+    failed.posted = true;
+    failed.valid = false;
+    failed.message = { type: 'error', text: 'endsAt must be in the future' } as never;
+    return { form: failed };
+  };
+  const rows = () => [share('u-2', 'ada', { endsAt: '2099-01-01T00:00:00.000Z', ended: false }), share('u-3', 'bob', { endsAt: '2099-02-01T00:00:00.000Z', ended: false })];
+
+  it.each([0, 1])('opening row %i starts without the last refusal', async (row) => {
+    const { target, unmount } = await mountShare(rows(), await refused());
+    try {
+      open(target, row);
+      expect(target.querySelector('form[action="?/updateShareEnd"]')).not.toBeNull();
+      expect(target.textContent).not.toContain('endsAt must be in the future');
+    } finally {
+      unmount();
+    }
+  });
+});
+
+describe('#3459 pins from the #3446 delta reviews', () => {
+  const halfFill = (input: HTMLInputElement) => {
+    Object.defineProperty(input, 'validity', { value: { badInput: true }, configurable: true });
+  };
+  const openEnd = (target: HTMLElement) => {
+    click(rowMenus(target)[0]);
+    click([...target.querySelectorAll('[role="menuitem"]')].find((b) => b.textContent?.trim() === 'Change end time'));
+    return target.querySelector<HTMLFormElement>('form[action="?/updateShareEnd"]')!;
+  };
+  const withEnd = () => [share('u-2', 'ada', { endsAt: '2099-01-01T00:00:00.000Z', ended: false })];
+
+  it('Clear is not cancelled by a half-filled field (BLIND, #3446)', async () => {
+    const { target, unmount } = await mountShare(withEnd());
+    try {
+      const f = openEnd(target);
+      halfFill(f.querySelector<HTMLInputElement>('input[type="datetime-local"]')!);
+      const clear = f.querySelector<HTMLButtonElement>('button[name="clear"]')!;
+      expect((await submitEnhanced(f, true, clear)).cancelled).toBe(false);
+    } finally {
+      unmount();
+    }
+  });
+
+  it.each(['keyup', 'blur'])('the end-time form reads a half-filled field on %s (LOCAL, #3446)', async (type) => {
+    const { target, unmount } = await mountShare(withEnd());
+    try {
+      const f = openEnd(target);
+      const local = f.querySelector<HTMLInputElement>('input[type="datetime-local"]')!;
+      halfFill(local);
+      local.dispatchEvent(new Event(type, { bubbles: true }));
+      flushSync();
+      expect(f.textContent).toContain('Enter a complete date and time');
+      expect(f.querySelector<HTMLButtonElement>('button[type="submit"]:not([name])')?.disabled).toBe(true);
+    } finally {
+      unmount();
+    }
+  });
+
+  it.each(['input', 'keyup', 'blur'])('the grant form reads a half-filled field on %s and disables Share (LOCAL, #3446)', async (type) => {
+    const { target, unmount } = await mountShare([]);
+    try {
+      const f = target.querySelector<HTMLFormElement>('form[action="?/createShare"]')!;
+      const local = f.querySelector<HTMLInputElement>('input[type="datetime-local"]')!;
+      halfFill(local);
+      local.dispatchEvent(new Event(type, { bubbles: true }));
+      flushSync();
+      expect(f.textContent).toContain('Enter a complete date and time');
+      expect(f.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
+    } finally {
+      unmount();
+    }
+  });
+
+  it('a bad-input alert is tied to its field: aria-invalid, and the alert named in aria-describedby (#3446)', async () => {
+    const { target, unmount } = await mountShare(withEnd());
+    try {
+      const grant = target.querySelector<HTMLFormElement>('form[action="?/createShare"]')!;
+      const g = grant.querySelector<HTMLInputElement>('input[type="datetime-local"]')!;
+      expect(g.getAttribute('aria-invalid')).toBeNull();
+      halfFill(g);
+      g.dispatchEvent(new Event('input', { bubbles: true }));
+      flushSync();
+      const gAlert = grant.querySelector('[role="alert"]')!;
+      expect(gAlert.id).not.toBe('');
+      expect(g.getAttribute('aria-invalid')).toBe('true');
+      expect(g.getAttribute('aria-describedby')?.split(' ')).toContain(gAlert.id);
+
+      const f = openEnd(target);
+      const e = f.querySelector<HTMLInputElement>('input[type="datetime-local"]')!;
+      expect(e.getAttribute('aria-invalid')).toBeNull();
+      halfFill(e);
+      e.dispatchEvent(new Event('input', { bubbles: true }));
+      flushSync();
+      const eAlert = f.querySelector('[role="alert"]')!;
+      expect(eAlert.id).not.toBe('');
+      expect(e.getAttribute('aria-invalid')).toBe('true');
+      expect(e.getAttribute('aria-describedby')?.split(' ')).toContain(eAlert.id);
+    } finally {
+      unmount();
+    }
+  });
+
+  it('the end-time labels use the date locale from the message catalog, not a fixed one', () => {
+    const calls = src.match(/formatShareEnd\(/g) ?? [];
+    expect(calls.length).toBeGreaterThan(0);
+    expect(src.match(/, dateLocale\)/g) ?? []).toHaveLength(calls.length);
+    expect(src).toContain("t('memory-share.end.locale'");
   });
 });
