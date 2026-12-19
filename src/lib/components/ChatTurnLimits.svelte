@@ -115,7 +115,7 @@
       <div class="space-y-1">
         <label for={id(k)} class="block text-sm font-medium text-zinc-900 dark:text-white">{labels[k].label}</label>
         <div class="flex items-center gap-2">
-          <input type="number" inputmode="numeric" name={k} id={id(k)} min="1" step="1"
+          <input type="text" inputmode="numeric" autocomplete="off" name={k} id={id(k)}
             aria-describedby={fieldErrors[k] ? `${id(k)}Help ${id(k)}Error` : `${id(k)}Help`}
             aria-invalid={fieldErrors[k] ? 'true' : undefined} disabled={saving || locked} value={textOf(k)}
             oninput={(e) => { draft = { ...draft, [k]: e.currentTarget.value }; feedback = null; if (fieldErrors[k]) fieldErrors = { ...fieldErrors, [k]: undefined }; }}

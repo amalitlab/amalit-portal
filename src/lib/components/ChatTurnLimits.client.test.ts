@@ -29,6 +29,16 @@ describe('ChatTurnLimits (portal#3037)', () => {
     expect(root.querySelector('input[name="criterionChars"]')).toBeNull();
     for (const i of root.querySelectorAll('input')) expect(root.querySelector(`label[for="${i.id}"]`)).not.toBeNull();
   });
+  // local F3 (portal#3504): a number input reads an incomplete entry such as '1e' as empty and would send a clear.
+  it('takes text, so an incomplete number is refused instead of read as empty', async () => {
+    const root = await mountEditor({ settings: { inputChars: 500 } });
+    expect([...root.querySelectorAll('input')].every((i) => i.type === 'text')).toBe(true);
+    type(field(root, 'inputChars'), '1e');
+    const { cancelled } = await submitEnhanced(root.querySelector('form')!);
+    flushSync();
+    expect(cancelled).toBe(true);
+    expect(root.querySelector('#chatTurnLimit-inputCharsError')!.hasAttribute('hidden')).toBe(false);
+  });
   it('shows the saved values and the lower-of-the-two rule', async () => {
     const root = await mountEditor({ settings: { inputChars: 500, requestMs: 9000 } });
     expect(field(root, 'inputChars').value).toBe('500');

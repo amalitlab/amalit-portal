@@ -12,7 +12,9 @@ export async function loadChatTurnLimitMaximums(client: Pick<GraphQLClient, 'req
   try {
     const r = await client.request<{ chatTurnLimitMaximums?: unknown }>(CHAT_TURN_LIMIT_MAXIMUMS_QUERY);
     return r?.chatTurnLimitMaximums ?? null;
-  } catch {
+  } catch (e: unknown) {
+    // Not shown, never guessed; the cause is logged so a server that stopped exposing them is not silent.
+    console.warn('[chat-turn-limits] platform maximums unavailable:', extractGqlErrorCode(e) ?? 'error');
     return null;
   }
 }
