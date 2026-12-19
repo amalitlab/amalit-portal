@@ -20,11 +20,33 @@ vi.mock('./startPostFocus', async (original) => {
   return { ...real, createStartPostFocus: () => { const t = real.createStartPostFocus(); trackers.push(t); return t; } };
 });
 
+// portal#3484: a second `onSubmit` hook, handed to superforms' `enhance` as an extra enhance event, that a test can make throw.
+// Superforms runs it after the panel's own `onSubmit` has begun the post, and reaches `onError` without an `onResult`.
+const extraSubmit = vi.hoisted(() => ({ throws: null as Error | null }));
+vi.mock('sveltekit-superforms', async (original) => {
+  const real = await original<typeof import('sveltekit-superforms')>();
+  return {
+    ...real,
+    superForm: ((...args: Parameters<typeof real.superForm>) => {
+      const form = real.superForm(...args);
+      const enhance = ((el: HTMLFormElement, events?: Record<string, unknown>) => form.enhance(el, {
+        ...events,
+        onSubmit: (input: unknown) => {
+          (events?.onSubmit as ((i: unknown) => void) | undefined)?.(input);
+          if (extraSubmit.throws) throw extraSubmit.throws;
+        },
+      } as never)) as typeof form.enhance;
+      return { ...form, enhance };
+    }) as typeof real.superForm,
+  };
+});
+
 let mounted: Mounted<Record<string, unknown>> | undefined;
 afterEach(() => {
   mounted?.unmount();
   mounted = undefined;
   trackers.length = 0;
+  extraSubmit.throws = null;
 });
 
 const stored = { '==': [{ var: 'memory.a' }, 1] };
@@ -74,6 +96,15 @@ describe('every exit path ends the start post (portal#3471 item 1)', () => {
   ])('ends on %s', async (_name, post) => {
     const { form } = await open();
     await post(form);
+    await tick(5);
+    expect(trackers.at(-1)!.pending).toBe(false);
+  });
+
+  it('ends when a later onSubmit hook throws, which reaches onError with no onResult (portal#3484)', async () => {
+    const { form } = await open();
+    extraSubmit.throws = new Error('a hook failed');
+    // The panel's own onSubmit has begun the post by the time the hook throws.
+    await submitEnhancedDeferred(form).catch(() => {});
     await tick(5);
     expect(trackers.at(-1)!.pending).toBe(false);
   });
