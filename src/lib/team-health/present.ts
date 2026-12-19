@@ -16,6 +16,10 @@ export type TeamHealth = {
   dark: boolean;
   episodeStart: string | null;
   windowSeconds?: number;
+  /** hadron-server#7170: when the workers' ages were worked out (the evaluator's last pass, or the read itself when `live`). */
+  asOf?: string;
+  /** hadron-server#7170: true when no recent evaluator pass existed and the server worked the answer out for this read. A normal answer, not an error. */
+  live?: boolean;
   workers: ReadonlyArray<{ workerId: string; role: string | null; oldestWakeAgeSeconds: number | null }>;
 };
 
@@ -31,7 +35,7 @@ export type TeamHealthRead =
  * `workers`, and a throw inside a layout's derived breaks every App page. An
  * `ok` whose value fails this never becomes `read`; it degrades to `failed`
  * like any other unreadable answer. It checks only what the banner derives
- * (`dark`, `episodeStart`, `workers`): a server change dropping an unused
+ * (`dark`, `episodeStart`, `workers`, and `asOf` / `live` when present): a server change dropping an unused
  * field must not amber every read.
  */
 export function isTeamHealth(v: unknown): v is TeamHealth {
@@ -39,6 +43,8 @@ export function isTeamHealth(v: unknown): v is TeamHealth {
   const t = v as Record<string, unknown>;
   if (typeof t.dark !== 'boolean') return false;
   if (t.episodeStart !== null && typeof t.episodeStart !== 'string') return false;
+  if (t.asOf !== undefined && t.asOf !== null && typeof t.asOf !== 'string') return false;
+  if (t.live !== undefined && t.live !== null && typeof t.live !== 'boolean') return false;
   if (!Array.isArray(t.workers)) return false;
   return t.workers.every((w) => {
     if (typeof w !== 'object' || w === null) return false;
@@ -74,4 +80,27 @@ export function wakeStats(workers: ReadonlyArray<{ oldestWakeAgeSeconds: number 
     if (oldest == null || w.oldestWakeAgeSeconds > oldest) oldest = w.oldestWakeAgeSeconds;
   }
   return { count, oldestSeconds: oldest };
+}
+
+/** The as-of time as local "07:12:40"; empty when it is missing or unparsable, so no "Invalid Date" ever shows. */
+export function fmtAsOf(asOf: string | null | undefined): string {
+  if (!asOf) return '';
+  const d = new Date(asOf);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false });
+}
+
+/**
+ * What "the answer has not changed" means for back-off: darkness, the episode
+ * and which workers hold a due wake. `asOf`, `live` and the ages are left out
+ * on purpose: the server advances every age to the time of the read, so they
+ * differ on every poll even when nothing happened.
+ */
+export function healthFingerprint(h: TeamHealth): string {
+  return JSON.stringify([h.dark, h.episodeStart, [...h.workers].sort((a, b) => (a.workerId < b.workerId ? -1 : a.workerId > b.workerId ? 1 : 0)).map((w) => [w.workerId, w.oldestWakeAgeSeconds != null])]);
+}
+
+/** The wait before the next read: the base, doubled once an answer repeats, never more than twice the base (a monitoring surface must not go quiet for minutes). */
+export function nextRefreshDelay(baseMs: number, unchanged: number): number {
+  return baseMs * 2 ** Math.min(Math.max(0, unchanged), 1);
 }
