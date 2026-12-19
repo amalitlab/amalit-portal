@@ -604,7 +604,7 @@ it('#1207 LOCAL P3: transient embedding recovery must not make a keyword-labelle
  */
 type FindVars = { mode?: string | null; limit?: number | null; offset?: number | null };
 
-function serveMatches(matches: number, vars: FindVars) {
+function serveMatches(matches: number, vars: FindVars, hasMore?: boolean | null) {
   const limit = Math.min(200, Math.max(1, vars.limit ?? 10));
   const offset = vars.offset ?? 0;
   const length = Math.max(0, Math.min(limit, matches - offset));
@@ -615,6 +615,8 @@ function serveMatches(matches: number, vars: FindVars) {
       total: null,
       reason: null,
       degraded: null,
+      // Absent unless the test says; the server's own answer is true/false or null.
+      ...(hasMore === undefined ? {} : { hasMore: hasMore === null ? null : offset + limit < matches }),
     },
   };
 }
@@ -751,5 +753,57 @@ describe('/api/nodes/search with allNodeTypes (#3096)', () => {
     const res = await POST(ev({ memoryIds: ['m1'], query: 'x', allNodeTypes: true }));
     expect(res.status).toBe(500);
     expect(sent()).toEqual([NODE_FIND_ALL_TYPES_QUERY]);
+  });
+});
+
+/**
+ * portal#3455 — where the server answers `hasMore`, the page flag comes from the
+ * read already made and the one-row probe is not sent. Where it is `null`
+ * (vector, hybrid) the probe stays: null is "unknown", never "no more".
+ */
+describe('#3455: hasMore replaces the probe where the server answers', () => {
+  const search = async (body: Record<string, unknown> = {}) =>
+    (await POST(ev({ query: 'kelp', memoryIds: ['m1'], ...body }))).json();
+  const calls = () => mockRequest.mock.calls.map(([, vars]) => vars as Record<string, unknown>);
+
+  it.each([
+    [201, true],
+    [200, false],
+    [10, false],
+  ])('with %i matches and hasMore answered, capped is %s with ONE read', async (matches, capped) => {
+    mockRequest.mockImplementation(async (_q: string, vars: FindVars) => serveMatches(matches, vars, true));
+    const body = await search();
+    expect(body.capped).toBe(capped);
+    expect(calls()).toHaveLength(1);
+  });
+
+  it('selects hasMore in both find documents', async () => {
+    const { NODE_FIND_QUERY, NODE_FIND_ALL_TYPES_QUERY } = await import('$lib/server/queries');
+    for (const doc of [NODE_FIND_QUERY, NODE_FIND_ALL_TYPES_QUERY]) expect(doc).toMatch(/\bhasMore\b/);
+  });
+
+  it('probes a full page when hasMore is null', async () => {
+    mockRequest.mockImplementation(async (_q: string, vars: FindVars) => serveMatches(201, vars, null));
+    const body = await search({ mode: 'fuzzy' });
+    expect(body.capped).toBe(true);
+    expect(calls().filter((c) => c.offset === 200)).toHaveLength(1);
+  });
+
+  it('does not read a null hasMore as no more: an empty probe is what says so', async () => {
+    mockRequest.mockImplementation(async (_q: string, vars: FindVars) => serveMatches(200, vars, null));
+    const body = await search({ mode: 'fuzzy' });
+    expect(body.capped).toBe(false);
+    expect(calls()).toHaveLength(2);
+  });
+
+  it('takes the answer of the keyword re-run after a vector fallback', async () => {
+    mockRequest.mockImplementation(async (_q: string, vars: FindVars) =>
+      vars.mode === 'vector'
+        ? { findNodes: { hits: [], passages: [], total: 0, reason: 'no_vector_index', degraded: null, hasMore: null } }
+        : serveMatches(201, vars, true),
+    );
+    const body = await search({ mode: 'fuzzy' });
+    expect(body.capped).toBe(true);
+    expect(calls().map((c) => [c.mode, c.offset ?? 0])).toEqual([['vector', 0], ['keyword', 0]]);
   });
 });

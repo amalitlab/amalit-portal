@@ -37,6 +37,7 @@ async function importLoad() {
 function ev(orgId = 'org-1') {
   return {
     params: { id: orgId },
+    url: new URL('http://x/app/orgs/org-1/tasks'),
     locals: { token: 'tok', user: { id: 'user-1' } },
   } as unknown as Parameters<Awaited<ReturnType<typeof importLoad>>>[0];
 }
@@ -499,13 +500,16 @@ describe('setExport action — #879', () => {
 });
 
 /**
- * #3098 — the server serves at most 200 rows however many are asked, so the
- * fake clamps and pages as the server does.
+ * portal#3455 — the page is one server page of 20 rows, and the same read says
+ * whether more follow (`FindNodesResult.hasMore`, hadron-server#7148/#7166), so
+ * no second read is made to find out. The fake pages as the server does and
+ * answers `hasMore` the way each read mode does: true/false on the plain list,
+ * `null` where the server does not say (never to be read as "no more").
  */
-describe('org tasks load() — #3098 the first-N flag at the server page cap', () => {
+describe('org tasks load() — #3455 one read per page, hasMore from the server', () => {
   type Vars = { limit?: number; offset?: number };
 
-  function serveTasks(matches: number, opts: { probeThrows?: boolean; unresolvable?: number } = {}) {
+  function serveTasks(matches: number, opts: { hasMore?: 'answer' | 'null'; probeThrows?: boolean; unresolvable?: number } = {}) {
     const all = Array.from({ length: matches }, (_, i) => {
       const row = node(`n${i}`, `tasks:${i}`);
       // A row the loader drops for want of a URN; it still counts as served.
@@ -521,47 +525,89 @@ describe('org tasks load() — #3098 the first-N flag at the server page cap', (
         const offset = vars.offset ?? 0;
         if (offset && opts.probeThrows) throw new Error('boom');
         const limit = Math.min(200, Math.max(1, vars.limit ?? 10));
-        return { findNodes: { hits: all.slice(offset, offset + limit).map((n) => ({ node: n })) } };
+        const hits = all.slice(offset, offset + limit).map((n) => ({ node: n }));
+        const hasMore = (opts.hasMore ?? 'answer') === 'null' ? null : offset + limit < matches;
+        return { findNodes: { hits, hasMore } };
       }
       throw new Error('Unexpected query');
     });
     return reads;
   }
 
-  const run = async () => (await (await importLoad())(ev())) as { tasks: unknown[]; truncated: boolean; failed: boolean };
+  type Data = { tasks: unknown[]; truncated: boolean; hasMore: boolean; page: number; failed: boolean };
+  const run = async (search = '') =>
+    (await (await importLoad())({ ...ev(), url: new URL(`http://x/app/orgs/org-1/tasks${search}`) } as never)) as Data;
 
   it.each([
-    [199, 199, false],
-    [200, 200, false],
-    [201, 200, true],
-  ])('with %i tasks lists %i, truncated %s', async (matches, rows, truncated) => {
+    [19, 19, false],
+    [20, 20, false],
+    [21, 20, true],
+  ])('with %i tasks lists %i, more %s', async (matches, rows, hasMore) => {
     serveTasks(matches);
     const data = await run();
     expect(data.tasks).toHaveLength(rows);
-    expect(data.truncated).toBe(truncated);
+    expect(data.hasMore).toBe(hasMore);
+    expect(data.truncated).toBe(hasMore);
   });
 
-  it('asks for 200, then one row past it with the same scope', async () => {
-    const reads = serveTasks(201);
+  it('sends ONE read of 20 rows, and no read past the page', async () => {
+    const reads = serveTasks(45);
     await run();
-    expect(reads).toEqual([
-      { limit: 200, memoryIds: ['mem-1'] },
-      { limit: 1, offset: 200, memoryIds: ['mem-1'] },
-    ]);
+    expect(reads).toEqual([{ limit: 20, offset: 0, memoryIds: ['mem-1'] }]);
   });
 
-  it('decides the flag from the served rows, before unresolvable ones are dropped', async () => {
-    serveTasks(201, { unresolvable: 2 });
-    const data = await run();
-    expect(data.tasks).toHaveLength(198);
+  it('reads page N from offset (N-1)*20 and keeps the earlier pages flagged as a partial list', async () => {
+    const reads = serveTasks(45);
+    const data = await run('?page=3');
+    expect(reads).toEqual([{ limit: 20, offset: 40, memoryIds: ['mem-1'] }]);
+    expect(data.page).toBe(3);
+    expect(data.tasks).toHaveLength(5);
+    expect(data.hasMore).toBe(false);
     expect(data.truncated).toBe(true);
   });
 
-  it('keeps the list and flags it when the probe fails', async () => {
-    serveTasks(200, { probeThrows: true });
+  it.each(['?page=0', '?page=-2', '?page=abc', '?page='])('reads page 1 for %s', async (search) => {
+    const reads = serveTasks(45);
+    const data = await run(search);
+    expect(reads[0]).toMatchObject({ limit: 20, offset: 0 });
+    expect(data.page).toBe(1);
+  });
+
+  it('decides more from the served rows, before unresolvable ones are dropped', async () => {
+    serveTasks(21, { unresolvable: 2 });
+    const data = await run();
+    expect(data.tasks).toHaveLength(18);
+    expect(data.hasMore).toBe(true);
+  });
+
+  // `null` is "the server does not say", never "no more rows" (cor:api:090:04).
+  it('asks one row past a full page when hasMore is null, with the same scope', async () => {
+    const reads = serveTasks(21, { hasMore: 'null' });
+    const data = await run();
+    expect(reads).toEqual([
+      { limit: 20, offset: 0, memoryIds: ['mem-1'] },
+      { limit: 1, offset: 20, memoryIds: ['mem-1'] },
+    ]);
+    expect(data.hasMore).toBe(true);
+  });
+
+  it('reads the end of the list through the probe when hasMore is null', async () => {
+    serveTasks(20, { hasMore: 'null' });
+    expect((await run()).hasMore).toBe(false);
+  });
+
+  it('makes no probe for a short page when hasMore is null', async () => {
+    const reads = serveTasks(7, { hasMore: 'null' });
+    const data = await run();
+    expect(reads).toHaveLength(1);
+    expect(data.hasMore).toBe(false);
+  });
+
+  it('keeps the list and flags more when the probe fails, hasMore being null', async () => {
+    serveTasks(20, { hasMore: 'null', probeThrows: true });
     const data = await run();
     expect(data.failed).toBe(false);
-    expect(data.tasks).toHaveLength(200);
-    expect(data.truncated).toBe(true);
+    expect(data.tasks).toHaveLength(20);
+    expect(data.hasMore).toBe(true);
   });
 });
