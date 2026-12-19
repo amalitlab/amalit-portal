@@ -27,6 +27,9 @@ describe('loadHostWorkers', () => {
     const r = await loadHostWorkers(clientOf(async () => { throw new Error('boom secret'); }), 'a', 0);
     expect(r).toEqual({ kind: 'failed' });
   });
+  it('selects the worker URN (hadron-server#7227), as its own field beside workerId', () => {
+    expect(HOST_WORKER_VIEW_QUERY).toMatch(/\bworkerUrn\b/);
+  });
   it('selects the per-list totals and truncated flags', () => {
     for (const f of ['placedHostsTotal', 'placedHostsTruncated', 'registeredOnlyTotal', 'registeredOnlyTruncated', 'lostAt', 'refreshedAt', 'workerId']) {
       expect(HOST_WORKER_VIEW_QUERY).toContain(f);

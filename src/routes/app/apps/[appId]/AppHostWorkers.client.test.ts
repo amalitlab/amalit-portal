@@ -13,7 +13,7 @@ afterEach(() => { while (mounted.length) mounted.pop()!.unmount(); });
 
 const T = '2026-12-16T02:00:00Z';
 const row = (o: Partial<HostWorkerRow> = {}): HostWorkerRow => ({
-  workerId: 'w1', workerName: 'Gemma',
+  workerId: 'w1', workerName: 'Gemma', workerUrn: null,
   placedHosts: [], placedHostsTotal: 0, placedHostsTruncated: false,
   registeredOnly: [], registeredOnlyTotal: 0, registeredOnlyTruncated: false, ...o,
 });
@@ -24,7 +24,37 @@ function mountIt(read: HostWorkersRead, nav: unknown = null) {
   flushSync();
   return m.target;
 }
+const text0 = (t: HTMLElement) => t.textContent ?? '';
 const states = (t: HTMLElement) => [...t.querySelectorAll('[data-host-state]')].map((e) => [e.getAttribute('data-host-state'), e.textContent!.trim()]);
+
+describe('the worker URN (#3487)', () => {
+  const URN = 'hrn:worker:hadronmemory.com:hadron-dev-team:gemma';
+  it('shows the Urn chip under the worker name, once, and no raw id line', () => {
+    const t = mountIt(okRead([row({ workerUrn: URN })]));
+    const chips = t.querySelectorAll('[title*="hadron-dev-team:gemma"], [data-urn]');
+    expect(t.textContent).toContain('hadron-dev-team:gemma');
+    expect(chips.length).toBeGreaterThan(0);
+    expect(t.textContent!.split('hadron-dev-team:gemma').length - 1).toBe(1);
+    // the bare id line is gone: the URN is the address now, and the id stays in the link's href
+    expect(text0(t)).not.toMatch(/\bw1\b/);
+    // the name comes first, the chip after it
+    const text = t.textContent!;
+    expect(text.indexOf('Gemma')).toBeLessThan(text.indexOf('hadron-dev-team:gemma'));
+  });
+  it('a null URN renders no chip and no empty element in its place', () => {
+    const t = mountIt(okRead([row({ workerUrn: null })]));
+    expect(t.textContent).not.toContain('urn:');
+    expect(t.querySelector('a[href="/app/workers/w1"]')?.textContent).toBe('Gemma');
+  });
+  it('a URN row and a null row side by side: only the URN row has a chip', () => {
+    const t = mountIt(okRead([row({ workerUrn: URN }), row({ workerId: 'w2', workerName: 'Hugo', workerUrn: null })]));
+    const rows = [...t.querySelectorAll('tbody tr')];
+    expect(rows).toHaveLength(2);
+    expect(rows[0].textContent).toContain('hadron-dev-team:gemma');
+    expect(rows[1].textContent).not.toContain('hrn:');
+    expect(rows[1].textContent).not.toContain('worker:');
+  });
+});
 
 describe('the view', () => {
   it('links each worker to its page and says placed on / listed by, never running', () => {
