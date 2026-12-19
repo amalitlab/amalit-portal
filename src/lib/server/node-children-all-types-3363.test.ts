@@ -137,4 +137,52 @@ describe('portal#3363: the Knowledge tree reaches every node type', () => {
       NODES.splice(0, NODES.length, ...saved);
     }
   });
+
+  it('the next page starts after the raw rows consumed, so a left-out row is not read twice', async () => {
+    const many: Fx[] = Array.from({ length: 30 }, (_, i) => ({ id: `p${i}`, loc: `p${String(i).padStart(2, '0')}`, nodeType: i === 3 ? 'system' : 'task' }));
+    const saved = NODES.splice(0, NODES.length, ...many);
+    try {
+      const first = await readChildrenPage(server(), MEM, '', 0, 'knowledge');
+      expect(first.children).toHaveLength(19);
+      expect(first.nextOffset).toBe(20);
+      const second = await readChildrenPage(server(), MEM, '', first.nextOffset, 'knowledge');
+      expect(second.children.map((c) => c.loc)).toEqual(['p20', 'p21', 'p22', 'p23', 'p24', 'p25', 'p26', 'p27', 'p28', 'p29']);
+      expect(second.hasMore).toBe(false);
+    } finally {
+      NODES.splice(0, NODES.length, ...saved);
+    }
+  });
+
+  describe('the Knowledge below-probe reads a few pages for a Knowledge node', () => {
+    const run = async (extra: Fx[], bare: string) => {
+      const saved = NODES.splice(0, NODES.length, ...extra);
+      try {
+        const s = server();
+        const page = await readSegmentsPage(s, MEM, '', null, 'knowledge');
+        const probes = s.request.mock.calls.filter(([, v]) => typeof (v as Record<string, unknown>).locPrefix === 'string').length;
+        return { kept: page.rows.some((r) => r.loc === bare), probes };
+      } finally {
+        NODES.splice(0, NODES.length, ...saved);
+      }
+    };
+    const sys = (n: number, prefix: string): Fx[] => Array.from({ length: n }, (_, i) => ({ id: `${prefix}${i}`, loc: `${prefix}:s${String(i).padStart(3, '0')}`, nodeType: 'system' }));
+
+    it('finds a Knowledge node on the second page and keeps the branch', async () => {
+      const r = await run([...sys(25, 'big'), { id: 'big-t', loc: 'big:t', nodeType: 'task' }], 'big');
+      expect(r.kept).toBe(true);
+      expect(r.probes).toBe(2);
+    });
+
+    it('stops at the page cap and keeps the branch rather than guess it empty', async () => {
+      const r = await run(sys(150, 'huge'), 'huge');
+      expect(r.kept).toBe(true);
+      expect(r.probes).toBe(5);
+    });
+
+    it('hides a branch whose last page holds no Knowledge node', async () => {
+      const r = await run(sys(25, 'quiet'), 'quiet');
+      expect(r.kept).toBe(false);
+      expect(r.probes).toBe(2);
+    });
+  });
 });

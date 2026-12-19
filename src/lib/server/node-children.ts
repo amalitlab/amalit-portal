@@ -30,7 +30,7 @@ export async function readChildrenPage(
   parentLoc: string,
   offset: number,
   view: NodeClassView = 'knowledge',
-): Promise<{ children: ChildRow[]; hasMore: boolean }> {
+): Promise<{ children: ChildRow[]; hasMore: boolean; nextOffset: number }> {
   // portal#2695: Instructions names the instruction class; Knowledge names no type, as before.
   const d = await client.request<{ findNodes: { hits: Array<{ node: ChildHit }> } }>(NODE_CHILDREN_QUERY, {
     memoryId,
@@ -47,7 +47,9 @@ export async function readChildrenPage(
     .slice(0, CHILDREN_PAGE_SIZE)
     .filter(({ node }) => view === 'instructions' || isKnowledgeNodeType(node.nodeType))
     .map(({ node: { commentSummary, ...n } }) => ({ ...n, openThreads: commentSummary?.openThreads ?? 0 }));
-  return { children: rows, hasMore: raw.length > CHILDREN_PAGE_SIZE };
+  // portal#3363: the next page starts after the RAW rows this one consumed, not after the rows it shows: a left-out
+  // (instruction) row on the page is read and not shown, so a client that advanced by the shown count would read it again.
+  return { children: rows, hasMore: raw.length > CHILDREN_PAGE_SIZE, nextOffset: offset + Math.min(raw.length, CHILDREN_PAGE_SIZE) };
 }
 
 /**
@@ -166,9 +168,12 @@ export async function readSegmentsPage(
   // Does this view have a node anywhere below `loc`? Instructions names its class, so one row is the answer. Knowledge
   // cannot name "every type but two", so it reads a few small pages and looks for a Knowledge node among them; a branch
   // whose first BELOW_PAGES pages are all left-out nodes is kept (the probe sorts, it never decides access).
-  const below = async (loc: string): Promise<{ findNodes: { hits: unknown[] } }> => {
+  const below = async (loc: string): Promise<{ any: boolean }> => {
     const base = { memoryId, locPrefix: `${loc}:` };
-    if (view === 'instructions') return client.request<{ findNodes: { hits: unknown[] } }>(NODE_BELOW_QUERY, { ...base, nodeTypes: classViewNodeTypes(view) });
+    if (view === 'instructions') {
+      const d = await client.request<{ findNodes: { hits: unknown[] } }>(NODE_BELOW_QUERY, { ...base, nodeTypes: classViewNodeTypes(view) });
+      return { any: d.findNodes.hits.length > 0 };
+    }
     for (let page = 0; page < BELOW_PAGES; page += 1) {
       const d = await client.request<{ findNodes: { hits: Array<{ node: { id: string; nodeType?: string | null } }> } }>(NODE_BELOW_QUERY, {
         ...base,
@@ -176,21 +181,20 @@ export async function readSegmentsPage(
         limit: BELOW_PAGE_SIZE,
         offset: page * BELOW_PAGE_SIZE,
       });
-      const hit = d.findNodes.hits.find(({ node }) => isKnowledgeNodeType(node.nodeType));
-      if (hit) return { findNodes: { hits: [hit] } };
-      if (d.findNodes.hits.length < BELOW_PAGE_SIZE) return { findNodes: { hits: [] } };
+      if (d.findNodes.hits.some(({ node }) => isKnowledgeNodeType(node.nodeType))) return { any: true };
+      if (d.findNodes.hits.length < BELOW_PAGE_SIZE) return { any: false };
     }
-    return { findNodes: { hits: [{}] } };
+    return { any: true };
   };
   await Promise.all([
     ...hiddenItems.map(async (i) => {
       const loc = locOf(i.segment);
-      if ((await below(loc)).findNodes.hits.length > 0) folderKeys.add(key(i.memoryId, loc));
+      if ((await below(loc)).any) folderKeys.add(key(i.memoryId, loc));
     }),
     ...bareItems.map(async (i) => {
       const loc = locOf(i.segment);
       try {
-        if ((await below(loc)).findNodes.hits.length === 0) emptyBareKeys.add(key(i.memoryId, loc));
+        if (!(await below(loc)).any) emptyBareKeys.add(key(i.memoryId, loc));
       } catch {
         // shown
         failedProbes += 1;

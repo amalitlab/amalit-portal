@@ -115,7 +115,7 @@ export function parsePageQuery(url: URL, viewerId: string | null, now = Date.now
   const types = [...new Set(url.searchParams.getAll('type').map((v) => v.trim()).filter((v) => v !== ''))];
   if (types.length > FILTER_LIST_MAX || !types.every((v) => FILTERABLE_NODE_TYPES.includes(v))) return null;
   // portal#3363: `alltypes` is the one value '1'. With named types it is a request the client never sends (the server
-  // refuses the two together); in Instructions it is ignored like a leftover type chip.
+  // refuses the two together); in Instructions it is ignored, and so are leftover type chips (the Instructions view names its class alone).
   const allTypes = one(url, 'alltypes');
   if (allTypes === null || (allTypes !== undefined && allTypes !== '1')) return null;
   if (allTypes !== undefined && types.length) return null;

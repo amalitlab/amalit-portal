@@ -805,14 +805,14 @@ describe('filters and sort (#2693 step 1)', () => {
     replies['page?offset=0&type=info'] = [found([node(6, { name: 'An info node' })])];
     const m = await mount();
     await click(q(m, 'nodes-type-info') as HTMLButtonElement);
-    await click(q(m, 'nodes-type-all') as HTMLButtonElement);
-    expect(q(m, 'nodes-type-all').getAttribute('aria-pressed')).toBe('true');
+    await click(q(m, 'nodes-all-types') as HTMLButtonElement);
+    expect(q(m, 'nodes-all-types').getAttribute('aria-pressed')).toBe('true');
     expect(q(m, 'nodes-type-info').getAttribute('aria-pressed')).toBe('false');
     expect(fetched).toContain('page?offset=0&alltypes=1');
     expect(fetched.some((f) => f.includes('alltypes=1') && f.includes('type=info'))).toBe(false);
     expect(text(m)).toContain('A task node');
     await click(q(m, 'nodes-type-info') as HTMLButtonElement);
-    expect(q(m, 'nodes-type-all').getAttribute('aria-pressed')).toBe('false');
+    expect(q(m, 'nodes-all-types').getAttribute('aria-pressed')).toBe('false');
     expect(fetched.at(-1)).toBe('page?offset=0&type=info');
   });
 
@@ -900,7 +900,7 @@ describe('status line and tag box (#2696 blind P2, P3s)', () => {
   it('the type buttons offer exactly the types the door allow-lists', async () => {
     replies['page?offset=0'] = [found(range(0, 1))];
     const m = await mount();
-    const offered = [...m.target.querySelectorAll('[data-testid^="nodes-type-"]')].map((b) => b.getAttribute('data-testid')!.replace('nodes-type-', '')).filter((t) => t !== 'all');
+    const offered = [...m.target.querySelectorAll('[data-testid^="nodes-type-"]')].map((b) => b.getAttribute('data-testid')!.replace('nodes-type-', ''));
     const { FILTERABLE_NODE_TYPES } = await import('$lib/server/nodes-tab-pages');
     expect(offered).toEqual([...FILTERABLE_NODE_TYPES]);
   });
@@ -1756,7 +1756,7 @@ describe('Nodes tab follow-ups (#2702)', () => {
     replies['page?offset=0'] = [found(range(0, 1))];
     const m = await mount();
     const { FILTERABLE_NODE_TYPES } = await import('$lib/nodes-tab-views');
-    const offered = [...m.target.querySelectorAll('[data-testid^="nodes-type-"]')].map((b) => b.getAttribute('data-testid')!.replace('nodes-type-', '')).filter((t) => t !== 'all');
+    const offered = [...m.target.querySelectorAll('[data-testid^="nodes-type-"]')].map((b) => b.getAttribute('data-testid')!.replace('nodes-type-', ''));
     expect(FILTERABLE_NODE_TYPES.length).toBeGreaterThan(0);
     expect(offered).toEqual([...FILTERABLE_NODE_TYPES]);
   });

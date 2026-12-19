@@ -1008,7 +1008,7 @@
         {/each}
         <button
           type="button"
-          data-testid="nodes-type-all"
+          data-testid="nodes-all-types"
           aria-pressed={criteria.allTypes}
           class="rounded-full border px-2.5 py-1 text-xs pointer-coarse:min-h-11 pointer-coarse:px-3 {criteria.allTypes ? 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-700 dark:bg-indigo-950 dark:text-indigo-300' : 'border-zinc-300 text-zinc-600 hover:border-zinc-400 dark:border-zinc-700 dark:text-zinc-400'}"
           onclick={toggleAllTypes}

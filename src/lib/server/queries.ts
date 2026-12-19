@@ -3791,8 +3791,8 @@ export const NODE_CHILDREN_QUERY = /* GraphQL */ `
 `;
 
 // portal#2907: the node data for one segment page, read by exact loc in the SAME memory scope the segment
-// read used (`NodeFilter.locs`, hadron-server#5568; hrn:node:hadronmemory.com:specs:cor:api:090:02). No
-// `nodeTypes` in Knowledge (portal#2695: Instructions names `system`, the instruction class). The filter
+// read used (`NodeFilter.locs`, hadron-server#5568; hrn:node:hadronmemory.com:specs:cor:api:090:02). portal#2695:
+// Instructions names `system` (the instruction class); portal#3363: Knowledge sends `allNodeTypes` and names no type. The filter
 // sets no order and no total, so the caller pages by `offset` until every wanted pair is joined.
 export const NODE_LOCS_QUERY = /* GraphQL */ `
   query NodeLocs($memoryId: ID!, $locs: [String!]!, $nodeTypes: [String!], $allNodeTypes: Boolean, $limit: Int!, $offset: Int!) {
@@ -3802,8 +3802,8 @@ export const NODE_LOCS_QUERY = /* GraphQL */ `
   }
 `;
 
-// portal#2695: is there a node of the view's class anywhere below a loc? One row is enough; `nodeTypes` is sent
-// in Instructions and left out in Knowledge, exactly as the other reads do.
+// portal#2695: is there a node of the view's class anywhere below a loc? Instructions names its class and one row is
+// enough; portal#3363: Knowledge sends `allNodeTypes` and reads a few pages for a Knowledge node (see node-children).
 export const NODE_BELOW_QUERY = /* GraphQL */ `
   query NodeBelow($memoryId: ID!, $locPrefix: String!, $nodeTypes: [String!], $allNodeTypes: Boolean, $limit: Int = 1, $offset: Int = 0) {
     findNodes(filter: { memoryRefs: [$memoryId], locPrefix: $locPrefix, nodeTypes: $nodeTypes, allNodeTypes: $allNodeTypes }, limit: $limit, offset: $offset) {
