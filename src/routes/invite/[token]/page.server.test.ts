@@ -27,6 +27,10 @@ const fakeInvitation = {
   maxActivations: 1,
 };
 
+vi.mock('$lib/server/signin-providers', () => ({
+  signInProviders: async () => ({ google: true, apple: false, github: false }),
+}));
+
 beforeEach(() => {
   mockRequest.mockReset();
   mockStartBoundMagicLink.mockReset();
@@ -103,6 +107,13 @@ describe('invite load()', () => {
     const result = await load(loadEvent());
 
     expect(result).toMatchObject({ invitation: null, isSignedIn: false, slug: 'invite-token' });
+  });
+
+  it('carries the providers the capabilities read reports (portal#3457)', async () => {
+    mockRequest.mockResolvedValueOnce({ invitation: fakeInvitation });
+    const { load } = await importMod();
+    const result = await load(loadEvent());
+    expect((result as { providers: unknown }).providers).toEqual({ google: true, apple: false, github: false });
   });
 });
 

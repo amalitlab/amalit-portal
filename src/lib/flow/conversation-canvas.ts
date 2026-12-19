@@ -22,8 +22,6 @@ export interface ConversationGraphNodeInput {
   description?: string | null;
   /** The node's own URN, shown beside a rule's target (render-urn). */
   urn?: string | null;
-  /** Start order (Q14): ascending, nulls last, ties by loc. Ordinary conversations only. */
-  seq?: number | null;
   data?: unknown;
 }
 
@@ -213,7 +211,7 @@ export function buildConversationCanvas(
   const topics = nodes.filter((n) => isTopicLoc(n.loc)).sort((a, b) => a.loc.localeCompare(b.loc));
   // One list in code-unit URN order (loc order within one memory), setup and
   // fallback among them: the order the server settles a tie by
-  // (hrn:node:hadronmemory.com:specs:cor:cht:020:02). `seq` plays no part.
+  // (hrn:node:hadronmemory.com:specs:cor:cht:020:02).
   const conversations = nodes.filter((n) => isConversationLoc(n.loc)).sort((a, b) => byCodeUnit(a.loc, b.loc));
   const stagesByConv = new Map<string, ConversationGraphNodeInput[]>();
   for (const n of nodes) {

@@ -150,3 +150,53 @@ describe('deploymentCapabilities: the endpoint’s own caching', () => {
     expect((await mod.deploymentCapabilities()).size).toBe(0);
   });
 });
+
+describe('deploymentCapabilitiesRead (portal#3457)', () => {
+  it('says ok for an answered list, even an empty one', async () => {
+    answer(caps([]));
+    expect(await mod.deploymentCapabilitiesRead()).toEqual({ capabilities: new Set(), ok: true });
+  });
+
+  it('says not ok for a refusal, a network failure and a malformed body, with no tokens', async () => {
+    answer(new Response('', { status: 503 }));
+    expect(await mod.deploymentCapabilitiesRead()).toEqual({ capabilities: new Set(), ok: false });
+    vi.advanceTimersByTime(mod.CAPABILITIES_FAILURE_RETRY_MS + 1);
+    fetchMock.mockRejectedValueOnce(new Error('down'));
+    expect((await mod.deploymentCapabilitiesRead()).ok).toBe(false);
+    vi.advanceTimersByTime(mod.CAPABILITIES_FAILURE_RETRY_MS + 1);
+    answer(new Response('{"capabilities":"nope"}', { status: 200 }));
+    expect((await mod.deploymentCapabilitiesRead()).ok).toBe(false);
+  });
+
+  it('shares the one cached read with deploymentCapabilities (no second fetch)', async () => {
+    answer(caps(['signin-google']));
+    await mod.deploymentCapabilities();
+    expect((await mod.deploymentCapabilitiesRead()).ok).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('a held failure stays not ok until its retry window passes', async () => {
+    answer(new Response('', { status: 500 }));
+    await mod.deploymentCapabilitiesRead();
+    expect((await mod.deploymentCapabilitiesRead()).ok).toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('deploymentCapabilitiesRead recovery and revalidation (portal#3457)', () => {
+  it('a 304 revalidation keeps ok: true with the held tokens', async () => {
+    answer(caps(['signin-google'], { 'Cache-Control': 'public, max-age=60', ETag: '"e1"' }));
+    await mod.deploymentCapabilitiesRead();
+    vi.advanceTimersByTime(61_000);
+    answer(new Response(null, { status: 304, headers: { 'Cache-Control': 'public, max-age=60', ETag: '"e1"' } }));
+    expect(await mod.deploymentCapabilitiesRead()).toEqual({ capabilities: new Set(['signin-google']), ok: true });
+  });
+
+  it('after a failure, the next attempt past the retry window recovers to ok: true', async () => {
+    answer(new Response('', { status: 503 }));
+    expect((await mod.deploymentCapabilitiesRead()).ok).toBe(false);
+    vi.advanceTimersByTime(mod.CAPABILITIES_FAILURE_RETRY_MS + 1);
+    answer(caps(['signin-google']));
+    expect(await mod.deploymentCapabilitiesRead()).toEqual({ capabilities: new Set(['signin-google']), ok: true });
+  });
+});

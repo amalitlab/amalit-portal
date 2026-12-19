@@ -6,6 +6,7 @@ import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
 import { TURNSTILE_FIELD, turnstileToken } from '$lib/turnstile';
 import { emailLoginErrorStatus, startBoundMagicLink } from '$lib/server/emailLogin';
+import { signInProviders } from '$lib/server/signin-providers';
 import { INVITATION_QUERY, ACCEPT_INVITATION_MUTATION } from '$lib/server/queries';
 import type { Actions, PageServerLoad } from './$types';
 import { acceptInvitationSchema, inviteEmailSchema } from './schema';
@@ -30,6 +31,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
     invitation,
     isSignedIn: !!locals.user,
     slug,
+    providers: await signInProviders(),
     acceptForm: await superValidate<AcceptInvitationForm>({}, acceptInvitationFormAdapter, { errors: false }),
     form: await superValidate<InviteEmailForm>({}, inviteEmailFormAdapter, { errors: false }),
   };
