@@ -1395,3 +1395,13 @@ describe('/app/agents/[id] loader — portal#3158 pin 8', () => {
     expect(others.flatMap((q) => namesIn(q).filter((n) => SERVING_OR_SIGNING.test(n)).map((n) => `${operationName(q)}: ${n}`))).toEqual([]);
   });
 });
+
+it.each([
+  ['a null answer', { data: { memory: null } }, true],
+  ['a failed read', { error: new Error('unavailable') }, false],
+  ['a readable memory', { data: { memory: { id: 'system', name: 'System', urn: 'hrn:mem:example.com:system' } } }, false],
+])('#3440 marks the system memory unreadable only for %s', async (_label, systemIdentity, unreadable) => {
+  routeMock({ agent: { data: { agent: { ...personalAgent, systemMemoryId: 'system' } } }, systemIdentity });
+  const result = await (await importLoad())(ev({ agentId: personalAgent.id })) as any;
+  expect(result.systemMemoryUnreadable).toBe(unreadable);
+});

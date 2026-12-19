@@ -376,6 +376,44 @@ describe('AgentChat: the server-owned turn (#2994)', () => {
       expect(box().value).toBe('keep my words');
     });
 
+    it('a late partial turn in the reopened chat reloads it and says the message is saved (portal#3447)', async () => {
+      await sendThenOpenOther();
+      row('First chat').click();
+      await until(() => reads() === 2 && text().includes('hello there'), 'the first chat again');
+      await land(json({ partialTurn: true, error: 'Your reply was saved here.' }, 409));
+      await until(() => reads() === 3, 'the reload');
+      expect(text()).toContain('Your reply was saved here.');
+      expect(box().value).toBe('');
+      // once: nothing reads a fourth time, and the reopened chat is still on screen
+      await wait(60);
+      expect(reads()).toBe(3);
+      expect(text()).toContain('hello there');
+    });
+
+    it('a late partial turn while a different chat is open reloads nothing and shows no notice there', async () => {
+      await sendThenOpenOther();
+      await land(json({ partialTurn: true, error: 'Your reply was saved here.' }, 409));
+      await wait(60);
+      expect(reads()).toBe(1);
+      expect(text()).toContain('hello there');
+      expect(text()).not.toContain('Your reply was saved here.');
+      expect(box().disabled).toBe(false);
+    });
+
+    it('a draft typed in the reopened chat survives the late partial turn reload', async () => {
+      await sendThenOpenOther();
+      row('First chat').click();
+      await until(() => reads() === 2 && text().includes('hello there'), 'the first chat again');
+      const field = box();
+      field.value = 'my next message';
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      await tick();
+      await land(json({ partialTurn: true, error: 'Your reply was saved here.' }, 409));
+      await until(() => reads() === 3, 'the reload');
+      expect(text()).toContain('Your reply was saved here.');
+      expect(box().value).toBe('my next message');
+    });
+
     it('a late success in the reopened chat reloads it instead of appending the reply a second time', async () => {
       await sendThenOpenOther();
       row('First chat').click();
