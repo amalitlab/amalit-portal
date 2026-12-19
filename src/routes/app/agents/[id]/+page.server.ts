@@ -9,6 +9,7 @@ import { memberRolesFormId, UNSCOPED_MEMBER_ROLES_FORM_ID } from './member-roles
 import { loadAgentExtensions, loadSystemMemory } from '$lib/server/agent-profile';
 import { agentBaseSchema, agentIndexRefsSchema } from './inheritance-schema';
 import { parseOpenTaskLimit } from './open-task-limit';
+import { loadChatTurnLimitMaximums, saveChatTurnLimits } from '$lib/server/chat-turn-limits';
 import { parseWaitingTaskWeight } from './waiting-task-weight';
 import { loadInheritanceManagement, loadBaseCandidates, baseVariables, indexVariables, SET_AGENT_BASE_MUTATION, SET_AGENT_INDEX_REFS_MUTATION } from '$lib/server/agent-inheritance-write';
 import { loadAgentInheritance } from '$lib/server/agent-inheritance';
@@ -53,7 +54,7 @@ import {
   AGENT_REGISTER_DEFAULTS_QUERY,
   AGENT_RESET_CONTEXT_QUERY,
   UPDATE_AGENT_RESET_CONTEXT_MUTATION,
-  UPDATE_AGENT_LIFECYCLE_MUTATION, UPDATE_AGENT_OPEN_TASK_LIMIT_MUTATION, UPDATE_AGENT_WAITING_TASK_WEIGHT_MUTATION,
+  UPDATE_AGENT_LIFECYCLE_MUTATION, UPDATE_AGENT_CHAT_TURN_LIMITS_MUTATION, UPDATE_AGENT_OPEN_TASK_LIMIT_MUTATION, UPDATE_AGENT_WAITING_TASK_WEIGHT_MUTATION,
   AGENT_BOOT_POINTER_QUERY,
   AGENT_BOOT_START_QUERY,
   CREATE_NODE_MUTATION,
@@ -441,6 +442,8 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
     memberRolesForm,
     bootPointer,
     canManageAgent,
+    // portal#3037: the platform maximums beside the chat limit fields; only a manager is shown the editor, so only a manager's load asks.
+    chatTurnLimitMaximums: canManageAgent === true ? await loadChatTurnLimitMaximums(client) : null,
     canOpenTester: await testerLinkEligibility(client, agent, canManageAgent),
     // The key a pointer result carries (the action's own params.id), so a
     // result shows only for the Agent it was written for.
@@ -799,6 +802,10 @@ export const actions: Actions = {
       }
     }
   },
+
+  // portal#3037 (hadron-server#6103, hrn:node:hadronmemory.com:specs:cor:cht:020:01): only chatTurnLimits is sent; the server's updateAgent gate decides who may.
+  updateChatTurnLimits: ({ request, params, locals }) =>
+    saveChatTurnLimits({ client: gqlClient(locals.token), mutation: UPDATE_AGENT_CHAT_TURN_LIMITS_MUTATION, ref: params.id, subject: 'agent', formData: () => request.formData() }),
 
   // portal#2925 (hadron-server#5769, hrn:node:hadronmemory.com:specs:cor:agt:060:05): only openTaskLimit is sent, so a save of anything else on this page never
   // carries it. The server's updateAgent gate decides who may (the page shows the control to managers and derives no rule of

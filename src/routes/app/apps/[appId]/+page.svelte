@@ -10,6 +10,7 @@
   import FloatingAddButton from '$lib/components/FloatingAddButton.svelte';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import AppSweepMode from './AppSweepMode.svelte';
+  import ChatTurnLimits from '$lib/components/ChatTurnLimits.svelte';
   import TabRow from '$lib/components/TabRow.svelte';
   import BootInstallCompile from '$lib/components/BootInstallCompile.svelte';
   import AppRunsPanel from './runs/AppRunsPanel.svelte';
@@ -5222,6 +5223,13 @@
         <!-- portal#2859: withheld from this caller, which is not "OFF". -->
         <CollapsibleSection id="sweep-mode" title={t('app.sweep-mode.heading', 'Sweep mode')} bind:open={openSections['sweep-mode']}>
           <p data-testid="sweep-mode-withheld" class="text-sm text-zinc-500 dark:text-zinc-400">{notShown()}</p>
+        </CollapsibleSection>
+      {/if}
+
+      <!-- portal#3037: lower chat turn and judge limits. Only whoever manages the App is shown the editor; the server decides who may write. -->
+      {#if tabData.canManageApp === true && !impersonating}
+        <CollapsibleSection id="chat-turn-limits" title={t('chat-turn-limits.heading', 'Chat limits')} bind:open={openSections['chat-turn-limits']}>
+          <ChatTurnLimits embedded ownerId={app.id} settings={data.app.chatTurnLimits} maximums={data.chatTurnLimitMaximums} action="?/updateChatTurnLimits" />
         </CollapsibleSection>
       {/if}
 

@@ -101,6 +101,8 @@ export interface Agent {
   lifecycle?: 'LONG_LIVED' | 'SHORT_LIVED';
   /** portal#2925: the open-task limit (1 to 100); only the detail query selects it. */
   openTaskLimit?: number;
+  /** portal#3037: the lower chat turn limits (JSON of up to seven positive whole numbers); only the detail query selects it. */
+  chatTurnLimits?: unknown;
   /** portal#3301: how much a started task that is only waiting for a child task counts toward the limit (0.1 to 1); only the detail query selects it. */
   waitingTaskWeight?: number;
   organizationId: string;
@@ -347,6 +349,8 @@ export interface App {
   canDelete?: boolean | null;
   /** portal#2194: the host-sweep switch; only the App detail query selects it. */
   sweepMode?: 'OFF' | 'OBSERVE' | 'APPLY' | null;
+  /** portal#3037: the lower chat turn limits (JSON); only the App detail query selects it, null when none or withheld. */
+  chatTurnLimits?: unknown;
   id: string;
   name: string;
   urn: string;

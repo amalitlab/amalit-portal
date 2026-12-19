@@ -1227,6 +1227,8 @@ export const APP_QUERY = /* GraphQL */ `
       # portal#2194 (hadron-server#4242): the App's host-sweep switch. Scoped to
       # this query, not the shared fragment, like installedAgentUrn above.
       sweepMode
+      # portal#3037 (hadron-server#6103): the App's lower chat turn limits. Null when none are set or the viewer is not shown them.
+      chatTurnLimits
     }
   }
 `;
@@ -2221,6 +2223,8 @@ export const AGENT_QUERY = /* GraphQL */ `
       openTaskLimit
       # portal#3301 (hadron-server#6500): how much a started task that is only waiting for a child task counts toward it.
       waitingTaskWeight
+      # portal#3037 (hadron-server#6103): the Agent's lower chat turn limits. Null when none are set.
+      chatTurnLimits
       # portal#1850 (hrn:node:hadronmemory.com:specs:cor:dmo:050:19): manager-only, null for everyone else —
       # the page renders nothing without it. Kept out of AgentFields (like
       # registerDefaults) so surfaces sharing the fragment never select it.
@@ -2290,6 +2294,23 @@ export const AGENT_RESET_CONTEXT_QUERY = /* GraphQL */ `
 export const UPDATE_AGENT_RESET_CONTEXT_MUTATION = /* GraphQL */ `
   mutation UpdateAgentResetContext($ref: ID!, $resetContextAfterTask: Boolean!) {
     updateAgent(ref: $ref, resetContextAfterTask: $resetContextAfterTask) { id resetContextAfterTask }
+  }
+`;
+
+// portal#3037 (hadron-server#6103): the platform maximum of each chat turn limit, read at run time and never copied into the portal.
+export const CHAT_TURN_LIMIT_MAXIMUMS_QUERY = /* GraphQL */ `
+  query ChatTurnLimitMaximums { chatTurnLimitMaximums }
+`;
+
+// portal#3037: sends ONLY chatTurnLimits. The object replaces every setting; null clears them (omitted would leave them).
+export const UPDATE_AGENT_CHAT_TURN_LIMITS_MUTATION = /* GraphQL */ `
+  mutation UpdateAgentChatTurnLimits($ref: ID!, $chatTurnLimits: JSON) {
+    updateAgent(ref: $ref, chatTurnLimits: $chatTurnLimits) { id chatTurnLimits }
+  }
+`;
+export const UPDATE_APP_CHAT_TURN_LIMITS_MUTATION = /* GraphQL */ `
+  mutation UpdateAppChatTurnLimits($ref: ID!, $chatTurnLimits: JSON) {
+    updateApp(ref: $ref, chatTurnLimits: $chatTurnLimits) { id chatTurnLimits }
   }
 `;
 
