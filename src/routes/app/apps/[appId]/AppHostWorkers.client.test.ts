@@ -13,7 +13,7 @@ afterEach(() => { while (mounted.length) mounted.pop()!.unmount(); });
 
 const T = '2026-12-16T02:00:00Z';
 const row = (o: Partial<HostWorkerRow> = {}): HostWorkerRow => ({
-  workerId: 'w1', workerName: 'Gemma',
+  workerId: 'w1', workerName: 'Gemma', workerUrn: null,
   placedHosts: [], placedHostsTotal: 0, placedHostsTruncated: false,
   registeredOnly: [], registeredOnlyTotal: 0, registeredOnlyTruncated: false, ...o,
 });
@@ -25,6 +25,43 @@ function mountIt(read: HostWorkersRead, nav: unknown = null) {
   return m.target;
 }
 const states = (t: HTMLElement) => [...t.querySelectorAll('[data-host-state]')].map((e) => [e.getAttribute('data-host-state'), e.textContent!.trim()]);
+
+describe('the worker URN (#3487)', () => {
+  const URN = 'hrn:worker:hadronmemory.com:hadron-dev-team:gemma';
+  // The chip is the one element in a row that links to the /app/u/ resolver, so the link is a channel both the
+  // present and the absent case can be read from (the control below proves it is reachable).
+  const chips = (e: ParentNode) => e.querySelectorAll('a[href^="/app/u/"]');
+  it('shows the Urn chip under the worker name, once, and no raw id line', () => {
+    const t = mountIt(okRead([row({ workerId: 'id-3487-xyz', workerUrn: URN })]));
+    expect(chips(t)).toHaveLength(1);
+    const text = t.textContent!;
+    expect(text.split('hadron-dev-team:gemma').length - 1).toBe(1);
+    // the bare id line is gone: the URN is the address now, and the id stays in the worker link's href only
+    // (a distinctive id, since the cell's text runs together and a word-boundary match on a short one never fires)
+    expect(text).not.toContain('id-3487-xyz');
+    expect(t.querySelector('a[href="/app/workers/id-3487-xyz"]')).not.toBeNull();
+    // the name comes first, the chip after it
+    expect(text.indexOf('Gemma')).toBeLessThan(text.indexOf('hadron-dev-team:gemma'));
+  });
+  it('a null URN renders no chip, and nothing but the name link in the worker cell', () => {
+    expect(chips(mountIt(okRead([row({ workerUrn: URN })])))).toHaveLength(1); // control: the channel is reachable
+    const t = mountIt(okRead([row({ workerUrn: null })]));
+    expect(chips(t)).toHaveLength(0);
+    const link = t.querySelector('a[href="/app/workers/w1"]');
+    expect(link?.textContent).toBe('Gemma');
+    // no sibling of the name link: no placeholder, no empty wrapper, no bare id line
+    expect(link!.parentElement!.children).toHaveLength(1);
+  });
+  it('a URN row and a null row side by side: only the URN row has a chip', () => {
+    const t = mountIt(okRead([row({ workerUrn: URN }), row({ workerId: 'w2', workerName: 'Hugo', workerUrn: null })]));
+    const rows = [...t.querySelectorAll('tbody tr')];
+    expect(rows).toHaveLength(2);
+    expect(chips(rows[0])).toHaveLength(1);
+    expect(rows[0].textContent).toContain('hadron-dev-team:gemma');
+    expect(chips(rows[1])).toHaveLength(0);
+    expect(rows[1].textContent).not.toContain('hadron-dev-team');
+  });
+});
 
 describe('the view', () => {
   it('links each worker to its page and says placed on / listed by, never running', () => {
