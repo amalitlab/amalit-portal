@@ -135,9 +135,11 @@
   ];
   // ONE map, read by both the cell and the filter, so the two cannot drift —
   // a `fmt` that disagrees with what is rendered is the same bug one layer down.
+  // The BCP 47 tag the tab's copy is written in, so a date follows the text around it, as the copy does when a locale ships (#3459).
+  const dateLocale = t('memory-share.end.locale', 'en-US');
   const fmt: ColumnFormatters = {
     granted: (v) => formatGranted(v as string | number),
-    endsAt: (v) => (v == null ? t('memory-share.ends.never', 'No end time') : formatShareEnd(new Date(v as number).toISOString())),
+    endsAt: (v) => (v == null ? t('memory-share.ends.never', 'No end time') : formatShareEnd(new Date(v as number).toISOString(), dateLocale)),
     role: (v) => roleLabel(v as string),
   };
 
@@ -236,13 +238,23 @@
     onResult: ({ result }) => { if (result.type === 'success') editEndFor = null; },
   });
   const endError = $derived(
-    scopedActionError<UpdateShareEndForm>(form, 'updateShareEnd', $endMessage, $endErrors, ['endsAt', 'granteeRef', 'role', 'clear', '_kind']) ?? unconfirmedPostText($endMessage),
+    scopedActionError<UpdateShareEndForm>(form, 'updateShareEnd', $endMessage, $endErrors, ['endsAt', 'granteeRef', 'clear', '_kind']) ?? unconfirmedPostText($endMessage),
   );
   // One row's end-time form is open at a time, keyed on the grantee like the revoke confirm.
   let editEndFor = $state<string | null>(null);
   let editEndLocal = $state('');
   let editEndIso = $state('');
+  // The refusal belongs to the row it was shown on, so a row opened or closed starts clean (#3459).
+  function clearEndFeedback() {
+    endMessage.set(undefined);
+    endErrors.set({});
+  }
+  function closeEnd() {
+    editEndFor = null;
+    clearEndFeedback();
+  }
   function openEnd(row: ShareRow) {
+    clearEndFeedback();
     editEndFor = row.granteeId;
     editEndBad = false;
     editEndLocal = row.ended ? '' : isoToLocalInput(row.endsAt);
@@ -390,10 +402,10 @@
             {#if row.ended}
               <div class="flex flex-col">
                 <span class="w-fit rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">{t('memory-share.ended', 'Ended')}</span>
-                <span class="text-xs text-zinc-500 dark:text-zinc-400">{formatShareEnd(row.endsAt)}</span>
+                <span class="text-xs text-zinc-500 dark:text-zinc-400">{formatShareEnd(row.endsAt, dateLocale)}</span>
               </div>
             {:else if row.endsAt}
-              <div>{formatShareEnd(row.endsAt)}</div>
+              <div>{formatShareEnd(row.endsAt, dateLocale)}</div>
             {:else}
               <span class="text-zinc-500 dark:text-zinc-400">{t('memory-share.ends.never', 'No end time')}</span>
             {/if}
@@ -426,7 +438,6 @@
               <form method="POST" action="?/updateShareEnd" use:endEnhance class="flex min-w-48 flex-col gap-2" novalidate>
                 <input type="hidden" name="_kind" value="updateShareEnd" />
                 <input type="hidden" name="granteeRef" value={row.granteeRef} />
-                <input type="hidden" name="role" value={row.role} />
                 <input type="hidden" name="endsAt" value={editEndIso} />
                 <label class="text-xs font-medium text-zinc-700 dark:text-zinc-300" for="end-{row.granteeId}">
                   {row.ended ? t('memory-share.end.renew-label', 'New end time') : t('memory-share.end.label', 'End time')}
@@ -435,16 +446,16 @@
                   oninput={(e) => onEditEnd(e.currentTarget.value, e.currentTarget.validity.badInput)}
                   onkeyup={(e) => onEditEnd(e.currentTarget.value, e.currentTarget.validity.badInput)}
                   onblur={(e) => onEditEnd(e.currentTarget.value, e.currentTarget.validity.badInput)}
-                  aria-describedby="end-zone-{row.granteeId}"
-                  aria-invalid={endError ? 'true' : undefined}
+                  aria-describedby={editEndBad || endError ? `end-zone-${row.granteeId} end-msg-${row.granteeId}` : `end-zone-${row.granteeId}`}
+                  aria-invalid={editEndBad || endError ? 'true' : undefined}
                   class="{inputClass} py-1" />
                 <p id="end-zone-{row.granteeId}" class="text-xs text-zinc-500 dark:text-zinc-400">
                   {t('memory-share.end.zone', 'Time zone: {zone}', { zone: tzName })}
                 </p>
                 {#if editEndBad}
-                  <p role="alert" class="text-xs text-red-700 dark:text-red-300">{badEndText}</p>
+                  <p id="end-msg-{row.granteeId}" role="alert" class="text-xs text-red-700 dark:text-red-300">{badEndText}</p>
                 {:else if endError}
-                  <p role="alert" class="text-xs text-red-700 dark:text-red-300">{endError}</p>
+                  <p id="end-msg-{row.granteeId}" role="alert" class="text-xs text-red-700 dark:text-red-300">{endError}</p>
                 {/if}
                 <div class="flex flex-wrap items-center gap-2">
                   <button type="submit" disabled={$endSubmitting || editEndBad}
@@ -457,7 +468,7 @@
                       {t('memory-share.end.clear', 'Clear')}
                     </button>
                   {/if}
-                  <button type="button" onclick={() => (editEndFor = null)}
+                  <button type="button" onclick={closeEnd}
                     class="text-xs text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300">
                     {t('memory-share.end.cancel', 'Cancel')}
                   </button>
@@ -559,9 +570,10 @@
               oninput={(e) => onNewEnd(e.currentTarget.value, e.currentTarget.validity.badInput)}
               onkeyup={(e) => onNewEnd(e.currentTarget.value, e.currentTarget.validity.badInput)}
               onblur={(e) => onNewEnd(e.currentTarget.value, e.currentTarget.validity.badInput)}
-              aria-describedby="share-end-hint" class={inputClass} />
+              aria-describedby={newEndBad ? 'share-end-hint share-end-bad' : 'share-end-hint'}
+              aria-invalid={newEndBad ? 'true' : undefined} class={inputClass} />
             {#if newEndBad}
-              <p role="alert" class="text-xs text-red-700 dark:text-red-300">{badEndText}</p>
+              <p id="share-end-bad" role="alert" class="text-xs text-red-700 dark:text-red-300">{badEndText}</p>
             {/if}
             <p id="share-end-hint" class="text-xs text-zinc-500 dark:text-zinc-400">
               {t('memory-share.add.end-hint', 'Optional. Leave it empty and the access has no end. Time zone: {zone}', { zone: tzName })}

@@ -38,10 +38,10 @@ const share = (id: string, handle: string, end: { endsAt: string | null; ended: 
   grantor: { id: 'owner-1', urn: 'hrn:user:holger', handle: 'holger', name: 'Holger' },
 });
 
-async function mountShare(shares: ReturnType<typeof share>[], formProp: unknown = null) {
+async function mountShare(shares: ReturnType<typeof share>[], formProp: unknown = null, pickedGrantee = '') {
   setStubPage('https://example.test/app/memories/mem-1/share', { id: 'mem-1' });
   const [createForm, roleForm, revokeForm, endForm] = await Promise.all([
-    superValidate({ granteeRef: '', role: 'reader' as const }, zod4(createShareSchema), { errors: false }),
+    superValidate({ granteeRef: pickedGrantee, role: 'reader' as const }, zod4(createShareSchema), { errors: false }),
     superValidate(zod4(updateShareRoleSchema), { errors: false }),
     superValidate(zod4(revokeShareSchema), { errors: false }),
     superValidate(zod4(updateShareEndSchema), { errors: false }),
@@ -445,15 +445,18 @@ describe('#3459 pins from the #3446 delta reviews', () => {
   });
 
   it.each(['input', 'keyup', 'blur'])('the grant form reads a half-filled field on %s and disables Share (LOCAL, #3446)', async (type) => {
-    const { target, unmount } = await mountShare([]);
+    // Someone is already picked, so Share is enabled until the half-filled field disables it.
+    const { target, unmount } = await mountShare([], null, 'u-9');
     try {
       const f = target.querySelector<HTMLFormElement>('form[action="?/createShare"]')!;
       const local = f.querySelector<HTMLInputElement>('input[type="datetime-local"]')!;
+      const share = f.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+      expect(share.disabled).toBe(false);
       halfFill(local);
       local.dispatchEvent(new Event(type, { bubbles: true }));
       flushSync();
       expect(f.textContent).toContain('Enter a complete date and time');
-      expect(f.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(true);
+      expect(share.disabled).toBe(true);
     } finally {
       unmount();
     }

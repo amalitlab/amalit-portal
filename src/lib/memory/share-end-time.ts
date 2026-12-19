@@ -36,12 +36,15 @@ export function isoToLocalInput(iso: string | null | undefined): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-/** An instant as date, time and the zone it is shown in, so it is not read in another one. Empty when there is none. */
-export function formatShareEnd(iso: string | null | undefined): string {
+/**
+ * An instant as date, time and the zone it is shown in, so it is not read in another one. Empty when there is none.
+ * `locale` is the BCP 47 tag the page's copy is written in, so the date follows the text around it (#3459).
+ */
+export function formatShareEnd(iso: string | null | undefined, locale: string): string {
   if (!iso) return '';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleString('en-US', {
+  return d.toLocaleString(locale, {
     year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
   });
 }
