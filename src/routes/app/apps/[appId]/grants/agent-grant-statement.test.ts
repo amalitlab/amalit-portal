@@ -9,7 +9,7 @@ const row = (changes: object) =>
     props: { grant: { ...fixtureGrant, ...changes } } as never,
   }).body;
 
-const reach = "Reaches this Agent&#39;s live workers in the App, never its headless runs.";
+const reach = "Reaches this Agent's live workers in the App, never its headless runs.";
 const signer =
   "Allows nothing while the person who signed it does not manage the App, and nothing ever again if their account is erased.";
 

@@ -170,6 +170,18 @@
       >
     </div>
   {/if}
+  {#if shown.holderKind === "AGENT"}
+    <p class="break-words text-zinc-600 dark:text-zinc-400">
+      {t(
+        "grants.agent.reach",
+        "Reaches this Agent's live workers in the App, never its headless runs.",
+      )}
+      {t(
+        "grants.agent.signer",
+        "Allows nothing while the person who signed it does not manage the App, and nothing ever again if their account is erased.",
+      )}
+    </p>
+  {/if}
   <p class="break-words">
     {t("grants.created", "Created")}:
     <time datetime={shown.createdAt}>{shown.createdAt}</time>
