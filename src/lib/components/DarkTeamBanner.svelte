@@ -45,9 +45,11 @@
   }
 
   // portal#3456: the cadence. The next read waits the base interval, doubled
-  // for each answer in a row that changed nothing (up to four times the base),
-  // and no read is scheduled while the tab is hidden: N hidden tabs cost the
-  // server nothing. A tab that becomes visible reads at once.
+  // once an answer repeats the last one (never more than twice the base: see
+  // nextRefreshDelay), and no read is scheduled while the tab is hidden: N
+  // hidden tabs cost the server nothing. A tab that becomes visible reads at
+  // once, unless an answer landed less than half an interval ago, in which case
+  // it only reschedules.
   let unchanged = 0;
   let lastPrint: string | null = null;
   let lastAnswerAt = 0;
