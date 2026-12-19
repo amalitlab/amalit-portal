@@ -422,7 +422,8 @@ describe('DarkTeamBanner', () => {
       setVisibility('visible');
       await vi.advanceTimersByTimeAsync(0);
       expect(fetchMock).toHaveBeenCalledTimes(2);
-      await vi.advanceTimersByTimeAsync(DARK_TEAM_BANNER_REFRESH_MS);
+      // The answer matched the last one, so the cadence resumes at the backed-off wait.
+      await vi.advanceTimersByTimeAsync(DARK_TEAM_BANNER_REFRESH_MS * 2);
       expect(fetchMock).toHaveBeenCalledTimes(3);
       m.unmount();
     });
@@ -467,6 +468,28 @@ describe('DarkTeamBanner', () => {
       setVisibility('visible');
       await vi.advanceTimersByTimeAsync(0);
       expect(fetchMock.mock.calls.length).toBe(calls);
+    });
+
+    it('an answer that lands after the tab was hidden schedules no further read', async () => {
+      let release!: (v: unknown) => void;
+      fetchMock.mockImplementationOnce(() => new Promise((r) => { release = r; }));
+      const m = mount();
+      await settle();
+      setVisibility('hidden');
+      release(body({ kind: 'ok', value: health() }));
+      await vi.advanceTimersByTimeAsync(DARK_TEAM_BANNER_REFRESH_MS * 10);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      m.unmount();
+    });
+
+    it('unmount takes the visibility listener off the document', async () => {
+      const remove = vi.spyOn(document, 'removeEventListener');
+      fetchMock.mockResolvedValue(body({ kind: 'ok', value: health() }));
+      const m = mount();
+      await settle();
+      m.unmount();
+      expect(remove.mock.calls.some(([type]) => type === 'visibilitychange')).toBe(true);
+      remove.mockRestore();
     });
   });
 });

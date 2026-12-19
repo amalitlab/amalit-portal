@@ -7058,6 +7058,8 @@ export const TEAM_HEALTH_QUERY = /* GraphQL */ `
       dark
       episodeStart
       windowSeconds
+      asOf
+      live
       workers { workerId role oldestWakeAgeSeconds }
     }
   }

@@ -58,7 +58,7 @@ describe('TEAM_HEALTH_QUERY (counts and ages only)', () => {
   // An allowlist, not a denylist: a camelCase field like messageText or
   // lastMessage slips past any word-match regex, but not past "every
   // identifier in the selection set is one of these".
-  const ALLOWED = new Set(['AppTeamHealth', 'appRef', 'ID', 'teamHealth', 'appId', 'dark', 'episodeStart', 'windowSeconds', 'workers', 'workerId', 'role', 'oldestWakeAgeSeconds', 'query']);
+  const ALLOWED = new Set(['AppTeamHealth', 'appRef', 'ID', 'teamHealth', 'appId', 'dark', 'episodeStart', 'windowSeconds', 'asOf', 'live', 'workers', 'workerId', 'role', 'oldestWakeAgeSeconds', 'query']);
   const identifiers = (q: string) => q.match(/[A-Za-z_][A-Za-z0-9_]*/g) ?? [];
   const offenders = (q: string) => identifiers(q).filter((id) => !ALLOWED.has(id));
 
