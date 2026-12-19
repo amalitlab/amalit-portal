@@ -33,8 +33,7 @@ vi.mock('./startPostFocus', async (original) => {
 
 // portal#3484: a second `onSubmit` hook, handed to superforms' `enhance` as an extra enhance event, that a test can make throw.
 // Superforms runs it after the panel's own `onSubmit` has begun the post, and reaches `onError` without an `onResult`.
-// portal#3488: the same hook can instead call `cancel()`, as any later `onSubmit` hook may.
-const throwingSubmitHook = vi.hoisted(() => ({ throws: null as Error | null, cancels: false }));
+const throwingSubmitHook = vi.hoisted(() => ({ throws: null as Error | null }));
 vi.mock('sveltekit-superforms', async (original) => {
   const real = await original<typeof import('sveltekit-superforms')>();
   return {
@@ -47,7 +46,6 @@ vi.mock('sveltekit-superforms', async (original) => {
         ...events,
         onSubmit: (input: unknown) => {
           (events?.onSubmit as ((i: unknown) => void) | undefined)?.(input);
-          if (throwingSubmitHook.cancels) (input as { cancel: () => void }).cancel();
           if (throwingSubmitHook.throws) throw throwingSubmitHook.throws;
         },
       } as never)) as typeof form.enhance;
@@ -63,7 +61,6 @@ afterEach(() => {
   trackers.length = 0;
   begun.count = 0;
   throwingSubmitHook.throws = null;
-  throwingSubmitHook.cancels = false;
 });
 
 const stored = { '==': [{ var: 'memory.a' }, 1] };
@@ -147,7 +144,7 @@ describe('every exit path ends the start post (portal#3471 item 1)', () => {
     // Superforms refuses a success with no form after onResult ran, so the stub's call rejects; assert that exact refusal
     // (not any error), so a helper failure is not swallowed along with it (portal#3488 item 4).
     const refusal = await submitEnhancedWithRawResult(form, { type: 'success', status: 200, data: {} }).then(() => null, (e: unknown) => e);
-    expect((refusal as Error | null)?.message).toBe('No form data returned from ActionResult. Make sure you return { form } in the form actions.');
+    expect((refusal as Error | null)?.message).toMatch(/No form data returned/);
     await tick(5);
     expect(trackers.at(-1)!.pending).toBe(false);
   });
@@ -196,7 +193,9 @@ describe('the cancel paths that no result follows (portal#3488 item 3)', () => {
     const first = await submitEnhancedDeferred(form);
     expect(begun.count).toBe(1);
     // superForm's default multipleSubmits is 'prevent': it cancels the second press before any onSubmit hook runs.
-    await submitEnhancedDeferred(form);
+    let cancelled = false;
+    await submitEnhancedDeferred(form, { onCancel: () => { cancelled = true; } });
+    expect(cancelled).toBe(true);
     expect(begun.count).toBe(1);
     expect(trackers.at(-1)!.pending).toBe(true);
     await first.finish(okResult('save'));

@@ -50,10 +50,11 @@ export function lastRequestSignal(form: HTMLFormElement): AbortSignal {
  */
 export function defaultSubmitter(form: HTMLFormElement): HTMLElement | null {
   const submits = 'button:not([type="button"]):not([type="reset"]), input[type="submit"], input[type="image"]';
-  // Inside the form (attached or not) and, for a `form="id"` owner, anywhere in the document.
+  // Two queries: the form's own descendants (found even while the form is detached) and the whole document (an image input
+  // outside the form that names it with `form="id"`). `el.form === form` then drops any that another form owns.
   const images = new Set([...form.querySelectorAll<HTMLInputElement>('input[type="image"]'), ...form.ownerDocument.querySelectorAll<HTMLInputElement>('input[type="image"]')]);
   const candidates = [...(Array.from(form.elements) as HTMLElement[]), ...[...images].filter((el) => el.form === form)].sort((a, b) =>
-    a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
+    a === b ? 0 : a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
   );
   return candidates.find((el) => el.matches(submits) && !el.matches(':disabled')) ?? null;
 }

@@ -40,7 +40,7 @@ describe('#3471: defaultSubmitter is the first button a browser would submit wit
     document.body.append(out);
     try { expect(defaultSubmitter(f)?.id).toBe('out'); } finally { f.remove(); out.remove(); }
   });
-  it('finds an input type=submit', () => {
+  it('finds an input type=submit (#3488)', () => {
     expect(defaultSubmitter(formOf('<input type="text" id="t"><input type="submit" id="s">'))?.id).toBe('s');
   });
 
@@ -81,5 +81,9 @@ describe('#3471: defaultSubmitter is the first button a browser would submit wit
   it('keeps a button in the legend of a disabled fieldset, which the fieldset does not disable (#3488)', () => {
     const f = formOf('<fieldset disabled><legend><button id="a"></button></legend></fieldset>');
     expect(defaultSubmitter(f)?.id).toBe('a');
+  });
+  it('skips an image input inside the form that names another form with form="other" (#3488)', () => {
+    const f = formOf('<input type="image" id="img" alt="Go" form="other"><button id="b"></button>');
+    expect(defaultSubmitter(f)?.id).toBe('b');
   });
 });
