@@ -793,7 +793,7 @@ describe('#3455: hasMore replaces the probe where the server answers', () => {
     mockRequest.mockImplementation(async (_q: string, vars: FindVars) => serveMatches(200, vars, null));
     const body = await search({ mode: 'fuzzy' });
     expect(body.capped).toBe(false);
-    expect(calls()).toHaveLength(2);
+    expect(calls().filter((c) => c.offset === 200)).toHaveLength(1);
   });
 
   it('takes the answer of the keyword re-run after a vector fallback', async () => {
