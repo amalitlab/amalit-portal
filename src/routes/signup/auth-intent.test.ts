@@ -55,7 +55,7 @@ const emailForm = await superValidate(zod4(authEmailSchema), { errors: false });
 
 function renderAt(Component: (typeof PAGES)[number]['Component'], path: string, search: string) {
   url.value = `http://localhost${path}${search}`;
-  return render(Component, { props: { data: { form: emailForm }, form: null } as never }).body;
+  return render(Component, { props: { data: { form: emailForm, providers: { google: true, apple: true, github: true } }, form: null } as never }).body;
 }
 
 describe.each(PAGES)('#686 retired sign-up intent — $name', ({ Component, path, sibling }) => {

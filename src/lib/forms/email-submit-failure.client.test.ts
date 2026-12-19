@@ -72,10 +72,13 @@ function inviteForm() {
   return defaults(zod4(inviteEmailSchema));
 }
 
+/** portal#3457: pages read the providers the server lists; these cases are the all-listed deployment. */
+const ALL_OFFERED = { google: true, apple: true, github: true };
+
 const cases: Case[] = [
   {
     name: 'sign-in',
-    mount: () => mountPage(SignIn, { form: authForm(), authFailed: false }),
+    mount: () => mountPage(SignIn, { form: authForm(), authFailed: false, providers: ALL_OFFERED }),
     idleLabel: 'Continue with Email',
     failureText: ALL_PROVIDERS,
     answeredText: ALL_PROVIDERS_ANSWERED,
@@ -83,7 +86,7 @@ const cases: Case[] = [
   },
   {
     name: 'sign-up',
-    mount: () => mountPage(SignUp, { form: authForm() }),
+    mount: () => mountPage(SignUp, { form: authForm(), providers: ALL_OFFERED }),
     idleLabel: 'Continue with Email',
     failureText: ALL_PROVIDERS,
     answeredText: ALL_PROVIDERS_ANSWERED,
@@ -98,6 +101,7 @@ const cases: Case[] = [
         slug: 'inv-1',
         acceptForm: defaults(zod4(acceptInvitationSchema)),
         form: inviteForm(),
+        providers: ALL_OFFERED,
       }),
     idleLabel: 'Continue with email',
     failureText: INVITE_PROVIDERS,
@@ -207,6 +211,7 @@ describe('invite accept form: a submit with no ActionResult (portal#1532)', () =
       slug: 'inv-1',
       acceptForm: defaults(zod4(acceptInvitationSchema)),
       form: inviteForm(),
+      providers: ALL_OFFERED,
     });
 
   it.each(NON_RESULTS)('$label shows one alert and the button is idle again', async ({ raw, offline }) => {

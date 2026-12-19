@@ -4,6 +4,7 @@
   import { emailSubmitFailure, submitFailure as submitFailureState } from '$lib/forms/email-submit-failure.svelte';
   import { inviteStrings } from '$lib/i18n/invite-strings';
   import GoogleLoginButton from '$lib/components/GoogleLoginButton.svelte';
+  import { hasAnyProvider, offeredProviderNames } from '$lib/signin-providers';
   import { untrack } from 'svelte';
   import { superForm, type Infer, type SuperValidated } from 'sveltekit-superforms';
   import { zod4Client } from 'sveltekit-superforms/adapters';
@@ -28,6 +29,9 @@
     maxActivations?: number;
   } | null);
 
+  // Google and GitHub are the only providers this page has buttons for.
+  const inviteHasProvider = $derived(hasAnyProvider(data.providers, ['google', 'github']));
+
   const expired = $derived(inv?.expiresAt ? new Date(inv.expiresAt) < new Date() : false);
   const maxedOut = $derived(inv?.maxActivations ? inv.activationCount >= inv.maxActivations : false);
 
@@ -51,7 +55,8 @@
   });
 
   let turnstile: TurnstileWidget | undefined = $state();
-  const emailFailure = emailSubmitFailure({ providers: ['Google', 'GitHub'], resetCheck: () => turnstile?.reset() });
+  // Names are captured once at mount on purpose: the list changes only with a server restart.
+  const emailFailure = emailSubmitFailure({ providers: untrack(() => offeredProviderNames(data.providers, ['google', 'github'])), resetCheck: () => turnstile?.reset() });
 
   const initialEmailForm = untrack(() => submittedForm<InviteEmailForm>(form, 'sendEmail') as InviteEmailSuperform | null ?? data.form);
   const {
@@ -163,20 +168,27 @@
               {/if}
             </LiveRegion>
 
-            <div class="flex items-center gap-3">
-              <hr class="flex-1 border-zinc-700" />
-              <span class="text-xs text-zinc-500">or</span>
-              <hr class="flex-1 border-zinc-700" />
-            </div>
+            <!-- portal#3457: this page has no Apple button, so Apple alone leaves nothing for "or" to separate. -->
+            {#if inviteHasProvider}
+              <div class="flex items-center gap-3">
+                <hr class="flex-1 border-zinc-700" />
+                <span class="text-xs text-zinc-500">or</span>
+                <hr class="flex-1 border-zinc-700" />
+              </div>
+            {/if}
 
-            <GoogleLoginButton
-              href="/auth/start/google?redirect=/invite/{data.slug}"
-              label="Sign in with Google"
-            />
+            {#if data.providers.google}
+              <GoogleLoginButton
+                href="/auth/start/google?redirect=/invite/{data.slug}"
+                label="Sign in with Google"
+              />
+            {/if}
 
-            <a href="/auth/start/github?redirect=/invite/{data.slug}" class="block w-full rounded-lg bg-zinc-800 px-4 py-2.5 text-center text-sm font-medium text-white hover:bg-zinc-700">
-              Sign in with GitHub
-            </a>
+            {#if data.providers.github}
+              <a href="/auth/start/github?redirect=/invite/{data.slug}" class="block w-full rounded-lg bg-zinc-800 px-4 py-2.5 text-center text-sm font-medium text-white hover:bg-zinc-700">
+                Sign in with GitHub
+              </a>
+            {/if}
           </div>
         {/if}
       </div>
