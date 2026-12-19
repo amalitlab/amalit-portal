@@ -46,6 +46,12 @@ describe('formatShareEnd', () => {
     expect(formatShareEnd(iso, 'en-US')).not.toContain('Juni');
   });
 
+  it('falls back to en-US on a tag it cannot read, so a bad translation cannot take the tab down (#3459)', () => {
+    const iso = new Date(2030, 5, 15, 9, 30).toISOString();
+    expect(formatShareEnd(iso, 'not a locale!')).toBe(formatShareEnd(iso, 'en-US'));
+    expect(formatShareEnd(iso, '')).toBe(formatShareEnd(iso, 'en-US'));
+  });
+
   it('is empty for no end time or an unreadable one', () => {
     expect(formatShareEnd(null, 'en-US')).toBe('');
     expect(formatShareEnd('nope', 'en-US')).toBe('');

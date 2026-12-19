@@ -16,7 +16,7 @@ import { superValidate } from 'sveltekit-superforms';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { flushSync } from 'svelte';
 import { mountComponent } from '$lib/test/mountComponent';
-import { submitEnhanced, submitEnhancedWithResult } from '$lib/test/stubs/app-forms';
+import { submitEnhanced } from '$lib/test/stubs/app-forms';
 import { setStubPage } from '$lib/test/stubs/app-stores';
 import { createShareSchema, revokeShareSchema, updateShareEndSchema, updateShareRoleSchema } from './schema';
 
@@ -383,8 +383,8 @@ describe('#3459 the end-time form’s state does not leak between rows', () => {
     click(rowMenus(target)[row]);
     click([...target.querySelectorAll('[role="menuitem"]')].find((b) => b.textContent?.trim() === 'Change end time'));
   };
-  // The page as it arrives after a refused end-time save (a refusal kit put in the page's `form`): the same
-  // superform state a refusal leaves in the stores on a client-side submit.
+  // The page as it arrives after a refused end-time save: kit puts the failed form in the page's `form`, and the
+  // end-time superform is seeded from it with the server's message.
   const refused = async () => {
     const failed = await superValidate({ _kind: 'updateShareEnd' as const, granteeRef: 'u-2', endsAt: '2020-01-01T00:00:00.000Z' }, zod4(updateShareEndSchema));
     failed.posted = true;

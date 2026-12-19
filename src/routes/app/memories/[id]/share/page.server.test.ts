@@ -305,6 +305,24 @@ describe('#3342 end time — updateShareEnd', () => {
     expect(clearVars).toHaveProperty('role', 'reader');
   });
 
+  it('finds the share by the grantee’s URN too, and refuses when the memory has no shares list (#3459)', async () => {
+    await call({ endsAt: FUTURE, granteeRef: 'hrn:user:ada' });
+    const [, vars] = mockRequest.mock.calls[1]! as [unknown, Record<string, unknown>];
+    expect(vars).toHaveProperty('role', 'writer');
+    mockRequest.mockReset();
+    mockRequest.mockResolvedValueOnce({ memory: { ...memory(), shares: undefined } });
+    const { actions } = await importMod();
+    const result = (await actions.updateShareEnd(ev({ _kind: 'updateShareEnd', granteeRef: 'u-2', endsAt: FUTURE }))) as { status?: number };
+    expect(result.status).toBe(404);
+    expect(mockRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it('lets the portal’s own 404 for a missing memory through, not a 500 about the end time (#3459)', async () => {
+    mockRequest.mockResolvedValueOnce({ memory: null });
+    const { actions } = await importMod();
+    await expect(actions.updateShareEnd(ev({ _kind: 'updateShareEnd', granteeRef: 'u-2', endsAt: FUTURE }))).rejects.toMatchObject({ status: 404 });
+  });
+
   it('takes no role field at all', async () => {
     const result = await call({ endsAt: FUTURE });
     expect(formOf(result)?.valid).toBe(true);

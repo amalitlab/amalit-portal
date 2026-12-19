@@ -244,14 +244,10 @@
   let editEndFor = $state<string | null>(null);
   let editEndLocal = $state('');
   let editEndIso = $state('');
-  // The refusal belongs to the row it was shown on, so a row opened or closed starts clean (#3459).
+  // The refusal belongs to the row it was shown on, so opening a row starts it clean (#3459).
   function clearEndFeedback() {
     endMessage.set(undefined);
     endErrors.set({});
-  }
-  function closeEnd() {
-    editEndFor = null;
-    clearEndFeedback();
   }
   function openEnd(row: ShareRow) {
     clearEndFeedback();
@@ -468,7 +464,7 @@
                       {t('memory-share.end.clear', 'Clear')}
                     </button>
                   {/if}
-                  <button type="button" onclick={closeEnd}
+                  <button type="button" onclick={() => (editEndFor = null)}
                     class="text-xs text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300">
                     {t('memory-share.end.cancel', 'Cancel')}
                   </button>

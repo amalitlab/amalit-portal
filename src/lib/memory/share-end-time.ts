@@ -44,7 +44,14 @@ export function formatShareEnd(iso: string | null | undefined, locale: string): 
   if (!iso) return '';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
-  return d.toLocaleString(locale, {
+  const options: Intl.DateTimeFormatOptions = {
     year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short',
-  });
+  };
+  try {
+    return d.toLocaleString(locale, options);
+  } catch (e) {
+    // The tag comes from a translated string, and an invalid one throws: that must not take the whole tab down.
+    if (!(e instanceof RangeError)) throw e;
+    return d.toLocaleString('en-US', options);
+  }
 }
