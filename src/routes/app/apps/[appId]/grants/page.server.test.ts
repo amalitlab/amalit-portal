@@ -323,6 +323,29 @@ describe("App Grants manager route", () => {
       expect(writes()[0][1].input).not.toHaveProperty("activate");
     },
   );
+  // hadron-portal#3031 acceptance 1, 1a, 5: the two folded names are signed
+  // Grants for an Agent or a worker, never an AppGrant (hrn:node:hadronmemory.com:specs:cor:agt:080:24).
+  it.each(
+    ["workers.staff", "app.members"].flatMap((action) =>
+      ["WORKER:worker-a", "AGENT:agent-a"].map((holder) => [action, holder]),
+    ),
+  )("gives %s to %s as a pending Grant, never through grantApp", async (action, holder) => {
+    // beforeEach installs a fresh mock per test, so this override cannot leak.
+    const base = request.getMockImplementation()!;
+    request.mockImplementation(async (q: string, vars: any) =>
+      q.includes("query AppGrantActions")
+        ? { grantActions: { items: [{ name: action, parameters: [] }], total: 1 } }
+        : base(q, vars),
+    );
+    const result = await act("create", { holder, action, reason: "Staffing" });
+    expect(result.grant).toEqual(grant);
+    const [kind, id] = holder.split(":");
+    expect(writes()).toHaveLength(1);
+    expect(writes()[0][0]).toContain("createGrant");
+    expect(writes()[0][1].input).toMatchObject({ holderKind: kind, holderRef: id, action, values: {} });
+    expect(writes()[0][1].input.values).toEqual({});
+    expect(request.mock.calls.some(([q]) => /grantApp|revokeAppGrant/.test(q))).toBe(false);
+  });
   it.each([
     ["webhook.create", "entryNode"],
     ["bootprompt.source.edit", "sourceNode"],
