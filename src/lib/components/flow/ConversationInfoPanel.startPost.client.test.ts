@@ -15,25 +15,38 @@ import type { StartPostFocus } from './startPostFocus';
 
 // Every tracker the panel makes, so a test can read whether a post is still pending after it ended.
 const trackers = vi.hoisted(() => [] as StartPostFocus[]);
+// How many times the panel's own onSubmit began a post, so a test can tell "ended by onError" from "never began".
+const begun = vi.hoisted(() => ({ count: 0 }));
 vi.mock('./startPostFocus', async (original) => {
   const real = await original<typeof import('./startPostFocus')>();
-  return { ...real, createStartPostFocus: () => { const t = real.createStartPostFocus(); trackers.push(t); return t; } };
+  return {
+    ...real,
+    createStartPostFocus: () => {
+      const t = real.createStartPostFocus();
+      const begin = t.begin.bind(t);
+      t.begin = ((...args: Parameters<typeof begin>) => { begun.count += 1; return begin(...args); }) as typeof t.begin;
+      trackers.push(t);
+      return t;
+    },
+  };
 });
 
 // portal#3484: a second `onSubmit` hook, handed to superforms' `enhance` as an extra enhance event, that a test can make throw.
 // Superforms runs it after the panel's own `onSubmit` has begun the post, and reaches `onError` without an `onResult`.
-const extraSubmit = vi.hoisted(() => ({ throws: null as Error | null }));
+const throwingSubmitHook = vi.hoisted(() => ({ throws: null as Error | null }));
 vi.mock('sveltekit-superforms', async (original) => {
   const real = await original<typeof import('sveltekit-superforms')>();
   return {
     ...real,
     superForm: ((...args: Parameters<typeof real.superForm>) => {
       const form = real.superForm(...args);
+      // Typed loosely on purpose: the wrapper only adds one event to the real enhance and must not restate its signature.
+      // The hook is registered when the form mounts and throws only while a test has armed it, so it is inert for every other test.
       const enhance = ((el: HTMLFormElement, events?: Record<string, unknown>) => form.enhance(el, {
         ...events,
         onSubmit: (input: unknown) => {
           (events?.onSubmit as ((i: unknown) => void) | undefined)?.(input);
-          if (extraSubmit.throws) throw extraSubmit.throws;
+          if (throwingSubmitHook.throws) throw throwingSubmitHook.throws;
         },
       } as never)) as typeof form.enhance;
       return { ...form, enhance };
@@ -46,7 +59,8 @@ afterEach(() => {
   mounted?.unmount();
   mounted = undefined;
   trackers.length = 0;
-  extraSubmit.throws = null;
+  begun.count = 0;
+  throwingSubmitHook.throws = null;
 });
 
 const stored = { '==': [{ var: 'memory.a' }, 1] };
@@ -100,13 +114,15 @@ describe('every exit path ends the start post (portal#3471 item 1)', () => {
     expect(trackers.at(-1)!.pending).toBe(false);
   });
 
-  it('ends when a later onSubmit hook throws, which reaches onError with no onResult (portal#3484)', async () => {
+  it('ends the post when a later onSubmit hook throws (onError, no onResult)', async () => {
     const { form } = await open();
-    extraSubmit.throws = new Error('a hook failed');
-    // The panel's own onSubmit has begun the post by the time the hook throws.
-    await submitEnhancedDeferred(form).catch(() => {});
-    await tick(5);
-    expect(trackers.at(-1)!.pending).toBe(false);
+    throwingSubmitHook.throws = new Error('a hook failed');
+    const failure = await submitEnhancedDeferred(form).then(() => null, (e: unknown) => e);
+    await vi.waitFor(() => expect(trackers.at(-1)!.pending).toBe(false));
+    // The post began (the panel's own onSubmit ran before the hook threw), so the end above is onError's, not "never began".
+    expect(begun.count).toBe(1);
+    // Whatever superforms surfaced for the throw is the hook's own error, not an unrelated failure.
+    if (failure) expect((failure as Error).message).toBe('a hook failed');
   });
 
   it('a submit superforms would cancel for invalid data still posts, and the answer ends it: the form is novalidate', async () => {
