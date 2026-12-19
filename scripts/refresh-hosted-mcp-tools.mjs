@@ -16,7 +16,7 @@ import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const REPO = 'hadron-memory/hadron-server';
+const REPO = 'amalitlab/hadron-server';
 
 // The server's switch, from hadron-server#3208 (merge 99246d46): each module
 // binds `const off = offTeamTool(server)` and registers a disabled tool with

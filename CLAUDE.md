@@ -274,9 +274,9 @@ If the task cannot be loaded (no MCP or network access to Hadron), the six rules
 above are enough to proceed: follow them and note in the PR that the task was not
 consulted.
 
-Passing tests and reviews don't make a UI good: [#1105](https://github.com/hadron-memory/hadron-portal/issues/1105)
+Passing tests and reviews don't make a UI good: [#1105](https://github.com/amalitlab/hadron-portal/issues/1105)
 shipped green and still needed six UI fixes, filed as
-[#1108](https://github.com/hadron-memory/hadron-portal/issues/1108). Each one
+[#1108](https://github.com/amalitlab/hadron-portal/issues/1108). Each one
 breaks a rule above.
 
 ## Git and PR conventions

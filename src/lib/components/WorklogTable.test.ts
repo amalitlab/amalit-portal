@@ -36,7 +36,7 @@ function item(over: Partial<TeamWorkItem> = {}): TeamWorkItem {
     workerId: 'worker-1',
     tool: 'github',
     kind: 'pr',
-    ref: 'hadron-memory/hadron-portal#819',
+    ref: 'amalitlab/hadron-portal#819',
     action: 'merged',
     at: '2026-09-06T08:00:00.000Z',
     detail: null,
@@ -85,7 +85,7 @@ describe('WorklogTable', () => {
 
   it('never dedupes the per-ref fan-out, and labels it', () => {
     // Several worker sessions on one artifact is the FEATURE.
-    const shared = 'hadron-memory/hadron-portal#819';
+    const shared = 'amalitlab/hadron-portal#819';
     const html = rows([
       item({ nodeId: 'n1', sessionId: 's1', ref: shared }),
       item({ nodeId: 'n2', sessionId: 's2', ref: shared }),

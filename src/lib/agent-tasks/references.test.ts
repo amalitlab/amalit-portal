@@ -54,7 +54,7 @@ describe('neutralizeFormatChars (acceptance 2)', () => {
     ['CJK', 'ログインページを修正する'],
     ['Devanagari', 'लॉगिन पृष्ठ ठीक करें'],
     ['emoji without joiners', 'Ship it 🚀'],
-    ['a URL', 'https://github.com/hadron-memory/hadron-portal/issues/1575'],
+    ['a URL', 'https://github.com/amalitlab/hadron-portal/issues/1575'],
   ])('ordinary %s text is unchanged', (_name, text) => {
     expect(neutralizeFormatChars(text)).toBe(text);
   });

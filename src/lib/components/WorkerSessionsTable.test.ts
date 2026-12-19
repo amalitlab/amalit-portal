@@ -25,7 +25,7 @@ function session(over: Partial<WorkerSession> = {}): WorkerSession {
   return {
     id: 'sess-1',
     type: 'DEVELOPER',
-    repo: 'hadron-memory/hadron-portal',
+    repo: 'amalitlab/hadron-portal',
     branch: 'main',
     tool: 'claude-code',
     host: 'mac-01',
@@ -76,7 +76,7 @@ describe('WorkerSessionsTable', () => {
   it('renders every field the old row stacked into prose, as columns', () => {
     const html = body([session()]);
     for (const value of [
-      'hadron-memory/hadron-portal@main',
+      'amalitlab/hadron-portal@main',
       'claude-code',
       'mac-01',
       'claude-opus-5',

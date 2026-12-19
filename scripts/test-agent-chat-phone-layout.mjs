@@ -136,7 +136,7 @@ try {
             // src/routes/app/apps/[appId]/+page.svelte's Agent chat panel.
             // Without the nav the panel is ~200px wider than on the real page
             // at 640-900, which hid a 26px composer
-            // (https://github.com/hadron-memory/hadron-portal/pull/2090#issuecomment-6843123916).
+            // (https://github.com/amalitlab/hadron-portal/pull/2090#issuecomment-6843123916).
             document.body.innerHTML = `<div class="${shell.APP_SHELL_ROW}">
               <aside class="${shell.appShellNavClass(null)}"><nav>Nav</nav></aside>
               <div class="${shell.APP_SHELL_CONTENT}">
@@ -266,7 +266,7 @@ try {
       }
       // The root is a size container, which makes it the containing block
       // for position:fixed descendants
-      // (https://github.com/hadron-memory/hadron-portal/pull/2090#issuecomment-6844862382):
+      // (https://github.com/amalitlab/hadron-portal/pull/2090#issuecomment-6844862382):
       // a fixed overlay inside it would anchor to and clip at the panel. None
       // may exist; the delete dialog renders as the root's sibling (and is
       // opened on the list, above).
@@ -534,7 +534,7 @@ try {
       await refused.page.close();
 
       // ── Refused start after Back ────────────────────────────────────
-      // https://github.com/hadron-memory/hadron-portal/pull/2090#issuecomment-6843290025
+      // https://github.com/amalitlab/hadron-portal/pull/2090#issuecomment-6843290025
       // Back keeps the selected chat; a refused New chat from there must
       // still show its alert where the user is, not in the hidden pane.
       if (phone) {

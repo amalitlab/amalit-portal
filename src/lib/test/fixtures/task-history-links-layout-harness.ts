@@ -6,7 +6,7 @@
 import { mount } from 'svelte';
 import TaskHistory from '../../components/agent-tasks/TaskHistory.svelte';
 
-const LONG_URL = `https://github.com/hadron-memory/hadron-server-private/pull/36#issuecomment-${'6781474000'.repeat(6)}`;
+const LONG_URL = `https://github.com/amalitlab/hadron-server-private/pull/36#issuecomment-${'6781474000'.repeat(6)}`;
 const LONG_TEXT = `not-a-url-${'x'.repeat(96)}`;
 const NODE_URN = 'hrn:node:acme.com:reviews:aurora-verdict-2026-11-05-final';
 // portal#1922 BLIND P3-4: a node URN long enough that the shared chip must wrap

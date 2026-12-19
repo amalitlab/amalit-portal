@@ -62,7 +62,7 @@ export function mountAgentTaskCell(target: HTMLElement, row: AgentTaskCellRow) {
     // Legal long values: an id and a severity are provider labels, the text is free prose with an unbroken token.
     const items = [1, 2].map(i => ({ id: `F${i}-${'x'.repeat(40)}`, severity: 'a-severity-label-with-no-spaces-0123456789', text: `${LONG_TITLE} ${LONG_TITLE} and then some prose` }));
     const real = globalThis.fetch;
-    const dispositions = items.map(f => ({ findingId: f.id, disposition: 'deferred', reference: { kind: 'ISSUE', target: 'https://github.com/hadron-memory/hadron-portal/issues/2487', label: LONG_TITLE } }));
+    const dispositions = items.map(f => ({ findingId: f.id, disposition: 'deferred', reference: { kind: 'ISSUE', target: 'https://github.com/amalitlab/hadron-portal/issues/2487', label: LONG_TITLE } }));
     // Only the dispositions read is answered; any other request fails loudly instead of getting a wrong-shaped page.
     globalThis.fetch = (async (input: RequestInfo | URL) => {
       if (!String(input instanceof Request ? input.url : input).endsWith('/dispositions')) throw new Error(`agent-tasks-cell-harness: unexpected fetch ${String(input)}`);

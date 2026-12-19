@@ -4,7 +4,7 @@ SvelteKit SaaS frontend for [Hadron](https://hadrongraph.io) — a knowledge gra
 
 Serves both consumers (browse marketplace, one-click setup) and teams (org management, memory sync, role-based access). The UI adapts automatically: users with only a personal workspace see a simplified consumer experience; users with organizations see the full enterprise navigation.
 
-Connects to the [hadron-server](https://github.com/hadron-memory/hadron-server) GraphQL API.
+Connects to the [hadron-server](https://github.com/amalitlab/hadron-server) GraphQL API.
 
 ## Tech stack
 
@@ -20,7 +20,7 @@ Connects to the [hadron-server](https://github.com/hadron-memory/hadron-server) 
 
 - Node.js ≥ 22 (see `.nvmrc`)
 - [pnpm](https://pnpm.io/) ≥ 10
-- [hadron-server](https://github.com/hadron-memory/hadron-server) running (defaults to `http://localhost:4000`)
+- [hadron-server](https://github.com/amalitlab/hadron-server) running (defaults to `http://localhost:4000`)
 
 ## Setup
 

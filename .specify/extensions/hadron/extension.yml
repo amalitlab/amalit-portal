@@ -5,8 +5,8 @@ extension:
   name: "Hadron Memory Integration"
   version: "0.1.0"
   description: "Recall, review, and capture institutional knowledge in the Hadron Graph at Spec Kit hook points."
-  author: hadron-memory
-  repository: https://github.com/hadron-memory/spec-kits
+  author: amalitlab
+  repository: https://github.com/amalitlab/spec-kits
   license: MIT
 
 requires:

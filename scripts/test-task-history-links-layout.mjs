@@ -151,7 +151,7 @@ try {
       for (const kind of ['run', 'url', 'task', 'chip']) {
         assert.ok(measured.some((a) => a.kind === kind), `${label}: no ${kind} anchor on the page ${JSON.stringify(measured)}`);
       }
-      const longUrl = measured.filter((a) => a.href.startsWith('https://github.com/hadron-memory/'));
+      const longUrl = measured.filter((a) => a.href.startsWith('https://github.com/amalitlab/'));
       assert.equal(longUrl.length, 1, `${label}: expected exactly one long-url anchor ${JSON.stringify(measured)}`);
 
       if (coarse) {

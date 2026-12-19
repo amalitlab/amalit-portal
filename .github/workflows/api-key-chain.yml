@@ -35,7 +35,7 @@ jobs:
           path: portal
       - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7
         with:
-          repository: hadron-memory/hadron-server
+          repository: amalitlab/hadron-server
           ref: 8e79665852e7f4e4033ca32a220c48cc7d4305b6 # tests/e2e/server-revision.txt
           path: server-fixture
           persist-credentials: false

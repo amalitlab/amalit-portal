@@ -1,7 +1,7 @@
 # Locally produced amber-guard bindings (#3149)
 
 Read at `main` f07cae7bc3. Scope: groups 3 and 4 of the
-[#3124 inventory](https://github.com/hadron-memory/hadron-portal/issues/3124#issuecomment-7655123230):
+[#3124 inventory](https://github.com/amalitlab/hadron-portal/issues/3124#issuecomment-7655123230):
 38 unresolved entries, 41 occurrences, whose values come from maps, helpers, derived
 values, local data, snippet arguments and one `classList.toggle`. No production colour or
 markup changed.
