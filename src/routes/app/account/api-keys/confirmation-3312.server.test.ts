@@ -39,6 +39,13 @@ describe('portal#3312 createUserApiKey', () => {
     expect(data(await actions.create(create())).confirmation).toEqual({ kind: 'registration' });
   });
 
+  it('PASSKEY_COOLING_OFF: the passkey is too new; nothing was made, and the end is shown', async () => {
+    request.mockRejectedValueOnce(refusal({ code: 'PASSKEY_COOLING_OFF', windowEndsAt: '2026-12-20T12:00:00.000Z' }));
+    const result = data(await actions.create(create()));
+    expect(result.confirmation).toEqual({ kind: 'cooling-off', windowEndsAt: '2026-12-20T12:00:00.000Z' });
+    expect(result.rawKey).toBeUndefined();
+  });
+
   it('ACT_CONFIRMATION_LIMIT: too many open requests', async () => {
     request.mockRejectedValueOnce(refusal({ code: 'ACT_CONFIRMATION_LIMIT' }));
     expect(data(await actions.create(create())).confirmation).toEqual({ kind: 'limit' });

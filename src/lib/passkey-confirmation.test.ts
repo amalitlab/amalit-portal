@@ -24,6 +24,14 @@ describe('passkeyConfirmation', () => {
     expect(passkeyConfirmation(err({ code: 'PASSKEY_REGISTRATION_REQUIRED' }))).toEqual({ kind: 'registration' });
   });
 
+  it('every passkey still in its first window: cooling-off, with when it ends (server head 8e9bfc05)', () => {
+    expect(passkeyConfirmation(err({ code: 'PASSKEY_COOLING_OFF', windowEndsAt: '2026-12-20T12:00:00.000Z' }))).toEqual({ kind: 'cooling-off', windowEndsAt: '2026-12-20T12:00:00.000Z' });
+  });
+
+  it.each([undefined, 42, 'tomorrow', '2026-12-20', '2026-12-20T12:00:00Z<script>'])('cooling-off with an unusable end (%j) still says cooling-off, with no time', (windowEndsAt) => {
+    expect(passkeyConfirmation(err({ code: 'PASSKEY_COOLING_OFF', windowEndsAt }))).toEqual({ kind: 'cooling-off', windowEndsAt: null });
+  });
+
   it('a 6th open request: the limit', () => {
     expect(passkeyConfirmation(err({ code: 'ACT_CONFIRMATION_LIMIT' }))).toEqual({ kind: 'limit' });
   });

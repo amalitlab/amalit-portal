@@ -13,6 +13,9 @@
     testid?: string;
   } = $props();
   const registerUrl = passkeyRegisterUrl();
+  // A fixed zone and locale, so the server render and the browser agree.
+  const untilFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'UTC' });
+  const until = $derived(confirmation.kind === 'cooling-off' && confirmation.windowEndsAt ? `${untilFormat.format(new Date(confirmation.windowEndsAt))} UTC` : null);
 
   const linkClass = 'font-medium underline underline-offset-2';
 </script>
@@ -39,6 +42,9 @@
     <p class="mt-2">
       <a href={registerUrl} target="_blank" rel="noopener noreferrer" class={linkClass} data-testid="{testid}-register">{s.register()}<span class="sr-only"> {s.opensNewTab()}</span></a>
     </p>
+  {:else if confirmation.kind === 'cooling-off'}
+    <p class="font-semibold">{s.coolingOffHeading()}</p>
+    <p class="mt-1">{s.coolingOff()}{#if until} {s.coolingOffUntil(until)}{/if}</p>
   {:else}
     <p class="font-semibold">{s.limitHeading()}</p>
     <p class="mt-1">{s.limit()}</p>

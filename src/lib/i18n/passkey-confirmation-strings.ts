@@ -25,6 +25,9 @@ export const passkeyConfirmationStrings = {
   registrationHeading: (): string => t('passkey-confirmation.registration.heading', 'Register a passkey first'),
   registration: (): string => t('passkey-confirmation.registration.body', 'This needs a passkey, and you have none yet. Register one, then try again.'),
   register: (): string => t('passkey-confirmation.registration.link', 'Register a passkey'),
+  coolingOffHeading: (): string => t('passkey-confirmation.cooling-off.heading', 'Your passkey is new'),
+  coolingOff: (): string => t('passkey-confirmation.cooling-off.body', 'A new passkey has a short waiting period before it can confirm this. Nothing was changed.'),
+  coolingOffUntil: (when: string): string => t('passkey-confirmation.cooling-off.until', 'Try again after {when}.', { when }),
   limitHeading: (): string => t('passkey-confirmation.limit.heading', 'Too many confirmations waiting'),
   limit: (): string => t('passkey-confirmation.limit.body', 'You have several confirmations waiting. Finish one, or wait for them to expire, then try again.'),
 };

@@ -52,6 +52,19 @@ describe('registration and limit', () => {
     expect(a.target).toBe('_blank');
   });
 
+  it('cooling-off: says nothing was changed and when to try again, in UTC; with no time it still says so', async () => {
+    const withEnd = await show({ kind: 'cooling-off', windowEndsAt: '2026-12-20T12:00:00.000Z' }, 'api-key');
+    expect(withEnd.text).toContain('Your passkey is new');
+    expect(withEnd.text).toContain('Nothing was changed');
+    expect(withEnd.text).toContain('20 Dec 2026');
+    expect(withEnd.text).toContain('UTC');
+    expect(withEnd.root.querySelector('a')).toBeNull();
+    mounted!.unmount();
+    const noEnd = await show({ kind: 'cooling-off', windowEndsAt: null }, 'api-key');
+    expect(noEnd.text).toContain('Your passkey is new');
+    expect(noEnd.text).not.toContain('UTC');
+  });
+
   it('limit: says to finish or wait, with no link', async () => {
     const { root, text } = await show({ kind: 'limit' }, 'api-key');
     expect(text).toContain('Too many confirmations waiting');
