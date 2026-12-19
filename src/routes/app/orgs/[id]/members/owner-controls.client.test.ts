@@ -148,7 +148,7 @@ describe('portal#3312 pending OWNER acts', () => {
     await tick(2);
     return m.target;
   }
-  const PENDING = { kind: 'pending', ceremonyUrl: 'https://hadronmemory.com/confirmations/r1' };
+  const PENDING = { kind: 'pending', ceremonyUrl: 'http://localhost:4000/confirmations/r1' };
 
   it.each([
     ['addOrgMember', 'add-member-confirmation', 'has not been granted yet'],
@@ -159,16 +159,32 @@ describe('portal#3312 pending OWNER acts', () => {
     const notices = [...t.querySelectorAll('[data-testid$="-member-confirmation"]')];
     expect(notices.map((n) => n.getAttribute('data-testid'))).toEqual([testid]);
     expect(notices[0].textContent).toContain(phrase);
-    expect(notices[0].querySelector('a')!.getAttribute('href')).toBe('https://hadronmemory.com/confirmations/r1');
+    expect(notices[0].querySelector('a')!.getAttribute('href')).toBe('http://localhost:4000/confirmations/r1');
     expect(t.textContent).not.toContain('Member added');
     expect(t.textContent).not.toContain('unique invite link');
   });
 
+  it.each([
+    ['addOrgMember', 'add-member-confirmation'],
+    ['updateOrgMember', 'update-member-confirmation'],
+    ['inviteOrgMember', 'invite-member-confirmation'],
+  ] as const)('%s: no passkey, cooling-off and the limit each show in the same place, nothing as done', async (kind, testid) => {
+    for (const [confirmation, phrase] of [
+      [{ kind: 'registration' }, 'Register a passkey first'],
+      [{ kind: 'cooling-off', windowEndsAt: '2026-12-20T12:00:00.000Z' }, '2026-12-20 12:00 UTC'],
+      [{ kind: 'limit' }, 'Too many confirmations waiting'],
+      [{ kind: 'unavailable' }, 'Sign in as yourself'],
+    ] as const) {
+      const t = await mountWithForm(kind, confirmation);
+      expect(t.querySelector(`[data-testid="${testid}"]`)!.textContent).toContain(phrase);
+      expect(t.textContent).not.toContain('Member added');
+      expect(t.textContent).not.toContain('unique invite link');
+      mounted.pop()!.unmount();
+    }
+  });
+
   it('with no answer there is no notice', async () => {
-    const t = await mountWithForm('addOrgMember', PENDING);
-    mounted.pop()!.unmount();
     const clean = await mountMembers('OWNER');
     expect(clean.querySelector('[data-testid$="-member-confirmation"]')).toBeNull();
-    expect(t).toBeTruthy();
   });
 });

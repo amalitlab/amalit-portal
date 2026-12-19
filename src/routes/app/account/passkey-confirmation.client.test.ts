@@ -24,10 +24,10 @@ function mountWith(form: Record<string, unknown> | null) {
 
 describe('portal#3312 account deletion', () => {
   it('pending: the notice with the link, no delete form, no error', () => {
-    const root = mountWith({ deleteConfirmation: { kind: 'pending', ceremonyUrl: 'https://hadronmemory.com/confirmations/r1' } });
+    const root = mountWith({ deleteConfirmation: { kind: 'pending', ceremonyUrl: 'http://localhost:4000/confirmations/r1' } });
     const notice = root.querySelector('[data-testid="delete-account-confirmation"]')!;
     expect(notice.textContent).toContain('has not been deleted');
-    expect(notice.querySelector('a')!.getAttribute('href')).toBe('https://hadronmemory.com/confirmations/r1');
+    expect(notice.querySelector('a')!.getAttribute('href')).toBe('http://localhost:4000/confirmations/r1');
     expect(root.querySelector('form[action="?/deleteAccount"]')).toBeNull();
     expect(root.textContent).not.toContain('Type DELETE');
   });
@@ -35,6 +35,16 @@ describe('portal#3312 account deletion', () => {
   it('no passkey: says to register first and keeps the delete control', () => {
     const root = mountWith({ deleteConfirmation: { kind: 'registration' } });
     expect(root.querySelector('[data-testid="delete-account-confirmation"]')!.textContent).toContain('Register a passkey first');
+    expect(root.querySelector('form[action="?/deleteAccount"]')).not.toBeNull();
+  });
+
+  it.each([
+    [{ kind: 'unavailable' }, 'Sign in as yourself'],
+    [{ kind: 'cooling-off', windowEndsAt: '2026-12-20T12:00:00.000Z' }, '2026-12-20 12:00 UTC'],
+    [{ kind: 'limit' }, 'Too many confirmations waiting'],
+  ])('%j: shows the notice and keeps the delete control', (deleteConfirmation, phrase) => {
+    const root = mountWith({ deleteConfirmation });
+    expect(root.querySelector('[data-testid="delete-account-confirmation"]')!.textContent).toContain(phrase);
     expect(root.querySelector('form[action="?/deleteAccount"]')).not.toBeNull();
   });
 

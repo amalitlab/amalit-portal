@@ -5,19 +5,29 @@
  * PASSKEY_REGISTRATION_REQUIRED: no passkey. ACT_CONFIRMATION_LIMIT: a 6th open request.
  */
 import { describe, expect, it } from 'vitest';
+import { env } from '$env/dynamic/public';
+import { afterEach } from 'vitest';
 import { passkeyConfirmation } from './passkey-confirmation';
+
+afterEach(() => {
+  delete env.PUBLIC_SERVER_URL;
+});
 
 const err = (extensions: Record<string, unknown>, message = 'refused') => ({ response: { errors: [{ message, extensions }] }, request: {} });
 const ID = '01a28c77c33a734c903a63fce7611cf8';
-const LINK = `https://hadronmemory.com/confirmations/${ID}`;
+const LINK = `http://localhost:4000/confirmations/${ID}`;
 
 describe('passkeyConfirmation', () => {
   it('a person acting as themselves: pending, with the ceremony link', () => {
     expect(passkeyConfirmation(err({ code: 'PASSKEY_CONFIRMATION_REQUIRED', requestId: ID, ceremonyUrl: LINK }))).toEqual({ kind: 'pending', ceremonyUrl: LINK });
   });
 
-  it('a worker session, App key, run or impersonation: pending with no link', () => {
-    expect(passkeyConfirmation(err({ code: 'PASSKEY_CONFIRMATION_REQUIRED' }))).toEqual({ kind: 'pending', ceremonyUrl: null });
+  it('a worker session, App key, run or impersonation: nothing staged, so unavailable, not pending', () => {
+    expect(passkeyConfirmation(err({ code: 'PASSKEY_CONFIRMATION_REQUIRED' }))).toEqual({ kind: 'unavailable' });
+  });
+
+  it('a request id with a link that fails the check: still pending, with no link', () => {
+    expect(passkeyConfirmation(err({ code: 'PASSKEY_CONFIRMATION_REQUIRED', requestId: ID, ceremonyUrl: 'https://evil.example/x' }))).toEqual({ kind: 'pending', ceremonyUrl: null });
   });
 
   it('no passkey registered: registration first', () => {
@@ -38,7 +48,7 @@ describe('passkeyConfirmation', () => {
 
   it.each([
     ['a link on another path', `https://hadronmemory.com/passkeys/register`],
-    ['a link for another request id', 'https://hadronmemory.com/confirmations/other-id'],
+    ['a link for another request id', 'http://localhost:4000/confirmations/other-id'],
     ['a link with a query', `${LINK}?next=https://evil.example`],
     ['a link with a fragment', `${LINK}#x`],
     ['a link with credentials', `https://user:pw@hadronmemory.com/confirmations/${ID}`],
@@ -49,13 +59,31 @@ describe('passkeyConfirmation', () => {
     expect(passkeyConfirmation(err({ code: 'PASSKEY_CONFIRMATION_REQUIRED', requestId: ID, ceremonyUrl }))).toEqual({ kind: 'pending', ceremonyUrl: null });
   });
 
-  it('a link with no request id to match is not rendered', () => {
-    expect(passkeyConfirmation(err({ code: 'PASSKEY_CONFIRMATION_REQUIRED', ceremonyUrl: LINK }))).toEqual({ kind: 'pending', ceremonyUrl: null });
+  it('a link with no request id to match is not rendered, and nothing is pending', () => {
+    expect(passkeyConfirmation(err({ code: 'PASSKEY_CONFIRMATION_REQUIRED', ceremonyUrl: LINK }))).toEqual({ kind: 'unavailable' });
   });
 
-  it('a local http server link is kept (dev stack)', () => {
-    const local = `http://localhost:4000/confirmations/${ID}`;
-    expect(passkeyConfirmation(err({ code: 'PASSKEY_CONFIRMATION_REQUIRED', requestId: ID, ceremonyUrl: local }))).toEqual({ kind: 'pending', ceremonyUrl: local });
+  it('a link on the configured server is kept, https or a local http server alike', () => {
+    expect(passkeyConfirmation(err({ code: 'PASSKEY_CONFIRMATION_REQUIRED', requestId: ID, ceremonyUrl: LINK }))).toEqual({ kind: 'pending', ceremonyUrl: LINK });
+    env.PUBLIC_SERVER_URL = 'https://hadronmemory.com/';
+    const live = `https://hadronmemory.com/confirmations/${ID}`;
+    expect(passkeyConfirmation(err({ code: 'PASSKEY_CONFIRMATION_REQUIRED', requestId: ID, ceremonyUrl: live }))).toEqual({ kind: 'pending', ceremonyUrl: live });
+  });
+
+  it('http on a real host is not a link (the server is https there)', () => {
+    env.PUBLIC_SERVER_URL = 'https://hadronmemory.com';
+    expect(passkeyConfirmation(err({ code: 'PASSKEY_CONFIRMATION_REQUIRED', requestId: ID, ceremonyUrl: `http://hadronmemory.com/confirmations/${ID}` }))).toEqual({ kind: 'pending', ceremonyUrl: null });
+  });
+
+  it('an id that needs encoding is matched as the encoded path segment the server would write', () => {
+    const id = 'a b';
+    const href = 'http://localhost:4000/confirmations/a%20b';
+    expect(passkeyConfirmation(err({ code: 'PASSKEY_CONFIRMATION_REQUIRED', requestId: id, ceremonyUrl: href }))).toEqual({ kind: 'pending', ceremonyUrl: href });
+  });
+
+  it('an id with path characters cannot be matched by a path that climbs', () => {
+    const odd = 'a/../b';
+    expect(passkeyConfirmation(err({ code: 'PASSKEY_CONFIRMATION_REQUIRED', requestId: odd, ceremonyUrl: 'http://localhost:4000/confirmations/a/../b' }))).toEqual({ kind: 'pending', ceremonyUrl: null });
   });
 
   it.each([

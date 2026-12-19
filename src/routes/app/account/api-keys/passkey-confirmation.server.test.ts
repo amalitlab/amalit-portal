@@ -9,7 +9,7 @@ vi.mock('$lib/server/api', () => ({ gqlClient: () => ({ request }) }));
 import { actions } from './+page.server';
 
 const ID = '01a28c77c33a734c903a63fce7611cf8';
-const LINK = `https://hadronmemory.com/confirmations/${ID}`;
+const LINK = `http://localhost:4000/confirmations/${ID}`;
 const refusal = (extensions: Record<string, unknown>) => ({ response: { errors: [{ message: 'server words', extensions }] }, request: {} });
 const create = (label = 'laptop') => {
   const fd = new FormData();

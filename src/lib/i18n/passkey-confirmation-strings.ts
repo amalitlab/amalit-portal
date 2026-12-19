@@ -16,10 +16,17 @@ export const passkeyConfirmationStrings = {
       case 'owner-grant':
         return t('passkey-confirmation.pending.owner-grant', 'The Owner role has not been granted yet. Confirm with your passkey to grant it.');
       case 'owner-invite':
-        return t('passkey-confirmation.pending.owner-invite', 'The invitation has not been created yet. Confirm with your passkey to create it. The confirmation page shows the invitation code once; this page has no invite link.');
+        return t('passkey-confirmation.pending.owner-invite', 'The invitation has not been created yet. Confirm with your passkey to create it. The confirmation page shows the invitation code once. No invite link is shown here.');
+      default: {
+        const unhandled: never = act;
+        throw new Error(`Unknown passkey act: ${String(unhandled)}`);
+      }
     }
   },
-  pendingNoLink: (): string => t('passkey-confirmation.pending.no-link', 'This session cannot be confirmed with a passkey. Sign in as yourself and try again.'),
+  // A request IS waiting, but its link failed the check, so none is shown. Asking again adds another waiting request.
+  pendingNoLink: (): string => t('passkey-confirmation.pending.no-link', 'A confirmation is waiting, but its link could not be checked, so it is not shown here. Asking again adds another waiting confirmation.'),
+  unavailableHeading: (): string => t('passkey-confirmation.unavailable.heading', 'Needs you, signed in as yourself'),
+  unavailable: (): string => t('passkey-confirmation.unavailable.body', 'This session cannot confirm with a passkey, and nothing was changed. Sign in as yourself and try again.'),
   open: (): string => t('passkey-confirmation.open', 'Open the confirmation page'),
   opensNewTab: (): string => t('passkey-confirmation.opens-new-tab', '(opens on the server in a new tab)'),
   registrationHeading: (): string => t('passkey-confirmation.registration.heading', 'Register a passkey first'),

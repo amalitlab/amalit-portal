@@ -13,15 +13,18 @@
     testid?: string;
   } = $props();
   const registerUrl = passkeyRegisterUrl();
-  // A fixed zone and locale, so the server render and the browser agree.
-  const untilFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'UTC' });
-  const until = $derived(confirmation.kind === 'cooling-off' && confirmation.windowEndsAt ? `${untilFormat.format(new Date(confirmation.windowEndsAt))} UTC` : null);
+  // A fixed, locale-neutral form (the server's own instant, in UTC), so the server render and the browser agree.
+  const until = $derived(
+    confirmation.kind === 'cooling-off' && confirmation.windowEndsAt
+      ? `${new Date(confirmation.windowEndsAt).toISOString().slice(0, 16).replace('T', ' ')} UTC`
+      : null,
+  );
 
   const linkClass = 'font-medium underline underline-offset-2';
 </script>
 
 <div
-  role="status"
+  role={confirmation.kind === 'pending' ? 'status' : 'alert'}
   data-testid={testid}
   data-kind={confirmation.kind}
   class="max-w-3xl rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100"
@@ -36,6 +39,9 @@
     {:else}
       <p class="mt-1">{s.pendingNoLink()}</p>
     {/if}
+  {:else if confirmation.kind === 'unavailable'}
+    <p class="font-semibold">{s.unavailableHeading()}</p>
+    <p class="mt-1">{s.unavailable()}</p>
   {:else if confirmation.kind === 'registration'}
     <p class="font-semibold">{s.registrationHeading()}</p>
     <p class="mt-1">{s.registration()}</p>
@@ -44,7 +50,7 @@
     </p>
   {:else if confirmation.kind === 'cooling-off'}
     <p class="font-semibold">{s.coolingOffHeading()}</p>
-    <p class="mt-1">{s.coolingOff()}{#if until} {s.coolingOffUntil(until)}{/if}</p>
+    <p class="mt-1">{s.coolingOff()}{#if until}{' '}{s.coolingOffUntil(until)}{/if}</p>
   {:else}
     <p class="font-semibold">{s.limitHeading()}</p>
     <p class="mt-1">{s.limit()}</p>

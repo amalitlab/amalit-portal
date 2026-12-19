@@ -353,7 +353,7 @@ describe('account load: the passkey-registration link (portal#1022)', () => {
 
 describe('account deleteAccount action: a passkey is asked for (portal#3312, hadron-server#7225)', () => {
   const ID = '01a28c77c33a734c903a63fce7611cf8';
-  const LINK = `https://hadronmemory.com/confirmations/${ID}`;
+  const LINK = `http://localhost:4000/confirmations/${ID}`;
   const refusal = (extensions: Record<string, unknown>) => ({ response: { errors: [{ message: 'server words', extensions }] }, request: {} });
 
   it('PASSKEY_CONFIRMATION_REQUIRED: shown as pending; the session stays, the cookie stays, nothing redirects', async () => {
@@ -369,7 +369,7 @@ describe('account deleteAccount action: a passkey is asked for (portal#3312, had
 
   it('PASSKEY_REGISTRATION_REQUIRED and ACT_CONFIRMATION_LIMIT keep the account and say what to do', async () => {
     const actions = await importActions();
-    for (const [code, kind] of [['PASSKEY_REGISTRATION_REQUIRED', 'registration'], ['ACT_CONFIRMATION_LIMIT', 'limit']] as const) {
+    for (const [code, kind] of [['PASSKEY_REGISTRATION_REQUIRED', 'registration'], ['ACT_CONFIRMATION_LIMIT', 'limit'], ['PASSKEY_CONFIRMATION_REQUIRED', 'unavailable']] as const) {
       mockRequest.mockRejectedValueOnce(refusal({ code }));
       const { ev, cookies } = deleteActionEv({ fields: { confirm: 'DELETE' } });
       expect(await actions.deleteAccount(ev)).toMatchObject({ deleteConfirmation: { kind } });

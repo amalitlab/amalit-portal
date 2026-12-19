@@ -444,7 +444,7 @@ describe('org members leave refusals (#3328)', () => {
 
 describe('OWNER doors: a passkey is asked for (portal#3312, hadron-server#7225)', () => {
   const ID = '01a28c77c33a734c903a63fce7611cf8';
-  const LINK = `https://hadronmemory.com/confirmations/${ID}`;
+  const LINK = `http://localhost:4000/confirmations/${ID}`;
   const refusal = (extensions: Record<string, unknown>) => ({ response: { errors: [{ message: 'server words', extensions }] }, request: {} });
   const pending = () => refusal({ code: 'PASSKEY_CONFIRMATION_REQUIRED', requestId: ID, ceremonyUrl: LINK });
   const data = (r: unknown) => (r as { data?: Record<string, unknown> }).data ?? (r as Record<string, unknown>);
@@ -464,11 +464,21 @@ describe('OWNER doors: a passkey is asked for (portal#3312, hadron-server#7225)'
     expect(JSON.stringify(result)).not.toContain('Member updated');
   });
 
-  it.each(['add', 'update'] as const)('%s: no passkey registered says to register one first', async (action) => {
+  it.each(['add', 'update', 'invite'] as const)('%s: no passkey registered says to register one first', async (action) => {
     mockRequest.mockRejectedValueOnce(refusal({ code: 'PASSKEY_REGISTRATION_REQUIRED' }));
     const { actions } = await importMod();
-    const result = data(await (actions[action] as (e: unknown) => Promise<unknown>)(actionEv({ userId: 'u2', role: 'OWNER' })));
+    const fields: Record<string, string> = action === 'invite' ? { name: 'Ada', email: 'ada@example.test', memberRole: 'OWNER' } : { userId: 'u2', role: 'OWNER' };
+    const result = data(await (actions[action] as (e: unknown) => Promise<unknown>)(actionEv(fields)));
     expect(result.confirmation).toEqual({ kind: 'registration' });
+    expect(result.inviteUrl).toBeUndefined();
+  });
+
+  it.each(['add', 'update', 'invite'] as const)('%s: a worker session (a refusal with no request) is unavailable, not pending', async (action) => {
+    mockRequest.mockRejectedValueOnce(refusal({ code: 'PASSKEY_CONFIRMATION_REQUIRED' }));
+    const { actions } = await importMod();
+    const fields: Record<string, string> = action === 'invite' ? { name: 'Ada', email: 'ada@example.test', memberRole: 'OWNER' } : { userId: 'u2', role: 'OWNER' };
+    const result = data(await (actions[action] as (e: unknown) => Promise<unknown>)(actionEv(fields)));
+    expect(result.confirmation).toEqual({ kind: 'unavailable' });
   });
 
   it('a role other than OWNER is unchanged: it acts in the call and reports success', async () => {

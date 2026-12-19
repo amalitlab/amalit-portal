@@ -43,11 +43,13 @@
 
   // portal#3312: where the server asks for a passkey the OWNER grant or invitation is not done in the call. The action
   // answers the form it was sent with, plus the confirmation; each door shows it in its own place.
-  const confirmationOf = (kind: string): PasskeyConfirmation | null =>
-    form && 'confirmation' in form && submittedForm(form, kind as never) ? (form.confirmation as PasskeyConfirmation) : null;
-  const addConfirmation = $derived(confirmationOf('addOrgMember'));
-  const updateConfirmation = $derived(confirmationOf('updateOrgMember'));
-  const inviteConfirmation = $derived(confirmationOf('inviteOrgMember'));
+  function confirmationOf<T extends { _kind?: string }>(kind: T['_kind']): PasskeyConfirmation | null {
+    const answer = form && typeof form === 'object' && 'confirmation' in form ? (form.confirmation as PasskeyConfirmation) : null;
+    return answer && submittedForm<T>(form, kind) ? answer : null;
+  }
+  const addConfirmation = $derived(confirmationOf<AddOrgMemberForm>('addOrgMember'));
+  const updateConfirmation = $derived(confirmationOf<UpdateOrgMemberForm>('updateOrgMember'));
+  const inviteConfirmation = $derived(confirmationOf<InviteMemberForm>('inviteOrgMember'));
   const org = $derived(data.org);
   const members = $derived((org.members ?? []) as OrgMember[]);
 
