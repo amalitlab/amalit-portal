@@ -1,7 +1,7 @@
 # Worker model in the portal — staff lists, casting, attribution
 
-Design-as-built for [hadron-portal#715](https://github.com/hadron-memory/hadron-portal/issues/715),
-the portal companion to [hadron-server#974](https://github.com/hadron-memory/hadron-server/issues/974).
+Design-as-built for [hadron-portal#715](https://github.com/amalitlab/hadron-portal/issues/715),
+the portal companion to [hadron-server#974](https://github.com/amalitlab/hadron-server/issues/974).
 
 - **Law:** `cor:dmo:050:11` (Worker), `cor:agt:020` v0.0.3
 - **Design of record:** hadron-concept `design-discussions/hadron-platform/2026-08-14-agent-persona-scoping`

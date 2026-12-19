@@ -42,7 +42,7 @@ const NAMES = {
   spaced: { name: 'Alexandria Montgomery-Featherstonehaugh Jr', ms: HOUR },
   handle: { name: '@' + 'x'.repeat(55), ms: HOUR },
 };
-// What the short name takes on main (acceptance 5 and 6 of https://github.com/hadron-memory/hadron-portal/issues/3132#issuecomment-7654491967):
+// What the short name takes on main (acceptance 5 and 6 of https://github.com/amalitlab/hadron-portal/issues/3132#issuecomment-7654491967):
 // the banner is no taller than this for the short name. Acceptance 5 names 320 and 390 (touch, where Stop is 44px tall);
 // 640 is acceptance 6.
 const SHORT_HEIGHT = { 320: 137, 390: 97, 640: 63 };

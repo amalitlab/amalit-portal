@@ -464,7 +464,7 @@ export function isAlarm(e: Pick<AgentTeamEvent, 'severity'>): boolean {
  * so no reason is shown.
  */
 // hadron-server names this event in its start-failure emitter:
-// https://github.com/hadron-memory/hadron-server/blob/5fd87a80/src/lib/desiredState/desiredStart.ts#L44
+// https://github.com/amalitlab/hadron-server/blob/5fd87a80/src/lib/desiredState/desiredStart.ts#L44
 // It is task-less and concerns a subject worker; see
 // hrn:node:hadronmemory.com:specs:cor:agt:050:11 and hrn:node:hadronmemory.com:specs:cor:agt:070:08.
 export const START_FAILING_ALARM_TYPE = 'alarm.start-failing';

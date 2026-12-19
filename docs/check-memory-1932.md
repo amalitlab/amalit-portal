@@ -34,8 +34,8 @@ V8's reported total limit includes young-generation overhead above old space.
 
 Hosted control references (preserve failed attempts, not merely retries):
 
-- Main: https://github.com/hadron-memory/hadron-portal/actions/runs/42968886778
-- PR #1913: https://github.com/hadron-memory/hadron-portal/actions/runs/42969348884
+- Main: https://github.com/amalitlab/hadron-portal/actions/runs/42968886778
+- PR #1913: https://github.com/amalitlab/hadron-portal/actions/runs/42969348884
 
 ## Visibility and limits
 

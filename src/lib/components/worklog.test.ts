@@ -18,7 +18,7 @@ function item(over: Partial<TeamWorkItem> = {}): TeamWorkItem {
     workerId: 'w1',
     tool: 'github',
     kind: 'pr',
-    ref: 'hadron-memory/hadron-portal#738',
+    ref: 'amalitlab/hadron-portal#738',
     action: 'opened',
     at: '2026-08-17T11:00:00Z',
     detail: null,

@@ -11,7 +11,7 @@ name: CI
 # green. Seven PRs merged on 2026-08-17/18 reported "CI green" truthfully and
 # far more weakly than it sounded.
 #
-# This buys VISIBILITY, not enforcement: no repo in the hadron-memory org has a
+# This buys VISIBILITY, not enforcement: no repo in the amalitlab org has a
 # required status check (branch protection is unavailable on the org's plan for
 # the private repos), so a red run does not block a merge — whoever merges still
 # has to read the conclusions. See

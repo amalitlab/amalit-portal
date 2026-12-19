@@ -24,9 +24,9 @@ const findings = [
   { id: 'F5', severity: 'P2', text: 'Not decided yet.' },
 ];
 const set = (fail) => fail ? { kind: 'failed' } : { kind: 'ok', total: 4, items: [
-  { findingId: 'F1', disposition: 'fixed', reference: { kind: 'PULL_REQUEST', target: 'https://github.com/hadron-memory/hadron-portal/pull/1772', label: 'the fix' } },
+  { findingId: 'F1', disposition: 'fixed', reference: { kind: 'PULL_REQUEST', target: 'https://github.com/amalitlab/hadron-portal/pull/1772', label: 'the fix' } },
   { findingId: 'F2', disposition: 'accepted', reference: null },
-  { findingId: 'F3', disposition: 'deferred', reference: { kind: 'ISSUE', target: 'https://github.com/hadron-memory/hadron-portal/issues/2111', label: null } },
+  { findingId: 'F3', disposition: 'deferred', reference: { kind: 'ISSUE', target: 'https://github.com/amalitlab/hadron-portal/issues/2111', label: null } },
   { findingId: 'F4', disposition: 'rejected', reference: null },
 ] };
 window.scenario = async ({ canWrite = true, fail = false } = {}) => {

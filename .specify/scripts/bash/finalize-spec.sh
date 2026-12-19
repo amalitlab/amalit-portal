@@ -8,7 +8,7 @@
 #
 # OPTIONS:
 #   --spec <id>     Spec ID, e.g. "005-agent-subscription"
-#   --org <name>    GitHub org name (default: hadron-memory)
+#   --org <name>    GitHub org name (default: amalitlab)
 #   --json          Emit JSON (default; only flag for clarity)
 #   --help, -h      Show help message
 #
@@ -30,7 +30,7 @@
 set -e
 
 SPEC_ID=""
-ORG="hadron-memory"
+ORG="amalitlab"
 
 for arg in "$@"; do
   case "$arg" in

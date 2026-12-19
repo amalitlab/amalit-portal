@@ -8,7 +8,7 @@ import { eventSentence } from './events';
 
 const ev = (type: string, payload: Record<string, unknown> = {}) => ({ type, payload, subjectWorker: null });
 const HEAD = '92bc8add2930cc83db999780f7086357e0700602';
-const PR = 'https://github.com/hadron-memory/hadron-portal/pull/1702';
+const PR = 'https://github.com/amalitlab/hadron-portal/pull/1702';
 
 describe('PR-protocol events', () => {
   it('review.scheduled lists the slots', () => {

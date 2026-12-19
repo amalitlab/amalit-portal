@@ -240,7 +240,7 @@ describe('worker page sections (#737)', () => {
   const SESSION = {
     id: 's-1',
     type: 'DEVELOPER',
-    repo: 'hadron-memory/hadron-portal',
+    repo: 'amalitlab/hadron-portal',
     branch: 'main',
     tool: 'claude-code',
     host: 'laptop',
@@ -263,7 +263,7 @@ describe('worker page sections (#737)', () => {
     workerId: 'w-1',
     tool: 'github',
     kind: 'pr',
-    ref: 'hadron-memory/hadron-portal#749',
+    ref: 'amalitlab/hadron-portal#749',
     action: 'opened',
     at: '2026-08-20T10:00:00Z',
     detail: null,

@@ -81,7 +81,7 @@ describe('TaskHistory — link values (portal#1711)', () => {
   });
 
   it('a long value wraps instead of overflowing: break-all on the value, min-w-0 on its row', () => {
-    const longUrl = `https://github.com/hadron-memory/hadron-server-private/pull/36#issuecomment-${'6781474000'.repeat(6)}`;
+    const longUrl = `https://github.com/amalitlab/hadron-server-private/pull/36#issuecomment-${'6781474000'.repeat(6)}`;
     const body = frozen(longUrl);
     expect(body).toMatch(/<a[^>]*break-all/);
     expect(body).toMatch(/<span[^>]*min-w-0[^>]*>Pull request:/);
