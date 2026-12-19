@@ -13,6 +13,7 @@
   import { conversationGoalsSchema } from '$lib/flow/conversation-goals-form';
   import { t } from '$lib/i18n/t';
   import { createStartPostFocus } from './startPostFocus';
+  import { readStartResultForm } from './startResultForm';
   import { postFailureOnError, postFailureText, unconfirmedPostText, type MessageSink } from '$lib/forms/post-failure';
 
   type AddStageForm = Infer<typeof addStageSchema, 'zod4'>;
@@ -122,10 +123,9 @@
       onResult({ result }) {
         // A confirmed Clear drops the armed condition from the builder too, so
         // a following Save cannot write back what the user just cleared.
-        const posted = (result as { data?: { form?: { data?: { intent?: string } } } }).data?.form?.data?.intent;
         // A result that never reaches onUpdated (an error, a redirect) still ends the post.
         // So does a success or failure that carries no superforms form: onUpdated has nothing to be called with.
-        const answered = (result.type === 'success' || result.type === 'failure') && (result as { data?: { form?: unknown } }).data?.form != null;
+        const { answered, intent: posted } = readStartResultForm(result);
         if (!answered) startPost.end();
         if (result.type === 'success' && posted === 'clear') {
           startCondition = seedConditionState(null).ui;
