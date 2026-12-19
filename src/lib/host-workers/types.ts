@@ -18,6 +18,8 @@ export type RegisteredHost = {
 };
 export type HostWorkerRow = {
   workerId: string;
+  /** Nullable by contract (hadron-server#7227): a null renders no chip, never an empty one. */
+  workerUrn: string | null;
   workerName: string;
   placedHosts: PlacedHost[];
   placedHostsTotal: number;
