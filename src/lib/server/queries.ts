@@ -4925,6 +4925,8 @@ export const MEMORY_SHARES_QUERY = /* GraphQL */ `
         role
         createdAt
         updatedAt
+        endsAt
+        ended
         grantee { id urn handle name email avatarUrl }
         grantor { id urn handle name }
       }
@@ -4938,8 +4940,8 @@ export const MEMORY_SHARES_QUERY = /* GraphQL */ `
 // (hadron-server#4137); RevokeMemoryShare below deliberately keeps `String!`
 // because deleteMemoryShare's granteeRef is a nullable `String` in the schema.
 export const CREATE_MEMORY_SHARE_MUTATION = /* GraphQL */ `
-  mutation CreateMemoryShare($memoryRef: ID!, $granteeRef: ID!, $role: MemoryShareRole!) {
-    createMemoryShare(memoryRef: $memoryRef, granteeRef: $granteeRef, role: $role) {
+  mutation CreateMemoryShare($memoryRef: ID!, $granteeRef: ID!, $role: MemoryShareRole!, $endsAt: DateTime) {
+    createMemoryShare(memoryRef: $memoryRef, granteeRef: $granteeRef, role: $role, endsAt: $endsAt) {
       memoryShare { role grantee { id handle name } }
     }
   }
@@ -4950,6 +4952,18 @@ export const UPDATE_MEMORY_SHARE_ROLE_MUTATION = /* GraphQL */ `
   mutation UpdateMemoryShareRole($memoryRef: ID!, $granteeRef: ID!, $role: MemoryShareRole!) {
     updateMemoryShareRole(memoryRef: $memoryRef, granteeRef: $granteeRef, role: $role) {
       memoryShare { role grantee { id handle name } }
+    }
+  }
+`;
+
+// #3342: set, renew or clear the end time. A separate document from the role-only one above on purpose: the
+// role change never names `endsAt`, and an omitted `endsAt` leaves the end time as it is (hrn:node:hadronmemory.com:specs:cor:dmo:060:08), so a
+// role change cannot touch it. Here the variable is always sent by the action: a time sets or renews it, `null`
+// clears it. The action never lets a blank stand for `null`.
+export const UPDATE_MEMORY_SHARE_END_MUTATION = /* GraphQL */ `
+  mutation UpdateMemoryShareEnd($memoryRef: ID!, $granteeRef: ID!, $role: MemoryShareRole!, $endsAt: DateTime) {
+    updateMemoryShareRole(memoryRef: $memoryRef, granteeRef: $granteeRef, role: $role, endsAt: $endsAt) {
+      memoryShare { role endsAt ended grantee { id handle name } }
     }
   }
 `;

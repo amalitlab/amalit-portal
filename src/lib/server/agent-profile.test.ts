@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { GraphQLClient } from 'graphql-request';
-import { AGENT_EXTENSIONS_QUERY, AGENT_SYSTEM_MEMORY_IDENTITY_QUERY, loadAgentExtensions, loadSystemMemoryIdentity } from './agent-profile';
+import { AGENT_EXTENSIONS_QUERY, AGENT_SYSTEM_MEMORY_IDENTITY_QUERY, loadAgentExtensions, loadSystemMemory } from './agent-profile';
 function client(request: ReturnType<typeof vi.fn>) { return { request } as unknown as GraphQLClient; }
 describe('canonical extending Agent pages', () => {
   it('uses the reverse-read contract and preserves an empty incomplete scan cursor', async () => {
@@ -25,14 +25,14 @@ describe('authorized system memory identity', () => {
   it('looks up the exact system memory without composing a URN', async () => {
     const memory = { id: 'sys', name: 'System', urn: 'hrn:mem:example.com:system' };
     const request = vi.fn().mockResolvedValue({ memory });
-    expect(await loadSystemMemoryIdentity(client(request), 'sys')).toEqual(memory);
+    expect(await loadSystemMemory(client(request), 'sys')).toEqual({ failed: false, identity: memory });
     expect(request).toHaveBeenCalledWith(AGENT_SYSTEM_MEMORY_IDENTITY_QUERY, { ref: 'sys' });
   });
-  it('does not query when absent and never guesses an unreadable identity', async () => {
-    const request = vi.fn().mockRejectedValue(new Error('unreadable'));
-    expect(await loadSystemMemoryIdentity(client(request), null)).toBeNull(); expect(request).not.toHaveBeenCalled();
-    expect(await loadSystemMemoryIdentity(client(request), 'hidden')).toBeNull();
+  it('tells an unreadable memory from a failed read, and guesses no identity for either', async () => {
+    const error = new Error('unavailable');
+    const request = vi.fn().mockRejectedValue(error);
+    expect(await loadSystemMemory(client(request), 'hidden')).toEqual({ failed: true, identity: null, error });
     request.mockResolvedValue({ memory: null });
-    expect(await loadSystemMemoryIdentity(client(request), 'hidden')).toBeNull();
+    expect(await loadSystemMemory(client(request), 'hidden')).toEqual({ failed: false, identity: null });
   });
 });

@@ -2,11 +2,12 @@
   import { cellText, cellTitle } from '$lib/empty-cell';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import { formatPortalDate } from '$lib/format-portal-date';
+  import { browserTimeZone, formatShareEnd, isoToLocalInput, localInputToIso } from '$lib/memory/share-end-time';
   // #668 — the PRINCIPAL side of memory sharing (spec 023 US3). The grantee
   // side already existed: "Memories shared with me" (#778) and self-removal
   // (#649). This is the owner's half — see who has access, grant, change a
   // role, revoke.
-  import { untrack } from 'svelte';
+  import { onMount, untrack } from 'svelte';
   import { superForm, type Infer, type SuperValidated } from 'sveltekit-superforms';
   import { zod4Client } from 'sveltekit-superforms/adapters';
   import DataTable from '$lib/components/table/DataTable.svelte';
@@ -24,13 +25,15 @@
   import { canEditShares, canSeeShares as maySeeShares } from '$lib/memory/can-manage-shares';
   import { type SearchUser, searchUsersPage, userLabel } from '$lib/users/search-user';
   import type { PageData, ActionData } from './$types';
-  import { createShareSchema, revokeShareSchema, updateShareRoleSchema } from './schema';
+  import { createShareSchema, revokeShareSchema, updateShareEndSchema, updateShareRoleSchema } from './schema';
 
   type CreateShareForm = Infer<typeof createShareSchema, 'zod4'>;
   type UpdateShareRoleForm = Infer<typeof updateShareRoleSchema, 'zod4'>;
+  type UpdateShareEndForm = Infer<typeof updateShareEndSchema, 'zod4'>;
   type RevokeShareForm = Infer<typeof revokeShareSchema, 'zod4'>;
   type CreateShareSuperform = SuperValidated<CreateShareForm, App.Superforms.Message, CreateShareForm>;
   type UpdateShareRoleSuperform = SuperValidated<UpdateShareRoleForm, App.Superforms.Message, UpdateShareRoleForm>;
+  type UpdateShareEndSuperform = SuperValidated<UpdateShareEndForm, App.Superforms.Message, UpdateShareEndForm>;
   type RevokeShareSuperform = SuperValidated<RevokeShareForm, App.Superforms.Message, RevokeShareForm>;
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -58,6 +61,12 @@
     granted: string;
     /** Epoch millis — what the column SORTS on. See the column def. */
     grantedAt: number;
+    /** #3342: the share's end instant (ISO), or null when it never ends. */
+    endsAt: string | null;
+    /** Epoch millis of `endsAt`; the Ends column sorts on it. Undefined sorts last. */
+    endsAtMs: number | undefined;
+    /** #3342: the server's `MemoryShare.ended`; the only thing "Ended" is read from. */
+    ended: boolean;
   };
 
   // The GRANTEE's stable id is what every mutation is keyed on — never the
@@ -77,6 +86,9 @@
       grantedAt: new Date(Number.isFinite(Number(s.createdAt)) && s.createdAt !== ''
         ? Number(s.createdAt)
         : s.createdAt).getTime(),
+      endsAt: s.endsAt ?? null,
+      endsAtMs: s.endsAt ? new Date(s.endsAt).getTime() : undefined,
+      ended: s.ended === true,
     })),
   );
 
@@ -101,6 +113,8 @@
     // padding cannot hold them.
     // portal#2619: 200 still left the value 39px wide at 390 and 140px at 1280, under the 150px chip floor
     // (scripts/test-table-cell-overflow-layout.mjs, CELL_KIND=memory-shares), so it takes the chip column width.
+    // #3342: when the share ends, in the viewer's zone with the zone named. "Ended" is text, not colour alone.
+    { accessorFn: (r: ShareRow) => r.endsAtMs, id: 'endsAt', header: t('memory-share.col.ends', 'Ends'), size: 200, sortUndefined: 'last' },
     { accessorKey: 'grantedBy', id: 'grantedBy', header: t('memory-share.col.granted-by', 'Shared by'), size: URN_CHIP_COLUMN_PX },
     // @copilot on #839: an `accessorKey` on the raw string sorts by WALL CLOCK
     // and ignores the offset — the `DateTime` scalar only promises a
@@ -123,6 +137,7 @@
   // a `fmt` that disagrees with what is rendered is the same bug one layer down.
   const fmt: ColumnFormatters = {
     granted: (v) => formatGranted(v as string | number),
+    endsAt: (v) => (v == null ? t('memory-share.ends.never', 'No end time') : formatShareEnd(new Date(v as number).toISOString())),
     role: (v) => roleLabel(v as string),
   };
 
@@ -137,7 +152,7 @@
     // The accessor is now epoch millis, so the wire value is carried as a
     // search extra — otherwise a reader who pastes an ISO timestamp matches
     // nothing. Same arrangement as the sessions grid after #820.
-    globalFilterFn: makeGlobalFilterFn<ShareRow>(fmt, { granted: (row) => row.granted }),
+    globalFilterFn: makeGlobalFilterFn<ShareRow>(fmt, { granted: (row) => row.granted, endsAt: (row) => (row.ended ? t('memory-share.ended', 'Ended') : '') }),
     initialState: { pagination: { pageIndex: 0, pageSize: 20 } },
   });
 
@@ -157,19 +172,88 @@
     onError: postFailureOnError((): MessageSink => createMessage, postFailureText({ kind: 'create', what: t('form.share-grant.unconfirmed', 'the grant'), checkIn: t('form.share-grant.unconfirmed.check', 'the people listed on this page') })),
     validationMethod: 'oninput',
     clearOnSubmit: 'none',
+    // A browser fires no `input` event while a date-time field is only partly typed, so the live flag can still be false
+    // here. The field is read at submit: a half-filled one is never sent as "no end time" (QA, #3446).
+    onSubmit: ({ cancel, formElement }) => {
+      if (formElement.querySelector<HTMLInputElement>('input[type="datetime-local"]')?.validity.badInput) {
+        newEndBad = true;
+        cancel();
+      }
+    },
     onResult: ({ result }) => {
       // Clear the picked grantee only on a SUCCESS, so a refused grant keeps
       // the selection the operator made rather than making them find the
       // person again to read the error.
       if (result.type === 'success') {
-        createForm.update((c) => ({ ...c, granteeRef: '' }), { taint: false });
+        createForm.update((c) => ({ ...c, granteeRef: '', endsAt: undefined }), { taint: false });
+        newEndLocal = '';
+        newEndBad = false;
         picked = null;
       }
     },
   });
   const createError = $derived(
-    scopedActionError<CreateShareForm>(form, 'createShare', $createMessage, $createErrors, ['granteeRef', 'role', '_kind']) ?? unconfirmedPostText($createMessage),
+    scopedActionError<CreateShareForm>(form, 'createShare', $createMessage, $createErrors, ['granteeRef', 'role', 'endsAt', '_kind']) ?? unconfirmedPostText($createMessage),
   );
+
+  // ── End time ─────────────────────────────────────────────────────────────
+  // The input is a wall-clock value in the browser's zone; the instant the server stores is written into the hidden
+  // `endsAt` as the owner types, with its offset, so the zone is never guessed on the server (#3342).
+  let tz = $state('');
+  onMount(() => { tz = browserTimeZone(); });
+  const tzName = $derived(tz || t('memory-share.end.zone-fallback', 'your browser’s time zone'));
+
+  let newEndLocal = $state('');
+  // A half-filled `datetime-local` reads as '' but is not empty (`validity.badInput`): treated as "no end time" it would
+  // make a share that never ends, so it is flagged and the form will not submit (LOCAL, #3446).
+  let newEndBad = $state(false);
+  const badEndText = $derived(t('memory-share.end.incomplete', 'Enter a complete date and time, or empty the field.'));
+  function onNewEnd(value: string, badInput = false) {
+    newEndLocal = value;
+    newEndBad = badInput || (value !== '' && localInputToIso(value) === null);
+    const iso = localInputToIso(value);
+    createForm.update((c) => ({ ...c, endsAt: iso ?? undefined }), { taint: false });
+  }
+
+  const initialEndForm = untrack(
+    () => (submittedForm<UpdateShareEndForm>(form, 'updateShareEnd') as UpdateShareEndSuperform | null) ?? data.endForm,
+  );
+  // No client validator: the Clear button posts `clear=true` with no time, which the schema accepts and a client
+  // pass over the store would refuse. The server schema is the authority and refuses an empty change.
+  const { submitting: endSubmitting, message: endMessage, errors: endErrors, enhance: endEnhance } = superForm<
+    UpdateShareEndForm, App.Superforms.Message, UpdateShareEndForm
+  >(initialEndForm, {
+    clearOnSubmit: 'none',
+    onSubmit: ({ cancel, formElement, submitter }) => {
+      // Clear needs no time; Save with a half-filled one is refused, as on the grant form.
+      if ((submitter as HTMLButtonElement | null)?.name === 'clear') return;
+      if (formElement.querySelector<HTMLInputElement>('input[type="datetime-local"]')?.validity.badInput) {
+        editEndBad = true;
+        cancel();
+      }
+    },
+    onError: postFailureOnError((): MessageSink => endMessage, postFailureText({ kind: 'change', what: t('form.share-end.unconfirmed', 'the end time was changed') })),
+    onResult: ({ result }) => { if (result.type === 'success') editEndFor = null; },
+  });
+  const endError = $derived(
+    scopedActionError<UpdateShareEndForm>(form, 'updateShareEnd', $endMessage, $endErrors, ['endsAt', 'granteeRef', 'role', 'clear', '_kind']) ?? unconfirmedPostText($endMessage),
+  );
+  // One row's end-time form is open at a time, keyed on the grantee like the revoke confirm.
+  let editEndFor = $state<string | null>(null);
+  let editEndLocal = $state('');
+  let editEndIso = $state('');
+  function openEnd(row: ShareRow) {
+    editEndFor = row.granteeId;
+    editEndBad = false;
+    editEndLocal = row.ended ? '' : isoToLocalInput(row.endsAt);
+    editEndIso = row.ended ? '' : (row.endsAt ?? '');
+  }
+  let editEndBad = $state(false);
+  function onEditEnd(value: string, badInput = false) {
+    editEndLocal = value;
+    editEndIso = localInputToIso(value) ?? '';
+    editEndBad = badInput || (value !== '' && editEndIso === '');
+  }
 
   // ── Change role / revoke ─────────────────────────────────────────────────
   // Seeded from the SUBMITTED form when this render is an action result, the
@@ -301,6 +385,18 @@
             {:else}
               <span class="text-zinc-400">—</span>
             {/if}
+          {:else if cell.column.id === 'endsAt'}
+            <!-- #3342: an ended share is marked in words; the colour only backs the word up. -->
+            {#if row.ended}
+              <div class="flex flex-col">
+                <span class="w-fit rounded bg-amber-100 px-1.5 py-0.5 text-xs font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">{t('memory-share.ended', 'Ended')}</span>
+                <span class="text-xs text-zinc-500 dark:text-zinc-400">{formatShareEnd(row.endsAt)}</span>
+              </div>
+            {:else if row.endsAt}
+              <div>{formatShareEnd(row.endsAt)}</div>
+            {:else}
+              <span class="text-zinc-500 dark:text-zinc-400">{t('memory-share.ends.never', 'No end time')}</span>
+            {/if}
           {:else if cell.column.id === 'role' && !canChange}
             {roleLabel(row.role)}
           {:else if cell.column.id === 'role'}
@@ -326,7 +422,48 @@
           {:else if cell.column.id === 'actions' && !canChange}
             <!-- No share-change control without write access. -->
           {:else if cell.column.id === 'actions'}
-            {#if confirmRevokeFor === row.granteeId}
+            {#if editEndFor === row.granteeId}
+              <form method="POST" action="?/updateShareEnd" use:endEnhance class="flex min-w-48 flex-col gap-2" novalidate>
+                <input type="hidden" name="_kind" value="updateShareEnd" />
+                <input type="hidden" name="granteeRef" value={row.granteeRef} />
+                <input type="hidden" name="role" value={row.role} />
+                <input type="hidden" name="endsAt" value={editEndIso} />
+                <label class="text-xs font-medium text-zinc-700 dark:text-zinc-300" for="end-{row.granteeId}">
+                  {row.ended ? t('memory-share.end.renew-label', 'New end time') : t('memory-share.end.label', 'End time')}
+                </label>
+                <input id="end-{row.granteeId}" name="endsAtLocal" type="datetime-local" value={editEndLocal}
+                  oninput={(e) => onEditEnd(e.currentTarget.value, e.currentTarget.validity.badInput)}
+                  onkeyup={(e) => onEditEnd(e.currentTarget.value, e.currentTarget.validity.badInput)}
+                  onblur={(e) => onEditEnd(e.currentTarget.value, e.currentTarget.validity.badInput)}
+                  aria-describedby="end-zone-{row.granteeId}"
+                  aria-invalid={endError ? 'true' : undefined}
+                  class="{inputClass} py-1" />
+                <p id="end-zone-{row.granteeId}" class="text-xs text-zinc-500 dark:text-zinc-400">
+                  {t('memory-share.end.zone', 'Time zone: {zone}', { zone: tzName })}
+                </p>
+                {#if editEndBad}
+                  <p role="alert" class="text-xs text-red-700 dark:text-red-300">{badEndText}</p>
+                {:else if endError}
+                  <p role="alert" class="text-xs text-red-700 dark:text-red-300">{endError}</p>
+                {/if}
+                <div class="flex flex-wrap items-center gap-2">
+                  <button type="submit" disabled={$endSubmitting || editEndBad}
+                    class="rounded-lg bg-indigo-600 px-2.5 py-1 text-xs font-medium text-white hover:bg-indigo-700 disabled:opacity-50">
+                    {t('memory-share.end.save', 'Save')}
+                  </button>
+                  {#if row.endsAt}
+                    <button type="submit" name="clear" value="true" disabled={$endSubmitting}
+                      class="rounded-lg border border-zinc-300 px-2.5 py-1 text-xs font-medium text-zinc-700 hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800">
+                      {t('memory-share.end.clear', 'Clear')}
+                    </button>
+                  {/if}
+                  <button type="button" onclick={() => (editEndFor = null)}
+                    class="text-xs text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300">
+                    {t('memory-share.end.cancel', 'Cancel')}
+                  </button>
+                </div>
+              </form>
+            {:else if confirmRevokeFor === row.granteeId}
               <form method="POST" action="?/revokeShare" use:revokeEnhance class="flex items-center gap-2" novalidate>
                 <input type="hidden" name="_kind" value="revokeShare" />
                 <input type="hidden" name="granteeRef" value={row.granteeRef} />
@@ -344,8 +481,11 @@
               <!-- #1020: "Remove access" lives in the row's ⋯ menu; picking it
                    still expands the inline confirm above, in place. -->
               <NodeActionsMenu
-                actions={[{ id: 'revoke', label: t('memory-share.revoke', 'Remove access'), danger: true }]}
-                onselect={() => (confirmRevokeFor = row.granteeId)}
+                actions={[
+                  { id: 'end', label: row.ended ? t('memory-share.end.renew', 'Renew') : t('memory-share.end.change', 'Change end time') },
+                  { id: 'revoke', label: t('memory-share.revoke', 'Remove access'), danger: true },
+                ]}
+                onselect={(id) => (id === 'end' ? openEnd(row) : (confirmRevokeFor = row.granteeId))}
                 label={t('memory-share.actions.label', 'Actions for {name}', { name: row.grantee })}
                 fixed
                 compact
@@ -405,10 +545,27 @@
               <option value="reader">{roleLabel('reader')}</option>
               <option value="writer">{roleLabel('writer')}</option>
             </select>
-            <button type="submit" disabled={!$createForm.granteeRef || $createSubmitting}
+            <button type="submit" disabled={!$createForm.granteeRef || $createSubmitting || newEndBad}
               class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50">
               {$createSubmitting ? t('memory-share.add.sharing', 'Sharing…') : t('memory-share.add.submit', 'Share')}
             </button>
+          </div>
+          <div class="space-y-1">
+            <label class="block text-sm font-medium text-zinc-900 dark:text-white" for="newShareEnd">
+              {t('memory-share.add.end', 'End time')}
+            </label>
+            <input type="hidden" name="endsAt" value={$createForm.endsAt ?? ''} />
+            <input id="newShareEnd" name="endsAtLocal" type="datetime-local" value={newEndLocal}
+              oninput={(e) => onNewEnd(e.currentTarget.value, e.currentTarget.validity.badInput)}
+              onkeyup={(e) => onNewEnd(e.currentTarget.value, e.currentTarget.validity.badInput)}
+              onblur={(e) => onNewEnd(e.currentTarget.value, e.currentTarget.validity.badInput)}
+              aria-describedby="share-end-hint" class={inputClass} />
+            {#if newEndBad}
+              <p role="alert" class="text-xs text-red-700 dark:text-red-300">{badEndText}</p>
+            {/if}
+            <p id="share-end-hint" class="text-xs text-zinc-500 dark:text-zinc-400">
+              {t('memory-share.add.end-hint', 'Optional. Leave it empty and the access has no end. Time zone: {zone}', { zone: tzName })}
+            </p>
           </div>
           <p id="share-picker-hint" class="text-xs text-zinc-500 dark:text-zinc-400">
             {t('memory-share.add.hint', 'Search by full email address or handle. A reader can read this memory; a writer can also change it.')}

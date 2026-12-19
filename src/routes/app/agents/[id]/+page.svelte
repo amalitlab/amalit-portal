@@ -131,6 +131,8 @@
   // sub-tab system opens per-conversation or per-partial sub-tabs when the
   // user clicks a row, so they can drill down without leaving the page.
   const hasSystemMemory = $derived(!!agent.systemMemoryId);
+  // portal#3440: no conversation editor or tab for instructions the caller can't read: both would read as empty.
+  const hasConversations = $derived(hasSystemMemory && data.systemMemoryUnreadable !== true);
 
   // #352 tab reorg: Profile (agent info) is the landing tab; Memories and
   // AI Providers were split out of the old Settings tab; the old "Memory"
@@ -274,7 +276,7 @@
     // same reasoning as Chatbot Control below.
     ...(bundledAgents.length > 0 || bundledMayBeIncomplete || bundleCandidates.length > 0 || bundleCandidatesError ? [{ id: 'bundled' as TabId, label: 'Bundled agents' }] : []),
     { id: 'nodes', label: 'Nodes' },
-    ...(hasSystemMemory ? [{ id: 'chatbot' as TabId, label: 'Chatbot Control' }] : []),
+    ...(hasConversations ? [{ id: 'chatbot' as TabId, label: 'Chatbot Control' }] : []),
     { id: 'ai', label: 'AI Providers' },
     { id: 'settings', label: 'Settings' },
   ]);
@@ -825,7 +827,7 @@
     if (showCloneEntry({ visibility: agent.visibility, canManage: !!data.canManageAgent, eligibleCount: eligibleCloneTargets(navOrgs, data.currentUserId).length })) {
       actions.push({ id: 'clone', label: t('agent.actions.clone', 'Clone to organization'), href: `/app/agents/${encodeURIComponent(agent.id)}/clone` });
     }
-    if (agent.systemMemoryId) actions.push({ id: 'conversations', label: t('agent.actions.conversations', 'Conversation editor'), href: `/app/agents/${encodeURIComponent(agent.id)}/conversations` });
+    if (hasConversations) actions.push({ id: 'conversations', label: t('agent.actions.conversations', 'Conversation editor'), href: `/app/agents/${encodeURIComponent(agent.id)}/conversations` });
     if (data.systemMemoryIdentity?.urn) actions.push({ id: 'system-memory', label: t('agent.actions.system-memory', 'Open system memory'), href: `/app/memories/${encodeURIComponent(data.systemMemoryIdentity.id)}` });
     return actions;
   });
@@ -1982,10 +1984,12 @@
                 <span class="text-sm text-zinc-500">Agent system memory</span>
                 <a href="/app/memories/{agent.systemMemoryId}" class="text-sm font-medium text-indigo-500 hover:underline dark:text-indigo-400">{systemMemory?.name ?? 'System memory'} →</a>
               </div>
+              {#if hasConversations}
               <div class="flex items-center justify-between px-5 py-3">
                 <span class="text-sm text-zinc-500">Conversations</span>
                 <a href="/app/agents/{agent.id}/conversations" class="text-sm font-medium text-indigo-500 hover:underline dark:text-indigo-400">Conversation Editor →</a>
               </div>
+              {/if}
             {/if}
             {#if org}
               <div class="flex items-center justify-between px-5 py-3">

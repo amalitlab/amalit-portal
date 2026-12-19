@@ -67,9 +67,6 @@
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
   const agent = $derived(data.agent);
-  // This page 404s without an org (loader), so org is always present here — the
-  // "Agents" breadcrumb targets the org grid (#647: /app/agents is now the
-  // personal list, not an org-member redirector).
   const org = $derived(data.org);
 
   // ── Revisions + Lock ──
@@ -582,7 +579,7 @@
   <div>
     <Breadcrumb items={[
       { label: 'Dashboard', href: '/app/dashboard' },
-      { label: 'Agents', href: `/app/orgs/${org.id}/agents` },
+      { label: 'Agents', href: org ? `/app/orgs/${org.id}/agents` : '/app/agents' },
       { label: agent.name, href: `/app/agents/${agent.id}` },
       { label: 'Conversations' },
     ]} />

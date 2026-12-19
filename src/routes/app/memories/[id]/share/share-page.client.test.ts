@@ -16,8 +16,9 @@ import { superValidate } from 'sveltekit-superforms';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { flushSync } from 'svelte';
 import { mountComponent } from '$lib/test/mountComponent';
+import { submitEnhanced } from '$lib/test/stubs/app-forms';
 import { setStubPage } from '$lib/test/stubs/app-stores';
-import { createShareSchema, revokeShareSchema, updateShareRoleSchema } from './schema';
+import { createShareSchema, revokeShareSchema, updateShareEndSchema, updateShareRoleSchema } from './schema';
 
 // NO `vi.mock` for `$app/*` here. The client project ALIASES them
 // (vitest.config.ts), and a per-test mock silently wins over the alias — an
@@ -28,20 +29,22 @@ import { createShareSchema, revokeShareSchema, updateShareRoleSchema } from './s
 import Page from './+page.svelte';
 import src from './+page.svelte?raw';
 
-const share = (id: string, handle: string) => ({
+const share = (id: string, handle: string, end: { endsAt: string | null; ended: boolean } = { endsAt: null, ended: false }) => ({
   role: 'reader',
   createdAt: '1789430400000',
   updatedAt: null,
+  ...end,
   grantee: { id, urn: `hrn:user:${handle}`, handle, name: handle, email: null, avatarUrl: null },
   grantor: { id: 'owner-1', urn: 'hrn:user:holger', handle: 'holger', name: 'Holger' },
 });
 
 async function mountShare(shares: ReturnType<typeof share>[]) {
   setStubPage('https://example.test/app/memories/mem-1/share', { id: 'mem-1' });
-  const [createForm, roleForm, revokeForm] = await Promise.all([
+  const [createForm, roleForm, revokeForm, endForm] = await Promise.all([
     superValidate({ granteeRef: '', role: 'reader' as const }, zod4(createShareSchema), { errors: false }),
     superValidate(zod4(updateShareRoleSchema), { errors: false }),
     superValidate(zod4(revokeShareSchema), { errors: false }),
+    superValidate(zod4(updateShareEndSchema), { errors: false }),
   ]);
   return mountComponent(Page as never, {
     data: {
@@ -51,7 +54,7 @@ async function mountShare(shares: ReturnType<typeof share>[]) {
       },
       shares,
       user: { id: 'owner-1', handle: 'holger', roles: [] },
-      createForm, roleForm, revokeForm,
+      createForm, roleForm, revokeForm, endForm,
     },
     form: null,
   } as never);
@@ -231,5 +234,144 @@ describe('#2789 Shared date leaves the dash to cellText', () => {
     expect(formatter).toContain('formatPortalDate');
     expect(formatter).not.toMatch(/['"`]—['"`]/);
     expect(src).toContain('cellText(row.granted, fmt.granted)');
+  });
+});
+
+
+describe('#3342 changing an end time', () => {
+  const pickEnd = (target: HTMLElement, row: number, label: string) => {
+    click(rowMenus(target)[row]);
+    click([...target.querySelectorAll('[role="menuitem"]')].find((b) => b.textContent?.trim() === label));
+  };
+  const endForm = (target: HTMLElement) => target.querySelector<HTMLFormElement>('form[action="?/updateShareEnd"]');
+  const field = (f: HTMLFormElement, name: string) => f.querySelector<HTMLInputElement>(`[name="${name}"]`);
+
+  it('opens a form keyed on the grantee id, carrying the row’s role, with the time zone named', async () => {
+    const { target, unmount } = await mountShare([share('u-2', 'ada')]);
+    try {
+      expect(endForm(target)).toBeNull();
+      pickEnd(target, 0, 'Change end time');
+      const f = endForm(target)!;
+      expect(f).not.toBeNull();
+      expect(field(f, 'granteeRef')?.value).toBe('u-2');
+      expect(field(f, 'role')?.value).toBe('reader');
+      expect(f.querySelector('input[type="datetime-local"]')).not.toBeNull();
+      expect(f.textContent).toContain(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    } finally {
+      unmount();
+    }
+  });
+
+  it('writes the hidden endsAt as an instant with a zone when a local time is typed', async () => {
+    const { target, unmount } = await mountShare([share('u-2', 'ada')]);
+    try {
+      pickEnd(target, 0, 'Change end time');
+      const f = endForm(target)!;
+      const local = f.querySelector<HTMLInputElement>('input[type="datetime-local"]')!;
+      local.value = '2030-06-15T09:30';
+      local.dispatchEvent(new Event('input', { bubbles: true }));
+      flushSync();
+      expect(field(f, 'endsAt')?.value).toBe(new Date(2030, 5, 15, 9, 30).toISOString());
+    } finally {
+      unmount();
+    }
+  });
+
+  it('offers Clear only when there is an end time to clear, and it is a separate explicit control', async () => {
+    const none = await mountShare([share('u-2', 'ada')]);
+    try {
+      pickEnd(none.target, 0, 'Change end time');
+      expect(none.target.querySelector('button[name="clear"]')).toBeNull();
+    } finally {
+      none.unmount();
+    }
+    const some = await mountShare([share('u-2', 'ada', { endsAt: '2099-01-01T00:00:00.000Z', ended: false })]);
+    try {
+      pickEnd(some.target, 0, 'Change end time');
+      const clear = some.target.querySelector<HTMLButtonElement>('form[action="?/updateShareEnd"] button[name="clear"]');
+      expect(clear?.value).toBe('true');
+      expect(clear?.type).toBe('submit');
+    } finally {
+      some.unmount();
+    }
+  });
+
+  it('Clear on an untouched form posts what the schema accepts as a clear (BLIND, #3446)', async () => {
+    const { target, unmount } = await mountShare([share('u-2', 'ada', { endsAt: '2099-01-01T00:00:00.000Z', ended: false })]);
+    try {
+      pickEnd(target, 0, 'Change end time');
+      const f = endForm(target)!;
+      const clear = f.querySelector<HTMLButtonElement>('button[name="clear"]')!;
+      const posted = Object.fromEntries(new FormData(f, clear).entries());
+      expect(posted.clear).toBe('true');
+      const parsed = updateShareEndSchema.safeParse(posted);
+      expect(parsed.success).toBe(true);
+      expect(parsed.data?.clear).toBe('true');
+    } finally {
+      unmount();
+    }
+  });
+
+  it('a half-filled field blocks Save and says why, instead of reading as no end time (LOCAL, #3446)', async () => {
+    const { target, unmount } = await mountShare([share('u-2', 'ada')]);
+    try {
+      pickEnd(target, 0, 'Change end time');
+      const f = endForm(target)!;
+      const local = f.querySelector<HTMLInputElement>('input[type="datetime-local"]')!;
+      Object.defineProperty(local, 'validity', { value: { badInput: true }, configurable: true });
+      local.dispatchEvent(new Event('input', { bubbles: true }));
+      flushSync();
+      expect(f.textContent).toContain('Enter a complete date and time');
+      expect(f.querySelector<HTMLButtonElement>('button[type="submit"]:not([name])')?.disabled).toBe(true);
+    } finally {
+      unmount();
+    }
+  });
+
+  it('calls it Renew on a share that has ended', async () => {
+    const { target, unmount } = await mountShare([share('u-2', 'ada', { endsAt: '2020-01-01T00:00:00.000Z', ended: true })]);
+    try {
+      click(rowMenus(target)[0]);
+      const labels = [...target.querySelectorAll('[role="menuitem"]')].map((b) => b.textContent?.trim());
+      expect(labels).toContain('Renew');
+      expect(labels).not.toContain('Change end time');
+    } finally {
+      unmount();
+    }
+  });
+});
+
+
+describe('#3446 QA: a half-filled End time never becomes a share that does not end', () => {
+  const halfFill = (input: HTMLInputElement) => {
+    // A browser reports a partly typed date-time as value '' with badInput, and fires no `input` event for it.
+    Object.defineProperty(input, 'validity', { value: { badInput: true }, configurable: true });
+  };
+
+  it('the grant form: keyup flags it, and a submit is cancelled even when no event came first', async () => {
+    const { target, unmount } = await mountShare([]);
+    try {
+      const f = target.querySelector<HTMLFormElement>('form[action="?/createShare"]')!;
+      const local = f.querySelector<HTMLInputElement>('input[type="datetime-local"]')!;
+      halfFill(local);
+      // No keyup, no input: only the submit sees it.
+      expect((await submitEnhanced(f)).cancelled).toBe(true);
+      expect(f.textContent).toContain('Enter a complete date and time');
+    } finally {
+      unmount();
+    }
+  });
+
+  it('the end-time form: Save is cancelled, Clear is not', async () => {
+    const { target, unmount } = await mountShare([share('u-2', 'ada', { endsAt: '2099-01-01T00:00:00.000Z', ended: false })]);
+    try {
+      click(rowMenus(target)[0]);
+      click([...target.querySelectorAll('[role="menuitem"]')].find((b) => b.textContent?.trim() === 'Change end time'));
+      const f = target.querySelector<HTMLFormElement>('form[action="?/updateShareEnd"]')!;
+      halfFill(f.querySelector<HTMLInputElement>('input[type="datetime-local"]')!);
+      expect((await submitEnhanced(f)).cancelled).toBe(true);
+    } finally {
+      unmount();
+    }
   });
 });

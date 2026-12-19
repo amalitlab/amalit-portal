@@ -72,7 +72,7 @@ describe('share load()', () => {
     const { load } = await importMod();
 
     const res = (await load(loadEv())) as { shares: unknown[] | null; shareMemory: { shareable: boolean } };
-    expectDistinctFormIds(res, 3);
+    expectDistinctFormIds(res, 4);
 
     expect(res.shares).toHaveLength(1);
     expect(res.shareMemory.shareable).toBe(true);
@@ -223,6 +223,143 @@ describe('revokeShare action', () => {
   });
 });
 
+describe('#3342 end time — createShare', () => {
+  const FUTURE = '2030-06-15T09:30:00.000Z';
+  const run = async (fields: Record<string, string>) => {
+    mockRequest
+      .mockResolvedValueOnce({ memory: memory({ id: 'mem-canonical' }) })
+      .mockResolvedValueOnce({ createMemoryShare: { memoryShare: { role: 'reader' } } });
+    const { actions } = await importMod();
+    return actions.createShare(ev({ _kind: 'createShare', granteeRef: 'u-2', role: 'reader', ...fields }));
+  };
+
+  it('sends the end time when one is given', async () => {
+    await run({ endsAt: FUTURE });
+    const [, vars] = mockRequest.mock.calls[1]! as [unknown, Record<string, unknown>];
+    expect(vars).toEqual({ memoryRef: 'mem-canonical', granteeRef: 'u-2', role: 'reader', endsAt: FUTURE });
+  });
+
+  it('OMITS endsAt when the field is blank: a new share never ends, and a blank is not null', async () => {
+    await run({ endsAt: '' });
+    const [, vars] = mockRequest.mock.calls[1]! as [unknown, Record<string, unknown>];
+    expect(vars).not.toHaveProperty('endsAt');
+  });
+
+  it.each(['2030-06-15T09:30', 'next friday', '2030-06-15'])('refuses %j before the server sees it: no zone, no instant', async (bad) => {
+    const { actions } = await importMod();
+    const result = await actions.createShare(ev({ _kind: 'createShare', granteeRef: 'u-2', role: 'reader', endsAt: bad }));
+    expect(formOf(result)?.valid).toBe(false);
+    expect(mockRequest).not.toHaveBeenCalled();
+  });
+
+  it('refuses typed text that produced no instant, instead of making a share that never ends (LOCAL, #3446)', async () => {
+    const { actions } = await importMod();
+    const result = await actions.createShare(ev({ _kind: 'createShare', granteeRef: 'u-2', role: 'reader', endsAt: '', endsAtLocal: '2030-06-15T' }));
+    expect(formOf(result)?.valid).toBe(false);
+    expect(mockRequest).not.toHaveBeenCalled();
+  });
+
+  it('accepts the typed text when it came with its instant, and an empty typed text with none', async () => {
+    await run({ endsAt: FUTURE, endsAtLocal: '2030-06-15T09:30' });
+    await run({ endsAt: '', endsAtLocal: '' });
+    const [, a] = mockRequest.mock.calls[1]! as [unknown, Record<string, unknown>];
+    const [, b] = mockRequest.mock.calls[3]! as [unknown, Record<string, unknown>];
+    expect(a).toHaveProperty('endsAt', FUTURE);
+    expect(b).not.toHaveProperty('endsAt');
+  });
+
+  it('shows the server’s refusal of a past time verbatim', async () => {
+    mockRequest
+      .mockResolvedValueOnce({ memory: memory() })
+      .mockRejectedValueOnce({ response: { errors: [{ message: 'endsAt must be in the future', extensions: { code: 'BAD_USER_INPUT' } }] } });
+    const { actions } = await importMod();
+    const result = await actions.createShare(ev({ _kind: 'createShare', granteeRef: 'u-2', role: 'reader', endsAt: '2020-01-01T00:00:00.000Z' }));
+    expect(JSON.stringify(formOf(result)?.message)).toContain('endsAt must be in the future');
+  });
+});
+
+describe('#3342 end time — updateShareEnd', () => {
+  const FUTURE = '2030-06-15T09:30:00.000Z';
+  const call = async (fields: Record<string, string>) => {
+    mockRequest
+      .mockResolvedValueOnce({ memory: memory({ id: 'mem-canonical' }) })
+      .mockResolvedValueOnce({ updateMemoryShareRole: { memoryShare: { role: 'writer' } } });
+    const { actions } = await importMod();
+    return actions.updateShareEnd(ev({ _kind: 'updateShareEnd', granteeRef: 'u-2', role: 'writer', ...fields }));
+  };
+
+  it('sets or renews: a future instant, with the role the row shows', async () => {
+    await call({ endsAt: FUTURE });
+    const [, vars] = mockRequest.mock.calls[1]! as [unknown, Record<string, unknown>];
+    expect(vars).toEqual({ memoryRef: 'mem-canonical', granteeRef: 'u-2', role: 'writer', endsAt: FUTURE });
+  });
+
+  it('clears only on an explicit clear, and then sends null, not an omission', async () => {
+    await call({ clear: 'true' });
+    const [, vars] = mockRequest.mock.calls[1]! as [unknown, Record<string, unknown>];
+    expect(vars).toHaveProperty('endsAt', null);
+  });
+
+  it('Clear wins over the time the form was seeded with: an untouched form pressed on Clear still clears', async () => {
+    await call({ endsAt: FUTURE, clear: 'true' });
+    const [, vars] = mockRequest.mock.calls[1]! as [unknown, Record<string, unknown>];
+    expect(vars).toHaveProperty('endsAt', null);
+  });
+
+  it.each([
+    ['a blank field', { endsAt: '' }],
+    ['no field at all', {}],
+    ['a time with no zone', { endsAt: '2030-06-15T09:30' }],
+    ['typed text and no instant', { endsAt: '', endsAtLocal: '2030-06-15T' }],
+    ['a clear that is not literally true', { clear: 'yes' }],
+  ])('refuses %s before the server sees it: an accidental clear must never lift the limit', async (_n, fields) => {
+    const { actions } = await importMod();
+    const result = await actions.updateShareEnd(ev({ _kind: 'updateShareEnd', granteeRef: 'u-2', role: 'writer', ...fields }));
+    expect(formOf(result)?.valid).toBe(false);
+    expect(mockRequest).not.toHaveBeenCalled();
+  });
+
+  it('refuses a blank grantee', async () => {
+    const { actions } = await importMod();
+    const result = await actions.updateShareEnd(ev({ _kind: 'updateShareEnd', granteeRef: ' ', role: 'writer', endsAt: FUTURE }));
+    expect(formOf(result)?.valid).toBe(false);
+    expect(mockRequest).not.toHaveBeenCalled();
+  });
+
+  it('shows the server’s refusal of a past time verbatim', async () => {
+    mockRequest
+      .mockResolvedValueOnce({ memory: memory() })
+      .mockRejectedValueOnce({ response: { errors: [{ message: 'endsAt must be in the future', extensions: { code: 'BAD_USER_INPUT' } }] } });
+    const { actions } = await importMod();
+    const result = await actions.updateShareEnd(ev({ _kind: 'updateShareEnd', granteeRef: 'u-2', role: 'writer', endsAt: '2020-01-01T00:00:00.000Z' }));
+    expect(JSON.stringify(formOf(result)?.message)).toContain('endsAt must be in the future');
+  });
+});
+
+describe('#3342 end time — documents', () => {
+  it('the list reads endsAt and ended', async () => {
+    const q = await import('$lib/server/queries');
+    expect(q.MEMORY_SHARES_QUERY).toMatch(/shares \{[^}]*\bendsAt\b[^}]*\bended\b/s);
+  });
+
+  it('create takes an optional DateTime endsAt', async () => {
+    const q = await import('$lib/server/queries');
+    expect(q.CREATE_MEMORY_SHARE_MUTATION).toContain('$endsAt: DateTime');
+    expect(q.CREATE_MEMORY_SHARE_MUTATION).toContain('endsAt: $endsAt');
+  });
+
+  it('the role-only document does NOT mention endsAt, so a role change cannot touch the end time', async () => {
+    const q = await import('$lib/server/queries');
+    expect(q.UPDATE_MEMORY_SHARE_ROLE_MUTATION).not.toContain('endsAt');
+  });
+
+  it('the end-time document is its own, and carries endsAt through updateMemoryShareRole', async () => {
+    const q = await import('$lib/server/queries');
+    expect(q.UPDATE_MEMORY_SHARE_END_MUTATION).toContain('$endsAt: DateTime');
+    expect(q.UPDATE_MEMORY_SHARE_END_MUTATION).toContain('updateMemoryShareRole(memoryRef: $memoryRef, granteeRef: $granteeRef, role: $role, endsAt: $endsAt)');
+  });
+});
+
 describe('share mutation documents (hadron-server#4137, portal#2455)', () => {
   it('create and update-role take memoryRef and granteeRef as ID!, never memoryId', async () => {
     const q = await import('$lib/server/queries');
@@ -230,8 +367,8 @@ describe('share mutation documents (hadron-server#4137, portal#2455)', () => {
       [q.CREATE_MEMORY_SHARE_MUTATION, 'createMemoryShare'],
       [q.UPDATE_MEMORY_SHARE_ROLE_MUTATION, 'updateMemoryShareRole'],
     ] as const) {
-      expect(doc).toContain('($memoryRef: ID!, $granteeRef: ID!, $role: MemoryShareRole!)');
-      expect(doc).toContain(`${field}(memoryRef: $memoryRef, granteeRef: $granteeRef, role: $role)`);
+      expect(doc).toContain('($memoryRef: ID!, $granteeRef: ID!, $role: MemoryShareRole!');
+      expect(doc).toContain(`${field}(memoryRef: $memoryRef, granteeRef: $granteeRef, role: $role`);
       expect(doc).not.toContain('memoryId');
     }
   });

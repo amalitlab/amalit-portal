@@ -16,21 +16,15 @@ import {
 } from '$lib/server/queries';
 
 const mockRequest = vi.fn();
-const mockFetchAllItems = vi.fn();
 vi.mock('$lib/server/api', () => ({
   gqlClient: () => ({ request: mockRequest }),
 }));
-vi.mock('$lib/server/paginate', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('$lib/server/paginate')>()),
-  fetchAllItems: mockFetchAllItems,
-}));
-vi.mock('$lib/server/guards', () => ({
-  requireNonConsumer: vi.fn().mockResolvedValue(undefined),
+vi.mock('$lib/server/editor-agent', () => ({
+  readEditorAgent: async () => ({ kind: 'ok', agent: { id: 'agent-1', organizationId: null }, systemMemoryId: 'mem-1' }),
 }));
 
 beforeEach(() => {
   mockRequest.mockReset();
-  mockFetchAllItems.mockReset();
 });
 
 async function runAction(
@@ -53,7 +47,6 @@ async function runLoad() {
   const event = {
     params: { id: 'agent-1' },
     locals: { token: 'tok' },
-    parent: async () => ({}),
   } as unknown as Parameters<typeof load>[0];
   return load(event);
 }
@@ -907,9 +900,6 @@ describe('updateEntryCondition', () => {
 
 describe('load', () => {
   it('seeds each conversation a Start condition form (from data.entryCondition) with its own id (S7)', async () => {
-    mockFetchAllItems.mockResolvedValueOnce([
-      { id: 'org-1', agents: [{ id: 'agent-1', systemMemoryId: 'mem-1' }] },
-    ]);
     const cond = { '==': [{ var: 'memory.a' }, 1] };
     mockRequest.mockImplementation(async (_doc: string, v?: { offset?: number }) => (v?.offset ? { findNodes: { hits: [] } } : {
       findNodes: { hits: [{ node: { id: 'c1', memoryId: 'mem-1', loc: 'conversations:demo', name: 'demo', seq: 1, data: { entryCondition: cond }, outgoingEdges: [] } }] },
@@ -927,9 +917,6 @@ describe('load', () => {
   });
 
   it('seeds a Superform for each rendered conversation edge', async () => {
-    mockFetchAllItems.mockResolvedValueOnce([
-      { id: 'org-1', agents: [{ id: 'agent-1', systemMemoryId: 'mem-1' }] },
-    ]);
     mockRequest.mockImplementation(async (_doc: string, v?: { offset?: number }) => (v?.offset ? { findNodes: { hits: [] } } : {
       findNodes: {
         hits: [
@@ -1098,9 +1085,6 @@ describe('load', () => {
   });
 
   it('returns an empty edgeForms object when the conversation has no rendered edges', async () => {
-    mockFetchAllItems.mockResolvedValueOnce([
-      { id: 'org-1', agents: [{ id: 'agent-1', systemMemoryId: 'mem-1' }] },
-    ]);
     mockRequest.mockImplementation(async (_doc: string, v?: { offset?: number }) => (v?.offset ? { findNodes: { hits: [] } } : {
       findNodes: {
         hits: [
@@ -1125,9 +1109,6 @@ describe('load', () => {
   });
 
   it('does not seed a form for an edge whose target is missing', async () => {
-    mockFetchAllItems.mockResolvedValueOnce([
-      { id: 'org-1', agents: [{ id: 'agent-1', systemMemoryId: 'mem-1' }] },
-    ]);
     mockRequest.mockImplementation(async (_doc: string, v?: { offset?: number }) => (v?.offset ? { findNodes: { hits: [] } } : {
       findNodes: {
         hits: [
@@ -1389,7 +1370,6 @@ describe('system conversation retrieval (#874)', () => {
     { id: 'info', memoryId: 'mem-1', nodeType: 'info', loc: 'notes', name: 'Notes', outgoingEdges: [] },
   ];
   function serve(rows: Array<Record<string, unknown>> = nodes) {
-    mockFetchAllItems.mockResolvedValue([{ id: 'org-1', agents: [{ id: 'agent-1', systemMemoryId: 'mem-1' }] }]);
     mockRequest.mockImplementation(async (document: string, vars: Record<string, unknown>) => {
       expect(vars.memoryIds).toEqual(['mem-1']);
       let requested: string | undefined;

@@ -17,7 +17,7 @@ import { memorySubscriptionSchema, memoryUnsubscribeSchema } from './memories/[i
 import Integrations from './memories/[id]/integrations/+page.svelte';
 import { memoryIntegrationSchema, pushMemoryIntegrationSchema, syncMemoryIntegrationSchema } from './memories/[id]/integrations/schema';
 import Share from './memories/[id]/share/+page.svelte';
-import { createShareSchema, revokeShareSchema, updateShareRoleSchema } from './memories/[id]/share/schema';
+import { createShareSchema, revokeShareSchema, updateShareEndSchema, updateShareRoleSchema } from './memories/[id]/share/schema';
 
 const mounted: Array<Mounted<Record<string, unknown>>> = [];
 afterEach(() => {
@@ -54,20 +54,21 @@ async function mountIntegrations() {
 
 async function mountShare() {
   setStubPage('https://example.test/app/memories/mem-1/share', { id: 'mem-1' });
-  const [createForm, roleForm, revokeForm] = await Promise.all([
+  const [createForm, roleForm, revokeForm, endForm] = await Promise.all([
     superValidate({ granteeRef: '', role: 'reader' as const }, zod4(createShareSchema), { errors: false }),
     superValidate(zod4(updateShareRoleSchema), { errors: false }),
     superValidate(zod4(revokeShareSchema), { errors: false }),
+    superValidate(zod4(updateShareEndSchema), { errors: false }),
   ]);
   const shares = [{
-    role: 'reader', createdAt: '1789430400000', updatedAt: null,
+    role: 'reader', createdAt: '1789430400000', updatedAt: null, endsAt: null, ended: false,
     grantee: { id: 'u-a', urn: 'hrn:user:alpha', handle: 'alpha', name: 'alpha', email: null, avatarUrl: null },
     grantor: { id: 'owner-1', urn: 'hrn:user:holger', handle: 'holger', name: 'Holger' },
   }];
   return mountComponent(Share as never, {
     data: {
       shareMemory: { id: 'mem-1', name: 'Notes', urn: 'hrn:mem:acme.com:notes', class: 'personal', userId: 'owner-1', shareable: true, canSeeShares: true, shares },
-      shares, user: { id: 'owner-1', handle: 'holger', roles: [] }, createForm, roleForm, revokeForm,
+      shares, user: { id: 'owner-1', handle: 'holger', roles: [] }, createForm, roleForm, revokeForm, endForm,
     },
     form: null,
   } as never) as Mounted<Record<string, unknown>>;
@@ -80,6 +81,12 @@ function openRevoke(root: HTMLElement) {
   click([...root.querySelectorAll('[role="menuitem"]')].find((b) => b.textContent?.trim() === 'Remove access'));
 }
 
+/** The end-time form only exists after the row menu's Change end time. */
+function openEnd(root: HTMLElement) {
+  click(root.querySelector('button[aria-label^="Actions for"]'));
+  click([...root.querySelectorAll('[role="menuitem"]')].find((b) => b.textContent?.trim() === 'Change end time'));
+}
+
 const cases: ReadonlyArray<readonly [string, () => Promise<Mounted<Record<string, unknown>>>, string, string, ((root: HTMLElement) => void)?]> = [
   ['subscribe', mountSubscriptions, 'form[action="?/subscribe"]', "We couldn't confirm that the subscription was created. Check the subscriptions on this page before you try again"],
   ['unsubscribe', mountSubscriptions, 'form[action="?/unsubscribe"]', "We couldn't confirm that the subscription was removed. You can try again."],
@@ -89,6 +96,7 @@ const cases: ReadonlyArray<readonly [string, () => Promise<Mounted<Record<string
   ['share grant', mountShare, 'form[action="?/createShare"]', "We couldn't confirm that the grant was created. Check the people listed on this page before you try again"],
   ['share role', mountShare, 'form[action="?/updateShareRole"]', "We couldn't confirm that the role was changed. You can try again."],
   ['share revoke', mountShare, 'form[action="?/revokeShare"]', "We couldn't confirm that access was removed. You can try again.", openRevoke],
+  ['share end time', mountShare, 'form[action="?/updateShareEnd"]', "We couldn't confirm that the end time was changed. You can try again.", openEnd],
 ];
 
 describe('a memory tab form whose POST fails at the network layer', () => {

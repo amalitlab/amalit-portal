@@ -1,34 +1,16 @@
 import { gqlClient } from '$lib/server/api';
 import { extractGqlError } from '$lib/server/gqlError';
-import { drainFindNodes, fetchAllItems } from '$lib/server/paginate';
+import { drainFindNodes } from '$lib/server/paginate';
+import { readEditorAgent } from '$lib/server/editor-agent';
 import {
-  ORGANIZATIONS_QUERY,
   CREATE_REVISION_MUTATION,
   PUBLISH_REVISION_MUTATION,
   RESTORE_REVISION_MUTATION,
   ACQUIRE_EDITOR_LOCK_MUTATION,
   RELEASE_EDITOR_LOCK_MUTATION,
 } from '$lib/server/queries';
-import type { Organization } from '$lib/types';
 import type { RequestHandler } from './$types';
 import { limitBody, limitRefusal } from '$lib/server/limit-refusal';
-
-// Resolve the agent's system-memory id server-side from agentId, gated by the
-// caller's org memberships (ORGANIZATIONS_QUERY only returns orgs the caller
-// can see). Mirrors the fixtures endpoint's resolveAgent: never trust a
-// client-supplied memory id for scoping. Returns null when the agent is not
-// visible to the caller or has no system memory (caller then 404s — no leak).
-async function resolveAgentSystemMemory(token: string, agentId: string): Promise<string | null> {
-  const client = gqlClient(token);
-  const orgs = await fetchAllItems<Organization>(client, ORGANIZATIONS_QUERY, 'organizations');
-  for (const o of orgs) {
-    const found = (o.agents ?? []).find((a) => a.id === agentId);
-    if (found) {
-      return (found as unknown as { systemMemoryId?: string | null }).systemMemoryId ?? null;
-    }
-  }
-  return null;
-}
 
 /**
  * POST /api/agent-chat/revisions
@@ -136,11 +118,11 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     }
 
     if (action === 'list') {
-      // Resolve the agent's system memory server-side (membership-gated); never
-      // trust a client-supplied memory id. 404 (no leak) if the agent isn't
-      // visible to the caller or has no system memory.
-      const systemMemoryId = await resolveAgentSystemMemory(locals.token, agentId);
-      if (!systemMemoryId) {
+      // Resolve the agent's system memory server-side; never trust a client-supplied
+      // memory id. 404 (no leak) if the caller can't open the agent or read that
+      // memory, so an unreadable memory is never an empty list (portal#3440).
+      const read = await readEditorAgent(client, agentId);
+      if (read.kind !== 'ok') {
         return new Response(JSON.stringify({ error: 'Agent not found or no longer available' }), {
           status: 404,
           headers: { 'Content-Type': 'application/json' },
@@ -165,7 +147,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
       const result = await drainFindNodes<{ node: { id: string; loc: string; name: string; description: string | null; data: unknown } }>(
         client,
         REVISIONS_QUERY,
-        { memoryIds: [systemMemoryId], nodeType: 'system' },
+        { memoryIds: [read.systemMemoryId], nodeType: 'system' },
       );
       const revisions = (result.findNodes?.hits ?? [])
         .map((h) => h.node)
