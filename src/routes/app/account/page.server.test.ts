@@ -381,6 +381,9 @@ describe('account deleteAccount action: a passkey is asked for (portal#3312, had
     mockRequest.mockRejectedValueOnce(refusal({ code: 'SOLE_ORG_OWNER' }));
     const actions = await importActions();
     const { ev } = deleteActionEv({ fields: { confirm: 'DELETE' } });
-    expect(await actions.deleteAccount(ev)).toMatchObject({ status: 409 });
+    const result = await actions.deleteAccount(ev);
+    expect(result).toMatchObject({ status: 409 });
+    // hadron-server#7225 at 8e9bfc05 answers this before staging: no passkey step is shown.
+    expect(JSON.stringify(result)).not.toContain('deleteConfirmation');
   });
 });
