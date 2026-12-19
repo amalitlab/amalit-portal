@@ -24,6 +24,16 @@ let resumeGate: Promise<void> | null = null;
 // `n` counts the resume reads of this test, from 1.
 let resumeHold: ((n: number) => Promise<void> | null) | null = null;
 let resumeMessages: ((n: number) => Array<Record<string, unknown>>) | null = null;
+let resumeHasOlder = false;
+// portal#3485: a read that answers 500 (the reload of a partial turn failing while another read of the chat succeeds).
+let resumeFails: ((n: number) => boolean) | null = null;
+// portal#3485: a held scroll-up page. `olderGate` parks the /older request; `olderMessages` is its page.
+let olderGate: Promise<void> | null = null;
+let olderMessages: Array<Record<string, unknown>> = [];
+// portal#3485: requests the stub has taken and not yet answered, as tokens in a set that `stub()` empties for each test:
+// an earlier test's parked turn is never answered, and must not count here. A held request counts, so `idle()` is only
+// meaningful once every gate has been released.
+const inflight = new Set<symbol>();
 let startGate: Promise<void> | null = null;
 let startAnswer: Record<string, unknown> = {};
 let listed: Array<Record<string, unknown>> = [];
@@ -32,27 +42,42 @@ const bodies: Array<{ url: string; body: Record<string, unknown> }> = [];
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json' } });
 function stub(turn: Turn) {
   bodies.length = 0;
+  inflight.clear();
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-    const url = String(input).replace(/\?.*/, '');
-    const body = init?.body ? JSON.parse(String(init.body)) : {};
-    bodies.push({ url, body });
-    if (url.includes('/api/agent-chat/list')) return json({ chats: listed });
-    if (url.includes('/api/agent-chat/start')) {
-      if (startGate) await startGate;
-      return json({ chatId: 'chats:c1', conversationName: 'c', stageName: 's', welcomeMessage: null, welcomeError: null, scope: 'private', ...startAnswer });
-    }
-    if (url.includes('/api/agent-chat/resume')) {
-      const n = bodies.filter((b) => b.url === '/api/agent-chat/resume').length;
-      if (resumeGate) await resumeGate;
-      const held = resumeHold?.(n);
-      if (held) await held;
-      const messages = resumeMessages?.(n) ?? [{ role: 'user', content: 'hello there', seq: 1, createdAt: '2026-12-07T00:00:00Z' }];
-      return json({ chat: { title: 'c', conversationName: 'c', stageName: 's', scope: 'private', aiConfigChoice: null }, messages, hasOlder: false });
-    }
-    if (url.includes('/api/agent-chat/turn')) return turn(body);
-    return json({});
+    const token = Symbol('request');
+    inflight.add(token);
+    try { return await answerFetch(input, init, turn); } finally { inflight.delete(token); }
   }));
 }
+async function answerFetch(input: RequestInfo | URL, init: RequestInit | undefined, turn: Turn): Promise<Response> {
+  const url = String(input).replace(/\?.*/, '');
+  const body = init?.body ? JSON.parse(String(init.body)) : {};
+  bodies.push({ url, body });
+  if (url.includes('/api/agent-chat/list')) return json({ chats: listed });
+  if (url.includes('/api/agent-chat/start')) {
+    if (startGate) await startGate;
+    return json({ chatId: 'chats:c1', conversationName: 'c', stageName: 's', welcomeMessage: null, welcomeError: null, scope: 'private', ...startAnswer });
+  }
+  if (url.includes('/api/agent-chat/older')) {
+    if (olderGate) await olderGate;
+    return json({ messages: olderMessages, hasOlder: false });
+  }
+  if (url.includes('/api/agent-chat/resume')) {
+    // `n` counts the resume reads of this test, from 1, in the order the stub receives them: it is the read's identity.
+    const n = bodies.filter((b) => b.url === '/api/agent-chat/resume').length;
+    if (resumeGate) await resumeGate;
+    const held = resumeHold?.(n);
+    if (held) await held;
+    if (resumeFails?.(n)) return json({ error: 'resume failed' }, 500);
+    const messages = resumeMessages?.(n) ?? [OLD_ROW];
+    return json({ chat: { title: 'c', conversationName: 'c', stageName: 's', scope: 'private', aiConfigChoice: null }, messages, hasOlder: resumeHasOlder });
+  }
+  if (url.includes('/api/agent-chat/turn')) return turn(body);
+  return json({});
+}
+// portal#3485: the two rows the #3464 reads answer with: the chat before the save, and the reply the save added.
+const OLD_ROW = { role: 'user', content: 'hello there', seq: 1, createdAt: '2026-12-07T00:00:00Z' };
+const SAVED_ROW = { role: 'assistant', content: 'the saved reply', seq: 2, createdAt: '2026-12-07T00:00:01Z' };
 const turns = () => bodies.filter((b) => b.url === '/api/agent-chat/turn').map((b) => b.body);
 const box = () => document.querySelector('textarea') as HTMLTextAreaElement;
 const text = () => document.body.textContent ?? '';
@@ -65,6 +90,27 @@ async function until(ready: () => boolean, what: string, ms = 2000): Promise<voi
   }
   await tick();
 }
+/**
+ * portal#3485: the page has settled. Waits for the stub to hold no request, then lets the microtasks and the effects
+ * those answers started run. It replaces a fixed `wait(60)` before an ABSENCE assertion: that passed on a slow machine
+ * for the wrong reason (nothing had run yet) and cost 60ms on a fast one. Release every gate before calling it.
+ */
+async function idle(): Promise<void> {
+  await until(() => inflight.size === 0, 'every request to be answered');
+  await tick(10);
+  await until(() => inflight.size === 0, 'no request started by the answers');
+}
+// Holds read `n` and returns its release. The release is only set once the stub has taken the read, so a test
+// that releases early fails here, naming the read, instead of throwing "release is not a function".
+function holdRead(n: number): () => void {
+  let release: (() => void) | null = null;
+  resumeHold = (k) => (k === n ? new Promise<void>((r) => { release = r; }) : null);
+  return () => {
+    expect(release, `read ${n} was never taken, so there is nothing to release`).not.toBeNull();
+    release!();
+  };
+}
+
 async function send(message: string) {
   box().value = message;
   box().dispatchEvent(new Event('input', { bubbles: true }));
@@ -90,6 +136,10 @@ afterEach(() => {
   resumeGate = null;
   resumeHold = null;
   resumeMessages = null;
+  resumeHasOlder = false;
+  resumeFails = null;
+  olderGate = null;
+  olderMessages = [];
   startGate = null;
   vi.unstubAllGlobals();
 });
@@ -299,7 +349,7 @@ describe('AgentChat: the server-owned turn (#2994)', () => {
     [...document.querySelectorAll('button')].find((b) => b.textContent?.includes('Other chat'))!.click();
     await until(() => text().includes('hello there'), 'the other chat');
     answer(quotaRefusal());
-    await wait(30);
+    await idle();
     await tick();
     expect(text()).toContain('hello there');
     expect(text()).not.toContain('was not sent');
@@ -395,7 +445,7 @@ describe('AgentChat: the server-owned turn (#2994)', () => {
       expect(text()).toContain('Your reply was saved here.');
       expect(box().value).toBe('');
       // once: nothing reads a fourth time, and the reopened chat is still on screen
-      await wait(60);
+      await idle();
       expect(reads()).toBe(3);
       expect(text()).toContain('hello there');
     });
@@ -403,7 +453,7 @@ describe('AgentChat: the server-owned turn (#2994)', () => {
     it('a late partial turn while a different chat is open reloads nothing and shows no notice there', async () => {
       await sendThenOpenOther();
       await land(json({ partialTurn: true, error: 'Your reply was saved here.' }, 409));
-      await wait(60);
+      await idle();
       expect(reads()).toBe(1);
       expect(text()).toContain('hello there');
       expect(text()).not.toContain('Your reply was saved here.');
@@ -435,7 +485,7 @@ describe('AgentChat: the server-owned turn (#2994)', () => {
       await until(() => reads() === 3, 'the reload');
       expect(text()).not.toContain('late reply');
       release();
-      await wait(30);
+      await idle();
       expect(box().value).toBe('');
     });
 
@@ -459,7 +509,7 @@ describe('AgentChat: the server-owned turn (#2994)', () => {
         await until(() => text().includes('hello there'), 'the chat rows');
         await until(() => text().includes('Your reply was saved here.'), 'the saved notice');
         expect(box().value).toBe('');
-        await wait(60);
+        await idle();
         expect(reads()).toBe(3);
       });
 
@@ -469,7 +519,7 @@ describe('AgentChat: the server-owned turn (#2994)', () => {
         await until(() => reads() === 3, 'the reload');
         release();
         await until(() => text().includes('hello there'), 'the chat rows');
-        await wait(60);
+        await idle();
         expect(text()).not.toContain('late reply');
         expect(text()).not.toContain('Your message is saved in this chat.');
         expect(reads()).toBe(3);
@@ -478,47 +528,38 @@ describe('AgentChat: the server-owned turn (#2994)', () => {
       });
 
       it('when the reopen read answers last with rows from before the save, the newer read\'s rows stay', async () => {
-        const saved = { role: 'assistant', content: 'the saved reply', seq: 2, createdAt: '2026-12-07T00:00:01Z' };
-        const old = { role: 'user', content: 'hello there', seq: 1, createdAt: '2026-12-07T00:00:00Z' };
         // read 1 = the first open, 2 = the reopen (before the save), 3 = the partial-turn reload (after it)
-        resumeMessages = (n) => (n >= 3 ? [old, saved] : [old]);
+        resumeMessages = (n) => (n >= 3 ? [OLD_ROW, SAVED_ROW] : [OLD_ROW]);
         await sendThenOpenOther();
-        let releaseReopen!: () => void;
-        resumeHold = (n) => (n === 2 ? new Promise<void>((r) => { releaseReopen = r; }) : null);
+        const releaseReopen = holdRead(2);
         row('First chat').click();
         await until(() => reads() === 2, 'the reopen read');
         await land(json({ partialTurn: true, error: 'Your reply was saved here.' }, 409));
         await until(() => text().includes('the saved reply'), 'the reload rows');
         releaseReopen();
-        await wait(60);
+        await idle();
         expect(text()).toContain('the saved reply');
         expect(text()).toContain('Your reply was saved here.');
       });
 
       it('a late success inside a reopen read that predates the save ends on the saved reply, not the old rows', async () => {
-        const saved = { role: 'assistant', content: 'the saved reply', seq: 2, createdAt: '2026-12-07T00:00:01Z' };
-        const old = { role: 'user', content: 'hello there', seq: 1, createdAt: '2026-12-07T00:00:00Z' };
-        resumeMessages = (n) => (n >= 3 ? [old, saved] : [old]);
+        resumeMessages = (n) => (n >= 3 ? [OLD_ROW, SAVED_ROW] : [OLD_ROW]);
         await sendThenOpenOther();
-        let releaseReopen!: () => void;
-        resumeHold = (n) => (n === 2 ? new Promise<void>((r) => { releaseReopen = r; }) : null);
+        const releaseReopen = holdRead(2);
         row('First chat').click();
         await until(() => reads() === 2, 'the reopen read');
         await land(json({ assistantMessage: 'late reply' }));
         await until(() => text().includes('the saved reply'), 'the reload rows');
         releaseReopen();
-        await wait(60);
+        await idle();
         expect(text()).toContain('the saved reply');
         expect(text()).not.toContain('late reply');
       });
 
       it('when the reload answers last, its rows replace the reopen read\'s, and the notice shows', async () => {
-        const saved = { role: 'assistant', content: 'the saved reply', seq: 2, createdAt: '2026-12-07T00:00:01Z' };
-        const old = { role: 'user', content: 'hello there', seq: 1, createdAt: '2026-12-07T00:00:00Z' };
-        resumeMessages = (n) => (n >= 3 ? [old, saved] : [old]);
+        resumeMessages = (n) => (n >= 3 ? [OLD_ROW, SAVED_ROW] : [OLD_ROW]);
         await sendThenOpenOther();
-        let releaseReload!: () => void;
-        resumeHold = (n) => (n === 3 ? new Promise<void>((r) => { releaseReload = r; }) : null);
+        const releaseReload = holdRead(3);
         row('First chat').click();
         await until(() => reads() === 2 && text().includes('hello there'), 'the reopen read');
         await land(json({ partialTurn: true, error: 'Your reply was saved here.' }, 409));
@@ -527,6 +568,101 @@ describe('AgentChat: the server-owned turn (#2994)', () => {
         releaseReload();
         await until(() => text().includes('the saved reply'), 'the reload rows');
         expect(text()).toContain('Your reply was saved here.');
+      });
+    });
+
+    // portal#3485 (blind F4 and local F1 on #3479): pins for the fence #3464 moved from the window generation to the
+    // chat epoch. `chatEpoch` moves when a chat is BEGUN; a read landing or a scroll-up page never moves it.
+    describe('the chat epoch fence (portal#3485)', () => {
+      const scrollUp = () => {
+        // The scrolling element that holds the messages (the chat list scrolls too): the innermost match.
+        const pane = [...document.querySelectorAll('div')].filter((d) => d.className.includes('overflow-y-auto') && d.textContent?.includes('hello there')).pop();
+        expect(pane, 'the message pane').toBeTruthy();
+        pane!.dispatchEvent(new Event('scroll'));
+      };
+      // Everything the stub holds is the parked turn alone: the reads it was waiting on have answered and applied.
+      const onlyTheTurnIsOut = async () => {
+        await until(() => inflight.size === 1, 'only the parked turn to be out');
+        await tick(10);
+      };
+      const olderReads = () => bodies.filter((b) => b.url === '/api/agent-chat/older').length;
+
+      it('an ordinary turn sent after a reopen is answered in place: one read for the reopen and none for the turn', async () => {
+        listed = [
+          { id: 'chats:c1', loc: 'chats:c1', title: 'First chat', scope: 'private' },
+          { id: 'chats:c2', loc: 'chats:c2', title: 'Other chat', scope: 'private' },
+        ];
+        stub(() => json({ assistantMessage: 'fresh reply' }));
+        await openNewChat();
+        row('Other chat').click();
+        await until(() => reads() === 1, 'the other chat read');
+        row('First chat').click();
+        await until(() => reads() === 2, 'the reopen read');
+        await idle();
+        // Several windows have been begun and read by now, so the window generation is far ahead of the epoch.
+        await send('after the reopen');
+        await until(() => text().includes('fresh reply'), 'the reply, in place');
+        await idle();
+        expect(reads()).toBe(2);
+        expect(text()).not.toContain('Your message is saved in this chat.');
+        expect(box().value).toBe('');
+      });
+
+      it('a scroll-up page that lands while a turn is out does not fence it: the saved notice and the reload still show', async () => {
+        resumeHasOlder = true;
+        olderMessages = [{ role: 'user', content: 'an older line', seq: 0, createdAt: '2026-12-06T00:00:00Z' }];
+        resumeMessages = (n) => (n >= 3 ? [OLD_ROW, SAVED_ROW] : [OLD_ROW]);
+        await sendThenOpenOther();
+        row('First chat').click();
+        await until(() => reads() === 2, 'the reopen read');
+        await onlyTheTurnIsOut();
+        scrollUp();
+        await until(() => text().includes('an older line'), 'the older page');
+        expect(olderReads()).toBe(1);
+        await land(json({ partialTurn: true, error: 'Your reply was saved here.' }, 409));
+        await until(() => text().includes('the saved reply'), 'the reload rows');
+        expect(text()).toContain('Your reply was saved here.');
+        await idle();
+        expect(reads()).toBe(3);
+      });
+
+      it('a reload that fails while the reopen read succeeds still says the reply is saved, and the reopen rows show', async () => {
+        resumeFails = (n) => n === 3;
+        await sendThenOpenOther();
+        const releaseReopen = holdRead(2);
+        row('First chat').click();
+        await until(() => reads() === 2, 'the reopen read');
+        await land(json({ partialTurn: true, error: 'Your reply was saved here.' }, 409));
+        await until(() => reads() === 3, 'the reload');
+        await until(() => text().includes('Reload the page to see them.'), 'the refresh-failed line');
+        expect(text()).toContain('Your reply was saved here.');
+        releaseReopen();
+        await idle();
+        expect(text()).toContain('hello there');
+        expect(text()).toContain('Your reply was saved here.');
+        expect(reads()).toBe(3);
+      });
+
+      it('reads of two chats that answer out of order end on the chat on screen: the older read does not replace its rows', async () => {
+        const FIRST_ROW = { role: 'user', content: 'rows of the first chat', seq: 1, createdAt: '2026-12-07T00:00:00Z' };
+        const OTHER_ROW = { role: 'user', content: 'rows of the other chat', seq: 1, createdAt: '2026-12-07T00:00:00Z' };
+        listed = [
+          { id: 'chats:c1', loc: 'chats:c1', title: 'First chat', scope: 'private' },
+          { id: 'chats:c2', loc: 'chats:c2', title: 'Other chat', scope: 'private' },
+        ];
+        // The new chat is chats:c1 itself, so the readers open Other first (read 1, held), then First (read 2).
+        resumeMessages = (n) => (n === 1 ? [OTHER_ROW] : [FIRST_ROW]);
+        stub(() => json({ assistantMessage: 'unused' }));
+        await openNewChat();
+        const releaseOther = holdRead(1);
+        row('Other chat').click();
+        await until(() => reads() === 1, 'the other chat read');
+        row('First chat').click();
+        await until(() => text().includes('rows of the first chat'), 'the first chat rows');
+        releaseOther();
+        await idle();
+        expect(text()).toContain('rows of the first chat');
+        expect(text()).not.toContain('rows of the other chat');
       });
     });
   });
