@@ -22,7 +22,7 @@ describe('searchMemoryNodes', () => {
     await searchMemoryNodes('mem-1', '  auth  ', f);
     const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
     expect(url).toBe('/api/nodes/search');
-    expect(JSON.parse(init.body as string)).toEqual({ query: 'auth', memoryIds: ['mem-1'], limit: TYPEAHEAD_LIMIT });
+    expect(JSON.parse(init.body as string)).toEqual({ query: 'auth', memoryIds: ['mem-1'], limit: TYPEAHEAD_LIMIT, allNodeTypes: true });
     expect(TYPEAHEAD_LIMIT).toBe(20);
   });
 

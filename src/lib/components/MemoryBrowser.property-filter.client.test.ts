@@ -68,6 +68,12 @@ function filter(t: HTMLElement) {
 }
 
 describe('#1221 MemoryBrowser typed filters', () => {
+  it('portal#3363: a server search asks for every node type, so the App page search can find any of them', async () => {
+    const { target } = browser(); filter(target);
+    const calls = await bodies();
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls.every((c) => c.allNodeTypes === true)).toBe(true);
+  });
   it('sends typed false using the same server filter channel', async () => {
     const { target } = browser(); filter(target);
     const calls = await bodies();

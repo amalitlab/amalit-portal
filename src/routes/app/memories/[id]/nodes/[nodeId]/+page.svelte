@@ -3076,7 +3076,7 @@
   // (`data.childrenUnavailable`), NOT "no children": the section says so.
   // Pages read by "Show more" belong to the loader page they extend: new page
   // data (any reload) replaces them, and a page that lands after it is dropped.
-  let morePages = $state.raw<{ against: unknown; rows: MemoryNode[]; hasMore: boolean } | null>(null);
+  let morePages = $state.raw<{ against: unknown; rows: MemoryNode[]; hasMore: boolean; nextOffset: number } | null>(null);
   let morePendingFor = $state.raw<unknown>(null);
   let moreFailedFor = $state.raw<unknown>(null);
   // portal#2695: the view the loader read the section in; "Show more" reads the next page in the same one.
@@ -3091,7 +3091,8 @@
   async function showMoreChildren() {
     const against = data.children;
     if (!against || moreChildrenLoading || !childrenHasMore) return;
-    const offset = children.length;
+    // portal#3363: the server's own next offset (a left-out row is read and not shown, so the shown count is not it).
+    const offset = extraChildren?.nextOffset ?? data.childrenNextOffset ?? children.length;
     morePendingFor = against;
     moreFailedFor = null;
     const page = await readMoreChildren(basePath, node.id, offset, classView);
@@ -3105,7 +3106,7 @@
       moreFailedFor = against;
       return;
     }
-    morePages = { against, rows: [...(extraChildren?.rows ?? []), ...page.children], hasMore: page.hasMore };
+    morePages = { against, rows: [...(extraChildren?.rows ?? []), ...page.children], hasMore: page.hasMore, nextOffset: page.nextOffset };
   }
   const hasChildren = $derived(children.length > 0);
   // portal#2695: a view the reader chose keeps the section (and its switch) reachable when it left the section empty.

@@ -745,10 +745,13 @@
     searchMeta = {};
     searchDeletedIds = [];
     try {
+      // portal#3363: a search asks for every node type unless the reader chose some (the door drops `allNodeTypes` when
+      // `filter.nodeTypes` is set), because hadron-server#6861 makes an unqualified search return knowledge types only.
+      // What the list SHOWS is still `isHiddenType`'s call: `allNodeTypes` the prop is what lifts the hidden toggle.
       const res = await fetch('/api/nodes/search', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: q, mode, memoryIds, filter, sort, sortProperty, fields, ...(scopedBrowse ? { scopedBrowse: true } : {}), ...(allNodeTypes ? { allNodeTypes: true } : {}) }),
+        body: JSON.stringify({ query: q, mode, memoryIds, filter, sort, sortProperty, fields, ...(scopedBrowse ? { scopedBrowse: true } : {}), allNodeTypes: true }),
         signal,
       });
       const data = await res.json() as ServerSearchResponse;

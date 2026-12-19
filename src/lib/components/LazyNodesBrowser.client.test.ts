@@ -799,6 +799,23 @@ describe('filters and sort (#2693 step 1)', () => {
     expect(text(m)).toContain('Back');
   });
 
+  it('portal#3363: All types lists every type, replaces named types, and choosing a named type goes back to naming', async () => {
+    replies['page?offset=0'] = [found(range(0, 1))];
+    replies['page?offset=0&alltypes=1'] = [found([node(5, { name: 'A task node', nodeType: 'task' })])];
+    replies['page?offset=0&type=info'] = [found([node(6, { name: 'An info node' })])];
+    const m = await mount();
+    await click(q(m, 'nodes-type-info') as HTMLButtonElement);
+    await click(q(m, 'nodes-all-types') as HTMLButtonElement);
+    expect(q(m, 'nodes-all-types').getAttribute('aria-pressed')).toBe('true');
+    expect(q(m, 'nodes-type-info').getAttribute('aria-pressed')).toBe('false');
+    expect(fetched).toContain('page?offset=0&alltypes=1');
+    expect(fetched.some((f) => f.includes('alltypes=1') && f.includes('type=info'))).toBe(false);
+    expect(text(m)).toContain('A task node');
+    await click(q(m, 'nodes-type-info') as HTMLButtonElement);
+    expect(q(m, 'nodes-all-types').getAttribute('aria-pressed')).toBe('false');
+    expect(fetched.at(-1)).toBe('page?offset=0&type=info');
+  });
+
   it('a stale answer to an older filter never lands while the newer read is pending', async () => {
     let releaseOld!: (r: Response) => void;
     replies['page?offset=0'] = [found(range(0, 1))];

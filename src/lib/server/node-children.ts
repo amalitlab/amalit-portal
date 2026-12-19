@@ -2,8 +2,7 @@ import type { gqlClient } from '$lib/server/api';
 import { LOC_SEGMENTS_QUERY, NODE_BELOW_QUERY, NODE_CHILDREN_QUERY, NODE_LOCS_QUERY } from '$lib/server/queries';
 import type { MemoryNode } from '$lib/types';
 import type { TreeShadow } from '$lib/nodes-tab-client';
-import { classViewNodeTypes, type NodeClassView } from '$lib/node-class-view';
-import { INSTRUCTION_NODE_TYPE } from '$lib/definition-nodes';
+import { classViewAllNodeTypes, classViewNodeTypes, isKnowledgeNodeType, type NodeClassView } from '$lib/node-class-view';
 
 /**
  * portal#1656: one page of a loc's direct children, read with `childrenOf`
@@ -31,18 +30,26 @@ export async function readChildrenPage(
   parentLoc: string,
   offset: number,
   view: NodeClassView = 'knowledge',
-): Promise<{ children: ChildRow[]; hasMore: boolean }> {
+): Promise<{ children: ChildRow[]; hasMore: boolean; nextOffset: number }> {
   // portal#2695: Instructions names the instruction class; Knowledge names no type, as before.
   const d = await client.request<{ findNodes: { hits: Array<{ node: ChildHit }> } }>(NODE_CHILDREN_QUERY, {
     memoryId,
     childrenOf: parentLoc,
-    // Sent only when named, so a Knowledge read is the request it always was.
-    ...(view === 'instructions' ? { nodeTypes: classViewNodeTypes(view) } : {}),
+    // portal#3363: Instructions names the instruction class; Knowledge asks for every type and leaves out the
+    // instruction class itself (below), so `task`, `parent` and free-form children show.
+    ...(view === 'instructions' ? { nodeTypes: classViewNodeTypes(view) } : { allNodeTypes: classViewAllNodeTypes(view) }),
     limit: CHILDREN_PAGE_SIZE + 1,
     offset,
   });
-  const rows = d.findNodes.hits.map(({ node: { commentSummary, ...n } }) => ({ ...n, openThreads: commentSummary?.openThreads ?? 0 }));
-  return { children: rows.slice(0, CHILDREN_PAGE_SIZE), hasMore: rows.length > CHILDREN_PAGE_SIZE };
+  // Paging reads the RAW row count: a left-out row on the page must not look like the end of the data.
+  const raw = d.findNodes.hits;
+  const rows = raw
+    .slice(0, CHILDREN_PAGE_SIZE)
+    .filter(({ node }) => view === 'instructions' || isKnowledgeNodeType(node.nodeType))
+    .map(({ node: { commentSummary, ...n } }) => ({ ...n, openThreads: commentSummary?.openThreads ?? 0 }));
+  // portal#3363: the next page starts after the RAW rows this one consumed, not after the rows it shows: a left-out
+  // (instruction) row on the page is read and not shown, so a client that advanced by the shown count would read it again.
+  return { children: rows, hasMore: raw.length > CHILDREN_PAGE_SIZE, nextOffset: offset + Math.min(raw.length, CHILDREN_PAGE_SIZE) };
 }
 
 /**
@@ -64,6 +71,10 @@ export async function readChildrenPage(
  * hide the instruction nodes the unqualified read leaves out instead of showing them as branches.
  */
 export type TreeRow = ChildRow & { hasNode: boolean; sourceMemoryName?: string | null };
+
+/** portal#3363: the Knowledge below-probe reads at most this many pages of this size before it keeps the branch. */
+const BELOW_PAGE_SIZE = 20;
+const BELOW_PAGES = 5;
 
 /** The server's cap on `NodeFilter.locs` entries and on a findNodes page. */
 const LOCS_PAGE = 200;
@@ -95,16 +106,18 @@ export async function readSegmentsPage(
   // node it returns is in that memory's readable chain; a winner need not have a segment on this page (its memory's
   // segments can be on an earlier one).
   const winnerAt = new Map<string, ChildRow>();
-  // portal#2695: the pairs whose node is an instruction while the view is Knowledge: the segment read lists every
-  // type, the unqualified locs read leaves system nodes out, so such a segment is read once more by name and hidden.
+  // portal#2695: the pairs whose node is not this view's class while the view is Knowledge (an instruction): the segment
+  // read lists every type, so such a segment is hidden. portal#3363: the Knowledge locs read asks
+  // for every type, so these arrive in the same read and no second read by name is needed.
   const instructionPairs = new Set<string>();
   const readLocs = async (names: string[], nodeTypes: string[] | null, onNode: (row: ChildRow & { sourceMemoryName?: string | null }) => void, done: () => boolean = () => false) => {
     for (let offset = 0; ; offset += LOCS_PAGE) {
       const c = await client.request<{ findNodes: { hits: Array<{ node: ChildHit }> } }>(NODE_LOCS_QUERY, {
         memoryId,
         locs: names,
-        // Sent only when named, so a Knowledge read is the request it always was.
-        ...(nodeTypes ? { nodeTypes } : {}),
+        // portal#3363: Instructions names its class; Knowledge asks for every type (hadron-server#6861 makes the
+        // unqualified read return knowledge types only, which would drop `task`, `parent` and free-form nodes).
+        ...(nodeTypes ? { nodeTypes } : { allNodeTypes: classViewAllNodeTypes(view) }),
         limit: LOCS_PAGE,
         offset,
       });
@@ -114,18 +127,16 @@ export async function readSegmentsPage(
   };
   if (locs.length > 0) {
     await readLocs(locs, classViewNodeTypes(view), (row) => {
-      if (!winnerAt.has(row.loc)) winnerAt.set(row.loc, row);
       const k = key(row.memoryId, row.loc);
-      if (wanted.has(k)) nodes.set(k, row);
-    }, () => pairs.every((p) => nodes.has(p.key)));
-    if (view === 'knowledge') {
-      const unread = pairs.filter((p) => !nodes.has(p.key) && !winnerAt.has(p.loc));
-      if (unread.length > 0) {
-        await readLocs([...new Set(unread.map((p) => p.loc))], [INSTRUCTION_NODE_TYPE], (row) => {
-          const k = key(row.memoryId, row.loc);
-          if (wanted.has(k)) instructionPairs.add(k);
-        });
+      if (view === 'knowledge' && !isKnowledgeNodeType(row.nodeType)) {
+        // Not Knowledge's class: hidden, and not a winner either (as when the unqualified read left it out).
+        if (wanted.has(k)) instructionPairs.add(k);
+        return;
       }
+      if (!winnerAt.has(row.loc)) winnerAt.set(row.loc, row);
+      if (wanted.has(k)) nodes.set(k, row);
+    }, () => pairs.every((p) => nodes.has(p.key) || instructionPairs.has(p.key)));
+    if (view === 'knowledge') {
       // A shadowed segment is not a mismatch: the locs read never returns an overridden base node. Only a pair with
       // no node at its loc, from any memory, and no instruction there either, is one.
       const missing = pairs.filter((p) => !nodes.has(p.key) && !winnerAt.has(p.loc) && !instructionPairs.has(p.key)).length;
@@ -149,26 +160,41 @@ export async function readSegmentsPage(
   // portal#2956: the segment read says only `hasNode` for a branch with no node of its own, not what class lies below
   // it, so such a branch is asked the same question and dropped when nothing of this view is below. A failed probe
   // shows the branch: the probe sorts a branch into a view, it never decides access.
-  // Known limit: Knowledge names no type, and the unqualified read also leaves out chat-message nodes
-  // (UNQUALIFIED_SEARCH_EXCLUDED_NODE_TYPES, #2836), so a branch holding only chat messages is hidden there as well.
+  // portal#3363: Knowledge's probe asks for every type and looks for one that is Knowledge's (every type but the
+  // instruction class), so a branch whose only descendants are `task`, `parent` or free-form nodes stays.
   const bareItems = page.items.filter((i) => !i.hasNode);
   const emptyBareKeys = new Set<string>();
   let failedProbes = 0;
-  const below = (loc: string) =>
-    client.request<{ findNodes: { hits: Array<{ node: { id: string } }> } }>(NODE_BELOW_QUERY, {
-      memoryId,
-      locPrefix: `${loc}:`,
-      ...(classViewNodeTypes(view) ? { nodeTypes: classViewNodeTypes(view) } : {}),
-    });
+  // Does this view have a node anywhere below `loc`? Instructions names its class, so one row is the answer. Knowledge
+  // cannot name "every type but two", so it reads a few small pages and looks for a Knowledge node among them; a branch
+  // whose first BELOW_PAGES pages are all left-out nodes is kept (the probe sorts, it never decides access).
+  const below = async (loc: string): Promise<{ any: boolean }> => {
+    const base = { memoryId, locPrefix: `${loc}:` };
+    if (view === 'instructions') {
+      const d = await client.request<{ findNodes: { hits: unknown[] } }>(NODE_BELOW_QUERY, { ...base, nodeTypes: classViewNodeTypes(view) });
+      return { any: d.findNodes.hits.length > 0 };
+    }
+    for (let page = 0; page < BELOW_PAGES; page += 1) {
+      const d = await client.request<{ findNodes: { hits: Array<{ node: { id: string; nodeType?: string | null } }> } }>(NODE_BELOW_QUERY, {
+        ...base,
+        allNodeTypes: true,
+        limit: BELOW_PAGE_SIZE,
+        offset: page * BELOW_PAGE_SIZE,
+      });
+      if (d.findNodes.hits.some(({ node }) => isKnowledgeNodeType(node.nodeType))) return { any: true };
+      if (d.findNodes.hits.length < BELOW_PAGE_SIZE) return { any: false };
+    }
+    return { any: true };
+  };
   await Promise.all([
     ...hiddenItems.map(async (i) => {
       const loc = locOf(i.segment);
-      if ((await below(loc)).findNodes.hits.length > 0) folderKeys.add(key(i.memoryId, loc));
+      if ((await below(loc)).any) folderKeys.add(key(i.memoryId, loc));
     }),
     ...bareItems.map(async (i) => {
       const loc = locOf(i.segment);
       try {
-        if ((await below(loc)).findNodes.hits.length === 0) emptyBareKeys.add(key(i.memoryId, loc));
+        if (!(await below(loc)).any) emptyBareKeys.add(key(i.memoryId, loc));
       } catch {
         // shown
         failedProbes += 1;

@@ -682,7 +682,7 @@ async function loadChildren(
   loc: string,
   view: NodeClassView,
   chosen: boolean,
-): Promise<{ children: ChildRow[] | null; childrenHasMore: boolean; childrenUnavailable: boolean; otherViewHasChildren: boolean }> {
+): Promise<{ children: ChildRow[] | null; childrenHasMore: boolean; childrenNextOffset: number; childrenUnavailable: boolean; otherViewHasChildren: boolean }> {
   try {
     const page = await readChildrenPage(client, memoryId, loc, 0, view);
     // portal#2695: on a fresh visit an empty default view still offers the section when the other view has children,
@@ -693,10 +693,10 @@ async function loadChildren(
         otherViewHasChildren = (await readChildrenPage(client, memoryId, loc, 0, view === 'instructions' ? 'knowledge' : 'instructions')).children.length > 0;
       } catch { /* the section just stays hidden */ }
     }
-    return { children: page.children, childrenHasMore: page.hasMore, childrenUnavailable: false, otherViewHasChildren };
+    return { children: page.children, childrenHasMore: page.hasMore, childrenNextOffset: page.nextOffset, childrenUnavailable: false, otherViewHasChildren };
   } catch (err) {
     console.warn('[node-detail] children read failed:', err);
-    return { children: null, childrenHasMore: false, childrenUnavailable: true, otherViewHasChildren: false };
+    return { children: null, childrenHasMore: false, childrenNextOffset: 0, childrenUnavailable: true, otherViewHasChildren: false };
   }
 }
 

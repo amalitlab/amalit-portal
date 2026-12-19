@@ -46,7 +46,7 @@ describe('GET children (portal#1656 "Show more")', () => {
     const r = await get('?offset=20');
     expect(r.status).toBe(200);
     const call = mockRequest.mock.calls.find(([d]) => d === NODE_CHILDREN_QUERY)!;
-    expect(call[1]).toEqual({ memoryId: MEM, childrenOf: 'p', limit: 21, offset: 20 });
+    expect(call[1]).toEqual({ memoryId: MEM, childrenOf: 'p', allNodeTypes: true, limit: 21, offset: 20 });
     expect(r.body.children.map((c: { loc: string }) => c.loc)).toEqual(kids(40).slice(20).map((c) => c.loc));
     expect(r.body.hasMore).toBe(true);
   });

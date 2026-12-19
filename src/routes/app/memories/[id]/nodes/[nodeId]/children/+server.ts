@@ -37,7 +37,7 @@ export const GET: RequestHandler = async ({ params, url, locals }) => {
     const { node } = await client.request<{ node: MemoryNode | null }>(NODE_BY_ID_QUERY, { ref: params.nodeId });
     if (!node || node.memoryId !== params.id) return failed(404);
     const page = await readChildrenPage(client, params.id, node.loc, offset, view ?? 'knowledge');
-    return json({ children: page.children, hasMore: page.hasMore }, { headers });
+    return json({ children: page.children, hasMore: page.hasMore, nextOffset: page.nextOffset }, { headers });
   } catch (e) {
     // 200 with a flag and no server prose: the section keeps the rows it has
     // and offers the same "Show more" again.

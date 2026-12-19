@@ -103,6 +103,8 @@ export interface TableCriteria {
   /** q is a pattern (server mode regex). Only ever true with a q. */
   regex: boolean;
   types: string[];
+  /** portal#3363: every node type (findNodes allNodeTypes), so `task`, `parent` and free-form types are listed. Never with `types`. */
+  allTypes: boolean;
   tags: string[];
   /** '' = any time. */
   changed: '' | '24h' | '7d' | '30d';
@@ -120,16 +122,17 @@ export interface TableCriteria {
   sortProperty: PropertySort | null;
 }
 
-export const NO_CRITERIA: TableCriteria = { q: '', regex: false, types: [], tags: [], changed: '', mine: false, scope: '', sort: '', objectType: '', where: '', sortProperty: null };
+export const NO_CRITERIA: TableCriteria = { q: '', regex: false, types: [], allTypes: false, tags: [], changed: '', mine: false, scope: '', sort: '', objectType: '', where: '', sortProperty: null };
 
 export const hasCriteria = (c: TableCriteria): boolean =>
-  c.q !== '' || c.types.length > 0 || c.tags.length > 0 || c.changed !== '' || c.mine || c.scope !== '' || c.sort !== '' || c.objectType !== '' || c.where !== '' || c.sortProperty !== null;
+  c.q !== '' || c.types.length > 0 || c.allTypes || c.tags.length > 0 || c.changed !== '' || c.mine || c.scope !== '' || c.sort !== '' || c.objectType !== '' || c.where !== '' || c.sortProperty !== null;
 
 export function tableQuery(c: TableCriteria): string {
   const p = new URLSearchParams();
   if (c.q) p.set('q', c.q);
   if (c.q && c.regex) p.set('mode', 'regex');
   for (const t of c.types) p.append('type', t);
+  if (c.allTypes) p.set('alltypes', '1');
   for (const t of c.tags) p.append('tag', t);
   if (c.changed) p.set('changed', c.changed);
   if (c.mine) p.set('mine', '1');

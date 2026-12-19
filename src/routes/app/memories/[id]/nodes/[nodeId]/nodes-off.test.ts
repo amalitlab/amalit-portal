@@ -129,7 +129,7 @@ describe('node-detail load with the node list off (portal#1524)', () => {
     await runLoad({ tree: under(3) });
     const calls = mockRequest.mock.calls.filter(([d]) => d === NODE_CHILDREN_QUERY);
     expect(calls).toHaveLength(1);
-    expect(calls[0][1]).toEqual({ memoryId: MEM, childrenOf: 'a:b:leaf', limit: 21, offset: 0 });
+    expect(calls[0][1]).toEqual({ memoryId: MEM, childrenOf: 'a:b:leaf', allNodeTypes: true, limit: 21, offset: 0 });
     expect(NODE_CHILDREN_QUERY).toContain('childrenOf: $childrenOf');
     expect(NODE_CHILDREN_QUERY).not.toMatch(/locPrefix|sort:/);
   });

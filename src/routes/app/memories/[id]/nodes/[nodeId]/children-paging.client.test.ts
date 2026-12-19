@@ -42,7 +42,7 @@ const row = (loc: string, seq: number | null = null) => ({
 });
 const rows = (n: number, from = 0) => Array.from({ length: n }, (_, i) => row(`c${String(from + i).padStart(2, '0')}`));
 
-type Answer = { children: unknown[]; hasMore: boolean } | { failed: true } | { reject: Error };
+type Answer = { children: unknown[]; hasMore: boolean; nextOffset?: number } | { failed: true } | { reject: Error };
 let calls: string[] = [];
 let answer: Answer = { children: [], hasMore: false };
 // Gates exactly one read: the next fetch takes it and clears it, so the read
@@ -63,7 +63,10 @@ beforeEach(() => {
     held = null;
     await wait;
     if ('reject' in mine) throw mine.reject;
-    return new Response(JSON.stringify(mine), { status: 200, headers: { 'content-type': 'application/json' } });
+    // portal#3363: the server says where the next page starts; unless a test says otherwise, after the rows it showed.
+    const asked = Number(new URL(String(input), 'http://localhost').searchParams.get('offset'));
+    const body = 'children' in mine ? { nextOffset: asked + mine.children.length, ...mine } : mine;
+    return new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
   }));
   setStubPage('http://localhost/app/memories/mem-A/nodes/leaf-pk?tab=children', { id: 'mem-A', nodeId: 'leaf-pk' });
 });
@@ -75,7 +78,7 @@ afterEach(() => {
   resetStubPage();
 });
 
-async function mountPage(children: unknown[] | null, childrenHasMore: boolean) {
+async function mountPage(children: unknown[] | null, childrenHasMore: boolean, childrenNextOffset?: number) {
   mockRequest.mockImplementation(async (doc: string) => {
     if (doc === NODE_BY_ID_QUERY || doc === NODE_QUERY) return { node: NODE };
     if (doc === NODE_REVISIONS_PAGE_QUERY) return { nodeRevisionsPage: { items: [], total: 0, hasMore: false } };
@@ -87,7 +90,7 @@ async function mountPage(children: unknown[] | null, childrenHasMore: boolean) {
     url: new URL('http://localhost/app/memories/mem-A/nodes/leaf-pk?tab=children'),
     parent: vi.fn().mockResolvedValue(PARENT),
   } as never)) as Record<string, unknown>;
-  const data = { ...PARENT, ...loaded, children, childrenHasMore, childrenUnavailable: children === null };
+  const data = { ...PARENT, ...loaded, children, childrenHasMore, childrenNextOffset: childrenNextOffset ?? children?.length ?? 0, childrenUnavailable: children === null };
   const props = reactiveProps<Record<string, unknown>>({ data, form: null });
   const m = mountComponent(Page as never, props as never) as Mounted<Record<string, unknown>>;
   mounted.push(m);
@@ -268,4 +271,17 @@ it("an older page's late failure never clears the newer page's own failure", asy
   releaseOld();
   await settle();
   expect(target.querySelector('[data-testid="children-more-failed"]')).not.toBeNull();
+});
+
+it('portal#3363: Show more asks from the server\'s next offset, not the shown count, so a left-out row is never read twice', async () => {
+  // the loader's first page hid one instruction row: 19 shown, 20 consumed
+  const { target } = await mountPage(rows(19), true, 20);
+  answer = { children: rows(2, 19), hasMore: true, nextOffset: 41 };
+  showMore(target)!.click();
+  await settle();
+  expect(calls[0]).toContain('offset=20');
+  answer = { children: rows(1, 21), hasMore: false };
+  showMore(target)!.click();
+  await settle();
+  expect(calls[1]).toContain('offset=41');
 });
