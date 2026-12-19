@@ -12,6 +12,7 @@
   import { ENTRY_CONDITION_SCOPES, conversationEntryConditionSchema } from '$lib/flow/conversation-entry-condition-form';
   import { conversationGoalsSchema } from '$lib/flow/conversation-goals-form';
   import { t } from '$lib/i18n/t';
+  import { createStartPostFocus } from './startPostFocus';
   import { postFailureOnError, postFailureText, unconfirmedPostText, type MessageSink } from '$lib/forms/post-failure';
 
   type AddStageForm = Infer<typeof addStageSchema, 'zod4'>;
@@ -90,16 +91,11 @@
   // Start section. The condition builder seeds once per conversation (the page
   // keys this panel by conversation id); a stored condition the builder cannot
   // represent is shown read-only and written back unchanged.
+  const startUnconfirmedOnError = postFailureOnError((): MessageSink => startMessage, postFailureText({ kind: 'change', what: t('form.conversation-start-condition.unconfirmed', 'the start condition was saved') }));
   const seededStart = untrack(() => seedConditionState(conversation.entryCondition));
   let startCondition = $state<UiCondition>(seededStart.ui);
-  // portal#3433: the element that holds the reader's focus while a start post is in flight (null when
-  // the post began outside the form and the reader has not focused anything since).
-  let startPostFocus: HTMLElement | null = null;
-  let startPostPending = false;
-  // portal#3449: the form the post came from, whether the tracked element sits inside it, and what was submitted.
-  let startPostForm: HTMLFormElement | null = null;
-  let startPostFocusInForm = false;
-  let startPostIntent: 'save' | 'clear' | null = null;
+  // portal#3433, #3449, #3471: where focus belongs once the start post is over; every exit path ends it.
+  const startPost = createStartPostFocus();
   let saveButton = $state<HTMLButtonElement | null>(null);
   let startConditionUnrepresentable = $state<string | null>(seededStart.error);
   const initialStartForm = untrack(() => startConditionForm);
@@ -114,7 +110,10 @@
     {
       id: 'conversationEntryCondition',
       // portal#2751: the POST may have gone through, so say it is unconfirmed.
-      onError: postFailureOnError((): MessageSink => startMessage, postFailureText({ kind: 'change', what: t('form.conversation-start-condition.unconfirmed', 'the start condition was saved') })),
+      onError: (event) => {
+        startPost.end();
+        return startUnconfirmedOnError(event);
+      },
       validators: zod4Client(conversationEntryConditionSchema),
       validationMethod: 'oninput',
       scrollToError: 'smooth',
@@ -124,6 +123,10 @@
         // A confirmed Clear drops the armed condition from the builder too, so
         // a following Save cannot write back what the user just cleared.
         const posted = (result as { data?: { form?: { data?: { intent?: string } } } }).data?.form?.data?.intent;
+        // A result that never reaches onUpdated (an error, a redirect) still ends the post.
+        // So does a success or failure that carries no superforms form: onUpdated has nothing to be called with.
+        const answered = (result.type === 'success' || result.type === 'failure') && (result as { data?: { form?: unknown } }).data?.form != null;
+        if (!answered) startPost.end();
         if (result.type === 'success' && posted === 'clear') {
           startCondition = seedConditionState(null).ui;
           startConditionUnrepresentable = null;
@@ -136,31 +139,22 @@
       // applied, and a confirmed Clear unmounts the button that held it. Note
       // whether focus was in the form, and hand it to Save afterwards.
       onSubmit({ formElement, submitter }) {
-        startPostPending = true;
-        startPostForm = formElement;
-        startPostIntent = submitter instanceof HTMLElement && submitter.dataset.startIntent === 'clear' ? 'clear' : 'save';
-        startPostFocus = formElement.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
-        startPostFocusInForm = startPostFocus !== null;
+        startPost.begin(formElement, submitter, document.activeElement);
       },
       onUpdated({ form }) {
         // Kit's reset has already put focus on body, so give it back to where the
-        // reader had it: onfocusin below follows them during the post. Clear is
+        // reader had it: noteFocus below follows them during the post. Clear is
         // gone once the condition is, so Save stands in for it.
-        if (startPostPending) {
-          startPostPending = false;
-          const back = startPostFocus;
-          const wasInForm = startPostFocusInForm;
-          const intent = startPostIntent;
-          startPostFocus = null;
-          startPostForm = null;
-          startPostFocusInForm = false;
-          startPostIntent = null;
+        const post = startPost.end();
+        if (post) {
+          const { focus: back, focusInForm: wasInForm, intent } = post;
           // A confirmed Clear removes the button; a refused one leaves it, and focus stays on it.
           // What counts is what was submitted, not which button holds focus now.
-          const cleared = intent === 'clear' && back?.dataset.startIntent === 'clear' && form.message?.type === 'success';
-          if (back?.isConnected && !cleared) back.focus({ preventScroll: true });
+          const cleared = intent === 'clear' && form.message?.type === 'success';
+          if (back?.isConnected && !(cleared && back.dataset.startIntent === 'clear')) back.focus({ preventScroll: true });
           // Save stands in only for a control that was inside the start form; one that lived elsewhere is gone with its page.
-          else if (back && wasInForm) saveButton?.focus({ preventScroll: true });
+          // A confirmed Clear with no recorded focus (Safari and Firefox on macOS do not focus a button on click) goes there too.
+          else if ((back && wasInForm) || (cleared && !back)) saveButton?.focus({ preventScroll: true });
         }
         startData.update((current) => (
           current.condition === startConditionJson ? current : { ...current, condition: startConditionJson }
@@ -207,13 +201,7 @@
 </script>
 
 <!-- portal#3433: a reader who focuses something else while a start post is in flight keeps their place. -->
-<svelte:document onfocusin={(e) => {
-  const target = e.target as Node | null;
-  if (startPostPending && target instanceof HTMLElement && target !== document.body) {
-    startPostFocus = target;
-    startPostFocusInForm = startPostForm?.contains(target) ?? false;
-  }
-}} />
+<svelte:document onfocusin={(e) => startPost.noteFocus(e.target)} />
 
 <aside
   class="flex w-full shrink-0 flex-col overflow-y-auto rounded-xl border border-zinc-200 bg-white p-4 max-lg:max-h-[50%] lg:h-full lg:w-96 dark:border-zinc-800 dark:bg-zinc-900"

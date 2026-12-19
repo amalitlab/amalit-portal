@@ -40,6 +40,17 @@ export function lastRequestSignal(form: HTMLFormElement): AbortSignal {
   return c.signal;
 }
 
+/**
+ * The button the browser would take as the submitter when the reader pressed none: the form's first enabled submit
+ * button (portal#3471). A `<button>` submits unless its type is `button` or `reset`, so a button with no type, or an
+ * invalid one, counts. Read from `form.elements`, so a button outside the form that names it with `form="id"` counts
+ * and one that names another form does not.
+ */
+export function defaultSubmitter(form: HTMLFormElement): HTMLElement | null {
+  const submits = 'button:not([type="button"]):not([type="reset"]), input[type="submit"], input[type="image"]';
+  return (Array.from(form.elements) as HTMLElement[]).find((el) => el.matches(submits) && !(el as HTMLButtonElement).disabled) ?? null;
+}
+
 export function enhance(form: HTMLFormElement, submit?: unknown): { destroy: () => void } {
   if (typeof submit === 'function') enhanced.set(form, submit as (input: unknown) => unknown);
   // Superforms calls kit's `enhance` and then reads `.destroy` off the result
@@ -73,7 +84,7 @@ export async function submitEnhanced(form: HTMLFormElement, includeFormData = fa
     formData,
     formElement: form,
     controller,
-    submitter: form.querySelector('[type="submit"]'),
+    submitter: defaultSubmitter(form),
     cancel: () => {
       cancelled = true;
     },
@@ -106,7 +117,7 @@ export async function beginEnhanced(
     formData,
     formElement: form,
     controller,
-    submitter: form.querySelector('[type="submit"]'),
+    submitter: defaultSubmitter(form),
     cancel: () => opts.onCancel?.(),
   });
   opts.onSend?.(formData);
@@ -136,13 +147,14 @@ export async function submitEnhancedWithResult(
   let cancelled = false;
   const action = new URL(form.action || 'http://localhost/');
   const formData = new FormData(form);
-  const options = typeof opts === 'function' ? { beforeResult: opts } : opts;
+  const options: { update?: (o?: { reset?: boolean; invalidateAll?: boolean }) => Promise<void>; beforeResult?: () => Promise<void>; submitter?: HTMLElement } =
+    typeof opts === 'function' ? { beforeResult: opts } : opts;
   const handler = await submit({
     action,
     formData,
     formElement: form,
     controller: new AbortController(),
-    submitter: (options as { submitter?: HTMLElement }).submitter ?? form.querySelector('[type="submit"]'),
+    submitter: options.submitter ?? defaultSubmitter(form),
     cancel: () => {
       cancelled = true;
     },
@@ -196,7 +208,7 @@ export async function submitEnhancedWithRawResult(form: HTMLFormElement, result:
     formData,
     formElement: form,
     controller: new AbortController(),
-    submitter: form.querySelector('[type="submit"]'),
+    submitter: defaultSubmitter(form),
     cancel: () => {
       cancelled = true;
     },
@@ -229,7 +241,7 @@ export async function submitEnhancedDeferred(
   controllers.set(form, controller);
   const handler = await submit({
     action, formData, formElement: form, controller,
-    submitter: opts.submitter ?? form.querySelector('[type="submit"]'), cancel: () => {},
+    submitter: opts.submitter ?? defaultSubmitter(form), cancel: () => {},
   });
   if (typeof handler !== 'function') throw new Error('submitEnhancedDeferred: no result handler');
   return {
