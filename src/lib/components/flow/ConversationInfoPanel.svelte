@@ -99,7 +99,7 @@
   // portal#3449: the form the post came from, whether the tracked element sits inside it, and what was submitted.
   let startPostForm: HTMLFormElement | null = null;
   let startPostFocusInForm = false;
-  let startPostIntent: string | null = null;
+  let startPostIntent: 'save' | 'clear' | null = null;
   let saveButton = $state<HTMLButtonElement | null>(null);
   let startConditionUnrepresentable = $state<string | null>(seededStart.error);
   const initialStartForm = untrack(() => startConditionForm);

@@ -319,16 +319,24 @@ describe('results the server answers with', () => {
     expect(document.activeElement).toBe(clear);
   });
 
-  it('Clear and Save do not light up under the pointer while a post is in flight (portal#3449 item 4)', async () => {
+  it('Clear is blocked while a post is in flight: no hover or pressed styling, a not-allowed pointer (portal#3449 item 4)', async () => {
     const t = await open({ entryCondition: stored });
     const form = t.querySelector<HTMLFormElement>('form[action="?/updateEntryCondition"]')!;
     const clear = t.querySelector<HTMLButtonElement>('button[value="clear"]')!;
     const classes = clear.className.split(/\s+/);
     expect(classes).toContain('aria-disabled:cursor-not-allowed');
-    // Hover and active styles apply only while the button is not blocked.
-    for (const c of classes.filter((x) => /(^|:)(hover|active):/.test(x) || /(^|:)(hover|active)$/.test(x))) expect(c).toMatch(/not-aria-disabled:/);
+    // jsdom cannot evaluate :hover, so pin the spelling: every hover and active class is gated on not being blocked.
+    const interactive = classes.filter((c) => /(^|:)(hover|active):/.test(c));
+    expect(interactive.length).toBeGreaterThan(0);
+    for (const c of interactive) expect(c).toMatch(/not-aria-disabled:/);
+    // The styles only matter while the button reports blocked.
+    expect(clear.getAttribute('aria-disabled')).toBeNull();
     const { finish } = await submitEnhancedDeferred(form);
+    await tick(3);
+    expect(clear.getAttribute('aria-disabled')).toBe('true');
     await finish(okResult('save', 'Saved.'));
+    await tick(5);
+    expect(clear.getAttribute('aria-disabled')).toBeNull();
   });
 
   it('a refused save returns focus to the field the reader is using, not to Save', async () => {
