@@ -17,6 +17,12 @@
 
   let { data }: { data: PageData } = $props();
   const org = $derived(data.org);
+  // portal#3455: the server pages the list, 20 tasks a page (`?page=N`). Search and sorting work on the
+  // page shown, the server having no query for them here.
+  const pageNo = $derived(data.page ?? 1);
+  const hasMore = $derived(data.hasMore ?? false);
+  const paged = $derived(pageNo > 1 || hasMore);
+  const pageHref = (n: number) => (n <= 1 ? '?' : `?page=${n}`);
 
   interface TaskRow {
     id: string;
@@ -83,7 +89,8 @@
       globalFilter = typeof u === 'function' ? u(globalFilter) : u;
     },
     globalFilterFn: 'includesString',
-    initialState: { pagination: { pageIndex: 0, pageSize: 20 } },
+    // The server pager is the only pagination (the footer is off), so one table page holds every row of a server page.
+    initialState: { pagination: { pageIndex: 0, pageSize: 100 } },
   });
 </script>
 
@@ -109,15 +116,27 @@
     <div class="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-300">
       {t('tasks.failed', 'Couldn’t load tasks — the node query failed. Try again shortly.')}
     </div>
-  {:else if rows.length === 0}
+  {:else if rows.length === 0 && pageNo === 1 && !hasMore}
     <div class="rounded-xl border border-zinc-200 bg-white p-12 text-center text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900">
       {t('tasks.empty', 'No runnable nodes in this organization’s memories.')}
     </div>
   {:else}
-    {#if data.truncated}
-      <p class="text-sm text-amber-800 dark:text-amber-400">
-        {t('tasks.truncated', 'Showing the first {count} tasks.', { count: rows.length })}
-      </p>
+    {#if paged}
+      <div class="flex flex-wrap items-center gap-3 text-sm">
+        <nav aria-label={t('tasks.pager.label', 'Task pages')} class="flex items-center gap-2">
+          {#if pageNo > 1}
+            <a href={pageHref(pageNo - 1)} class="rounded-md border border-zinc-300 px-2.5 py-1 font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800">{t('tasks.pager.previous', 'Previous page')}</a>
+          {/if}
+          <span class="text-zinc-600 dark:text-zinc-300">{t('tasks.pager.position', 'Page {page}', { page: pageNo })}</span>
+          {#if hasMore}
+            <a href={pageHref(pageNo + 1)} class="rounded-md border border-zinc-300 px-2.5 py-1 font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800">{t('tasks.pager.next', 'Next page')}</a>
+          {/if}
+        </nav>
+        <p class="text-xs text-zinc-500 dark:text-zinc-400">{t('tasks.pager.scope-note', 'Search and sorting cover this page')}</p>
+      </div>
+    {/if}
+    {#if rows.length === 0}
+      <p class="text-sm text-zinc-500">{t('tasks.pager.empty-page', 'No tasks on this page.')}</p>
     {/if}
 
     <SkillBundleDownload orgId={org?.id ?? ''} {checkedCount} truncated={data.truncated} shown={rows.length} />
@@ -127,6 +146,7 @@
       listKey="orgs:tasks"
       searchPlaceholder={t('tasks.search-placeholder', 'Search tasks by name or description…')}
       searchAriaLabel={t('tasks.search.aria-label', 'Search tasks')}
+      showFooter={false}
       bind:globalFilter
     >
       {#snippet cell(cell, task)}

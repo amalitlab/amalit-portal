@@ -1,8 +1,10 @@
 /**
  * `findNodes` serves at most 200 rows however many are asked
- * (hrn:node:hadronmemory.com:specs:cor:api:090:04), and does not yet say whether
- * more match. So a full page is followed by a one-row read just past it (#3098).
- * A stopgap: hadron-server#2212's own signal replaces it.
+ * (hrn:node:hadronmemory.com:specs:cor:api:090:04). Where the server says
+ * whether more match (`FindNodesResult.hasMore`, hadron-server#7148/#7166) that
+ * answer is used (`moreRowsPastPage`); a read that cannot say (`null`: vector,
+ * hybrid, any `minScore`) is followed by a one-row read just past the page
+ * (#3098), the probe kept for exactly that case (portal#3455).
  */
 export const FIND_NODES_PAGE_MAX = 200;
 
@@ -22,7 +24,7 @@ function lookedPastPage({ reason, degraded }: PastPageRead): boolean {
 /**
  * Whether rows may match beyond the full-size page that returned `served`:
  * `true` is "more, or unknown", never a promise that more exist.
- * `readPastPage` must repeat that read with `limit: 1, offset: 200`.
+ * `readPastPage` must repeat that read with `limit: 1`, starting just past the page.
  *
  * A short page is read as the end because the resolver (`findNodes` in
  * hadron-server's `resolvers.query.node.ts`) pages in the database on the list,
@@ -38,8 +40,9 @@ function lookedPastPage({ reason, degraded }: PastPageRead): boolean {
 export async function mayHaveRowsPastPage(
   served: number,
   readPastPage: () => Promise<PastPageRead>,
+  pageSize: number = FIND_NODES_PAGE_MAX,
 ): Promise<boolean> {
-  if (served < FIND_NODES_PAGE_MAX) return false;
+  if (served < pageSize) return false;
   try {
     const past = await readPastPage();
     return past.hits.length > 0 || !lookedPastPage(past);
@@ -47,4 +50,20 @@ export async function mayHaveRowsPastPage(
     console.error('[findNodes] read past the page failed:', e);
     return true;
   }
+}
+
+/**
+ * Whether more rows follow the page, from the read's own `hasMore` where the
+ * server answers it (true or false: no second read). `null`, or a field that is absent, is "does not say" and never "no more rows"
+ * (hrn:node:hadronmemory.com:specs:cor:api:090:04): the probe decides, as above.
+ * `pageSize` is the limit the page was asked with.
+ */
+export async function moreRowsPastPage(
+  hasMore: boolean | null | undefined,
+  served: number,
+  pageSize: number,
+  readPastPage: () => Promise<PastPageRead>,
+): Promise<boolean> {
+  if (typeof hasMore === 'boolean') return hasMore;
+  return mayHaveRowsPastPage(served, readPastPage, pageSize);
 }

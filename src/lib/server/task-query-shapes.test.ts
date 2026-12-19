@@ -72,6 +72,12 @@ describe('#1075 Task Nodes operations match the server snapshot', () => {
     expect(errors(drifted).join('\n')).toContain('Unknown argument "memoryRefs" on field "Query.findNodes"');
   });
 
+  // portal#3455: the page learns whether rows follow from the read it already makes.
+  it('#3455: the runnable-nodes read selects hasMore from the snapshot', () => {
+    expect(errors(RUNNABLE_NODES_QUERY)).toEqual([]);
+    expect(directSelections(RUNNABLE_NODES_QUERY, 'findNodes')).toContain('hasMore');
+  });
+
   it('skillPlan EXPORT selects memories by scopeRef, never by `memories`', () => {
     expect(errors(SKILL_PLAN_EXPORT_QUERY)).toEqual([]);
     expect(SKILL_PLAN_EXPORT_QUERY).toContain('scopeRef: $scopeRef');

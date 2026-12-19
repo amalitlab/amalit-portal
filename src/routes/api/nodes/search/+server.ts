@@ -4,7 +4,7 @@ import { gqlClient } from '$lib/server/api';
 import { extractGqlErrorCode } from '$lib/server/gqlError';
 import { NODE_FIND_ALL_TYPES_QUERY, NODE_FIND_QUERY, RECOVERY_NODES_QUERY } from '$lib/server/queries';
 import { lacksAllNodeTypes } from '$lib/server/all-node-types';
-import { FIND_NODES_PAGE_MAX, mayHaveRowsPastPage } from '$lib/server/find-nodes-page';
+import { FIND_NODES_PAGE_MAX, moreRowsPastPage } from '$lib/server/find-nodes-page';
 import type { MemoryNode, SearchHitMeta } from '$lib/types';
 import { NODE_FIELD_MASK_SET } from '$lib/search/node-fields';
 import { isNonArrayObject, parsePropertySort } from '$lib/search/property-sort';
@@ -176,6 +176,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
       total: number | null;
       reason: string | null;
       degraded: string | null;
+      hasMore?: boolean | null;
     };
   };
   // portal#3096: every node type, unless the request names types (the server refuses the two together, and naming a
@@ -231,10 +232,12 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     }
     const hits = r?.hits ?? [];
     // #3098: at the server's page cap the row count cannot say whether more
-    // match. A smaller, caller-chosen limit (typeahead) is judged against itself.
+    // match. portal#3455: the read's own `hasMore` does, where the server answers
+    // it (true/false); only a `null` (vector, hybrid) still needs the one-row probe.
+    // A smaller, caller-chosen limit (typeahead) is judged against itself.
     const capped = resultLimit < FIND_NODES_PAGE_MAX
       ? hits.length >= resultLimit
-      : await mayHaveRowsPastPage(hits.length, async () => {
+      : await moreRowsPastPage(r?.hasMore, hits.length, FIND_NODES_PAGE_MAX, async () => {
           const past = await runFind(lexicalFallback ? 'keyword' : findMode, lexicalFallback ? null : granularity, {
             limit: 1,
             offset: FIND_NODES_PAGE_MAX,

@@ -9,7 +9,7 @@ import { defaultSkillName, legacySuppliesClaude, taskExport, toggleSkillExport }
 import { composeNodeUrn } from '$lib/urn/compose-node-urn';
 import type { MemoryNode } from '$lib/types';
 import { orgTaskMemoryIds } from '$lib/server/org-task-memories';
-import { FIND_NODES_PAGE_MAX, mayHaveRowsPastPage } from '$lib/server/find-nodes-page';
+import { moreRowsPastPage } from '$lib/server/find-nodes-page';
 import type { Actions, PageServerLoad } from './$types';
 import { limitRefusal } from '$lib/server/limit-refusal';
 
@@ -20,6 +20,10 @@ import { limitRefusal } from '$lib/server/limit-refusal';
 // memory IDS itself (ORG_TASK_MEMORY_IDS_QUERY) and scopes the query to its
 // memory ids rather than listing every accessible task.
 //
+// portal#3455: one page is TASKS_PAGE_SIZE rows (hrn:node:hadronmemory.com:specs:cor:api:120:04: a client
+// does not ask for more than 20 unless its user did), read with ONE findNodes call whose own `hasMore` says
+// whether more follow. The page is `?page=N`, a link, so a page is addressable.
+//
 // #879: the page is also the skill-export surface — a checkbox per row, and
 // one download for everything checked (the download is `./plugin`).
 
@@ -28,41 +32,53 @@ type RunnableNode = Pick<MemoryNode, 'id' | 'memoryId' | 'loc' | 'name' | 'descr
   memory?: { id: string; urn: string; name: string } | null;
 };
 
+const TASKS_PAGE_SIZE = 20;
+
 async function orgMemoryIds(locals: App.Locals, orgId: string) {
   // #845: the layout carries chrome only; this tab needs the full org.
   // #1689: plus its system-class memories, which `Organization.memories` omits.
   return orgTaskMemoryIds(locals.token, locals.user?.id, orgId, ORG_TASK_MEMORY_IDS_QUERY);
 }
 
-export const load: PageServerLoad = async ({ params, locals }) => {
+export const load: PageServerLoad = async ({ params, locals, url }) => {
+  // A page that is not plain digits (no sign, exponent or fraction) of at least 1 is page 1; a huge one is capped.
+  const raw = url.searchParams.get('page') ?? '';
+  const page = /^\d{1,6}$/.test(raw) && Number(raw) >= 1 ? Number(raw) : 1;
+  const offset = (page - 1) * TASKS_PAGE_SIZE;
+
   const { ids: memoryIds, systemFailed } = await orgMemoryIds(locals, params.id);
 
   // No org memories → no tasks. Critically, do NOT call nodes() with an empty
   // memoryIds set: the server treats "omit memoryIds" as "every accessible
   // memory", so an empty org would otherwise leak the global task list.
-  if (memoryIds.length === 0) return { tasks: [], failed: false, truncated: false, scopeIncomplete: systemFailed };
+  if (memoryIds.length === 0) return { tasks: [], failed: false, truncated: false, hasMore: false, page, scopeIncomplete: systemFailed };
 
   let nodes: RunnableNode[] = [];
+  let hasMoreAnswer: boolean | null | undefined;
   let failed = false;
-  const read = async (page: { limit: number; offset?: number }) => {
+  const read = async (pageRead: { limit: number; offset: number }) => {
     const data = await gqlClient(locals.token).request<{
-      findNodes: { hits: Array<{ node: RunnableNode }> };
-    }>(RUNNABLE_NODES_QUERY, { limit: page.limit, offset: page.offset, memoryIds });
-    return (data?.findNodes?.hits ?? []).map((h) => h.node);
+      findNodes: { hasMore?: boolean | null; hits: Array<{ node: RunnableNode }> };
+    }>(RUNNABLE_NODES_QUERY, { limit: pageRead.limit, offset: pageRead.offset, memoryIds });
+    return { hasMore: data?.findNodes?.hasMore, nodes: (data?.findNodes?.hits ?? []).map((h) => h.node) };
   };
   try {
-    // One labelled page: the most `findNodes` serves in a read.
-    nodes = await read({ limit: FIND_NODES_PAGE_MAX });
+    const first = await read({ limit: TASKS_PAGE_SIZE, offset });
+    nodes = first.nodes;
+    hasMoreAnswer = first.hasMore;
   } catch (err) {
     console.error('[org tasks] RUNNABLE_NODES_QUERY failed:', err);
     failed = true;
   }
 
-  // Whether more tasks exist than the page holds — decided from the RAW count,
-  // before the resolvable-URN filter below (so dropped rows can't mask it).
-  const truncated = await mayHaveRowsPastPage(nodes.length, async () => ({
-    hits: await read({ limit: 1, offset: FIND_NODES_PAGE_MAX }),
-  }));
+  // Whether more tasks exist than the page holds: the read's own `hasMore`, from the RAW count's read, before
+  // the resolvable-URN filter below (so dropped rows can't mask it). Only a `null` answer (the server does not
+  // say) costs the one-row read past the page, and a failed list read makes none.
+  const hasMore = failed
+    ? false
+    : await moreRowsPastPage(hasMoreAnswer, nodes.length, TASKS_PAGE_SIZE, async () => ({
+        hits: (await read({ limit: 1, offset: offset + TASKS_PAGE_SIZE })).nodes,
+      }));
 
   const tasks = nodes
     // Drop any node we can't build a real node URN for: a bare loc would
@@ -83,7 +99,9 @@ export const load: PageServerLoad = async ({ params, locals }) => {
   // `failed` is the NODE query; `scopeIncomplete` is the system-memory lookup.
   // Different causes, different messages: the second still lists everything it
   // could reach, so the page warns instead of blaming the node query.
-  return { tasks, failed, truncated, scopeIncomplete: systemFailed };
+  // `truncated`: the list is a part of the org's tasks (a later page exists, or this is one), so a count of
+  // checked rows on the page is a lower bound for the download.
+  return { tasks, failed, truncated: hasMore || page > 1, hasMore, page, scopeIncomplete: systemFailed };
 };
 
 /**
