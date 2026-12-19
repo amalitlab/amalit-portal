@@ -128,7 +128,7 @@ describe('healthFingerprint order', () => {
   it('does not depend on the order the server lists workers in', () => {
     const w1 = { workerId: 'a', role: null, oldestWakeAgeSeconds: 5 };
     const w2 = { workerId: 'b', role: null, oldestWakeAgeSeconds: null };
-    const mk = (workers: typeof w1[]) => ({ dark: true, episodeStart: null, workers }) as never;
+    const mk = (workers: Array<{ workerId: string; role: null; oldestWakeAgeSeconds: number | null }>) => ({ dark: true, episodeStart: null, workers }) as never;
     expect(healthFingerprint(mk([w1, w2]))).toBe(healthFingerprint(mk([w2, w1])));
   });
 });
