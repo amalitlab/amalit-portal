@@ -42,13 +42,20 @@ export function lastRequestSignal(form: HTMLFormElement): AbortSignal {
 
 /**
  * The button the browser would take as the submitter when the reader pressed none: the form's first enabled submit
- * button (portal#3471). A `<button>` submits unless its type is `button` or `reset`, so a button with no type, or an
- * invalid one, counts. Read from `form.elements`, so a button outside the form that names it with `form="id"` counts
- * and one that names another form does not.
+ * button, in tree order (portal#3471). A `<button>` submits unless its type is `button` or `reset`, so a button with no
+ * type, or an invalid one, counts, and so does an `input[type=image]`. Buttons come from `form.elements`, so one outside
+ * the form that names it with `form="id"` counts and one that names another form does not. `form.elements` never lists an
+ * image input (the spec leaves it out), so those are read from the document by their form owner and merged in
+ * (portal#3488). `:disabled` also covers a button inside a disabled fieldset, which the `disabled` property does not.
  */
 export function defaultSubmitter(form: HTMLFormElement): HTMLElement | null {
   const submits = 'button:not([type="button"]):not([type="reset"]), input[type="submit"], input[type="image"]';
-  return (Array.from(form.elements) as HTMLElement[]).find((el) => el.matches(submits) && !(el as HTMLButtonElement).disabled) ?? null;
+  // Inside the form (attached or not) and, for a `form="id"` owner, anywhere in the document.
+  const images = new Set([...form.querySelectorAll<HTMLInputElement>('input[type="image"]'), ...form.ownerDocument.querySelectorAll<HTMLInputElement>('input[type="image"]')]);
+  const candidates = [...(Array.from(form.elements) as HTMLElement[]), ...[...images].filter((el) => el.form === form)].sort((a, b) =>
+    a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1,
+  );
+  return candidates.find((el) => el.matches(submits) && !el.matches(':disabled')) ?? null;
 }
 
 export function enhance(form: HTMLFormElement, submit?: unknown): { destroy: () => void } {
