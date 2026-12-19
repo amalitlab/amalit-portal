@@ -124,7 +124,9 @@
         // a following Save cannot write back what the user just cleared.
         const posted = (result as { data?: { form?: { data?: { intent?: string } } } }).data?.form?.data?.intent;
         // A result that never reaches onUpdated (an error, a redirect) still ends the post.
-        if (result.type === 'error' || result.type === 'redirect') startPost.end();
+        // So does a success or failure that carries no superforms form: onUpdated has nothing to be called with.
+        const answered = (result.type === 'success' || result.type === 'failure') && (result as { data?: { form?: unknown } }).data?.form != null;
+        if (!answered) startPost.end();
         if (result.type === 'success' && posted === 'clear') {
           startCondition = seedConditionState(null).ui;
           startConditionUnrepresentable = null;

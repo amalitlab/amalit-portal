@@ -41,12 +41,14 @@ export function lastRequestSignal(form: HTMLFormElement): AbortSignal {
 }
 
 /**
- * The button the browser would take as the submitter when the reader pressed none: the form's first submit button,
- * which is a `<button>` with no `type` as well as `type="submit"` (portal#3471). `type="button"` and `type="reset"`
- * never submit, so they are skipped.
+ * The button the browser would take as the submitter when the reader pressed none: the form's first enabled submit
+ * button (portal#3471). A `<button>` submits unless its type is `button` or `reset`, so a button with no type, or an
+ * invalid one, counts. Read from `form.elements`, so a button outside the form that names it with `form="id"` counts
+ * and one that names another form does not.
  */
 export function defaultSubmitter(form: HTMLFormElement): HTMLElement | null {
-  return form.querySelector<HTMLElement>('button:not([type]), button[type="submit"], input[type="submit"], input[type="image"]');
+  const submits = 'button:not([type="button"]):not([type="reset"]), input[type="submit"], input[type="image"]';
+  return (Array.from(form.elements) as HTMLElement[]).find((el) => el.matches(submits) && !(el as HTMLButtonElement).disabled) ?? null;
 }
 
 export function enhance(form: HTMLFormElement, submit?: unknown): { destroy: () => void } {

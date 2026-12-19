@@ -9,7 +9,7 @@
 export type StartPostIntent = 'save' | 'clear';
 
 /** What `end()` hands back: the state of the post that just finished. */
-export interface StartPostEnd {
+export interface StartPostSnapshot {
   /** The element that held the reader's focus (null when none was known). */
   focus: HTMLElement | null;
   /** Whether that element sat inside the start form. */
@@ -23,7 +23,7 @@ export interface StartPostFocus {
   begin(form: HTMLFormElement, submitter: unknown, active: Element | null): void;
   noteFocus(target: EventTarget | null): void;
   /** Clear the post's state and return it; null when no post was pending. Safe to call from any exit path. */
-  end(): StartPostEnd | null;
+  end(): StartPostSnapshot | null;
 }
 
 export function createStartPostFocus(): StartPostFocus {

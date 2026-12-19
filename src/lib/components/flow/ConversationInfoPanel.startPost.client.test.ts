@@ -29,7 +29,7 @@ afterEach(() => {
 
 const stored = { '==': [{ var: 'memory.a' }, 1] };
 
-async function open() {
+async function open(memoryId = 'mem-1') {
   const loc = 'conversations:demo';
   const conversation = { id: 'c1', loc, label: 'Demo', isSetup: false, isFallback: false, entryCondition: stored, goalDescriptions: [], goalSignals: [], stages: [] };
   const props = {
@@ -38,7 +38,7 @@ async function open() {
     goalsSaved: null, goalsError: null,
     addStageForm: await superValidate(addStageDefaults({ loc }, 'mem-1'), zod4(addStageSchema), { errors: false }),
     addStageSaved: null, addStageError: null,
-    startConditionForm: await superValidate(conversationEntryConditionDefaults({ loc, entryCondition: stored }, 'mem-1'), zod4(conversationEntryConditionSchema), { errors: false, id: 'conversationEntryCondition' }),
+    startConditionForm: await superValidate(conversationEntryConditionDefaults({ loc, entryCondition: stored }, memoryId), zod4(conversationEntryConditionSchema), { errors: false, id: 'conversationEntryCondition' }),
     startConditionSaved: null, startConditionError: null,
     publishState: 'unknown', onClose: () => {}, onSelectNode: () => {},
   };
@@ -78,18 +78,22 @@ describe('every exit path ends the start post (portal#3471 item 1)', () => {
     expect(trackers.at(-1)!.pending).toBe(false);
   });
 
-  it('after an errored post, a focus move is no longer followed', async () => {
-    const { form, save } = await open();
-    await submitEnhancedWithRawResult(form, { type: 'error', error: new Error('offline') });
+  it('a submit superforms would cancel for invalid data still posts, and the answer ends it: the form is novalidate', async () => {
+    // No system memory id would fail the schema. The form is novalidate, so superforms skips client validation:
+    // onSubmit and the post always go through together, and no cancelled submit can strand the post.
+    const { form } = await open('');
+    const { finish } = await submitEnhancedDeferred(form);
+    expect(trackers.at(-1)!.pending).toBe(true);
+    await finish(refusedResult('save'));
     await tick(5);
-    const elsewhere = document.createElement('button');
-    document.body.appendChild(elsewhere);
-    try {
-      elsewhere.focus();
-      save.focus();
-      // A tracker still pending would now hold Save as the element to hand focus back to.
-      expect(trackers.at(-1)!.end()).toBeNull();
-    } finally { elsewhere.remove(); }
+    expect(trackers.at(-1)!.pending).toBe(false);
+  });
+
+  it('ends on a success that carries no form, which gives onUpdated nothing to run on', async () => {
+    const { form } = await open();
+    await submitEnhancedWithRawResult(form, { type: 'success', status: 200, data: {} }).catch(() => {});
+    await tick(5);
+    expect(trackers.at(-1)!.pending).toBe(false);
   });
 });
 
