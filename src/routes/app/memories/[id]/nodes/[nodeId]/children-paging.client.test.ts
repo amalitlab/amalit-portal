@@ -90,7 +90,7 @@ async function mountPage(children: unknown[] | null, childrenHasMore: boolean, c
     url: new URL('http://localhost/app/memories/mem-A/nodes/leaf-pk?tab=children'),
     parent: vi.fn().mockResolvedValue(PARENT),
   } as never)) as Record<string, unknown>;
-  const data = { ...PARENT, ...loaded, children, childrenHasMore, ...(childrenNextOffset === undefined ? {} : { childrenNextOffset }), childrenUnavailable: children === null };
+  const data = { ...PARENT, ...loaded, children, childrenHasMore, childrenNextOffset: childrenNextOffset ?? children?.length ?? 0, childrenUnavailable: children === null };
   const props = reactiveProps<Record<string, unknown>>({ data, form: null });
   const m = mountComponent(Page as never, props as never) as Mounted<Record<string, unknown>>;
   mounted.push(m);
