@@ -83,7 +83,7 @@ const CONVERSATION_NODES_QUERY = /* GraphQL */ `
     findNodes(filter: { memoryRefs: $memoryIds, nodeType: $nodeType }, limit: $limit, offset: $offset) {
       hits {
         node {
-          id memoryId urn nodeType loc name description content tags seq data
+          id memoryId urn nodeType loc name description content tags data
           outgoingEdges { id name loc isRunnable condition priority data target { id loc name } }
         }
       }

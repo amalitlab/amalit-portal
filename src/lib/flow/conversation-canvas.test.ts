@@ -201,13 +201,12 @@ describe('buildConversationEdgeDetails', () => {
 });
 
 describe('conversation order on the canvas (portal#3056, cor:cht:020:02)', () => {
-  // seq runs the other way round on purpose: it decides nothing about the start.
   const ns: ConversationGraphNodeInput[] = [
-    { id: 'c-2', loc: 'conversations:chat-2', name: 'two', seq: 1 },
-    { id: 'c-10', loc: 'conversations:chat-10', name: 'ten', seq: 2 },
-    { id: 'c-s', loc: 'conversations:setup', name: 'setup', seq: 0, data: { isSetup: true } },
-    { id: 'c-f', loc: 'conversations:fallback', name: 'fallback', seq: 3, data: { isFallback: true } },
-    { id: 'c-z', loc: 'conversations:zed', name: 'zed', seq: 4 },
+    { id: 'c-2', loc: 'conversations:chat-2', name: 'two' },
+    { id: 'c-10', loc: 'conversations:chat-10', name: 'ten' },
+    { id: 'c-s', loc: 'conversations:setup', name: 'setup', data: { isSetup: true } },
+    { id: 'c-f', loc: 'conversations:fallback', name: 'fallback', data: { isFallback: true } },
+    { id: 'c-z', loc: 'conversations:zed', name: 'zed' },
     { id: 'c-up', loc: 'conversations:Zed', name: 'Zed' },
   ];
 
