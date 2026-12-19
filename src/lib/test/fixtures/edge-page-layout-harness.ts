@@ -9,10 +9,13 @@ import { edgeDeleteSchema, edgeUpdateSchema } from '../../../routes/app/memories
 
 const literal = { '==': [{ var: 'memory.business_type' }, 'tech'] };
 const variable = { '==': [{ var: 'memory.business_type' }, { var: 'agent.config.threshold' }] };
+// portal#3462: a variable name with no break point, as hostile or unusual input would give.
+const unbreakable = { '>': [{ var: 'memory.' + 'x'.repeat(70) }, 3] };
 export const CONDITIONS = {
   flat: { and: [literal, variable] },
   nested: { and: [literal, variable, { or: [literal, variable] }] },
   'twice nested': { and: [literal, { or: [variable, { and: [literal, variable] }] }] },
+  'long name': { and: [literal, unbreakable] },
   'three deep': { and: [literal, { or: [variable, { and: [literal, { or: [literal, variable] }] }] }] },
 };
 

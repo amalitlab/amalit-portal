@@ -1,4 +1,5 @@
 // portal#3441: the node edge page does not scroll sideways at 390px with a nested condition group.
+// portal#3462: nor with a variable name that has no break point (the "Fires when …" sentence).
 // Real Chromium, the compiled app CSS, and the REAL page inside the /app shell's row, from
 // src/lib/test/fixtures/edge-page-layout-harness.ts.
 // Setup: pnpm exec playwright install chromium
@@ -48,7 +49,7 @@ try {
 
   for (const width of [390, 1280]) {
     for (const scheme of ['light', 'dark']) {
-      for (const shape of ['flat', 'nested', 'twice nested', 'three deep']) {
+      for (const shape of ['flat', 'nested', 'twice nested', 'three deep', 'long name']) {
         const label = `${width}px ${scheme}, ${shape}`;
         const page = await browser.newPage({ viewport: { width, height: 844 } });
         const pageErrors = [];
