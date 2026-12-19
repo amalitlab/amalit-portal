@@ -349,7 +349,7 @@ describe('AgentChat: a partial turn is reloaded, never rolled back or refilled (
     m.unmount();
   });
 
-  it('a partial turn issued in a window the user has since left and reopened reloads that chat once and says it is saved (portal#3447, was #1727 P2-1)', async () => {
+  it('a partial turn issued before the chat was left and reopened reloads it once and says it is saved', async () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => { release = r; });
     stub({
@@ -368,7 +368,7 @@ describe('AgentChat: a partial turn is reloaded, never rolled back or refilled (
     release();
     await wait(40);
     await tick();
-    // the reopened window may have been read before the turn was saved: one more resume, and the notice
+    // portal#3447 (was #1727 P2-1): the reopened window may have been read before the turn was saved: one more resume, and the notice
     expect(resumeBodies).toHaveLength(resumesBefore + 1);
     expect(text()).toContain(NOTICE);
     m.unmount();

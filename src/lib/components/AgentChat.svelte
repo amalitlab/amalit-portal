@@ -759,8 +759,13 @@
         // invite a resend that duplicates the turn, so reload instead. The route sets the flag only for a
         // recognised structured marker; without it this is today's failure path, unchanged.
         if (status === 409 && body.partialTurn === true) {
-          // portal#3447: a reopened window may have been read before the server saved this turn, so it is reloaded too.
-          await handlePartialTurn(chatId, windowGeneration, typeof body.error === 'string' && body.error.trim() !== '' ? body.error : t('agent-chat.partial-turn.generic', "Your message was sent and the reply was saved. You don't need to send it again."));
+          // portal#3447: a reopened window may have been read before the server saved this turn, so it is reloaded
+          // too: the CURRENT window is passed on purpose. handlePartialTurn still returns unless `chatId` is the chat
+          // on screen, so a different chat opened since gets nothing.
+          const savedNotice = typeof body.error === 'string' && body.error.trim() !== ''
+            ? body.error
+            : t('agent-chat.partial-turn.generic', "Your message was sent and the reply was saved. You don't need to send it again.");
+          await handlePartialTurn(chatId, windowGeneration, savedNotice);
           return;
         }
         throw new Error(typeof body.error === 'string' ? body.error : 'Turn failed');
@@ -818,6 +823,7 @@
    * current stage (no toast), and NEVER touches `input`: the sent text is not put back, and a draft the user typed
    * since stays. Applies only to the chat the turn belonged to, and to the window it was sent in.
    */
+  /** `generation` is the window the caller says this turn belongs to; the chat must also still be the one on screen. */
   async function handlePartialTurn(chatId: string, generation: number, notice: string | null) {
     // An old turn belongs to the window it was issued in: if the user left and reopened the chat since, the fresh
     // window already loaded the saved messages and this turn must neither reload it again nor explain itself there.
