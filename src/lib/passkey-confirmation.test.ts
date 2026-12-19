@@ -1,0 +1,61 @@
+/**
+ * portal#3312 — the answer a door gives when the act needs a passkey (hadron-server#7225 / #6560, head 454d81ca).
+ * PASSKEY_CONFIRMATION_REQUIRED carries extensions.requestId and extensions.ceremonyUrl (`<server>/confirmations/<id>`)
+ * for a person acting as themselves, and neither for a worker session, App key, run or impersonation.
+ * PASSKEY_REGISTRATION_REQUIRED: no passkey. ACT_CONFIRMATION_LIMIT: a 6th open request.
+ */
+import { describe, expect, it } from 'vitest';
+import { passkeyConfirmation } from './passkey-confirmation';
+
+const err = (extensions: Record<string, unknown>, message = 'refused') => ({ response: { errors: [{ message, extensions }] }, request: {} });
+const ID = '01a28c77c33a734c903a63fce7611cf8';
+const LINK = `https://hadronmemory.com/confirmations/${ID}`;
+
+describe('passkeyConfirmation', () => {
+  it('a person acting as themselves: pending, with the ceremony link', () => {
+    expect(passkeyConfirmation(err({ code: 'PASSKEY_CONFIRMATION_REQUIRED', requestId: ID, ceremonyUrl: LINK }))).toEqual({ kind: 'pending', ceremonyUrl: LINK });
+  });
+
+  it('a worker session, App key, run or impersonation: pending with no link', () => {
+    expect(passkeyConfirmation(err({ code: 'PASSKEY_CONFIRMATION_REQUIRED' }))).toEqual({ kind: 'pending', ceremonyUrl: null });
+  });
+
+  it('no passkey registered: registration first', () => {
+    expect(passkeyConfirmation(err({ code: 'PASSKEY_REGISTRATION_REQUIRED' }))).toEqual({ kind: 'registration' });
+  });
+
+  it('a 6th open request: the limit', () => {
+    expect(passkeyConfirmation(err({ code: 'ACT_CONFIRMATION_LIMIT' }))).toEqual({ kind: 'limit' });
+  });
+
+  it.each([
+    ['a link on another path', `https://hadronmemory.com/passkeys/register`],
+    ['a link for another request id', 'https://hadronmemory.com/confirmations/other-id'],
+    ['a link with a query', `${LINK}?next=https://evil.example`],
+    ['a link with a fragment', `${LINK}#x`],
+    ['a link with credentials', `https://user:pw@hadronmemory.com/confirmations/${ID}`],
+    ['a javascript: link', `javascript:alert(1)//confirmations/${ID}`],
+    ['a non-http link', `ftp://hadronmemory.com/confirmations/${ID}`],
+    ['not a URL', 'confirmations'],
+  ])('%s is not rendered as a link', (_name, ceremonyUrl) => {
+    expect(passkeyConfirmation(err({ code: 'PASSKEY_CONFIRMATION_REQUIRED', requestId: ID, ceremonyUrl }))).toEqual({ kind: 'pending', ceremonyUrl: null });
+  });
+
+  it('a link with no request id to match is not rendered', () => {
+    expect(passkeyConfirmation(err({ code: 'PASSKEY_CONFIRMATION_REQUIRED', ceremonyUrl: LINK }))).toEqual({ kind: 'pending', ceremonyUrl: null });
+  });
+
+  it('a local http server link is kept (dev stack)', () => {
+    const local = `http://localhost:4000/confirmations/${ID}`;
+    expect(passkeyConfirmation(err({ code: 'PASSKEY_CONFIRMATION_REQUIRED', requestId: ID, ceremonyUrl: local }))).toEqual({ kind: 'pending', ceremonyUrl: local });
+  });
+
+  it.each([
+    ['another code', err({ code: 'FORBIDDEN' })],
+    ['no extensions', { response: { errors: [{ message: 'x' }] }, request: {} }],
+    ['a transport failure', new Error('down')],
+    ['nothing', undefined],
+  ])('%s is not a confirmation', (_name, e) => {
+    expect(passkeyConfirmation(e)).toBeNull();
+  });
+});

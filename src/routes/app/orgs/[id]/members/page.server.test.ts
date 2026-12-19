@@ -441,3 +441,57 @@ describe('org members leave refusals (#3328)', () => {
     expect(await runLeave({ _kind: 'leaveOrg' }, { userId: 'user-self' })).toMatchObject({ status: 403 });
   });
 });
+
+describe('OWNER doors: a passkey is asked for (portal#3312, hadron-server#7225)', () => {
+  const ID = '01a28c77c33a734c903a63fce7611cf8';
+  const LINK = `https://hadronmemory.com/confirmations/${ID}`;
+  const refusal = (extensions: Record<string, unknown>) => ({ response: { errors: [{ message: 'server words', extensions }] }, request: {} });
+  const pending = () => refusal({ code: 'PASSKEY_CONFIRMATION_REQUIRED', requestId: ID, ceremonyUrl: LINK });
+  const data = (r: unknown) => (r as { data?: Record<string, unknown> }).data ?? (r as Record<string, unknown>);
+
+  it.each([
+    ['add', { userId: 'u2', role: 'OWNER' }],
+    ['update', { userId: 'u2', role: 'OWNER' }],
+    ['invite', { name: 'Ada', email: 'ada@example.test', memberRole: 'OWNER' }],
+  ] as const)('%s: PASSKEY_CONFIRMATION_REQUIRED shows the grant as pending with the link, not as done', async (action, fields) => {
+    mockRequest.mockRejectedValueOnce(pending());
+    const { actions } = await importMod();
+    const result = data(await (actions[action] as (e: unknown) => Promise<unknown>)(actionEv(fields as Record<string, string>)));
+    expect(result.confirmation).toEqual({ kind: 'pending', ceremonyUrl: LINK });
+    expect(result.inviteUrl).toBeUndefined();
+    expect(JSON.stringify(result)).not.toContain('server words');
+    expect(JSON.stringify(result)).not.toContain('Member added');
+    expect(JSON.stringify(result)).not.toContain('Member updated');
+  });
+
+  it.each(['add', 'update'] as const)('%s: no passkey registered says to register one first', async (action) => {
+    mockRequest.mockRejectedValueOnce(refusal({ code: 'PASSKEY_REGISTRATION_REQUIRED' }));
+    const { actions } = await importMod();
+    const result = data(await (actions[action] as (e: unknown) => Promise<unknown>)(actionEv({ userId: 'u2', role: 'OWNER' })));
+    expect(result.confirmation).toEqual({ kind: 'registration' });
+  });
+
+  it('a role other than OWNER is unchanged: it acts in the call and reports success', async () => {
+    mockRequest.mockResolvedValueOnce({ addOrgMember: { id: 'm1' } });
+    const { actions } = await importMod();
+    const result = data(await actions.add(actionEv({ userId: 'u2', role: 'ADMIN' })));
+    expect(result.confirmation).toBeUndefined();
+    expect(JSON.stringify(result)).toContain('Member added.');
+  });
+
+  it('an invitation that acts in the call (switches off) still returns its link', async () => {
+    mockRequest.mockResolvedValueOnce({ createUserInvitation: { slug: 'abc123' } });
+    const { actions } = await importMod();
+    const result = data(await actions.invite(actionEv({ name: 'Ada', email: 'ada@example.test', memberRole: 'OWNER' })));
+    expect(result.inviteUrl).toBe('https://portal.example.test/invite/abc123');
+    expect(result.confirmation).toBeUndefined();
+  });
+
+  it('FORBIDDEN and CONFLICT stay refusals with their own status', async () => {
+    mockRequest.mockRejectedValueOnce(refusal({ code: 'FORBIDDEN' }));
+    const { actions } = await importMod();
+    const result = await actions.add(actionEv({ userId: 'u2', role: 'OWNER' }));
+    expect(result).toMatchObject({ status: 403 });
+    expect(data(result).confirmation).toBeUndefined();
+  });
+});
