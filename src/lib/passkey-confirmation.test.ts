@@ -6,11 +6,11 @@
  */
 import { describe, expect, it } from 'vitest';
 import { env } from '$env/dynamic/public';
-import { afterEach } from 'vitest';
+import { beforeEach } from 'vitest';
 import { passkeyConfirmation } from './passkey-confirmation';
 
-afterEach(() => {
-  delete env.PUBLIC_SERVER_URL;
+beforeEach(() => {
+  env.PUBLIC_SERVER_URL = 'http://localhost:4000';
 });
 
 const err = (extensions: Record<string, unknown>, message = 'refused') => ({ response: { errors: [{ message, extensions }] }, request: {} });
