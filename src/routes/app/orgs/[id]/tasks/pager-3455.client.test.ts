@@ -57,6 +57,12 @@ describe('Task Nodes page — server pager (#3455)', () => {
     expect(links(t)).toEqual([['Previous page', '?page=8']]);
   });
 
+  it('shows the pager, not the empty-org message, when page 1 lists no row yet more follow', () => {
+    const t = mountPage({ tasks: [], hasMore: true, truncated: true });
+    expect(t.textContent).not.toContain('No runnable nodes');
+    expect(links(t)).toEqual([['Next page', '?page=2']]);
+  });
+
   it('keeps the empty-org message on page 1', () => {
     const t = mountPage({ tasks: [] });
     expect(t.textContent).toContain('No runnable nodes');

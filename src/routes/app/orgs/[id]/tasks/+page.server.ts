@@ -41,9 +41,9 @@ async function orgMemoryIds(locals: App.Locals, orgId: string) {
 }
 
 export const load: PageServerLoad = async ({ params, locals, url }) => {
-  // A page that is not a whole number of at least 1 is page 1.
-  const parsed = Number(url.searchParams.get('page'));
-  const page = Number.isSafeInteger(parsed) && parsed >= 1 ? parsed : 1;
+  // A page that is not plain digits (no sign, exponent or fraction) of at least 1 is page 1; a huge one is capped.
+  const raw = url.searchParams.get('page') ?? '';
+  const page = /^\d{1,6}$/.test(raw) && Number(raw) >= 1 ? Number(raw) : 1;
   const offset = (page - 1) * TASKS_PAGE_SIZE;
 
   const { ids: memoryIds, systemFailed } = await orgMemoryIds(locals, params.id);

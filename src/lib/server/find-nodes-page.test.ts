@@ -4,10 +4,12 @@
  * where it cannot (vector, hybrid, any `minScore`). `null` is never "no more"
  * (hrn:node:hadronmemory.com:specs:cor:api:090:04), so the one-row read past the page stays for exactly that case.
  */
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { moreRowsPastPage } from './find-nodes-page';
 
 describe('moreRowsPastPage', () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it('takes true from the server and makes no read past the page', async () => {
     const past = vi.fn();
     expect(await moreRowsPastPage(true, 20, 20, past)).toBe(true);
@@ -28,7 +30,7 @@ describe('moreRowsPastPage', () => {
     expect(await moreRowsPastPage(null, 20, 20, none)).toBe(false);
   });
 
-  it('treats an absent hasMore (an older server) like null', async () => {
+  it('treats an absent hasMore like null (the field is nullable; the server ships it, so this is defensive)', async () => {
     const past = vi.fn(async () => ({ hits: [{}] }));
     expect(await moreRowsPastPage(undefined, 20, 20, past)).toBe(true);
   });

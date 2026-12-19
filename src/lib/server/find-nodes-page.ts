@@ -54,8 +54,7 @@ export async function mayHaveRowsPastPage(
 
 /**
  * Whether more rows follow the page, from the read's own `hasMore` where the
- * server answers it (true or false: no second read). `null`, or a server too old
- * to send it, is "does not say" and never "no more rows"
+ * server answers it (true or false: no second read). `null`, or a field that is absent, is "does not say" and never "no more rows"
  * (hrn:node:hadronmemory.com:specs:cor:api:090:04): the probe decides, as above.
  * `pageSize` is the limit the page was asked with.
  */

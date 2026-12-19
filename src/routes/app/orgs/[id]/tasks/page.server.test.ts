@@ -566,7 +566,7 @@ describe('org tasks load() — #3455 one read per page, hasMore from the server'
     expect(data.truncated).toBe(true);
   });
 
-  it.each(['?page=0', '?page=-2', '?page=abc', '?page='])('reads page 1 for %s', async (search) => {
+  it.each(['?page=0', '?page=-2', '?page=abc', '?page=', '?page=1e3', '?page=2.5', '?page=99999999999'])('reads page 1 for %s', async (search) => {
     const reads = serveTasks(45);
     const data = await run(search);
     expect(reads[0]).toMatchObject({ limit: 20, offset: 0 });

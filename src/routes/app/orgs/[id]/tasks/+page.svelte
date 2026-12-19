@@ -116,7 +116,7 @@
     <div class="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-300">
       {t('tasks.failed', 'Couldn’t load tasks — the node query failed. Try again shortly.')}
     </div>
-  {:else if rows.length === 0 && pageNo === 1}
+  {:else if rows.length === 0 && pageNo === 1 && !hasMore}
     <div class="rounded-xl border border-zinc-200 bg-white p-12 text-center text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900">
       {t('tasks.empty', 'No runnable nodes in this organization’s memories.')}
     </div>
