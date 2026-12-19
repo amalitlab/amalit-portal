@@ -274,6 +274,20 @@
   // counter there covers resume, start, and delete without a per-path guard.
   let windowGeneration = $state(0);
 
+  // portal#3464: which CHAT a turn belongs to, and which READ of it is the newest.
+  //
+  // `windowGeneration` also moves when a read LANDS (resetScrollback with a page), which is right for a scroll-up
+  // (the cursor changed) and wrong for a turn: the reopen's own read landing is not the reader leaving the chat, yet
+  // it made a partial turn's reload look stale and dropped its saved notice. `chatEpoch` moves only when a chat or
+  // an empty window is BEGUN (resetScrollback without a page), so a read landing never fences a turn out.
+  //
+  // Two reads of one chat can then be out at once (the reopen's, and the reload a partial turn starts). Each takes a
+  // number when it STARTS; a read applies its rows only if no newer-started read has applied already. The newer
+  // start is the one that cannot predate the server's save, whichever answers last.
+  let chatEpoch = 0;
+  let chatReadSeq = 0;
+  let appliedReadSeq = 0;
+
   // Not `scrollTop === 0`: @Holger's ruling on #793 was that a reader should be
   // able to "scroll up without hesitation", and a fetch that only starts once
   // they reach the boundary makes them SEE the boundary. Firing a screenful
@@ -288,6 +302,8 @@
     // Every reset starts a new window, which invalidates any scroll-up already
     // in flight against the old one.
     windowGeneration += 1;
+    // A reset without a page begins a chat (or an empty one); with a page it is a read landing (portal#3464).
+    if (!page) chatEpoch += 1;
   }
 
   /**
@@ -560,11 +576,11 @@
         // portal#2994 delta B: the person's message got in before the greeting. Nothing went wrong, so no notice: reload
         // to show the stored message. It is never sent again, and the next message is an ordinary turn.
         welcomeNotice = null;
-        await handlePartialTurn(body.chatId, windowGeneration, null);
+        await handlePartialTurn(body.chatId, chatEpoch, null);
       } else if (body.welcomePartial === true && typeof body.welcomeError === 'string') {
         // portal#2065 B3 on the welcome turn: the reply was saved, so show it and say so (no "couldn't generate" hint).
         welcomeNotice = null;
-        await handlePartialTurn(body.chatId, windowGeneration, body.welcomeError);
+        await handlePartialTurn(body.chatId, chatEpoch, body.welcomeError);
       }
       await refreshChatList();
       scrollMessagesToBottom();
@@ -603,6 +619,7 @@
     // portal#1963: the reopened chat shows its own stored choice, not the previous chat's pick.
     pickedAiChoice = null;
     storedAiChoice = chats.find((c) => c.loc === chatId || c.id === chatId)?.aiConfigChoice ?? null;
+    const readSeq = ++chatReadSeq;
     try {
       const res = await fetch('/api/agent-chat/resume', {
         method: 'POST',
@@ -625,12 +642,17 @@
       // Chat switch stays tolerant, as before #916: a missing list opens an empty
       // transcript. The strict check lives in the partial-turn reload only, where
       // the transcript on screen must not be replaced by nothing.
-      messages = body.messages ?? [];
-      // #793: the tail page plus the server's word on whether anything precedes
-      // it. `hasOlder` comes from the endpoint, never from `messages.length` —
-      // a full last page is indistinguishable from a middle one.
-      resetScrollback({ messages, hasOlder: body.hasOlder });
-      scrollMessagesToBottom();
+      // portal#3464: unless a read of this chat that started after this one has already shown its rows (a partial
+      // turn's reload), which cannot predate the save this one may have missed.
+      if (readSeq > appliedReadSeq) {
+        appliedReadSeq = readSeq;
+        messages = body.messages ?? [];
+        // #793: the tail page plus the server's word on whether anything precedes
+        // it. `hasOlder` comes from the endpoint, never from `messages.length` —
+        // a full last page is indistinguishable from a middle one.
+        resetScrollback({ messages, hasOlder: body.hasOlder });
+        scrollMessagesToBottom();
+      }
       return true;
     } catch (e) {
       setTurnError(e instanceof Error ? e.message : 'Failed to resume chat');
@@ -672,7 +694,7 @@
     const chatId = activeChatId;
     // portal#916: the window this turn was issued in. A chat id is not unique over time (leave and reopen the same
     // chat and it is a new window), so the fence is captured HERE, when the turn is issued, never after its response.
-    const issuedWindow = windowGeneration;
+    const issuedWindow = chatEpoch;
     input = '';
     sending = true;
     setTurnError(null);
@@ -746,7 +768,7 @@
     }
     // The same chat, left and reopened since, is a fresh window loaded from the server: it holds no optimistic bubble
     // to take back, and it may already hold this turn's reply.
-    const reopened = windowGeneration !== issuedWindow;
+    const reopened = chatEpoch !== issuedWindow;
     try {
       if (notStored) {
         if (!reopened) messages = messages.slice(0, -1);
@@ -765,7 +787,7 @@
           const savedNotice = typeof body.error === 'string' && body.error.trim() !== ''
             ? body.error
             : t('agent-chat.partial-turn.generic', "Your message was sent and the reply was saved. You don't need to send it again.");
-          await handlePartialTurn(chatId, windowGeneration, savedNotice);
+          await handlePartialTurn(chatId, chatEpoch, savedNotice);
           return;
         }
         throw new Error(typeof body.error === 'string' ? body.error : 'Turn failed');
@@ -805,7 +827,7 @@
       applyRouting(chatId, body);
 
       // Refresh the list so lastMessageAt + derived title update. The reload does that itself.
-      if (reopened) await handlePartialTurn(chatId, windowGeneration, null);
+      if (reopened) await handlePartialTurn(chatId, chatEpoch, null);
       else refreshChatList();
     } catch (e) {
       setTurnError(e instanceof Error ? e.message : 'Turn failed');
@@ -827,8 +849,9 @@
   async function handlePartialTurn(chatId: string, generation: number, notice: string | null) {
     // An old turn belongs to the window it was issued in: if the user left and reopened the chat since, the fresh
     // window already loaded the saved messages and this turn must neither reload it again nor explain itself there.
-    if (destroyed || activeChatId !== chatId || windowGeneration !== generation) return;
+    if (destroyed || activeChatId !== chatId || chatEpoch !== generation) return;
     let reloaded = false;
+    const readSeq = ++chatReadSeq;
     try {
       const res = await fetch('/api/agent-chat/resume', {
         method: 'POST',
@@ -838,15 +861,19 @@
       const body = await res.json();
       if (!res.ok) throw new Error('reload failed');
       // The user may have switched chats, or reopened this one, while the read was in flight.
-      if (destroyed || activeChatId !== chatId || windowGeneration !== generation) return;
+      if (destroyed || activeChatId !== chatId || chatEpoch !== generation) return;
       // A 200 without a messages list is not a reload: keep what is shown and say so.
       if (!Array.isArray(body.messages)) throw new Error('reload returned no messages');
-      messages = body.messages;
-      resetScrollback({ messages, hasOlder: body.hasOlder });
+      // portal#3464: a read of this chat that started after this one has already shown its rows; those cannot be older.
+      if (readSeq > appliedReadSeq) {
+        appliedReadSeq = readSeq;
+        messages = body.messages;
+        resetScrollback({ messages, hasOlder: body.hasOlder });
+        scrollMessagesToBottom();
+      }
       reloaded = true;
-      scrollMessagesToBottom();
     } catch {
-      if (destroyed || activeChatId !== chatId || windowGeneration !== generation) return;
+      if (destroyed || activeChatId !== chatId || chatEpoch !== generation) return;
     }
     // No notice and a good reload: nothing to say. A failed reload still says so, truthfully.
     if (notice === null && reloaded) {

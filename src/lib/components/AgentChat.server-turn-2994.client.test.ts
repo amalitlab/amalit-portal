@@ -20,6 +20,10 @@ const CHOICES: ChatAiChoiceOption[] = [
 ];
 
 let resumeGate: Promise<void> | null = null;
+// portal#3464: per read, so a test can hold one resume read and let another through, and have each answer differ.
+// `n` counts the resume reads of this test, from 1.
+let resumeHold: ((n: number) => Promise<void> | null) | null = null;
+let resumeMessages: ((n: number) => Array<Record<string, unknown>>) | null = null;
 let startGate: Promise<void> | null = null;
 let startAnswer: Record<string, unknown> = {};
 let listed: Array<Record<string, unknown>> = [];
@@ -38,8 +42,12 @@ function stub(turn: Turn) {
       return json({ chatId: 'chats:c1', conversationName: 'c', stageName: 's', welcomeMessage: null, welcomeError: null, scope: 'private', ...startAnswer });
     }
     if (url.includes('/api/agent-chat/resume')) {
+      const n = bodies.filter((b) => b.url === '/api/agent-chat/resume').length;
       if (resumeGate) await resumeGate;
-      return json({ chat: { title: 'c', conversationName: 'c', stageName: 's', scope: 'private', aiConfigChoice: null }, messages: [{ role: 'user', content: 'hello there', seq: 1, createdAt: '2026-12-07T00:00:00Z' }], hasOlder: false });
+      const held = resumeHold?.(n);
+      if (held) await held;
+      const messages = resumeMessages?.(n) ?? [{ role: 'user', content: 'hello there', seq: 1, createdAt: '2026-12-07T00:00:00Z' }];
+      return json({ chat: { title: 'c', conversationName: 'c', stageName: 's', scope: 'private', aiConfigChoice: null }, messages, hasOlder: false });
     }
     if (url.includes('/api/agent-chat/turn')) return turn(body);
     return json({});
@@ -80,6 +88,8 @@ afterEach(() => {
   }
   live.clear();
   resumeGate = null;
+  resumeHold = null;
+  resumeMessages = null;
   startGate = null;
   vi.unstubAllGlobals();
 });
@@ -427,6 +437,97 @@ describe('AgentChat: the server-owned turn (#2994)', () => {
       release();
       await wait(30);
       expect(box().value).toBe('');
+    });
+
+    // portal#3464: the answer lands while the reopened chat's OWN read is still out. Two reads of one chat are then in
+    // flight, and the reader must end on the newer one's rows and, for a partial turn, its saved notice.
+    describe('an answer that lands inside the reopened chat\'s own read (portal#3464)', () => {
+      async function reopenHeld() {
+        await sendThenOpenOther();
+        let release!: () => void;
+        resumeGate = new Promise<void>((r) => { release = r; });
+        row('First chat').click();
+        await until(() => reads() === 2, 'the reopen read');
+        return release;
+      }
+
+      it('a partial turn inside the reopen read still shows the saved notice and reloads the chat', async () => {
+        const release = await reopenHeld();
+        await land(json({ partialTurn: true, error: 'Your reply was saved here.' }, 409));
+        await until(() => reads() === 3, 'the reload');
+        release();
+        await until(() => text().includes('hello there'), 'the chat rows');
+        await until(() => text().includes('Your reply was saved here.'), 'the saved notice');
+        expect(box().value).toBe('');
+        await wait(60);
+        expect(reads()).toBe(3);
+      });
+
+      it('a late success inside the reopen read leaves the reopened chat loaded, with no second reply and no notice', async () => {
+        const release = await reopenHeld();
+        await land(json({ assistantMessage: 'late reply' }));
+        await until(() => reads() === 3, 'the reload');
+        release();
+        await until(() => text().includes('hello there'), 'the chat rows');
+        await wait(60);
+        expect(text()).not.toContain('late reply');
+        expect(text()).not.toContain('Your message is saved in this chat.');
+        expect(reads()).toBe(3);
+        expect(box().disabled).toBe(false);
+        expect(box().value).toBe('');
+      });
+
+      it('when the reopen read answers last with rows from before the save, the newer read\'s rows stay', async () => {
+        const saved = { role: 'assistant', content: 'the saved reply', seq: 2, createdAt: '2026-12-07T00:00:01Z' };
+        const old = { role: 'user', content: 'hello there', seq: 1, createdAt: '2026-12-07T00:00:00Z' };
+        // read 1 = the first open, 2 = the reopen (before the save), 3 = the partial-turn reload (after it)
+        resumeMessages = (n) => (n >= 3 ? [old, saved] : [old]);
+        await sendThenOpenOther();
+        let releaseReopen!: () => void;
+        resumeHold = (n) => (n === 2 ? new Promise<void>((r) => { releaseReopen = r; }) : null);
+        row('First chat').click();
+        await until(() => reads() === 2, 'the reopen read');
+        await land(json({ partialTurn: true, error: 'Your reply was saved here.' }, 409));
+        await until(() => text().includes('the saved reply'), 'the reload rows');
+        releaseReopen();
+        await wait(60);
+        expect(text()).toContain('the saved reply');
+        expect(text()).toContain('Your reply was saved here.');
+      });
+
+      it('a late success inside a reopen read that predates the save ends on the saved reply, not the old rows', async () => {
+        const saved = { role: 'assistant', content: 'the saved reply', seq: 2, createdAt: '2026-12-07T00:00:01Z' };
+        const old = { role: 'user', content: 'hello there', seq: 1, createdAt: '2026-12-07T00:00:00Z' };
+        resumeMessages = (n) => (n >= 3 ? [old, saved] : [old]);
+        await sendThenOpenOther();
+        let releaseReopen!: () => void;
+        resumeHold = (n) => (n === 2 ? new Promise<void>((r) => { releaseReopen = r; }) : null);
+        row('First chat').click();
+        await until(() => reads() === 2, 'the reopen read');
+        await land(json({ assistantMessage: 'late reply' }));
+        await until(() => text().includes('the saved reply'), 'the reload rows');
+        releaseReopen();
+        await wait(60);
+        expect(text()).toContain('the saved reply');
+        expect(text()).not.toContain('late reply');
+      });
+
+      it('when the reload answers last, its rows replace the reopen read\'s, and the notice shows', async () => {
+        const saved = { role: 'assistant', content: 'the saved reply', seq: 2, createdAt: '2026-12-07T00:00:01Z' };
+        const old = { role: 'user', content: 'hello there', seq: 1, createdAt: '2026-12-07T00:00:00Z' };
+        resumeMessages = (n) => (n >= 3 ? [old, saved] : [old]);
+        await sendThenOpenOther();
+        let releaseReload!: () => void;
+        resumeHold = (n) => (n === 3 ? new Promise<void>((r) => { releaseReload = r; }) : null);
+        row('First chat').click();
+        await until(() => reads() === 2 && text().includes('hello there'), 'the reopen read');
+        await land(json({ partialTurn: true, error: 'Your reply was saved here.' }, 409));
+        await until(() => reads() === 3, 'the reload');
+        expect(text()).not.toContain('the saved reply');
+        releaseReload();
+        await until(() => text().includes('the saved reply'), 'the reload rows');
+        expect(text()).toContain('Your reply was saved here.');
+      });
     });
   });
 
