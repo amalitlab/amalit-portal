@@ -396,13 +396,15 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
     // portal#1609: its own read, so a failure costs the Ticker templates tab and never the page.
     loadAgentTickerTemplates(client, agent.id),
   ]);
+  // portal#3460: a failed read says nothing about access, so the page keeps its editor entries; the cause goes to the log.
+  if (systemMemory?.kind === 'failed') console.error(`[agent ${agent.id}] system memory read failed; the conversation editor entries stay:`, systemMemory.error);
   // portal#1377: after the pointer read, because it decides which editor to offer.
   const bootSource = await readBootSource(client, bootPointer, systemMemoryId);
   return {
     extendedBy, tickerTemplates,
-    systemMemoryIdentity: systemMemory?.identity ?? null,
+    systemMemoryIdentity: systemMemory?.kind === 'readable' ? systemMemory.identity : null,
     // portal#3440: true only when the server answered that the caller can't read it, never for a failed read.
-    systemMemoryUnreadable: !!systemMemory && !systemMemory.failed && !systemMemory.identity,
+    systemMemoryUnreadable: systemMemory?.kind === 'unreadable',
     impersonating: await impersonationLabel(locals),
     extendedAfter: url?.searchParams.get('extendedAfter') ?? null,
     inheritanceManagement, baseCandidates, baseForm, indexRefsForm,
