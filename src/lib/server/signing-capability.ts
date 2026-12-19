@@ -31,22 +31,37 @@ export const CAPABILITIES_DEADLINE_MS = 5_000;
 /** How long a failure is held before the next attempt. Failures carry no cache headers of their own. */
 export const CAPABILITIES_FAILURE_RETRY_MS = 60_000;
 
-type Held = { value: ReadonlySet<string>; etag: string | null; freshUntil: number };
+type Held = { value: ReadonlySet<string>; etag: string | null; freshUntil: number; ok: boolean };
 
 const OFF: ReadonlySet<string> = new Set();
 
 let held: Held | null = null;
-let inflight: Promise<ReadonlySet<string>> | null = null;
+let inflight: Promise<Held> | null = null;
 
-/** The deployment's ON switch tokens (e.g. `node-signing`, `passkey-registration`). Never throws. */
-export function deploymentCapabilities(): Promise<ReadonlySet<string>> {
-  if (held && Date.now() < held.freshUntil) return Promise.resolve(held.value);
+function readHeld(): Promise<Held> {
+  if (held && Date.now() < held.freshUntil) return Promise.resolve(held);
   inflight ??= fetchCapabilities(held).then((next) => {
     held = next;
     inflight = null;
-    return next.value;
+    return next;
   });
   return inflight;
+}
+
+/** The deployment's ON switch tokens (e.g. `node-signing`, `passkey-registration`). Never throws. */
+export async function deploymentCapabilities(): Promise<ReadonlySet<string>> {
+  return (await readHeld()).value;
+}
+
+/**
+ * The same cached read, with whether the server ANSWERED. A failure reads as every
+ * switch off, which is indistinguishable from an answered empty list; a caller whose
+ * safe default is not "off" (the sign-in page, portal#3457) needs the difference.
+ * Never throws; shares the one fetch with `deploymentCapabilities()`.
+ */
+export async function deploymentCapabilitiesRead(): Promise<{ capabilities: ReadonlySet<string>; ok: boolean }> {
+  const { value, ok } = await readHeld();
+  return { capabilities: value, ok };
 }
 
 /**
@@ -62,7 +77,7 @@ async function fetchCapabilities(previous: Held | null): Promise<Held> {
   const failed = (why: string, e?: unknown): Held => {
     if (e === undefined) console.warn(`[capabilities] ${why}; treating every switch as off`);
     else console.warn(`[capabilities] ${why}; treating every switch as off:`, e);
-    return { value: OFF, etag: null, freshUntil: Date.now() + CAPABILITIES_FAILURE_RETRY_MS };
+    return { value: OFF, etag: null, freshUntil: Date.now() + CAPABILITIES_FAILURE_RETRY_MS, ok: false };
   };
 
   const controller = new AbortController();
@@ -74,7 +89,7 @@ async function fetchCapabilities(previous: Held | null): Promise<Held> {
 
     if (res.status === 304) {
       if (!previous?.etag) return failed('a 304 with nothing held to reuse');
-      return { value: previous.value, etag: res.headers.get('ETag') ?? previous.etag, freshUntil: freshUntil(res) };
+      return { value: previous.value, etag: res.headers.get('ETag') ?? previous.etag, freshUntil: freshUntil(res), ok: true };
     }
     if (!res.ok) return failed(`GET /capabilities answered ${res.status}`);
 
@@ -83,7 +98,7 @@ async function fetchCapabilities(previous: Held | null): Promise<Held> {
     if (!Array.isArray(list) || !list.every((c) => typeof c === 'string')) {
       return failed('GET /capabilities answered a body of the wrong shape');
     }
-    return { value: new Set(list), etag: res.headers.get('ETag'), freshUntil: freshUntil(res) };
+    return { value: new Set(list), etag: res.headers.get('ETag'), freshUntil: freshUntil(res), ok: true };
   } catch (e) {
     return failed(controller.signal.aborted ? `GET /capabilities passed its ${CAPABILITIES_DEADLINE_MS}ms deadline` : 'GET /capabilities failed', e);
   } finally {

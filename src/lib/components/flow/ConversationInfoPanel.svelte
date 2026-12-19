@@ -92,6 +92,11 @@
   // represent is shown read-only and written back unchanged.
   const seededStart = untrack(() => seedConditionState(conversation.entryCondition));
   let startCondition = $state<UiCondition>(seededStart.ui);
+  // portal#3433: the element that holds the reader's focus while a start post is in flight (null when
+  // the post began outside the form and the reader has not focused anything since).
+  let startPostFocus: HTMLElement | null = null;
+  let startPostPending = false;
+  let saveButton = $state<HTMLButtonElement | null>(null);
   let startConditionUnrepresentable = $state<string | null>(seededStart.error);
   const initialStartForm = untrack(() => startConditionForm);
   const {
@@ -123,7 +128,26 @@
       // The server echoes the posted condition back into the form after the
       // result; put the builder's value over it so the hidden field never
       // re-arms a cleared condition.
-      onUpdated() {
+      // portal#3433: kit's applyAction drops focus to <body> once the result is
+      // applied, and a confirmed Clear unmounts the button that held it. Note
+      // whether focus was in the form, and hand it to Save afterwards.
+      onSubmit({ formElement }) {
+        startPostPending = true;
+        startPostFocus = formElement.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
+      },
+      onUpdated({ form }) {
+        // Kit's reset has already put focus on body, so give it back to where the
+        // reader had it: onfocusin below follows them during the post. Clear is
+        // gone once the condition is, so Save stands in for it.
+        if (startPostPending) {
+          startPostPending = false;
+          const back = startPostFocus;
+          startPostFocus = null;
+          // A confirmed Clear removes the button; a refused one leaves it, and focus stays on it.
+          const cleared = back?.dataset.startIntent === 'clear' && form.message?.type === 'success';
+          if (back?.isConnected && !cleared) back.focus();
+          else if (back) saveButton?.focus();
+        }
         startData.update((current) => (
           current.condition === startConditionJson ? current : { ...current, condition: startConditionJson }
         ), { taint: false });
@@ -167,6 +191,12 @@
   const startUnconfirmed = $derived(unconfirmedPostText($startMessage));
   const addStageUnconfirmed = $derived(unconfirmedPostText($addStageMessage));
 </script>
+
+<!-- portal#3433: a reader who focuses something else while a start post is in flight keeps their place. -->
+<svelte:document onfocusin={(e) => {
+  const target = e.target as Node | null;
+  if (startPostPending && target instanceof HTMLElement && target !== document.body) startPostFocus = target;
+}} />
 
 <aside
   class="flex w-full shrink-0 flex-col overflow-y-auto rounded-xl border border-zinc-200 bg-white p-4 max-lg:max-h-[50%] lg:h-full lg:w-96 dark:border-zinc-800 dark:bg-zinc-900"
@@ -263,8 +293,10 @@
             type="submit"
             name="intent"
             value="save"
-            disabled={$startSubmitting}
-            class="min-h-11 rounded-lg px-3 text-xs font-semibold text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:focus-visible:outline-white disabled:cursor-not-allowed disabled:opacity-50"
+            bind:this={saveButton}
+            aria-disabled={$startSubmitting ? 'true' : undefined}
+            onclick={(e) => { if ($startSubmitting) e.preventDefault(); }}
+            class="min-h-11 rounded-lg px-3 text-xs font-semibold text-zinc-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:focus-visible:outline-white aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
             style="background: #fb8500;"
           >
             {$startSubmitting ? t('conversation.infoPanel.start.saving', 'Saving...') : t('conversation.infoPanel.start.save', 'Save')}
@@ -274,8 +306,10 @@
               type="submit"
               name="intent"
               value="clear"
-              disabled={$startSubmitting}
-              class="min-h-11 rounded-lg px-2 text-xs text-zinc-600 hover:bg-zinc-100 hover:underline active:bg-zinc-200 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:active:bg-zinc-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:focus-visible:outline-white disabled:opacity-50"
+              data-start-intent="clear"
+              aria-disabled={$startSubmitting ? 'true' : undefined}
+              onclick={(e) => { if ($startSubmitting) e.preventDefault(); }}
+              class="min-h-11 rounded-lg px-2 text-xs text-zinc-600 hover:bg-zinc-100 hover:underline active:bg-zinc-200 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:active:bg-zinc-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 dark:focus-visible:outline-white aria-disabled:opacity-50"
             >
               {t('conversation.infoPanel.start.clear', 'Clear')}
             </button>

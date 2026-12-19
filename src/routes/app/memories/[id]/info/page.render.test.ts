@@ -1,5 +1,8 @@
 /** Memory Info overview/owner attribution; integration details live on the Integrations tab. */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+
+// superforms (reached through AppAttachments) imports $app/environment, which has no implementation outside a running app.
+vi.mock('$app/environment', () => ({ browser: false, dev: false, building: false, version: 'test' }));
 import { render } from 'svelte/server';
 import Page from './+page.svelte';
 
@@ -14,6 +17,9 @@ function data(over: Record<string, unknown>, top: Record<string, unknown> = {}) 
     org: null,
     ownerAttribution: null,
     nodesOff: true,
+    // portal#3420: a withheld attachments list renders nothing, so these pins keep their meaning.
+    appAttachments: { state: 'withheld' },
+    detachAppForm: { id: 'detachAppAttachment:m1', valid: false, posted: false, errors: {}, data: { _kind: 'detachAppAttachment', linkHandle: '' } },
     ...top,
   };
 }

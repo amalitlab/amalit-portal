@@ -318,6 +318,80 @@ describe('AgentChat: the server-owned turn (#2994)', () => {
     expect(box().value).toBe('keep my words');
   });
 
+  // portal#3429: the reader can open another chat while a turn is out. Its late answer belongs to the chat it was sent in.
+  describe('a late answer and a chat opened since (#3429)', () => {
+    const row = (title: string) => [...document.querySelectorAll('button')].find((b) => b.textContent?.includes(title))!;
+    const reads = () => bodies.filter((b) => b.url === '/api/agent-chat/resume').length;
+    let answer!: (r: Response) => void;
+    async function sendThenOpenOther() {
+      listed = [
+        { id: 'chats:c1', loc: 'chats:c1', title: 'First chat', scope: 'private' },
+        { id: 'chats:c2', loc: 'chats:c2', title: 'Other chat', scope: 'private' },
+      ];
+      stub(() => new Promise<Response>((r) => { answer = r; }));
+      await openNewChat();
+      await send('keep my words');
+      await until(() => turns().length === 1, 'the send');
+      row('Other chat').click();
+      await until(() => reads() === 1 && text().includes('hello there'), 'the other chat');
+    }
+    async function land(response: Response) {
+      answer(response);
+      await wait(30);
+      await tick();
+    }
+    const refusal = () => json({ error: 'Another reply is still being written.', code: 'turnBusy' }, 409);
+    const moved = () => json({ assistantMessage: 'late reply', stageTransitioned: true, newStageName: 'NEXT-STAGE', conversationHandoff: 'HANDOFF-CONVERSATION' });
+
+    it('a late refusal removes no message there, fills no composer and shows no notice', async () => {
+      await sendThenOpenOther();
+      await land(refusal());
+      expect(text()).toContain('hello there');
+      expect(box().value).toBe('');
+      expect(text()).not.toContain('still being written');
+      expect(box().disabled).toBe(false);
+    });
+
+    it('a late success with a stage transition adds no reply, moves no stage and shows no toast there', async () => {
+      await sendThenOpenOther();
+      const lists = () => bodies.filter((b) => b.url === '/api/agent-chat/list').length;
+      const before = lists();
+      await land(moved());
+      // The sent chat's row still moved, so the list is read again.
+      expect(lists()).toBe(before + 1);
+      expect(text()).toContain('hello there');
+      expect(text()).not.toContain('late reply');
+      expect(text()).not.toContain('NEXT-STAGE');
+      expect(text()).not.toContain('HANDOFF-CONVERSATION');
+      expect(box().disabled).toBe(false);
+    });
+
+    it('a late refusal in the reopened chat keeps its loaded messages and gives the text back', async () => {
+      await sendThenOpenOther();
+      row('First chat').click();
+      await until(() => reads() === 2 && text().includes('hello there'), 'the first chat again');
+      await land(refusal());
+      expect(text()).toContain('hello there');
+      expect(text()).toContain('still being written');
+      expect(box().value).toBe('keep my words');
+    });
+
+    it('a late success in the reopened chat reloads it instead of appending the reply a second time', async () => {
+      await sendThenOpenOther();
+      row('First chat').click();
+      await until(() => reads() === 2 && text().includes('hello there'), 'the first chat again');
+      // Held, so what the screen shows before the reload returns is what is checked.
+      let release!: () => void;
+      resumeGate = new Promise<void>((r) => { release = r; });
+      await land(json({ assistantMessage: 'late reply' }));
+      await until(() => reads() === 3, 'the reload');
+      expect(text()).not.toContain('late reply');
+      release();
+      await wait(30);
+      expect(box().value).toBe('');
+    });
+  });
+
   it('a started chat keeps its AI config picker usable, and the turn sends the pick (server#6226)', async () => {
     stub(() => json({ assistantMessage: 'ok' }));
     await openNewChat({ aiChoices: CHOICES });

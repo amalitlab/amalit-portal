@@ -9,10 +9,13 @@
   import Urn from '$lib/components/Urn.svelte';
   import MemoryValidationPanel from '$lib/components/memory/MemoryValidationPanel.svelte';
   import type { ValidationReportView } from '$lib/memory-validation';
+  import AppAttachments from './AppAttachments.svelte';
 
   // Typed by hand: the `validate` action returns one of these two keys.
   type ValidationForm = { validation?: ValidationReportView; validationError?: string } | null;
   let { data, form = null }: { data: PageData; form?: ValidationForm } = $props();
+  // portal#3420: the detach action's result, for AppAttachments. The page's own `form` type is the validate action's.
+  const attachmentResult = $derived(form);
   const g = $derived(data.graph);
   const ownerAttribution = $derived(data.ownerAttribution);
 
@@ -127,9 +130,14 @@
          layout no longer loads the node list, and the server's own total is not
          a count while the list is off, so no number here would be true. -->
     <p class="mt-2 text-xs text-zinc-400">
-      {t('memory-info.deferred-stats', 'Edge count, last use, and the agents/apps that include this memory are coming soon.')}
+      {t('memory-info.deferred-stats', 'Edge count and last use are coming soon.')}
     </p>
   </section>
+
+  <!-- Keyed on the memory: the page component is reused when the route's id changes, and the section holds form state. -->
+  {#key g.id}
+    <AppAttachments attachments={data.appAttachments} detachForm={data.detachAppForm} result={attachmentResult} />
+  {/key}
 
   <MemoryValidationPanel memoryId={g.id} report={form?.validation ?? null} error={form?.validationError ?? null} />
 </div>
