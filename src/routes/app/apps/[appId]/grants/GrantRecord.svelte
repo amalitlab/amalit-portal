@@ -67,6 +67,13 @@
     confirming = false;
   });
   const shown = $derived(returned ?? actionGrant ?? grant);
+  // The reach and signer rules are the Agent arm of these two actions only
+  // (hrn:node:hadronmemory.com:specs:cor:acl:140:04, :06, :08); every other
+  // Agent grant stays active when its issuer is erased.
+  const agentFoldedGrant = $derived(
+    shown.holderKind === "AGENT" &&
+      (shown.action === "workers.staff" || shown.action === "app.members"),
+  );
   let repeated = $state(false);
   const wasAlreadyRevoked = $derived(
     returned ? repeated : actionAlreadyRevoked,
@@ -170,17 +177,23 @@
       >
     </div>
   {/if}
-  {#if shown.holderKind === "AGENT"}
-    <p class="break-words text-zinc-600 dark:text-zinc-400">
-      {t(
-        "grants.agent.reach",
-        "Reaches this Agent's live workers in the App, never its headless runs.",
-      )}
-      {t(
-        "grants.agent.signer",
-        "Allows nothing while the person who signed it does not manage the App, and nothing ever again if their account is erased.",
-      )}
-    </p>
+  {#if agentFoldedGrant && !shown.revokedAt}
+    <div class="space-y-1 break-words text-zinc-600 dark:text-zinc-400">
+      <p>
+        {t(
+          "grants.agent.reach",
+          "Reaches this Agent's live workers in the App, never its headless runs.",
+        )}
+      </p>
+      {#if shown.activatedAt}
+        <p>
+          {t(
+            "grants.agent.signer",
+            "Allows nothing while the person who signed it does not manage the App, and nothing ever again if their account is erased.",
+          )}
+        </p>
+      {/if}
+    </div>
   {/if}
   <p class="break-words">
     {t("grants.created", "Created")}:

@@ -330,6 +330,7 @@ describe("App Grants manager route", () => {
       ["WORKER:worker-a", "AGENT:agent-a"].map((holder) => [action, holder]),
     ),
   )("gives %s to %s as a pending Grant, never through grantApp", async (action, holder) => {
+    // beforeEach installs a fresh mock per test, so this override cannot leak.
     const base = request.getMockImplementation()!;
     request.mockImplementation(async (q: string, vars: any) =>
       q.includes("query AppGrantActions")
@@ -342,6 +343,7 @@ describe("App Grants manager route", () => {
     expect(writes()).toHaveLength(1);
     expect(writes()[0][0]).toContain("createGrant");
     expect(writes()[0][1].input).toMatchObject({ holderKind: kind, holderRef: id, action, values: {} });
+    expect(writes()[0][1].input.values).toEqual({});
     expect(request.mock.calls.some(([q]) => /grantApp|revokeAppGrant/.test(q))).toBe(false);
   });
   it.each([
