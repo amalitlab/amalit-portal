@@ -1405,3 +1405,26 @@ it.each([
   const result = await (await importLoad())(ev({ agentId: personalAgent.id })) as any;
   expect(result.systemMemoryUnreadable).toBe(unreadable);
 });
+
+describe('portal#3460 the agent page and its system memory read', () => {
+  it('logs a failed system memory read instead of discarding it, and does not call it unreadable', async () => {
+    const failure = new Error('memory read unavailable');
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      routeMock({ agent: { data: { agent: { ...personalAgent, systemMemoryId: 'system' } } }, systemIdentity: { error: failure } });
+      const result = await (await importLoad())(ev({ agentId: personalAgent.id })) as any;
+      expect(result.systemMemoryUnreadable).toBe(false);
+      expect(logged.mock.calls.some((call) => call.includes(failure))).toBe(true);
+    } finally {
+      logged.mockRestore();
+    }
+  });
+
+  it('asks nothing about a system memory an agent does not have, and is not unreadable', async () => {
+    routeMock({ agent: { data: { agent: { ...personalAgent, systemMemoryId: null } } } });
+    const result = await (await importLoad())(ev({ agentId: personalAgent.id })) as any;
+    expect(mockRequest).not.toHaveBeenCalledWith(AGENT_SYSTEM_MEMORY_IDENTITY_QUERY, expect.anything());
+    expect(result.systemMemoryIdentity).toBeNull();
+    expect(result.systemMemoryUnreadable).toBe(false);
+  });
+});

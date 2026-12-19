@@ -25,14 +25,14 @@ describe('authorized system memory identity', () => {
   it('looks up the exact system memory without composing a URN', async () => {
     const memory = { id: 'sys', name: 'System', urn: 'hrn:mem:example.com:system' };
     const request = vi.fn().mockResolvedValue({ memory });
-    expect(await loadSystemMemory(client(request), 'sys')).toEqual({ failed: false, identity: memory });
+    expect(await loadSystemMemory(client(request), 'sys')).toEqual({ kind: 'readable', identity: memory });
     expect(request).toHaveBeenCalledWith(AGENT_SYSTEM_MEMORY_IDENTITY_QUERY, { ref: 'sys' });
   });
   it('tells an unreadable memory from a failed read, and guesses no identity for either', async () => {
     const error = new Error('unavailable');
     const request = vi.fn().mockRejectedValue(error);
-    expect(await loadSystemMemory(client(request), 'hidden')).toEqual({ failed: true, identity: null, error });
+    expect(await loadSystemMemory(client(request), 'hidden')).toEqual({ kind: 'failed', error });
     request.mockResolvedValue({ memory: null });
-    expect(await loadSystemMemory(client(request), 'hidden')).toEqual({ failed: false, identity: null });
+    expect(await loadSystemMemory(client(request), 'hidden')).toEqual({ kind: 'unreadable' });
   });
 });
