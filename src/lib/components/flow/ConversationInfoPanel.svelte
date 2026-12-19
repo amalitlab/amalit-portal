@@ -101,13 +101,13 @@
   // It moves focus only when nothing else holds it, and never after the panel is gone.
   let restoreFocusTimer: ReturnType<typeof setTimeout> | null = null;
   function restoreFocusAfterApply(post: ReturnType<typeof startPost.end>) {
-    const back = post?.focus;
-    if (!back) return;
+    const target = post?.focus;
+    if (!target) return;
     if (restoreFocusTimer !== null) clearTimeout(restoreFocusTimer);
     restoreFocusTimer = setTimeout(() => {
       restoreFocusTimer = null;
       const held = document.activeElement;
-      if ((!held || held === document.body) && back.isConnected) back.focus({ preventScroll: true });
+      if ((!held || held === document.body) && target.isConnected) target.focus({ preventScroll: true });
     }, 0);
   }
   onDestroy(() => {
@@ -144,7 +144,11 @@
         // So does a success or failure that carries no superforms form: onUpdated has nothing to be called with.
         const answered = (result.type === 'success' || result.type === 'failure') && (result as { data?: { form?: unknown } }).data?.form != null;
         // portal#3497: the unanswered ones (an error among them) are followed by kit's applyAction, which drops focus to <body>.
-        if (!answered) restoreFocusAfterApply(startPost.end());
+        // A redirect navigates away: nothing here is to be focused after it.
+        if (!answered) {
+          const post = startPost.end();
+          if (result.type !== 'redirect') restoreFocusAfterApply(post);
+        }
         if (result.type === 'success' && posted === 'clear') {
           startCondition = seedConditionState(null).ui;
           startConditionUnrepresentable = null;
@@ -157,6 +161,8 @@
       // applied, and a confirmed Clear unmounts the button that held it. Note
       // whether focus was in the form, and hand it to Save afterwards.
       onSubmit({ formElement, submitter }) {
+        // A hand-back still waiting from an earlier post is stale once the reader presses again.
+        if (restoreFocusTimer !== null) { clearTimeout(restoreFocusTimer); restoreFocusTimer = null; }
         startPost.begin(formElement, submitter, document.activeElement);
       },
       onUpdated({ form }) {

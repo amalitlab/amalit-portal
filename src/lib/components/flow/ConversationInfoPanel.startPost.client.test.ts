@@ -256,25 +256,54 @@ describe('an unconfirmed post leaves focus on the pressed button (portal#3497)',
   it('does nothing when no focus was in the form at submit', async () => {
     const { form } = await open();
     (document.activeElement as HTMLElement | null)?.blur();
+    const spies = [...form.querySelectorAll('button')].map((b) => vi.spyOn(b, 'focus'));
     await submitEnhancedWithRawResult(form, offline);
     await settle();
     expect(document.activeElement).toBe(document.body);
+    for (const spy of spies) expect(spy).not.toHaveBeenCalled();
   });
 
-  it('does not touch the page after the panel is gone', async () => {
+  it('cancels the pending hand-back when the panel is gone', async () => {
     const { form, clear } = await open();
     clear.focus();
     const { finish } = await submitEnhancedDeferred(form, { submitter: clear });
-    await finish(offline as never);
-    mounted?.unmount();
-    mounted = undefined;
-    const outside = document.createElement('button');
-    document.body.appendChild(outside);
+    const set = vi.spyOn(globalThis, 'setTimeout');
+    const cleared = vi.spyOn(globalThis, 'clearTimeout');
     try {
-      outside.focus();
-      await settle();
-      expect(document.activeElement).toBe(outside);
-    } finally { outside.remove(); }
+      await finish(offline as never);
+      const pending = set.mock.results.map((r) => r.value);
+      mounted?.unmount();
+      mounted = undefined;
+      // A timer was pending, and the panel's teardown cleared that one (a detached button alone would hide a missing clear).
+      expect(cleared.mock.calls.some(([id]) => pending.includes(id))).toBe(true);
+    } finally { set.mockRestore(); cleared.mockRestore(); }
+  });
+
+  it('leaves a redirect alone: the page is going elsewhere', async () => {
+    const { form, clear } = await open();
+    clear.focus();
+    const { finish } = await submitEnhancedDeferred(form, { submitter: clear });
+    // Kit has left focus on <body> by the time a hand-back would run, so only the redirect rule can stop it.
+    clear.blur();
+    const spy = vi.spyOn(clear, 'focus');
+    await (finish as unknown as (r: unknown) => Promise<void>)({ type: 'redirect', status: 303, location: '/signin' });
+    await settle();
+    expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('drops a hand-back still waiting when the reader presses again', async () => {
+    const { form, clear, save } = await open();
+    clear.focus();
+    const first = await submitEnhancedDeferred(form, { submitter: clear });
+    await first.finish(offline as never);
+    // The second press lands before the first hand-back ran; the first must not move focus afterwards.
+    save.focus();
+    const spy = vi.spyOn(clear, 'focus');
+    const second = await submitEnhancedDeferred(form, { submitter: save });
+    save.blur();
+    await settle();
+    expect(spy).not.toHaveBeenCalled();
+    await second.finish(okResult('save'));
   });
 });
 
