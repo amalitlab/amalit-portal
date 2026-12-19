@@ -8,16 +8,19 @@ import {
   MEMORY_SHARES_QUERY,
   CREATE_MEMORY_SHARE_MUTATION,
   UPDATE_MEMORY_SHARE_ROLE_MUTATION,
+  UPDATE_MEMORY_SHARE_END_MUTATION,
   REVOKE_MEMORY_SHARE_MUTATION,
 } from '$lib/server/queries';
 import type { Actions, PageServerLoad } from './$types';
-import { createShareSchema, revokeShareSchema, updateShareRoleSchema } from './schema';
+import { createShareSchema, revokeShareSchema, updateShareEndSchema, updateShareRoleSchema } from './schema';
 
 const createShareFormAdapter = zod4(createShareSchema);
 const updateShareRoleFormAdapter = zod4(updateShareRoleSchema);
+const updateShareEndFormAdapter = zod4(updateShareEndSchema);
 const revokeShareFormAdapter = zod4(revokeShareSchema);
 type CreateShareForm = Infer<typeof createShareSchema, 'zod4'>;
 type UpdateShareRoleForm = Infer<typeof updateShareRoleSchema, 'zod4'>;
+type UpdateShareEndForm = Infer<typeof updateShareEndSchema, 'zod4'>;
 type RevokeShareForm = Infer<typeof revokeShareSchema, 'zod4'>;
 
 /** One row of `Memory.shares` — the principal's view of a grantee. */
@@ -25,6 +28,10 @@ export type MemoryShareRow = {
   role: 'reader' | 'writer';
   createdAt: string;
   updatedAt: string | null;
+  /** #3342: when the share ends, or null when it never does. */
+  endsAt: string | null;
+  /** #3342: `endsAt` has passed. Only the owner reads a share that has ended. */
+  ended: boolean;
   grantee: {
     id: string;
     urn: string | null;
@@ -61,9 +68,10 @@ export const load: PageServerLoad = async ({ params, locals }) => {
   );
   if (!data.memory) throw error(404, 'Memory not found');
 
-  const [createForm, roleForm, revokeForm] = await Promise.all([
+  const [createForm, roleForm, endForm, revokeForm] = await Promise.all([
     superValidate<CreateShareForm>({ granteeRef: '', role: 'reader' }, createShareFormAdapter, { errors: false }),
     superValidate<UpdateShareRoleForm>(updateShareRoleFormAdapter, { errors: false }),
+    superValidate<UpdateShareEndForm>(updateShareEndFormAdapter, { errors: false }),
     superValidate<RevokeShareForm>(revokeShareFormAdapter, { errors: false }),
   ]);
 
@@ -77,6 +85,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
     shares: data.memory.shares ?? [],
     createForm,
     roleForm,
+    endForm,
     revokeForm,
   };
 };
@@ -111,6 +120,8 @@ export const actions: Actions = {
         memoryRef: await resolveMemoryId(locals.token, params.id),
         granteeRef: form.data.granteeRef,
         role: form.data.role,
+        // Omitted, not null, when none was given: a new share never ends, and null would mean "clear".
+        ...(form.data.endsAt ? { endsAt: form.data.endsAt } : {}),
       });
       return { form, sharedWith: form.data.granteeRef, grantedRole: form.data.role };
     } catch (e: unknown) {
@@ -134,6 +145,24 @@ export const actions: Actions = {
       return { form, roleChangedFor: form.data.granteeRef, grantedRole: form.data.role };
     } catch (e: unknown) {
       return message(form, { type: 'error', text: extractGqlError(e, 'Could not change that role', ["BAD_USER_INPUT"]) }, { status: 500 });
+    }
+  },
+
+  // #3342: set, renew or clear when a share ends. The schema guarantees exactly one of a time or an explicit clear,
+  // so `endsAt: null` below is only ever reached from the Clear button.
+  updateShareEnd: async ({ request, params, locals }) => {
+    const form = await superValidate<UpdateShareEndForm>(await request.formData(), updateShareEndFormAdapter);
+    if (!form.valid) return fail(400, { form });
+    try {
+      await gqlClient(locals.token).request(UPDATE_MEMORY_SHARE_END_MUTATION, {
+        memoryRef: await resolveMemoryId(locals.token, params.id),
+        granteeRef: form.data.granteeRef,
+        role: form.data.role,
+        endsAt: form.data.clear === 'true' ? null : form.data.endsAt,
+      });
+      return { form, endChangedFor: form.data.granteeRef };
+    } catch (e: unknown) {
+      return message(form, { type: 'error', text: extractGqlError(e, 'Could not change that end time', ["BAD_USER_INPUT"]) }, { status: 500 });
     }
   },
 
