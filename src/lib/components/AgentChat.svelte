@@ -272,14 +272,16 @@
   //
   // `resetScrollback` is the single place a window begins, so bumping the
   // counter there covers resume, start, and delete without a per-path guard.
+  // It guards the SCROLL-UP only. A turn is fenced by `chatEpoch` below, never by this.
   let windowGeneration = $state(0);
 
   // portal#3464: which CHAT a turn belongs to, and which READ of it is the newest.
   //
   // `windowGeneration` also moves when a read LANDS (resetScrollback with a page), which is right for a scroll-up
   // (the cursor changed) and wrong for a turn: the reopen's own read landing is not the reader leaving the chat, yet
-  // it made a partial turn's reload look stale and dropped its saved notice. `chatEpoch` moves only when a chat or
-  // an empty window is BEGUN (resetScrollback without a page), so a read landing never fences a turn out.
+  // it made a partial turn's reload look stale and dropped its saved notice. `chatEpoch` moves only in `beginChat`,
+  // when a chat or an empty window is BEGUN, so a read landing never fences a turn out. A turn captures the epoch
+  // when it is issued (`issuedEpoch`), and `handlePartialTurn` takes that epoch, not a window generation.
   //
   // Two reads of one chat can then be out at once (the reopen's, and the reload a partial turn starts). Each takes a
   // number when it STARTS; a read applies its rows only if no newer-started read has applied already. The newer
@@ -295,15 +297,25 @@
   // as ChatThread — a reader moves between these surfaces.
   const LOAD_OLDER_THRESHOLD_PX = 400;
 
-  function resetScrollback(page?: { messages: ChatMessage[]; hasOlder?: boolean }) {
+  type ScrollbackPage = { messages: ChatMessage[]; hasOlder?: boolean };
+
+  /** A read of a chat landed: its rows are the window now. This never moves `chatEpoch` (portal#3464). */
+  function resetScrollback(page: ScrollbackPage | null) {
     olderCursor = page ? olderCursorFrom(page.messages) : null;
     hasOlder = page?.hasOlder ?? false;
     loadingOlder = false;
     // Every reset starts a new window, which invalidates any scroll-up already
     // in flight against the old one.
     windowGeneration += 1;
-    // A reset without a page begins a chat (or an empty one); with a page it is a read landing (portal#3464).
-    if (!page) chatEpoch += 1;
+  }
+
+  /**
+   * A chat is begun: a new one, an empty one, one about to be read, or none. The epoch moves here and nowhere else
+   * (portal#3485, from the implicit "no page argument" of #3464), so a turn issued before this is fenced out.
+   */
+  function beginChat() {
+    chatEpoch += 1;
+    resetScrollback(null);
   }
 
   /**
@@ -510,7 +522,7 @@
     progressNotice = null;
     messages = [];
     // A chat that does not exist yet has no history behind it.
-    resetScrollback();
+    beginChat();
     // portal#1963: leaving an open chat for a new one starts from the preselection, never from the old chat's
     // choice. A pick made while no chat was open is meant for this new chat and is kept.
     if (activeChatId !== null) pickedAiChoice = null;
@@ -611,7 +623,7 @@
     messages = [];
     // Cleared BEFORE the fetch, not only on success: an in-flight scroll-up
     // from the outgoing chat must not page this one with the old cursor.
-    resetScrollback();
+    beginChat();
     activeChatId = chatId;
     syncChatIdToUrl(chatId);
     if (focus) void focusConversation();
@@ -693,8 +705,8 @@
     if (!text || !activeChatId || sending) return;
     const chatId = activeChatId;
     // portal#916: the window this turn was issued in. A chat id is not unique over time (leave and reopen the same
-    // chat and it is a new window), so the fence is captured HERE, when the turn is issued, never after its response.
-    const issuedWindow = chatEpoch;
+    // chat and it is a new chat epoch), so the fence is captured HERE, when the turn is issued, never after its response.
+    const issuedEpoch = chatEpoch;
     input = '';
     sending = true;
     setTurnError(null);
@@ -754,7 +766,7 @@
     // stored no message (hadron-server#7007). The code alone tells it apart.
     const notStored = answer.kind === 'answer' && answer.body.code === 'turnQuotaExceeded';
     if (answer.kind === 'unknown' || (retried && !answer.ok && answer.body.partialTurn !== true && !notStored)) {
-      await handlePartialTurn(chatId, issuedWindow, t('agent-chat.turn.unconfirmed', "We couldn't confirm your message was sent, so the chat has been reloaded to check. Look before you send it again."));
+      await handlePartialTurn(chatId, issuedEpoch, t('agent-chat.turn.unconfirmed', "We couldn't confirm your message was sent, so the chat has been reloaded to check. Look before you send it again."));
       sending = false;
       return;
     }
@@ -768,7 +780,7 @@
     }
     // The same chat, left and reopened since, is a fresh window loaded from the server: it holds no optimistic bubble
     // to take back, and it may already hold this turn's reply.
-    const reopened = chatEpoch !== issuedWindow;
+    const reopened = chatEpoch !== issuedEpoch;
     try {
       if (notStored) {
         if (!reopened) messages = messages.slice(0, -1);
@@ -843,13 +855,13 @@
    * portal#916: a turn the server half-saved (reply and counter saved, extraction refused, stage not run).
    * Reloads the conversation through the same resume read, shows the route's fixed message as a notice, keeps the
    * current stage (no toast), and NEVER touches `input`: the sent text is not put back, and a draft the user typed
-   * since stays. Applies only to the chat the turn belonged to, and to the window it was sent in.
+   * since stays. Applies only to the chat the turn belonged to, and to the chat epoch it was sent in.
    */
-  /** `generation` is the window the caller says this turn belongs to; the chat must also still be the one on screen. */
-  async function handlePartialTurn(chatId: string, generation: number, notice: string | null) {
-    // An old turn belongs to the window it was issued in: if the user left and reopened the chat since, the fresh
+  /** `epoch` is the chat epoch the caller says this turn belongs to; the chat must also still be the one on screen. */
+  async function handlePartialTurn(chatId: string, epoch: number, notice: string | null) {
+    // An old turn belongs to the chat epoch it was issued in: if the user left and reopened the chat since, the fresh
     // window already loaded the saved messages and this turn must neither reload it again nor explain itself there.
-    if (destroyed || activeChatId !== chatId || chatEpoch !== generation) return;
+    if (destroyed || activeChatId !== chatId || chatEpoch !== epoch) return;
     let reloaded = false;
     const readSeq = ++chatReadSeq;
     try {
@@ -861,7 +873,7 @@
       const body = await res.json();
       if (!res.ok) throw new Error('reload failed');
       // The user may have switched chats, or reopened this one, while the read was in flight.
-      if (destroyed || activeChatId !== chatId || chatEpoch !== generation) return;
+      if (destroyed || activeChatId !== chatId || chatEpoch !== epoch) return;
       // A 200 without a messages list is not a reload: keep what is shown and say so.
       if (!Array.isArray(body.messages)) throw new Error('reload returned no messages');
       // portal#3464: a read of this chat that started after this one has already shown its rows; those cannot be older.
@@ -873,7 +885,7 @@
       }
       reloaded = true;
     } catch {
-      if (destroyed || activeChatId !== chatId || chatEpoch !== generation) return;
+      if (destroyed || activeChatId !== chatId || chatEpoch !== epoch) return;
     }
     // No notice and a good reload: nothing to say. A failed reload still says so, truthfully.
     if (notice === null && reloaded) {
@@ -986,7 +998,7 @@
         syncChatIdToUrl(null);
         activeChatMeta = null;
         messages = [];
-        resetScrollback();
+        beginChat();
         welcomeNotice = null;
         partialTurnNotice = null;
       }
