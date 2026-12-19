@@ -399,7 +399,7 @@
         <p class="mt-2 text-xs text-red-600 dark:text-red-400">{conditionFieldError}</p>
       {/if}
       {#if !conditionError}
-        <p class="mt-2 text-xs italic text-zinc-500 dark:text-zinc-400">
+        <p class="mt-2 text-xs italic text-zinc-500 [overflow-wrap:anywhere] dark:text-zinc-400">
           {#if conditionPreview}
             {t('edge-editor.preview.fires', 'Fires')} {conditionPreview}.
           {:else if isRouting}
@@ -474,7 +474,7 @@
                 {t('edge-editor.order.this-edge', 'this edge')}
               </span>
             {/if}
-            <span class="basis-full text-xs italic text-zinc-500 dark:text-zinc-400">
+            <span class="min-w-0 basis-full text-xs italic text-zinc-500 [overflow-wrap:anywhere] dark:text-zinc-400">
               {#if entry.isUnreachable}
                 {t('edge-editor.order.unreachable', 'never reached — an earlier branch always fires')}
               {:else if entry.isFallThrough}
