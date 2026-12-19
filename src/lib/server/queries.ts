@@ -4193,6 +4193,8 @@ export const NODE_FIND_QUERY = /* GraphQL */ `
       total
       reason
       degraded
+      # portal#3455: whether rows follow this page; null is "not said", never "no more".
+      hasMore
     }
   }
 `;
@@ -4304,6 +4306,8 @@ export const NODE_FIND_ALL_TYPES_QUERY = /* GraphQL */ `
       total
       reason
       degraded
+      # portal#3455: whether rows follow this page; null is "not said", never "no more".
+      hasMore
     }
   }
 `;
@@ -5563,6 +5567,8 @@ export const MERGE_MEMORIES_MUTATION = /* GraphQL */ `
 export const RUNNABLE_NODES_QUERY = /* GraphQL */ `
   query RunnableNodes($limit: Int, $offset: Int, $memoryIds: [ID!]) {
     findNodes(filter: { memoryRefs: $memoryIds, isRunnable: true }, limit: $limit, offset: $offset) {
+      # portal#3455: whether rows follow this page; null is "not said", never "no more".
+      hasMore
       hits {
         node {
           id
