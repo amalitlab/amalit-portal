@@ -2,7 +2,7 @@
  * portal#3455 — `FindNodesResult.hasMore` (hadron-server#7148/#7166) answers
  * "does a row lie past this page" where the server can say, and is `null`
  * where it cannot (vector, hybrid, any `minScore`). `null` is never "no more"
- * (cor:api:090:04), so the one-row read past the page stays for exactly that case.
+ * (hrn:node:hadronmemory.com:specs:cor:api:090:04), so the one-row read past the page stays for exactly that case.
  */
 import { describe, expect, it, vi } from 'vitest';
 import { moreRowsPastPage } from './find-nodes-page';

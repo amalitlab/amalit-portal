@@ -580,7 +580,7 @@ describe('org tasks load() — #3455 one read per page, hasMore from the server'
     expect(data.hasMore).toBe(true);
   });
 
-  // `null` is "the server does not say", never "no more rows" (cor:api:090:04).
+  // `null` is "the server does not say", never "no more rows" (hrn:node:hadronmemory.com:specs:cor:api:090:04).
   it('asks one row past a full page when hasMore is null, with the same scope', async () => {
     const reads = serveTasks(21, { hasMore: 'null' });
     const data = await run();
