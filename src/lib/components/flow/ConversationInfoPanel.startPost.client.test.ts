@@ -129,7 +129,10 @@ describe('every exit path ends the start post (portal#3471 item 1)', () => {
     // No system memory id would fail the schema. The form is novalidate, so superforms skips client validation:
     // onSubmit and the post always go through together, and no cancelled submit can strand the post.
     const { form } = await open('');
-    const { finish } = await submitEnhancedDeferred(form);
+    let cancelled = false;
+    const { finish } = await submitEnhancedDeferred(form, { onCancel: () => { cancelled = true; } });
+    // Without `novalidate` superforms cancels here (the id is empty) and kit would send nothing; the stub still runs the handler, so this is the pin.
+    expect(cancelled).toBe(false);
     expect(trackers.at(-1)!.pending).toBe(true);
     await finish(refusedResult('save'));
     await tick(5);
@@ -138,7 +141,10 @@ describe('every exit path ends the start post (portal#3471 item 1)', () => {
 
   it('ends on a success that carries no form, which gives onUpdated nothing to run on', async () => {
     const { form } = await open();
-    await submitEnhancedWithRawResult(form, { type: 'success', status: 200, data: {} }).catch(() => {});
+    // Superforms refuses a success with no form after onResult ran, so the stub's call rejects; assert that exact refusal
+    // (not any error), so a helper failure is not swallowed along with it (portal#3488 item 4).
+    const refusal = await submitEnhancedWithRawResult(form, { type: 'success', status: 200, data: {} }).then(() => null, (e: unknown) => e);
+    expect((refusal as Error | null)?.message).toMatch(/No form data returned/);
     await tick(5);
     expect(trackers.at(-1)!.pending).toBe(false);
   });
@@ -178,5 +184,22 @@ describe('a refused Clear (portal#3471 item 4)', () => {
     await finish(refusedResult('clear'));
     await tick(5);
     expect(document.activeElement).toBe(clear);
+  });
+});
+
+describe('the cancel paths that no result follows (portal#3488 item 3)', () => {
+  it('a second press while one post is in flight is prevented before onSubmit, so it begins nothing and the first still ends', async () => {
+    const { form } = await open();
+    const first = await submitEnhancedDeferred(form);
+    expect(begun.count).toBe(1);
+    // superForm's default multipleSubmits is 'prevent': it cancels the second press before any onSubmit hook runs.
+    let cancelled = false;
+    await submitEnhancedDeferred(form, { onCancel: () => { cancelled = true; } });
+    expect(cancelled).toBe(true);
+    expect(begun.count).toBe(1);
+    expect(trackers.at(-1)!.pending).toBe(true);
+    await first.finish(okResult('save'));
+    await tick(5);
+    expect(trackers.at(-1)!.pending).toBe(false);
   });
 });
