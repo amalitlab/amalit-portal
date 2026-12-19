@@ -371,3 +371,12 @@ describe('#3342 Sharing tab — the end time column', () => {
     expect(html).not.toContain('endsAtLocal');
   });
 });
+
+describe('#3342 the end-time form shows its own refusal (QA, #3446)', () => {
+  it('lists endsAt among the fields whose error the inline form renders', async () => {
+    // A blank Save is refused by the schema with an error on `endsAt`; that field must be in the form's visible list,
+    // or the refusal reaches the browser and nothing says so. Read from the source: the form only exists after a click.
+    const src = (await import('./+page.svelte?raw')).default as string;
+    expect(src).toMatch(/\$endErrors, \['endsAt',/);
+  });
+});
