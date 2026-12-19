@@ -25,7 +25,7 @@ export type AppLinkRow = {
   attachedByHandle: string | null;
 };
 
-export type AppAttachments =
+export type AppAttachmentsResult =
   | { state: 'withheld' }
   | { state: 'failed' }
   | { state: 'signed-out' }
@@ -77,7 +77,7 @@ type LinksResponse = { memory: { appLinksPage: { items: AppLinkRow[]; total: num
  * Read the attachments, further pages included. A read that throws, or a memory that does not come back, is "failed":
  * it is never turned into "withheld" (which hides the section) or into an empty list (which claims there is nothing).
  */
-export async function readAppAttachments(client: Client, memoryRef: string): Promise<AppAttachments> {
+export async function readAppAttachments(client: Client, memoryRef: string): Promise<AppAttachmentsResult> {
   const rows: AppLinkRow[] = [];
   let total = 0;
   for (let page = 0; page < MAX_ATTACHMENT_PAGES; page++) {
