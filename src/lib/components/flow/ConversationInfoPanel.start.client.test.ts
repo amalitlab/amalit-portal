@@ -2,7 +2,7 @@
  * S7 (portal#2064): the "Start" section of the conversation panel — the start
  * rule, entry-condition builder, publish note (B5) and its scope guard (Q15).
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { superValidate } from 'sveltekit-superforms';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
@@ -140,7 +140,7 @@ describe('entry condition', () => {
   it('gives Clear a neutral hover and pressed background in both themes', async () => {
     const t = await open({ entryCondition: { '==': [{ var: 'memory.a' }, 1] } });
     const cls = (t.querySelector('button[value="clear"]') as HTMLElement).className.split(/\s+/);
-    for (const c of ['hover:bg-zinc-100', 'active:bg-zinc-200', 'dark:hover:bg-zinc-800', 'dark:active:bg-zinc-700']) {
+    for (const c of ['not-aria-disabled:hover:bg-zinc-100', 'not-aria-disabled:active:bg-zinc-200', 'dark:not-aria-disabled:hover:bg-zinc-800', 'dark:not-aria-disabled:active:bg-zinc-700']) {
       expect(cls).toContain(c);
     }
     expect(cls.filter((c) => /(^|:)(hover|active):bg-/.test(c) && !/zinc|neutral|gray/.test(c))).toEqual([]);
@@ -244,10 +244,99 @@ describe('results the server answers with', () => {
   it('does not take focus when the post started outside the form', async () => {
     const t = await open({ entryCondition: stored });
     const form = t.querySelector<HTMLFormElement>('form[action="?/updateEntryCondition"]')!;
-    (document.activeElement as HTMLElement | null)?.blur?.();
-    await submitEnhancedWithResult(form, okResult('save', 'Saved.'));
+    // portal#3449 item 5: the post starts from a focused control OUTSIDE the form, then the reader
+    // focuses nothing; recording any focused element at submit would hand focus back to it.
+    const outside = document.createElement('button');
+    document.body.appendChild(outside);
+    try {
+      outside.focus();
+      expect(document.activeElement).toBe(outside);
+      const { finish } = await submitEnhancedDeferred(form);
+      outside.blur();
+      await finish(okResult('save', 'Saved.'));
+      await tick(5);
+      expect(document.activeElement).toBe(document.body);
+    } finally { outside.remove(); }
+  });
+
+  it('hands focus back without scrolling the page (portal#3449 item 1)', async () => {
+    const t = await open({ entryCondition: stored });
+    const form = t.querySelector<HTMLFormElement>('form[action="?/updateEntryCondition"]')!;
+    const save = t.querySelector<HTMLButtonElement>('button[value="save"]')!;
+    save.focus();
+    const { finish } = await submitEnhancedDeferred(form);
+    const spy = vi.spyOn(save, 'focus');
+    try {
+      await finish(okResult('save', 'Saved.'));
+      await tick(5);
+      expect(spy).toHaveBeenCalledWith({ preventScroll: true });
+    } finally { spy.mockRestore(); }
+  });
+
+  it('a control outside the form that is removed during the post does not send focus to Save (portal#3449 item 2)', async () => {
+    const t = await open({ entryCondition: stored });
+    const form = t.querySelector<HTMLFormElement>('form[action="?/updateEntryCondition"]')!;
+    const save = t.querySelector<HTMLButtonElement>('button[value="save"]')!;
+    const elsewhere = document.createElement('button');
+    document.body.appendChild(elsewhere);
+    try {
+      save.focus();
+      const { finish } = await submitEnhancedDeferred(form);
+      elsewhere.focus();
+      elsewhere.remove();
+      await finish(okResult('save', 'Saved.'));
+      await tick(5);
+      expect(document.activeElement).not.toBe(save);
+    } finally { elsewhere.remove(); }
+  });
+
+  it('a control inside the form that is removed during the post still sends focus to Save (portal#3449 item 2)', async () => {
+    const t = await open({ entryCondition: stored });
+    const form = t.querySelector<HTMLFormElement>('form[action="?/updateEntryCondition"]')!;
+    const save = t.querySelector<HTMLButtonElement>('button[value="save"]')!;
+    const inside = document.createElement('button');
+    inside.type = 'button';
+    form.appendChild(inside);
+    save.focus();
+    const { finish } = await submitEnhancedDeferred(form);
+    inside.focus();
+    inside.remove();
+    await finish(okResult('save', 'Saved.'));
     await tick(5);
-    expect(document.activeElement).toBe(document.body);
+    expect(document.activeElement).toBe(save);
+  });
+
+  it('Save pressed, then focus moved to Clear during the post: focus stays on Clear (portal#3449 item 3)', async () => {
+    const t = await open({ entryCondition: stored });
+    const form = t.querySelector<HTMLFormElement>('form[action="?/updateEntryCondition"]')!;
+    const save = t.querySelector<HTMLButtonElement>('button[value="save"]')!;
+    const clear = t.querySelector<HTMLButtonElement>('button[value="clear"]')!;
+    save.focus();
+    const { finish } = await submitEnhancedDeferred(form, { submitter: save });
+    clear.focus();
+    await finish(okResult('save', 'Saved.'));
+    await tick(5);
+    expect(document.activeElement).toBe(clear);
+  });
+
+  it('Clear is blocked while a post is in flight: no hover or pressed styling, a not-allowed pointer (portal#3449 item 4)', async () => {
+    const t = await open({ entryCondition: stored });
+    const form = t.querySelector<HTMLFormElement>('form[action="?/updateEntryCondition"]')!;
+    const clear = t.querySelector<HTMLButtonElement>('button[value="clear"]')!;
+    const classes = clear.className.split(/\s+/);
+    expect(classes).toContain('aria-disabled:cursor-not-allowed');
+    // jsdom cannot evaluate :hover, so pin the spelling: every hover and active class is gated on not being blocked.
+    const interactive = classes.filter((c) => /(^|:)(hover|active):/.test(c));
+    expect(interactive.length).toBeGreaterThan(0);
+    for (const c of interactive) expect(c).toMatch(/not-aria-disabled:/);
+    // The styles only matter while the button reports blocked.
+    expect(clear.getAttribute('aria-disabled')).toBeNull();
+    const { finish } = await submitEnhancedDeferred(form);
+    await tick(3);
+    expect(clear.getAttribute('aria-disabled')).toBe('true');
+    await finish(okResult('save', 'Saved.'));
+    await tick(5);
+    expect(clear.getAttribute('aria-disabled')).toBeNull();
   });
 
   it('a refused save returns focus to the field the reader is using, not to Save', async () => {
@@ -277,8 +366,9 @@ describe('results the server answers with', () => {
   it('moves focus to Save when a confirmed Clear removes the Clear button', async () => {
     const t = await open({ entryCondition: stored });
     const form = t.querySelector<HTMLFormElement>('form[action="?/updateEntryCondition"]')!;
-    t.querySelector<HTMLButtonElement>('button[value="clear"]')!.focus();
-    await submitEnhancedWithResult(form, okResult('clear', 'Cleared.'));
+    const clear = t.querySelector<HTMLButtonElement>('button[value="clear"]')!;
+    clear.focus();
+    await submitEnhancedWithResult(form, okResult('clear', 'Cleared.'), { submitter: clear });
     await tick(5);
     expect(document.activeElement).toBe(t.querySelector('button[value="save"]'));
   });

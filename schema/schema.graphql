@@ -1,4 +1,4 @@
-# Exported from hadron-server 6b6673096d0d78a5e964e48c2e29cb820a8c5a45 (origin/main, 2026-12-18T22:49:15Z) by pnpm gql:schema — do not edit.
+# Exported from hadron-server ef272df5a8fed34bbf8b68f0b361c6fe33a79311 (origin/main, 2026-12-19T01:52:30Z) by pnpm gql:schema — do not edit.
 """
 issue #323: one reason a subject has (or would have) access to a resource.
 """

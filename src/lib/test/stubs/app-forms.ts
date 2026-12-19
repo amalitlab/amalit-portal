@@ -129,26 +129,26 @@ export async function submitEnhancedWithResult(
   form: HTMLFormElement,
   result: { type: 'success' | 'failure'; status: number; data: Record<string, unknown> },
   // Preserve both a pending-result hook and kit-update recording callers.
-  opts: { update?: (o?: { reset?: boolean; invalidateAll?: boolean }) => Promise<void>; beforeResult?: () => Promise<void> } | (() => Promise<void>) = {},
+  opts: { update?: (o?: { reset?: boolean; invalidateAll?: boolean }) => Promise<void>; beforeResult?: () => Promise<void>; submitter?: HTMLElement } | (() => Promise<void>) = {},
 ): Promise<{ cancelled: boolean }> {
   const submit = enhanced.get(form);
   if (!submit) throw new Error('submitEnhancedWithResult: this form was never enhanced');
   let cancelled = false;
   const action = new URL(form.action || 'http://localhost/');
   const formData = new FormData(form);
+  const options = typeof opts === 'function' ? { beforeResult: opts } : opts;
   const handler = await submit({
     action,
     formData,
     formElement: form,
     controller: new AbortController(),
-    submitter: form.querySelector('[type="submit"]'),
+    submitter: (options as { submitter?: HTMLElement }).submitter ?? form.querySelector('[type="submit"]'),
     cancel: () => {
       cancelled = true;
     },
   });
   if (cancelled) return { cancelled };
   if (typeof handler !== 'function') throw new Error('submitEnhancedWithResult: superforms returned no result handler');
-  const options = typeof opts === 'function' ? { beforeResult: opts } : opts;
   await options.beforeResult?.();
   await (handler as (event: unknown) => Promise<void>)({ result, action, formData, formElement: form, update: options.update ?? (async () => {}) });
   return { cancelled };
@@ -216,7 +216,8 @@ export async function submitEnhancedWithRawResult(form: HTMLFormElement, result:
 export async function submitEnhancedDeferred(
   form: HTMLFormElement,
   // portal#1462: a test that needs to see whether a LATE result reached kit's `update` passes its own.
-  opts: { update?: (o?: { reset?: boolean; invalidateAll?: boolean }) => Promise<void> } = {},
+  // portal#3449: `submitter` is the button the reader pressed; kit hands it to the submit callback, and defaults here to the first submit button.
+  opts: { update?: (o?: { reset?: boolean; invalidateAll?: boolean }) => Promise<void>; submitter?: HTMLElement } = {},
 ): Promise<{
   finish: (result: { type: 'success' | 'failure'; status: number; data: Record<string, unknown> }) => Promise<void>;
 }> {
@@ -228,7 +229,7 @@ export async function submitEnhancedDeferred(
   controllers.set(form, controller);
   const handler = await submit({
     action, formData, formElement: form, controller,
-    submitter: form.querySelector('[type="submit"]'), cancel: () => {},
+    submitter: opts.submitter ?? form.querySelector('[type="submit"]'), cancel: () => {},
   });
   if (typeof handler !== 'function') throw new Error('submitEnhancedDeferred: no result handler');
   return {
