@@ -137,8 +137,14 @@ export const load: PageServerLoad = async ({ params, locals }) => {
     throw error(403, t('conversation.editor.unavailable', 'The conversations of this agent aren’t available to you.'));
   }
   const { agent, systemMemoryId } = read;
-  // The organization is only the breadcrumb's target; a user-owned Agent has none.
-  const org = agent.organizationId ? await loadAgentOrg(client, agent.organizationId) : null;
+  // The organization is only the breadcrumb's target; a user-owned Agent has none. A failed read of it
+  // costs the breadcrumb, never the editor (portal#3460): the Agent and its memory were already read.
+  const org = agent.organizationId
+    ? await loadAgentOrg(client, agent.organizationId).catch((e: unknown) => {
+        console.error(`[conversation editor ${agent.id}] organization read failed; no breadcrumb organization:`, e);
+        return null;
+      })
+    : null;
 
   // Preserve directly authored nodes while including the editor's system type.
   // Either read failing must fail the loader rather than show a partial canvas.

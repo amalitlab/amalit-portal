@@ -13,7 +13,7 @@ type Opts = {
   agent?: Record<string, unknown> | null;
   memory?: { id: string; name: string; urn: string } | null;
   org?: unknown;
-  fail?: 'agent' | 'memory';
+  fail?: 'agent' | 'memory' | 'org';
 };
 
 const personal = { id: 'agent-1', name: 'Mine', urn: 'hrn:agent:ada:mine', organizationId: null, systemMemoryId: 'mem-1' };
@@ -30,7 +30,10 @@ function serve(o: Opts = {}) {
       if (o.fail === 'memory') throw new Error('memory read failed');
       return { memory: o.memory === undefined ? { id: 'mem-1', name: 'System', urn: 'hrn:mem:ada:mine' } : o.memory };
     }
-    if (document.includes('organization(ref')) return { organization: o.org ?? null };
+    if (document.includes('organization(ref')) {
+      if (o.fail === 'org') throw new Error('organization read failed');
+      return { organization: o.org ?? null };
+    }
     if (document.includes('query Revisions')) {
       return { findNodes: { hits: vars.offset ? [] : [{ node: revision }] } };
     }
@@ -91,6 +94,20 @@ describe('conversation editor load', () => {
     serve({ fail });
     await expect(load()).rejects.toMatchObject({ status: 500 });
     expect(askedForNodes()).toBe(false);
+  });
+
+  // portal#3460: the organization is only the breadcrumb's target, so a failed read of it costs the breadcrumb, not the editor.
+  it('opens with no breadcrumb organization, and says why in the log, when the organization read fails', async () => {
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      serve({ agent: { ...personal, organizationId: 'org-1' }, fail: 'org' });
+      const data = await load();
+      expect(data.org).toBeNull();
+      expect(data.systemMemoryId).toBe('mem-1');
+      expect(logged).toHaveBeenCalled();
+    } finally {
+      logged.mockRestore();
+    }
   });
 
   it('is a 404 for an Agent the caller cannot open', async () => {

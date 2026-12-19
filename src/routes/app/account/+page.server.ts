@@ -1,3 +1,4 @@
+import { passkeyConfirmation } from '$lib/passkey-confirmation';
 import { fail, redirect } from '@sveltejs/kit';
 import { message, setError, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
@@ -156,6 +157,10 @@ export const actions: Actions = {
     try {
       await gqlClient(locals.token).request(DELETE_USER_MUTATION);
     } catch (e: unknown) {
+      // portal#3312: where the server asks for a passkey the account is NOT deleted in the call. Keep the session and
+      // the page: the deletion happens on the server's confirmation page, and only then is this session gone.
+      const deleteConfirmation = passkeyConfirmation(e);
+      if (deleteConfirmation) return { deleteConfirmation };
       if (extractGqlErrorCode(e) === 'SOLE_ORG_OWNER') {
         return fail(409, {
           deleteError: deleteAccountStrings.errorSoleOrgOwner(),

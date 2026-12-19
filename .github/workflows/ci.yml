@@ -400,6 +400,11 @@ jobs:
       - name: Check edge page layout
         run: pnpm test:edge-page-layout
 
+      # portal#3461: a <fieldset disabled> wrapper does not widen the page at 390px (one base rule in app.css;
+      # real Chromium, compiled CSS).
+      - name: Check fieldset layout
+        run: pnpm test:fieldset-layout
+
       - name: Check memory share Shared-by cell containment (portal#2509)
         run: pnpm test:memory-shares-granted-by-layout
 

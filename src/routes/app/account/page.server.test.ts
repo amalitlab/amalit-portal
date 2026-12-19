@@ -350,3 +350,40 @@ describe('account load: the passkey-registration link (portal#1022)', () => {
     await expect(out.passkeysUrl).resolves.toBe('http://localhost:4000/passkeys/register');
   });
 });
+
+describe('account deleteAccount action: a passkey is asked for (portal#3312, hadron-server#7225)', () => {
+  const ID = '01a28c77c33a734c903a63fce7611cf8';
+  const LINK = `http://localhost:4000/confirmations/${ID}`;
+  const refusal = (extensions: Record<string, unknown>) => ({ response: { errors: [{ message: 'server words', extensions }] }, request: {} });
+
+  it('PASSKEY_CONFIRMATION_REQUIRED: shown as pending; the session stays, the cookie stays, nothing redirects', async () => {
+    mockRequest.mockRejectedValueOnce(refusal({ code: 'PASSKEY_CONFIRMATION_REQUIRED', requestId: ID, ceremonyUrl: LINK }));
+    const actions = await importActions();
+    const { ev, cookies } = deleteActionEv({ fields: { confirm: 'DELETE' } });
+    const result = await actions.deleteAccount(ev);
+    expect(result).toMatchObject({ deleteConfirmation: { kind: 'pending', ceremonyUrl: LINK } });
+    expect(cookies.delete).not.toHaveBeenCalled();
+    expect(JSON.stringify(result)).not.toContain('server words');
+    expect((result as { deleteError?: unknown }).deleteError).toBeUndefined();
+  });
+
+  it('PASSKEY_REGISTRATION_REQUIRED and ACT_CONFIRMATION_LIMIT keep the account and say what to do', async () => {
+    const actions = await importActions();
+    for (const [code, kind] of [['PASSKEY_REGISTRATION_REQUIRED', 'registration'], ['ACT_CONFIRMATION_LIMIT', 'limit'], ['PASSKEY_CONFIRMATION_REQUIRED', 'unavailable']] as const) {
+      mockRequest.mockRejectedValueOnce(refusal({ code }));
+      const { ev, cookies } = deleteActionEv({ fields: { confirm: 'DELETE' } });
+      expect(await actions.deleteAccount(ev)).toMatchObject({ deleteConfirmation: { kind } });
+      expect(cookies.delete).not.toHaveBeenCalled();
+    }
+  });
+
+  it('the sole-owner refusal is unchanged', async () => {
+    mockRequest.mockRejectedValueOnce(refusal({ code: 'SOLE_ORG_OWNER' }));
+    const actions = await importActions();
+    const { ev } = deleteActionEv({ fields: { confirm: 'DELETE' } });
+    const result = await actions.deleteAccount(ev);
+    expect(result).toMatchObject({ status: 409 });
+    // hadron-server#7225 at 8e9bfc05 answers this before staging: no passkey step is shown.
+    expect(JSON.stringify(result)).not.toContain('deleteConfirmation');
+  });
+});

@@ -4,6 +4,7 @@
   import { enhance } from '$app/forms';
   import { accountProfileStrings } from '$lib/i18n/account-profile-strings';
   import { deleteAccountStrings, DELETE_CONFIRMATION_TOKEN } from '$lib/i18n/delete-account-strings';
+  import PasskeyConfirmationNotice from '$lib/components/PasskeyConfirmationNotice.svelte';
   import { t } from '$lib/i18n/t';
   import { postFailureOnError, postFailureText, type MessageSink } from '$lib/forms/post-failure';
   import Urn from '$lib/components/Urn.svelte';
@@ -73,6 +74,9 @@
   // form.
   const deleteError = $derived(form?.deleteError ?? null);
   const blockingOrgs = $derived(form?.blockingOrgs ?? []);
+  // portal#3312: where the server asks for a passkey the account is not deleted in the call; the deletion is finished
+  // on the server's page, so this one shows it as pending and offers no second submit.
+  const deleteConfirmation = $derived(form && 'deleteConfirmation' in form ? form.deleteConfirmation : null);
   let confirmDeleteOpen = $state(untrack(() => !!form?.deleteError));
   let deleteConfirmText = $state('');
   const deleteArmed = $derived(deleteConfirmText.trim() === DELETE_CONFIRMATION_TOKEN);
@@ -256,6 +260,10 @@
         {deleteAccountStrings.consequences()}
       </p>
 
+      {#if deleteConfirmation}
+        <PasskeyConfirmationNotice confirmation={deleteConfirmation} act="delete-account" testid="delete-account-confirmation" />
+      {/if}
+
       {#if deleteError}
         <div role="alert" class="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-200">
           <p>{deleteError}</p>
@@ -271,65 +279,67 @@
 
       <!-- Native disclosure: with JS disabled <summary> still toggles, so the
            POST form below stays reachable (Codex no-JS finding on #665). -->
-      <details bind:open={confirmDeleteOpen}>
-        <summary
-          class="inline-block cursor-pointer select-none list-none rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-950 [&::-webkit-details-marker]:hidden"
-        >
-          {deleteAccountStrings.deleteButton()}
-        </summary>
-        <form
-          method="POST"
-          action="?/deleteAccount"
-          class="mt-3 space-y-3"
-          use:enhance={() => {
-            deleting = true;
-            return async ({ update }) => {
-              // Reset AFTER the action result is applied — resetting before
-              // would re-enable the destructive submit mid-processing, and a
-              // throwing update() would otherwise leave the button stuck on
-              // "Deleting..." (Copilot finding on #665).
-              try {
-                await update({ reset: false });
-              } finally {
-                deleting = false;
-              }
-            };
-          }}
-        >
-          <label for="deleteConfirm" class="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
-            {deleteAccountStrings.confirmLabel()}
-          </label>
-          <input
-            id="deleteConfirm"
-            name="confirm"
-            type="text"
-            autocomplete="off"
-            spellcheck="false"
-            bind:value={deleteConfirmText}
-            placeholder={DELETE_CONFIRMATION_TOKEN}
-            class="w-full rounded-lg border border-red-300 bg-white px-3 py-2 font-mono text-sm text-zinc-900 placeholder-zinc-500 focus:border-red-500 focus:outline-none dark:border-red-800 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400"
-          />
-          <div class="flex items-center gap-3">
-            <!-- The disabled-until-typed gate is a JS-only enhancement: it must
-                 not render at SSR time or a no-JS user could never submit. The
-                 server action re-checks the typed confirmation regardless. -->
-            <button
-              type="submit"
-              disabled={browser && (!deleteArmed || deleting)}
-              class="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {deleting ? deleteAccountStrings.confirmSubmitting() : deleteAccountStrings.confirmSubmit()}
-            </button>
-            <button
-              type="button"
-              onclick={() => { confirmDeleteOpen = false; deleteConfirmText = ''; }}
-              class="px-3 py-2 text-sm text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300"
-            >
-              {deleteAccountStrings.confirmCancel()}
-            </button>
-          </div>
-        </form>
-      </details>
+      {#if deleteConfirmation?.kind !== 'pending'}
+        <details bind:open={confirmDeleteOpen}>
+          <summary
+            class="inline-block cursor-pointer select-none list-none rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-950 [&::-webkit-details-marker]:hidden"
+          >
+            {deleteAccountStrings.deleteButton()}
+          </summary>
+          <form
+            method="POST"
+            action="?/deleteAccount"
+            class="mt-3 space-y-3"
+            use:enhance={() => {
+              deleting = true;
+              return async ({ update }) => {
+                // Reset AFTER the action result is applied — resetting before
+                // would re-enable the destructive submit mid-processing, and a
+                // throwing update() would otherwise leave the button stuck on
+                // "Deleting..." (Copilot finding on #665).
+                try {
+                  await update({ reset: false });
+                } finally {
+                  deleting = false;
+                }
+              };
+            }}
+          >
+            <label for="deleteConfirm" class="block text-sm font-medium text-zinc-700 dark:text-zinc-300">
+              {deleteAccountStrings.confirmLabel()}
+            </label>
+            <input
+              id="deleteConfirm"
+              name="confirm"
+              type="text"
+              autocomplete="off"
+              spellcheck="false"
+              bind:value={deleteConfirmText}
+              placeholder={DELETE_CONFIRMATION_TOKEN}
+              class="w-full rounded-lg border border-red-300 bg-white px-3 py-2 font-mono text-sm text-zinc-900 placeholder-zinc-500 focus:border-red-500 focus:outline-none dark:border-red-800 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400"
+            />
+            <div class="flex items-center gap-3">
+              <!-- The disabled-until-typed gate is a JS-only enhancement: it must
+                   not render at SSR time or a no-JS user could never submit. The
+                   server action re-checks the typed confirmation regardless. -->
+              <button
+                type="submit"
+                disabled={browser && (!deleteArmed || deleting)}
+                class="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {deleting ? deleteAccountStrings.confirmSubmitting() : deleteAccountStrings.confirmSubmit()}
+              </button>
+              <button
+                type="button"
+                onclick={() => { confirmDeleteOpen = false; deleteConfirmText = ''; }}
+                class="px-3 py-2 text-sm text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300"
+              >
+                {deleteAccountStrings.confirmCancel()}
+              </button>
+            </div>
+          </form>
+        </details>
+      {/if}
     </div>
   </section>
 </div>
