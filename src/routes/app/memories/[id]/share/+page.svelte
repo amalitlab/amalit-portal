@@ -172,6 +172,14 @@
     onError: postFailureOnError((): MessageSink => createMessage, postFailureText({ kind: 'create', what: t('form.share-grant.unconfirmed', 'the grant'), checkIn: t('form.share-grant.unconfirmed.check', 'the people listed on this page') })),
     validationMethod: 'oninput',
     clearOnSubmit: 'none',
+    // A browser fires no `input` event while a date-time field is only partly typed, so the live flag can still be false
+    // here. The field is read at submit: a half-filled one is never sent as "no end time" (QA, #3446).
+    onSubmit: ({ cancel, formElement }) => {
+      if (formElement.querySelector<HTMLInputElement>('input[type="datetime-local"]')?.validity.badInput) {
+        newEndBad = true;
+        cancel();
+      }
+    },
     onResult: ({ result }) => {
       // Clear the picked grantee only on a SUCCESS, so a refused grant keeps
       // the selection the operator made rather than making them find the
@@ -216,6 +224,14 @@
     UpdateShareEndForm, App.Superforms.Message, UpdateShareEndForm
   >(initialEndForm, {
     clearOnSubmit: 'none',
+    onSubmit: ({ cancel, formElement, submitter }) => {
+      // Clear needs no time; Save with a half-filled one is refused, as on the grant form.
+      if ((submitter as HTMLButtonElement | null)?.name === 'clear') return;
+      if (formElement.querySelector<HTMLInputElement>('input[type="datetime-local"]')?.validity.badInput) {
+        editEndBad = true;
+        cancel();
+      }
+    },
     onError: postFailureOnError((): MessageSink => endMessage, postFailureText({ kind: 'change', what: t('form.share-end.unconfirmed', 'the end time was changed') })),
     onResult: ({ result }) => { if (result.type === 'success') editEndFor = null; },
   });
@@ -417,6 +433,8 @@
                 </label>
                 <input id="end-{row.granteeId}" name="endsAtLocal" type="datetime-local" value={editEndLocal}
                   oninput={(e) => onEditEnd(e.currentTarget.value, e.currentTarget.validity.badInput)}
+                  onkeyup={(e) => onEditEnd(e.currentTarget.value, e.currentTarget.validity.badInput)}
+                  onblur={(e) => onEditEnd(e.currentTarget.value, e.currentTarget.validity.badInput)}
                   aria-describedby="end-zone-{row.granteeId}"
                   aria-invalid={endError ? 'true' : undefined}
                   class="{inputClass} py-1" />
@@ -539,6 +557,8 @@
             <input type="hidden" name="endsAt" value={$createForm.endsAt ?? ''} />
             <input id="newShareEnd" name="endsAtLocal" type="datetime-local" value={newEndLocal}
               oninput={(e) => onNewEnd(e.currentTarget.value, e.currentTarget.validity.badInput)}
+              onkeyup={(e) => onNewEnd(e.currentTarget.value, e.currentTarget.validity.badInput)}
+              onblur={(e) => onNewEnd(e.currentTarget.value, e.currentTarget.validity.badInput)}
               aria-describedby="share-end-hint" class={inputClass} />
             {#if newEndBad}
               <p role="alert" class="text-xs text-red-700 dark:text-red-300">{badEndText}</p>

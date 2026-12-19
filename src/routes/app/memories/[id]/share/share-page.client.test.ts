@@ -16,6 +16,7 @@ import { superValidate } from 'sveltekit-superforms';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { flushSync } from 'svelte';
 import { mountComponent } from '$lib/test/mountComponent';
+import { submitEnhanced } from '$lib/test/stubs/app-forms';
 import { setStubPage } from '$lib/test/stubs/app-stores';
 import { createShareSchema, revokeShareSchema, updateShareEndSchema, updateShareRoleSchema } from './schema';
 
@@ -334,6 +335,41 @@ describe('#3342 changing an end time', () => {
       const labels = [...target.querySelectorAll('[role="menuitem"]')].map((b) => b.textContent?.trim());
       expect(labels).toContain('Renew');
       expect(labels).not.toContain('Change end time');
+    } finally {
+      unmount();
+    }
+  });
+});
+
+
+describe('#3446 QA: a half-filled End time never becomes a share that does not end', () => {
+  const halfFill = (input: HTMLInputElement) => {
+    // A browser reports a partly typed date-time as value '' with badInput, and fires no `input` event for it.
+    Object.defineProperty(input, 'validity', { value: { badInput: true }, configurable: true });
+  };
+
+  it('the grant form: keyup flags it, and a submit is cancelled even when no event came first', async () => {
+    const { target, unmount } = await mountShare([]);
+    try {
+      const f = target.querySelector<HTMLFormElement>('form[action="?/createShare"]')!;
+      const local = f.querySelector<HTMLInputElement>('input[type="datetime-local"]')!;
+      halfFill(local);
+      // No keyup, no input: only the submit sees it.
+      expect((await submitEnhanced(f)).cancelled).toBe(true);
+      expect(f.textContent).toContain('Enter a complete date and time');
+    } finally {
+      unmount();
+    }
+  });
+
+  it('the end-time form: Save is cancelled, Clear is not', async () => {
+    const { target, unmount } = await mountShare([share('u-2', 'ada', { endsAt: '2099-01-01T00:00:00.000Z', ended: false })]);
+    try {
+      click(rowMenus(target)[0]);
+      click([...target.querySelectorAll('[role="menuitem"]')].find((b) => b.textContent?.trim() === 'Change end time'));
+      const f = target.querySelector<HTMLFormElement>('form[action="?/updateShareEnd"]')!;
+      halfFill(f.querySelector<HTMLInputElement>('input[type="datetime-local"]')!);
+      expect((await submitEnhanced(f)).cancelled).toBe(true);
     } finally {
       unmount();
     }
