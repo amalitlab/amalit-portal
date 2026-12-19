@@ -9,6 +9,7 @@ afterEach(() => { mounted?.unmount(); mounted = undefined; });
 const installation = {
   installationPolicy: { maxMembers: '7', memberRoles: ['reader'] },
   appCount: 2,
+  ownerUserId: 'user-1', // portal#3491: the row is the owner's to see (the fixture's signed-in user)
   imports: [{
     parentAgentId: 'a', importedAgentId: 'helper', position: 1, required: true,
     importedAgent: { id: 'helper', urn: 'hrn:agent:ada:helper', name: 'Helper', description: null, personaRole: null },
@@ -30,7 +31,7 @@ describe('Agent installation after memory provisioning removal (#3245)', () => {
     const section = await show();
     expect(section.textContent).toContain('Max members');
     expect(section.textContent).toContain('7');
-    expect(section.textContent).toContain('Installed in');
+    expect(section.textContent).toContain('Usable in');
     expect(section.textContent).toContain('2 Apps');
     expect(section.querySelector('a[href="/app/agents/helper"]')?.textContent).toBe('Helper');
     expect(section.textContent).not.toContain('App memory');

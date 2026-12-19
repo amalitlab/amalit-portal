@@ -37,6 +37,7 @@
   import SelectOrg from '$lib/components/SelectOrg.svelte';
   import { submittedForm } from '$lib/forms/submitted-form';
   import { memberRolesSeedFor } from './member-roles-form-id';
+  import { showUsableInstallCount } from './app-count-audience';
   import { t } from '$lib/i18n/t';
   import { postFailureOnError, postFailureText, type MessageSink } from '$lib/forms/post-failure';
   import { eligibleCloneTargets, showCloneEntry } from '$lib/agents/clone';
@@ -89,6 +90,11 @@
   const viewerIsPlatformAdmin = $derived(!!(data.user?.roles?.includes('ADMIN') || data.user?.roles?.includes('OWNER')));
   const agent = $derived(data.agent);
   const org = $derived(data.org);
+  // portal#3491: the server answers 0 to a viewer outside the owning tenant, so the usable-installs row is for the viewers it gives the real number.
+  const showUsableInstalls = $derived(
+    agent.appCount !== undefined &&
+      showUsableInstallCount({ organizationId: agent.organizationId, ownerUserId: agent.ownerUserId, orgLoaded: !!org, currentUserId: data.currentUserId, impersonating: !!data.impersonating }),
+  );
   // #647: the "Agents" list this agent belongs to — the org grid for an org
   // agent, the personal "My agents" list for a user-owned (org-less) one. Since
   // /app/agents stopped redirecting org members to their org grid, org-agent
@@ -1254,7 +1260,7 @@
       {/if}
 
       <!-- Installation (008-agent-installation T068) -->
-      {#if agent.installationPolicy || (agent.imports?.length ?? 0) > 0 || agent.appCount !== undefined}
+      {#if agent.installationPolicy || (agent.imports?.length ?? 0) > 0 || showUsableInstalls}
         <section class="max-w-lg">
           <h2 class="mb-3 font-semibold text-zinc-900 dark:text-white">Installation</h2>
           <div class="rounded-xl border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900 divide-y divide-zinc-200 dark:divide-zinc-800 overflow-hidden">
@@ -1274,10 +1280,14 @@
                 {/key}
               </div>
             {/if}
-            {#if agent.appCount !== undefined}
-              <div class="flex items-center justify-between px-5 py-3">
-                <span class="text-sm text-zinc-500">Installed in</span>
-                <span class="text-sm font-medium text-zinc-900 dark:text-white">{agent.appCount} {agent.appCount === 1 ? 'App' : 'Apps'}</span>
+            {#if showUsableInstalls}
+              <div class="px-5 py-3">
+                <div class="flex items-center justify-between">
+                  <span class="text-sm text-zinc-500">{t('agent.installation.usable-in', 'Usable in')}</span>
+                  <span class="text-sm font-medium text-zinc-900 dark:text-white">{agent.appCount} {agent.appCount === 1 ? 'App' : 'Apps'}</span>
+                </div>
+                <!-- portal#3491: appCount counts every App the Agent is usable in, in any organization, including Apps this viewer cannot open; the Apps tab lists only the ones they can, and keeps installs that are not usable. So the two differ in both directions. -->
+                <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{t('agent.installation.usable-in.hint', 'Every App this Agent is usable in, including Apps you cannot open. The number can differ from the list on the Apps tab.')}</p>
               </div>
             {/if}
             {#if (agent.imports?.length ?? 0) > 0}
