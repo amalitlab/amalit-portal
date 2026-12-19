@@ -1,6 +1,6 @@
 /**
  * portal#2695: the tree reads a memory in one of two views. The fake models the server's two reads over one
- * fixture, and answers a `locs` read by the `nodeTypes` the portal sends: with none named it leaves out system and
+ * fixture, and answers a `locs` read by the `nodeTypes` the portal sends: with none named (and no `allNodeTypes`, portal#3363) it leaves out system and
  * chat-message nodes (hrn:node:hadronmemory.com:specs:cor:api:090:02); naming `system` returns only those. The
  * segment read lists every type but comment (hrn:node:hadronmemory.com:specs:cor:api:090:05, #5639), so a system node has a segment with hasNode.
  */
@@ -41,13 +41,15 @@ function server() {
     }
     if (typeof vars.locPrefix === 'string') {
       const named = (vars.nodeTypes as string[] | null | undefined) ?? null;
-      const rows = NODES.filter((n) => n.loc.startsWith(vars.locPrefix as string) && (named ? named.includes(n.nodeType) : n.nodeType !== 'system' && n.nodeType !== 'chat-message'));
-      return { findNodes: { hits: rows.slice(0, 1).map((n) => ({ node: { id: n.id } })) } };
+      const rows = NODES.filter((n) => n.loc.startsWith(vars.locPrefix as string) && (named ? named.includes(n.nodeType) : vars.allNodeTypes === true || (n.nodeType !== 'system' && n.nodeType !== 'chat-message')));
+      const offset = (vars.offset as number | undefined) ?? 0;
+      const limit = (vars.limit as number | undefined) ?? 1;
+      return { findNodes: { hits: rows.slice(offset, offset + limit).map((n) => ({ node: { id: n.id, nodeType: n.nodeType } })) } };
     }
     if (Array.isArray(vars.locs)) {
       const wanted = new Set(vars.locs as string[]);
       const named = (vars.nodeTypes as string[] | null | undefined) ?? null;
-      const rows = NODES.filter((n) => wanted.has(n.loc) && (named ? named.includes(n.nodeType) : n.nodeType !== 'system' && n.nodeType !== 'chat-message'));
+      const rows = NODES.filter((n) => wanted.has(n.loc) && (named ? named.includes(n.nodeType) : vars.allNodeTypes === true || (n.nodeType !== 'system' && n.nodeType !== 'chat-message')));
       return {
         findNodes: {
           hits: rows.map((n) => ({
@@ -115,8 +117,8 @@ describe('portal#2695: the tree in the Knowledge and Instructions views', () => 
   it('a node typed chat-message is neither listed as a node in Instructions nor lost from Knowledge as a branch', async () => {
     const i = await readSegmentsPage(server(), MEM, '', null, 'instructions');
     expect(locsOf(i.rows)).not.toContain('chat');
-    // Knowledge keeps the old behaviour for a type it cannot name: a branch with no node, and the logged mismatch
+    // portal#3363: Knowledge asks for every type, so the chat-message node is a node of its own, not a node-less branch
     const k = await readSegmentsPage(server(), MEM, '', null, 'knowledge');
-    expect(k.rows.find((r) => r.loc === 'chat')).toMatchObject({ hasNode: false });
+    expect(k.rows.find((r) => r.loc === 'chat')).toMatchObject({ hasNode: true, nodeType: 'chat-message' });
   });
 });

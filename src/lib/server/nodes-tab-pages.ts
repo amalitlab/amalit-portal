@@ -63,6 +63,8 @@ export interface PageQuery {
   /** portal#2706 PR 2: the query is a POSIX pattern (server mode regex). Only ever with a q. */
   regex?: true;
   nodeTypes?: string[];
+  /** portal#3363: findNodes `allNodeTypes`: every type. Never with `nodeTypes`, and never in the Instructions view. */
+  allNodeTypes?: true;
   tags?: string[];
   sort?: (typeof SORTS)[keyof typeof SORTS];
   updatedAfter?: string;
@@ -112,8 +114,14 @@ export function parsePageQuery(url: URL, viewerId: string | null, now = Date.now
   if (view === undefined) return null;
   const types = [...new Set(url.searchParams.getAll('type').map((v) => v.trim()).filter((v) => v !== ''))];
   if (types.length > FILTER_LIST_MAX || !types.every((v) => FILTERABLE_NODE_TYPES.includes(v))) return null;
+  // portal#3363: `alltypes` is the one value '1'. With named types it is a request the client never sends (the server
+  // refuses the two together); in Instructions it is ignored like a leftover type chip.
+  const allTypes = one(url, 'alltypes');
+  if (allTypes === null || (allTypes !== undefined && allTypes !== '1')) return null;
+  if (allTypes !== undefined && types.length) return null;
   if (view === 'instructions') out.nodeTypes = classViewNodeTypes(view)!;
   else if (types.length) out.nodeTypes = types;
+  else if (allTypes !== undefined) out.allNodeTypes = true;
   const tags = [...new Set(url.searchParams.getAll('tag').map((v) => v.trim()).filter((v) => v !== ''))];
   if (tags.length > FILTER_LIST_MAX || tags.some(isRefusedTag)) return null;
   if (tags.length) out.tags = tags;
@@ -193,6 +201,8 @@ export async function readTablePage(
           createdBy: query.createdBy ?? null,
           updatedAfter: query.updatedAfter ?? null,
           nodeTypes: query.nodeTypes ?? null,
+          // portal#3363: sent only when chosen, so every other narrowed read is the same request as before.
+          ...(query.allNodeTypes ? { allNodeTypes: true } : {}),
           tags: query.tags ?? null,
           contentScope: query.contentScope ?? null,
           // portal#2838: sent only when chosen, so every other narrowed read is the same request as before.

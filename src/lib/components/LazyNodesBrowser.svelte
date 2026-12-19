@@ -675,7 +675,13 @@
   }
 
   function toggleType(type: string) {
-    setCriteria({ types: criteria.types.includes(type) ? criteria.types.filter((x) => x !== type) : [...criteria.types, type] });
+    setCriteria({ allTypes: false, types: criteria.types.includes(type) ? criteria.types.filter((x) => x !== type) : [...criteria.types, type] });
+  }
+
+  // portal#3363: All types lists a node of every type, `task`, `parent` and free-form ones included. It replaces the
+  // named types; choosing one of those again goes back to naming.
+  function toggleAllTypes() {
+    setCriteria({ allTypes: !criteria.allTypes, types: [] });
   }
 
   // portal#2763 item 2 (ruled "keep"): a tag the box does not take (refused, duplicate, or past the
@@ -1000,6 +1006,13 @@
             onclick={() => toggleType(type)}
           >{typeLabel(type)}</button>
         {/each}
+        <button
+          type="button"
+          data-testid="nodes-type-all"
+          aria-pressed={criteria.allTypes}
+          class="rounded-full border px-2.5 py-1 text-xs pointer-coarse:min-h-11 pointer-coarse:px-3 {criteria.allTypes ? 'border-indigo-300 bg-indigo-50 text-indigo-700 dark:border-indigo-700 dark:bg-indigo-950 dark:text-indigo-300' : 'border-zinc-300 text-zinc-600 hover:border-zinc-400 dark:border-zinc-700 dark:text-zinc-400'}"
+          onclick={toggleAllTypes}
+        >{t('nodes-tab.type-all', 'All types')}</button>
       </div>
       {/if}
       <label class="inline-flex items-center gap-1.5 text-xs text-zinc-600 dark:text-zinc-400 pointer-coarse:min-h-11">

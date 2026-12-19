@@ -3783,8 +3783,8 @@ export const APP_CHAT_ROOTS_PAGE_QUERY = /* GraphQL */ `
 // the server's sibling order (hrn:node:hadronmemory.com:specs:cor:dmo:020:01). `total` is null on this filter
 // and nothing else says whether more rows exist; see $lib/server/node-children.
 export const NODE_CHILDREN_QUERY = /* GraphQL */ `
-  query NodeChildren($memoryId: ID!, $childrenOf: String!, $nodeTypes: [String!], $limit: Int!, $offset: Int!) {
-    findNodes(filter: { memoryRefs: [$memoryId], childrenOf: $childrenOf, nodeTypes: $nodeTypes }, limit: $limit, offset: $offset) {
+  query NodeChildren($memoryId: ID!, $childrenOf: String!, $nodeTypes: [String!], $allNodeTypes: Boolean, $limit: Int!, $offset: Int!) {
+    findNodes(filter: { memoryRefs: [$memoryId], childrenOf: $childrenOf, nodeTypes: $nodeTypes, allNodeTypes: $allNodeTypes }, limit: $limit, offset: $offset) {
       hits { node { id loc name description nodeType tags seq isRunnable memoryId commentSummary { openThreads } } }
     }
   }
@@ -3795,8 +3795,8 @@ export const NODE_CHILDREN_QUERY = /* GraphQL */ `
 // `nodeTypes` in Knowledge (portal#2695: Instructions names `system`, the instruction class). The filter
 // sets no order and no total, so the caller pages by `offset` until every wanted pair is joined.
 export const NODE_LOCS_QUERY = /* GraphQL */ `
-  query NodeLocs($memoryId: ID!, $locs: [String!]!, $nodeTypes: [String!], $limit: Int!, $offset: Int!) {
-    findNodes(filter: { memoryRefs: [$memoryId], locs: $locs, nodeTypes: $nodeTypes }, limit: $limit, offset: $offset) {
+  query NodeLocs($memoryId: ID!, $locs: [String!]!, $nodeTypes: [String!], $allNodeTypes: Boolean, $limit: Int!, $offset: Int!) {
+    findNodes(filter: { memoryRefs: [$memoryId], locs: $locs, nodeTypes: $nodeTypes, allNodeTypes: $allNodeTypes }, limit: $limit, offset: $offset) {
       hits { node { id loc name description nodeType tags seq isRunnable memoryId memory { name } commentSummary { openThreads } } }
     }
   }
@@ -3805,9 +3805,9 @@ export const NODE_LOCS_QUERY = /* GraphQL */ `
 // portal#2695: is there a node of the view's class anywhere below a loc? One row is enough; `nodeTypes` is sent
 // in Instructions and left out in Knowledge, exactly as the other reads do.
 export const NODE_BELOW_QUERY = /* GraphQL */ `
-  query NodeBelow($memoryId: ID!, $locPrefix: String!, $nodeTypes: [String!]) {
-    findNodes(filter: { memoryRefs: [$memoryId], locPrefix: $locPrefix, nodeTypes: $nodeTypes }, limit: 1) {
-      hits { node { id } }
+  query NodeBelow($memoryId: ID!, $locPrefix: String!, $nodeTypes: [String!], $allNodeTypes: Boolean, $limit: Int = 1, $offset: Int = 0) {
+    findNodes(filter: { memoryRefs: [$memoryId], locPrefix: $locPrefix, nodeTypes: $nodeTypes, allNodeTypes: $allNodeTypes }, limit: $limit, offset: $offset) {
+      hits { node { id nodeType } }
     }
   }
 `;
@@ -3866,6 +3866,8 @@ export const NODES_SEARCH_PAGE_QUERY = /* GraphQL */ `
     $createdBy: String
     $updatedAfter: String
     $nodeTypes: [String!]
+    # portal#3363: the Nodes tab's All types choice.
+    $allNodeTypes: Boolean
     $tags: [String!]
     $contentScope: NodeContentScope
     # portal#2838: the Nodes tab's object type choice (the #725 collection facet).
@@ -3881,7 +3883,7 @@ export const NODES_SEARCH_PAGE_QUERY = /* GraphQL */ `
       mode: $mode
       sort: $sort
       sortProperty: $sortProperty
-      filter: { memoryRefs: [$memoryId], createdBy: $createdBy, updatedAfter: $updatedAfter, nodeTypes: $nodeTypes, tags: $tags, contentScope: $contentScope, objectType: $objectType, where: $where }
+      filter: { memoryRefs: [$memoryId], createdBy: $createdBy, updatedAfter: $updatedAfter, nodeTypes: $nodeTypes, allNodeTypes: $allNodeTypes, tags: $tags, contentScope: $contentScope, objectType: $objectType, where: $where }
       limit: $limit
       offset: $offset
     ) {

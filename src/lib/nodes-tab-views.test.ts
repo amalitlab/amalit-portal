@@ -4,7 +4,7 @@ import { criteriaToServerView, nodesListKey, readViewCriteria, viewToCriteria } 
 import type { SavedView } from '$lib/table/savedView';
 
 const TYPES = ['info', 'reference', 'prompt'];
-const full: TableCriteria = { q: 'auth', regex: true, types: ['info'], tags: ['a', 'b'], changed: '7d', mine: true, scope: 'all', sort: 'updated', objectType: 'competitor', where: '{\"path\":[\"stage\"],\"eq\":\"seed\"}', sortProperty: null };
+const full: TableCriteria = { q: 'auth', regex: true, types: ['info'], allTypes: false, tags: ['a', 'b'], changed: '7d', mine: true, scope: 'all', sort: 'updated', objectType: 'competitor', where: '{\"path\":[\"stage\"],\"eq\":\"seed\"}', sortProperty: null };
 const asView = (c: TableCriteria): SavedView => ({
   ...criteriaToServerView(c), globalFilter: '', columnVisibility: {}, columnOrder: [], columnSizing: {}, pagination: { pageIndex: 0, pageSize: 25 },
 });

@@ -150,7 +150,7 @@ describe('new node load(): siblings for the default loc (portal#1656)', () => {
     await run('p');
     const calls = mockRequest.mock.calls.filter(([d]) => d === NODE_CHILDREN_QUERY);
     expect(calls).toHaveLength(1);
-    expect(calls[0][1]).toEqual({ memoryId: 'memory-1', childrenOf: 'p', limit: 21, offset: 0 });
+    expect(calls[0][1]).toEqual({ memoryId: 'memory-1', childrenOf: 'p', allNodeTypes: true, limit: 21, offset: 0 });
   });
 
   it('suggests a loc that does not collide with siblings a and a-2', async () => {

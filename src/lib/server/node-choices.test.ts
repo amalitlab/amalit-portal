@@ -13,7 +13,7 @@
  * sends the request that would 400.
  */
 import { describe, expect, it } from 'vitest';
-import { MAX_NODE_CHOICES_OFFSET, NODE_CHOICES_PAGE, nodeChoices } from '$lib/server/node-choices';
+import { MAX_NODE_CHOICES_OFFSET, NODE_CHOICES_PAGE, NODE_CHOICES_QUERY, nodeChoices } from '$lib/server/node-choices';
 import type { NodeChoice } from '$lib/node-choices';
 
 // A minimal GraphQLClient stand-in: nodeChoices only calls request().
@@ -90,5 +90,11 @@ describe('nodeChoices: the endpoint owns the offset ceiling (#1585)', () => {
     if (result.kind !== 'ok') return;
     expect(result.value.hasMore).toBe(false);
     expect(result.value.capped).toBe(true);
+  });
+});
+
+describe('portal#3363: the picker can find a node of any type', () => {
+  it('asks for every node type, so a task node is a choice (hadron-server#6861 defaults an unqualified read to knowledge types)', () => {
+    expect(NODE_CHOICES_QUERY).toContain('allNodeTypes: true');
   });
 });

@@ -2,7 +2,9 @@ import type { GraphQLClient } from 'graphql-request';
 import type { NodeChoice, NodeChoicesPage, NodeRead } from '$lib/node-choices';
 
 /**
- * portal#1576 — the node picker's server read. One lexical `findNodes` page
+ * portal#1576 — the node picker's server read. portal#3363: it asks for every node type (`allNodeTypes`), so a `task`,
+ * `parent` or free-form node can be picked; hadron-server#6861 makes an unqualified read return knowledge types only.
+ * One lexical `findNodes` page
  * over ONE memory, with the viewer's own token (never a service token): the
  * server intersects `filter.memoryIds` with the caller's access, so a memory
  * the viewer cannot read comes back as the server's honest empty page —
@@ -30,7 +32,7 @@ export const MAX_NODE_CHOICES_OFFSET = 100_000;
 
 export const NODE_CHOICES_QUERY = /* GraphQL */ `
   query NodeChoices($memoryId: ID!, $query: String, $limit: Int, $offset: Int) {
-    findNodes(filter: { memoryRefs: [$memoryId] }, query: $query, mode: keyword, limit: $limit, offset: $offset) {
+    findNodes(filter: { memoryRefs: [$memoryId], allNodeTypes: true }, query: $query, mode: keyword, limit: $limit, offset: $offset) {
       hits {
         node { id name loc urn }
       }

@@ -52,6 +52,7 @@ export function criteriaToServerView(c: TableCriteria): Server {
   if (c.q !== '') columnFilters.push({ id: 'q', value: c.q });
   if (c.q !== '' && c.regex) columnFilters.push({ id: 'regex', value: true });
   if (c.types.length) columnFilters.push({ id: 'types', value: [...c.types] });
+  if (c.allTypes) columnFilters.push({ id: 'allTypes', value: true });
   if (c.tags.length) columnFilters.push({ id: 'tags', value: [...c.tags] });
   if (c.changed !== '') columnFilters.push({ id: 'changed', value: c.changed });
   if (c.mine) columnFilters.push({ id: 'mine', value: true });
@@ -92,6 +93,7 @@ export function readViewCriteria(view: SavedView, allowedTypes: readonly string[
     q: typeof q === 'string' ? q.slice(0, SEARCH_MAX).trim() : '',
     regex: false,
     types: strings(get('types'), TYPE_ID_MAX, FILTER_MAX, (s) => !allowedTypes.includes(s)),
+    allTypes: false,
     tags: strings(get('tags'), TAG_MAX, FILTER_MAX, hasControlCharacter),
     changed: CHANGED.includes(changed as TableCriteria['changed']) ? (changed as TableCriteria['changed']) : '',
     mine: get('mine') === true,
@@ -101,6 +103,8 @@ export function readViewCriteria(view: SavedView, allowedTypes: readonly string[
     where: where.value ? JSON.stringify(where.value) : '',
     sortProperty: sortProperty.value,
   };
+  // portal#3363: all types and named types are one choice or the other, as setCriteria holds it live; the named ones win.
+  out.allTypes = get('allTypes') === true && out.types.length === 0;
   // A pattern only means something with a q, as setCriteria holds it live.
   out.regex = out.q !== '' && get('regex') === true;
   // Relevance only means something for words: setCriteria clears it for a pattern as well.

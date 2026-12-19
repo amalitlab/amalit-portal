@@ -40,3 +40,17 @@ export function resolveClassView(params: URLSearchParams, memoryClass: string | 
 export function classViewNodeTypes(view: NodeClassView): string[] | null {
   return view === 'instructions' ? [INSTRUCTION_NODE_TYPE] : null;
 }
+
+/**
+ * portal#3363: Knowledge names every node type, not none. hadron-server#6861 makes an unqualified read return knowledge
+ * types only, so a `task`, `parent`, `record` or free-form node would vanish from the tree. Knowledge therefore asks for
+ * `allNodeTypes` and sorts the classes out itself: the instruction class (`system`, the Instructions view) is left out,
+ * and every other type is shown, `chat-message` included, as the segment read lists it (hrn:node:hadronmemory.com:specs:cor:api:090:05).
+ */
+export const KNOWLEDGE_LEFT_OUT_TYPES: readonly string[] = [INSTRUCTION_NODE_TYPE];
+
+/** Is a node of this type shown in the Knowledge view? Every type but the instruction class, free-form ones included. */
+export const isKnowledgeNodeType = (nodeType: string | null | undefined): boolean => !KNOWLEDGE_LEFT_OUT_TYPES.includes(nodeType ?? 'info');
+
+/** The `allNodeTypes` a read sends for a view: true in Knowledge, nothing in Instructions (it names `system`). */
+export const classViewAllNodeTypes = (view: NodeClassView): true | null => (view === 'knowledge' ? true : null);

@@ -632,7 +632,7 @@ describe('GET nodes/children: the parent argument', () => {
     const seg = mockRequest.mock.calls.find(([d]) => d === LOC_SEGMENTS_QUERY)!;
     expect(seg[1]).toEqual({ memoryId: MEM, parentLoc: 'a:b', limit: 20, after: '7' });
     const read = mockRequest.mock.calls.find(([d]) => d === NODE_LOCS_QUERY)!;
-    expect(read[1]).toEqual({ memoryId: MEM, locs: ['a:b:c7', 'a:b:c8'], limit: 200, offset: 0 });
+    expect(read[1]).toEqual({ memoryId: MEM, locs: ['a:b:c7', 'a:b:c8'], allNodeTypes: true, limit: 200, offset: 0 });
   });
 
   it('a malicious parent (another memory urn, repeated, or oversized) cannot widen scope', async () => {

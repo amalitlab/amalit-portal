@@ -22,7 +22,9 @@ export async function searchMemoryNodes(
     const res = await fetchFn('/api/nodes/search', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ query: q, memoryIds: [memoryId], limit: TYPEAHEAD_LIMIT }),
+      // portal#3363: every node type, so a `task`, `parent` or free-form node is suggested (hadron-server#6861 makes an
+      // unqualified search return knowledge types only).
+      body: JSON.stringify({ query: q, memoryIds: [memoryId], limit: TYPEAHEAD_LIMIT, allNodeTypes: true }),
     });
     if (!res.ok) return [];
     const body = (await res.json()) as { nodes?: TypeaheadNode[] };
