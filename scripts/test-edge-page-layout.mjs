@@ -44,11 +44,15 @@ try {
   assert.ok(cssResponse.ok, `app.css?direct fetch failed: ${cssResponse.status}`);
   const css = await cssResponse.text();
   assert.ok(css.length > 1000, `compiled app.css looks empty (${css.length} bytes)`);
+  // portal#3463: a Tailwind scan miss would drop the class the page's fieldset relies on and fail only
+  // as a layout symptom; name it here so the cause is loud.
+  assert.match(css, /\.min-w-0\b/, 'the compiled app CSS has no .min-w-0 rule (a Tailwind scan miss)');
   browser = await chromium.launch({ headless: true });
 
   for (const width of [390, 1280]) {
     for (const scheme of ['light', 'dark']) {
-      for (const shape of ['flat', 'nested', 'twice nested', 'three deep']) {
+      for (const shape of ['flat', 'nested', 'twice nested', 'three deep', 'read-only']) {
+        const readOnly = shape === 'read-only';
         const label = `${width}px ${scheme}, ${shape}`;
         const page = await browser.newPage({ viewport: { width, height: 844 } });
         const pageErrors = [];
@@ -66,7 +70,7 @@ try {
         }, { css, dark: scheme === 'dark' });
         await page.evaluate(async (shape) => {
           const { mountEdgePage } = await import('/src/lib/test/fixtures/edge-page-layout-harness.ts');
-          await mountEdgePage(document.getElementById('fixture'), shape);
+          await mountEdgePage(document.getElementById('fixture'), shape === 'read-only' ? 'nested' : shape, shape !== 'read-only');
           await document.fonts.ready;
         }, shape);
         await page.locator('button[aria-label="Remove clause"]').first().waitFor();
@@ -74,11 +78,16 @@ try {
           clauses: document.querySelectorAll('button[aria-label="Remove clause"]').length,
           scrollWidth: document.documentElement.scrollWidth,
           formRight: Math.round(document.querySelector('form').getBoundingClientRect().right),
+          fieldsetDisabled: document.querySelector('fieldset:has(> form)')?.disabled,
         }));
         if (process.env.EDGE_SHOTS) await page.screenshot({ fullPage: true, path: join(process.env.EDGE_SHOTS, `edge-${width}-${scheme}-${shape.replace(' ', '-')}.png`) });
         assert.ok(got.clauses >= 2, `${label}: precondition: the builder shows the clauses`);
         console.log(`${label}: scrollWidth ${got.scrollWidth}, form right ${got.formRight}`);
         if (got.scrollWidth !== width) failures.push(`${label}: the page scrolls sideways (${got.scrollWidth} > ${width})`);
+        // portal#3463: the form stays inside the viewport, not only the document's scroll width.
+        if (got.formRight > width) failures.push(`${label}: the form overflows the viewport (right edge ${got.formRight} > ${width})`);
+        // The read-only mount (canWriteMemory false) disables the whole fieldset and still fits.
+        assert.equal(got.fieldsetDisabled, readOnly, `${label}: the form's fieldset is ${readOnly ? 'disabled' : 'enabled'} when ${readOnly ? 'the memory is read-only' : 'the memory is writable'}`);
         assert.deepEqual(pageErrors, [], `${label}: the page raised uncaught errors`);
         await page.close();
       }
