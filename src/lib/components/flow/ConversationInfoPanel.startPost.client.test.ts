@@ -1,0 +1,131 @@
+/**
+ * portal#3471: the start post's focus bookkeeping ends on every way a post can finish, and the focus cases the
+ * blind review of #3466 found missing.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { superValidate } from 'sveltekit-superforms';
+import { zod4 } from 'sveltekit-superforms/adapters';
+import { mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
+import { submitEnhancedDeferred, submitEnhancedWithRawResult, submitEnhancedWithResult } from '$lib/test/stubs/app-forms';
+import ConversationInfoPanel from './ConversationInfoPanel.svelte';
+import { conversationEntryConditionDefaults, conversationEntryConditionSchema } from '$lib/flow/conversation-entry-condition-form';
+import { conversationGoalsDefaults, conversationGoalsSchema } from '$lib/flow/conversation-goals-form';
+import { addStageDefaults, addStageSchema } from '$lib/flow/conversation-add-stage-form';
+import type { StartPostFocus } from './startPostFocus';
+
+// Every tracker the panel makes, so a test can read whether a post is still pending after it ended.
+const trackers = vi.hoisted(() => [] as StartPostFocus[]);
+vi.mock('./startPostFocus', async (original) => {
+  const real = await original<typeof import('./startPostFocus')>();
+  return { ...real, createStartPostFocus: () => { const t = real.createStartPostFocus(); trackers.push(t); return t; } };
+});
+
+let mounted: Mounted<Record<string, unknown>> | undefined;
+afterEach(() => {
+  mounted?.unmount();
+  mounted = undefined;
+  trackers.length = 0;
+});
+
+const stored = { '==': [{ var: 'memory.a' }, 1] };
+
+async function open() {
+  const loc = 'conversations:demo';
+  const conversation = { id: 'c1', loc, label: 'Demo', isSetup: false, isFallback: false, entryCondition: stored, goalDescriptions: [], goalSignals: [], stages: [] };
+  const props = {
+    conversation,
+    goalsForm: await superValidate(conversationGoalsDefaults({ loc, goalDescriptions: [], goalSignals: [] }, 'mem-1'), zod4(conversationGoalsSchema), { errors: false }),
+    goalsSaved: null, goalsError: null,
+    addStageForm: await superValidate(addStageDefaults({ loc }, 'mem-1'), zod4(addStageSchema), { errors: false }),
+    addStageSaved: null, addStageError: null,
+    startConditionForm: await superValidate(conversationEntryConditionDefaults({ loc, entryCondition: stored }, 'mem-1'), zod4(conversationEntryConditionSchema), { errors: false, id: 'conversationEntryCondition' }),
+    startConditionSaved: null, startConditionError: null,
+    publishState: 'unknown', onClose: () => {}, onSelectNode: () => {},
+  };
+  mounted = mountComponent(ConversationInfoPanel as never, props as never) as Mounted<Record<string, unknown>>;
+  await tick(5);
+  const t = mounted.target;
+  return {
+    t,
+    form: t.querySelector<HTMLFormElement>('form[action="?/updateEntryCondition"]')!,
+    save: t.querySelector<HTMLButtonElement>('button[value="save"]')!,
+    clear: t.querySelector<HTMLButtonElement>('button[value="clear"]')!,
+  };
+}
+
+const posted = (intent: string, type: 'success' | 'error', text: string) => ({ id: 'conversationEntryCondition', valid: type === 'success', errors: {}, posted: true, data: { systemMemoryId: 'mem-1', convLoc: 'conversations:demo', condition: JSON.stringify(stored), intent }, message: { type, text } });
+const okResult = (intent: string) => ({ type: 'success' as const, status: 200, data: { form: posted(intent, 'success', 'Done.') } });
+const refusedResult = (intent: string) => ({ type: 'failure' as const, status: 400, data: { form: posted(intent, 'error', 'Refused.') } });
+
+describe('every exit path ends the start post (portal#3471 item 1)', () => {
+  it('is pending while the post is in flight, so the checks below can see it end', async () => {
+    const { form } = await open();
+    const { finish } = await submitEnhancedDeferred(form);
+    expect(trackers.at(-1)!.pending).toBe(true);
+    await finish(okResult('save'));
+    await tick(5);
+    expect(trackers.at(-1)!.pending).toBe(false);
+  });
+
+  it.each([
+    ['an answered failure', (f: HTMLFormElement) => submitEnhancedWithResult(f, refusedResult('save'))],
+    ['a post that got no answer (an error)', (f: HTMLFormElement) => submitEnhancedWithRawResult(f, { type: 'error', error: new Error('offline') })],
+    ['a redirect', (f: HTMLFormElement) => submitEnhancedWithRawResult(f, { type: 'redirect', status: 303, location: '/signin' })],
+  ])('ends on %s', async (_name, post) => {
+    const { form } = await open();
+    await post(form);
+    await tick(5);
+    expect(trackers.at(-1)!.pending).toBe(false);
+  });
+
+  it('after an errored post, a focus move is no longer followed', async () => {
+    const { form, save } = await open();
+    await submitEnhancedWithRawResult(form, { type: 'error', error: new Error('offline') });
+    await tick(5);
+    const elsewhere = document.createElement('button');
+    document.body.appendChild(elsewhere);
+    try {
+      elsewhere.focus();
+      save.focus();
+      // A tracker still pending would now hold Save as the element to hand focus back to.
+      expect(trackers.at(-1)!.end()).toBeNull();
+    } finally { elsewhere.remove(); }
+  });
+});
+
+describe('a confirmed Clear (portal#3471 items 2 and 4)', () => {
+  it('with no recorded focus sends focus to Save, as Safari and Firefox on macOS leave it when a button is clicked', async () => {
+    const { form, clear, save } = await open();
+    // Nothing holds focus: the click focused no button.
+    (document.activeElement as HTMLElement | null)?.blur();
+    expect(document.activeElement).toBe(document.body);
+    await submitEnhancedWithResult(form, okResult('clear'), { submitter: clear });
+    await tick(5);
+    expect(document.activeElement).toBe(save);
+  });
+
+  it('with focus moved elsewhere during the post leaves it there', async () => {
+    const { form, clear } = await open();
+    const elsewhere = document.createElement('button');
+    document.body.appendChild(elsewhere);
+    try {
+      clear.focus();
+      const { finish } = await submitEnhancedDeferred(form, { submitter: clear });
+      elsewhere.focus();
+      await finish(okResult('clear'));
+      await tick(5);
+      expect(document.activeElement).toBe(elsewhere);
+    } finally { elsewhere.remove(); }
+  });
+});
+
+describe('a refused Clear (portal#3471 item 4)', () => {
+  it('leaves focus on Clear when nothing moved it', async () => {
+    const { form, clear } = await open();
+    clear.focus();
+    const { finish } = await submitEnhancedDeferred(form, { submitter: clear });
+    await finish(refusedResult('clear'));
+    await tick(5);
+    expect(document.activeElement).toBe(clear);
+  });
+});
