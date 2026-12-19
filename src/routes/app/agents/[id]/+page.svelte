@@ -3,6 +3,7 @@
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import AgentLifecycle from './AgentLifecycle.svelte';
   import AgentOpenTaskLimit from './AgentOpenTaskLimit.svelte';
+  import AgentWaitingTaskWeight from './AgentWaitingTaskWeight.svelte';
   import TabRow from '$lib/components/TabRow.svelte';
   import BootProvenance from '$lib/components/BootProvenance.svelte';
   import AgentMemberRolesEditor from './AgentMemberRolesEditor.svelte';
@@ -2104,6 +2105,10 @@
              value shows no control rather than a made-up number. -->
         {#if typeof agent.openTaskLimit === 'number'}
           <AgentOpenTaskLimit agentId={agent.id} limit={agent.openTaskLimit} />
+        {/if}
+        <!-- portal#3301: how much a waiting task counts toward that limit. Same gate; no value means no control. -->
+        {#if typeof agent.waitingTaskWeight === 'number'}
+          <AgentWaitingTaskWeight agentId={agent.id} weight={agent.waitingTaskWeight} />
         {/if}
       {/if}
 

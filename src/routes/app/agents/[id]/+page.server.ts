@@ -9,6 +9,7 @@ import { memberRolesFormId, UNSCOPED_MEMBER_ROLES_FORM_ID } from './member-roles
 import { loadAgentExtensions, loadSystemMemory } from '$lib/server/agent-profile';
 import { agentBaseSchema, agentIndexRefsSchema } from './inheritance-schema';
 import { parseOpenTaskLimit } from './open-task-limit';
+import { parseWaitingTaskWeight } from './waiting-task-weight';
 import { loadInheritanceManagement, loadBaseCandidates, baseVariables, indexVariables, SET_AGENT_BASE_MUTATION, SET_AGENT_INDEX_REFS_MUTATION } from '$lib/server/agent-inheritance-write';
 import { loadAgentInheritance } from '$lib/server/agent-inheritance';
 import {
@@ -52,7 +53,7 @@ import {
   AGENT_REGISTER_DEFAULTS_QUERY,
   AGENT_RESET_CONTEXT_QUERY,
   UPDATE_AGENT_RESET_CONTEXT_MUTATION,
-  UPDATE_AGENT_LIFECYCLE_MUTATION, UPDATE_AGENT_OPEN_TASK_LIMIT_MUTATION,
+  UPDATE_AGENT_LIFECYCLE_MUTATION, UPDATE_AGENT_OPEN_TASK_LIMIT_MUTATION, UPDATE_AGENT_WAITING_TASK_WEIGHT_MUTATION,
   AGENT_BOOT_POINTER_QUERY,
   AGENT_BOOT_START_QUERY,
   CREATE_NODE_MUTATION,
@@ -827,6 +828,38 @@ export const actions: Actions = {
           return fail(400, { openTaskLimitError: extractGqlError(e, t('agent.open-task-limit.error.invalid', 'Enter a whole number from 1 to 100.')) });
         default:
           return fail(400, { openTaskLimitError: t('agent.open-task-limit.error.failed', 'Not saved. Try again.') });
+      }
+    }
+  },
+
+  // portal#3301 (hadron-server#6500): only waitingTaskWeight is sent, so a save of anything else on this page never
+  // carries it. The server's updateAgent gate decides who may (the page shows the control to managers and derives no rule of
+  // its own); a refusal, including BAD_USER_INPUT, is shown as it comes back.
+  updateWaitingTaskWeight: async ({ request, params, locals }) => {
+    // A body that cannot be parsed (an unsupported content type, a malformed multipart) is refused here, not left to a route error.
+    let raw: FormDataEntryValue | null;
+    try {
+      raw = (await request.formData()).get('waitingTaskWeight');
+    } catch {
+      raw = null;
+    }
+    const parsed = parseWaitingTaskWeight(raw);
+    if (!parsed.ok) return fail(400, { waitingTaskWeightError: parsed.reason });
+    try {
+      await gqlClient(locals.token).request(UPDATE_AGENT_WAITING_TASK_WEIGHT_MUTATION, { ref: params.id, waitingTaskWeight: parsed.value });
+      return { waitingTaskWeightSaved: parsed.value };
+    } catch (e: unknown) {
+      // Only a recognised refusal came before any commit; anything else may have come after one (never "Not saved").
+      if (!isDefiniteRefusal(e, ['AGENT_NOT_FOUND'])) return fail(502, { waitingTaskWeightError: t('agent.waiting-task-weight.error.unconfirmed', 'Couldn’t confirm the save; checking…'), uncertain: true });
+      switch (extractGqlErrorCode(e)) {
+        case 'FORBIDDEN':
+          return fail(403, { waitingTaskWeightError: t('agent.waiting-task-weight.error.forbidden', 'Only the agent’s owner or an organization admin can change this.') });
+        case 'AGENT_NOT_FOUND':
+          return fail(404, { waitingTaskWeightError: t('agent.waiting-task-weight.error.not-found', 'This agent is not available to you.') });
+        case 'BAD_USER_INPUT':
+          return fail(400, { waitingTaskWeightError: extractGqlError(e, t('agent.waiting-task-weight.error.invalid', 'Enter a number from 0.1 to 1 with at most two decimals.')) });
+        default:
+          return fail(400, { waitingTaskWeightError: t('agent.waiting-task-weight.error.failed', 'Not saved. Try again.') });
       }
     }
   },

@@ -20,8 +20,8 @@ afterEach(() => {
   clearRecovery('waiting-task-weight:a');
 });
 
-async function mountSettings(canManage: boolean | undefined, weight: number | undefined = 1) {
-  const data = { ...(await pageData('a', null, { openTaskLimit: 3, ...(weight === undefined ? {} : { waitingTaskWeight: weight }) })), canManageAgent: canManage };
+async function mountSettings(canManage: boolean | undefined, weight: number | null = 1) {
+  const data = { ...(await pageData('a', null, { openTaskLimit: 3, ...(weight === null ? {} : { waitingTaskWeight: weight }) })), canManageAgent: canManage };
   const m = mountComponent(Page as never, { data, form: null } as never) as Mounted<Record<string, unknown>>;
   mounted.push(m);
   await tick();
@@ -94,7 +94,7 @@ describe('Agent Settings: waiting-task weight (portal#3301)', () => {
   it('only a manager sees it, and only when the field is a number', async () => {
     expect(input(await mountSettings(false))).toBeNull();
     expect(input(await mountSettings(undefined))).toBeNull();
-    expect(input(await mountSettings(true, undefined))).toBeNull();
+    expect(input(await mountSettings(true, null))).toBeNull();
   });
 
   it('its write-recovery lock is its own: a lock on the open-task limit does not disable this form', async () => {
