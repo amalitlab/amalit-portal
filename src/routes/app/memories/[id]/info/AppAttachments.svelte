@@ -13,7 +13,7 @@
   import { createSvelteTable } from '$lib/table/createSvelteTable.svelte';
   import type { PortalColumnDef } from '$lib/table/features';
   import { type ColumnFormatters, makeGlobalFilterFn } from '$lib/table/global-filter';
-  import type { AppAttachments } from './app-attachments';
+  import type { AppAttachmentsResult } from './app-attachments';
   import AppAttachmentDetachDialog from './AppAttachmentDetachDialog.svelte';
   import { detachAppAttachmentSchema } from './schema';
 
@@ -22,7 +22,7 @@
   // a withheld list leaves this section out, because "no attachments" would be a claim about the memory, not about the viewer.
   type Fields = Infer<typeof detachAppAttachmentSchema, 'zod4'>;
   let { attachments, detachForm, result = null }: {
-    attachments: AppAttachments;
+    attachments: AppAttachmentsResult;
     detachForm: SuperValidated<Fields, App.Superforms.Message>;
     result?: unknown;
   } = $props();
