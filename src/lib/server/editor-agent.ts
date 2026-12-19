@@ -19,7 +19,8 @@ export type EditorAgentRead =
   | { kind: 'not-found' }
   | { kind: 'no-memory' }
   | { kind: 'unreadable' }
-  | { kind: 'ok'; agent: EditorAgent; systemMemoryId: string };
+  // The memory id rides once, beside the Agent, not inside it too.
+  | { kind: 'ok'; agent: Omit<EditorAgent, 'systemMemoryId'>; systemMemoryId: string };
 
 /**
  * portal#3440: the Agent the conversation editor works on, whoever owns it
@@ -32,9 +33,11 @@ export type EditorAgentRead =
 export async function readEditorAgent(client: GraphQLClient, ref: string): Promise<EditorAgentRead> {
   const { agent } = await client.request<{ agent: EditorAgent | null }>(CONVERSATION_EDITOR_AGENT_QUERY, { ref });
   if (!agent) return { kind: 'not-found' };
-  if (!agent.systemMemoryId) return { kind: 'no-memory' };
-  const memory = await loadSystemMemory(client, agent.systemMemoryId);
-  if (memory.failed) throw memory.error;
-  if (!memory.identity) return { kind: 'unreadable' };
-  return { kind: 'ok', agent, systemMemoryId: agent.systemMemoryId };
+  const memoryId = agent.systemMemoryId;
+  if (!memoryId) return { kind: 'no-memory' };
+  const memory = await loadSystemMemory(client, memoryId);
+  if (memory.kind === 'failed') throw memory.error;
+  if (memory.kind === 'unreadable') return { kind: 'unreadable' };
+  const { systemMemoryId: _omitted, ...rest } = agent;
+  return { kind: 'ok', agent: rest, systemMemoryId: memoryId };
 }

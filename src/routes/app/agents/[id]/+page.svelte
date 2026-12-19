@@ -139,6 +139,8 @@
   // node browser is now "Nodes"; Settings keeps the danger zone.
   type TabId = 'tasks' | 'processes' | 'profile' | 'boot' | 'memories' | 'apps' | 'tickers' | 'bundled' | 'nodes' | 'chatbot' | 'ai' | 'settings';
   let activeTab = $state<TabId>('profile');
+  // portal#3460: a tab that is no longer offered (Chatbot Control, once its memory can't be read) is not left selected.
+  $effect(() => { if (activeTab === 'chatbot' && !hasConversations) activeTab = 'profile'; });
 
   // ── Chatbot Control sub-tab state ────────────────────────────────────
   // The Chatbot Control tab has an "index" view (lists conversations +
@@ -199,7 +201,7 @@
   const systemFeed = $derived.by(() => { void systemScopeKey; return new AgentNodesFeed(untrack(() => agent.id), 'system'); });
   $effect(() => {
     const f = systemFeed;
-    if (activeTab === 'chatbot' && hasSystemMemory) untrack(() => { void f.load(); });
+    if (activeTab === 'chatbot' && hasConversations) untrack(() => { void f.load(); });
   });
   // #3064: the open sub-tabs name nodes of ONE system memory. When the agent or its system memory changes (SvelteKit
   // reuses this page across agents) they name nodes that are not there, and the new scope's bodies were never asked for:
@@ -1631,7 +1633,7 @@
   <!-- ═══════════════════════════════════════════════════════════════════ -->
   <!-- CHATBOT CONTROL TAB                                               -->
   <!-- ═══════════════════════════════════════════════════════════════════ -->
-  {#if activeTab === 'chatbot' && hasSystemMemory}
+  {#if activeTab === 'chatbot' && hasConversations}
     <div class="space-y-4" bind:this={chatbotRoot}>
       <LiveRegion data-testid="agent-system-nodes-status">
         {#if systemFeed.status === 'loading'}
@@ -1985,10 +1987,10 @@
                 <a href="/app/memories/{agent.systemMemoryId}" class="text-sm font-medium text-indigo-500 hover:underline dark:text-indigo-400">{systemMemory?.name ?? 'System memory'} →</a>
               </div>
               {#if hasConversations}
-              <div class="flex items-center justify-between px-5 py-3">
-                <span class="text-sm text-zinc-500">Conversations</span>
-                <a href="/app/agents/{agent.id}/conversations" class="text-sm font-medium text-indigo-500 hover:underline dark:text-indigo-400">Conversation Editor →</a>
-              </div>
+                <div class="flex items-center justify-between px-5 py-3">
+                  <span class="text-sm text-zinc-500">Conversations</span>
+                  <a href="/app/agents/{agent.id}/conversations" class="text-sm font-medium text-indigo-500 hover:underline dark:text-indigo-400">Conversation Editor →</a>
+                </div>
               {/if}
             {/if}
             {#if org}

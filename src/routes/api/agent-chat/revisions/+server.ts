@@ -121,6 +121,9 @@ export const POST: RequestHandler = async ({ request, locals }) => {
       // Resolve the agent's system memory server-side; never trust a client-supplied
       // memory id. 404 (no leak) if the caller can't open the agent or read that
       // memory, so an unreadable memory is never an empty list (portal#3440).
+      // Every kind but ok is the same 404 here (portal#3460): this endpoint answers a script, which is told only that there
+      // is nothing to list. The editor page (conversations/+page.server.ts) tells a person more: an Agent with no system
+      // memory is a 400 ("this Agent has none") and an unreadable one a 403, because the page can say so.
       const read = await readEditorAgent(client, agentId);
       if (read.kind !== 'ok') {
         return new Response(JSON.stringify({ error: 'Agent not found or no longer available' }), {
