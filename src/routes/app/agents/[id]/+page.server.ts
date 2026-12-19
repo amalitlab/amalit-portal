@@ -6,7 +6,7 @@ import { INSTRUCTION_NODE_TYPE, ROLE_BOOT_PROMPT_SOURCE, ROLE_CHATBOT_CONVERSATI
 import { testerLinkEligibility } from '$lib/server/agent-tester/link-eligibility';
 import { loadAgentOrg } from '$lib/server/agent-org';
 import { memberRolesFormId, UNSCOPED_MEMBER_ROLES_FORM_ID } from './member-roles-form-id';
-import { loadAgentExtensions, loadSystemMemoryIdentity } from '$lib/server/agent-profile';
+import { loadAgentExtensions, loadSystemMemory } from '$lib/server/agent-profile';
 import { agentBaseSchema, agentIndexRefsSchema } from './inheritance-schema';
 import { parseOpenTaskLimit } from './open-task-limit';
 import { loadInheritanceManagement, loadBaseCandidates, baseVariables, indexVariables, SET_AGENT_BASE_MUTATION, SET_AGENT_INDEX_REFS_MUTATION } from '$lib/server/agent-inheritance-write';
@@ -390,16 +390,19 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
     superValidate({ _kind: 'setAgentBase', operation: 'set', baseRef: '' }, zod4(agentBaseSchema), { id: 'agentBase', errors: false }),
     superValidate({ _kind: 'setAgentIndexRefs', tasksOperation: 'keep', tasksIndexRef: '', processesOperation: 'keep', processesIndexRef: '' }, zod4(agentIndexRefsSchema), { id: 'agentIndexRefs', errors: false }),
   ]);
-  const [extendedBy, systemMemoryIdentity, tickerTemplates] = await Promise.all([
+  const [extendedBy, systemMemory, tickerTemplates] = await Promise.all([
     loadAgentExtensions(client, agent.id, url?.searchParams.get('extendedAfter') ?? null),
-    loadSystemMemoryIdentity(client, systemMemoryId),
+    systemMemoryId ? loadSystemMemory(client, systemMemoryId) : Promise.resolve(null),
     // portal#1609: its own read, so a failure costs the Ticker templates tab and never the page.
     loadAgentTickerTemplates(client, agent.id),
   ]);
   // portal#1377: after the pointer read, because it decides which editor to offer.
   const bootSource = await readBootSource(client, bootPointer, systemMemoryId);
   return {
-    extendedBy, systemMemoryIdentity, tickerTemplates,
+    extendedBy, tickerTemplates,
+    systemMemoryIdentity: systemMemory?.identity ?? null,
+    // portal#3440: true only when the server answered that the caller can't read it, never for a failed read.
+    systemMemoryUnreadable: !!systemMemory && !systemMemory.failed && !systemMemory.identity,
     impersonating: await impersonationLabel(locals),
     extendedAfter: url?.searchParams.get('extendedAfter') ?? null,
     inheritanceManagement, baseCandidates, baseForm, indexRefsForm,

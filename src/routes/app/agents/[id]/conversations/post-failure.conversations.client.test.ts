@@ -24,10 +24,10 @@ afterEach(() => {
 
 const networkFailure = () => ({ type: 'error', status: 500, error: new TypeError('Failed to fetch') }) as never;
 
-async function openPage(form: unknown = null) {
+async function openPage(form: unknown = null, org: unknown = { id: 'org-1', name: 'Acme', urn: 'hrn:org:acme.com' }) {
   const data = {
     agent: { id: 'ag-1', name: 'Agent', urn: 'hrn:agent:acme.com:ag-1' },
-    org: { id: 'org-1', name: 'Acme', urn: 'hrn:org:acme.com' },
+    org,
     systemMemoryId: 'mem-1', prompts: [], systemNodes: [],
     addConversationForm: await superValidate({ systemMemoryId: 'mem-1', name: 'Intake' }, zod4(addConversationSchema), { errors: false }),
     addEdgeForm: await superValidate({ sourceNodeId: 'n1', targetNodeId: 'n2' }, zod4(addEdgeSchema), { errors: false }),
@@ -86,5 +86,14 @@ describe('a Conversations page form whose POST fails at the network layer', () =
     mounted = mountComponent(PartialPromptForm as never, { form, onCancel: () => {}, onSaved: () => {} } as never) as Mounted<Record<string, unknown>>;
     await tick(3);
     await failThenCheck('form[action="?/updatePrompt"]', "We couldn't confirm that the partial was saved. You can try again.");
+  });
+});
+
+// portal#3440: a personal Agent has no organization; the breadcrumb goes to the personal list.
+describe('the Agents breadcrumb', () => {
+  it.each([[null, '/app/agents'], [{ id: 'org-1', name: 'Acme' }, '/app/orgs/org-1/agents']])('with org %o links to %s', async (org, href) => {
+    await openPage(null, org);
+    const link = [...document.querySelectorAll('a')].find((a) => a.textContent?.trim() === 'Agents');
+    expect(link?.getAttribute('href')).toBe(href);
   });
 });

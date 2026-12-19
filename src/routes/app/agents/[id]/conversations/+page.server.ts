@@ -5,9 +5,11 @@ import type { Infer } from 'sveltekit-superforms';
 import { message, setError, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
-import { drainFindNodes, fetchAllItems } from '$lib/server/paginate';
-import { requireNonConsumer } from '$lib/server/guards';
-import { ORGANIZATIONS_QUERY, CREATE_EDGE_MUTATION, UPDATE_EDGE_MUTATION, DELETE_EDGE_MUTATION } from '$lib/server/queries';
+import { loadAgentOrg } from '$lib/server/agent-org';
+import { readEditorAgent } from '$lib/server/editor-agent';
+import { gqlErrorBody } from '$lib/server/gqlError';
+import { drainFindNodes } from '$lib/server/paginate';
+import { CREATE_EDGE_MUTATION, UPDATE_EDGE_MUTATION, DELETE_EDGE_MUTATION } from '$lib/server/queries';
 import { entryConditionErrorMessage, userFacingErrorMessage } from '$lib/edge-conditions/error-messages';
 // #870: the chooser picks each write's mutation from the node's kind. Called
 // INLINE at every `.request()` — hoisting it into a local makes the call
@@ -49,7 +51,7 @@ import {
 } from '$lib/flow/edge-panel-form';
 import { createNodeErrorCode } from '$lib/i18n/create-node-strings';
 import { t } from '$lib/i18n/t';
-import type { Organization, MemoryNode } from '$lib/types';
+import type { MemoryNode } from '$lib/types';
 import type { Actions, PageServerLoad } from './$types';
 import { addConversationSchema, addEdgeSchema } from './schema';
 
@@ -120,26 +122,23 @@ const CREATE = /* GraphQL */ `mutation CreateConversationNode($input: CreateNode
 // every GraphQL gate in the repo (#872). Do not reintroduce it: the door gate
 // fails a node-update document declared here.
 
-export const load: PageServerLoad = async ({ params, locals, parent }) => {
-  await requireNonConsumer(parent);
+export const load: PageServerLoad = async ({ params, locals }) => {
   const client = gqlClient(locals.token);
 
-  // Find the agent across all orgs. No .catch here — coercing an org-query
-  // failure into an empty list would turn transient errors into a misleading
-  // "Agent not found" 404 (the spec-018 false-404 class; see the agent detail
-  // loader and the portal's no-silent-loader-catch review convention).
-  const orgs = await fetchAllItems<Organization>(client, ORGANIZATIONS_QUERY, 'organizations');
-
-  let agent = null;
-  let org = null;
-  for (const o of orgs) {
-    const found = (o.agents ?? []).find((a) => a.id === params.id);
-    if (found) { agent = found; org = o; break; }
+  // portal#3440: no requireNonConsumer and no organization scan: the server's
+  // gates on the Agent and its system memory decide, and a consumer can own a
+  // personal Agent. A thrown read is a failure, never "not found" or "empty".
+  const read = await readEditorAgent(client, params.id).catch((e: unknown) => {
+    throw error(500, gqlErrorBody(e, 'Failed to load agent'));
+  });
+  if (read.kind === 'not-found') throw error(404, 'Agent not found or no longer available');
+  if (read.kind === 'no-memory') throw error(400, 'Agent has no system memory');
+  if (read.kind === 'unreadable') {
+    throw error(403, t('conversation.editor.unavailable', 'The conversations of this agent aren’t available to you.'));
   }
-  if (!agent || !org) throw error(404, 'Agent not found');
-
-  const systemMemoryId = (agent as any).systemMemoryId as string | null;
-  if (!systemMemoryId) throw error(400, 'Agent has no system memory');
+  const { agent, systemMemoryId } = read;
+  // The organization is only the breadcrumb's target; a user-owned Agent has none.
+  const org = agent.organizationId ? await loadAgentOrg(client, agent.organizationId) : null;
 
   // Preserve directly authored nodes while including the editor's system type.
   // Either read failing must fail the loader rather than show a partial canvas.
