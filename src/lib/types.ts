@@ -126,6 +126,8 @@ export interface Agent {
   installationPolicy?: InstallationPolicy;
   imports?: AgentImport[];
   appCount?: number;
+  // portal#3491: selected by the agent page only; null for an organization's Agent and for a viewer who may not read the Agent.
+  ownerUserId?: string | null;
   // portal#1850 (hrn:node:hadronmemory.com:specs:cor:dmo:050:19): manager-only; null for every other caller
   // (PUBLIC readers included) and absent in projections that do not select it —
   // the page renders nothing without it. Optional for the same reason as
