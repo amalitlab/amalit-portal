@@ -5226,8 +5226,8 @@
         </CollapsibleSection>
       {/if}
 
-      <!-- portal#3037: lower chat turn and judge limits. Only whoever manages the App is shown the editor; the server decides who may write. -->
-      {#if tabData.canManageApp === true && !impersonating}
+      <!-- portal#3037: lower chat turn and judge limits. Only whoever manages the App is shown the editor, and never over a withheld view: chatTurnLimits is null for "none set" and for "withheld" alike, so a save from a withheld view would replace hidden values with nothing. The server decides who may write. -->
+      {#if tabData.canManageApp === true && !impersonating && !memberProjection}
         <CollapsibleSection id="chat-turn-limits" title={t('chat-turn-limits.heading', 'Chat limits')} bind:open={openSections['chat-turn-limits']}>
           <ChatTurnLimits embedded ownerId={app.id} settings={data.app.chatTurnLimits} maximums={data.chatTurnLimitMaximums} action="?/updateChatTurnLimits" />
         </CollapsibleSection>

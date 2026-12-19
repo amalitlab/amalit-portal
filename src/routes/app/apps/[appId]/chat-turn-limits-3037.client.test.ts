@@ -39,4 +39,9 @@ describe('App Settings: chat limits (portal#3037)', () => {
     expect(editor(root)).toBeNull();
     expect(root.querySelector('input[name="requestMs"]')).toBeNull();
   });
+  // blind F1 (portal#3504): null reads the same for "none set" and "withheld", and a save replaces all seven.
+  it('offers no editor over a withheld view, even when canManageApp says true', async () => {
+    const root = await mountSettings({ canManageApp: true, chatTurnLimitMaximums: null }, { sweepMode: null, chatTurnLimits: null });
+    expect(editor(root)).toBeNull();
+  });
 });
