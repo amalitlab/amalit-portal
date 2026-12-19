@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { superValidate } from 'sveltekit-superforms';
 import { zod4 } from 'sveltekit-superforms/adapters';
-import { mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
+import { mountComponent, tick, wait, type Mounted } from '$lib/test/mountComponent';
 import { submitEnhancedDeferred, submitEnhancedWithRawResult, submitEnhancedWithResult } from '$lib/test/stubs/app-forms';
 import ConversationInfoPanel from './ConversationInfoPanel.svelte';
 import { conversationEntryConditionDefaults, conversationEntryConditionSchema } from '$lib/flow/conversation-entry-condition-form';
@@ -178,5 +178,72 @@ describe('a refused Clear (portal#3471 item 4)', () => {
     await finish(refusedResult('clear'));
     await tick(5);
     expect(document.activeElement).toBe(clear);
+  });
+});
+
+// portal#3497: a post that got no answer ends in superforms' onError, and kit's applyAction (run after it) drops
+// focus to <body>. The reader pressed Save or Clear and is still looking at it, so focus has to be there afterwards.
+describe('an unconfirmed post leaves focus on the pressed button (portal#3497)', () => {
+  const offline = { type: 'error' as const, error: new Error('offline') };
+  // The hand-back waits for kit's applyAction, which runs after onError, so it is a timer, not a microtask.
+  const settle = () => wait(10);
+
+  it.each([['Clear', 'clear' as const], ['Save', 'save' as const]])('stays on %s', async (_name, which) => {
+    const ui = await open();
+    const button = ui[which];
+    button.focus();
+    expect(document.activeElement).toBe(button);
+    await submitEnhancedWithRawResult(ui.form, offline);
+    await settle();
+    expect(button.isConnected).toBe(true);
+    expect(document.activeElement).toBe(button);
+  });
+
+  it('goes to the button that was pressed, not the one that held focus before the click', async () => {
+    const { form, clear, save } = await open();
+    save.focus();
+    const { finish } = await submitEnhancedDeferred(form, { submitter: clear });
+    clear.focus();
+    await finish(offline as never);
+    await settle();
+    expect(document.activeElement).toBe(clear);
+  });
+
+  it('leaves focus where the reader moved it during the post', async () => {
+    const { form, clear } = await open();
+    const elsewhere = document.createElement('button');
+    document.body.appendChild(elsewhere);
+    try {
+      clear.focus();
+      const { finish } = await submitEnhancedDeferred(form, { submitter: clear });
+      elsewhere.focus();
+      await finish(offline as never);
+      await settle();
+      expect(document.activeElement).toBe(elsewhere);
+    } finally { elsewhere.remove(); }
+  });
+
+  it('does nothing when no focus was in the form at submit', async () => {
+    const { form } = await open();
+    (document.activeElement as HTMLElement | null)?.blur();
+    await submitEnhancedWithRawResult(form, offline);
+    await settle();
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('does not touch the page after the panel is gone', async () => {
+    const { form, clear } = await open();
+    clear.focus();
+    const { finish } = await submitEnhancedDeferred(form, { submitter: clear });
+    await finish(offline as never);
+    mounted?.unmount();
+    mounted = undefined;
+    const outside = document.createElement('button');
+    document.body.appendChild(outside);
+    try {
+      outside.focus();
+      await settle();
+      expect(document.activeElement).toBe(outside);
+    } finally { outside.remove(); }
   });
 });
