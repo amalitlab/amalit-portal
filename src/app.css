@@ -187,3 +187,14 @@ html:not(.dark) textarea::placeholder {
 [data-overflow-start] ~ .table-scroll-cue-start {
   opacity: 1;
 }
+
+/*
+ * A <fieldset>'s default min-width is its content's min-content, so one wide-but-scrollable child (a table in
+ * overflow-x-auto, a truncated URN) widens the whole page, not just the fieldset. Every form wrapper in the app
+ * is one; this lets them shrink to their column. portal#3452 fixed the edge page alone, #3461 the rest.
+ */
+@layer base {
+  fieldset {
+    min-width: 0;
+  }
+}
