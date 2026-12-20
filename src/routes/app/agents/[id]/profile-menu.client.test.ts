@@ -47,3 +47,21 @@ it.each([true, false])('offers the conversation editor only when the instruction
   (tab('Settings') as HTMLButtonElement).click(); await tick(5);
   expect(!!m.target.querySelector('#panel-settings a[href="/app/agents/a/conversations"]')).toBe(!unreadable);
 });
+
+// portal#3448: a non-PUBLIC Agent is cloned by whoever manages it in their own right. The server
+// refuses a platform admin by that role alone (hadron-server#7074), so the entry is not offered them
+// even though the access check says they can manage.
+it.each([
+  ['a non-PUBLIC Agent, managed in your own right', 'ORG', true, true],
+  ['a non-PUBLIC Agent, managed by the platform role alone', 'ORG', false, false],
+  ['a PUBLIC Agent, managed by the platform role alone', 'PUBLIC', false, true],
+])('the clone entry for %s', async (_label, visibility, ownRight, offered) => {
+  setStubPage('http://localhost/app/agents/a');
+  const data = { ...await pageData('a', null, { visibility }),
+    canManageAgent: true, managesInOwnRight: ownRight,
+    navOrgs: [{ id: 'org-a', name: 'Org A', members: [{ role: 'ADMIN', user: { id: 'user-1' } }] }],
+  };
+  const m = mountComponent(Page as never, { data, form: null } as never); mounted.push(m); await tick(5);
+  (m.target.querySelector('[aria-label="Agent actions"]') as HTMLButtonElement | null)?.click(); await tick(5);
+  expect(!!m.target.querySelector('[role=menuitem][href="/app/agents/a/clone"]')).toBe(offered);
+});
