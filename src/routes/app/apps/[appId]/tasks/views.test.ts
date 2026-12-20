@@ -148,7 +148,7 @@ describe('alarms', () => {
     expect(html).toContain('Not started');
     expect(html).toMatch(/href="\/app\/apps\/app-1\/tasks\?view=alarms"[^>]*aria-current="page"[^>]*>In effect<\/a>/);
     expect(html).not.toContain('>Open</a>');
-    expect(html).toContain('hadron team alarm ack e1');
+    expect(html).toContain('amalit team alarm ack e1');
     expect(html).toContain('href="/app/apps/app-1/tasks/AT3.405"');
     expect(html).toMatch(/<button[^>]*>\s*Acknowledge/);
     expect(html).toMatch(/<form/);
@@ -176,7 +176,7 @@ describe('alarms', () => {
   it('the acknowledged filter shows who acknowledged, with no CLI line', () => {
     const html = page(alarms([a('e2', { acknowledgedAt: '2026-10-15T11:00:00Z', acknowledgedBy: holger })], 'acknowledged'));
     expect(html).toContain('Acknowledged by Holger');
-    expect(html).not.toContain('hadron team alarm ack');
+    expect(html).not.toContain('amalit team alarm ack');
   });
 
   // Uma on #1128: a long title in the Task cell drew over Concerns and Woke

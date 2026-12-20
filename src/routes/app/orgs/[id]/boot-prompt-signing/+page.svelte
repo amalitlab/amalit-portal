@@ -120,7 +120,7 @@
             <p class="text-sm text-amber-800 dark:text-amber-200">{t('org.signing.stale', 'What would change has changed, or this review is more than 10 minutes old. Look again before switching on.')}</p>
           {/if}
           <p class="text-sm text-zinc-700 dark:text-zinc-300">{countWords(preview.total)}</p>
-          <p class="text-sm text-zinc-500 dark:text-zinc-400">{t('org.signing.too-many', 'Too many to review here; use the CLI:')} <code class="rounded bg-zinc-100 px-1 py-0.5 text-xs dark:bg-zinc-800">hadron org signing on</code></p>
+          <p class="text-sm text-zinc-500 dark:text-zinc-400">{t('org.signing.too-many', 'Too many to review here; use the CLI:')} <code class="rounded bg-zinc-100 px-1 py-0.5 text-xs dark:bg-zinc-800">amalit org signing on</code></p>
         </div>
       {:else if staleNote}
         <p class="text-sm text-amber-800 dark:text-amber-200">{t('org.signing.stale', 'What would change has changed, or this review is more than 10 minutes old. Look again before switching on.')}</p>

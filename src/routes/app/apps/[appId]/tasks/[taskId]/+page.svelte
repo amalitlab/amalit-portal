@@ -165,7 +165,7 @@
            anonymous "Copy" buttons to a sighted reader. -->
       <CopyCode value={task.handle} label={t('app.tasks.copy-handle', 'Copy the task handle')} name={t('app.tasks.copy-name-handle', 'Handle')} />
       <CopyCode value={task.id} label={t('app.tasks.copy-id', 'Copy the task id')} name={t('app.tasks.copy-name-id', 'ID')} />
-      <CopyCode value="hadron team task get {task.id}" label={t('app.tasks.copy-cli', 'Copy the CLI command that reads this task')} name={t('app.tasks.copy-name-cli', 'CLI')} />
+      <CopyCode value="amalit team task get {task.id}" label={t('app.tasks.copy-cli', 'Copy the CLI command that reads this task')} name={t('app.tasks.copy-name-cli', 'CLI')} />
     </div>
   </div>
 

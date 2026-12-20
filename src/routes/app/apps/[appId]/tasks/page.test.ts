@@ -299,7 +299,7 @@ describe('task page', () => {
 
   it('shows the id and the CLI line that reads it, and says where the right to change it comes from', () => {
     const html = taskPage();
-    expect(html).toContain('hadron team task get t1');
+    expect(html).toContain('amalit team task get t1');
     expect(html).toContain('No subtasks');
     expect(html).toContain('You can change a task you own, or any task if you manage the App.');
     expect([...html.matchAll(/<form[^>]*action="([^"]+)"/g)].map((match) => match[1])).toEqual(['?/priority']); // the no-JS priority form (portal#2263 P2#4)

@@ -1,5 +1,5 @@
 /**
- * portal#1496 (MCP cut P1): the hadron CLI commands a page offers for a change
+ * portal#1496 (MCP cut P1): the amalit CLI commands a page offers for a change
  * the portal does not make yet. Built in code so the identifier never enters a
  * `t()` string; the page's sentence ("To turn it off:") is the translated part.
  *
@@ -33,7 +33,7 @@ export interface WakeCommands {
 
 /** `wake-settings set` requires at least one setting, so each command carries one. */
 export function wakeCommands(ref: string): WakeCommands {
-  const base = `hadron team wake-settings set --worker ${shellArg(ref)}`;
+  const base = `amalit team wake-settings set --worker ${shellArg(ref)}`;
   return {
     mentionsOff: `${base} --mentions off`,
     mentionsImmediate: `${base} --mentions immediate`,
