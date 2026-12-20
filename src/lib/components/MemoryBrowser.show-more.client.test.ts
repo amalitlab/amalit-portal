@@ -8,6 +8,13 @@ import { flushSync } from 'svelte';
 import { mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
 import { reactiveProps } from '$lib/test/reactiveProps.svelte';
 import MemoryBrowser from './MemoryBrowser.svelte';
+import { graphState } from './GraphState.svelte';
+
+// The real graph clears the shared selection when it is torn down; this one does the same, so the page re-mounting it
+// on an appended working set is seen here.
+vi.mock('$lib/components/TopicGraph.svelte', async () => ({
+  default: (await import('$lib/test/fixtures/graph-teardown-probe.svelte')).default,
+}));
 
 const NODES = [
   { id: 'n1', memoryId: 'mem-1', loc: 'a', name: 'Alpha', nodeType: 'info', tags: [], seq: null, isRunnable: false, description: null, outgoingEdges: [], incomingEdges: [] },
@@ -62,8 +69,7 @@ async function search(target: HTMLElement, text: string) {
 
 const searchBodies = () =>
   fetchMock.mock.calls.filter(([url]) => url === '/api/nodes/search').map(([, init]) => JSON.parse((init as RequestInit).body as string));
-const showMore = (target: HTMLElement) =>
-  [...target.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Show more') ?? null;
+const showMore = (target: HTMLElement) => target.querySelector<HTMLButtonElement>('button[data-show-more]');
 const rows = (target: HTMLElement) => (target.textContent?.match(/Hit \d+/g) ?? []);
 async function press(target: HTMLElement) {
   showMore(target)!.click();
@@ -140,6 +146,18 @@ describe('#3476: Show more under a capped server search', () => {
     expect(target.textContent).not.toContain('Search failed');
   });
 
+  it('keeps the selected node when the graph re-mounts on the appended page', async () => {
+    serve = (body) => (body.offset ? page(20, 20, true) : page(0, 20, true));
+    const props = reactiveProps<Record<string, unknown>>({ nodes: NODES, basePath: '/app/memories/mem-1', forcedView: 'graph', refreshKey: 0 });
+    const m = mountComponent(MemoryBrowser as never, props as never) as Mounted<Record<string, unknown>>;
+    mounted.push(m);
+    await search(m.target, 'kelp');
+    graphState.selectedNodeId = 'hit-3';
+    await press(m.target);
+    await tick();
+    expect(graphState.selectedNodeId).toBe('hit-3');
+  });
+
   it('an empty next page ends the list even when the server still says capped', async () => {
     serve = (body) => (body.offset ? { nodes: [], total: null, capped: true } : page(0, 20, true));
     const { target } = mountBrowser();
@@ -169,6 +187,7 @@ describe('#3476: Show more under a capped server search', () => {
     const during = showMore(target);
     expect(document.activeElement).toBe(focused);
     expect(during?.getAttribute('aria-disabled')).toBe('true');
+    expect(during?.textContent).toContain('Loading');
     during!.click();
     flushSync();
     release();

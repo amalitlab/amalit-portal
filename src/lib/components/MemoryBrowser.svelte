@@ -5,6 +5,7 @@
   import { invalidateAll } from '$app/navigation';
   import { page } from '$app/stores';
   import { graphState } from './GraphState.svelte';
+  import LiveRegion from './LiveRegion.svelte';
   import { buildGraphViewData, buildTreeEntries } from '$lib/graph-utils';
   import { isHiddenNodeType } from '$lib/node-types';
   import type { ContentScope } from '$lib/comments';
@@ -696,6 +697,7 @@
   let lastSearch: { body: Record<string, unknown> } | null = null;
   let searchFetched = 0;
   let searchLoadingMore = $state(false);
+  let searchStatusEl = $state<HTMLElement | null>(null);
   let searchNoMore = $state(false); // an empty next page: nothing follows, said plainly
   let moreController: AbortController | null = null;
 
@@ -814,10 +816,16 @@
       const sent = data.nodes ?? [];
       const held = new Set((serverResults ?? []).map((n) => n.id));
       // The graph re-mounts on a new working set and its teardown clears the selection: keep the reader's node.
+      const added = sent.filter((n) => !held.has(n.id));
       const kept = graphState.selectedNodeId;
-      setServerResults([...(serverResults ?? []), ...sent.filter((n) => !held.has(n.id))]);
+      const hadFocus = typeof document !== 'undefined' && document.activeElement?.getAttribute('data-show-more') === '';
+      // A page that adds nothing leaves the list, and so the graph, alone.
+      if (added.length > 0) setServerResults([...(serverResults ?? []), ...added]);
       searchFetched += sent.length;
+      // Svelte flushes the re-mount (and the old graph's teardown) before `tick` resolves, so this runs after the clear.
       if (kept) void tick().then(() => { if (seq === searchSeq && graphState.selectedNodeId === null) graphState.selectedNodeId = kept; });
+      // The button leaves with the last page: put focus where the reader is told so.
+      if (hadFocus) void tick().then(() => { if (seq === searchSeq && !searchCapped) searchStatusEl?.focus(); });
       // An empty page is the one case where nothing follows is certain, whatever `capped` says.
       searchNoMore = sent.length === 0;
       searchCapped = !searchNoMore && !!data.capped;
@@ -1725,21 +1733,29 @@
 
   <!-- #429: the server result set is capped — say so instead of implying these
        are all the matches. -->
-  {#if serverResults !== null && (searchCapped || searchNoMore)}
-    <div class="text-xs flex flex-wrap items-center gap-2 text-amber-800 dark:text-amber-400">
-      {#if searchCapped}
-        <span aria-live="polite">{t('memory-browser.search-first-matches', 'Showing the first {count} matches. Narrow the filters to see fewer.', { count: (serverResults?.length ?? 0).toLocaleString() })}</span>
-        <button
-          type="button"
-          onclick={loadMoreResults}
-          aria-disabled={searchLoadingMore}
-          class="rounded border border-zinc-300 px-2 py-0.5 font-medium text-zinc-700 hover:bg-zinc-100 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-800"
-        >{t('memory-browser.show-more', 'Show more')}</button>
-      {:else}
-        <span aria-live="polite">{t('memory-browser.search-no-more', 'No more matches.')}</span>
-      {/if}
-    </div>
-  {/if}
+  <!-- The region stays mounted and only its content comes and goes (portal#2344), so a change is announced. -->
+  <LiveRegion>
+    {#if serverResults !== null && (searchCapped || searchNoMore)}
+      <div class="text-xs flex flex-wrap items-center gap-2 text-amber-800 dark:text-amber-400">
+        <span tabindex="-1" bind:this={searchStatusEl}>
+          {#if searchCapped}
+            {t('memory-browser.search-first-matches', 'Showing the first {count} matches. Narrow the filters to see fewer.', { count: (serverResults?.length ?? 0).toLocaleString() })}
+          {:else}
+            {t('memory-browser.search-no-more', 'No more matches.')}
+          {/if}
+        </span>
+        {#if searchCapped}
+          <button
+            type="button"
+            onclick={loadMoreResults}
+            data-show-more
+            aria-disabled={searchLoadingMore}
+            class="rounded border border-zinc-300 px-2 py-0.5 font-medium text-zinc-700 hover:bg-zinc-100 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-800"
+          >{searchLoadingMore ? t('memory-browser.loading-more', 'Loading…') : t('memory-browser.show-more', 'Show more')}</button>
+        {/if}
+      </div>
+    {/if}
+  </LiveRegion>
 
   <!-- #372: don't let the hidden-types filter swallow search matches silently.
        When a search hit record/system nodes that are currently hidden, say so
