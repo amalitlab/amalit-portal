@@ -33,10 +33,10 @@ describe('the commands', () => {
 
   it('wake settings, each with a setting', () => {
     expect(Object.values(wakeCommands('w-1'))).toEqual([
-      'hadron team wake-settings set --worker w-1 --mentions off',
-      'hadron team wake-settings set --worker w-1 --mentions immediate',
-      'hadron team wake-settings set --worker w-1 --clear-pause',
-      'hadron team wake-settings set --worker w-1 --paused-until <RFC3339>',
+      'amalit team wake-settings set --worker w-1 --mentions off',
+      'amalit team wake-settings set --worker w-1 --mentions immediate',
+      'amalit team wake-settings set --worker w-1 --clear-pause',
+      'amalit team wake-settings set --worker w-1 --paused-until <RFC3339>',
     ]);
   });
 });

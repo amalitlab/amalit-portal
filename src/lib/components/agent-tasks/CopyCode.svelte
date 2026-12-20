@@ -1,6 +1,6 @@
 <!--
   portal#1052 — a mono value with a copy button: a task id, or the CLI line
-  that reads it (`hadron team task get <id>`). Tasks have no URN, so the id is
+  that reads it (`amalit team task get <id>`). Tasks have no URN, so the id is
   what a reader pastes.
 
   portal#1415 item 2: an optional short VISIBLE name ("Handle", "ID", "CLI")

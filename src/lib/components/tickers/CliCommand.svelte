@@ -1,6 +1,6 @@
 <!--
   portal#1496 (MCP cut P1): one change the portal does not make yet, as a
-  sentence and the hadron CLI command to copy, on a line of its own. The
+  sentence and the amalit CLI command to copy, on a line of its own. The
   command breaks anywhere, so a long URN wraps inside its column.
 -->
 <script lang="ts">

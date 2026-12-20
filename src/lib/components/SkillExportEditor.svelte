@@ -381,7 +381,7 @@
   {/if}
 
   <!--
-    #878 item 6: the old footnote named `hadron skill export`, and few users
+    #878 item 6: the old footnote named `amalit skill export`, and few users
     will ever install the CLI. Say only what is true on this page.
   -->
   <p class="border-t border-zinc-200 pt-2 text-xs text-zinc-500 dark:border-zinc-800">

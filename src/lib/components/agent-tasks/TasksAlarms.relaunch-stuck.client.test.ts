@@ -72,7 +72,7 @@ describe('task-less relaunch-stuck alarm (portal#2931)', () => {
       const form = target.querySelector('form[method="POST"]');
       expect(form).not.toBeNull();
       expect((form!.querySelector('input[name="eventId"]') as HTMLInputElement).value).toBe('alarm-1');
-      expect(target.textContent).toContain('hadron team alarm ack alarm-1');
+      expect(target.textContent).toContain('amalit team alarm ack alarm-1');
     } finally { unmount(); }
   });
 });

@@ -31,7 +31,7 @@ describe('hadron-instructions.md (#986)', () => {
 
 /**
  * portal#1496 (MCP cut P1, rulings D1, D2, D4): team workers bind, recover and
- * post through the hadron CLI. The text describes that path; it runs nothing.
+ * post through the amalit CLI. The text describes that path; it runs nothing.
  */
 describe('hadron-instructions.md sends team workers to the CLI (#1496)', () => {
   const sentences = instructions.split(/(?<=[.!?])\s+|\n\s*\n/);
@@ -47,16 +47,16 @@ describe('hadron-instructions.md sends team workers to the CLI (#1496)', () => {
   });
 
   it('names the CLI commands for a new binding, recovery and team chat', () => {
-    expect(instructions).toContain('`hadron team session start --as <worker>`');
-    expect(instructions).toContain('`hadron team session whoami --check`');
-    expect(instructions).toContain('`hadron team worker get <worker>`');
-    expect(instructions).toContain('`hadron team chat post <message>`');
+    expect(instructions).toContain('`amalit team session start --as <worker>`');
+    expect(instructions).toContain('`amalit team session whoami --check`');
+    expect(instructions).toContain('`amalit team worker get <worker>`');
+    expect(instructions).toContain('`amalit team chat post <message>`');
   });
 
   // hrn:node:hadronmemory.com:specs:cor:agt:020:03: plain start resumes the one live session or redeems the one
   // claim; when it lists several, the person chooses.
   it('recovers with a plain start, and the person picks among several', () => {
-    const recovery = sentences.find((s) => s.includes('`hadron team session start` with no `--as`')) ?? '';
+    const recovery = sentences.find((s) => s.includes('`amalit team session start` with no `--as`')) ?? '';
     expect(recovery).toMatch(/resumes your one live worker session/);
     expect(recovery).toMatch(/redeems your one resume claim/);
     expect(recovery).toMatch(/ask the person which one, never pick/);

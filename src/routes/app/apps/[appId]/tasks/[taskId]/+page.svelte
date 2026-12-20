@@ -26,6 +26,7 @@
   import TaskActionBar from '$lib/components/agent-tasks/TaskActionBar.svelte';
   import { fmtRunTime } from '$lib/flow/runs';
   import { splitAt, t } from '$lib/i18n/t';
+  import { sessionEndResolutionLabel } from '$lib/agent-tasks/session-end';
   import { outcomeClass, sourceKind, taskDisplayState } from '$lib/agent-tasks/status';
   import TaskPriorityFallback from '$lib/components/agent-tasks/TaskPriorityFallback.svelte';
   import LazySection from '$lib/components/agent-tasks/LazySection.svelte';
@@ -111,15 +112,6 @@
     return parts.join(', ');
   });
 
-  const resolutionLabel = (r: string | null) =>
-    r === 'ENDED'
-      ? t('app.tasks.session-end.ended', 'Ended')
-      : r === 'END_ISSUED'
-        ? t('app.tasks.session-end.issued', 'End issued to host')
-        : r === 'NO_LIVE_HOST'
-          ? t('app.tasks.session-end.no-host', 'No live host')
-          : null;
-
   /** The task's own people, so its history can name a person an event names by id only. */
   const people = $derived(
     Object.fromEntries(
@@ -173,7 +165,7 @@
            anonymous "Copy" buttons to a sighted reader. -->
       <CopyCode value={task.handle} label={t('app.tasks.copy-handle', 'Copy the task handle')} name={t('app.tasks.copy-name-handle', 'Handle')} />
       <CopyCode value={task.id} label={t('app.tasks.copy-id', 'Copy the task id')} name={t('app.tasks.copy-name-id', 'ID')} />
-      <CopyCode value="hadron team task get {task.id}" label={t('app.tasks.copy-cli', 'Copy the CLI command that reads this task')} name={t('app.tasks.copy-name-cli', 'CLI')} />
+      <CopyCode value="amalit team task get {task.id}" label={t('app.tasks.copy-cli', 'Copy the CLI command that reads this task')} name={t('app.tasks.copy-name-cli', 'CLI')} />
     </div>
   </div>
 
@@ -301,7 +293,7 @@
             {t('app.tasks.fact.session-asked', 'Asked {asked}, due {due}', {
               asked: fmtRunTime(task.sessionEndRequest.requestedAt),
               due: fmtRunTime(task.sessionEndRequest.dueAt),
-            })}{#if resolutionLabel(task.sessionEndRequest.resolution)}: {resolutionLabel(task.sessionEndRequest.resolution)}{/if}
+            })}{#if sessionEndResolutionLabel(task.sessionEndRequest.resolution)}: {sessionEndResolutionLabel(task.sessionEndRequest.resolution)}{/if}
           </span>
         {/if}
       </dd>

@@ -4633,7 +4633,7 @@ export const NODE_OUTGOING_EDGES_QUERY = /* GraphQL */ `
 
 // Server-rendered single-node export (#421 / hadron-server #386). The server
 // owns the format — full:true is the canonical file (byte-identical to
-// `hadron node export`), full:false renders the selected presentation sections.
+// `amalit node export`), full:false renders the selected presentation sections.
 export const NODE_EXPORT_QUERY = /* GraphQL */ `
   query NodeExport($ref: ID!, $format: NodeExportFormat, $full: Boolean, $sections: [NodeExportSection!]) {
     nodeExport(ref: $ref, format: $format, full: $full, sections: $sections) {
@@ -5530,7 +5530,7 @@ export const SET_USER_API_KEY_HIDDEN_MUTATION = /* GraphQL */ `
 
 // ---------------------------------------------------------------------------
 // Access check (#375) — backs the "Check access" command page. Mirrors the CLI
-// `hadron access check <user> <resource>`; see hadron-server effectiveAccess.
+// `amalit access check <user> <resource>`; see hadron-server effectiveAccess.
 // ---------------------------------------------------------------------------
 
 export const EFFECTIVE_ACCESS_QUERY = /* GraphQL */ `
@@ -5560,7 +5560,7 @@ export const EFFECTIVE_ACCESS_QUERY = /* GraphQL */ `
 
 // ---------------------------------------------------------------------------
 // Merge node (#395) — backs the "Merge node" command page. Mirrors the CLI
-// `hadron node merge`; folds a source node into a target. See hadron-server
+// `amalit node merge`; folds a source node into a target. See hadron-server
 // mergeNodes / MergeNodesInput / NodeMergeField.
 // ---------------------------------------------------------------------------
 
@@ -5577,7 +5577,7 @@ export const MERGE_NODES_MUTATION = /* GraphQL */ `
 
 // ---------------------------------------------------------------------------
 // Merge memory (#396) — backs the "Merge memory" command page. Mirrors the CLI
-// `hadron memory merge`; empties a source memory into a target. See
+// `amalit memory merge`; empties a source memory into a target. See
 // hadron-server mergeMemories / MergeMemoriesInput.
 // ---------------------------------------------------------------------------
 
