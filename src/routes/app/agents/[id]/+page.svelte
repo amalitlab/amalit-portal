@@ -831,9 +831,10 @@
     const actions: NodeMenuAction[] = [];
     // Keep the existing org-only install route/audience.
     if (org) actions.push({ id: 'install', label: t('agent.actions.install', 'Install into app'), href: `/app/orgs/${encodeURIComponent(org.id)}/agents/install/${encodeURIComponent(agent.id)}` });
+    // portal#3448: a non-PUBLIC clone is for whoever manages the Agent in their own right; the server refuses a platform admin by that role alone.
     // #1262: clone into an organization the caller administers. The eligible-org
     // list is a hint; the server's ADMIN gate on the target is authoritative.
-    if (showCloneEntry({ visibility: agent.visibility, canManage: !!data.canManageAgent, eligibleCount: eligibleCloneTargets(navOrgs, data.currentUserId).length })) {
+    if (showCloneEntry({ visibility: agent.visibility, canManage: !!data.managesInOwnRight, eligibleCount: eligibleCloneTargets(navOrgs, data.currentUserId).length })) {
       actions.push({ id: 'clone', label: t('agent.actions.clone', 'Clone to organization'), href: `/app/agents/${encodeURIComponent(agent.id)}/clone` });
     }
     if (hasConversations) actions.push({ id: 'conversations', label: t('agent.actions.conversations', 'Conversation editor'), href: `/app/agents/${encodeURIComponent(agent.id)}/conversations` });

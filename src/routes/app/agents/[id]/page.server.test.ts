@@ -1204,7 +1204,7 @@ it('gives the inheritance forms distinct stable ids among all loaded forms', asy
 });
 
 it('self-audits the actual loaded Agent by full URN, never its ambiguous id', async () => {
-  routeMock({ agent: { data: { agent: { ...personalAgent, urn: 'hrn:agent:example.com:child' } } } });
+  routeMock({ agent: { data: { agent: { ...personalAgent, ownerUserId: 'me', urn: 'hrn:agent:example.com:child' } } } });
   const fallback = mockRequest.getMockImplementation()!;
   mockRequest.mockImplementation(async (query: string, variables: Record<string, unknown>) => {
     if (query === SELF_AGENT_MANAGE_QUERY) {
@@ -1229,11 +1229,14 @@ describe('/app/agents/[id] — add a bundled agent (#1173)', () => {
   async function loadCandidates(orgAgents: { data?: unknown; error?: unknown }, agentOver: Record<string, unknown> = {}) {
     routeMock({
       agent: { data: { agent: { ...agentInA, ...agentOver } } },
-      myOrgs: { data: { organizations: [orgA] } },
+      myOrgs: { data: { organizations: [{ ...orgA, members: [{ id: 'm-viewer', role: 'ADMIN', user: { id: 'viewer' } }] }] } },
       orgAgents,
     });
     const load = await importLoad();
-    return (await load(ev({ agentId: 'agent-aaa' }))) as {
+    // portal#3448: bundling is offered to an org ADMIN or OWNER, so the viewer is one.
+    const event = ev({ agentId: 'agent-aaa' });
+    Object.assign(event.locals, { user: { id: 'viewer' } });
+    return (await load(event)) as {
       bundleCandidates: Array<{ id: string }>;
       bundleCandidatesError: boolean;
       nextImportPosition: number;
@@ -1430,7 +1433,7 @@ describe('portal#3460 the agent page and its system memory read', () => {
 });
 
 // portal#3448: the server refuses a platform admin who does not manage the Agent in their own
-// right (cor:dmo:050:13, hadron-server#7074) the base and index pickers, bundling, and cloning a
+// right (hrn:node:hadronmemory.com:specs:cor:dmo:050:13, hadron-server#7074) the base and index pickers, bundling, and cloning a
 // non-PUBLIC Agent. `effectiveAccess.canManage` still says yes to that admin, so the loader
 // decides from who owns the Agent.
 describe('/app/agents/[id] — the Agent-shaping controls follow managing in your own right (#3448)', () => {
