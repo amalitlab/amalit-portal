@@ -433,7 +433,7 @@ const widths = cellWidth !== null ? [cellWidth] : [PHONE_WIDTH, 1280];
     await row.getByRole('button',{name:'Cancel',exact:true}).click();
    } else if (kind === 'alarms') {
     await page.evaluate(()=>{window.copied=[]; Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>window.copied.push(value)}})});
-    await target.click(); assert.deepEqual(await page.evaluate(()=>window.copied),['hadron team alarm ack fixture-alarm']);
+    await target.click(); assert.deepEqual(await page.evaluate(()=>window.copied),['amalit team alarm ack fixture-alarm']);
    } else {
     assert.equal(await target.getAttribute('href'),'/app/apps/fixture/runs/fixture-run');
     const copy = page.getByRole('button',{name:'Copy URN',exact:true});
