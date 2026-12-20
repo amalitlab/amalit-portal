@@ -11,6 +11,7 @@
   import Urn from '$lib/components/Urn.svelte';
   import { memorySlugIsFixed } from '$lib/memory-slug';
   import MarketplaceListingCard from './MarketplaceListingCard.svelte';
+  import { isRestrictedAdmin, isCurrentMember } from './transfer-viewer';
   import DataTable from '$lib/components/table/DataTable.svelte';
   import { createSvelteTable } from '$lib/table/createSvelteTable.svelte';
   import type { PortalColumnDef } from '$lib/table/features';
@@ -138,12 +139,24 @@
       (isOwnerOnly ? ownerIsViewer :
         data.transferCanDelete || (g.organizationId !== null && (platformAdmin || myMember?.role === 'ADMIN' || myMember?.role === 'OWNER'))),
   );
+  // #3414: a platform admin who could not move this memory without the role is
+  // not offered a move that lets them in (hadron-server#7046). The server stays the gate.
+  const restrictedAdmin = $derived(isRestrictedAdmin({
+    viewerId: data.user?.id,
+    platformAdmin: !!platformAdmin,
+    memoryUserId: g.userId,
+    owningOrgRole: myMember?.role,
+    grants: data.transferGrants,
+  }));
   const destinationOrgs = $derived(
     data.allOrgs.filter((org) =>
       org.id !== g.organizationId &&
-      (platformAdmin || org.members?.some((member) => member.user?.id === data.user?.id && (member.role === 'ADMIN' || member.role === 'OWNER'))),
+      (restrictedAdmin
+        ? !isCurrentMember(org, data.user?.id)
+        : platformAdmin || org.members?.some((member) => member.user?.id === data.user?.id && (member.role === 'ADMIN' || member.role === 'OWNER'))),
     ),
   );
+  const suggestOwnAccount = $derived(!restrictedAdmin);
   type TransferSelection = { destinationKind: 'org' | 'user'; destinationRef: string; targetClass: 'knowledge' | 'group' | 'personal' | 'private'; resetGroupMembers: boolean };
   type TransferAction = { _kind?: string; transferSelection?: TransferSelection; transferPreview?: MemoryOwnerTransferPreview; transferError?: string };
   const transferAction = $derived(form as TransferAction | null);
@@ -156,13 +169,13 @@
   const defaultDestination = untrack(() => destinationOrgs[0]?.id);
   const defaultTransferKind = 'org' as const;
   let transferKind = $state<TransferSelection['destinationKind']>(selection?.destinationKind ?? defaultTransferKind);
-  let transferRef = $state(untrack(() => selection?.destinationRef ?? (defaultTransferKind === 'org' ? defaultDestination ?? '' : data.user?.id ?? '')));
+  let transferRef = $state(untrack(() => selection?.destinationRef ?? (defaultTransferKind === 'org' && !restrictedAdmin ? defaultDestination ?? '' : '')));
   let transferClass = $state<TransferSelection['targetClass']>(selection?.targetClass ?? (defaultTransferKind === 'org' ? 'knowledge' : 'personal'));
   let resetGroupMembers = $state(selection?.resetGroupMembers ?? false);
   let transferFilter = $state('');
   function pickTransferKind(event: Event) {
     transferKind = (event.currentTarget as HTMLSelectElement).value as TransferSelection['destinationKind'];
-    transferRef = transferKind === 'org' ? destinationOrgs[0]?.id ?? '' : data.user?.id ?? '';
+    transferRef = transferKind === 'org' ? (restrictedAdmin ? '' : destinationOrgs[0]?.id ?? '') : (suggestOwnAccount ? data.user?.id ?? '' : '');
     transferClass = transferKind === 'org' ? 'knowledge' : 'personal';
   }
   // SvelteKit reuses this page on a [id] navigation. Reset the raw transfer
@@ -172,7 +185,7 @@
     if (g.id === seededTransferId) return;
     seededTransferId = g.id;
     transferKind = 'org';
-    transferRef = destinationOrgs[0]?.id ?? '';
+    transferRef = restrictedAdmin ? '' : destinationOrgs[0]?.id ?? '';
     transferClass = 'knowledge';
     resetGroupMembers = false;
   });
@@ -1489,7 +1502,7 @@
         {/if}
       </LiveRegion>
       <p class="mb-4 text-sm text-zinc-600 dark:text-zinc-400">
-        {t('memory-transfer.intro', 'Preview the new URN and dependent records before moving this memory. The destination must be an organization you administer or your own user account.')}
+        {restrictedAdmin ? t('memory-transfer.intro-admin', 'Preview the new URN and dependent records before moving this memory. As a platform admin you can move this memory to another person, or to an organization you don\'t belong to.') : t('memory-transfer.intro', 'Preview the new URN and dependent records before moving this memory. The destination must be an organization you administer or your own user account.')}
       </p>
       {#if g.class === 'private'}
         <p class="mb-4 text-sm text-zinc-600 dark:text-zinc-400">
@@ -1558,22 +1571,22 @@
               {/each}
             </datalist>
             <datalist id="transfer-users">
-              {#if data.user?.handle}<option value={`hrn:user:${data.user.handle}`}>{t('memory-transfer.my-account', 'My account')}</option>{/if}
+              {#if suggestOwnAccount && data.user?.handle}<option value={`hrn:user:${data.user.handle}`}>{t('memory-transfer.my-account', 'My account')}</option>{/if}
             </datalist>
-            <p class="mt-1 text-xs text-zinc-500">{t('memory-transfer.destination-hint', 'Organization suggestions are shown above; you can enter another URN or ID. User transfers require your own account unless you are a platform administrator.')}</p>
+            <p class="mt-1 text-xs text-zinc-500">{restrictedAdmin ? t('memory-transfer.destination-hint-admin', 'Enter the URN or ID of another person or of an organization you don\'t belong to.') : t('memory-transfer.destination-hint', 'Organization suggestions are shown above; you can enter another URN or ID. User transfers require your own account unless you are a platform administrator.')}</p>
           </div>
           <div>
             <label for="transfer-class" class="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('memory-transfer.target-class', 'Target class')}</label>
             <select id="transfer-class" name="targetClass" bind:value={transferClass} class={inputClass} required>
               {#if transferKind === 'org'}
                 <option value="knowledge">{t('memory-transfer.knowledge', 'Knowledge')}</option>
-                <option value="group">{t('memory-transfer.group', 'Group')}</option>
+                {#if !restrictedAdmin}<option value="group">{t('memory-transfer.group', 'Group')}</option>{/if}
               {:else}
                 <option value="personal">{t('memory-transfer.personal', 'Personal')}</option>
                 <option value="private">{t('memory-transfer.private', 'Private')}</option>
               {/if}
             </select>
-            <p class="mt-1 text-xs text-zinc-500">{transferKind === 'org' ? t('memory-transfer.org-class-hint', 'Organization memories use the knowledge or group class.') : t('memory-transfer.user-class-hint', 'User memories use the personal or private class.')}</p>
+            <p class="mt-1 text-xs text-zinc-500">{transferKind === 'org' ? (restrictedAdmin ? t('memory-transfer.org-class-hint-admin', 'Organization memories use the knowledge class.') : t('memory-transfer.org-class-hint', 'Organization memories use the knowledge or group class.')) : t('memory-transfer.user-class-hint', 'User memories use the personal or private class.')}</p>
           </div>
           {#if g.class === 'group'}
             <label class="flex items-start gap-2 text-sm text-zinc-700 dark:text-zinc-300">
