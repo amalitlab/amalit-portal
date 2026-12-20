@@ -691,6 +691,13 @@
   let searchMeta = $state<Record<string, SearchHitMeta>>({}); // #432 nodeId → relevance/stale meta
   let searchDeletedIds = $state<string[]>([]); // #1161 ids the server reports deleted (Include deleted)
   let searchSeq = 0; // monotonic — drops out-of-order responses
+  // portal#3476: Show more. `lastSearch` is the request that produced the list (a press repeats it at the next offset),
+  // `searchFetched` the rows the server has sent so far (the next offset: a repeat dropped by id still counts).
+  let lastSearch: { body: Record<string, unknown> } | null = null;
+  let searchFetched = 0;
+  let searchLoadingMore = $state(false);
+  let searchNoMore = $state(false); // an empty next page: nothing follows, said plainly
+  let moreController: AbortController | null = null;
 
   // #589: the sortProperty payload in the server's shape (array path). Derived
   // from primitive state so its identity only changes when the inputs do.
@@ -736,11 +743,16 @@
   ) {
     if (memoryIds.length === 0) { setServerResults([]); searching = false; return; }
     const seq = ++searchSeq;
+    moreController?.abort();
     searching = true;
     searchError = null;
     searchNote = null;
     searchNeedsIndex = false;
     searchCapped = false;
+    searchLoadingMore = false;
+    searchNoMore = false;
+    lastSearch = null;
+    searchFetched = 0;
     searchSnippets = {};
     searchMeta = {};
     searchDeletedIds = [];
@@ -748,16 +760,19 @@
       // portal#3363: a search asks for every node type unless the reader chose some (the door drops `allNodeTypes` when
       // `filter.nodeTypes` is set), because hadron-server#6861 makes an unqualified search return knowledge types only.
       // What the list SHOWS is still `isHiddenType`'s call: `allNodeTypes` the prop is what lifts the hidden toggle.
+      const request = { query: q, mode, memoryIds, filter, sort, sortProperty, fields, ...(scopedBrowse ? { scopedBrowse: true } : {}), allNodeTypes: true };
       const res = await fetch('/api/nodes/search', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: q, mode, memoryIds, filter, sort, sortProperty, fields, ...(scopedBrowse ? { scopedBrowse: true } : {}), allNodeTypes: true }),
+        body: JSON.stringify(request),
         signal,
       });
       const data = await res.json() as ServerSearchResponse;
       if (seq !== searchSeq) return; // a newer request superseded this one
       if (!res.ok) { searchError = data.error ?? 'Search failed'; setServerResults([]); return; }
       setServerResults(data.nodes ?? []);
+      lastSearch = { body: request };
+      searchFetched = (data.nodes ?? []).length;
       searchNote = data.note ?? null;
       searchNeedsIndex = data.reason === 'no_vector_index' || data.degraded?.includes('no_vector_index') === true;
       searchCapped = !!data.capped;
@@ -771,6 +786,47 @@
       setServerResults([]);
     } finally {
       if (seq === searchSeq) searching = false;
+    }
+  }
+
+  // portal#3476: Show more appends the next page of the search on screen. It repeats that search's own request at the
+  // next offset, so a query, filter or sort the reader has since typed cannot leak into an older list. A node the list
+  // already holds is dropped by id (offset pages of a vector search are not stable) and no order across pages is
+  // promised. A new search, or leaving the server view, supersedes it through `searchSeq`.
+  async function loadMoreResults() {
+    const request = lastSearch;
+    if (!request || !searchCapped || searchLoadingMore || searching || serverResults === null) return;
+    const seq = searchSeq;
+    const controller = new AbortController();
+    moreController = controller;
+    searchLoadingMore = true;
+    searchError = null;
+    try {
+      const res = await fetch('/api/nodes/search', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...request.body, offset: searchFetched }),
+        signal: controller.signal,
+      });
+      const data = await res.json() as ServerSearchResponse;
+      if (seq !== searchSeq) return;
+      if (!res.ok) { searchError = data.error ?? t('search.failed', 'Search failed'); return; }
+      const sent = data.nodes ?? [];
+      const held = new Set((serverResults ?? []).map((n) => n.id));
+      setServerResults([...(serverResults ?? []), ...sent.filter((n) => !held.has(n.id))]);
+      searchFetched += sent.length;
+      searchCapped = !!data.capped;
+      searchNoMore = sent.length === 0;
+      searchSnippets = { ...searchSnippets, ...(data.snippets ?? {}) };
+      searchMeta = { ...searchMeta, ...(data.meta ?? {}) };
+      if (Array.isArray(data.deletedIds)) searchDeletedIds = [...new Set([...searchDeletedIds, ...data.deletedIds])];
+    } catch (e) {
+      if (e instanceof Error && e.name === 'AbortError') return;
+      if (seq !== searchSeq) return;
+      searchError = e instanceof Error ? e.message : t('search.failed', 'Search failed');
+    } finally {
+      if (moreController === controller) moreController = null;
+      if (seq === searchSeq) searchLoadingMore = false;
     }
   }
 
@@ -843,6 +899,7 @@
       clearTimeout(timer);
       searchSeq++; // invalidate even a transport that ignores abort, before the next debounce
       controller.abort(); // cancel an in-flight fetch on new keystroke / destroy
+      moreController?.abort(); // and a Show more page of the list being replaced
     };
   });
 
@@ -1664,9 +1721,19 @@
 
   <!-- #429: the server result set is capped — say so instead of implying these
        are all the matches. -->
-  {#if serverResults !== null && searchCapped}
-    <div class="text-xs text-amber-800 dark:text-amber-400">
-      Showing the first {(serverResults?.length ?? 0).toLocaleString()} matches — narrow the filters to see fewer.
+  {#if serverResults !== null && (searchCapped || searchNoMore)}
+    <div class="flex flex-wrap items-center gap-2 text-xs text-amber-800 dark:text-amber-400" aria-live="polite">
+      {#if searchCapped}
+        <span>{t('memory-browser.search-first-matches', 'Showing the first {count} matches. Narrow the filters to see fewer.', { count: (serverResults?.length ?? 0).toLocaleString() })}</span>
+        <button
+          type="button"
+          onclick={loadMoreResults}
+          disabled={searchLoadingMore}
+          class="rounded border border-zinc-300 px-2 py-0.5 font-medium text-zinc-700 hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-800"
+        >{t('memory-browser.show-more', 'Show more')}</button>
+      {:else}
+        <span>{t('memory-browser.search-no-more', 'No more matches.')}</span>
+      {/if}
     </div>
   {/if}
 

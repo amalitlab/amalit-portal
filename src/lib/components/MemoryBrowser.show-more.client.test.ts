@@ -75,7 +75,7 @@ async function press(target: HTMLElement) {
 
 describe('#3476: Show more under a capped server search', () => {
   it('offers Show more, says the list is the first matches, and appends the next 20 on a press', async () => {
-    serve = (body) => (body.offset ? page(20, 20, false) : page(0, 20, true));
+    serve = (body) => (body.offset ? page(20, 20, true) : page(0, 20, true));
     const { target } = mountBrowser();
     await search(target, 'kelp');
     expect(rows(target)).toHaveLength(20);
@@ -85,7 +85,8 @@ describe('#3476: Show more under a capped server search', () => {
 
     await press(target);
     expect(searchBodies().at(-1)).toMatchObject({ query: 'kelp', offset: 20 });
-    expect(rows(target)).toHaveLength(40);
+    // The list is windowed, so the count the notice gives is the whole list; the rows already shown stay first.
+    expect(target.textContent).toContain('Showing the first 40 matches');
     expect(rows(target).slice(0, 2)).toEqual(['Hit 0', 'Hit 1']);
   });
 
@@ -145,7 +146,7 @@ describe('#3476: Show more under a capped server search', () => {
     serve = async (body) => {
       if (!body.offset) return page(0, 20, true);
       await gate;
-      return page(20, 20, false);
+      return page(20, 20, true);
     };
     const { target } = mountBrowser();
     await search(target, 'kelp');
@@ -162,7 +163,7 @@ describe('#3476: Show more under a capped server search', () => {
     await tick();
     flushSync();
     expect(searchBodies().filter((b) => b.offset === 20)).toHaveLength(1);
-    expect(rows(target)).toHaveLength(40);
+    expect(target.textContent).toContain('Showing the first 40 matches');
   });
 
   it('a new query starts again at the first page and drops a stale page of the old one', async () => {
