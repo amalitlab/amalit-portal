@@ -93,6 +93,13 @@ try {
     [':is(a, fieldset) { min-width: 0; }', ':is(a, fieldset) { min-width: 0; }'],
     ['fieldset { min-width: 0; color: red; }', 'fieldset { min-width: 0; color: red; }'],
     ['@import url(x.css); fieldset { min-width: 0; }', '@import url(x.css);'],
+    // portal#3531 (BLIND): a comment is skipped only as one comment; two comments with a selector between them are not one.
+    ['a { } /* x */ b, /* c */ fieldset { min-width: 0; }', 'a { } /* x */ b, /* c */ fieldset { min-width: 0; }'],
+    ['@media (min-width: 1px) { fieldset { min-width: 0; } }', '@media (min-width: 1px) { }'],
+    ['@supports (display: grid) { fieldset { min-width: 0; } }', '@supports (display: grid) { }'],
+    ['@layer base { /* c */ fieldset { min-width: 0; } }', '@layer base { /* c */ }'],
+    ['a { } /* c */ fieldset { min-width: 0; }', 'a { } /* c */'],
+    ['@import url(x.css); /* c */ fieldset { min-width: 0; }', '@import url(x.css); /* c */'],
   ]) {
     const got = squash(stripGlobalFieldsetRule(input));
     if (got !== want) failures.push(`strip fixture: ${JSON.stringify(input)} became ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`);
