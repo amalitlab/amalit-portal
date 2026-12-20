@@ -33,10 +33,11 @@ function files(dir: string): string[] {
   });
 }
 
-describe('the CLI binary name in src/ and scripts/', () => {
+describe('the CLI binary name in src/, scripts/ and CLAUDE.md', () => {
   it('leaves no `hadron <command>` behind', () => {
     const left: string[] = [];
-    for (const f of [...files(SRC), ...files(SCRIPTS)]) {
+    // CLAUDE.md is what agents copy commands from; AGENTS.md is a symlink to it.
+    for (const f of [...files(SRC), ...files(SCRIPTS), join(ROOT, 'CLAUDE.md')]) {
       if (f === SELF) continue;
       readFileSync(f, 'utf8')
         .split('\n')
