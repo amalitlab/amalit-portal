@@ -270,8 +270,8 @@
   // exists to close, so an id check is the wrong instrument: the question is not
   // "same conversation?" but "same loaded window?".
   //
-  // `resetScrollback` is the single place a window begins, so bumping the
-  // counter there covers resume, start, and delete without a per-path guard.
+  // `setScrollback` is the single place a window begins (`resetScrollback` and `clearScrollback` both end there), so
+  // bumping the counter there covers resume, start, and delete without a per-path guard.
   // It guards the SCROLL-UP only. A turn is fenced by `chatEpoch` below, never by this.
   let windowGeneration = $state(0);
 
@@ -300,12 +300,21 @@
   type ScrollbackPage = { messages: ChatMessage[]; hasOlder?: boolean };
 
   /** A read of a chat landed: its rows are the window now. This never moves `chatEpoch` (portal#3464). */
-  function resetScrollback(page: ScrollbackPage | null) {
-    olderCursor = page ? olderCursorFrom(page.messages) : null;
-    hasOlder = page?.hasOlder ?? false;
+  function resetScrollback(page: ScrollbackPage) {
+    setScrollback(olderCursorFrom(page.messages), page.hasOlder ?? false);
+  }
+
+  /** The window is emptied: no rows, no older page. Only `beginChat` does this, together with the epoch. */
+  function clearScrollback() {
+    setScrollback(null, false);
+  }
+
+  // The one place a window begins. Every reset starts a new window, which invalidates any scroll-up already
+  // in flight against the old one.
+  function setScrollback(cursor: number | null, more: boolean) {
+    olderCursor = cursor;
+    hasOlder = more;
     loadingOlder = false;
-    // Every reset starts a new window, which invalidates any scroll-up already
-    // in flight against the old one.
     windowGeneration += 1;
   }
 
@@ -315,7 +324,7 @@
    */
   function beginChat() {
     chatEpoch += 1;
-    resetScrollback(null);
+    clearScrollback();
   }
 
   /**
@@ -704,7 +713,7 @@
     const text = input.trim();
     if (!text || !activeChatId || sending) return;
     const chatId = activeChatId;
-    // portal#916: the window this turn was issued in. A chat id is not unique over time (leave and reopen the same
+    // portal#916: the chat epoch this turn was issued in. A chat id is not unique over time (leave and reopen the same
     // chat and it is a new chat epoch), so the fence is captured HERE, when the turn is issued, never after its response.
     const issuedEpoch = chatEpoch;
     input = '';
@@ -855,9 +864,9 @@
    * portal#916: a turn the server half-saved (reply and counter saved, extraction refused, stage not run).
    * Reloads the conversation through the same resume read, shows the route's fixed message as a notice, keeps the
    * current stage (no toast), and NEVER touches `input`: the sent text is not put back, and a draft the user typed
-   * since stays. Applies only to the chat the turn belonged to, and to the chat epoch it was sent in.
+   * since stays. Applies only to the chat the turn belonged to, and to the chat epoch it was sent in: `epoch` is the
+   * chat epoch the caller says this turn belongs to, and the chat must also still be the one on screen.
    */
-  /** `epoch` is the chat epoch the caller says this turn belongs to; the chat must also still be the one on screen. */
   async function handlePartialTurn(chatId: string, epoch: number, notice: string | null) {
     // An old turn belongs to the chat epoch it was issued in: if the user left and reopened the chat since, the fresh
     // window already loaded the saved messages and this turn must neither reload it again nor explain itself there.
@@ -1341,6 +1350,7 @@
            every unit test, and silently does nothing (#799). -->
       <div
         bind:this={messagesEl}
+        data-testid="agent-chat-messages"
         onscroll={maybeLoadOlder}
         class="min-h-0 flex-1 space-y-3 overflow-y-auto px-4 py-4"
       >

@@ -19,6 +19,11 @@ const CHOICES: ChatAiChoiceOption[] = [
   { value: 'cfg-fast', name: 'fast', provider: 'anthropic', model: 'haiku', isDefault: false, isAppChatbotConfig: true, unavailableReason: null },
 ];
 
+// portal#3485: the two rows the #3464 reads answer with: the chat as it stood before the save, and the reply the save
+// added. (Not "old": the scroll-up page below is the OLDER page, a different thing.)
+const BEFORE_SAVE_ROW = { role: 'user', content: 'hello there', seq: 1, createdAt: '2026-12-07T00:00:00Z' };
+const SAVED_ROW = { role: 'assistant', content: 'the saved reply', seq: 2, createdAt: '2026-12-07T00:00:01Z' };
+
 let resumeGate: Promise<void> | null = null;
 // portal#3464: per read, so a test can hold one resume read and let another through, and have each answer differ.
 // `n` counts the resume reads of this test, from 1.
@@ -27,13 +32,12 @@ let resumeMessages: ((n: number) => Array<Record<string, unknown>>) | null = nul
 let resumeHasOlder = false;
 // portal#3485: a read that answers 500 (the reload of a partial turn failing while another read of the chat succeeds).
 let resumeFails: ((n: number) => boolean) | null = null;
-// portal#3485: a held scroll-up page. `olderGate` parks the /older request; `olderMessages` is its page.
-let olderGate: Promise<void> | null = null;
+// portal#3485: the scroll-up page the /older request answers with.
 let olderMessages: Array<Record<string, unknown>> = [];
-// portal#3485: requests the stub has taken and not yet answered, as tokens in a set that `stub()` empties for each test:
+// portal#3485: requests the stub has taken and not yet answered, as tokens (each with its URL) in a map that `stub()` empties for each test:
 // an earlier test's parked turn is never answered, and must not count here. A held request counts, so `idle()` is only
 // meaningful once every gate has been released.
-const inflight = new Set<symbol>();
+const inflight = new Map<symbol, string>();
 let startGate: Promise<void> | null = null;
 let startAnswer: Record<string, unknown> = {};
 let listed: Array<Record<string, unknown>> = [];
@@ -45,7 +49,7 @@ function stub(turn: Turn) {
   inflight.clear();
   vi.stubGlobal('fetch', vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const token = Symbol('request');
-    inflight.add(token);
+    inflight.set(token, String(input).replace(/\?.*/, ''));
     try { return await answerFetch(input, init, turn); } finally { inflight.delete(token); }
   }));
 }
@@ -59,7 +63,6 @@ async function answerFetch(input: RequestInfo | URL, init: RequestInit | undefin
     return json({ chatId: 'chats:c1', conversationName: 'c', stageName: 's', welcomeMessage: null, welcomeError: null, scope: 'private', ...startAnswer });
   }
   if (url.includes('/api/agent-chat/older')) {
-    if (olderGate) await olderGate;
     return json({ messages: olderMessages, hasOlder: false });
   }
   if (url.includes('/api/agent-chat/resume')) {
@@ -69,23 +72,20 @@ async function answerFetch(input: RequestInfo | URL, init: RequestInit | undefin
     const held = resumeHold?.(n);
     if (held) await held;
     if (resumeFails?.(n)) return json({ error: 'resume failed' }, 500);
-    const messages = resumeMessages?.(n) ?? [OLD_ROW];
+    const messages = resumeMessages?.(n) ?? [BEFORE_SAVE_ROW];
     return json({ chat: { title: 'c', conversationName: 'c', stageName: 's', scope: 'private', aiConfigChoice: null }, messages, hasOlder: resumeHasOlder });
   }
   if (url.includes('/api/agent-chat/turn')) return turn(body);
   return json({});
 }
-// portal#3485: the two rows the #3464 reads answer with: the chat before the save, and the reply the save added.
-const OLD_ROW = { role: 'user', content: 'hello there', seq: 1, createdAt: '2026-12-07T00:00:00Z' };
-const SAVED_ROW = { role: 'assistant', content: 'the saved reply', seq: 2, createdAt: '2026-12-07T00:00:01Z' };
 const turns = () => bodies.filter((b) => b.url === '/api/agent-chat/turn').map((b) => b.body);
 const box = () => document.querySelector('textarea') as HTMLTextAreaElement;
 const text = () => document.body.textContent ?? '';
 
-async function until(ready: () => boolean, what: string, ms = 2000): Promise<void> {
+async function until(ready: () => boolean, what: string | (() => string), ms = 2000): Promise<void> {
   const deadline = Date.now() + ms;
   while (!ready()) {
-    if (Date.now() > deadline) throw new Error(`timed out after ${ms}ms waiting for ${what}`);
+    if (Date.now() > deadline) throw new Error(`timed out after ${ms}ms waiting for ${typeof what === 'function' ? what() : what}`);
     await wait(5);
   }
   await tick();
@@ -96,11 +96,21 @@ async function until(ready: () => boolean, what: string, ms = 2000): Promise<voi
  * for the wrong reason (nothing had run yet) and cost 60ms on a fast one. Release every gate before calling it.
  */
 async function idle(): Promise<void> {
-  await until(() => inflight.size === 0, 'every request to be answered');
-  await tick(10);
-  await until(() => inflight.size === 0, 'no request started by the answers');
+  const outstanding = () => `every request to be answered; still out: ${[...inflight.values()].join(', ')}`;
+  await until(() => inflight.size === 0, outstanding);
+  await settle();
+  await until(() => inflight.size === 0, () => `no request started by the answers; ${outstanding()}`);
 }
-// Holds read `n` and returns its release. The release is only set once the stub has taken the read, so a test
+// An in-flight token clears when `answerFetch` returns, not when the page has consumed the body or run the effects the
+// answer started. One macrotask lets the body's promise chain finish; `tick(10)` then flushes the effects. Measured on
+// this file at this head: `tick()` in place of `tick(10)`, and no macrotask at all, both pass all 47 tests, so no test
+// here tells them apart; the macrotask and the 10 are margin against a longer chain, not something a test pins.
+async function settle(): Promise<void> {
+  await wait(0);
+  await tick(10);
+}
+// Holds read `n` and returns its release. One hold at a time: it replaces `resumeHold`, so a second call replaces
+// the first and only one read is ever held. The release is only set once the stub has taken the read, so a test
 // that releases early fails here, naming the read, instead of throwing "release is not a function".
 function holdRead(n: number): () => void {
   let release: (() => void) | null = null;
@@ -138,7 +148,6 @@ afterEach(() => {
   resumeMessages = null;
   resumeHasOlder = false;
   resumeFails = null;
-  olderGate = null;
   olderMessages = [];
   startGate = null;
   vi.unstubAllGlobals();
@@ -529,7 +538,7 @@ describe('AgentChat: the server-owned turn (#2994)', () => {
 
       it('when the reopen read answers last with rows from before the save, the newer read\'s rows stay', async () => {
         // read 1 = the first open, 2 = the reopen (before the save), 3 = the partial-turn reload (after it)
-        resumeMessages = (n) => (n >= 3 ? [OLD_ROW, SAVED_ROW] : [OLD_ROW]);
+        resumeMessages = (n) => (n >= 3 ? [BEFORE_SAVE_ROW, SAVED_ROW] : [BEFORE_SAVE_ROW]);
         await sendThenOpenOther();
         const releaseReopen = holdRead(2);
         row('First chat').click();
@@ -543,7 +552,7 @@ describe('AgentChat: the server-owned turn (#2994)', () => {
       });
 
       it('a late success inside a reopen read that predates the save ends on the saved reply, not the old rows', async () => {
-        resumeMessages = (n) => (n >= 3 ? [OLD_ROW, SAVED_ROW] : [OLD_ROW]);
+        resumeMessages = (n) => (n >= 3 ? [BEFORE_SAVE_ROW, SAVED_ROW] : [BEFORE_SAVE_ROW]);
         await sendThenOpenOther();
         const releaseReopen = holdRead(2);
         row('First chat').click();
@@ -557,7 +566,7 @@ describe('AgentChat: the server-owned turn (#2994)', () => {
       });
 
       it('when the reload answers last, its rows replace the reopen read\'s, and the notice shows', async () => {
-        resumeMessages = (n) => (n >= 3 ? [OLD_ROW, SAVED_ROW] : [OLD_ROW]);
+        resumeMessages = (n) => (n >= 3 ? [BEFORE_SAVE_ROW, SAVED_ROW] : [BEFORE_SAVE_ROW]);
         await sendThenOpenOther();
         const releaseReload = holdRead(3);
         row('First chat').click();
@@ -575,15 +584,17 @@ describe('AgentChat: the server-owned turn (#2994)', () => {
     // chat epoch. `chatEpoch` moves when a chat is BEGUN; a read landing or a scroll-up page never moves it.
     describe('the chat epoch fence (portal#3485)', () => {
       const scrollUp = () => {
-        // The scrolling element that holds the messages (the chat list scrolls too): the innermost match.
-        const pane = [...document.querySelectorAll('div')].filter((d) => d.className.includes('overflow-y-auto') && d.textContent?.includes('hello there')).pop();
+        // The message pane (the chat list scrolls too). jsdom does no layout, so its `scrollTop` is 0, which is at the
+        // top: under `LOAD_OLDER_THRESHOLD_PX`, so the scroll event alone makes the component load the older page.
+        const pane = document.querySelector('[data-testid="agent-chat-messages"]');
         expect(pane, 'the message pane').toBeTruthy();
+        expect((pane as HTMLElement).scrollTop).toBe(0);
         pane!.dispatchEvent(new Event('scroll'));
       };
       // Everything the stub holds is the parked turn alone: the reads it was waiting on have answered and applied.
       const onlyTheTurnIsOut = async () => {
-        await until(() => inflight.size === 1, 'only the parked turn to be out');
-        await tick(10);
+        await until(() => inflight.size === 1, () => `only the parked turn to be out; out: ${[...inflight.values()].join(', ')}`);
+        await settle();
       };
       const olderReads = () => bodies.filter((b) => b.url === '/api/agent-chat/older').length;
 
@@ -599,11 +610,17 @@ describe('AgentChat: the server-owned turn (#2994)', () => {
         row('First chat').click();
         await until(() => reads() === 2, 'the reopen read');
         await idle();
-        // Several windows have been begun and read by now, so the window generation is far ahead of the epoch.
+        // Reads have landed since the chat was begun: each one moved the window generation and not the epoch, so the
+        // two differ now. A turn fenced by the window generation would see itself as stale; one fenced by the epoch
+        // (the component's) is in place. The test cannot read either counter; it is the reply landing in place, and
+        // not a reload, that shows which one fences.
+        const readsBefore = reads();
         await send('after the reopen');
         await until(() => text().includes('fresh reply'), 'the reply, in place');
         await idle();
+        expect(reads() - readsBefore).toBe(0);
         expect(reads()).toBe(2);
+        expect(turns()).toHaveLength(1);
         expect(text()).not.toContain('Your message is saved in this chat.');
         expect(box().value).toBe('');
       });
@@ -611,7 +628,7 @@ describe('AgentChat: the server-owned turn (#2994)', () => {
       it('a scroll-up page that lands while a turn is out does not fence it: the saved notice and the reload still show', async () => {
         resumeHasOlder = true;
         olderMessages = [{ role: 'user', content: 'an older line', seq: 0, createdAt: '2026-12-06T00:00:00Z' }];
-        resumeMessages = (n) => (n >= 3 ? [OLD_ROW, SAVED_ROW] : [OLD_ROW]);
+        resumeMessages = (n) => (n >= 3 ? [BEFORE_SAVE_ROW, SAVED_ROW] : [BEFORE_SAVE_ROW]);
         await sendThenOpenOther();
         row('First chat').click();
         await until(() => reads() === 2, 'the reopen read');
@@ -643,7 +660,33 @@ describe('AgentChat: the server-owned turn (#2994)', () => {
         expect(reads()).toBe(3);
       });
 
-      it('reads of two chats that answer out of order end on the chat on screen: the older read does not replace its rows', async () => {
+      // Kills: dropping the `chatEpoch !== epoch` checks in `handlePartialTurn`. The reload read is out when the reader
+      // leaves and comes back to the SAME chat id: a new epoch, whose own read has already shown the saved rows. The
+      // old reload must then neither put its notice up nor reload again.
+      it('a reload still out when the same chat is reopened shows no notice in the reopened chat', async () => {
+        resumeMessages = (n) => (n >= 3 ? [BEFORE_SAVE_ROW, SAVED_ROW] : [BEFORE_SAVE_ROW]);
+        await sendThenOpenOther();
+        row('First chat').click();
+        await until(() => reads() === 2 && text().includes('hello there'), 'the reopen read');
+        const releaseReload = holdRead(3);
+        await land(json({ partialTurn: true, error: 'Your reply was saved here.' }, 409));
+        await until(() => reads() === 3, 'the reload, held');
+        // leave and come back: epochs 2 and 3 of this chat id; read 5 answers with the saved rows
+        row('Other chat').click();
+        await until(() => reads() === 4, 'the other chat read');
+        row('First chat').click();
+        await until(() => reads() === 5 && text().includes('the saved reply'), 'the second reopen read');
+        releaseReload();
+        await idle();
+        expect(text()).toContain('the saved reply');
+        expect(text()).not.toContain('Your reply was saved here.');
+        expect(reads()).toBe(5);
+      });
+
+      // What this pins is `appliedReadSeq` (a read applies only if no later-started read has applied), not the epoch fence:
+      // it still passes with the epoch fence removed. It relies on `openNewChat()` making no resume read of its own, so
+      // the held read of "Other chat" is read 1 and the one of "First chat" is read 2.
+      it('two reads that answer out of order: the one that started earlier does not replace the later one\'s rows', async () => {
         const FIRST_ROW = { role: 'user', content: 'rows of the first chat', seq: 1, createdAt: '2026-12-07T00:00:00Z' };
         const OTHER_ROW = { role: 'user', content: 'rows of the other chat', seq: 1, createdAt: '2026-12-07T00:00:00Z' };
         listed = [
