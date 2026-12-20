@@ -51,11 +51,28 @@ describe('Bundled agents tab — add (#1173)', () => {
       org: { id: 'org-1', name: 'Acme', urn: 'hrn:org:acme.com', members: [], memories: [], agents: [], apps: [] },
       bundledAgents: [{ id: 'x', name: 'X', urn: 'hrn:agent:acme.com:x', description: null, personaRole: null, via: 'Import' }],
       bundleCandidates: [],
+      managesInOwnRight: true,
     });
     tab!.click();
     await tick();
     expect(root.querySelector('form[action="?/addBundledAgent"]')).toBeNull();
     expect(root.textContent).toContain('active license');
+  });
+
+  // portal#3514: a platform admin who does not manage the Agent in their own right is refused bundling, so the sentence
+  // that points at the action (a licence to bundle with) says nothing to them.
+  it('says nothing about bundling to a viewer who may not bundle', async () => {
+    const { root, tab } = await open({
+      org: { id: 'org-1', name: 'Acme', urn: 'hrn:org:acme.com', members: [], memories: [], agents: [], apps: [] },
+      bundledAgents: [{ id: 'x', name: 'X', urn: 'hrn:agent:acme.com:x', description: null, personaRole: null, via: 'Import' }],
+      bundleCandidates: [],
+      managesInOwnRight: false,
+    });
+    tab!.click();
+    await tick();
+    expect(root.querySelector('form[action="?/addBundledAgent"]')).toBeNull();
+    expect(root.textContent).not.toContain('active license');
+    expect(root.textContent).not.toContain('No agent is available to bundle');
   });
 
   it('nothing to add but something bundled: the tab shows, with no add form', async () => {
