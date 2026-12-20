@@ -813,8 +813,11 @@
       if (!res.ok) { searchError = data.error ?? t('search.failed', 'Search failed'); return; }
       const sent = data.nodes ?? [];
       const held = new Set((serverResults ?? []).map((n) => n.id));
+      // The graph re-mounts on a new working set and its teardown clears the selection: keep the reader's node.
+      const kept = graphState.selectedNodeId;
       setServerResults([...(serverResults ?? []), ...sent.filter((n) => !held.has(n.id))]);
       searchFetched += sent.length;
+      if (kept) void tick().then(() => { if (seq === searchSeq && graphState.selectedNodeId === null) graphState.selectedNodeId = kept; });
       // An empty page is the one case where nothing follows is certain, whatever `capped` says.
       searchNoMore = sent.length === 0;
       searchCapped = !searchNoMore && !!data.capped;
@@ -1729,8 +1732,8 @@
         <button
           type="button"
           onclick={loadMoreResults}
-          disabled={searchLoadingMore}
-          class="rounded border border-zinc-300 px-2 py-0.5 font-medium text-zinc-700 hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-800"
+          aria-disabled={searchLoadingMore}
+          class="rounded border border-zinc-300 px-2 py-0.5 font-medium text-zinc-700 hover:bg-zinc-100 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-800"
         >{t('memory-browser.show-more', 'Show more')}</button>
       {:else}
         <span aria-live="polite">{t('memory-browser.search-no-more', 'No more matches.')}</span>

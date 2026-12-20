@@ -160,12 +160,15 @@ describe('#3476: Show more under a capped server search', () => {
     };
     const { target } = mountBrowser();
     await search(target, 'kelp');
-    showMore(target)!.click();
+    const focused = showMore(target)!;
+    focused.focus();
+    focused.click();
     flushSync();
     await vi.advanceTimersByTimeAsync(20);
     flushSync();
     const during = showMore(target);
-    expect(during?.disabled).toBe(true);
+    expect(document.activeElement).toBe(focused);
+    expect(during?.getAttribute('aria-disabled')).toBe('true');
     during!.click();
     flushSync();
     release();
@@ -211,6 +214,6 @@ describe('#3476: Show more under a capped server search', () => {
     await press(target);
     expect(rows(target)).toHaveLength(20);
     expect(target.textContent).toContain('Search failed');
-    expect(showMore(target)?.disabled).toBe(false);
+    expect(showMore(target)?.getAttribute('aria-disabled')).toBe('false');
   });
 });
