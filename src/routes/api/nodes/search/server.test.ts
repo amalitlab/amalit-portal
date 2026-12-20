@@ -353,9 +353,9 @@ describe('/api/nodes/search (#429)', () => {
     [0, 1],
     [-5, 1],
     [7.9, 7],
-    ['20', 200],
-    [Number.NaN, 200],
-  ])('portal#1433: clamps a requested limit of %s to %s', async (limit, sent) => {
+    ['20', 20],
+    [Number.NaN, 20],
+  ])('portal#1433: clamps a requested limit of %s to %s (portal#3476: a missing or unusable one is 20)', async (limit, sent) => {
     mockRequest.mockResolvedValue(findNodesResult(0));
     await POST(ev({ query: 'x', memoryIds: ['m1'], limit }));
     expect(mockRequest.mock.calls[0][1]).toMatchObject({ limit: sent });
@@ -622,8 +622,9 @@ function serveMatches(matches: number, vars: FindVars, hasMore?: boolean | null)
 }
 
 describe('#3098: the first-N flag at the server page cap', () => {
+  // portal#3476: these pin the full 200-row page, which a caller now asks for by name.
   const search = async (body: Record<string, unknown> = {}) =>
-    (await POST(ev({ query: 'kelp', memoryIds: ['m1'], ...body }))).json();
+    (await POST(ev({ query: 'kelp', memoryIds: ['m1'], limit: 200, ...body }))).json();
   const calls = () => mockRequest.mock.calls.map(([, vars]) => vars as Record<string, unknown>);
 
   it.each([
@@ -762,8 +763,9 @@ describe('/api/nodes/search with allNodeTypes (#3096)', () => {
  * (vector, hybrid) the probe stays: null is "unknown", never "no more".
  */
 describe('#3455: hasMore replaces the probe where the server answers', () => {
+  // portal#3476: these pin the full 200-row page, which a caller now asks for by name.
   const search = async (body: Record<string, unknown> = {}) =>
-    (await POST(ev({ query: 'kelp', memoryIds: ['m1'], ...body }))).json();
+    (await POST(ev({ query: 'kelp', memoryIds: ['m1'], limit: 200, ...body }))).json();
   const calls = () => mockRequest.mock.calls.map(([, vars]) => vars as Record<string, unknown>);
 
   it.each([
@@ -805,5 +807,116 @@ describe('#3455: hasMore replaces the probe where the server answers', () => {
     const body = await search({ mode: 'fuzzy' });
     expect(body.capped).toBe(true);
     expect(calls().map((c) => [c.mode, c.offset ?? 0])).toEqual([['vector', 0], ['keyword', 0]]);
+  });
+});
+
+/**
+ * portal#3476 (cor:api:120:04, ruling QQO page20): a caller that does not ask for more gets 20 rows, and pages with
+ * `offset`. `capped` is "more may follow": the read's own `hasMore` where the server answers, the one-row probe past
+ * the page where it says `null`, and an unknown is never "no more".
+ */
+describe('#3476: the route pages at 20', () => {
+  const search = async (body: Record<string, unknown> = {}) =>
+    (await POST(ev({ query: 'kelp', memoryIds: ['m1'], ...body }))).json();
+  const calls = () => mockRequest.mock.calls.map(([, vars]) => vars as Record<string, unknown>);
+
+  it('asks for 20 rows when the request names no limit, and returns at most 20', async () => {
+    mockRequest.mockImplementation(async (_q: string, vars: FindVars) => serveMatches(300, vars, true));
+    const body = await search();
+    expect(calls()[0]).toMatchObject({ limit: 20 });
+    expect(body.nodes).toHaveLength(20);
+  });
+
+  it('still lets a caller ask for more, clamped at 200', async () => {
+    mockRequest.mockImplementation(async (_q: string, vars: FindVars) => serveMatches(300, vars, true));
+    expect((await search({ limit: 50 })).nodes).toHaveLength(50);
+    expect((await search({ limit: 5000 })).nodes).toHaveLength(200);
+  });
+
+  it.each([
+    [undefined, 0],
+    [0, 0],
+    [40, 40],
+    [40.9, 40],
+    [-3, 0],
+    ['40', 0],
+    [Number.NaN, 0],
+  ])('forwards offset %s as %s', async (offset, sent) => {
+    mockRequest.mockImplementation(async (_q: string, vars: FindVars) => serveMatches(300, vars, true));
+    await search({ offset });
+    expect(calls()[0].offset ?? 0).toBe(sent);
+  });
+
+  it('two pages of 20 are the first 40 rows of one read, for a query and for a filter-only browse', async () => {
+    mockRequest.mockImplementation(async (_q: string, vars: FindVars) => serveMatches(300, vars, true));
+    for (const body of [{}, { query: '', filter: { createdBy: 'u1' } }]) {
+      const first = await search(body);
+      const second = await search({ ...body, offset: 20 });
+      const ids = [...first.nodes, ...second.nodes].map((n: { id: string }) => n.id);
+      const one = await search({ ...body, limit: 40 });
+      expect(ids).toEqual(one.nodes.map((n: { id: string }) => n.id));
+    }
+  });
+
+  it.each([
+    [19, false],
+    [20, false],
+    [21, true],
+  ])('with %i matches and hasMore answered, the first page is capped %s with ONE read', async (matches, capped) => {
+    mockRequest.mockImplementation(async (_q: string, vars: FindVars) => serveMatches(matches, vars, true));
+    const body = await search();
+    expect(body.capped).toBe(capped);
+    expect(calls()).toHaveLength(1);
+  });
+
+  it('judges a later page by what follows it', async () => {
+    mockRequest.mockImplementation(async (_q: string, vars: FindVars) => serveMatches(45, vars, true));
+    expect((await search({ offset: 20 })).capped).toBe(true);
+    expect((await search({ offset: 40 })).capped).toBe(false);
+  });
+
+  it('probes one row past the page when hasMore is null, at offset + limit', async () => {
+    mockRequest.mockImplementation(async (_q: string, vars: FindVars) => serveMatches(41, vars, null));
+    const body = await search({ mode: 'fuzzy', offset: 20 });
+    expect(body.capped).toBe(true);
+    expect(calls().filter((c) => c.limit === 1)).toEqual([expect.objectContaining({ offset: 40 })]);
+  });
+
+  it('keeps capped true when hasMore is null and the empty probe did not look', async () => {
+    mockRequest.mockImplementation(async (_q: string, vars: FindVars) => ({
+      findNodes: { ...serveMatches(20, vars, null).findNodes, ...(vars.limit === 1 ? { reason: 'embedding_unavailable' } : {}) },
+    }));
+    expect((await search({ mode: 'fuzzy' })).capped).toBe(true);
+  });
+
+  it('says no more when hasMore is null and the probe looked and found nothing', async () => {
+    mockRequest.mockImplementation(async (_q: string, vars: FindVars) => serveMatches(20, vars, null));
+    expect((await search({ mode: 'fuzzy' })).capped).toBe(false);
+  });
+
+  it('a page past the end is an empty page, not an error, and not capped', async () => {
+    mockRequest.mockImplementation(async (_q: string, vars: FindVars) => serveMatches(20, vars, null));
+    const res = await POST(ev({ query: 'kelp', memoryIds: ['m1'], mode: 'fuzzy', offset: 40 }));
+    const body = await res.json();
+    expect(res.status).toBe(200);
+    expect(body.nodes).toEqual([]);
+    expect(body.capped).toBe(false);
+  });
+
+  it('forwards the offset on a keyword fallback re-run, and on the snippet read', async () => {
+    mockRequest.mockImplementation(async (_q: string, vars: FindVars) =>
+      vars.mode === 'vector' && vars.limit !== 1 && (vars as { granularity?: string }).granularity !== 'chunk'
+        ? { findNodes: { hits: [], passages: [], total: 0, reason: 'no_vector_index', degraded: null, hasMore: null } }
+        : serveMatches(100, vars, true),
+    );
+    await search({ mode: 'fuzzy', offset: 20 });
+    expect(calls().every((c) => (c.offset ?? 0) === 20)).toBe(true);
+  });
+
+  it('leaves a typeahead (an explicit small limit, no offset) judged against its own limit, with no probe', async () => {
+    mockRequest.mockImplementation(async (_q: string, vars: FindVars) => serveMatches(201, vars));
+    const body = await search({ limit: 20 });
+    expect(body.capped).toBe(true);
+    expect(calls()).toHaveLength(1);
   });
 });
