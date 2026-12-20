@@ -23,8 +23,10 @@ export type EarlierGrant = {
 
 export type EarlierGrantPage = { items: EarlierGrant[]; total: number };
 
-/** The most rows one read returns (the server clamps `limit` to 200). The page says so when `total` is larger. */
+/** The most rows one read returns (the server clamps `limit` to 200); the loader reads further pages by `offset`. */
 export const EARLIER_GRANTS_LIMIT = 200;
+/** A hard stop for the paging, so a runaway total cannot hold the page load. The page says so when `total` is larger. */
+export const EARLIER_GRANTS_MAX = 2000;
 
 export const isEarlierGrantName = (v: unknown): v is EarlierGrantName =>
   typeof v === 'string' && (EARLIER_GRANT_NAMES as readonly string[]).includes(v);
@@ -40,7 +42,7 @@ export const EARLIER_GRANT_LABEL: Record<EarlierGrantName, string> = {
 export const NO_AGENT = '';
 
 /**
- * Listed under the Agent that holds them: grouped by Agent (named Agents A to Z, rows without one last), the server's
+ * Listed under the Agent that holds them: grouped by Agent (named Agents A to Z, ties on the Agent's id, rows without one last), the server's
  * newest-first order kept inside each group. The sort is stable, so nothing else reorders.
  */
 export function earlierGrantsByAgent(items: readonly EarlierGrant[]): EarlierGrant[] {
@@ -48,7 +50,12 @@ export function earlierGrantsByAgent(items: readonly EarlierGrant[]): EarlierGra
   return [...items].sort((a, b) => {
     const ka = key(a);
     const kb = key(b);
-    if (ka === kb) return 0;
+    if (ka === kb) {
+      // Two Agents with one name stay apart: tie on the Agent id so each keeps its rows together.
+      const ia = a.worker.agent?.id ?? '';
+      const ib = b.worker.agent?.id ?? '';
+      return ia === ib ? 0 : ia < ib ? -1 : 1;
+    }
     if (ka === NO_AGENT) return 1;
     if (kb === NO_AGENT) return -1;
     return ka.localeCompare(kb);

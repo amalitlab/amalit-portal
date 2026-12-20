@@ -1,6 +1,6 @@
 import { readGrantActions } from "./grant-actions";
 import type { GrantActionDefinition } from "$lib/grants/actions";
-import type { GraphQLClient } from "graphql-request";
+import { ClientError, type GraphQLClient } from "graphql-request";
 import { extractGqlErrorCode } from "$lib/server/gqlError";
 import { error } from "@sveltejs/kit";
 import { t } from "$lib/i18n/t";
@@ -14,7 +14,7 @@ import {
 } from "$lib/grants/types";
 import { grantActorRefs } from "$lib/grants/approval";
 import { readSubjectRefPlan } from "$lib/grants/read-targets";
-import { EARLIER_GRANTS_LIMIT, type EarlierGrantPage } from "$lib/grants/earlier";
+import { EARLIER_GRANTS_LIMIT, EARLIER_GRANTS_MAX, type EarlierGrantPage } from "$lib/grants/earlier";
 import { APP_INSTALLED_AGENTS_QUERY } from "$lib/server/queries";
 import {
   readableInstalledAgents,
@@ -105,11 +105,11 @@ export const GRANTS_PAGE = /* GraphQL */ `
     }
   }
 `;
-// hadron-server#7219: the AppGrant rows of all three names, live and revoked, newest first. Only a person who manages
+// hadron-server#7219 (the issue; PR #7257 shipped the read): the AppGrant rows of all three names, live and revoked, newest first. Only a person who manages
 // the App gets rows; everyone else gets an empty page, never an error.
 export const EARLIER_GRANTS_PAGE = /* GraphQL */ `
-  query AppEarlierGrants($appRef: String!, $limit: Int!) {
-    appWorkerGrants(appRef: $appRef, limit: $limit) {
+  query AppEarlierGrants($appRef: String!, $limit: Int!, $offset: Int!) {
+    appWorkerGrants(appRef: $appRef, limit: $limit, offset: $offset) {
       items {
         id
         name
@@ -482,17 +482,33 @@ export const WITHDRAW_GRANT_SIGNING_SELECTION = /* GraphQL */ `
 /**
  * The AppGrant rows given before the fold, or null when the read did not answer (a server older than hadron-server#7257,
  * or a transient fault): the page then says it could not load them and never shows "none". Not fatal to the grants page.
+ *
+ * The server clamps a page to 200 rows, newest first, and revoked rows count, so revoking never brings an older row into
+ * view: the read pages by `offset` until it holds `total` rows (or EARLIER_GRANTS_MAX, then the page says it shows part).
  */
 export async function readEarlierGrants(client: GraphQLClient, app: { id: string }): Promise<EarlierGrantPage | null> {
   try {
-    const { appWorkerGrants } = await client.request<{ appWorkerGrants: EarlierGrantPage }>(EARLIER_GRANTS_PAGE, {
-      appRef: app.id,
-      limit: EARLIER_GRANTS_LIMIT,
-    });
-    return appWorkerGrants;
+    const items: EarlierGrantPage["items"] = [];
+    let total = 0;
+    do {
+      const { appWorkerGrants } = await client.request<{ appWorkerGrants: EarlierGrantPage }>(EARLIER_GRANTS_PAGE, {
+        appRef: app.id,
+        limit: EARLIER_GRANTS_LIMIT,
+        offset: items.length,
+      });
+      total = appWorkerGrants.total;
+      items.push(...appWorkerGrants.items);
+      // An empty page ends the loop even when `total` says more: a shrinking list must not spin.
+      if (appWorkerGrants.items.length === 0) break;
+    } while (items.length < total && items.length < EARLIER_GRANTS_MAX);
+    return { items, total };
   } catch (e) {
-    // The error's class only: its message and variables can carry a ref.
-    console.warn(`[app-grants] earlier grants unavailable: ${e instanceof Error ? e.constructor.name : typeof e}`);
+    // The error's class and the GraphQL code only: the message and variables can carry a ref. A server that answered
+    // (a ClientError: an older schema, a refusal) logs as a warning; anything else (a transport fault, a bug in this read)
+    // as an error, so the two do not read alike.
+    const what = `${e instanceof Error ? e.constructor.name : typeof e} ${extractGqlErrorCode(e) ?? ""}`.trim();
+    if (e instanceof ClientError) console.warn(`[app-grants] earlier grants unavailable: ${what}`);
+    else console.error(`[app-grants] earlier grants read failed: ${what}`);
     return null;
   }
 }

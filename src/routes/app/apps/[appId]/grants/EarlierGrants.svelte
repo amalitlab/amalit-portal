@@ -4,6 +4,7 @@
   import { createSvelteTable } from "$lib/table/createSvelteTable.svelte";
   import type { PortalColumnDef } from "$lib/table/features";
   import { t } from "$lib/i18n/t";
+  import { formatPortalDateTime } from "$lib/format-portal-date";
   import {
     EARLIER_GRANT_LABEL,
     earlierGrantsByAgent,
@@ -14,21 +15,29 @@
 
   // hadron-portal#3031 acceptance 3. A null `earlier` is a read that did not answer, which is not "none".
   let { earlier, revokeAction }: { earlier: EarlierGrantPage | null; revokeAction?: string } = $props();
-  const rows = $derived(earlier ? earlierGrantsByAgent(earlier.items) : []);
+  // A reload that fails (after a revoke, say) must not take the table, and the answer beside the row, away: the last
+  // page that did answer stays, with a note that it may be out of date.
+  let kept = $state<EarlierGrantPage | null>(null);
+  $effect(() => {
+    if (earlier) kept = earlier;
+  });
+  const shown = $derived(earlier ?? kept);
+  const rows = $derived(shown ? earlierGrantsByAgent(shown.items) : []);
   let globalFilter = $state("");
   const columns: PortalColumnDef<EarlierGrant>[] = [
-    { id: "agent", header: t("grants.earlier.agent", "Agent"), accessorFn: (g) => `${g.worker.agent?.name ?? ""} ${g.worker.agent?.urn ?? ""}`, enableHiding: false, size: 240 },
-    { id: "worker", header: t("grants.earlier.worker", "Worker"), accessorFn: (g) => `${g.worker.name} ${g.worker.urn ?? ""}`, size: 240 },
-    { id: "name", header: t("grants.earlier.name", "Grant"), accessorFn: (g) => EARLIER_GRANT_LABEL[g.name], size: 200 },
-    { id: "grantedAt", header: t("grants.earlier.granted", "Given"), accessorFn: (g) => g.grantedAt, size: 180 },
-    { id: "state", header: t("grants.earlier.state", "State"), accessorFn: (g) => (g.revokedAt ? "Revoked" : "Live"), size: 110 },
-    { id: "revoke", header: "", accessorFn: () => "", enableHiding: false, enableSorting: false, size: 190 },
+    { id: "agent", header: t("grants.earlier.agent", "Agent"), accessorFn: (g) => `${g.worker.agent?.name ?? ""} ${g.worker.agent?.urn ?? ""}`, enableHiding: false, size: 200 },
+    { id: "worker", header: t("grants.earlier.worker", "Worker"), accessorFn: (g) => `${g.worker.name} ${g.worker.urn ?? ""}`, size: 200 },
+    { id: "name", header: t("grants.earlier.name", "Grant"), accessorFn: (g) => EARLIER_GRANT_LABEL[g.name], size: 170 },
+    { id: "grantedAt", header: t("grants.earlier.granted", "Given"), accessorFn: (g) => g.grantedAt, size: 150 },
+    { id: "state", header: t("grants.earlier.state", "State"), accessorFn: (g) => (g.revokedAt ? t("grants.earlier.revoked", "Revoked") : t("grants.earlier.not-revoked", "Not revoked")), size: 120 },
+    { id: "revoke", header: "", accessorFn: () => "", enableHiding: false, enableSorting: false, size: 150 },
   ];
   const table = createSvelteTable<EarlierGrant>({
     get data() {
       return rows;
     },
     columns,
+    getRowId: (g) => g.id,
     manualPagination: true,
     state: {
       get globalFilter() {
@@ -48,7 +57,7 @@
   <p class="text-sm text-zinc-600 dark:text-zinc-400">
     {t("grants.earlier.intro", "Worker grants given before workers.staff and app.members became signed grants. They stay listed under the Agent and can be revoked. A workers.staff or app.members row allows nothing, live or revoked.")}
   </p>
-  {#if earlier === null}
+  {#if shown === null}
     <p role="alert" class="text-sm">{t("grants.earlier.unavailable", "These could not be loaded just now. This is not an empty list. Refresh to try again.")}</p>
   {:else if rows.length === 0}
     <p class="text-sm">{t("grants.earlier.empty", "No grants were given this way.")}</p>
@@ -61,7 +70,6 @@
       searchAriaLabel={t("grants.earlier.search-label", "Search grants given before signed grants")}
       showFooter={false}
       stickyEndColumn="revoke"
-      rowClass={(g) => (g.revokedAt ? "opacity-70" : "")}
     >
       {#snippet cell(c, g)}
         {#if c.column.id === "agent"}
@@ -77,17 +85,18 @@
         {:else if c.column.id === "name"}
           <code>{EARLIER_GRANT_LABEL[g.name]}</code>
         {:else if c.column.id === "grantedAt"}
-          <time datetime={g.grantedAt}>{g.grantedAt}</time>
+          <time datetime={g.grantedAt}>{formatPortalDateTime(g.grantedAt)}</time>
         {:else if c.column.id === "state"}
           {#if g.revokedAt}
             <span>{t("grants.earlier.revoked", "Revoked")}</span>
-            <time class="block text-xs text-zinc-500" datetime={g.revokedAt}>{g.revokedAt}</time>
-          {:else}<span>{t("grants.earlier.live", "Live")}</span>{/if}
+            <time class="block text-xs text-zinc-500" datetime={g.revokedAt}>{formatPortalDateTime(g.revokedAt)}</time>
+          {:else}<span>{t("grants.earlier.not-revoked", "Not revoked")}</span>{/if}
         {:else if c.column.id === "revoke"}
-          {#if revokeAction && !g.revokedAt}<RevokeEarlier grant={g} action={revokeAction} />{/if}
+          {#if revokeAction && !g.revokedAt}{#key g.id}<RevokeEarlier grant={g} action={revokeAction} />{/key}{/if}
         {/if}
       {/snippet}
     </DataTable>
-    {#if earlier && earlier.total > earlier.items.length}<p class="text-sm">{t("grants.earlier.partial", "Showing {shown} of {total}.", { shown: earlier.items.length, total: earlier.total })}</p>{/if}
+    {#if earlier === null}<p role="alert" class="text-sm">{t("grants.earlier.stale", "These could not be refreshed and may be out of date.")}</p>{/if}
+    {#if shown.total > shown.items.length}<p class="text-sm">{t("grants.earlier.partial", "Showing the newest {shown} of {total}. The older ones are not listed here.", { shown: shown.items.length, total: shown.total })}</p>{/if}
   {/if}
 </section>
