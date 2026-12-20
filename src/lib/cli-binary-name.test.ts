@@ -29,7 +29,7 @@ const KEEP = ['Merge the hadron entry from the `global-configs/` folder'];
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {
     const p = join(dir, name);
-    return statSync(p).isDirectory() ? files(p) : /\.(ts|svelte|md|js|json)$/.test(name) ? [p] : [];
+    return statSync(p).isDirectory() ? files(p) : /\.(ts|svelte|md|js|mjs|json)$/.test(name) ? [p] : [];
   });
 }
 
