@@ -1204,7 +1204,7 @@ it('gives the inheritance forms distinct stable ids among all loaded forms', asy
 });
 
 it('self-audits the actual loaded Agent by full URN, never its ambiguous id', async () => {
-  routeMock({ agent: { data: { agent: { ...personalAgent, urn: 'hrn:agent:example.com:child' } } } });
+  routeMock({ agent: { data: { agent: { ...personalAgent, ownerUserId: 'me', urn: 'hrn:agent:example.com:child' } } } });
   const fallback = mockRequest.getMockImplementation()!;
   mockRequest.mockImplementation(async (query: string, variables: Record<string, unknown>) => {
     if (query === SELF_AGENT_MANAGE_QUERY) {
@@ -1229,11 +1229,14 @@ describe('/app/agents/[id] — add a bundled agent (#1173)', () => {
   async function loadCandidates(orgAgents: { data?: unknown; error?: unknown }, agentOver: Record<string, unknown> = {}) {
     routeMock({
       agent: { data: { agent: { ...agentInA, ...agentOver } } },
-      myOrgs: { data: { organizations: [orgA] } },
+      myOrgs: { data: { organizations: [{ ...orgA, members: [{ id: 'm-viewer', role: 'ADMIN', user: { id: 'viewer' } }] }] } },
       orgAgents,
     });
     const load = await importLoad();
-    return (await load(ev({ agentId: 'agent-aaa' }))) as {
+    // portal#3448: bundling is offered to an org ADMIN or OWNER, so the viewer is one.
+    const event = ev({ agentId: 'agent-aaa' });
+    Object.assign(event.locals, { user: { id: 'viewer' } });
+    return (await load(event)) as {
       bundleCandidates: Array<{ id: string }>;
       bundleCandidatesError: boolean;
       nextImportPosition: number;
@@ -1426,5 +1429,77 @@ describe('portal#3460 the agent page and its system memory read', () => {
     expect(mockRequest).not.toHaveBeenCalledWith(AGENT_SYSTEM_MEMORY_IDENTITY_QUERY, expect.anything());
     expect(result.systemMemoryIdentity).toBeNull();
     expect(result.systemMemoryUnreadable).toBe(false);
+  });
+});
+
+// portal#3448: the server refuses a platform admin who does not manage the Agent in their own
+// right (hrn:node:hadronmemory.com:specs:cor:dmo:050:13, hadron-server#7074) the base and index pickers, bundling, and cloning a
+// non-PUBLIC Agent. `effectiveAccess.canManage` still says yes to that admin, so the loader
+// decides from who owns the Agent.
+describe('/app/agents/[id] — the Agent-shaping controls follow managing in your own right (#3448)', () => {
+  const grant = { isActive: true, agent: { id: 'agent-sub', name: 'Project Manager', urn: 'hrn:agent:hadronmemory.com:project-manager' } };
+  const orgWithMembers = (members: unknown[]) => ({ ...orgA, members });
+  const row = (id: string, role: string) => ({ id: `m-${id}`, role, user: { id } });
+
+  async function loadAs(agent: Record<string, unknown>, orgs: unknown[]) {
+    routeMock({
+      agent: { data: { agent } },
+      myOrgs: { data: { organizations: orgs } },
+      orgAgents: { data: { organization: { id: 'org-a', agentOrgGrants: [grant] } } },
+    });
+    const fallback = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation(async (query: string, vars: Record<string, unknown>) => {
+      // What the server answers a platform admin: it can manage, by the role alone.
+      if (query === SELF_AGENT_MANAGE_QUERY || query === SELF_CAN_MANAGE_QUERY) return { effectiveAccess: { canManage: true } };
+      if (query === AGENT_INDEX_REFS_QUERY) return { agent: { extendsAgentId: null, tasksIndexRef: null, processesIndexRef: null } };
+      if (query === TESTER_OWNED_AGENT_IDS_QUERY) return { agents: { items: [], total: 0 } };
+      return fallback(query, vars);
+    });
+    const event = ev({ agentId: String(agent.id) });
+    Object.assign(event.locals, { user: { id: 'admin-1', roles: ['ADMIN'] }, impersonation: null });
+    return (await (await importLoad())(event)) as unknown as {
+      managesInOwnRight: boolean;
+      inheritanceManagement: { canManage: boolean; refs: unknown };
+      bundleCandidates: unknown[];
+      bundleCandidatesError: boolean;
+    };
+  }
+
+  it('a platform admin who is not in the owning organization is offered none of them', async () => {
+    const r = await loadAs(agentInA, [orgWithMembers([row('someone-else', 'OWNER')])]);
+    expect(r.managesInOwnRight).toBe(false);
+    expect(r.inheritanceManagement).toMatchObject({ canManage: false, refs: null });
+    expect(r.bundleCandidates).toEqual([]);
+    expect(r.bundleCandidatesError).toBe(false);
+  });
+
+  it('a platform admin who only reads the organization as a CONTRIBUTOR is offered none of them', async () => {
+    const r = await loadAs(agentInA, [orgWithMembers([row('admin-1', 'CONTRIBUTOR')])]);
+    expect(r.managesInOwnRight).toBe(false);
+    expect(r.inheritanceManagement.canManage).toBe(false);
+  });
+
+  it('a platform admin on a person-owned Agent they do not own is offered none of them', async () => {
+    const r = await loadAs({ ...personalAgent, ownerUserId: 'someone-else' }, []);
+    expect(r.managesInOwnRight).toBe(false);
+    expect(r.inheritanceManagement.canManage).toBe(false);
+  });
+
+  it.each(['ADMIN', 'OWNER'])('an org %s keeps all of them, platform admin or not', async (role) => {
+    const r = await loadAs(agentInA, [orgWithMembers([row('admin-1', role)])]);
+    expect(r.managesInOwnRight).toBe(true);
+    expect(r.inheritanceManagement).toMatchObject({ canManage: true });
+    expect(r.bundleCandidates).toHaveLength(1);
+  });
+
+  it('the owner of a person-owned Agent keeps the base and index controls', async () => {
+    const r = await loadAs({ ...personalAgent, ownerUserId: 'admin-1' }, []);
+    expect(r.managesInOwnRight).toBe(true);
+    expect(r.inheritanceManagement).toMatchObject({ canManage: true });
+  });
+
+  it('never asks the server for the index refs of an Agent the viewer does not manage in their own right', async () => {
+    await loadAs(agentInA, [orgWithMembers([row('someone-else', 'OWNER')])]);
+    expect(mockRequest.mock.calls.some(([q]) => q === AGENT_INDEX_REFS_QUERY)).toBe(false);
   });
 });

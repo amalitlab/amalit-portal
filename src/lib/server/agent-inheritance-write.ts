@@ -87,6 +87,9 @@ export interface InheritanceManagement {
   processesNode: { urn: string; name: string } | null;
   error: string | null;
 }
+export function noInheritanceManagement(): InheritanceManagement {
+  return { canManage: false, refs: null, tasksNode: null, processesNode: null, error: null };
+}
 export async function loadInheritanceManagement(client: GraphQLClient, ref: string, resource: string, user: string | null, impersonating: boolean): Promise<InheritanceManagement> {
   const result: InheritanceManagement = { canManage: false, refs: null, tasksNode: null, processesNode: null, error: null };
   if (!user || impersonating) return result;
