@@ -3,6 +3,7 @@
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import AgentLifecycle from './AgentLifecycle.svelte';
   import AgentOpenTaskLimit from './AgentOpenTaskLimit.svelte';
+  import ChatTurnLimits from '$lib/components/ChatTurnLimits.svelte';
   import AgentWaitingTaskWeight from './AgentWaitingTaskWeight.svelte';
   import TabRow from '$lib/components/TabRow.svelte';
   import BootProvenance from '$lib/components/BootProvenance.svelte';
@@ -2121,6 +2122,8 @@
         {#if typeof agent.waitingTaskWeight === 'number'}
           <AgentWaitingTaskWeight agentId={agent.id} weight={agent.waitingTaskWeight} />
         {/if}
+        <!-- portal#3037: lower chat turn and judge limits. Same gate; the server decides who may write. -->
+        <ChatTurnLimits ownerId={agent.id} settings={agent.chatTurnLimits} maximums={data.chatTurnLimitMaximums} action="?/updateChatTurnLimits" />
       {/if}
 
       <!-- Danger zone -->

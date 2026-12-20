@@ -38,6 +38,8 @@ export const READ_GROUP_KEYS = {
   wakeRoles: ['saturationWakeRoles'],
   // portal#3303: the App's dark-team window, read through teamHealth (the server's read-back for the setting).
   darkWindow: ['teamDarkWindow'],
+  // portal#3037: the platform maximums beside the chat limit fields, read only where the Settings tab shows them.
+  chatTurnLimits: ['chatTurnLimitMaximums'],
   worklog: ['worklog', 'worklogTotal', 'worklogPage', 'worklogError', 'worklogFilters'],
   members: ['members', 'membersError', 'membersWithheld'],
   availableAgents: ['availableAgents', 'availableAgentsError', 'subscribedAgentsError', 'availableAgentsOrgWithheld'],
@@ -87,7 +89,7 @@ export const TAB_READS: Record<AppTabId, readonly ReadGroup[]> = {
   keys: ['appKeys', 'keyScopes'],
   // portal#2567: the AI section shows its controls to the owner of a person's App, which the canManage read says.
   'ai-configs': ['aiConfigs', 'canManage', 'orgMembers'],
-  settings: ['staff', 'chatbotConfig', 'wakeRoles', 'darkWindow', 'chatConfigs', 'canManage', 'memoryScope'],
+  settings: ['staff', 'chatbotConfig', 'wakeRoles', 'darkWindow', 'chatTurnLimits', 'chatConfigs', 'canManage', 'memoryScope'],
   'node-role-templates': ['templates'],
   secrets: ['secrets'],
   tickers: ['tickers'],
