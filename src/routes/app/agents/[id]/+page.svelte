@@ -835,7 +835,7 @@
     // portal#3448: a non-PUBLIC clone is for whoever manages the Agent in their own right; the server refuses a platform admin by that role alone.
     // #1262: clone into an organization the caller administers. The eligible-org
     // list is a hint; the server's ADMIN gate on the target is authoritative.
-    if (showCloneEntry({ visibility: agent.visibility, canManage: !!data.managesInOwnRight, eligibleCount: eligibleCloneTargets(navOrgs, data.currentUserId).length })) {
+    if (showCloneEntry({ visibility: agent.visibility, managesInOwnRight: !!data.managesInOwnRight, eligibleCount: eligibleCloneTargets(navOrgs, data.currentUserId).length })) {
       actions.push({ id: 'clone', label: t('agent.actions.clone', 'Clone to organization'), href: `/app/agents/${encodeURIComponent(agent.id)}/clone` });
     }
     if (hasConversations) actions.push({ id: 'conversations', label: t('agent.actions.conversations', 'Conversation editor'), href: `/app/agents/${encodeURIComponent(agent.id)}/conversations` });
@@ -1587,7 +1587,8 @@
             {bundling ? t('agent.bundled.add.adding', 'Adding…') : t('agent.bundled.add.submit', 'Add')}
           </button>
         </form>
-      {:else if org}
+      {:else if org && data.managesInOwnRight}
+        <!-- portal#3514: only to someone who could bundle; a platform admin by role alone is refused it. -->
         <p class="mb-3 text-sm text-zinc-500">
           {t('agent.bundled.add.none', 'No agent is available to bundle. Only agents your organization has an active license for can be bundled.')}
         </p>

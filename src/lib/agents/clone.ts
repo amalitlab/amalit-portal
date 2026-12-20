@@ -23,9 +23,12 @@ export function eligibleCloneTargets<T extends OrgWithMembers>(orgs: T[], userId
   );
 }
 
-/** The entry shows for a PUBLIC source or one the caller manages, and only with somewhere to clone to. */
-export function showCloneEntry(o: { visibility: string | null | undefined; canManage: boolean; eligibleCount: number }): boolean {
-  return o.eligibleCount > 0 && (o.visibility === 'PUBLIC' || o.canManage);
+/**
+ * The entry shows for a PUBLIC source or one the caller manages in their own right (`managesInOwnRight`, not the access
+ * check's `canManage`, which says yes to a platform admin by role alone), and only with somewhere to clone to.
+ */
+export function showCloneEntry(o: { visibility: string | null | undefined; managesInOwnRight: boolean; eligibleCount: number }): boolean {
+  return o.eligibleCount > 0 && (o.visibility === 'PUBLIC' || o.managesInOwnRight);
 }
 
 export type CloneBlocker = {

@@ -91,7 +91,7 @@ export function noInheritanceManagement(): InheritanceManagement {
   return { canManage: false, refs: null, tasksNode: null, processesNode: null, error: null };
 }
 export async function loadInheritanceManagement(client: GraphQLClient, ref: string, resource: string, user: string | null, impersonating: boolean): Promise<InheritanceManagement> {
-  const result: InheritanceManagement = { canManage: false, refs: null, tasksNode: null, processesNode: null, error: null };
+  const result = noInheritanceManagement();
   if (!user || impersonating) return result;
   try {
     const access = await client.request<{ effectiveAccess: { canManage: boolean } }>(SELF_AGENT_MANAGE_QUERY, { resource, user });
