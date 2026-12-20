@@ -25,6 +25,11 @@ export type WriteRecovery = {
   token: number;
   /** The write got no answer from the server (transport failure): it may or may not have committed. */
   uncertain: boolean;
+  /**
+   * `stale` only: the reload DID land and the loader shows something other than `value` (the server may have normalised it, or someone
+   * else changed it since), as opposed to a reload that failed, hung or was never attempted. A control words the two apart (portal#3511).
+   */
+  reloaded?: boolean;
 };
 
 const entries = new SvelteMap<string, WriteRecovery>();
@@ -45,9 +50,9 @@ export function beginWrite(key: string, value: string): number {
 export function failWrite(key: string, token: number): void {
   if (entries.get(key)?.token === token) entries.delete(key);
 }
-const advance = (key: string, token: number, value: string, phase: WriteRecovery['phase'], uncertain: boolean): boolean => {
+const advance = (key: string, token: number, value: string, phase: WriteRecovery['phase'], uncertain: boolean, reloaded = false): boolean => {
   if (entries.get(key)?.token !== token) return false;
-  entries.set(key, { value, phase, token, uncertain });
+  entries.set(key, { value, phase, token, uncertain, reloaded });
   return true;
 };
 
@@ -71,7 +76,7 @@ export async function settleWriteOutcome(key: string, token: number, value: stri
     await tick();
     if (shownNow() === value) { if (entries.get(key)?.token === token) clearRecovery(key); return; }
   }
-  advance(key, token, value, 'stale', uncertain);
+  advance(key, token, value, 'stale', uncertain, landed);
 }
 
 /**

@@ -1440,8 +1440,8 @@ export const actions: Actions = {
   },
 
   // portal#3037 (hadron-server#6103, hrn:node:hadronmemory.com:specs:cor:cht:020:01): only chatTurnLimits is sent; the server's updateApp gate decides who may.
-  updateChatTurnLimits: ({ request, params, locals }) =>
-    saveChatTurnLimits({ client: gqlClient(locals.token), mutation: UPDATE_APP_CHAT_TURN_LIMITS_MUTATION, ref: params.appId, subject: 'app', formData: () => request.formData() }),
+  updateChatTurnLimits: ({ request, params, locals, url }) =>
+    saveChatTurnLimits({ client: gqlClient(locals.token), mutation: UPDATE_APP_CHAT_TURN_LIMITS_MUTATION, ref: params.appId, subject: 'app', formData: () => request.formData(), url }),
 
   // portal#2194 (hadron-server#4242): set the App's sweep mode. A person acts as
   // themselves (no instruction). The server decides who may; its refusal is

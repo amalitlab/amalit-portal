@@ -2304,6 +2304,18 @@ export const CHAT_TURN_LIMIT_MAXIMUMS_QUERY = /* GraphQL */ `
   query ChatTurnLimitMaximums { chatTurnLimitMaximums }
 `;
 
+// portal#3511: the stored object, read just before a save so the save can merge over it. The App read also asks whether the viewer manages it:
+// App.chatTurnLimits answers null both for "none set" and for a plain member's withheld view, so a null is trusted only for a manager.
+export const AGENT_CHAT_TURN_LIMITS_READ_QUERY = /* GraphQL */ `
+  query AgentChatTurnLimitsRead($ref: ID!) {
+    agent(ref: $ref) { id chatTurnLimits }
+  }
+`;
+export const APP_CHAT_TURN_LIMITS_READ_QUERY = /* GraphQL */ `
+  query AppChatTurnLimitsRead($ref: ID!) {
+    app(ref: $ref) { id chatTurnLimits viewerManages }
+  }
+`;
 // portal#3037: sends ONLY chatTurnLimits. The object replaces every setting; null clears them (omitted would leave them).
 export const UPDATE_AGENT_CHAT_TURN_LIMITS_MUTATION = /* GraphQL */ `
   mutation UpdateAgentChatTurnLimits($ref: ID!, $chatTurnLimits: JSON) {

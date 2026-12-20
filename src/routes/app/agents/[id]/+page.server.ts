@@ -173,6 +173,7 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
     return [] as AgentAppLite[];
   };
 
+  const canManageAgentP = selfCanManage(client, locals.user?.id, agent.urn);
   const ownRightPromise = orgPromise.then((o) => managesInOwnRight({
     organizationId: agent.organizationId,
     ownerUserId: agent.ownerUserId,
@@ -180,7 +181,7 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
     userId: locals.user?.id,
   }));
 
-  const [org, sysMemResult, configsResult, orgAppsResult, ownedAppsResult, personalMemsResult, registerDefaultsResult, resetContext, inheritance, inheritanceManagement, baseCandidates, bootPointer, canManageAgent] = await Promise.all([
+  const [org, sysMemResult, configsResult, orgAppsResult, ownedAppsResult, personalMemsResult, registerDefaultsResult, resetContext, inheritance, inheritanceManagement, baseCandidates, bootPointer, canManageAgent, chatTurnLimitMaximums] = await Promise.all([
     orgPromise,
     // Org system memories feed the system-memory picker — org-only; a user-owned
     // agent has no org, so skip the query.
@@ -251,7 +252,10 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
       (r) => r.agent,
       `agent ${agent.id}`,
     ),
-    selfCanManage(client, locals.user?.id, agent.urn),
+    canManageAgentP,
+    // portal#3037, portal#3511: the platform maximums beside the chat limit fields. Only a manager is shown the editor, so only a manager's
+    // load asks, and it asks as soon as management is known, in step with the other reads, not after all of them.
+    canManageAgentP.then((can) => (can === true ? loadChatTurnLimitMaximums(client) : null)),
   ]);
 
   // An agent can be installed into several apps, and an app can host several
@@ -457,8 +461,7 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
     bootPointer,
     canManageAgent,
     managesInOwnRight: ownRight,
-    // portal#3037: the platform maximums beside the chat limit fields; only a manager is shown the editor, so only a manager's load asks.
-    chatTurnLimitMaximums: canManageAgent === true ? await loadChatTurnLimitMaximums(client) : null,
+    chatTurnLimitMaximums,
     canOpenTester: await testerLinkEligibility(client, agent, canManageAgent),
     // The key a pointer result carries (the action's own params.id), so a
     // result shows only for the Agent it was written for.
@@ -819,8 +822,8 @@ export const actions: Actions = {
   },
 
   // portal#3037 (hadron-server#6103, hrn:node:hadronmemory.com:specs:cor:cht:020:01): only chatTurnLimits is sent; the server's updateAgent gate decides who may.
-  updateChatTurnLimits: ({ request, params, locals }) =>
-    saveChatTurnLimits({ client: gqlClient(locals.token), mutation: UPDATE_AGENT_CHAT_TURN_LIMITS_MUTATION, ref: params.id, subject: 'agent', formData: () => request.formData() }),
+  updateChatTurnLimits: ({ request, params, locals, url }) =>
+    saveChatTurnLimits({ client: gqlClient(locals.token), mutation: UPDATE_AGENT_CHAT_TURN_LIMITS_MUTATION, ref: params.id, subject: 'agent', formData: () => request.formData(), url }),
 
   // portal#2925 (hadron-server#5769, hrn:node:hadronmemory.com:specs:cor:agt:060:05): only openTaskLimit is sent, so a save of anything else on this page never
   // carries it. The server's updateAgent gate decides who may (the page shows the control to managers and derives no rule of

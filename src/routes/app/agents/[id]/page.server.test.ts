@@ -18,6 +18,7 @@ import {
   BOOT_SOURCE_APPROVAL_QUERY,
   BOOT_COMPILED_QUERY,
   SELF_CAN_MANAGE_QUERY,
+  CHAT_TURN_LIMIT_MAXIMUMS_QUERY,
   AGENT_PAGE_ORG_QUERY,
   ORG_LISTED_AGENTS_QUERY,
   ORGANIZATIONS_QUERY,
@@ -235,6 +236,41 @@ function forbiddenError() {
 // ── Tests ──────────────────────────────────────────────────────────────────
 
 describe('/app/agents/[id] loader', () => {
+  // portal#3511 item 3: the platform maximums are read for a manager only, and not after every other read has finished.
+  describe('chat limit maximums (portal#3511)', () => {
+    const maxima = { inputChars: 8000 };
+    async function load(canManage: boolean | null, hang?: { query: string; release: Promise<void> }) {
+      routeMock({ agent: { data: { agent: personalAgent } } });
+      const fallback = mockRequest.getMockImplementation()!;
+      mockRequest.mockImplementation(async (query, vars) => {
+        if (query === SELF_CAN_MANAGE_QUERY) { if (canManage === null) throw new Error('down'); return { effectiveAccess: { canManage } }; }
+        if (query === CHAT_TURN_LIMIT_MAXIMUMS_QUERY) return { chatTurnLimitMaximums: maxima };
+        if (hang && query === hang.query) await hang.release;
+        return fallback(query, vars);
+      });
+      const event = ev({ agentId: personalAgent.id });
+      Object.assign(event.locals, { user: { id: 'viewer', roles: [] } });
+      return { event, run: async () => (await importLoad())(event) as Promise<{ chatTurnLimitMaximums: unknown }> };
+    }
+    const asked = () => mockRequest.mock.calls.some(([q]) => q === CHAT_TURN_LIMIT_MAXIMUMS_QUERY);
+    it('a manager gets them', async () => {
+      expect((await (await load(true)).run()).chatTurnLimitMaximums).toEqual(maxima);
+    });
+    it.each([false, null])('a viewer whose management is %s makes no request for them and gets null', async (canManage) => {
+      expect((await (await load(canManage)).run()).chatTurnLimitMaximums).toBeNull();
+      expect(asked()).toBe(false);
+    });
+    it('the read is issued as soon as management is known, while the Agent page\'s other reads are still in flight', async () => {
+      let release!: () => void;
+      const gate = new Promise<void>((r) => { release = r; });
+      const { run } = await load(true, { query: AGENT_REGISTER_DEFAULTS_QUERY, release: gate });
+      const pending = run();
+      await vi.waitFor(() => expect(asked()).toBe(true));
+      release();
+      expect((await pending).chatTurnLimitMaximums).toEqual(maxima);
+    });
+  });
+
   it.each([false, true])('#2100: keeps management separate from Tester owner eligibility (owned=%s)', async (owned) => {
     routeMock({ agent: { data: { agent: personalAgent } } });
     const fallback = mockRequest.getMockImplementation()!;
