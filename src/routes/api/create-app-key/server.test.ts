@@ -58,3 +58,19 @@ describe('POST /api/create-app-key', () => {
     expect(await res.json()).toEqual({ error: 'Failed to create app key' });
   });
 });
+
+// portal#3413: the setup download's refusal says the same to a platform admin who manages only by that role.
+describe('POST /api/create-app-key refused for the platform role alone (portal#3413)', () => {
+  it('a 403 with the platform-admin sentence', async () => {
+    mockRequest.mockImplementation((query) => {
+      const q = String(query);
+      if (q.includes('AppKeyIssueApp')) return Promise.resolve({ app: { urn: 'hrn:app:acme.com:demo', organizationId: 'o1', organization: { name: 'Acme' } } });
+      if (q.includes('AppKeyOwnRight')) return Promise.resolve({ effectiveAccess: { grants: [{ source: 'PLATFORM_ROLE', role: 'OWNER' }] } });
+      return Promise.reject({ response: { errors: [{ message: 'Forbidden', extensions: { code: 'FORBIDDEN' } }] } });
+    });
+    const { POST } = await import('./+server');
+    const res = await POST({ request: { json: async () => ({ appId: 'a1' }) }, locals: { token: 'tok', user: { id: 'u1', roles: ['OWNER'] } } } as never);
+    expect(res.status).toBe(403);
+    expect((await res.json()).error).toContain('As a platform admin you can list and revoke');
+  });
+});

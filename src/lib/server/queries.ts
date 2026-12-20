@@ -7172,3 +7172,17 @@ export const EVENT_APP_QUERY = /* GraphQL */ `
     }
   }
 `;
+
+/** portal#3413: every reason the viewer has any access to an App, so the platform role can be told from an own right. */
+export const APP_KEY_OWN_RIGHT_QUERY = /* GraphQL */ `
+  query AppKeyOwnRight($user: ID!, $resource: ID!) {
+    effectiveAccess(user: $user, resource: $resource) { grants { source role } }
+  }
+`;
+
+/** portal#3413: what a refused key creation needs to word itself for a platform admin. */
+export const APP_KEY_ISSUE_APP_QUERY = /* GraphQL */ `
+  query AppKeyIssueApp($ref: ID!) {
+    app(ref: $ref) { urn organizationId organization { name } }
+  }
+`;

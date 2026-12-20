@@ -3181,6 +3181,74 @@ describe('key controls follow App.viewerManages (portal#1153)', () => {
   });
 });
 
+// portal#3413 (hadron-server#7044): on an organization's App the platform role alone lists and revokes keys but creates none.
+describe('a platform admin who manages only by that role is offered no key creation (portal#3413)', () => {
+  const PLATFORM = 'As a platform admin you can list and revoke this App’s keys, but not create one. Ask one of its owners, or an admin of Acme.';
+  const UNKNOWN = 'Couldn’t check whether you can manage this App’s keys. If you can’t, the change will be refused.';
+  const key = { id: 'k1', label: 'router', keyPreview: 'hk_ab…yz', createdAt: '2026-10-01T12:00:00.000Z', lastUsedAt: null, revokedAt: null };
+  async function mountTab(tab: 'keys' | 'client', over: Record<string, unknown>) {
+    setStubPage(`https://example.test/app/apps/a1?tab=${tab}`, { appId: 'a1' });
+    const data = await pageData();
+    const m = mountComponent(Page as never, reactiveProps({
+      data: { ...data, initialTab: tab, keyScopes: { kind: 'ok', byKey: { k1: [] } }, appKeys: { kind: 'ok', keys: [key] }, org: { id: 'o1', name: 'Acme', members: [] },
+        app: { ...data.app, organizationId: 'o1' }, viewerManages: { kind: 'known', manages: true }, ...over }, form: null,
+    }) as never) as Mounted<Record<string, unknown>>;
+    mounted.push(m);
+    await tick(2);
+    return m.target.querySelector(tab === 'keys' ? '#section-keys-body' : '#panel-client')!;
+  }
+  const setupButton = (p: Element) => [...p.querySelectorAll('button')].find((b) => b.textContent?.includes('Download setup files'));
+  const rowActions = async (p: Element) => {
+    p.querySelector<HTMLButtonElement>('button[aria-label^="Actions for key"]')!.click();
+    await tick(2);
+    return [...p.querySelectorAll('[role="menu"] [role="menuitem"]')].map((i) => i.textContent?.trim());
+  };
+
+  it('keys tab: no create form, the sentence, and the list with revoke and scopes', async () => {
+    const panel = await mountTab('keys', { keyIssue: 'platform-only' });
+    expect(panel.querySelector('form[action="?/createKey"]')).toBeNull();
+    expect(panel.querySelector('[data-testid="key-controls-withheld"]')?.textContent).toBe(PLATFORM);
+    expect(panel.querySelector('form[action="?/revokeKey"]')).not.toBeNull();
+    expect(await rowActions(panel)).toEqual(expect.arrayContaining(['Grant scope…', 'Revoke']));
+  });
+
+  it('client tab: no setup download or key name, the sentence, and Revoke stays', async () => {
+    const panel = await mountTab('client', { keyIssue: 'platform-only' });
+    expect(setupButton(panel)).toBeUndefined();
+    expect(panel.querySelector('#keyLabel')).toBeNull();
+    expect(panel.querySelector('[data-testid="setup-withheld"]')?.textContent).toBe(PLATFORM);
+    expect(panel.querySelector('form[action="?/revokeKey"]')).not.toBeNull();
+  });
+
+  it('client tab: with no keys it does not invite creating one', async () => {
+    const panel = await mountTab('client', { keyIssue: 'platform-only', appKeys: { kind: 'ok', keys: [] } });
+    expect(panel.textContent).toContain('No active keys.');
+    expect(panel.textContent).not.toContain('Create one below');
+  });
+
+  it.each(['own', null])('an own right (keyIssue %s) keeps creation and the download', async (keyIssue) => {
+    const keys = await mountTab('keys', { keyIssue });
+    expect(keys.querySelector('form[action="?/createKey"]')).not.toBeNull();
+    expect(keys.textContent).not.toContain(UNKNOWN);
+    const client = await mountTab('client', { keyIssue, appKeys: { kind: 'ok', keys: [] } });
+    expect(setupButton(client)).toBeDefined();
+  });
+
+  it('a failed check keeps the controls and says so', async () => {
+    const panel = await mountTab('keys', { keyIssue: 'unknown' });
+    expect(panel.querySelector('form[action="?/createKey"]')).not.toBeNull();
+    expect(panel.querySelector('[data-testid="key-controls-unknown"]')?.textContent).toBe(UNKNOWN);
+    const client = await mountTab('client', { keyIssue: 'unknown', appKeys: { kind: 'ok', keys: [] } });
+    expect(setupButton(client)).toBeDefined();
+    expect(client.querySelector('[data-testid="key-controls-unknown"]')?.textContent).toBe(UNKNOWN);
+  });
+
+  it('impersonation keeps its own answer', async () => {
+    const panel = await mountTab('keys', { keyIssue: 'platform-only', impersonation: { expiresAt: '2099-01-01T00:00:00Z' } });
+    expect(panel.textContent).not.toContain('As a platform admin');
+  });
+});
+
 describe('registered Channel chat switching (#1033)', () => {
   it('isolates messages, late polls, form targets and drafts, using a dropdown', async () => {
     setStubPage('http://localhost/app/apps/a1?tab=chats&chat=room-a', { appId: 'a1' });

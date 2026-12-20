@@ -13,7 +13,9 @@ import {
  * Holger, 2026-10-10 (team chat #8095): "whoever manages the App mints,
  * revokes and scopes its App keys" — the App's owner, its owner-role members,
  * the org’s admins and owners, and platform admins
- * (hrn:node:hadronmemory.com:specs:cor:acl:010:01). The
+ * (hrn:node:hadronmemory.com:specs:cor:acl:010:01). Since
+ * portal#3413 one exception: on an organization’s App a platform admin with
+ * no right of their own creates no key (see app-key-issue.ts). The
  * SERVER is the gate; the portal never guesses a viewer's role to hide the
  * controls (an App's `role` is its default member role, not the viewer's). So
  * a non-manager learns the rule from the refusal, and this is that refusal.

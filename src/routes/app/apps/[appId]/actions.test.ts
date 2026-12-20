@@ -3182,3 +3182,86 @@ describe('App action transport diagnostics (#1789)', () => {
     expect(warned.join(' ')).not.toContain(CANARY_MSG);
   });
 });
+
+// portal#3413: whether the platform role is this viewer's only claim to an organization's App, which creates no key.
+describe('load: key creation by the platform role alone (portal#3413)', () => {
+  const PLATFORM = { source: 'PLATFORM_ROLE', role: 'ADMIN' };
+  async function load3413(grants: unknown, { roles = ['ADMIN'], organizationId = 'org-1' as string | null } = {}) {
+    mockRequest.mockReset();
+    mockFetchAllItems.mockResolvedValue([]);
+    mockRequest.mockImplementation((query) => {
+      const q = String(query);
+      if (query === APP_QUERY) {
+        return Promise.resolve({ app: { id: 'app-1', name: 'Demo App', urn: 'hrn:app:acme.com:demo', organizationId, appType: 'WORKSTATION', role: 'ADMIN', agentId: null, agent: null } });
+      }
+      if (q.includes('AppKeyOwnRight')) return grants instanceof Error ? Promise.reject(grants) : Promise.resolve({ effectiveAccess: { grants } });
+      // Every other read is refused; the organization's is then withheld, and the rest coerce.
+      return Promise.reject({ response: { errors: [{ message: 'no', extensions: { code: 'FORBIDDEN' } }] } });
+    });
+    const { load } = await import('./+page.server');
+    const result = (await load({
+      params: { id: 'org-1', appId: 'app-1' },
+      locals: { token: 'tok', user: { id: 'user-1', roles } },
+      parent: async () => ({}),
+      depends: () => {},
+      url: new URL('http://localhost/app/apps/app-1?tab=keys'),
+    } as unknown as Parameters<typeof load>[0])) as { keyIssue: unknown };
+    const asked = mockRequest.mock.calls.filter((c) => String(c[0]).includes('AppKeyOwnRight'));
+    return { keyIssue: result.keyIssue, asked };
+  }
+  it.each([
+    ['the platform role alone', [PLATFORM], 'platform-only'],
+    ['plus ordinary App membership', [PLATFORM, { source: 'APP_MEMBER', role: 'member' }], 'platform-only'],
+    ['plus an org ADMIN', [PLATFORM, { source: 'ORG_ROLE', role: 'ADMIN' }], 'own'],
+    ['plus an org OWNER', [PLATFORM, { source: 'ORG_ROLE', role: 'OWNER' }], 'own'],
+    ['plus an owner-role App member', [PLATFORM, { source: 'APP_MEMBER', role: 'owner' }], 'own'],
+  ])('%s', async (_name, grants, expected) => {
+    const r = await load3413(grants);
+    expect(r.keyIssue).toBe(expected);
+    expect(r.asked[0][1]).toEqual({ user: 'user-1', resource: 'hrn:app:acme.com:demo' });
+  });
+  it('a failed read is unknown', async () => {
+    expect((await load3413(new Error('boom'))).keyIssue).toBe('unknown');
+  });
+  it.each([
+    ['no platform role', { roles: [] as string[] }],
+    ['a user-owned App', { organizationId: null }],
+  ])('%s is not asked', async (_name, over) => {
+    const r = await load3413([PLATFORM], over);
+    expect(r.keyIssue).toBeNull();
+    expect(r.asked).toEqual([]);
+  });
+});
+
+describe('createKey refused for the platform role alone (portal#3413)', () => {
+  const forbidden = { response: { errors: [{ message: 'no', extensions: { code: 'FORBIDDEN' } }] } };
+  const refuse = (grants: unknown[]) => {
+    mockRequest.mockReset();
+    mockRequest.mockImplementation((query) => {
+      const q = String(query);
+      if (query === CREATE_APP_KEY_MUTATION) return Promise.reject(forbidden);
+      if (q.includes('AppKeyIssueApp')) return Promise.resolve({ app: { urn: 'hrn:app:acme.com:demo', organizationId: 'org-1', organization: { name: 'Acme' } } });
+      if (q.includes('AppKeyOwnRight')) return Promise.resolve({ effectiveAccess: { grants } });
+      return Promise.reject(new Error('not stubbed'));
+    });
+  };
+  async function create() {
+    const { actions } = await import('./+page.server');
+    const fd = new FormData();
+    fd.set('label', 'x');
+    return (await actions.createKey({
+      request: { formData: async () => fd }, params: { id: 'org-1', appId: 'app-1' },
+      locals: { token: 'tok', user: { id: 'user-1', roles: ['ADMIN'] } },
+    } as never)) as { status: number; data: { form: { message: { text: string } } } };
+  }
+  it('says what this viewer may do, not the managers-only sentence', async () => {
+    refuse([{ source: 'PLATFORM_ROLE', role: 'ADMIN' }]);
+    const r = await create();
+    expect(r.status).toBe(403);
+    expect(r.data.form.message.text).toBe('As a platform admin you can list and revoke this App’s keys, but not create one. Ask one of its owners, or an admin of Acme.');
+  });
+  it('keeps the managers-only sentence for anyone with an own right', async () => {
+    refuse([{ source: 'PLATFORM_ROLE', role: 'ADMIN' }, { source: 'ORG_ROLE', role: 'ADMIN' }]);
+    expect((await create()).data.form.message.text).toContain('Only people who manage this App');
+  });
+});
