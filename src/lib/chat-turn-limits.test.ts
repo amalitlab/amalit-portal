@@ -3,7 +3,8 @@
  * (null); a typed value is a positive whole number or a per-field reason; the server's field name is read back.
  */
 import { describe, expect, it } from 'vitest';
-import { CHAT_TURN_LIMIT_KEYS, chatTurnLimitFieldOf, parseChatTurnLimitsForm, readChatTurnLimits } from './chat-turn-limits';
+import { CHAT_TURN_LIMIT_KEYS, chatTurnLimitFieldOf, mergeChatTurnLimitsForm, parseChatTurnLimitsForm, readChatTurnLimits, wasField } from './chat-turn-limits';
+import serverErrors from './test/fixtures/hadron-server-chat-limit-errors.json';
 
 const form = (o: Record<string, string>) => { const fd = new FormData(); for (const [k, v] of Object.entries(o)) fd.set(k, v); return fd; };
 
@@ -32,5 +33,52 @@ describe('chat turn limits (portal#3037)', () => {
     expect(chatTurnLimitFieldOf({ code: 'BAD_USER_INPUT', field: 'requestMs' })).toBe('requestMs');
     expect(chatTurnLimitFieldOf({ field: 'criterionChars' })).toBeNull();
     expect(chatTurnLimitFieldOf(null)).toBeNull();
+  });
+
+  // portal#3511 item 2: the field name is the bare key, as the server's own validator raises it (fixture produced by running it).
+  it('reads extensions.field from the server\'s real errors', () => {
+    expect(chatTurnLimitFieldOf(serverErrors.errors.aboveMaximum.extensions)).toBe('requestMs');
+    expect(chatTurnLimitFieldOf(serverErrors.errors.belowOne.extensions)).toBe('inputChars');
+    // not an object: the server names the setting itself, which is none of the seven fields
+    expect(chatTurnLimitFieldOf(serverErrors.errors.notAnObject.extensions)).toBeNull();
+    // a key the server does not accept is not one the portal can show against a field
+    expect(chatTurnLimitFieldOf(serverErrors.errors.unknownKey.extensions)).toBeNull();
+  });
+  it('knows the same seven names the server lists as its maximums', () => {
+    expect([...CHAT_TURN_LIMIT_KEYS].sort()).toEqual(Object.keys(serverErrors.maximums).sort());
+  });
+});
+
+// portal#3511 item 1 (cor:cht:020:01): the server replaces the whole object, so a save merges over the stored one.
+describe('merge a save over the stored limits (portal#3511)', () => {
+  const was = (o: Record<string, string>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [wasField(k as never), v]));
+  it('keeps keys the portal does not offer, and keys it does not know yet, unchanged', () => {
+    const stored = { inputChars: 500, criterionChars: 100, judgedReplyChars: 200, someNewLimit: 7 };
+    const r = mergeChatTurnLimitsForm(form({ inputChars: '600', ...was({ inputChars: '500' }) }), stored);
+    expect(r).toEqual({ ok: true, value: { inputChars: 600, criterionChars: 100, judgedReplyChars: 200, someNewLimit: 7 } });
+  });
+  it('changes only the fields the person edited: a field another client changed meanwhile is left as stored', () => {
+    const stored = { inputChars: 500, requestMs: 9000 };
+    // the page showed requestMs 8000; another client has set 9000 since; the person only edited inputChars
+    const r = mergeChatTurnLimitsForm(form({ inputChars: '600', requestMs: '8000', ...was({ inputChars: '500', requestMs: '8000' }) }), stored);
+    expect(r).toEqual({ ok: true, value: { inputChars: 600, requestMs: 9000 } });
+  });
+  it('clearing an edited field removes only that key', () => {
+    const r = mergeChatTurnLimitsForm(form({ inputChars: '', requestMs: '9000', ...was({ inputChars: '500', requestMs: '9000' }) }), { inputChars: 500, requestMs: 9000, criterionChars: 100 });
+    expect(r).toEqual({ ok: true, value: { requestMs: 9000, criterionChars: 100 } });
+  });
+  it('is null (clears the setting) only when nothing is left, not even a key the portal does not offer', () => {
+    expect(mergeChatTurnLimitsForm(form({ inputChars: '', ...was({ inputChars: '500' }) }), { inputChars: 500 })).toEqual({ ok: true, value: null });
+    expect(mergeChatTurnLimitsForm(form({ inputChars: '', ...was({ inputChars: '500' }) }), { inputChars: 500, criterionChars: 100 })).toEqual({ ok: true, value: { criterionChars: 100 } });
+  });
+  it('a form with no was.* fields (no script) counts every field as edited', () => {
+    expect(mergeChatTurnLimitsForm(form({ inputChars: '5' }), { requestMs: 9000, criterionChars: 3 })).toEqual({ ok: true, value: { inputChars: 5, criterionChars: 3 } });
+  });
+  it('a value that fails the check is refused against its field, as before', () => {
+    const r = mergeChatTurnLimitsForm(form({ inputChars: '0', ...was({ inputChars: '' }) }), {});
+    expect(r.ok).toBe(false);
+  });
+  it('an unset stored value merges as an empty object', () => {
+    expect(mergeChatTurnLimitsForm(form({ inputChars: '5', ...was({ inputChars: '' }) }), null)).toEqual({ ok: true, value: { inputChars: 5 } });
   });
 });

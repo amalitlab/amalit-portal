@@ -72,3 +72,24 @@ describe('write recovery from submission (F5)', () => {
     expect(recoveryOf('k')).toMatchObject({ phase: 'stale', uncertain: false });
   });
 });
+
+// portal#3511 item 10: a reload that landed and shows another value is not a reload that failed; the control words them apart.
+describe('stale after a reload that landed (portal#3511)', () => {
+  it('records that the page reloaded when the loader then shows another value', async () => {
+    const token = beginWrite('k', 'B');
+    const settling = settleWriteOutcome('k', token, 'B', true, () => 'C');
+    readback.resolve(true);
+    await settling;
+    expect(recoveryOf('k')).toMatchObject({ phase: 'stale', reloaded: true });
+  });
+  it('records that it did not when the reload itself failed, or the owner was not shown', async () => {
+    const token = beginWrite('k', 'B');
+    const settling = settleWriteOutcome('k', token, 'B', true, () => 'B');
+    readback.resolve(false);
+    await settling;
+    expect(recoveryOf('k')).toMatchObject({ phase: 'stale', reloaded: false });
+    const other = beginWrite('j', 'B');
+    await settleWriteOutcome('j', other, 'B', false, () => undefined);
+    expect(recoveryOf('j')).toMatchObject({ phase: 'stale', reloaded: false });
+  });
+});

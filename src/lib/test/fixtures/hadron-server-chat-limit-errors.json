@@ -1,0 +1,42 @@
+{
+  "_source": "Produced by running hadron-server validateChatLimitSettings (src/modules/platform/lib/chatTurnLimits.ts at main 4e92b13b1654a98e81339b04020bceba73b5ee99) on bad input and serialising the GraphQLError (message, extensions). Not hand-written. Regenerate by running that function; the server file is the authority.",
+  "maximums": {
+    "inputChars": 8000,
+    "historyMessages": 50,
+    "historyChars": 32000,
+    "outputTokens": 2048,
+    "judgeOutputTokens": 256,
+    "modelCallMs": 45000,
+    "requestMs": 60000
+  },
+  "errors": {
+    "aboveMaximum": {
+      "message": "Invalid chatTurnLimits.requestMs.",
+      "extensions": {
+        "code": "BAD_USER_INPUT",
+        "field": "requestMs"
+      }
+    },
+    "belowOne": {
+      "message": "Invalid chatTurnLimits.inputChars.",
+      "extensions": {
+        "code": "BAD_USER_INPUT",
+        "field": "inputChars"
+      }
+    },
+    "notAnObject": {
+      "message": "chatTurnLimits must be an object.",
+      "extensions": {
+        "code": "BAD_USER_INPUT",
+        "field": "chatTurnLimits"
+      }
+    },
+    "unknownKey": {
+      "message": "Invalid chatTurnLimits.criterionChars.",
+      "extensions": {
+        "code": "BAD_USER_INPUT",
+        "field": "criterionChars"
+      }
+    }
+  }
+}
