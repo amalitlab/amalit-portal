@@ -872,7 +872,7 @@ describe('memory settings load — the owner (#652)', () => {
     expect(res.owner).toBeNull();
     // The role-config probe and (#3360) the vector-index read; no owner read.
     expect(mockRequest).toHaveBeenCalledTimes(3);
-    expect(mockRequest.mock.calls[0]![1]).toEqual({ user: 'viewer-1', resource: 'mem-1' });
+    expect(mockRequest.mock.calls[0]![1]).toEqual({ user: 'viewer-1', resource: 'hrn:mem:acme.com:notes' });
     expect(mockRequest.mock.calls[1]![0]).toContain('MemoryRoleConfigAvailable');
     expect(mockRequest.mock.calls[1]![1]).toEqual({ ref: 'mem-1' });
     expect(mockRequest.mock.calls.some(([query]) => /query UserProfile/.test(String(query)))).toBe(false);
@@ -885,11 +885,23 @@ describe('memory settings load — the owner (#652)', () => {
     expect(res.transferGrants).toEqual([{ source: 'PLATFORM_ROLE', role: 'ADMIN' }]);
   });
 
+  it('asks effectiveAccess by the memory URN, as the server requires (a bare id answers NOT_FOUND)', async () => {
+    // The server reads a bare id as an AiServiceConfig id. Mirror that: refuse anything that is not an hrn:mem: URN.
+    mockRequest.mockImplementationOnce(async (_q: unknown, vars: { resource: string }) => {
+      if (!vars.resource.startsWith('hrn:mem:')) throw new Error('NOT_FOUND');
+      return { effectiveAccess: { canDelete: true, grants: [{ source: 'MEMORY_PRINCIPAL', role: 'owner' }] } };
+    });
+    const res = await runLoad(personal({ class: 'knowledge', organizationId: null, userId: null }));
+    expect(res.transferCanDelete).toBe(true);
+    expect(res.transferGrants).toEqual([{ source: 'MEMORY_PRINCIPAL', role: 'owner' }]);
+    expect(mockRequest.mock.calls[0]![1]).toEqual({ user: 'viewer-1', resource: 'hrn:mem:acme.com:notes' });
+  });
+
   it('reads the owner capability for a user-owned knowledge memory', async () => {
     mockRequest.mockResolvedValueOnce({ effectiveAccess: { canDelete: true, grants: [{ source: 'PLATFORM_ROLE', role: 'ADMIN' }] } });
     const res = await runLoad(personal({ class: 'knowledge', organizationId: null, userId: null }));
     expect(res.transferCanDelete).toBe(true);
-    expect(mockRequest.mock.calls[0]![1]).toEqual({ user: 'viewer-1', resource: 'mem-1' });
+    expect(mockRequest.mock.calls[0]![1]).toEqual({ user: 'viewer-1', resource: 'hrn:mem:acme.com:notes' });
   });
 
   it('reports null rather than throwing when the owner read fails', async () => {

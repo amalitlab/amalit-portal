@@ -179,7 +179,8 @@ export const load: PageServerLoad = async ({ locals, parent, params }) => {
   // audit can under-report group administration.
   const transferAccess = user?.id && graph.class !== 'system' && graph.class !== 'app' && graph.class !== 'personal' && graph.class !== 'private'
     ? await gqlClient(locals.token).request<{ effectiveAccess: { canDelete: boolean; grants: { source: string; role: string }[] } }>(
-        MEMORY_TRANSFER_ACCESS_QUERY, { user: user.id, resource: graph.id },
+        // effectiveAccess takes a memory only as its fully-qualified URN: a bare id is read as an AiServiceConfig id and answers NOT_FOUND.
+        MEMORY_TRANSFER_ACCESS_QUERY, { user: user.id, resource: graph.urn },
       ).then((data) => ({ canDelete: data.effectiveAccess.canDelete, grants: data.effectiveAccess.grants })).catch((e: unknown) => {
         console.warn(`[memory-settings] transfer access lookup failed for ${graph.id}:`, e);
         return null;
