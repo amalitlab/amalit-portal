@@ -52,7 +52,7 @@ describe('save chat turn limits (portal#3037)', () => {
     expect(request).not.toHaveBeenCalled();
   });
   it('a body that cannot be parsed is a 400, not a route error', async () => {
-    const r = (await saveChatTurnLimits({ client, mutation: 'm', ref: 'x', subject: 'agent', formData: async () => { throw new TypeError('bad body'); } })) as { status: number };
+    const r = (await saveChatTurnLimits({ client, mutation: 'm', ref: 'x', subject: 'agent', formData: async () => { throw new TypeError('bad body'); }, url: new URL('http://localhost/app') })) as { status: number };
     expect(r.status).toBe(400);
     expect(request).not.toHaveBeenCalled();
   });
