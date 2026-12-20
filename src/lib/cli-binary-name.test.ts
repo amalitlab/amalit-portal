@@ -13,7 +13,10 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const SRC = join(process.cwd(), 'src');
+const ROOT = process.cwd();
+const SRC = join(ROOT, 'src');
+// The browser scripts assert the strings the pages print, so they follow the pages.
+const SCRIPTS = join(ROOT, 'scripts');
 const SELF = join(SRC, 'lib', 'cli-binary-name.test.ts');
 
 // `hadron` as its own word (not hadron_, hadron-, hrn:…:hadron, a path or a package),
@@ -30,15 +33,15 @@ function files(dir: string): string[] {
   });
 }
 
-describe('the CLI binary name in src/', () => {
+describe('the CLI binary name in src/ and scripts/', () => {
   it('leaves no `hadron <command>` behind', () => {
     const left: string[] = [];
-    for (const f of files(SRC)) {
+    for (const f of [...files(SRC), ...files(SCRIPTS)]) {
       if (f === SELF) continue;
       readFileSync(f, 'utf8')
         .split('\n')
         .forEach((line, i) => {
-          if (COMMAND.test(line) && !KEEP.some((k) => line.includes(k))) left.push(`${relative(SRC, f)}:${i + 1}: ${line.trim().slice(0, 120)}`);
+          if (COMMAND.test(line) && !KEEP.some((k) => line.includes(k))) left.push(`${relative(ROOT, f)}:${i + 1}: ${line.trim().slice(0, 120)}`);
         });
     }
     expect(left).toEqual([]);
