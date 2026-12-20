@@ -17,7 +17,7 @@ import { limitMessage, limitRefusal } from '$lib/server/limit-refusal';
 const mergeNodeFormAdapter = zod4(mergeNodeSchema);
 type MergeNodeForm = Infer<typeof mergeNodeSchema, 'zod4'>;
 
-// #395 — "Merge node" command page. Web equivalent of the CLI `hadron node
+// #395 — "Merge node" command page. Web equivalent of the CLI `amalit node
 // merge`: folds a source node into a target, backed by the mergeNodes mutation.
 // The second consumer of the command-page framework — and the first MUTATION
 // (vs. the read-only access check), exercising the checkbox + multiselect kinds.

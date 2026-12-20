@@ -57,7 +57,7 @@ describe('preview page', () => {
   it('renders the CLI command in <code>, not as backticks in copy (UX P3)', () => {
     const body = preview({ preview: { kind: 'too_many', enforced: false, deploymentSigns: true, total: 5000 } });
     expect(body).toContain('<code');
-    expect(body).toContain('hadron org signing on');
+    expect(body).toContain('amalit org signing on');
     expect(body).not.toContain('`');
   });
 

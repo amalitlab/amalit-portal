@@ -16,7 +16,7 @@ import { limitMessage, limitRefusal } from '$lib/server/limit-refusal';
 const mergeMemoryFormAdapter = zod4(mergeMemorySchema);
 type MergeMemoryForm = Infer<typeof mergeMemorySchema, 'zod4'>;
 
-// #396 — "Merge memory" command page. Web equivalent of the CLI `hadron memory
+// #396 — "Merge memory" command page. Web equivalent of the CLI `amalit memory
 // merge`: empties a source memory into a target, backed by mergeMemories. Sibling
 // of merge-node (#395) — same framework, the memory-level merge.
 

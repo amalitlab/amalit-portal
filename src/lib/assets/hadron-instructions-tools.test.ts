@@ -54,8 +54,8 @@ describe('hadron-instructions.md recovery note (#1123, #1496)', () => {
         "(a compaction, or a new chat window), don't start a new session: the open one\n" +
         'is still yours, and starting another leaves it behind. Call `hadron_whoami` to\n' +
         'get your open session id, then carry on with the same session id. A team\n' +
-        'worker recovers with `hadron team session whoami` and\n' +
-        '`hadron team worker get <name>`.',
+        'worker recovers with `amalit team session whoami` and\n' +
+        '`amalit team worker get <name>`.',
     );
   });
 });
@@ -68,6 +68,6 @@ describe('hadron-instructions.md team chat (#1125, #1496)', () => {
   const section = instructions.slice(instructions.indexOf('### Team Chat'), instructions.indexOf('### Reading & Searching'));
 
   it('is one sentence naming the CLI command', () => {
-    expect(section.replace('### Team Chat', '').trim()).toBe('Team workers post with `hadron team chat post <message>`.');
+    expect(section.replace('### Team Chat', '').trim()).toBe('Team workers post with `amalit team chat post <message>`.');
   });
 });

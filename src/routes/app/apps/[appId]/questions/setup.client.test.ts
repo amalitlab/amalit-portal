@@ -89,7 +89,7 @@ describe('the form (no log yet)', () => {
 
   it('no longer sends the reader to the CLI to create a log', async () => {
     const m = await mount(noLog());
-    expect(text(m)).not.toContain('hadron question log create');
+    expect(text(m)).not.toContain('amalit question log create');
     expect(text(m)).toContain('This App has no question log yet, so its agents cannot ask questions.');
   });
 
@@ -135,7 +135,7 @@ describe('UX seat findings (P2 x2, P3 x3)', () => {
   });
   it('the set-deciders command is in code style', async () => {
     const m = await mount(withLog());
-    expect([...m.target.querySelectorAll('code')].some((c) => c.textContent === 'hadron question log set-deciders')).toBe(true);
+    expect([...m.target.querySelectorAll('code')].some((c) => c.textContent === 'amalit question log set-deciders')).toBe(true);
   });
 });
 
@@ -178,11 +178,11 @@ describe('BLIND findings', () => {
   });
   it('the set-deciders sentence is one translation unit, the command still in code (F2)', async () => {
     const src = pageSource;
-    expect(src).not.toMatch(/<code[^>]*>hadron question log set-deciders<\/code>\./);
+    expect(src).not.toMatch(/<code[^>]*>amalit question log set-deciders<\/code>\./);
     const m = await mount(withLog());
     const p = [...m.target.querySelectorAll('p')].find((x) => x.textContent!.includes('set-deciders'))!;
-    expect(p.textContent!.replace(/\s+/g, ' ').trim()).toBe('To change who decides, use hadron question log set-deciders.');
-    expect(p.querySelector('code')?.textContent).toBe('hadron question log set-deciders');
+    expect(p.textContent!.replace(/\s+/g, ' ').trim()).toBe('To change who decides, use amalit question log set-deciders.');
+    expect(p.querySelector('code')?.textContent).toBe('amalit question log set-deciders');
   });
   it('the impersonation sentence has one key, shared by the page and the action (F7)', async () => {
     const page = pageSource;
@@ -219,7 +219,7 @@ describe('the log lines (a log exists)', () => {
 
   it('says how to change the deciders, in one short line', async () => {
     const m = await mount(withLog());
-    expect(text(m)).toContain('To change who decides, use hadron question log set-deciders.');
+    expect(text(m)).toContain('To change who decides, use amalit question log set-deciders.');
   });
 
   it('shows the log line above the list, with rows below', async () => {

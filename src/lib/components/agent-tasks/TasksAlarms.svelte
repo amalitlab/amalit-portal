@@ -319,7 +319,7 @@
                 >{t('app.tasks.alarm.ack', 'Acknowledge')}</button>
               </form>
             {/if}
-            <CopyCode value="hadron team alarm ack {a.id}" label={t('app.tasks.alarm.copy-ack', 'Copy the command that acknowledges this alarm')} />
+            <CopyCode value="amalit team alarm ack {a.id}" label={t('app.tasks.alarm.copy-ack', 'Copy the command that acknowledges this alarm')} />
           </div>
         {/if}
       {:else}

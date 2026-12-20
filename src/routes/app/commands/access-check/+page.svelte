@@ -3,7 +3,7 @@
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   // #375 — "Check access": declares its two fields and renders the
   // effectiveAccess result (capability matrix + grants), mirroring the CLI's
-  // `hadron access check` output. Form chrome + submit live in CommandForm.
+  // `amalit access check` output. Form chrome + submit live in CommandForm.
   import { untrack } from 'svelte';
   import { superForm, type Infer, type SuperValidated } from 'sveltekit-superforms';
   import { zod4Client } from 'sveltekit-superforms/adapters';

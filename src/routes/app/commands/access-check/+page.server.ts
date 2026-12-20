@@ -16,7 +16,7 @@ const accessCheckFormAdapter = zod4(accessCheckSchema);
 type AccessCheckForm = Infer<typeof accessCheckSchema, 'zod4'>;
 
 // #375 — "Check access" command page. Web equivalent of the CLI
-// `hadron access check <user> <resource>`, backed by the effectiveAccess query.
+// `amalit access check <user> <resource>`, backed by the effectiveAccess query.
 // The shared /app/commands layout renders `command.title` + `.description`.
 
 // Getters (not eager `t()` values): the module is initialized once on the

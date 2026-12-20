@@ -32,9 +32,9 @@ describe('CopyCode', () => {
   });
 
   it('renders no name span when no name is given (other call sites unchanged)', () => {
-    const html = out({ value: 'hadron team alarm ack a1', label: 'Copy the command that acknowledges this alarm' });
+    const html = out({ value: 'amalit team alarm ack a1', label: 'Copy the command that acknowledges this alarm' });
     expect(html).not.toContain('data-copy-name');
-    expect(html).toMatch(/<code[^>]*>hadron team alarm ack a1<\/code>/);
+    expect(html).toMatch(/<code[^>]*>amalit team alarm ack a1<\/code>/);
   });
 
   // portal#1635 item 2: the Copy button is a text-sized target. WCAG 2.2 AA 2.5.8 wants

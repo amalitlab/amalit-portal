@@ -5,7 +5,7 @@ import type { RequestHandler } from './$types';
 
 // Node export (#421). The server's argument is `ref` (hadron-server#4763, portal#2472); the browser payload keeps `id`. Browser → this endpoint → hadron-server `nodeExport`,
 // which is the single source of truth for the file format (byte-identical to
-// `hadron node export`). The portal NEVER re-implements the codec — it forwards
+// `amalit node export`). The portal NEVER re-implements the codec — it forwards
 // the request and serves the rendered bytes back. GraphQL only runs server-side
 // (token in locals), same as /api/nodes/search.
 

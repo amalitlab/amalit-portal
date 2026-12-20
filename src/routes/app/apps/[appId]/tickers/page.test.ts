@@ -196,12 +196,12 @@ describe('Ticker page', () => {
   // commands (D3: no writes there), pinned in its own describe below. The
   // who-sentences stay: hrn:node:hadronmemory.com:specs:cor:agt:080:18 above the on/off control (pinned by
   // 'shows the facts'), hrn:node:hadronmemory.com:specs:cor:agt:080:20 beside the subscriber controls.
-  it('carries the controls, not CLI commands: no MCP tool, no hadron ticker command', () => {
+  it('carries the controls, not CLI commands: no MCP tool, no amalit ticker command', () => {
     const html = detail();
     expect(html).not.toContain('hadron_');
-    expect(html).not.toContain('hadron ticker update');
-    expect(html).not.toContain('hadron ticker subscribe');
-    expect(html).not.toContain('hadron ticker unsubscribe');
+    expect(html).not.toContain('amalit ticker update');
+    expect(html).not.toContain('amalit ticker subscribe');
+    expect(html).not.toContain('amalit ticker unsubscribe');
     expect(html).toContain('data-testid="ticker-enabled-control"');
     expect(html).toContain('data-testid="ticker-subscriber-who"');
   });
@@ -280,7 +280,7 @@ describe('Wake-ups panel', () => {
     const html = panel({ worker: { retiredAt: null, id: 'w-liam', urn: 'hrn:worker:acme.com:team:liam' } });
     expect(html).not.toContain('hadron_');
     for (const setting of ['--mentions off', '--mentions immediate', '--clear-pause', '--paused-until &lt;RFC3339>']) {
-      expect(html).toContain(`hadron team wake-settings set --worker hrn:worker:acme.com:team:liam ${setting}`);
+      expect(html).toContain(`amalit team wake-settings set --worker hrn:worker:acme.com:team:liam ${setting}`);
     }
   });
 
@@ -293,12 +293,12 @@ describe('Wake-ups panel', () => {
   });
 
   it('falls back to the worker id when it has no URN, and quotes what the shell would split', () => {
-    expect(panel({ worker: { retiredAt: null, id: 'w-liam', urn: null } })).toContain('hadron team wake-settings set --worker w-liam --mentions off');
-    expect(panel({ worker: { retiredAt: null, id: "w liam's", urn: null } })).toContain("hadron team wake-settings set --worker 'w liam'\\''s' --mentions off");
+    expect(panel({ worker: { retiredAt: null, id: 'w-liam', urn: null } })).toContain('amalit team wake-settings set --worker w-liam --mentions off');
+    expect(panel({ worker: { retiredAt: null, id: "w liam's", urn: null } })).toContain("amalit team wake-settings set --worker 'w liam'\\''s' --mentions off");
   });
 
   it('renders no command with an empty operand when the worker has neither URN nor id', () => {
-    expect(panel()).not.toContain('hadron team wake-settings');
+    expect(panel()).not.toContain('amalit team wake-settings');
   });
 
   it('a non-participant sees the inline state, not the worker’s settings', () => {
