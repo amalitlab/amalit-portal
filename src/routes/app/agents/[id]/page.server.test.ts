@@ -1542,6 +1542,8 @@ describe('/app/agents/[id] — the Agent-shaping controls follow managing in you
   });
 
   // portal#3514: the gaps the #3507 seats named.
+  // routeMock answers an organization that is not in `myOrgs` with the typed FORBIDDEN the server gives a non-member (forbiddenError),
+  // the shape loadAgentOrg turns into "no organization".
   it('an organization the viewer may not read (a non-member platform admin) is offered none of them, and the page still loads', async () => {
     const r = await loadAs(agentInA, []);
     expect(r.managesInOwnRight).toBe(false);
@@ -1571,10 +1573,10 @@ describe('/app/agents/[id] — the Agent-shaping controls follow managing in you
   it('reads the licensed-agent pool once, for the base picker, and not again for bundling, when the viewer does not manage in their own right', async () => {
     const poolReads = () => mockRequest.mock.calls.filter(([q]) => q === APP_ORG_AGENT_GRANTS_QUERY).length;
     await loadAs(agentInA, [orgWithMembers([row('admin-1', 'ADMIN')])]);
-    const asManager = poolReads(); // the base candidates and the bundle candidates
+    expect(poolReads()).toBe(2); // the base candidates and the bundle candidates
     mockRequest.mockClear();
     await loadAs(agentInA, [orgWithMembers([row('someone-else', 'OWNER')])]);
-    expect(poolReads()).toBe(asManager - 1);
+    expect(poolReads()).toBe(1); // the base candidates only
     expect(mockRequest.mock.calls.some(([q]) => q === SELF_AGENT_MANAGE_QUERY)).toBe(false);
   });
 });
