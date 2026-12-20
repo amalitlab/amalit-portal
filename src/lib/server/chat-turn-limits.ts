@@ -1,4 +1,4 @@
-import { fail, redirect } from '@sveltejs/kit';
+import { fail, redirect, type ActionFailure } from '@sveltejs/kit';
 import type { GraphQLClient } from 'graphql-request';
 import { t } from '$lib/i18n/t';
 import { AGENT_CHAT_TURN_LIMITS_READ_QUERY, APP_CHAT_TURN_LIMITS_READ_QUERY, CHAT_TURN_LIMIT_MAXIMUMS_QUERY } from '$lib/server/queries';
@@ -21,7 +21,8 @@ export async function loadChatTurnLimitMaximums(client: Pick<GraphQLClient, 'req
   }
 }
 
-type Refusal = ReturnType<typeof fail>;
+/** Typed by its data: a bare `ReturnType<typeof fail>` is `ActionFailure<undefined>`, which would widen the page's ActionData. */
+type Refusal = ActionFailure<{ chatTurnLimitsError: string }>;
 
 /**
  * The page's answer to a refusal that provably came before any commit, or null when `e` is not one. Shared by the read before a save and

@@ -128,7 +128,7 @@ describe('ChatTurnLimits (portal#3037)', () => {
     const root = await mountEditor({ settings: { inputChars: 500 } });
     type(field(root, 'inputChars'), '600');
     let updated = 0;
-    await submitEnhancedWithResult(root.querySelector('form')!, { type: 'redirect', status: 303, location: '/signin?redirect=%2Fapp' }, { update: async () => { updated++; } });
+    await submitEnhancedWithResult(root.querySelector('form')!, { type: 'redirect', status: 303, location: '/signin?redirect=%2Fapp' } as never, { update: async () => { updated++; } });
     flushSync();
     expect(updated).toBe(1);
     expect(root.textContent).not.toMatch(/Not saved/);
