@@ -824,7 +824,7 @@ describe('memory settings load — the owner (#652)', () => {
       owner: { id: string; handle: string | null; urn: string | null } | null;
       ownerUserId: string | null;
       transferCanDelete: boolean;
-      transferGrantSources: string[];
+      transferGrants: { source: string; role: string }[];
     };
   }
 
@@ -882,7 +882,7 @@ describe('memory settings load — the owner (#652)', () => {
     mockRequest.mockResolvedValueOnce({ effectiveAccess: { canDelete: true, grants: [{ source: 'PLATFORM_ROLE', role: 'ADMIN' }] } });
     const res = await runLoad(personal({ class: 'knowledge', organizationId: 'org-1', userId: null }));
     expect(res.transferCanDelete).toBe(true);
-    expect(res.transferGrantSources).toEqual(['PLATFORM_ROLE']);
+    expect(res.transferGrants).toEqual([{ source: 'PLATFORM_ROLE', role: 'ADMIN' }]);
   });
 
   it('reads the owner capability for a user-owned knowledge memory', async () => {

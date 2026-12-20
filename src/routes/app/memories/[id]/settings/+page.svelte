@@ -146,7 +146,7 @@
     platformAdmin: !!platformAdmin,
     memoryUserId: g.userId,
     owningOrgRole: myMember?.role,
-    access: { canDelete: !!data.transferCanDelete, grants: (data.transferGrantSources ?? []).map((source) => ({ source })) },
+    grants: data.transferGrants,
   }));
   const destinationOrgs = $derived(
     data.allOrgs.filter((org) =>

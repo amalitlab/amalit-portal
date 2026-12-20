@@ -14,8 +14,8 @@ export type TransferViewerInput = {
   memoryUserId: string | null | undefined;
   /** The viewer's role in the owning organization, from its member list. */
   owningOrgRole: string | null | undefined;
-  /** effectiveAccess { canDelete grants { source } } */
-  access: { canDelete: boolean; grants: { source: string }[] } | null | undefined;
+  /** effectiveAccess { grants { source role } } of the viewer on the memory. */
+  grants: { source: string; role: string }[] | null | undefined;
 };
 
 /**
@@ -28,7 +28,12 @@ export function movesInOwnRight(i: TransferViewerInput): boolean {
   if (!i.viewerId) return false;
   if (i.memoryUserId) return i.memoryUserId === i.viewerId;
   if (i.owningOrgRole === 'ADMIN' || i.owningOrgRole === 'OWNER') return true;
-  return !!i.access?.canDelete && i.access.grants.some((g) => g.source === 'PRINCIPAL_GRANT');
+  // A person-owned knowledge memory has no Memory.userId; its owner holds the MEMORY_PRINCIPAL 'owner' grant.
+  // An individual grant counts only when it carries memory.delete (a clone-only grant does not: the server asks for delete).
+  return !!i.grants?.some(
+    (g) => (g.source === 'MEMORY_PRINCIPAL' && g.role === 'owner') ||
+      (g.source === 'PRINCIPAL_GRANT' && g.role.split(/[\s,]+/).includes('memory.delete')),
+  );
 }
 
 /** The restricted viewer: a platform admin who could not move it without the role. */

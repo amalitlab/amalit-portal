@@ -29,7 +29,7 @@ const ORGS = [
   { id: 'gamma', name: 'Gamma', urn: 'hrn:org:gamma', members: [] },
 ];
 
-async function renderK(opts: { user: typeof PAT; acmeRole?: string; canDelete?: boolean; grants?: string[]; orgs?: typeof ORGS; graph?: object }) {
+async function renderK(opts: { user: typeof PAT; acmeRole?: string; canDelete?: boolean; grants?: { source: string; role: string }[]; orgs?: typeof ORGS; graph?: object }) {
   const graph = settingsGraph({ organizationId: 'acme', userId: null, ...opts.graph });
   const forms = await settingsForms(graph, false);
   return render(Page, {
@@ -39,7 +39,7 @@ async function renderK(opts: { user: typeof PAT; acmeRole?: string; canDelete?: 
         org: opts.acmeRole ? { id: 'acme', members: [member(opts.user.id, opts.acmeRole)] } : null,
         allOrgs: opts.orgs ?? ORGS,
         transferCanDelete: opts.canDelete ?? true,
-        transferGrantSources: opts.grants ?? ['PLATFORM_ROLE'],
+        transferGrants: opts.grants ?? [{ source: 'PLATFORM_ROLE', role: 'ADMIN' }],
         ...forms,
       } as never,
       form: null as never,
@@ -86,22 +86,26 @@ describe('#3414 transfer targets offered to a platform admin', () => {
     }
   });
   it('6: a platform admin who owns a person-owned memory sees today’s form', async () => {
-    const html = await renderK({ user: PAT, graph: { organizationId: null, userId: 'pat', class: 'knowledge' } });
+    // A person-owned knowledge memory has userId null (the database refuses it); the owner grant is MEMORY_PRINCIPAL 'owner'.
+    const html = await renderK({ user: PAT, grants: [{ source: 'MEMORY_PRINCIPAL', role: 'owner' }], graph: { organizationId: null, userId: null, class: 'knowledge' } });
     expect(html).toContain('must be an organization you administer');
   });
-  it('an individual delete grant counts as own right', async () => {
-    const html = await renderK({ user: PAT, grants: ['PLATFORM_ROLE', 'PRINCIPAL_GRANT'] });
-    expect(html).toContain('must be an organization you administer');
+  it('an individual memory.delete grant counts as own right, a clone-only grant does not', async () => {
+    const platform = { source: 'PLATFORM_ROLE', role: 'ADMIN' };
+    expect(await renderK({ user: PAT, grants: [platform, { source: 'PRINCIPAL_GRANT', role: 'memory.delete' }] })).toContain('must be an organization you administer');
+    expect(await renderK({ user: PAT, grants: [platform, { source: 'PRINCIPAL_GRANT', role: 'memory.clone' }] })).toContain('As a platform admin you can move');
   });
 });
 
 describe('#3414 viewer predicates', () => {
-  const base: TransferViewerInput = { viewerId: 'pat', platformAdmin: true, memoryUserId: null, owningOrgRole: null, access: { canDelete: true, grants: [{ source: 'PLATFORM_ROLE' }] } };
+  const base: TransferViewerInput = { viewerId: 'pat', platformAdmin: true, memoryUserId: null, owningOrgRole: null, grants: [{ source: 'PLATFORM_ROLE', role: 'ADMIN' }] };
   it('platform role alone is restricted', () => expect(isRestrictedAdmin(base)).toBe(true));
   it('a non-admin is never the restricted viewer', () => expect(isRestrictedAdmin({ ...base, platformAdmin: false })).toBe(false));
   it('another person owning it is restricted', () => expect(movesInOwnRight({ ...base, memoryUserId: 'ana' })).toBe(false));
   it('the owner moves in own right', () => expect(movesInOwnRight({ ...base, memoryUserId: 'pat' })).toBe(true));
   it('a READER role does not', () => expect(movesInOwnRight({ ...base, owningOrgRole: 'READER' })).toBe(false));
   it('OWNER role does', () => expect(movesInOwnRight({ ...base, owningOrgRole: 'OWNER' })).toBe(true));
-  it('a grant without canDelete does not', () => expect(movesInOwnRight({ ...base, access: { canDelete: false, grants: [{ source: 'PRINCIPAL_GRANT' }] } })).toBe(false));
+  it('a clone-only grant does not', () => expect(movesInOwnRight({ ...base, grants: [...base.grants!, { source: 'PRINCIPAL_GRANT', role: 'memory.clone' }] })).toBe(false));
+  it('a delete grant does', () => expect(movesInOwnRight({ ...base, grants: [{ source: 'PRINCIPAL_GRANT', role: 'memory.delete' }] })).toBe(true));
+  it('the owner grant of a person-owned knowledge memory does', () => expect(movesInOwnRight({ ...base, grants: [{ source: 'MEMORY_PRINCIPAL', role: 'owner' }] })).toBe(true));
 });

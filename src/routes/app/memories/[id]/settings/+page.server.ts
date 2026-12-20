@@ -242,7 +242,7 @@ export const load: PageServerLoad = async ({ locals, parent, params }) => {
   ]);
   const roleConfigAvailable = await rulebookAvailable(gqlClient(locals.token), params.id).catch(() => false);
   const vectorIndex = await readVectorIndex(locals.token, params.id);
-  return { roleConfigAvailable, allOrgs, owner, ownerUserId, transferCanDelete: transferAccess?.canDelete ?? false, transferGrantSources: transferAccess?.grants.map((g) => g.source) ?? [], vectorIndex, form, vectorForm, marketplaceForm, schemaForm, deleteForm, retryEmbedsForm };
+  return { roleConfigAvailable, allOrgs, owner, ownerUserId, transferCanDelete: transferAccess?.canDelete ?? false, transferGrants: transferAccess?.grants ?? [], vectorIndex, form, vectorForm, marketplaceForm, schemaForm, deleteForm, retryEmbedsForm };
 };
 
 export const actions: Actions = {
