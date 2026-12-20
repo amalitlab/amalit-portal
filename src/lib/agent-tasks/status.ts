@@ -154,7 +154,7 @@ export function boardEmptyText(filter: BoardFilter): string {
     case 'all':
       return t(
         'app.tasks.empty.all',
-        'No tasks in this App yet. Tasks are created with the CLI or MCP for now, e.g. `hadron team task create`.',
+        'No tasks in this App yet. Tasks are created with the CLI or MCP for now, e.g. `amalit team task create`.',
       );
   }
 }

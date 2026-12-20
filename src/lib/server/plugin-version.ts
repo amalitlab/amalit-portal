@@ -1,7 +1,7 @@
 /**
  * #909 — the Claude plugin's version, derived from its content.
  *
- * The SAME recipe as the CLI's `hadron skill plugin` (hadron-cli#707,
+ * The SAME recipe as the CLI's `amalit skill plugin` (hadron-cli#707,
  * `buildArtifact` in internal/cmd/skill/plugin.go), so one rule answers "did
  * this plugin change?" whichever producer built it. Claude Code updates an
  * installed plugin on ANY version change, a lower-sorting one included

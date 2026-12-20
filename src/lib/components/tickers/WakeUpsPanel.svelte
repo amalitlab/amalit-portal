@@ -4,7 +4,7 @@
   (§4.1, `wakeStatus`), then its settings and subscriptions as they are.
   Mentions, Pause and Subscribe controls are S7b and not rendered; the line
   under the settings says who can change them instead, and (portal#1496) the
-  hadron CLI commands that change them.
+  amalit CLI commands that change them.
 -->
 <script lang="ts">
   import DataTable from '$lib/components/table/DataTable.svelte';
@@ -170,7 +170,7 @@
     <div class="min-w-0 space-y-2 text-xs text-zinc-500 dark:text-zinc-400" data-testid="wake-cli">
       <p>{t('worker.wake.who-settings', 'Only the worker itself, its holder, or whoever manages the App can change its mentions or pause. A pause covers every session and router of this worker.')}</p>
       {#if cli}
-        <p>{t('worker.wake.cli.where', 'In the portal this is read-only for now; use the hadron CLI to change it.')}</p>
+        <p>{t('worker.wake.cli.where', 'In the portal this is read-only for now; use the amalit CLI to change it.')}</p>
         <CliCommand label={t('worker.wake.cli.mentions-off', 'To stop waking it when mentioned:')} command={cli.mentionsOff} />
         <CliCommand label={t('worker.wake.cli.mentions-immediate', 'To wake it at once when mentioned:')} command={cli.mentionsImmediate} />
         <CliCommand label={t('worker.wake.cli.clear-pause', 'To end a pause:')} command={cli.clearPause} />

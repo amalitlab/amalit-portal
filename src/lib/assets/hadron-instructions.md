@@ -27,7 +27,7 @@ You have access to these tools via the Hadron MCP server:
 
 | Tool | Description |
 |------|-------------|
-| `hadron_start_session` | Start a new session: `description` (required) says what it is about. Team workers use the hadron CLI for their worker session, the supported path for team work. A new binding: `hadron team session start --as <worker>`. Recovering an existing stint: check it with `hadron team session whoami --check` and `hadron team worker get <worker>`, then, only if it is unbound, `hadron team session start` with no `--as` (it resumes your one live worker session or redeems your one resume claim; if it lists several, ask the person which one, never pick; otherwise it refuses). If the CLI started your session, pass its id as `session` so your writes are credited to it |
+| `hadron_start_session` | Start a new session: `description` (required) says what it is about. Team workers use the amalit CLI for their worker session, the supported path for team work. A new binding: `amalit team session start --as <worker>`. Recovering an existing stint: check it with `amalit team session whoami --check` and `amalit team worker get <worker>`, then, only if it is unbound, `amalit team session start` with no `--as` (it resumes your one live worker session or redeems your one resume claim; if it lists several, ask the person which one, never pick; otherwise it refuses). If the CLI started your session, pass its id as `session` so your writes are credited to it |
 | `hadron_whoami` | Show your open session id and the worker it is bound to |
 | `hadron_end_session` | End session with summary and outcome |
 
@@ -35,12 +35,12 @@ You have access to these tools via the Hadron MCP server:
 (a compaction, or a new chat window), don't start a new session: the open one
 is still yours, and starting another leaves it behind. Call `hadron_whoami` to
 get your open session id, then carry on with the same session id. A team
-worker recovers with `hadron team session whoami` and
-`hadron team worker get <name>`.
+worker recovers with `amalit team session whoami` and
+`amalit team worker get <name>`.
 
 ### Team Chat
 
-Team workers post with `hadron team chat post <message>`.
+Team workers post with `amalit team chat post <message>`.
 
 ### Reading & Searching
 
