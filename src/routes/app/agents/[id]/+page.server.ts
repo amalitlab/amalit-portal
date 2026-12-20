@@ -11,7 +11,8 @@ import { agentBaseSchema, agentIndexRefsSchema } from './inheritance-schema';
 import { parseOpenTaskLimit } from './open-task-limit';
 import { loadChatTurnLimitMaximums, saveChatTurnLimits } from '$lib/server/chat-turn-limits';
 import { parseWaitingTaskWeight } from './waiting-task-weight';
-import { loadInheritanceManagement, loadBaseCandidates, baseVariables, indexVariables, SET_AGENT_BASE_MUTATION, SET_AGENT_INDEX_REFS_MUTATION } from '$lib/server/agent-inheritance-write';
+import { managesInOwnRight } from '$lib/agents/manages-in-own-right';
+import { loadInheritanceManagement, noInheritanceManagement, loadBaseCandidates, baseVariables, indexVariables, SET_AGENT_BASE_MUTATION, SET_AGENT_INDEX_REFS_MUTATION } from '$lib/server/agent-inheritance-write';
 import { loadAgentInheritance } from '$lib/server/agent-inheritance';
 import {
   CREATE_AGENT_TICKER_TEMPLATE_MUTATION,
@@ -173,6 +174,13 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
   };
 
   const canManageAgentP = selfCanManage(client, locals.user?.id, agent.urn);
+  const ownRightPromise = orgPromise.then((o) => managesInOwnRight({
+    organizationId: agent.organizationId,
+    ownerUserId: agent.ownerUserId,
+    orgMembers: o?.members,
+    userId: locals.user?.id,
+  }));
+
   const [org, sysMemResult, configsResult, orgAppsResult, ownedAppsResult, personalMemsResult, registerDefaultsResult, resetContext, inheritance, inheritanceManagement, baseCandidates, bootPointer, canManageAgent, chatTurnLimitMaximums] = await Promise.all([
     orgPromise,
     // Org system memories feed the system-memory picker — org-only; a user-owned
@@ -228,7 +236,11 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
       .catch((e: unknown): ResetContextState =>
         extractGqlErrorCode(e) === 'GRAPHQL_VALIDATION_FAILED' ? { kind: 'absent' } : { kind: 'failed' }),
     loadAgentInheritance(client, agent.id),
-    loadInheritanceManagement(client, agent.id, agent.urn, locals.user?.id ?? null, !!locals.impersonation),
+    // portal#3448: asked only of someone who manages this Agent in their own right. The access check
+    // answers yes to a platform admin by the role alone, and the server refuses that admin these controls.
+    ownRightPromise.then((own) => own
+      ? loadInheritanceManagement(client, agent.id, agent.urn, locals.user?.id ?? null, !!locals.impersonation)
+      : noInheritanceManagement()),
     // #1108/#1278: parent-agent candidates include readable active org grants.
     // A failed grants read drops only that pool; a failed primary read is null
     // so the picker shows "could not load", not a fake-empty list.
@@ -330,7 +342,9 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
   const importedIds = new Set((agent.imports ?? []).map((i) => i.importedAgentId));
   let bundleCandidates: InstallableAgent[] = [];
   let bundleCandidatesError = false;
-  if (org) {
+  // portal#3448: bundling is refused to a platform admin who does not manage this Agent in their own right.
+  const ownRight = await ownRightPromise;
+  if (org && ownRight) {
     const pool = await withTimeout(
       client
         .request<{ organization: Pick<OrgAgentPool, 'agentOrgGrants'> | null }>(APP_ORG_AGENT_GRANTS_QUERY, { ref: org.id })
@@ -446,6 +460,7 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
     memberRolesForm,
     bootPointer,
     canManageAgent,
+    managesInOwnRight: ownRight,
     chatTurnLimitMaximums,
     canOpenTester: await testerLinkEligibility(client, agent, canManageAgent),
     // The key a pointer result carries (the action's own params.id), so a

@@ -35,12 +35,17 @@ hadron_find_nodes "*"
 ```
 
 `hadron_set_active_memory` is the **MCP tool** — its scope lasts for your MCP session
-only. On the CLI, do **not** translate it to `hadron memory use` / `set-active`,
+only. On the CLI, do **not** translate it to `amalit memory use` / `set-active`,
 `spec use`, `org use`, `scope use`, `app set-active`, or `config set`: on a
-shared host like orca1 all of those write `~/.config/hadron/config.toml`, one
+shared host like orca1 all of those write `~/.config/amalit/config.toml`, one
 file every worker on the host shares, and you would change every other
 session's defaults — default memory *and* default App alike. Pass
 `-m <memory-urn>` (or fully-qualified node URNs) per command instead.
+
+> **The CLI is `amalit` from v2.0.0** (a hard cut, no alias; its config lives in
+> `~/.config/amalit`). A host still on 1.6.0, such as orca1 until amalit-cli#4145
+> lands, calls the binary `hadron` and keeps its config in `~/.config/hadron`:
+> run the same commands under that name there.
 
 For a one-time orientation, read `hrn:node:hadronmemory.com:hadron-portal:hadron-portal` (overview).
 
@@ -87,7 +92,7 @@ reference self-describing, and dropping them costs more than it saves:
   and the loc begins; you have to already know the slug to parse it.
 - **Some failures are silent.** A shortened ownership chain (below) resolves to a
   *different node* rather than erroring — you get wrong data, not a stack trace.
-- **Loud failures point the wrong way.** `hadron node get hadronmemory.com:hadron-portal`
+- **Loud failures point the wrong way.** `amalit node get hadronmemory.com:hadron-portal`
   errors with `expected <org>::<memory>::<loc>` — v1 double-colon advice that
   contradicts this section. A fully-qualified URN never lands in that branch.
 - **It survives copy-paste.** A fully-qualified URN works in any slot, in a chat
@@ -323,11 +328,11 @@ reads, and localization (the `t()` i18n helper).
 
 **Add a check when a defect or near-miss reveals a reusable pattern.**
 
-Create it with the **`hadron coding review create` CLI command — not
+Create it with the **`amalit coding review create` CLI command — not
 `hadron_create_node`**:
 
 ```bash
-hadron coding review create <check-name> -m hrn:mem:hadronmemory.com:hadron-portal \
+amalit coding review create <check-name> -m hrn:mem:hadronmemory.com:hadron-portal \
   --trigger "a helper wraps an options object carrying reactive getters" \
   --description "<what it checks> — applies when <condition>." \
   --content-file /tmp/check.md \
@@ -340,17 +345,17 @@ confirm the edge landed — creating the node and that edge separately is how
 checks end up invisible to the reviewer. It also sets the `review-criteria` tag that
 `coding review list`/`lint` trigger on, prepends the `Applies when` stem if you
 omit it, and refuses to overwrite an existing check. A check made this way passes
-`hadron coding review lint` as written; one hand-built via `hadron_create_node`
+`amalit coding review lint` as written; one hand-built via `hadron_create_node`
 typically misses the `review-criteria` tag and has to be repaired afterwards.
 
 Then verify, and fix anything it flags:
 
 ```bash
-hadron coding review lint -m hrn:mem:hadronmemory.com:hadron-portal   # errors exit 5
-hadron coding review list -m hrn:mem:hadronmemory.com:hadron-portal   # each check + its trigger
+amalit coding review lint -m hrn:mem:hadronmemory.com:hadron-portal   # errors exit 5
+amalit coding review list -m hrn:mem:hadronmemory.com:hadron-portal   # each check + its trigger
 ```
 
-Edit an **existing** check with `hadron node update` / `hadron edge update`;
+Edit an **existing** check with `amalit node update` / `amalit edge update`;
 `coding review create` deliberately fails rather than overwriting.
 
 The runnable task `hrn:node:hadronmemory.com:hadron-portal:tasks:add-review-node` governs
