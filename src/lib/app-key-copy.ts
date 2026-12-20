@@ -12,6 +12,22 @@ export const APP_KEY_MANAGERS_ONLY = () =>
     'Only people who manage this App can mint, revoke and scope its keys: its owners and, for an organization’s App, that organization’s owners and admins.',
   );
 
+/**
+ * portal#3413 (hadron-server#7044): a platform admin who manages an organization's
+ * App only by that role lists and revokes its keys but creates none.
+ */
+export const APP_KEY_PLATFORM_ROLE_ONLY = (org: string | null) =>
+  org
+    ? t(
+        'app.key.error.platform-role-only',
+        'As a platform admin you can list and revoke this App’s keys, but not create one. Ask one of its owners, or an admin of {org}.',
+        { org },
+      )
+    : t(
+        'app.key.error.platform-role-only.no-org',
+        'As a platform admin you can list and revoke this App’s keys, but not create one. Ask one of its owners.',
+      );
+
 /** An admin impersonating a user is read-only (IMPERSONATION_READ_ONLY), so it never mints a key. */
 export const APP_KEY_IMPERSONATION_READ_ONLY = () =>
   t(

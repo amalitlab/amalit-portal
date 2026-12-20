@@ -18,6 +18,7 @@ import { message, setError, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { OPTIONAL_LIST_TIMEOUT_MS, withTimeout } from '$lib/server/with-timeout';
 import { appKeyRefusal } from '$lib/server/app-key-refusal';
+import { appKeyCreateRefusal, loadKeyIssue } from '$lib/server/app-key-issue';
 import { agentToolsRefusal } from './agent-tools-refusal';
 import { hasMemberProjection } from '$lib/app-withheld';
 import { gqlClient } from '$lib/server/api';
@@ -880,7 +881,7 @@ export async function _loadAppPage(
   // read below can tell whether the banner needs worker names.
   const liveStopsP = mode.frame ? loadLiveStops(client, app.id) : Promise.resolve(null);
   let staffLoaded = false;
-  const [nodesData, chatConfigs, staff, teamChat, worklog, chatRoots, canManageApp, keyScopes, appKeys, viewerManages, teamRoster, bootPointers, installMarks, liveStops] = await Promise.all([
+  const [nodesData, chatConfigs, staff, teamChat, worklog, chatRoots, canManageApp, keyScopes, appKeys, viewerManages, keyIssue, teamRoster, bootPointers, installMarks, liveStops] = await Promise.all([
     !wants('appNodes') ? Promise.resolve({ items: [] as MemoryNode[], total: 0, hasMore: false }) : client
       .request<{ appNodesPage: { items: MemoryNode[]; total: number; hasMore: boolean } }>(APP_NODES_PAGE_QUERY, {
         appRef: params.appId, limit: APP_DISPLAY_PAGE_SIZE, offset: appNodesOffset,
@@ -999,6 +1000,8 @@ export async function _loadAppPage(
     // controls hide on a real `false` only.
     // portal#2240: the frame's (the header's Grants link); Settings and Keys read it from the frame.
     mode.frame ? loadViewerManages(client, app.id) : Promise.resolve(null),
+    // portal#3413: the frame's too; asks nothing unless the viewer has the platform role on an organization's App.
+    mode.frame ? loadKeyIssue(client, locals.user, app) : Promise.resolve(null),
     // portal#1168 (hadron-server#2178): the grid's Task and Paused state, one
     // bulk read in its own classified request so its failure cannot take the page.
     //
@@ -1358,6 +1361,7 @@ export async function _loadAppPage(
     keyScopes,
     appKeys,
     viewerManages,
+    keyIssue,
     appSettingsForm,
     addAgentForm,
     createKeyForm,
@@ -1907,8 +1911,9 @@ export const actions: Actions = {
     if (!form.valid) return fail(400, { form });
 
     const label = form.data.label || undefined;
+    const client = gqlClient(locals.token);
     try {
-      const result = await gqlClient(locals.token).request<{
+      const result = await client.request<{
         createAppKey: { key: { id: string }; rawKey: string };
       }>(CREATE_APP_KEY_MUTATION, { appRef: params.appId, label });
       return {
@@ -1918,7 +1923,7 @@ export const actions: Actions = {
       };
     } catch (e: unknown) {
       // portal#1068: a manager refusal names the rule, as a 403.
-      const { status, text } = appKeyRefusal(e, 'Failed to create key');
+      const { status, text } = await appKeyCreateRefusal(e, 'Failed to create key', { client, viewer: locals.user, appRef: params.appId });
       return message(form, { type: 'error', text }, { status });
     }
   },

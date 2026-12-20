@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import { gqlClient } from '$lib/server/api';
-import { appKeyRefusal } from '$lib/server/app-key-refusal';
+import { appKeyCreateRefusal } from '$lib/server/app-key-issue';
 import { CREATE_APP_KEY_MUTATION } from '$lib/server/queries';
 import type { RequestHandler } from './$types';
 
@@ -14,15 +14,16 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     return json({ error: 'appId is required' }, { status: 400 });
   }
 
+  const client = gqlClient(locals.token);
   try {
-    const result = await gqlClient(locals.token).request<{
+    const result = await client.request<{
       createAppKey: { key: { id: string; label: string; createdAt: string }; rawKey: string };
     }>(CREATE_APP_KEY_MUTATION, { appRef: appId, label: label || null });
 
     return json(result.createAppKey);
   } catch (e: unknown) {
     // portal#1068: the same refusal copy as the App Keys tab, as a 403.
-    const { status, text } = appKeyRefusal(e, 'Failed to create app key');
+    const { status, text } = await appKeyCreateRefusal(e, 'Failed to create app key', { client, viewer: locals.user, appRef: appId });
     return json({ error: text }, { status });
   }
 };

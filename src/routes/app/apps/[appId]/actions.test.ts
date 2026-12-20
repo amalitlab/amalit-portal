@@ -3195,7 +3195,8 @@ describe('load: key creation by the platform role alone (portal#3413)', () => {
         return Promise.resolve({ app: { id: 'app-1', name: 'Demo App', urn: 'hrn:app:acme.com:demo', organizationId, appType: 'WORKSTATION', role: 'ADMIN', agentId: null, agent: null } });
       }
       if (q.includes('AppKeyOwnRight')) return grants instanceof Error ? Promise.reject(grants) : Promise.resolve({ effectiveAccess: { grants } });
-      return Promise.reject(new Error('not stubbed'));
+      // Every other read is refused; the organization's is then withheld, and the rest coerce.
+      return Promise.reject({ response: { errors: [{ message: 'no', extensions: { code: 'FORBIDDEN' } }] } });
     });
     const { load } = await import('./+page.server');
     const result = (await load({

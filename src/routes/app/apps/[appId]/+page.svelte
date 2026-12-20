@@ -207,7 +207,7 @@
   import { enhance } from '$app/forms';
   import { submittedForm } from '$lib/forms/submitted-form';
   import { fill, t } from '$lib/i18n/t.js';
-  import { APP_KEY_MANAGERS_ONLY, APP_KEY_IMPERSONATION_READ_ONLY } from '$lib/app-key-copy';
+  import { APP_KEY_MANAGERS_ONLY, APP_KEY_IMPERSONATION_READ_ONLY, APP_KEY_PLATFORM_ROLE_ONLY } from '$lib/app-key-copy';
   import hadronInstructions from '$lib/assets/hadron-instructions.md?raw';
   import skillGetStarted from '$lib/assets/skill-get-started.md?raw';
   import skillSearch from '$lib/assets/skill-search.md?raw';
@@ -485,6 +485,12 @@
     return read?.kind === 'known' ? 'shown' : 'unknown';
   });
   const impersonating = $derived(!!data.impersonation);
+  // portal#3413: CREATING a key (and the setup download, which creates one) is narrower than the rest of
+  // `keyControls`: a platform admin with no right of their own on an organization's App lists and revokes only.
+  const platformRoleOnly = $derived(keyControls !== 'withheld' && !impersonating && data.keyIssue === 'platform-only');
+  const createOffered = $derived(keyControls !== 'withheld' && !platformRoleOnly);
+  const createUnchecked = $derived(createOffered && (keyControls === 'unknown' || data.keyIssue === 'unknown'));
+  const platformRoleReason = $derived(APP_KEY_PLATFORM_ROLE_ONLY(data.org?.name ?? null));
   // Platform roles (ADMIN, OWNER), not the organization roles the same words name elsewhere on this page.
   const viewerIsPlatformAdmin = $derived(!!(data.user?.roles?.includes('ADMIN') || data.user?.roles?.includes('OWNER')));
   const keysWithheldReason = $derived.by(() => {
@@ -4607,16 +4613,16 @@
           </p>
 
           <LiveRegion>
-            {#if keyControls === 'withheld'}
-              <p data-testid="key-controls-withheld" class="mb-5 text-sm text-zinc-500">{keysWithheldReason}</p>
+            {#if !createOffered}
+              <p data-testid="key-controls-withheld" class="mb-5 text-sm text-zinc-500">{platformRoleOnly ? platformRoleReason : keysWithheldReason}</p>
             {/if}
           </LiveRegion>
           <LiveRegion data-testid="key-controls-unknown">
-            {#if keyControls === 'unknown'}
+            {#if createUnchecked}
               <p class="mb-3 text-sm text-zinc-500">{keyControlsUnknownNote()}</p>
             {/if}
           </LiveRegion>
-          {#if keyControls !== 'withheld'}
+          {#if createOffered}
           <!-- portal#2135: a grid, so the button shares the INPUT's row and is
                centered on it; the label sits on the row above and an error on
                the row below, and neither can move the button. The breakpoint
@@ -5260,7 +5266,7 @@
           {#if keysState === 'ok'}<span class="ml-1 text-sm font-normal text-zinc-500">({activeKeys.length})</span>{/if}
         </h2>
         <LiveRegion data-testid="key-controls-unknown">
-          {#if keyControls === 'unknown'}
+          {#if createUnchecked}
             <p class="mb-3 text-sm text-zinc-500">{keyControlsUnknownNote()}</p>
           {/if}
         </LiveRegion>
@@ -5301,13 +5307,13 @@
             {/each}
           </div>
         {:else}
-          <p class="text-sm text-zinc-500">No active keys. Create one below to get started.</p>
+          <p class="text-sm text-zinc-500">{createOffered ? 'No active keys. Create one below to get started.' : 'No active keys.'}</p>
         {/if}
       </section>
 
       <!-- New Client Key -->
       <section>
-        {#if activeKeys.length > 0 && keyControls !== 'withheld'}
+        {#if activeKeys.length > 0 && createOffered}
           <button onclick={() => newKeySectionOpen = !newKeySectionOpen} class="mb-3 flex items-center gap-2 font-semibold text-zinc-900 dark:text-white">
             <svg width="12" height="12" viewBox="0 0 12 12" class="transition-transform {newKeySectionOpen ? 'rotate-90' : ''}">
               <path d="M4 2 L8 6 L4 10" stroke="currentColor" fill="none" stroke-width="1.5" />
@@ -5320,13 +5326,13 @@
         <!-- Outside the card's mount condition: with keys present the card itself mounts when the
              answer turns to withheld, and a region that arrives with its text is not announced. -->
         <LiveRegion>
-          {#if keyControls === 'withheld'}
-            <p data-testid="setup-withheld" class="mb-4 text-sm text-zinc-500">{setupWithheldReason}</p>
+          {#if !createOffered}
+            <p data-testid="setup-withheld" class="mb-4 text-sm text-zinc-500">{platformRoleOnly ? platformRoleReason : setupWithheldReason}</p>
           {/if}
         </LiveRegion>
-        {#if !activeKeys.length || newKeySectionOpen || keyControls === 'withheld'}
+        {#if !activeKeys.length || newKeySectionOpen || !createOffered}
           <div class="space-y-4 rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
-            {#if keyControls === 'withheld'}
+            {#if !createOffered}
               <!-- announced by the region above the card -->
             {:else}
             <div>
@@ -5378,7 +5384,7 @@
               {/if}
             </div>
 
-            {#if keyControls !== 'withheld'}
+            {#if createOffered}
             <button onclick={downloadSetupZip} disabled={downloading || !canDownload}
               class="w-full rounded-lg bg-amber-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-amber-600 disabled:opacity-50 disabled:cursor-not-allowed">
               {downloading ? 'Generating...' : 'Download setup files (.zip)'}
