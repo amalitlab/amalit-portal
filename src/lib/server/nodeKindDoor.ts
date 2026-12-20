@@ -176,7 +176,7 @@ export class NoNodeDoorError extends Error {
     super(
       t(
         'node.write.no-door',
-        'This node is both {kinds}, and the platform has no single write path for that combination. Edit it with the hadron CLI.',
+        'This node is both {kinds}, and the platform has no single write path for that combination. Edit it with the amalit CLI.',
         { kinds: kinds.join(' and ') },
       ),
     );

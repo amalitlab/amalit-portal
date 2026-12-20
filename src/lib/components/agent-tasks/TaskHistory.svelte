@@ -117,7 +117,7 @@
             {:else}
               <span class="flex flex-wrap items-center gap-2">
                 <span class="font-medium text-amber-800 dark:text-amber-300">{t('app.tasks.alarm.open', 'Not acknowledged')}</span>
-                <CopyCode value="hadron team alarm ack {e.id}" label={t('app.tasks.alarm.copy-ack', 'Copy the command that acknowledges this alarm')} />
+                <CopyCode value="amalit team alarm ack {e.id}" label={t('app.tasks.alarm.copy-ack', 'Copy the command that acknowledges this alarm')} />
               </span>
             {/if}
           </div>

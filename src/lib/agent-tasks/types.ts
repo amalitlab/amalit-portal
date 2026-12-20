@@ -39,7 +39,7 @@ export interface AgentTaskResult {
 export interface AgentTaskSessionEndRequest {
   requestedAt: string;
   dueAt: string;
-  resolution: 'ENDED' | 'END_ISSUED' | 'NO_LIVE_HOST' | null;
+  resolution: 'ENDED' | 'END_ISSUED' | 'NO_LIVE_HOST' | 'WITHDRAWN' | null;
   resolvedAt: string | null;
 }
 

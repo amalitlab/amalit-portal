@@ -3,6 +3,7 @@
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import AgentLifecycle from './AgentLifecycle.svelte';
   import AgentOpenTaskLimit from './AgentOpenTaskLimit.svelte';
+  import ChatTurnLimits from '$lib/components/ChatTurnLimits.svelte';
   import AgentWaitingTaskWeight from './AgentWaitingTaskWeight.svelte';
   import TabRow from '$lib/components/TabRow.svelte';
   import BootProvenance from '$lib/components/BootProvenance.svelte';
@@ -831,9 +832,10 @@
     const actions: NodeMenuAction[] = [];
     // Keep the existing org-only install route/audience.
     if (org) actions.push({ id: 'install', label: t('agent.actions.install', 'Install into app'), href: `/app/orgs/${encodeURIComponent(org.id)}/agents/install/${encodeURIComponent(agent.id)}` });
+    // portal#3448: a non-PUBLIC clone is for whoever manages the Agent in their own right; the server refuses a platform admin by that role alone.
     // #1262: clone into an organization the caller administers. The eligible-org
     // list is a hint; the server's ADMIN gate on the target is authoritative.
-    if (showCloneEntry({ visibility: agent.visibility, canManage: !!data.canManageAgent, eligibleCount: eligibleCloneTargets(navOrgs, data.currentUserId).length })) {
+    if (showCloneEntry({ visibility: agent.visibility, canManage: !!data.managesInOwnRight, eligibleCount: eligibleCloneTargets(navOrgs, data.currentUserId).length })) {
       actions.push({ id: 'clone', label: t('agent.actions.clone', 'Clone to organization'), href: `/app/agents/${encodeURIComponent(agent.id)}/clone` });
     }
     if (hasConversations) actions.push({ id: 'conversations', label: t('agent.actions.conversations', 'Conversation editor'), href: `/app/agents/${encodeURIComponent(agent.id)}/conversations` });
@@ -2120,6 +2122,8 @@
         {#if typeof agent.waitingTaskWeight === 'number'}
           <AgentWaitingTaskWeight agentId={agent.id} weight={agent.waitingTaskWeight} />
         {/if}
+        <!-- portal#3037: lower chat turn and judge limits. Same gate; the server decides who may write. -->
+        <ChatTurnLimits ownerId={agent.id} settings={agent.chatTurnLimits} maximums={data.chatTurnLimitMaximums} action="?/updateChatTurnLimits" />
       {/if}
 
       <!-- Danger zone -->

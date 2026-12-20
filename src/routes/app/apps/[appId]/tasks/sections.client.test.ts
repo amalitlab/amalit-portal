@@ -130,7 +130,7 @@ describe('task page: sections read when shown (portal#2261)', () => {
     expect(m.target.querySelector('[data-alarm="true"]')).toBeTruthy();
     expect(text).toContain('Not started');
     expect(text).toContain('Not acknowledged');
-    expect(text).toContain('hadron team alarm ack e2');
+    expect(text).toContain('amalit team alarm ack e2');
     expect(text).toContain('This kind of event isn’t described in the portal yet.');
     expect([...m.target.querySelectorAll('button')].some((b) => /^\s*Acknowledge/.test(b.textContent ?? ''))).toBe(false);
   });

@@ -9,8 +9,10 @@ import { memberRolesFormId, UNSCOPED_MEMBER_ROLES_FORM_ID } from './member-roles
 import { loadAgentExtensions, loadSystemMemory } from '$lib/server/agent-profile';
 import { agentBaseSchema, agentIndexRefsSchema } from './inheritance-schema';
 import { parseOpenTaskLimit } from './open-task-limit';
+import { loadChatTurnLimitMaximums, saveChatTurnLimits } from '$lib/server/chat-turn-limits';
 import { parseWaitingTaskWeight } from './waiting-task-weight';
-import { loadInheritanceManagement, loadBaseCandidates, baseVariables, indexVariables, SET_AGENT_BASE_MUTATION, SET_AGENT_INDEX_REFS_MUTATION } from '$lib/server/agent-inheritance-write';
+import { managesInOwnRight } from '$lib/agents/manages-in-own-right';
+import { loadInheritanceManagement, noInheritanceManagement, loadBaseCandidates, baseVariables, indexVariables, SET_AGENT_BASE_MUTATION, SET_AGENT_INDEX_REFS_MUTATION } from '$lib/server/agent-inheritance-write';
 import { loadAgentInheritance } from '$lib/server/agent-inheritance';
 import {
   CREATE_AGENT_TICKER_TEMPLATE_MUTATION,
@@ -53,7 +55,7 @@ import {
   AGENT_REGISTER_DEFAULTS_QUERY,
   AGENT_RESET_CONTEXT_QUERY,
   UPDATE_AGENT_RESET_CONTEXT_MUTATION,
-  UPDATE_AGENT_LIFECYCLE_MUTATION, UPDATE_AGENT_OPEN_TASK_LIMIT_MUTATION, UPDATE_AGENT_WAITING_TASK_WEIGHT_MUTATION,
+  UPDATE_AGENT_LIFECYCLE_MUTATION, UPDATE_AGENT_CHAT_TURN_LIMITS_MUTATION, UPDATE_AGENT_OPEN_TASK_LIMIT_MUTATION, UPDATE_AGENT_WAITING_TASK_WEIGHT_MUTATION,
   AGENT_BOOT_POINTER_QUERY,
   AGENT_BOOT_START_QUERY,
   CREATE_NODE_MUTATION,
@@ -171,6 +173,13 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
     return [] as AgentAppLite[];
   };
 
+  const ownRightPromise = orgPromise.then((o) => managesInOwnRight({
+    organizationId: agent.organizationId,
+    ownerUserId: agent.ownerUserId,
+    orgMembers: o?.members,
+    userId: locals.user?.id,
+  }));
+
   const [org, sysMemResult, configsResult, orgAppsResult, ownedAppsResult, personalMemsResult, registerDefaultsResult, resetContext, inheritance, inheritanceManagement, baseCandidates, bootPointer, canManageAgent] = await Promise.all([
     orgPromise,
     // Org system memories feed the system-memory picker — org-only; a user-owned
@@ -226,7 +235,11 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
       .catch((e: unknown): ResetContextState =>
         extractGqlErrorCode(e) === 'GRAPHQL_VALIDATION_FAILED' ? { kind: 'absent' } : { kind: 'failed' }),
     loadAgentInheritance(client, agent.id),
-    loadInheritanceManagement(client, agent.id, agent.urn, locals.user?.id ?? null, !!locals.impersonation),
+    // portal#3448: asked only of someone who manages this Agent in their own right. The access check
+    // answers yes to a platform admin by the role alone, and the server refuses that admin these controls.
+    ownRightPromise.then((own) => own
+      ? loadInheritanceManagement(client, agent.id, agent.urn, locals.user?.id ?? null, !!locals.impersonation)
+      : noInheritanceManagement()),
     // #1108/#1278: parent-agent candidates include readable active org grants.
     // A failed grants read drops only that pool; a failed primary read is null
     // so the picker shows "could not load", not a fake-empty list.
@@ -325,7 +338,9 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
   const importedIds = new Set((agent.imports ?? []).map((i) => i.importedAgentId));
   let bundleCandidates: InstallableAgent[] = [];
   let bundleCandidatesError = false;
-  if (org) {
+  // portal#3448: bundling is refused to a platform admin who does not manage this Agent in their own right.
+  const ownRight = await ownRightPromise;
+  if (org && ownRight) {
     const pool = await withTimeout(
       client
         .request<{ organization: Pick<OrgAgentPool, 'agentOrgGrants'> | null }>(APP_ORG_AGENT_GRANTS_QUERY, { ref: org.id })
@@ -441,6 +456,9 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
     memberRolesForm,
     bootPointer,
     canManageAgent,
+    managesInOwnRight: ownRight,
+    // portal#3037: the platform maximums beside the chat limit fields; only a manager is shown the editor, so only a manager's load asks.
+    chatTurnLimitMaximums: canManageAgent === true ? await loadChatTurnLimitMaximums(client) : null,
     canOpenTester: await testerLinkEligibility(client, agent, canManageAgent),
     // The key a pointer result carries (the action's own params.id), so a
     // result shows only for the Agent it was written for.
@@ -799,6 +817,10 @@ export const actions: Actions = {
       }
     }
   },
+
+  // portal#3037 (hadron-server#6103, hrn:node:hadronmemory.com:specs:cor:cht:020:01): only chatTurnLimits is sent; the server's updateAgent gate decides who may.
+  updateChatTurnLimits: ({ request, params, locals }) =>
+    saveChatTurnLimits({ client: gqlClient(locals.token), mutation: UPDATE_AGENT_CHAT_TURN_LIMITS_MUTATION, ref: params.id, subject: 'agent', formData: () => request.formData() }),
 
   // portal#2925 (hadron-server#5769, hrn:node:hadronmemory.com:specs:cor:agt:060:05): only openTaskLimit is sent, so a save of anything else on this page never
   // carries it. The server's updateAgent gate decides who may (the page shows the control to managers and derives no rule of

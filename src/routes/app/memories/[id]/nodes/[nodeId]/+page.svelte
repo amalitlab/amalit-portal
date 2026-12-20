@@ -1552,7 +1552,7 @@
   // ── Download / export ───────────────────────────────────────────────
   // Server-rendered single-node export (#421 / hadron-server #386). The server's
   // `nodeExport` field owns the format — `full: true` is the canonical,
-  // round-trippable file (byte-identical to `hadron node export`); `full: false`
+  // round-trippable file (byte-identical to `amalit node export`); `full: false`
   // renders a chosen set of presentation sections. We never re-implement the
   // codec here: POST to /api/nodes/export and serve the returned bytes as a file.
   let downloadOpen = $state(false);

@@ -1,7 +1,7 @@
 /**
  * #375/#395 — the "command page" framework. CLI commands that take more than
  * the single inline argument the ⌘K {@link CommandBar} can express (e.g.
- * `hadron access check <user> <resource>`, `hadron node merge …`) get a
+ * `amalit access check <user> <resource>`, `amalit node merge …`) get a
  * dedicated form page under `/app/commands/<id>`. Those pages render a generic
  * {@link CommandForm} from a declarative list of fields — this module owns that
  * field schema plus the pure helpers (normalization, required-validation) so
