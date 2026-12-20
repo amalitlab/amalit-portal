@@ -1857,7 +1857,7 @@ export const TRANSFER_MEMORY_OWNERSHIP_MUTATION = /* GraphQL */ `
 
 export const MEMORY_TRANSFER_ACCESS_QUERY = /* GraphQL */ `
   query MemoryTransferAccess($user: ID!, $resource: ID!) {
-    effectiveAccess(user: $user, resource: $resource) { canDelete }
+    effectiveAccess(user: $user, resource: $resource) { canDelete grants { source role } }
   }
 `;
 
