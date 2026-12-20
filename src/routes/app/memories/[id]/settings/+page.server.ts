@@ -177,14 +177,15 @@ export const load: PageServerLoad = async ({ locals, parent, params }) => {
   // effective-access audit exposes that capability; a group-class admin is
   // also covered by the direct org-role gate in the component because the
   // audit can under-report group administration.
-  const transferCanDelete = user?.id && graph.class !== 'system' && graph.class !== 'app' && graph.class !== 'personal' && graph.class !== 'private'
-    ? await gqlClient(locals.token).request<{ effectiveAccess: { canDelete: boolean } }>(
-        MEMORY_TRANSFER_ACCESS_QUERY, { user: user.id, resource: graph.id },
-      ).then((data) => data.effectiveAccess.canDelete).catch((e: unknown) => {
+  const transferAccess = user?.id && graph.class !== 'system' && graph.class !== 'app' && graph.class !== 'personal' && graph.class !== 'private'
+    ? await gqlClient(locals.token).request<{ effectiveAccess: { canDelete: boolean; grants: { source: string; role: string }[] } }>(
+        // effectiveAccess takes a memory only as its fully-qualified URN: a bare id is read as an AiServiceConfig id and answers NOT_FOUND.
+        MEMORY_TRANSFER_ACCESS_QUERY, { user: user.id, resource: graph.urn },
+      ).then((data) => ({ canDelete: data.effectiveAccess.canDelete, grants: data.effectiveAccess.grants })).catch((e: unknown) => {
         console.warn(`[memory-settings] transfer access lookup failed for ${graph.id}:`, e);
-        return false;
+        return null;
       })
-    : false;
+    : null;
   const [form, vectorForm, marketplaceForm, schemaForm, deleteForm, retryEmbedsForm] = await Promise.all([
     // #1909: memory-bound id, stamped here and in `?/update` from the SAME
     // route param, so a late result from memory A cannot match memory B's
@@ -242,7 +243,7 @@ export const load: PageServerLoad = async ({ locals, parent, params }) => {
   ]);
   const roleConfigAvailable = await rulebookAvailable(gqlClient(locals.token), params.id).catch(() => false);
   const vectorIndex = await readVectorIndex(locals.token, params.id);
-  return { roleConfigAvailable, allOrgs, owner, ownerUserId, transferCanDelete, vectorIndex, form, vectorForm, marketplaceForm, schemaForm, deleteForm, retryEmbedsForm };
+  return { roleConfigAvailable, allOrgs, owner, ownerUserId, transferCanDelete: transferAccess?.canDelete ?? false, transferGrants: transferAccess?.grants ?? [], vectorIndex, form, vectorForm, marketplaceForm, schemaForm, deleteForm, retryEmbedsForm };
 };
 
 export const actions: Actions = {
