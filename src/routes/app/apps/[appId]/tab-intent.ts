@@ -74,6 +74,7 @@ export const RETIRED_TAB_ALIASES: Record<string, { tab: string; chat: string }> 
 export const SETTINGS_SECTION_IDS = [
   'app',
   'sweep-mode',
+  'chat-turn-limits',
   'chatbot-ai-config',
   'wake-roles',
   'dark-window',

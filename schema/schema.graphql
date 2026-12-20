@@ -1,4 +1,4 @@
-# Exported from hadron-server b4e525b7b71e88d02efa790197c295f092473f7f (origin/main, 2026-12-19T22:04:57Z) by pnpm gql:schema — do not edit.
+# Exported from hadron-server 4e92b13b1654a98e81339b04020bceba73b5ee99 (origin/main, 2026-12-20T01:12:51Z) by pnpm gql:schema — do not edit.
 """
 issue #323: one reason a subject has (or would have) access to a resource.
 """
@@ -18924,8 +18924,9 @@ type Query {
   deleteWorkerPreview(instruction: ActInstructionInput, workerRef: ID!): DeleteWorkerPreview!
 
   """
-  The caller's deleted Apps that still have a personal-data access record, the latest deletion first: those of the
-  organizations they are an ADMIN or OWNER of now, and those they owned themselves. Read each record with piiAccessRecords
+  The caller's deleted Apps that still have a personal-data access record: those of the organizations they are an ADMIN or
+  OWNER of now, and those they owned themselves. The latest deletion comes first, in the order the server stored them, so
+  the deletedAt of two Apps whose deletions overlapped can be the other way round. Read each record with piiAccessRecords
   and the appId. An App leaves the list when the last row of its record is deleted, 13 months after it was written. For a
   person; a worker session, an App key, a run and an impersonated session get APP_NOT_FOUND. Anyone else gets an empty page.
   Default 20, at most 200; pass endCursor as after for the next page.
