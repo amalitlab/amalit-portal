@@ -21,6 +21,7 @@ import { appKeyRefusal } from '$lib/server/app-key-refusal';
 import { agentToolsRefusal } from './agent-tools-refusal';
 import { hasMemberProjection } from '$lib/app-withheld';
 import { gqlClient } from '$lib/server/api';
+import { loadChatTurnLimitMaximums, saveChatTurnLimits } from '$lib/server/chat-turn-limits';
 import { logAppActionTransportFailure } from '$lib/server/app-action-transport-diagnostic';
 import { readAppInstallMarks } from '$lib/server/app-install-marks';
 import { pointerAction, readAppPointers } from '$lib/server/boot-prompt-pointer';
@@ -43,6 +44,7 @@ import {
   APP_ORG_AGENT_GRANTS_QUERY,
   APP_QUERY,
   SET_APP_SWEEP_MODE_MUTATION,
+  UPDATE_APP_CHAT_TURN_LIMITS_MUTATION,
   UPDATE_TEAM_DARK_WINDOW_MUTATION,
   SET_SATURATION_ALARM_WAKE_ROLES_MUTATION,
   APP_MEMBERS_QUERY,
@@ -1350,6 +1352,8 @@ export async function _loadAppPage(
     },
     currentUserId: locals.user?.id ?? null,
     canManageApp: canManageApp as boolean | null,
+    // portal#3037: the platform maximums beside the chat limit fields; only a manager is shown the editor, so only a manager's load asks.
+    chatTurnLimitMaximums: wants('chatTurnLimits') && canManageApp === true ? await loadChatTurnLimitMaximums(client) : null,
     bootPointers,
     installMarks,
     liveStops,
@@ -1434,6 +1438,10 @@ export const actions: Actions = {
       return fail(500, { chatbotAiConfig: { ok: false as const, error: t('app.chatbot-ai-config.failed', "The chatbot AI config couldn't be saved. Try again.") } });
     }
   },
+
+  // portal#3037 (hadron-server#6103, hrn:node:hadronmemory.com:specs:cor:cht:020:01): only chatTurnLimits is sent; the server's updateApp gate decides who may.
+  updateChatTurnLimits: ({ request, params, locals }) =>
+    saveChatTurnLimits({ client: gqlClient(locals.token), mutation: UPDATE_APP_CHAT_TURN_LIMITS_MUTATION, ref: params.appId, subject: 'app', formData: () => request.formData() }),
 
   // portal#2194 (hadron-server#4242): set the App's sweep mode. A person acts as
   // themselves (no instruction). The server decides who may; its refusal is
