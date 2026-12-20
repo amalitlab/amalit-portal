@@ -815,8 +815,9 @@
       const held = new Set((serverResults ?? []).map((n) => n.id));
       setServerResults([...(serverResults ?? []), ...sent.filter((n) => !held.has(n.id))]);
       searchFetched += sent.length;
-      searchCapped = !!data.capped;
+      // An empty page is the one case where nothing follows is certain, whatever `capped` says.
       searchNoMore = sent.length === 0;
+      searchCapped = !searchNoMore && !!data.capped;
       searchSnippets = { ...searchSnippets, ...(data.snippets ?? {}) };
       searchMeta = { ...searchMeta, ...(data.meta ?? {}) };
       if (Array.isArray(data.deletedIds)) searchDeletedIds = [...new Set([...searchDeletedIds, ...data.deletedIds])];
@@ -1722,9 +1723,9 @@
   <!-- #429: the server result set is capped — say so instead of implying these
        are all the matches. -->
   {#if serverResults !== null && (searchCapped || searchNoMore)}
-    <div class="text-xs flex flex-wrap items-center gap-2 text-amber-800 dark:text-amber-400" aria-live="polite">
+    <div class="text-xs flex flex-wrap items-center gap-2 text-amber-800 dark:text-amber-400">
       {#if searchCapped}
-        <span>{t('memory-browser.search-first-matches', 'Showing the first {count} matches. Narrow the filters to see fewer.', { count: (serverResults?.length ?? 0).toLocaleString() })}</span>
+        <span aria-live="polite">{t('memory-browser.search-first-matches', 'Showing the first {count} matches. Narrow the filters to see fewer.', { count: (serverResults?.length ?? 0).toLocaleString() })}</span>
         <button
           type="button"
           onclick={loadMoreResults}
@@ -1732,7 +1733,7 @@
           class="rounded border border-zinc-300 px-2 py-0.5 font-medium text-zinc-700 hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-800"
         >{t('memory-browser.show-more', 'Show more')}</button>
       {:else}
-        <span>{t('memory-browser.search-no-more', 'No more matches.')}</span>
+        <span aria-live="polite">{t('memory-browser.search-no-more', 'No more matches.')}</span>
       {/if}
     </div>
   {/if}

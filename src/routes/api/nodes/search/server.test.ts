@@ -353,7 +353,7 @@ describe('/api/nodes/search (#429)', () => {
     [0, 1],
     [-5, 1],
     [7.9, 7],
-    ['20', 20],
+    ['50', 20],
     [Number.NaN, 20],
   ])('portal#1433: clamps a requested limit of %s to %s (portal#3476: a missing or unusable one is 20)', async (limit, sent) => {
     mockRequest.mockResolvedValue(findNodesResult(0));
@@ -574,7 +574,7 @@ it('#1158: optional passages cannot replace node ranking or introduce another no
   const body = await (await POST(ev({query: 'facts', mode: 'fuzzy', memoryIds: ['m1']}))).json();
   expect(body.nodes.map((n: {id: string}) => n.id)).toEqual(['abstract', 'content']);
   expect(body.snippets).toEqual({content: 'matching passage'});
-  expect(mockRequest.mock.calls[1][1]).toMatchObject({granularity: 'chunk', memoryIds: ['m1'], limit: 20});
+  expect(mockRequest.mock.calls[1][1]).toMatchObject({granularity: 'chunk', memoryIds: ['m1'], limit: 200});
 });
 
 it('#1158: a failed optional passage request preserves successful nodes', async () => {
@@ -838,6 +838,7 @@ describe('#3476: the route pages at 20', () => {
     [0, 0],
     [40, 40],
     [40.9, 40],
+    [1e20, 1_000_000],
     [-3, 0],
     ['40', 0],
     [Number.NaN, 0],
@@ -903,14 +904,24 @@ describe('#3476: the route pages at 20', () => {
     expect(body.capped).toBe(false);
   });
 
-  it('forwards the offset on a keyword fallback re-run, and on the snippet read', async () => {
+  it('forwards the offset on a keyword fallback re-run', async () => {
     mockRequest.mockImplementation(async (_q: string, vars: FindVars) =>
-      vars.mode === 'vector' && vars.limit !== 1 && (vars as { granularity?: string }).granularity !== 'chunk'
+      vars.mode === 'vector' && vars.limit !== 1
         ? { findNodes: { hits: [], passages: [], total: 0, reason: 'no_vector_index', degraded: null, hasMore: null } }
         : serveMatches(100, vars, true),
     );
     await search({ mode: 'fuzzy', offset: 20 });
     expect(calls().every((c) => (c.offset ?? 0) === 20)).toBe(true);
+  });
+
+  it('reads snippets from the top 200 passages, not at the page offset (passages rank apart from nodes)', async () => {
+    mockRequest.mockImplementation(async (_q: string, vars: FindVars) => serveMatches(100, vars, true));
+    await search({ mode: 'fuzzy', offset: 20 });
+    const chunk = calls().filter((c) => (c as { granularity?: string }).granularity === 'chunk');
+    expect(chunk).toHaveLength(1);
+    expect(chunk[0].limit).toBe(200);
+    expect(chunk[0].offset ?? 0).toBe(0);
+    expect(calls().filter((c) => !chunk.includes(c)).every((c) => (c.offset ?? 0) === 20 || c.limit === 1)).toBe(true);
   });
 
   it('leaves a typeahead (an explicit small limit, no offset) judged against its own limit, with no probe', async () => {

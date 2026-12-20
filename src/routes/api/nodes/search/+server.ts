@@ -28,6 +28,8 @@ import type { RequestHandler } from './$types';
 // portal#3476 (hrn:node:hadronmemory.com:specs:cor:api:120:04, ruling QQO page20): a caller that does not ask for more
 // gets one page of 20 and pages with `offset`; a `limit` it chose is clamped at the most `findNodes` serves in a read.
 const DEFAULT_PAGE = 20;
+// An offset past this is no real page; it keeps `offset + limit` inside a GraphQL Int.
+const OFFSET_MAX = 1_000_000;
 const SEARCH_LIMIT = FIND_NODES_PAGE_MAX;
 
 type SortMode = 'loc' | 'seq' | 'updatedAt' | 'relevance';
@@ -76,7 +78,9 @@ export const POST: RequestHandler = async ({ request, locals }) => {
       : DEFAULT_PAGE;
   // portal#3476: where the page starts; anything but a non-negative number starts at the first row.
   const offset =
-    typeof requestedOffset === 'number' && Number.isFinite(requestedOffset) ? Math.max(0, Math.floor(requestedOffset)) : 0;
+    typeof requestedOffset === 'number' && Number.isFinite(requestedOffset)
+      ? Math.min(OFFSET_MAX, Math.max(0, Math.floor(requestedOffset)))
+      : 0;
   // A typeahead (portal#1433) names a small limit and never pages: it is judged against its own limit. Every other
   // request is judged by what follows its page.
   const limitAsked = typeof requestedLimit === 'number' && Number.isFinite(requestedLimit);
@@ -303,7 +307,9 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     let snippetsUnavailable = false;
     if (findMode === 'vector' && !lexicalFallback && nodes.length > 0) {
       try {
-        const chunkResult = await runFind('vector', 'chunk');
+        // Passages rank apart from nodes, so a chunk read has no page of its own: the best passages in the first
+        // FIND_NODES_PAGE_MAX are matched to the page's nodes, as before the route paged (portal#3476).
+        const chunkResult = await runFind('vector', 'chunk', { limit: FIND_NODES_PAGE_MAX });
         passages = chunkResult.findNodes?.passages ?? [];
         snippetsUnavailable = !!chunkResult.findNodes?.reason;
       } catch {

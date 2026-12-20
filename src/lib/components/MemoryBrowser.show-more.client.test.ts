@@ -140,6 +140,16 @@ describe('#3476: Show more under a capped server search', () => {
     expect(target.textContent).not.toContain('Search failed');
   });
 
+  it('an empty next page ends the list even when the server still says capped', async () => {
+    serve = (body) => (body.offset ? { nodes: [], total: null, capped: true } : page(0, 20, true));
+    const { target } = mountBrowser();
+    await search(target, 'kelp');
+    await press(target);
+    expect(showMore(target)).toBeNull();
+    expect(target.textContent).toContain('No more matches');
+    expect(searchBodies().map((b) => b.offset ?? 0)).toEqual([0, 20]);
+  });
+
   it('disables the button while a request is in flight, and a second press sends nothing', async () => {
     let release!: () => void;
     const gate = new Promise<void>((r) => { release = r; });
