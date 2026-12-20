@@ -35,6 +35,12 @@ const server = await createServer({
 });
 
 if (process.env.EDGE_SHOTS) mkdirSync(process.env.EDGE_SHOTS, { recursive: true });
+// portal#3478: a variant is data, not a shape name remapped by string comparison.
+const VARIANTS = [
+  ...['flat', 'nested', 'twice nested', 'three deep', 'long name'].map((shape) => ({ name: shape, shape, canWrite: true })),
+  { name: 'read-only', shape: 'nested', canWrite: false },
+  { name: 'read-only three deep', shape: 'three deep', canWrite: false },
+];
 let browser;
 const failures = [];
 try {
@@ -46,15 +52,16 @@ try {
   const css = await cssResponse.text();
   assert.ok(css.length > 1000, `compiled app.css looks empty (${css.length} bytes)`);
   // portal#3463: a Tailwind scan miss would drop the class the page's fieldset relies on and fail only
-  // as a layout symptom; name it here so the cause is loud.
-  assert.match(css, /\.min-w-0\b/, 'the compiled app CSS has no .min-w-0 rule (a Tailwind scan miss)');
+  // as a layout symptom; name it here so the cause is loud. This only says the utility was compiled: the
+  // rest of the app uses it too, so removing it from the page's fieldset does not fail this line. What
+  // the page's fieldset really ends up with is the computed min-width check below.
+  assert.match(css, /\.min-w-0(?![\w-])/, 'the compiled app CSS has no .min-w-0 rule (a Tailwind scan miss)');
   browser = await chromium.launch({ headless: true });
 
   for (const width of [390, 1280]) {
     for (const scheme of ['light', 'dark']) {
-      for (const shape of ['flat', 'nested', 'twice nested', 'three deep', 'long name', 'read-only']) {
-        const readOnly = shape === 'read-only';
-        const label = `${width}px ${scheme}, ${shape}`;
+      for (const { name, shape, canWrite } of VARIANTS) {
+        const label = `${width}px ${scheme}, ${name}`;
         const page = await browser.newPage({ viewport: { width, height: 844 } });
         const pageErrors = [];
         page.on('pageerror', (e) => pageErrors.push(String(e)));
@@ -69,26 +76,46 @@ try {
             + '<aside class="w-48 shrink-0 hidden sm:flex">Sidebar</aside>'
             + '<div class="min-w-0 flex-1" id="fixture"></div></div></main>';
         }, { css, dark: scheme === 'dark' });
-        await page.evaluate(async (shape) => {
+        await page.evaluate(async ({ shape, canWrite }) => {
           const { mountEdgePage } = await import('/src/lib/test/fixtures/edge-page-layout-harness.ts');
-          await mountEdgePage(document.getElementById('fixture'), shape === 'read-only' ? 'nested' : shape, shape !== 'read-only');
+          await mountEdgePage(document.getElementById('fixture'), shape, { canWriteMemory: canWrite });
           await document.fonts.ready;
-        }, shape);
+        }, { shape, canWrite });
         await page.locator('button[aria-label="Remove clause"]').first().waitFor();
-        const got = await page.evaluate(() => ({
-          clauses: document.querySelectorAll('button[aria-label="Remove clause"]').length,
-          scrollWidth: document.documentElement.scrollWidth,
-          formRight: Math.round(document.querySelector('form').getBoundingClientRect().right),
-          fieldsetDisabled: document.querySelector('fieldset:has(> form)')?.disabled,
-        }));
-        if (process.env.EDGE_SHOTS) await page.screenshot({ fullPage: true, path: join(process.env.EDGE_SHOTS, `edge-${width}-${scheme}-${shape.replace(' ', '-')}.png`) });
+        const got = await page.evaluate(() => {
+          const form = document.querySelector('form')?.getBoundingClientRect();
+          const fieldset = document.querySelector('fieldset:has(> form)');
+          const buttons = [...document.querySelectorAll('button[aria-label="Remove clause"]')];
+          return {
+            clauses: buttons.length,
+            scrollWidth: document.documentElement.scrollWidth,
+            form: form ? { left: Math.round(form.left), right: Math.round(form.right), width: Math.round(form.width) } : null,
+            fieldset: fieldset ? { disabled: fieldset.disabled, minWidth: getComputedStyle(fieldset).minWidth } : null,
+            // A control inside the disabled fieldset is itself disabled, at every depth the builder rendered.
+            disabledClauseButtons: buttons.filter((b) => b.matches(':disabled')).length,
+          };
+        });
+        if (process.env.EDGE_SHOTS) await page.screenshot({ fullPage: true, path: join(process.env.EDGE_SHOTS, `edge-${width}-${scheme}-${name.replaceAll(" ", "-")}.png`) });
         assert.ok(got.clauses >= 2, `${label}: precondition: the builder shows the clauses`);
-        console.log(`${label}: scrollWidth ${got.scrollWidth}, form right ${got.formRight}`);
+        console.log(`${label}: minWidth ${got.fieldset?.minWidth}, scrollWidth ${got.scrollWidth}, form ${got.form ? `${got.form.left}..${got.form.right}` : 'missing'}`);
         if (got.scrollWidth !== width) failures.push(`${label}: the page scrolls sideways (${got.scrollWidth} > ${width})`);
-        // portal#3463: the form stays inside the viewport, not only the document's scroll width.
-        if (got.formRight > width) failures.push(`${label}: the form overflows the viewport (right edge ${got.formRight} > ${width})`);
-        // The read-only mount (canWriteMemory false) disables the whole fieldset and still fits.
-        assert.equal(got.fieldsetDisabled, readOnly, `${label}: the form's fieldset is ${readOnly ? 'disabled' : 'enabled'} when ${readOnly ? 'the memory is read-only' : 'the memory is writable'}`);
+        // portal#3463: the form stays inside the viewport, not only the document's scroll width: both edges and a real width.
+        if (!got.form) failures.push(`${label}: the page rendered no form`);
+        else if (got.form.left < 0 || got.form.right > width || got.form.width <= 0) {
+          failures.push(`${label}: the form leaves the viewport (left ${got.form.left}, right ${got.form.right}, width ${got.form.width}, viewport ${width})`);
+        }
+        // The fieldset must exist before its properties mean anything: a structure change is a named failure, not an undefined.
+        if (!got.fieldset) failures.push(`${label}: no fieldset wraps the form (the page structure changed)`);
+        else {
+          // portal#3463/#3478: a fieldset is min-content wide unless something sets min-width 0. In the app that is
+          // app.css's global fieldset rule (the page's own min-w-0 is redundant with it), so this kills removing that
+          // rule or an override on the page, not the page's class alone.
+          if (got.fieldset.minWidth !== '0px') failures.push(`${label}: the form's fieldset has min-width ${got.fieldset.minWidth}, not 0px`);
+          // The read-only mount (canWriteMemory false) disables the whole fieldset and still fits.
+          if (got.fieldset.disabled !== !canWrite) failures.push(`${label}: the form's fieldset is ${got.fieldset.disabled ? 'disabled' : 'enabled'} when the memory is ${canWrite ? 'writable' : 'read-only'}`);
+        }
+        const wantDisabled = canWrite ? 0 : got.clauses;
+        if (got.disabledClauseButtons !== wantDisabled) failures.push(`${label}: ${got.disabledClauseButtons} of ${got.clauses} clause buttons are disabled, expected ${wantDisabled}`);
         assert.deepEqual(pageErrors, [], `${label}: the page raised uncaught errors`);
         await page.close();
       }
