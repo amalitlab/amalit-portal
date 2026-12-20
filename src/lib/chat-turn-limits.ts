@@ -5,6 +5,9 @@ import { t } from '$lib/i18n/t';
  * server-owned chat turn and judge limits. The lower of the two applies, under the platform maximum, and an unset side does not count
  * (QDE = A). The server owns the ranges and the maxima (`chatTurnLimitMaximums`); this file knows only the seven names, so a maximum
  * is never copied into portal code. `criterionChars` and `judgedReplyChars` stay unsettable and are not listed.
+ *
+ * portal#3511 (cor:cht:020:01): the server REPLACES the whole object on a save, so a save merges the person's edits over the stored one
+ * (`mergeChatTurnLimitsForm`) and sends every other key back unchanged. Dropping a key would silently raise that limit back to the platform maximum.
  */
 export const CHAT_TURN_LIMIT_KEYS = [
   'inputChars', 'historyMessages', 'historyChars', 'outputTokens', 'judgeOutputTokens', 'modelCallMs', 'requestMs',
@@ -46,7 +49,31 @@ export function parseChatTurnLimitsForm(fd: FormData): ChatTurnLimitsParse {
   return { ok: true, value: Object.keys(value).length > 0 ? value : null };
 }
 
-/** The field a server BAD_USER_INPUT names (`extensions.field`), when it is one of the seven. */
+/** The form field that carries the text a limit showed when the page loaded (set by the editor's submit, absent without script). */
+export const wasField = (k: ChatTurnLimitKey) => `was.${k}`;
+
+/** The limits the person changed: the text now differs from what it showed when the page loaded. Without a `was.*` field, every field counts as edited. */
+export function editedChatTurnLimitKeys(fd: FormData): ChatTurnLimitKey[] {
+  const text = (v: FormDataEntryValue | null) => (typeof v === 'string' ? v.trim() : '');
+  return CHAT_TURN_LIMIT_KEYS.filter((k) => !fd.has(wasField(k)) || text(fd.get(k)) !== text(fd.get(wasField(k))));
+}
+
+export type MergedChatTurnLimits = { ok: true; /** The whole object the server replaces the setting with; null clears it, only when nothing at all is left. */ value: Record<string, unknown> | null } | { ok: false; errors: Partial<Record<ChatTurnLimitKey, string>> };
+
+/** The save: the stored object with only the edited limits changed. Keys the portal does not offer, or does not know yet, are kept as stored. */
+export function mergeChatTurnLimitsForm(fd: FormData, stored: unknown): MergedChatTurnLimits {
+  const parsed = parseChatTurnLimitsForm(fd);
+  if (!parsed.ok) return parsed;
+  const base: Record<string, unknown> = stored && typeof stored === 'object' && !Array.isArray(stored) ? { ...(stored as Record<string, unknown>) } : {};
+  for (const k of editedChatTurnLimitKeys(fd)) {
+    const v = parsed.value?.[k];
+    if (v === undefined) delete base[k];
+    else base[k] = v;
+  }
+  return { ok: true, value: Object.keys(base).length > 0 ? base : null };
+}
+
+/** The field a server BAD_USER_INPUT names (`extensions.field`), when it is one of the seven. The server raises it as the bare key (`Invalid chatTurnLimits.requestMs.` with `field: 'requestMs'`); `field: 'chatTurnLimits'` is the whole setting. */
 export function chatTurnLimitFieldOf(ext: Record<string, unknown> | null): ChatTurnLimitKey | null {
   const f = ext?.field;
   return typeof f === 'string' && isKey(f) ? f : null;

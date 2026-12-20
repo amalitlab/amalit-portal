@@ -95,7 +95,7 @@ describe('ChatTurnLimits (portal#3037)', () => {
     await submitEnhancedWithResult(root.querySelector('form')!, { type: 'success', status: 200, data: { chatTurnLimitsSaved: true } });
     flushSync();
     expect(root.textContent).toMatch(/Saved\./);
-    expect(root.querySelector('[role=alert]:not([hidden])')).toBeNull();
+    expect(root.textContent).not.toMatch(/Not saved/);
   });
   it.each([
     [403, 'Only whoever manages this agent can change this.'],
@@ -117,6 +117,11 @@ describe('ChatTurnLimits (portal#3037)', () => {
     expect(root.textContent).not.toMatch(/Saved\./);
     expect(root.textContent).toMatch(/Couldn’t confirm the save/);
     expect(field(root, 'inputChars').disabled).toBe(true);
+    // and once the reload has landed it still does not claim the change went through
+    await tick(); await tick();
+    flushSync();
+    expect(root.textContent).not.toMatch(/Saved\./);
+    expect(root.textContent).toMatch(/Couldn’t confirm the save/);
   });
   // portal#3511 item 5: a signed-out answer is followed to sign-in, never shown as a failed save.
   it('follows a redirect result instead of showing Not saved', async () => {

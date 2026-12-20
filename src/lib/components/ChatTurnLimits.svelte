@@ -2,14 +2,15 @@
   // portal#3037 (hadron-server#6103, hrn:node:hadronmemory.com:specs:cor:cht:020:01): the user wants to say how much of a chat turn this Agent or App
   // lets through, lower than the platform allows. Seven optional limits; an empty field sets none here. The platform maximum is
   // shown only where the server exposes it (`chatTurnLimitMaximums`), never copied into the portal. The lower of the Agent's and
-  // the App's value applies (QDE = A). Only the one setting is sent and it replaces all seven; null clears them. The server's
+  // the App's value applies (QDE = A). Only the one setting is sent: the server replaces the whole object, so the save (portal#3511) merges
+  // the fields this form changed over what is stored, and keeps every other key as it is. Nothing at all left clears it. The server's
   // gate decides who may write and its BAD_USER_INPUT names the field it refused (`extensions.field`), shown against that field.
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import { enhance } from '$app/forms';
   import { beginWrite, clearRecovery, failWrite, isUncertainResult, recoveryOf, settleWriteOutcome } from '$lib/write-recovery.svelte';
   import type { SubmitFunction } from '@sveltejs/kit';
   import { t } from '$lib/i18n/t';
-  import { CHAT_TURN_LIMIT_KEYS, parseChatTurnLimitsForm, readChatTurnLimits, type ChatTurnLimitKey, type ChatTurnLimits } from '$lib/chat-turn-limits';
+  import { CHAT_TURN_LIMIT_KEYS, parseChatTurnLimitsForm, readChatTurnLimits, wasField, type ChatTurnLimitKey, type ChatTurnLimits } from '$lib/chat-turn-limits';
 
   let { ownerId, settings, maximums = null, action, embedded = false }: {
     /** Whose limits these are (the Agent's or the App's id); a reused control starts clean when it changes. */
@@ -32,7 +33,8 @@
   const recovery = $derived(recoveryOf(recoveryKey));
   const locked = $derived(recovery !== undefined);
 
-  const labels: Record<ChatTurnLimitKey, { label: string; unit: string }> = {
+  // Derived, not computed once: the copy follows the language the way the rest of the page does (portal#3511).
+  const labels = $derived<Record<ChatTurnLimitKey, { label: string; unit: string }>>({
     inputChars: { label: t('chat-turn-limits.input-chars', 'Longest message'), unit: t('chat-turn-limits.unit.characters', 'characters') },
     historyMessages: { label: t('chat-turn-limits.history-messages', 'Earlier messages kept'), unit: t('chat-turn-limits.unit.messages', 'messages') },
     historyChars: { label: t('chat-turn-limits.history-chars', 'Earlier text kept'), unit: t('chat-turn-limits.unit.characters', 'characters') },
@@ -40,6 +42,13 @@
     judgeOutputTokens: { label: t('chat-turn-limits.judge-output-tokens', 'Longest judge reply'), unit: t('chat-turn-limits.unit.tokens', 'tokens') },
     modelCallMs: { label: t('chat-turn-limits.model-call-ms', 'Time for one model call'), unit: t('chat-turn-limits.unit.ms', 'milliseconds') },
     requestMs: { label: t('chat-turn-limits.request-ms', 'Time for one turn'), unit: t('chat-turn-limits.unit.ms', 'milliseconds') },
+  });
+  // The server stores times in milliseconds, so the field takes milliseconds; a time maximum is also said in seconds (portal#3511).
+  const TIME_KEYS: readonly ChatTurnLimitKey[] = ['modelCallMs', 'requestMs'];
+  const maximumText = (k: ChatTurnLimitKey) => {
+    const n = max[k];
+    if (n === undefined) return '';
+    return TIME_KEYS.includes(k) ? `${n} (${Number.isInteger(n / 1000) ? n / 1000 : (n / 1000).toFixed(1)} s)` : String(n);
   };
 
   // The typed text per field, kept only while it differs from the saved value, so a reused control follows the loader again.
@@ -73,6 +82,8 @@
     const owner = ownerId;
     const key = recoveryKey;
     const check = parseChatTurnLimitsForm(formData);
+    // What each field showed when the page loaded, so the server side changes only what this person edited and leaves what another client set.
+    for (const k of CHAT_TURN_LIMIT_KEYS) formData.set(wasField(k), saved[k] === undefined ? '' : String(saved[k]));
     // A value the server would refuse for its shape is not sent: the reason is shown against its field.
     if (!check.ok) { fieldErrors = check.errors; feedback = null; cancel(); return; }
     const written = canonical(check.value ?? {});
@@ -80,7 +91,14 @@
     saving = true;
     feedback = null;
     fieldErrors = {};
-    return async ({ result }) => {
+    return async ({ result, update }) => {
+      // An expired sign-in comes back as a redirect to sign-in: follow it, it is not a failed save.
+      if (result.type === 'redirect') {
+        failWrite(key, token);
+        if (mine === gen) saving = false;
+        await update();
+        return;
+      }
       const uncertain = isUncertainResult(result);
       if (result.type === 'success' || uncertain) {
         if (mine === gen) {
@@ -114,14 +132,14 @@
     {#each CHAT_TURN_LIMIT_KEYS as k (k)}
       <div class="space-y-1">
         <label for={id(k)} class="block text-sm font-medium text-zinc-900 dark:text-white">{labels[k].label}</label>
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
           <input type="text" inputmode="numeric" autocomplete="off" name={k} id={id(k)}
             aria-describedby={fieldErrors[k] ? `${id(k)}Help ${id(k)}Error` : `${id(k)}Help`}
             aria-invalid={fieldErrors[k] ? 'true' : undefined} disabled={saving || locked} value={textOf(k)}
             oninput={(e) => { draft = { ...draft, [k]: e.currentTarget.value }; feedback = null; if (fieldErrors[k]) fieldErrors = { ...fieldErrors, [k]: undefined }; }}
             class="w-36 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-white" />
           <p id={`${id(k)}Help`} class="text-sm text-zinc-500">
-            {labels[k].unit}{#if max[k] !== undefined}{' · '}{t('chat-turn-limits.maximum', 'Platform maximum {n}', { n: String(max[k]) })}{/if}
+            {labels[k].unit}{#if max[k] !== undefined}{' · '}{t('chat-turn-limits.maximum', 'Platform maximum {n}', { n: maximumText(k) })}{/if}
           </p>
         </div>
         <p id={`${id(k)}Error`} role="alert" class="text-sm text-red-600 dark:text-red-400" hidden={!fieldErrors[k]}>{fieldErrors[k] ?? ''}</p>
@@ -142,8 +160,12 @@
     {#if recovery?.phase === 'stale'}
       <div role="alert" class="space-y-2 text-sm text-red-600 dark:text-red-400">
         <p>{recovery.uncertain
-          ? t('chat-turn-limits.stale-unconfirmed', 'Couldn’t confirm the save, and this page could not reload. Reload the page before relying on what it shows.')
-          : t('chat-turn-limits.stale', 'Saved, but this page could not reload and may be out of date. Reload the page before relying on what it shows.')}</p>
+          ? recovery.reloaded
+            ? t('chat-turn-limits.stale-unconfirmed-reloaded', 'Couldn’t confirm the save. The page reloaded and shows the values now stored, which may not include your change. Check them before relying on what it shows.')
+            : t('chat-turn-limits.stale-unconfirmed', 'Couldn’t confirm the save, and this page could not reload. Reload the page before relying on what it shows.')
+          : recovery.reloaded
+            ? t('chat-turn-limits.stale-reloaded', 'The page reloaded and shows other values than the ones you saved, so they may have been changed since. Reload the page before relying on what it shows.')
+            : t('chat-turn-limits.stale', 'Saved, but this page could not reload and may be out of date. Reload the page before relying on what it shows.')}</p>
         <button type="button" onclick={() => location.reload()} class="rounded-lg border border-zinc-300 px-3 py-1 text-sm text-zinc-700 dark:border-zinc-700 dark:text-zinc-200">{t('chat-turn-limits.reload', 'Reload')}</button>
       </div>
     {/if}
