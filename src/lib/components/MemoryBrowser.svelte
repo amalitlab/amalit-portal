@@ -1722,7 +1722,7 @@
   <!-- #429: the server result set is capped — say so instead of implying these
        are all the matches. -->
   {#if serverResults !== null && (searchCapped || searchNoMore)}
-    <div class="flex flex-wrap items-center gap-2 text-xs text-amber-800 dark:text-amber-400" aria-live="polite">
+    <div class="text-xs flex flex-wrap items-center gap-2 text-amber-800 dark:text-amber-400" aria-live="polite">
       {#if searchCapped}
         <span>{t('memory-browser.search-first-matches', 'Showing the first {count} matches. Narrow the filters to see fewer.', { count: (serverResults?.length ?? 0).toLocaleString() })}</span>
         <button
