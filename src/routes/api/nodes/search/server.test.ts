@@ -811,7 +811,7 @@ describe('#3455: hasMore replaces the probe where the server answers', () => {
 });
 
 /**
- * portal#3476 (cor:api:120:04, ruling QQO page20): a caller that does not ask for more gets 20 rows, and pages with
+ * portal#3476 (hrn:node:hadronmemory.com:specs:cor:api:120:04, ruling QQO page20): a caller that does not ask for more gets 20 rows, and pages with
  * `offset`. `capped` is "more may follow": the read's own `hasMore` where the server answers, the one-row probe past
  * the page where it says `null`, and an unknown is never "no more".
  */
