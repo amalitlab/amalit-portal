@@ -58,15 +58,15 @@ export function gitFailureText(kind: GitFailure, op: 'sync' | 'push'): string {
     case 'branch-not-found':
       return t('sync-error.branch-not-found', 'The branch this memory uses doesn’t exist in its repository. Check the Read and Write branches in Integrations.');
     case 'repo-not-found':
-      return t('sync-error.repo-not-found', 'The repository wasn’t found. It may have been renamed or deleted, or Hadron may no longer have access to it.');
+      return t('sync-error.repo-not-found', 'The repository wasn’t found. It may have been renamed or deleted, or Amalit may no longer have access to it.');
     case 'auth-failed':
-      return t('sync-error.auth-failed', 'Hadron couldn’t sign in to the repository. Its access to the repository may have been removed or expired.');
+      return t('sync-error.auth-failed', 'Amalit couldn’t sign in to the repository. Its access to the repository may have been removed or expired.');
     case 'push-rejected':
       // Cause-agnostic on purpose: this can be a stale branch OR a repository
       // rule, and the fixed copy must not assert either (Ada #6035, Gene #6018).
       return t('sync-error.push-rejected', 'The repository rejected the push. Either the branch has changes this memory doesn’t have yet, in which case sync from Git and push again, or the repository’s rules (such as branch protection or a server-side hook) don’t allow this push.');
     case 'network':
-      return t('sync-error.network', 'Hadron couldn’t reach the repository. Try again shortly.');
+      return t('sync-error.network', 'Amalit couldn’t reach the repository. Try again shortly.');
     default:
       return op === 'push'
         ? t('sync-error.push-unknown', 'Push to Git failed. The details aren’t shown here because they can contain credentials; an administrator can find them in the server logs.')

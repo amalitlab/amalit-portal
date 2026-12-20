@@ -222,7 +222,7 @@
   });
 </script>
 
-<svelte:head><title>Edge · {host.name} · Hadron</title></svelte:head>
+<svelte:head><title>Edge · {host.name} · Amalit</title></svelte:head>
 
 <div class="space-y-4">
   <Breadcrumb items={[

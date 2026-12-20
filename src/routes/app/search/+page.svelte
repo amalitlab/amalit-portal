@@ -71,7 +71,7 @@
   }
 </script>
 
-<svelte:head><title>{data.q ? `${t('app.search.title', 'Search')}: ${data.q}` : t('app.search.title', 'Search')} · Hadron</title></svelte:head>
+<svelte:head><title>{data.q ? `${t('app.search.title', 'Search')}: ${data.q}` : t('app.search.title', 'Search')} · Amalit</title></svelte:head>
 
 <div class="space-y-6">
   <div>

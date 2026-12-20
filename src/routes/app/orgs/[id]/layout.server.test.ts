@@ -108,7 +108,7 @@ describe('org-detail layout load()', () => {
       mockRequest.mockRejectedValue(gqlError('FEDERATION_NOT_SUPPORTED'));
       const thrown = await loadAndCatch();
       expect((thrown as { status: number }).status).toBe(400);
-      expect((thrown as { body?: { message?: string } }).body?.message).toBe('References to another Hadron server are not supported yet.');
+      expect((thrown as { body?: { message?: string } }).body?.message).toBe('References to another Amalit server are not supported yet.');
     });
 
     it('FORBIDDEN → 404, so a refusal does not disclose that the org exists', async () => {

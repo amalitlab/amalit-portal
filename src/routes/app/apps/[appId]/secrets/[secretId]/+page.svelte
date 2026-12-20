@@ -36,7 +36,7 @@
   $effect(() => { if (confirmingDelete) confirmPrompt?.focus(); });
 </script>
 
-<svelte:head><title>{secret?.name ?? t('secrets.head', 'Secrets')} · {data.app.name} · Hadron</title></svelte:head>
+<svelte:head><title>{secret?.name ?? t('secrets.head', 'Secrets')} · {data.app.name} · Amalit</title></svelte:head>
 
 <div class="space-y-6">
   <Breadcrumb items={[

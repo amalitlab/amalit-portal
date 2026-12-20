@@ -49,7 +49,7 @@
   );
 </script>
 
-<svelte:head><title>Files &middot; Hadron</title></svelte:head>
+<svelte:head><title>Files &middot; Amalit</title></svelte:head>
 
 <div class="space-y-4">
   <div>

@@ -25,7 +25,7 @@ afterEach(() => {
   document.title = '';
 });
 
-const TAIL = 'Acme Mealplan · Apps · Acme · Hadron';
+const TAIL = 'Acme Mealplan · Apps · Acme · Amalit';
 
 async function mountAt(tab: string | null, over: { org?: boolean } = {}) {
   const search = tab ? `?tab=${tab}` : '';
@@ -103,9 +103,9 @@ describe('portal#2292: the document title leads with the shown tab', () => {
 
   it('omits the org segment when there is no org', async () => {
     const target = await mountAt(null, { org: false });
-    expect(document.title).toBe('Acme Mealplan · Apps · Hadron');
+    expect(document.title).toBe('Acme Mealplan · Apps · Amalit');
     await select(target, 'runs');
-    expect(document.title).toBe('Runs · Acme Mealplan · Apps · Hadron');
+    expect(document.title).toBe('Runs · Acme Mealplan · Apps · Amalit');
   });
 
   it('adds no history entry for a local tab switch', async () => {

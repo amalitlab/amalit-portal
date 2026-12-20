@@ -127,7 +127,7 @@
               {:else}
                 {#if actor.kind === 'party'}<PartyLabel party={actor.party} showUrn={false} />
                 {:else if actor.kind === 'run'}<a class="text-indigo-600 underline dark:text-indigo-300" href="{basePath}/runs/{actor.runId}">{t('app.tasks.history.run', 'Run {id}', { id: actor.runId.slice(0, 8) })}</a>
-                {:else}<span class="font-medium">{t('app.activity.platform-actor', 'Hadron')}</span>{/if}
+                {:else}<span class="font-medium">{t('app.activity.platform-actor', 'Amalit')}</span>{/if}
                 {#if sentence?.known}
                   <span>{sentence.text}</span>
                   {#if sentence.detail}<span class={muted}>{sentence.detail}</span>{/if}

@@ -142,7 +142,7 @@
   });
 </script>
 
-<svelte:head><title>{t('app.questions.head', 'Questions')} · {data.app.name} · Hadron</title></svelte:head>
+<svelte:head><title>{t('app.questions.head', 'Questions')} · {data.app.name} · Amalit</title></svelte:head>
 
 <div class="space-y-4">
   <Breadcrumb items={[

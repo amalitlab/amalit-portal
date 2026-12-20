@@ -97,7 +97,7 @@
 
 </script>
 
-<svelte:head><title>{g.name} &middot; Integrations &middot; Hadron</title></svelte:head>
+<svelte:head><title>{g.name} &middot; Integrations &middot; Amalit</title></svelte:head>
 
 <div class="max-w-lg space-y-8">
   {#if commandError}

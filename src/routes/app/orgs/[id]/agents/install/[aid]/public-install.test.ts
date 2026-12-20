@@ -143,7 +143,7 @@ describe('an agent ref naming another server (portal#2967)', () => {
 
   it('the page answers 400 with the shared copy', async () => {
     routeFederated();
-    await expect(runLoad('agent@other.example')).rejects.toMatchObject({ status: 400, body: { message: 'References to another Hadron server are not supported yet.' } });
+    await expect(runLoad('agent@other.example')).rejects.toMatchObject({ status: 400, body: { message: 'References to another Amalit server are not supported yet.' } });
   });
 
   it('a typed Agent refusal still keeps the concealed 404 (control)', async () => {

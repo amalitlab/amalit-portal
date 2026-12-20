@@ -72,7 +72,7 @@
   const canCreate = $derived(view.state === 'ready');
 </script>
 
-<svelte:head><title>{t('app.automations.new.head', 'New schedule')} · {data.app.name} · Hadron</title></svelte:head>
+<svelte:head><title>{t('app.automations.new.head', 'New schedule')} · {data.app.name} · Amalit</title></svelte:head>
 
 <div class="max-w-2xl space-y-5">
   <Breadcrumb items={[

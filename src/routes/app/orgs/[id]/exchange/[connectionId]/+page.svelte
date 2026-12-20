@@ -130,7 +130,7 @@
 
 </script>
 
-<svelte:head><title>Inbox · {connection.mailboxEmail} · Hadron</title></svelte:head>
+<svelte:head><title>Inbox · {connection.mailboxEmail} · Amalit</title></svelte:head>
 
 <div class="space-y-6">
   <div>

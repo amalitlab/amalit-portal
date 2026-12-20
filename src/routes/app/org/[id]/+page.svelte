@@ -18,7 +18,7 @@
 </script>
 
 <svelte:head>
-  <title>{t('public-organization.title', '{name} — Hadron', { name: organization.name })}</title>
+  <title>{t('public-organization.title', '{name} — Amalit', { name: organization.name })}</title>
 </svelte:head>
 
 <div class="mx-auto max-w-5xl space-y-6 py-6">

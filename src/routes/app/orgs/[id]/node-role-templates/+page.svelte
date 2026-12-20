@@ -4,7 +4,7 @@
   import type { PageData } from './$types';
   let { data }: { data: PageData } = $props();
 </script>
-<svelte:head><title>{t('config.templates', 'Node-role templates')} · Hadron</title></svelte:head>
+<svelte:head><title>{t('config.templates', 'Node-role templates')} · Amalit</title></svelte:head>
 {#key `${data.principalScope}:${data.ownerType}:${data.ownerRef}`}
   <TemplatesManager initial={data.templates} ownerType={data.ownerType} ownerRef={data.ownerRef} canManage={data.canManage} readOnly={data.readOnly} memories={data.memories} memoriesFailed={data.memoriesFailed} />
 {/key}

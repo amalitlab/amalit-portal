@@ -61,7 +61,7 @@
   }
 </script>
 
-<svelte:head><title>New Agent · {data.org.name} · Hadron</title></svelte:head>
+<svelte:head><title>New Agent · {data.org.name} · Amalit</title></svelte:head>
 
 <div class="max-w-lg">
   <div class="mb-6">

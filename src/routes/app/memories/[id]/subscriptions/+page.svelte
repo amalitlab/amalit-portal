@@ -71,7 +71,7 @@
   }
 </script>
 
-<svelte:head><title>{g.name} &middot; Subscriptions &middot; Hadron</title></svelte:head>
+<svelte:head><title>{g.name} &middot; Subscriptions &middot; Amalit</title></svelte:head>
 
 <div class="space-y-6">
   {#if unsubscribeActionError}

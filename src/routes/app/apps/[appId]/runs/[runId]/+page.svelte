@@ -100,7 +100,7 @@
   const rowValue = 'text-sm text-zinc-800 dark:text-zinc-200';
 </script>
 
-<svelte:head><title>Run {run.id.slice(0, 8)} · {data.app.name} · Hadron</title></svelte:head>
+<svelte:head><title>Run {run.id.slice(0, 8)} · {data.app.name} · Amalit</title></svelte:head>
 
 <div class="max-w-3xl space-y-4">
   <Breadcrumb items={[

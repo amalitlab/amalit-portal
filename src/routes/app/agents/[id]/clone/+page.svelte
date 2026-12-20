@@ -75,7 +75,7 @@
   ];
 </script>
 
-<svelte:head><title>{t('agent.clone.title-prefix', 'Clone')} {agent.name} · Hadron</title></svelte:head>
+<svelte:head><title>{t('agent.clone.title-prefix', 'Clone')} {agent.name} · Amalit</title></svelte:head>
 
 <div class="space-y-6">
   <div>

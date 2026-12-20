@@ -185,7 +185,7 @@ describe('a reference to another server (portal#2967 site 6)', () => {
     mockRequest.mockRejectedValueOnce({ response: { errors: [{ message: 'server prose about @instance', extensions: { code: 'FEDERATION_NOT_SUPPORTED' } }] } });
     const result = await run({ _kind: 'mergeNode', source: 'hrn:node:hadronmemory.com:demo:a@other.example', target: 'hrn:node:hadronmemory.com:demo:b', include: ['CONTENT'] });
     expect(result).toMatchObject({ status: 400 });
-    expect(superFormFrom(result)?.message).toEqual({ type: 'error', text: 'References to another Hadron server are not supported yet.' });
+    expect(superFormFrom(result)?.message).toEqual({ type: 'error', text: 'References to another Amalit server are not supported yet.' });
   });
 });
 

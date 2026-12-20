@@ -18,7 +18,7 @@
   const containerClass = $derived(command?.wide ? 'space-y-6' : 'max-w-3xl space-y-6');
 </script>
 
-<svelte:head><title>{command?.title ?? t('commands.fallback-title', 'Command')} · Hadron</title></svelte:head>
+<svelte:head><title>{command?.title ?? t('commands.fallback-title', 'Command')} · Amalit</title></svelte:head>
 
 <div class={containerClass}>
   <Breadcrumb items={[{ label: t('commands.breadcrumb', 'Commands') }, { label: command?.title ?? t('commands.fallback-title', 'Command') }]} />

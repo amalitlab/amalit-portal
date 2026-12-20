@@ -1019,7 +1019,7 @@
   });
 </script>
 
-<svelte:head><title>{agent.name} · Hadron</title></svelte:head>
+<svelte:head><title>{agent.name} · Amalit</title></svelte:head>
 
 <div class="space-y-4">
   <!-- Breadcrumb -->

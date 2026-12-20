@@ -37,7 +37,7 @@
   const rowValue = 'text-sm font-medium text-zinc-900 dark:text-white';
 </script>
 
-<svelte:head><title>{g.name} &middot; Info &middot; Hadron</title></svelte:head>
+<svelte:head><title>{g.name} &middot; Info &middot; Amalit</title></svelte:head>
 
 <div class="max-w-2xl space-y-6">
   <!-- Overview -->

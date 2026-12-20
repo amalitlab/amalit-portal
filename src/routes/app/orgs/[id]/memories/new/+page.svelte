@@ -67,7 +67,7 @@
   }
 </script>
 
-<svelte:head><title>Add memory · Hadron</title></svelte:head>
+<svelte:head><title>Add memory · Amalit</title></svelte:head>
 
 <div class="max-w-lg">
   <div class="mb-6">

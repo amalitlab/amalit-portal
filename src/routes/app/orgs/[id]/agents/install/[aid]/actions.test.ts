@@ -266,6 +266,6 @@ describe('an agent ref naming another server (portal#2967 site 9)', () => {
     let result: unknown;
     try { result = await actions.install!(actionEv(baseFields, { agentId: 'hrn:agent:acme.com:helper@other.example' })); } catch (e) { result = e; }
     expect(result).toMatchObject({ status: 400 });
-    expect(superFormFrom(result)?.message).toEqual({ type: 'error', text: 'References to another Hadron server are not supported yet.' });
+    expect(superFormFrom(result)?.message).toEqual({ type: 'error', text: 'References to another Amalit server are not supported yet.' });
   });
 });

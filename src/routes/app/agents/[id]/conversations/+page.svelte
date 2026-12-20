@@ -573,7 +573,7 @@
   }
 </script>
 
-<svelte:head><title>Conversations · {agent.name} · Hadron</title></svelte:head>
+<svelte:head><title>Conversations · {agent.name} · Amalit</title></svelte:head>
 
 <div class="flex h-full min-h-0 flex-col space-y-4">
   <div>

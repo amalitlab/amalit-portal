@@ -3065,7 +3065,7 @@
 
 <!-- portal#2292: the shown tab's label leads the title, so browser tabs, history entries and screen-reader
      announcements tell the tabs apart. The tab with no `?tab=` (Chats) keeps the title the page always had. -->
-<svelte:head><title>{tabTitleLabel ? `${tabTitleLabel} · ` : ''}{app.name} · Apps · {org ? `${org.name} · ` : ''}Hadron</title></svelte:head>
+<svelte:head><title>{tabTitleLabel ? `${tabTitleLabel} · ` : ''}{app.name} · Apps · {org ? `${org.name} · ` : ''}Amalit</title></svelte:head>
 <!-- Escape leaves the maximised team chat. Bound at the window so it works
      from the composer, the thread and the button alike. -->
 <svelte:window onkeydown={onWindowKeydown} />

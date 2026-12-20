@@ -115,7 +115,7 @@ describe('question card', () => {
     expect(mountCard({}, true, { kind: 'answerQuestion', ok: false, error: 'No.' }).querySelector('[role=alert]')!.textContent).toBe('No.');
   });
   it('labels each state once', () => {
-    const labels: Record<string, string> = { OPEN: 'Pending', ANSWERED_UNCONFIRMED: 'Answered, not confirmed', STALE: 'Answered, approval out of date', WITHDRAWN: 'Withdrawn', TAMPERED: 'Changed outside Hadron', UNVERIFIABLE: 'Cannot be verified' };
+    const labels: Record<string, string> = { OPEN: 'Pending', ANSWERED_UNCONFIRMED: 'Answered, not confirmed', STALE: 'Answered, approval out of date', WITHDRAWN: 'Withdrawn', TAMPERED: 'Changed outside Amalit', UNVERIFIABLE: 'Cannot be verified' };
     for (const [state, label] of Object.entries(labels)) {
       expect(mountCard({ state: state as never }).querySelector('[data-testid=question-state]')!.textContent).toBe(label);
     }

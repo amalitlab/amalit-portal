@@ -91,7 +91,7 @@
   let switchingOff = $state(false);
 </script>
 
-<svelte:head><title>{org.name} · Hadron</title></svelte:head>
+<svelte:head><title>{org.name} · Amalit</title></svelte:head>
 
 <div class="space-y-8">
   <!-- Action feedback -->

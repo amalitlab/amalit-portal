@@ -127,7 +127,7 @@
 
 </script>
 
-<svelte:head><title>Apps · {org.name} · Hadron</title></svelte:head>
+<svelte:head><title>Apps · {org.name} · Amalit</title></svelte:head>
 
 <div class="space-y-4">
   <div>

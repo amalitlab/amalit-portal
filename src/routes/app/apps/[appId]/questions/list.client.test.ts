@@ -106,7 +106,7 @@ describe('rows', () => {
   it('labels the states the filter cannot reach, too', async () => {
     const m = await mount({ filter: filter({ status: 'all' }), questions: { kind: 'ok', value: { total: 3, items: [row({ state: 'WITHDRAWN' }), row({ id: 'q3', state: 'TAMPERED' }), row({ id: 'q4', state: 'UNVERIFIABLE' })] } } });
     expect(text(m)).toContain('Withdrawn');
-    expect(text(m)).toContain('Changed outside Hadron');
+    expect(text(m)).toContain('Changed outside Amalit');
     expect(text(m)).toContain('Cannot be verified');
   });
 

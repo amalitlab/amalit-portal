@@ -28,7 +28,7 @@ afterEach(() => {
   document.title = '';
 });
 
-const TAIL = 'Acme Mealplan · Apps · Acme · Hadron';
+const TAIL = 'Acme Mealplan · Apps · Acme · Amalit';
 
 async function mountAtDefault() {
   setStubPage('https://example.test/app/apps/a1', { appId: 'a1' });

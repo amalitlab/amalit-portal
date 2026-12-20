@@ -297,7 +297,7 @@
   });
 </script>
 
-<svelte:head><title>Agents · {org.name} · Hadron</title></svelte:head>
+<svelte:head><title>Agents · {org.name} · Amalit</title></svelte:head>
 
 <div class="space-y-4">
   <div class="flex items-start justify-between">

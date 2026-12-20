@@ -13,7 +13,7 @@
   let restoring = $state(false);
 </script>
 
-<svelte:head><title>{node.name} &middot; {t('node.deleted.badge', 'Deleted')} &middot; Hadron</title></svelte:head>
+<svelte:head><title>{node.name} &middot; {t('node.deleted.badge', 'Deleted')} &middot; Amalit</title></svelte:head>
 
 <div class="space-y-4">
   <Breadcrumb items={[

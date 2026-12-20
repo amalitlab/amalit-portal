@@ -10,7 +10,7 @@ const base: AiConfigTestResult = {
   latencyMs: 1, reply: null, error: null,
 };
 const html = (r: AiConfigTestResult) => render(AiConfigTestFeedback, { props: { result: testResultView(r) } }).body;
-const RUN_SENTENCE = 'Run checks that Hadron can call the provider with these settings.';
+const RUN_SENTENCE = 'Run checks that Amalit can call the provider with these settings.';
 const CHAT_SENTENCE = 'Chat checks that the model replies by calling a tool, which chat needs.';
 const SPLIT_SENTENCE = 'One can pass while the other does not.';
 

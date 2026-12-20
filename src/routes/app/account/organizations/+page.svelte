@@ -6,7 +6,7 @@
   import { t } from '$lib/i18n/t';
 </script>
 
-<svelte:head><title>Organization · Hadron</title></svelte:head>
+<svelte:head><title>Organization · Amalit</title></svelte:head>
 
 <div class="max-w-lg space-y-4">
   <div>
