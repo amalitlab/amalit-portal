@@ -1,4 +1,4 @@
-# Exported from hadron-server aa8fa24de50a489e7782181f59d9d33e7c52c6de (origin/main, 2026-12-19T20:09:27Z) by pnpm gql:schema — do not edit.
+# Exported from hadron-server 4e92b13b1654a98e81339b04020bceba73b5ee99 (origin/main, 2026-12-20T01:12:51Z) by pnpm gql:schema — do not edit.
 """
 issue #323: one reason a subject has (or would have) access to a resource.
 """
@@ -10018,6 +10018,10 @@ type MergeCredentialEffects {
 }
 
 type MergeEntitlementOutcome {
+  """
+  The App, for a collision keyed on an App and another resource together: on kind app-memory-link, resourceId is the memory. Null on every other kind.
+  """
+  appId: String
   kind: String!
   resourceId: String!
 
@@ -18920,8 +18924,9 @@ type Query {
   deleteWorkerPreview(instruction: ActInstructionInput, workerRef: ID!): DeleteWorkerPreview!
 
   """
-  The caller's deleted Apps that still have a personal-data access record, the latest deletion first: those of the
-  organizations they are an ADMIN or OWNER of now, and those they owned themselves. Read each record with piiAccessRecords
+  The caller's deleted Apps that still have a personal-data access record: those of the organizations they are an ADMIN or
+  OWNER of now, and those they owned themselves. The latest deletion comes first, in the order the server stored them, so
+  the deletedAt of two Apps whose deletions overlapped can be the other way round. Read each record with piiAccessRecords
   and the appId. An App leaves the list when the last row of its record is deleted, 13 months after it was written. For a
   person; a worker session, an App key, a run and an impersonated session get APP_NOT_FOUND. Anyone else gets an empty page.
   Default 20, at most 200; pass endCursor as after for the next page.
@@ -19332,8 +19337,8 @@ type Query {
   (ids are unique), and the name form is at most one because a worker's name is unique per App,
   case-insensitively (workers_app_name_uniq, a functional unique on (app_id, lower(name)) that Prisma's schema
   cannot express — prisma/post-push.sql and migration 20260814130000); the name match itself is exact-case, so
-  a differently-cased selector selects nothing. Worker names are stored trimmed (the cast path trims a name
-  before storing it; there is no rename) and a non-empty selector is trimmed the same way, so an exact name
+  a differently-cased selector selects nothing. Worker names are stored trimmed (a cast and a rename both trim a name
+  before storing it) and a non-empty selector is trimmed the same way, so an exact name
   comparison always reaches a stored name. A null, empty or whitespace-only worker is treated as omitted — the
   full host list returns. An exact id match takes precedence over a name match, so a worker whose name equals
   another listed worker's id selects the id's row alone. A worker this host does not run — another host's, a
