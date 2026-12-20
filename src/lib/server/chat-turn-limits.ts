@@ -28,11 +28,11 @@ type Refusal = ActionFailure<{ chatTurnLimitsError: string }>;
  * The page's answer to a refusal that provably came before any commit, or null when `e` is not one. Shared by the read before a save and
  * the save itself, so both refuse the same way. An expired sign-in is followed to sign-in (portal#3511), not shown as a failed save.
  */
-function definiteRefusal(e: unknown, subject: Subject, url: URL | undefined): Refusal | null {
+function definiteRefusal(e: unknown, subject: Subject, url: URL): Refusal | null {
   const notFound = subject === 'agent' ? 'AGENT_NOT_FOUND' : 'APP_NOT_FOUND';
   if (!isDefiniteRefusal(e, [notFound])) return null;
   const code = extractGqlErrorCode(e);
-  if (code === 'UNAUTHENTICATED') redirect(303, url ? signinRedirectFor(url) : '/signin');
+  if (code === 'UNAUTHENTICATED') redirect(303, signinRedirectFor(url));
   if (code === 'FORBIDDEN') return forbidden(subject);
   if (code === notFound) return missing(subject);
   return null;
@@ -49,7 +49,9 @@ const missing = (subject: Subject) => fail(404, { chatTurnLimitsError: subject =
  * ("nothing was saved"), because merging over a guess could delete limits another client set. An App the viewer does not manage is refused
  * here, since its `chatTurnLimits` is null for a withheld view as well as for "none set".
  */
-async function readStored(client: Pick<GraphQLClient, 'request'>, subject: Subject, ref: string, url: URL | undefined): Promise<{ stored: unknown } | Refusal> {
+// portal#3511 item 11, checked on hadron-server main 4e92b13b: `Agent.chatTurnLimits` is a plain column that no resolver withholds (only `App.chatTurnLimits`
+// is, in MEMBER_WITHHELD_APP_COLUMNS), so an Agent read that answers null is "none set" and needs no guard; the App read below is guarded by `viewerManages`.
+async function readStored(client: Pick<GraphQLClient, 'request'>, subject: Subject, ref: string, url: URL): Promise<{ stored: unknown } | Refusal> {
   const unreadable = () => fail(502, { chatTurnLimitsError: t('chat-turn-limits.error.unreadable', 'Couldn’t read the current limits, so nothing was saved. Try again.') });
   try {
     if (subject === 'agent') {
@@ -80,8 +82,8 @@ export async function saveChatTurnLimits(opts: {
   ref: string;
   subject: Subject;
   formData: () => Promise<FormData>;
-  /** The page's URL, so an expired sign-in comes back to it. */
-  url?: URL;
+  /** The page's URL, so an expired sign-in comes back to it (the action selector is dropped). Required: there is no bare sign-in fallback. */
+  url: URL;
 }) {
   const { client, mutation, ref, subject, url } = opts;
   let fd: FormData;

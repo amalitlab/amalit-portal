@@ -31,7 +31,7 @@ const writes = () => request.mock.calls.filter(([q]) => q === UPDATE_AGENT_CHAT_
 const fd = (o: Record<string, string>) => async () => { const f = new FormData(); for (const [k, v] of Object.entries(o)) f.set(k, v); return f; };
 const gqlError = (code: string, message: string, extra: Record<string, unknown> = {}) => ({ response: { errors: [{ message, extensions: { code, ...extra } }] } });
 const save = (o: Record<string, string>, subject: 'agent' | 'app' = 'agent') =>
-  saveChatTurnLimits({ client, mutation: subject === 'agent' ? UPDATE_AGENT_CHAT_TURN_LIMITS_MUTATION : UPDATE_APP_CHAT_TURN_LIMITS_MUTATION, ref: 'x-1', subject, formData: fd(o), url: new URL('http://localhost/app/agents/x-1?tab=settings') }) as Promise<{ status?: number; data?: Record<string, unknown> }>;
+  saveChatTurnLimits({ client, mutation: subject === 'agent' ? UPDATE_AGENT_CHAT_TURN_LIMITS_MUTATION : UPDATE_APP_CHAT_TURN_LIMITS_MUTATION, ref: 'x-1', subject, formData: fd(o), url: new URL('http://localhost/app/agents/x-1?tab=settings&/updateChatTurnLimits') }) as Promise<{ status?: number; data?: Record<string, unknown> }>;
 
 describe('save chat turn limits (portal#3037)', () => {
   it('sends exactly ref and the filled fields, on the Agent and on the App', async () => {

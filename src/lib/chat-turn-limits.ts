@@ -7,7 +7,9 @@ import { t } from '$lib/i18n/t';
  * is never copied into portal code. `criterionChars` and `judgedReplyChars` stay unsettable and are not listed.
  *
  * portal#3511 (hrn:node:hadronmemory.com:specs:cor:cht:020:01): the server REPLACES the whole object on a save, so a save merges the person's edits over the stored one
- * (`mergeChatTurnLimitsForm`) and sends every other key back unchanged. Dropping a key would silently raise that limit back to the platform maximum.
+ * (`mergeChatTurnLimitsForm`) and sends every other key back unchanged: dropping a stored key would silently raise that limit back to the platform maximum.
+ * The server's validator accepts only the seven keys below (hadron-server#6103 left `criterionChars` and `judgedReplyChars` unsettable; Bill, team chat #192291: no server
+ * change), so an object that still holds another key cannot be saved from here, and the save says which key (see `saveChatTurnLimits`).
  */
 export const CHAT_TURN_LIMIT_KEYS = [
   'inputChars', 'historyMessages', 'historyChars', 'outputTokens', 'judgeOutputTokens', 'modelCallMs', 'requestMs',
