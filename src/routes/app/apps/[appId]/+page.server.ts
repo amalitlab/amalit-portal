@@ -1002,7 +1002,7 @@ export async function _loadAppPage(
     // controls hide on a real `false` only.
     // portal#2240: the frame's (the header's Grants link); Settings and Keys read it from the frame.
     mode.frame ? loadViewerManages(client, app.id) : Promise.resolve(null),
-    // portal#3413: the frame's too; asks nothing unless the viewer has the platform role on an organization's App.
+    // portal#3413: the frame's too; asks nothing unless the viewer has the platform role (portal#3512: on a person's App too).
     mode.frame ? loadKeyIssue(client, locals.user, app) : Promise.resolve(null),
     // portal#1168 (hadron-server#2178): the grid's Task and Paused state, one
     // bulk read in its own classified request so its failure cannot take the page.

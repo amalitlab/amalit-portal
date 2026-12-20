@@ -3220,6 +3220,16 @@ describe('a platform admin who manages only by that role is offered no key creat
     expect(panel.querySelector('form[action="?/revokeKey"]')).not.toBeNull();
   });
 
+  // portal#3512: a person's App has no organization, so the sentence names none, and nothing else changes.
+  it.each(['keys', 'client'] as const)("%s tab on a person's App: no creation, the sentence without an organization, revoke stays", async (tab) => {
+    const panel = await mountTab(tab, { keyIssue: 'platform-only', org: null, app: { ...(await pageData()).app, organizationId: null } });
+    expect(panel.querySelector('form[action="?/createKey"]')).toBeNull();
+    expect(setupButton(panel)).toBeUndefined();
+    expect(panel.querySelector(`[data-testid="${tab === 'keys' ? 'key-controls-withheld' : 'setup-withheld'}"]`)?.textContent)
+      .toBe('As a platform admin you can list and revoke this App’s keys, but not create one. Ask one of its owners.');
+    expect(panel.querySelector('form[action="?/revokeKey"]')).not.toBeNull();
+  });
+
   it('client tab: with no keys it does not invite creating one', async () => {
     const panel = await mountTab('client', { keyIssue: 'platform-only', appKeys: { kind: 'ok', keys: [] } });
     expect(panel.textContent).toContain('No active keys.');

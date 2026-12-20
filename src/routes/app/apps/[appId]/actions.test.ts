@@ -3,7 +3,7 @@ import { castWorkerSchema } from './schema';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parse, Kind, type SelectionSetNode } from 'graphql';
 import { OPTIONAL_LIST_TIMEOUT_MS } from '$lib/server/with-timeout';
-import { APP_KEY_IMPERSONATION_READ_ONLY, APP_KEY_MANAGERS_ONLY } from '$lib/server/app-key-refusal';
+import { APP_KEY_IMPERSONATION_READ_ONLY, APP_KEY_MANAGERS_ONLY, appKeyRefusal } from '$lib/server/app-key-refusal';
 import { AGENT_TOOLS_IMPERSONATION_READ_ONLY, AGENT_TOOLS_MANAGERS_ONLY } from './agent-tools-refusal';
 import {
   AI_SERVICE_CONFIGS_QUERY,
@@ -3223,24 +3223,52 @@ describe('load: key creation by the platform role alone (portal#3413)', () => {
   it('a failed read is unknown', async () => {
     expect((await load3413(new Error('boom'))).keyIssue).toBe('unknown');
   });
-  it.each([
-    ['no platform role', { roles: [] as string[] }],
-    ['a user-owned App', { organizationId: null }],
-  ])('%s is not asked', async (_name, over) => {
-    const r = await load3413([PLATFORM], over);
+  it('no platform role is not asked', async () => {
+    const r = await load3413([PLATFORM], { roles: [] });
     expect(r.keyIssue).toBeNull();
     expect(r.asked).toEqual([]);
+  });
+  // portal#3512: a person's App has no organization, and the platform role creates no key there either
+  // (hadron-server#6669), so the viewer is asked the same question, and only its owner or an owner-role member has a right.
+  it.each([
+    ['the platform role alone', [PLATFORM], 'platform-only'],
+    ['plus ordinary App membership', [PLATFORM, { source: 'APP_MEMBER', role: 'member' }], 'platform-only'],
+    ['plus an owner-role App member', [PLATFORM, { source: 'APP_MEMBER', role: 'owner' }], 'own'],
+    ['plus being the App owner', [PLATFORM, { source: 'PRINCIPAL_GRANT', role: 'owner' }], 'own'],
+    ['the owner alone, without the platform role', [{ source: 'PRINCIPAL_GRANT', role: 'owner' }], 'own'],
+  ])('a user-owned App, %s', async (_name, grants, expected) => {
+    const r = await load3413(grants, { organizationId: null });
+    expect(r.keyIssue).toBe(expected);
+    expect(r.asked[0][1]).toEqual({ user: 'user-1', resource: 'hrn:app:acme.com:demo' });
+  });
+  // The owner's grant is reported on a person's App only; on an organization's App it is no right of the viewer's own.
+  it("an organization's App does not take PRINCIPAL_GRANT as an own right", async () => {
+    expect((await load3413([PLATFORM, { source: 'PRINCIPAL_GRANT', role: 'owner' }])).keyIssue).toBe('platform-only');
+  });
+  it('an App with no urn is not asked', async () => {
+    mockRequest.mockReset();
+    const { loadKeyIssue } = await import('$lib/server/app-key-issue');
+    expect(await loadKeyIssue({ request: mockRequest } as never, { id: 'user-1', roles: ['ADMIN'] }, { urn: null, organizationId: null })).toBeNull();
+    expect(mockRequest).not.toHaveBeenCalled();
+  });
+  it('a read with neither the platform role nor an own right is own: the controls stay and the server answers', async () => {
+    expect((await load3413([{ source: 'APP_MEMBER', role: 'member' }])).keyIssue).toBe('own');
+    expect((await load3413([])).keyIssue).toBe('own');
   });
 });
 
 describe('createKey refused for the platform role alone (portal#3413)', () => {
   const forbidden = { response: { errors: [{ message: 'no', extensions: { code: 'FORBIDDEN' } }] } };
-  const refuse = (grants: unknown[]) => {
+  const refuse = (
+    grants: unknown[],
+    app: unknown = { urn: 'hrn:app:acme.com:demo', organizationId: 'org-1', organization: { name: 'Acme' } },
+    error: unknown = forbidden,
+  ) => {
     mockRequest.mockReset();
     mockRequest.mockImplementation((query) => {
       const q = String(query);
-      if (query === CREATE_APP_KEY_MUTATION) return Promise.reject(forbidden);
-      if (q.includes('AppKeyIssueApp')) return Promise.resolve({ app: { urn: 'hrn:app:acme.com:demo', organizationId: 'org-1', organization: { name: 'Acme' } } });
+      if (query === CREATE_APP_KEY_MUTATION) return Promise.reject(error);
+      if (q.includes('AppKeyIssueApp')) return Promise.resolve({ app });
       if (q.includes('AppKeyOwnRight')) return Promise.resolve({ effectiveAccess: { grants } });
       return Promise.reject(new Error('not stubbed'));
     });
@@ -3263,5 +3291,25 @@ describe('createKey refused for the platform role alone (portal#3413)', () => {
   it('keeps the managers-only sentence for anyone with an own right', async () => {
     refuse([{ source: 'PLATFORM_ROLE', role: 'ADMIN' }, { source: 'ORG_ROLE', role: 'ADMIN' }]);
     expect((await create()).data.form.message.text).toContain('Only people who manage this App');
+  });
+  // portal#3512: no organization to name, so the sentence for this case drops it.
+  it("says so on a person's App, naming no organization", async () => {
+    refuse([{ source: 'PLATFORM_ROLE', role: 'ADMIN' }], { urn: 'hrn:app:acme.com:mine', organizationId: null, organization: null });
+    const r = await create();
+    expect(r.status).toBe(403);
+    expect(r.data.form.message.text).toBe('As a platform admin you can list and revoke this App’s keys, but not create one. Ask one of its owners.');
+  });
+  it("keeps the managers-only sentence for a person's App's owner", async () => {
+    refuse([{ source: 'PRINCIPAL_GRANT', role: 'owner' }], { urn: 'hrn:app:acme.com:mine', organizationId: null, organization: null });
+    expect((await create()).data.form.message.text).toContain('Only people who manage this App');
+  });
+  // portal#3512 (security review of #3509, P3-2): only a FORBIDDEN refusal is re-worded; any other keeps its own text.
+  it('keeps the refusal of any other code as it was, for a platform-only viewer', async () => {
+    const other = { response: { errors: [{ message: 'no', extensions: { code: 'RATE_LIMITED' } }] } };
+    refuse([{ source: 'PLATFORM_ROLE', role: 'ADMIN' }], undefined, other);
+    const r = await create();
+    expect(r.data.form.message.text).toBe(appKeyRefusal(other, 'Failed to create key').text);
+    expect(r.data.form.message.text).not.toContain('As a platform admin');
+    expect(mockRequest.mock.calls.map((c) => String(c[0])).some((q) => q.includes('AppKeyOwnRight'))).toBe(false);
   });
 });
