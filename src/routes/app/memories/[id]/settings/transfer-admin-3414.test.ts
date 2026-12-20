@@ -60,14 +60,17 @@ describe('#3414 transfer targets offered to a platform admin', () => {
   });
   it('7: the target is not pre-filled with Pat or Beta', async () => {
     const tag = refValue(await renderK({ user: PAT }));
-    expect(tag).not.toContain('beta');
-    expect(tag).not.toContain('pat');
-    expect(tag).not.toContain('gamma');
+    expect(tag).toContain('value=""');
   });
   it('shows the admin texts, not the org-admin ones', async () => {
     const html = await renderK({ user: PAT });
     expect(html).toContain("As a platform admin you can move this memory to another person, or to an organization you don't belong to.");
     expect(html).not.toContain('must be an organization you administer');
+  });
+  it('the class hint does not mention Group for the restricted admin', async () => {
+    const html = await renderK({ user: PAT });
+    expect(html).toContain('Organization memories use the knowledge class.');
+    expect(html).not.toContain('knowledge or group class');
   });
   it('5: the form stays when every organization is excluded', async () => {
     const html = await renderK({ user: PAT, orgs: [ORGS[0], ORGS[1]] });
@@ -79,6 +82,7 @@ describe('#3414 transfer targets offered to a platform admin', () => {
       const html = await renderK({ user, acmeRole: 'ADMIN' });
       expect(html).toMatch(/<option[^>]*value="group"/);
       expect(html).toContain('must be an organization you administer');
+      expect(html).toContain('knowledge or group class');
     }
   });
   it('6: a platform admin who owns a person-owned memory sees today’s form', async () => {

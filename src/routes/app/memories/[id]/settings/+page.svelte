@@ -1586,7 +1586,7 @@
                 <option value="private">{t('memory-transfer.private', 'Private')}</option>
               {/if}
             </select>
-            <p class="mt-1 text-xs text-zinc-500">{transferKind === 'org' ? t('memory-transfer.org-class-hint', 'Organization memories use the knowledge or group class.') : t('memory-transfer.user-class-hint', 'User memories use the personal or private class.')}</p>
+            <p class="mt-1 text-xs text-zinc-500">{transferKind === 'org' ? (restrictedAdmin ? t('memory-transfer.org-class-hint-admin', 'Organization memories use the knowledge class.') : t('memory-transfer.org-class-hint', 'Organization memories use the knowledge or group class.')) : t('memory-transfer.user-class-hint', 'User memories use the personal or private class.')}</p>
           </div>
           {#if g.class === 'group'}
             <label class="flex items-start gap-2 text-sm text-zinc-700 dark:text-zinc-300">
