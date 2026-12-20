@@ -14,6 +14,7 @@ import {
 } from "$lib/grants/types";
 import { grantActorRefs } from "$lib/grants/approval";
 import { readSubjectRefPlan } from "$lib/grants/read-targets";
+import { EARLIER_GRANTS_LIMIT, type EarlierGrantPage } from "$lib/grants/earlier";
 import { APP_INSTALLED_AGENTS_QUERY } from "$lib/server/queries";
 import {
   readableInstalledAgents,
@@ -101,6 +102,41 @@ export const GRANTS_PAGE = /* GraphQL */ `
         ...AppGrantFields
       }
       total
+    }
+  }
+`;
+// hadron-server#7219: the AppGrant rows of all three names, live and revoked, newest first. Only a person who manages
+// the App gets rows; everyone else gets an empty page, never an error.
+export const EARLIER_GRANTS_PAGE = /* GraphQL */ `
+  query AppEarlierGrants($appRef: String!, $limit: Int!) {
+    appWorkerGrants(appRef: $appRef, limit: $limit) {
+      items {
+        id
+        name
+        grantedAt
+        revokedAt
+        worker {
+          id
+          name
+          urn
+          agent {
+            id
+            name
+            urn
+          }
+        }
+      }
+      total
+    }
+  }
+`;
+export const REVOKE_EARLIER_GRANT = /* GraphQL */ `
+  mutation RevokeEarlierAppGrant($appRef: String!, $workerRef: String!, $name: AppGrantName!) {
+    revokeAppGrant(appRef: $appRef, workerRef: $workerRef, name: $name) {
+      id
+      name
+      grantedAt
+      revokedAt
     }
   }
 `;
@@ -442,3 +478,21 @@ export const WITHDRAW_GRANT_SIGNING_SELECTION = /* GraphQL */ `
     }
   }
 `;
+
+/**
+ * The AppGrant rows given before the fold, or null when the read did not answer (a server older than hadron-server#7257,
+ * or a transient fault): the page then says it could not load them and never shows "none". Not fatal to the grants page.
+ */
+export async function readEarlierGrants(client: GraphQLClient, app: { id: string }): Promise<EarlierGrantPage | null> {
+  try {
+    const { appWorkerGrants } = await client.request<{ appWorkerGrants: EarlierGrantPage }>(EARLIER_GRANTS_PAGE, {
+      appRef: app.id,
+      limit: EARLIER_GRANTS_LIMIT,
+    });
+    return appWorkerGrants;
+  } catch (e) {
+    // The error's class only: its message and variables can carry a ref.
+    console.warn(`[app-grants] earlier grants unavailable: ${e instanceof Error ? e.constructor.name : typeof e}`);
+    return null;
+  }
+}

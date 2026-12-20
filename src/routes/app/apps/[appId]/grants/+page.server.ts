@@ -15,6 +15,8 @@ import {
   READ_GRANT_SIGNING_SELECTION,
   WITHDRAW_GRANT_SIGNING_SELECTION,
   GRANTS_PAGE,
+  REVOKE_EARLIER_GRANT,
+  readEarlierGrants,
   grantChoices,
   grantOffset,
   readGrantPage,
@@ -28,6 +30,7 @@ import {
   grantReasonLimitMessage,
   type Grant,
 } from "$lib/grants/types";
+import { isEarlierGrantName } from "$lib/grants/earlier";
 import { t } from "$lib/i18n/t";
 import { parseSelectionState, selectionRefusalCodes, withdrawRefusalCodes } from "$lib/grants/selection";
 import { ceremonyOrigin, pinCeremonyUrl } from "$lib/ceremony-origin";
@@ -42,7 +45,7 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
     const memories = signing
       ? loadNodeMemories(client, "app-grants")
       : Promise.resolve({ kind: "ok" as const, value: [] });
-    const [page, choices] = await Promise.all([
+    const [page, choices, earlier] = await Promise.all([
       readGrantPage(client, app, offset),
       signing
         ? grantChoices(client, app.id).then(
@@ -50,6 +53,8 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
             () => ({ workers: [], agents: [], failed: true }),
           )
         : Promise.resolve({ workers: [], agents: [], failed: false }),
+      // #3031 acceptance 3: the rows given before the fold. A failed read is null, never an empty list.
+      readEarlierGrants(client, app),
     ]);
     return {
       routeRef: params.appId,
@@ -61,6 +66,7 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
       choices,
       memories,
       offset,
+      earlier,
     };
   } catch (e) {
     if (isHttpError(e)) throw e;
@@ -320,6 +326,25 @@ export const actions: Actions = {
       };
     } catch (e) {
       return refused(e);
+    }
+  },
+  // #3031 acceptance 3: revoke a row given before the fold, by the worker and the name it was given under. All three
+  // names work; none is ever sent to grantApp.
+  revokeEarlier: async (event) => {
+    try {
+      const app = await manage(event);
+      const fd = await event.request.formData();
+      const workerRef = String(fd.get("workerRef") ?? "");
+      const name = fd.get("name");
+      if (!workerRef || !isEarlierGrantName(name))
+        return fail(400, { error: grantError("GRANT_NOT_FOUND"), operation: "revokeEarlier" as const });
+      const { revokeAppGrant } = await gqlClient(event.locals.token).request<{
+        revokeAppGrant: { id: string; name: string; grantedAt: string; revokedAt: string | null };
+      }>(REVOKE_EARLIER_GRANT, { appRef: app.id, workerRef, name });
+      return { operation: "revokeEarlier" as const, appId: app.id, earlier: revokeAppGrant };
+    } catch (e) {
+      const r = refused(e);
+      return fail(r.status, { ...r.data, operation: "revokeEarlier" as const });
     }
   },
   create: async (event) => {
