@@ -84,6 +84,13 @@ try {
     ['fieldset{min-width:0}\np{color:red}\nfieldset{min-width:0}', 'p{color:red}'],
     ['/* note */ fieldset { min-width: 0; }', '/* note */'],
     ['@layer base { fieldset { min-width: 0; } }', '@layer base { }'],
+    // portal#3531: shapes the strip must leave alone, or take, that the table did not cover.
+    ['.x { fieldset { min-width: 0; } }', '.x { fieldset { min-width: 0; } }'],
+    ['a, /* c */ fieldset { min-width: 0; }', 'a, /* c */ fieldset { min-width: 0; }'],
+    ['a,fieldset{min-width:0}', 'a,fieldset{min-width:0}'],
+    [':is(a, fieldset) { min-width: 0; }', ':is(a, fieldset) { min-width: 0; }'],
+    ['fieldset { min-width: 0; color: red; }', 'fieldset { min-width: 0; color: red; }'],
+    ['@import url(x.css); fieldset { min-width: 0; }', '@import url(x.css);'],
   ]) {
     const got = squash(stripGlobalFieldsetRule(input));
     if (got !== want) failures.push(`strip fixture: ${JSON.stringify(input)} became ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`);
@@ -99,6 +106,7 @@ try {
   for (const [fixtureCss, want, why] of [
     ['a, fieldset { min-width: 0; } fieldset { min-width: 0; }', '0px', 'the `a, fieldset` rule must survive the strip'],
     ['fieldset { min-width: 0; }', 'min-content', 'the plain rule must be gone after the strip'],
+    ['main fieldset { min-width: 0; } fieldset { min-width: 0; }', '0px', 'the ancestor-scoped `main fieldset` rule must survive the strip'],
   ]) {
     const fixturePage = await browser.newPage();
     try {
