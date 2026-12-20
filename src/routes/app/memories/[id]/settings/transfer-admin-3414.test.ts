@@ -1,6 +1,6 @@
 /**
  * #3414: the transfer form must not offer a platform admin a move that the
- * server refuses (hadron-server#7046; cor:acl:010:01, cor:acl:010:02): to the
+ * server refuses (hadron-server#7046; hrn:node:hadronmemory.com:specs:cor:acl:010:01 and hrn:node:hadronmemory.com:specs:cor:acl:010:02): to the
  * admin, to an organization they belong to, or to a group memory.
  * Acme owns knowledge memory K; Pat is a platform admin outside Acme and a
  * member of Beta; Raj is an ADMIN of Acme.

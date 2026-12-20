@@ -1,6 +1,6 @@
 // #3414: which ownership-transfer targets the settings page offers this viewer.
 //
-// The server (hadron-server#7046, cor:acl:010:01 / cor:acl:010:02) refuses a
+// The server (hadron-server#7046, hrn:node:hadronmemory.com:specs:cor:acl:010:01 and hrn:node:hadronmemory.com:specs:cor:acl:010:02) refuses a
 // platform admin's move that would let the admin in: to themselves, to an
 // organization they currently belong to, or to a group memory. The server stays
 // the gate; this only keeps the page from suggesting a move it will refuse.

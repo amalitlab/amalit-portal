@@ -824,6 +824,7 @@ describe('memory settings load — the owner (#652)', () => {
       owner: { id: string; handle: string | null; urn: string | null } | null;
       ownerUserId: string | null;
       transferCanDelete: boolean;
+      transferGrantSources: string[];
     };
   }
 
@@ -836,7 +837,7 @@ describe('memory settings load — the owner (#652)', () => {
     ['an editable slug (personal memory without an App)', { class: 'personal', appId: null, userId: null }, 'true'],
   ])('load defaults for %s carry urnSlugPresent %j', async (_label, over, expected) => {
     // A knowledge memory also reads the viewer's transfer access.
-    if (over.class === 'knowledge') mockRequest.mockResolvedValueOnce({ effectiveAccess: { canDelete: false } });
+    if (over.class === 'knowledge') mockRequest.mockResolvedValueOnce({ effectiveAccess: { canDelete: false, grants: [{ source: 'PLATFORM_ROLE', role: 'ADMIN' }] } });
     const { load } = await import('./+page.server');
     const res = (await load(ev(personal(over)))) as { form: { data: { urnSlugPresent: string } } };
     expect(res.form.data.urnSlugPresent).toBe(expected);
@@ -865,7 +866,7 @@ describe('memory settings load — the owner (#652)', () => {
     // `chk_memory_owner_xor` — org and user ownership are mutually exclusive,
     // so a null userId means there is no user owner to look up. Issuing the
     // query anyway would be a request with a null ref on every org memory.
-    mockRequest.mockResolvedValueOnce({ effectiveAccess: { canDelete: false } });
+    mockRequest.mockResolvedValueOnce({ effectiveAccess: { canDelete: false, grants: [{ source: 'PLATFORM_ROLE', role: 'ADMIN' }] } });
     const res = await runLoad(personal({ class: 'knowledge', organizationId: 'org-1', userId: null }));
     expect(res.ownerUserId).toBeNull();
     expect(res.owner).toBeNull();
@@ -878,13 +879,14 @@ describe('memory settings load — the owner (#652)', () => {
   });
 
   it('uses the effective memory.delete capability for a granted contributor', async () => {
-    mockRequest.mockResolvedValueOnce({ effectiveAccess: { canDelete: true } });
+    mockRequest.mockResolvedValueOnce({ effectiveAccess: { canDelete: true, grants: [{ source: 'PLATFORM_ROLE', role: 'ADMIN' }] } });
     const res = await runLoad(personal({ class: 'knowledge', organizationId: 'org-1', userId: null }));
     expect(res.transferCanDelete).toBe(true);
+    expect(res.transferGrantSources).toEqual(['PLATFORM_ROLE']);
   });
 
   it('reads the owner capability for a user-owned knowledge memory', async () => {
-    mockRequest.mockResolvedValueOnce({ effectiveAccess: { canDelete: true } });
+    mockRequest.mockResolvedValueOnce({ effectiveAccess: { canDelete: true, grants: [{ source: 'PLATFORM_ROLE', role: 'ADMIN' }] } });
     const res = await runLoad(personal({ class: 'knowledge', organizationId: null, userId: null }));
     expect(res.transferCanDelete).toBe(true);
     expect(mockRequest.mock.calls[0]![1]).toEqual({ user: 'viewer-1', resource: 'mem-1' });
