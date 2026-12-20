@@ -49,7 +49,7 @@ describe('chat turn limits (portal#3037)', () => {
   });
 });
 
-// portal#3511 item 1 (cor:cht:020:01): the server replaces the whole object, so a save merges over the stored one.
+// portal#3511 item 1 (hrn:node:hadronmemory.com:specs:cor:cht:020:01): the server replaces the whole object, so a save merges over the stored one.
 describe('merge a save over the stored limits (portal#3511)', () => {
   const was = (o: Record<string, string>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [wasField(k as never), v]));
   it('keeps keys the portal does not offer, and keys it does not know yet, unchanged', () => {

@@ -6,7 +6,7 @@ import { t } from '$lib/i18n/t';
  * (QDE = A). The server owns the ranges and the maxima (`chatTurnLimitMaximums`); this file knows only the seven names, so a maximum
  * is never copied into portal code. `criterionChars` and `judgedReplyChars` stay unsettable and are not listed.
  *
- * portal#3511 (cor:cht:020:01): the server REPLACES the whole object on a save, so a save merges the person's edits over the stored one
+ * portal#3511 (hrn:node:hadronmemory.com:specs:cor:cht:020:01): the server REPLACES the whole object on a save, so a save merges the person's edits over the stored one
  * (`mergeChatTurnLimitsForm`) and sends every other key back unchanged. Dropping a key would silently raise that limit back to the platform maximum.
  */
 export const CHAT_TURN_LIMIT_KEYS = [
