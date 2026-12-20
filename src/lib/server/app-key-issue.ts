@@ -19,6 +19,18 @@ type Viewer = { id?: string | null; roles?: readonly string[] | null } | null | 
 
 const holdsPlatformRole = (viewer: Viewer) => !!viewer?.roles?.some((r) => r === 'ADMIN' || r === 'OWNER');
 
+type Grant = { source: string; role: string };
+
+/**
+ * A right of the viewer's own to create keys: an org ADMIN / OWNER, or an owner-role App member, and, on a PERSON's App
+ * only, the App's owner (`PRINCIPAL_GRANT`; effectiveAccess reports it nowhere else). Any other grant is not one, so
+ * the platform role then stands alone and the controls are withheld, which the server's refusal agrees with.
+ */
+const isOwnRight = (g: Grant, orgApp: boolean) =>
+  (g.source === 'ORG_ROLE' && (g.role === 'ADMIN' || g.role === 'OWNER')) ||
+  (g.source === 'APP_MEMBER' && g.role === 'owner') ||
+  (!orgApp && g.source === 'PRINCIPAL_GRANT' && g.role === 'owner');
+
 /** null: the question doesn't arise (no platform role, or no App urn to ask about), so nothing is read. */
 export async function loadKeyIssue(
   client: GraphQLClient,
@@ -32,10 +44,7 @@ export async function loadKeyIssue(
       { user: viewer.id, resource: app.urn },
     );
     const grants = r.effectiveAccess.grants;
-    const own = grants.some(
-      (g) => (g.source === 'ORG_ROLE' && (g.role === 'ADMIN' || g.role === 'OWNER')) || (g.source === 'APP_MEMBER' && g.role === 'owner') ||
-        (g.source === 'PRINCIPAL_GRANT' && g.role === 'owner'),
-    );
+    const own = grants.some((g) => isOwnRight(g, !!app.organizationId));
     return !own && grants.some((g) => g.source === 'PLATFORM_ROLE') ? 'platform-only' : 'own';
   } catch (e) {
     console.warn(`[app-keys] own-right read for ${app.urn} failed (${extractGqlErrorCode(e) ?? 'transport'})`);
