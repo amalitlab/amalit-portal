@@ -66,16 +66,49 @@ try {
   // app.css's global `fieldset { min-width: 0 }` covers every form wrapper in the app; the page's own `min-w-0`
   // class is meant to hold without it. The second pass below strips the global rule from the CSS the page gets, so
   // removing the class then fails. The rule's text is asserted first: if app.css rewrites it, this fails loudly
-  // instead of the pass silently running with the rule still in place. Every match is removed, and a bare fieldset
-  // is measured in each pass (a positive control): 0px with the rule, min-content without it, so a pass whose
-  // stripping missed a rule, or left a dangling selector, is named rather than trusted.
-  const GLOBAL_FIELDSET_RULE = /fieldset\s*\{\s*min-width:\s*0(?:px)?;?\s*\}/;
+  // instead of the pass silently running with the rule still in place. portal#3527: only a STANDALONE rule is
+  // stripped, one that starts the stylesheet or follows a `}`, `{`, `;` or the end of a comment, so the tail of
+  // `a, fieldset {…}` or `.x fieldset {…}` is never cut off (which would leave `a,` or `.x` glued to the next
+  // rule). Every standalone match is removed. That is proved on fixture CSS below, before any page is mounted.
+  // A bare fieldset is also measured in each pass (a positive control), placed next to the page's own fieldset so a
+  // rule scoped to the page's ancestors (`main fieldset {…}`) reaches it as well: 0px with the global rule,
+  // min-content without it, so a pass that still carries a rule keeping fieldsets at 0px is named, not trusted.
+  const GLOBAL_FIELDSET_RULE = /(?<=^|[{};]|\*\/)\s*fieldset\s*\{\s*min-width:\s*0(?:px)?;?\s*\}/;
+  const stripGlobalFieldsetRule = (source) => source.replace(new RegExp(GLOBAL_FIELDSET_RULE.source, 'g'), '');
+  const squash = (source) => source.replace(/\s+/g, ' ').trim();
+  for (const [input, want] of [
+    ['fieldset { min-width: 0; }', ''],
+    ['a, fieldset { min-width: 0; }', 'a, fieldset { min-width: 0; }'],
+    ['.x fieldset { min-width: 0; }', '.x fieldset { min-width: 0; }'],
+    ['main fieldset { min-width: 0; }', 'main fieldset { min-width: 0; }'],
+    ['fieldset{min-width:0}\np{color:red}\nfieldset{min-width:0}', 'p{color:red}'],
+    ['/* note */ fieldset { min-width: 0; }', '/* note */'],
+    ['@layer base { fieldset { min-width: 0; } }', '@layer base { }'],
+  ]) {
+    const got = squash(stripGlobalFieldsetRule(input));
+    if (got !== want) failures.push(`strip fixture: ${JSON.stringify(input)} became ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`);
+  }
   assert.match(css, GLOBAL_FIELDSET_RULE, "app.css's global fieldset min-width rule was not found in the compiled CSS (it moved or was reworded)");
   const PASSES = [
     { tag: '', css, globalRule: true, widths: [390, 1280], schemes: ['light', 'dark'] },
-    { tag: ', page class alone', css: css.replace(new RegExp(GLOBAL_FIELDSET_RULE.source, 'g'), ''), globalRule: false, widths: [390], schemes: ['light'] },
+    { tag: ', page class alone', css: stripGlobalFieldsetRule(css), globalRule: false, widths: [390], schemes: ['light'] },
   ];
   browser = await chromium.launch({ headless: true });
+
+  // portal#3527: a rule the strip must leave alone still applies in a browser after it ran, and a plain one does not.
+  for (const [fixtureCss, want, why] of [
+    ['a, fieldset { min-width: 0; } fieldset { min-width: 0; }', '0px', 'the `a, fieldset` rule must survive the strip'],
+    ['fieldset { min-width: 0; }', 'min-content', 'the plain rule must be gone after the strip'],
+  ]) {
+    const fixturePage = await browser.newPage();
+    try {
+      await fixturePage.setContent(`<style>${stripGlobalFieldsetRule(fixtureCss)}</style><main><fieldset><div style="min-width:500px">x</div></fieldset></main>`);
+      const minWidth = await fixturePage.evaluate(() => getComputedStyle(document.querySelector('fieldset')).minWidth);
+      if (minWidth !== want) failures.push(`strip fixture in a browser: min-width ${minWidth}, expected ${want} (${why})`);
+    } finally {
+      await fixturePage.close();
+    }
+  }
 
   for (const pass of PASSES) {
     for (const width of pass.widths) {
@@ -113,7 +146,9 @@ try {
                 form: form ? { left: Math.round(form.left), right: Math.round(form.right), width: Math.round(form.width) } : null,
                 fieldset: fieldset ? { disabled: fieldset.disabled, minWidth: getComputedStyle(fieldset).minWidth } : null,
               bareFieldsetMinWidth: (() => {
-                const bare = document.body.appendChild(document.createElement('fieldset'));
+                // Beside the page's own fieldset, so a rule scoped to its ancestors reaches it too (portal#3527).
+              const bare = document.createElement('fieldset');
+              if (fieldset) fieldset.after(bare); else document.body.appendChild(bare);
                 const w = getComputedStyle(bare).minWidth;
                 bare.remove();
                 return w;
