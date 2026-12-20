@@ -574,7 +574,7 @@ it('#1158: optional passages cannot replace node ranking or introduce another no
   const body = await (await POST(ev({query: 'facts', mode: 'fuzzy', memoryIds: ['m1']}))).json();
   expect(body.nodes.map((n: {id: string}) => n.id)).toEqual(['abstract', 'content']);
   expect(body.snippets).toEqual({content: 'matching passage'});
-  expect(mockRequest.mock.calls[1][1]).toMatchObject({granularity: 'chunk', memoryIds: ['m1'], limit: 200});
+  expect(mockRequest.mock.calls[1][1]).toMatchObject({granularity: 'chunk', memoryIds: ['m1'], limit: 20});
 });
 
 it('#1158: a failed optional passage request preserves successful nodes', async () => {
@@ -723,7 +723,7 @@ describe('#3098: the first-N flag at the server page cap', () => {
       if (vars.offset) throw new Error('RATE_LIMITED');
       return serveMatches(200, vars);
     });
-    const res = await POST(ev({ query: 'ke.p', mode: 'regex', memoryIds: ['m1'] }));
+    const res = await POST(ev({ query: 'ke.p', mode: 'regex', memoryIds: ['m1'], limit: 200 }));
     const body = await res.json();
     expect(res.status).toBe(200);
     expect(body.nodes).toHaveLength(200);

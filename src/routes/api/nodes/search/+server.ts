@@ -25,7 +25,9 @@ import type { RequestHandler } from './$types';
 // A request with no query but a filter/sort is valid — findNodes returns a
 // deterministically-ordered filtered list.
 
-// One labelled page: the most `findNodes` serves in a read.
+// portal#3476 (hrn:node:hadronmemory.com:specs:cor:api:120:04, ruling QQO page20): a caller that does not ask for more
+// gets one page of 20 and pages with `offset`; a `limit` it chose is clamped at the most `findNodes` serves in a read.
+const DEFAULT_PAGE = 20;
 const SEARCH_LIMIT = FIND_NODES_PAGE_MAX;
 
 type SortMode = 'loc' | 'seq' | 'updatedAt' | 'relevance';
@@ -40,11 +42,12 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   }
 
   const body = await request.json();
-  const { query, mode, memoryIds, filter, sort, sortProperty, fields, limit: requestedLimit, scopedBrowse, allNodeTypes } = body as {
+  const { query, mode, memoryIds, filter, sort, sortProperty, fields, limit: requestedLimit, offset: requestedOffset, scopedBrowse, allNodeTypes } = body as {
     query?: unknown;
     scopedBrowse?: unknown;
     allNodeTypes?: unknown;
     limit?: unknown;
+    offset?: unknown;
     mode?: unknown;
     memoryIds?: unknown;
     filter?: {
@@ -70,7 +73,14 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   const resultLimit =
     typeof requestedLimit === 'number' && Number.isFinite(requestedLimit)
       ? Math.min(SEARCH_LIMIT, Math.max(1, Math.floor(requestedLimit)))
-      : SEARCH_LIMIT;
+      : DEFAULT_PAGE;
+  // portal#3476: where the page starts; anything but a non-negative number starts at the first row.
+  const offset =
+    typeof requestedOffset === 'number' && Number.isFinite(requestedOffset) ? Math.max(0, Math.floor(requestedOffset)) : 0;
+  // A typeahead (portal#1433) names a small limit and never pages: it is judged against its own limit. Every other
+  // request is judged by what follows its page.
+  const limitAsked = typeof requestedLimit === 'number' && Number.isFinite(requestedLimit);
+  const judgedAgainstOwnLimit = limitAsked && resultLimit < FIND_NODES_PAGE_MAX && offset === 0;
   if (!Array.isArray(memoryIds) || memoryIds.length === 0) {
     return json({ nodes: [], total: null });
   }
@@ -182,7 +192,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   // portal#3096: every node type, unless the request names types (the server refuses the two together, and naming a
   // type already lifts the default). A server without the field answers the plain document instead.
   let everyType = allNodeTypes === true && !nodeTypeFilter;
-  const runFind = async (m: string | null, g: string | null, page: { limit: number; offset?: number } = { limit: resultLimit }) => {
+  const runFind = async (m: string | null, g: string | null, page: { limit: number; offset?: number } = { limit: resultLimit, offset: offset || undefined }) => {
     const variables = {
       query: q || null,
       mode: m,
@@ -234,13 +244,15 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     // #3098: at the server's page cap the row count cannot say whether more
     // match. portal#3455: the read's own `hasMore` does, where the server answers
     // it (true/false); only a `null` (vector, hybrid) still needs the one-row probe.
-    // A smaller, caller-chosen limit (typeahead) is judged against itself.
-    const capped = resultLimit < FIND_NODES_PAGE_MAX
+    // A small limit a caller chose without paging (typeahead) is judged against itself. Every other page is judged by
+    // what follows it (portal#3476): the read's `hasMore` where the server answers, else the probe at offset + limit.
+    // A `null` the probe cannot settle stays "more may follow", so Show more stays; an empty next page ends the list.
+    const capped = judgedAgainstOwnLimit
       ? hits.length >= resultLimit
-      : await moreRowsPastPage(r?.hasMore, hits.length, FIND_NODES_PAGE_MAX, async () => {
+      : await moreRowsPastPage(r?.hasMore, hits.length, resultLimit, async () => {
           const past = await runFind(lexicalFallback ? 'keyword' : findMode, lexicalFallback ? null : granularity, {
             limit: 1,
-            offset: FIND_NODES_PAGE_MAX,
+            offset: offset + resultLimit,
           });
           return past.findNodes;
         });
