@@ -1240,6 +1240,8 @@ it('gives the inheritance forms distinct stable ids among all loaded forms', asy
 });
 
 it('self-audits the actual loaded Agent by full URN, never its ambiguous id', async () => {
+  // `ownerUserId: 'me'` makes the viewer this Agent's owner: the inheritance check is asked only of someone who manages it in
+  // their own right (portal#3448), and this test is about what that check is asked.
   routeMock({ agent: { data: { agent: { ...personalAgent, ownerUserId: 'me', urn: 'hrn:agent:example.com:child' } } } });
   const fallback = mockRequest.getMockImplementation()!;
   mockRequest.mockImplementation(async (query: string, variables: Record<string, unknown>) => {
@@ -1477,10 +1479,10 @@ describe('/app/agents/[id] — the Agent-shaping controls follow managing in you
   const orgWithMembers = (members: unknown[]) => ({ ...orgA, members });
   const row = (id: string, role: string) => ({ id: `m-${id}`, role, user: { id } });
 
-  async function loadAs(agent: Record<string, unknown>, orgs: unknown[]) {
+  async function loadAs(agent: Record<string, unknown>, orgs: unknown[], orgReadError?: unknown) {
     routeMock({
       agent: { data: { agent } },
-      myOrgs: { data: { organizations: orgs } },
+      myOrgs: orgReadError ? { error: orgReadError } : { data: { organizations: orgs } },
       orgAgents: { data: { organization: { id: 'org-a', agentOrgGrants: [grant] } } },
     });
     const fallback = mockRequest.getMockImplementation()!;
@@ -1537,5 +1539,42 @@ describe('/app/agents/[id] — the Agent-shaping controls follow managing in you
   it('never asks the server for the index refs of an Agent the viewer does not manage in their own right', async () => {
     await loadAs(agentInA, [orgWithMembers([row('someone-else', 'OWNER')])]);
     expect(mockRequest.mock.calls.some(([q]) => q === AGENT_INDEX_REFS_QUERY)).toBe(false);
+  });
+
+  // portal#3514: the gaps the #3507 seats named.
+  it('an organization the viewer may not read (a non-member platform admin) is offered none of them, and the page still loads', async () => {
+    const r = await loadAs(agentInA, []);
+    expect(r.managesInOwnRight).toBe(false);
+    expect(r.inheritanceManagement).toMatchObject({ canManage: false, refs: null });
+    expect(r.bundleCandidates).toEqual([]);
+    expect(r.bundleCandidatesError).toBe(false);
+  });
+
+  it('an organization read that fails for any other reason fails the page: it is never read as a yes', async () => {
+    await expect(loadAs(agentInA, [], new Error('org read down'))).rejects.toThrow('org read down');
+  });
+
+  it('an organization-less Agent with no owner on the record is offered none of them', async () => {
+    const r = await loadAs({ ...personalAgent, ownerUserId: null }, []);
+    expect(r.managesInOwnRight).toBe(false);
+    expect(r.inheritanceManagement.canManage).toBe(false);
+    expect(r.bundleCandidates).toEqual([]);
+  });
+
+  it('a PUBLIC Agent is not made manageable by being public: the base and index pickers and bundling stay closed', async () => {
+    const r = await loadAs({ ...agentInA, visibility: 'PUBLIC' }, [orgWithMembers([row('someone-else', 'OWNER')])]);
+    expect(r.managesInOwnRight).toBe(false);
+    expect(r.inheritanceManagement).toMatchObject({ canManage: false, refs: null });
+    expect(r.bundleCandidates).toEqual([]);
+  });
+
+  it('reads the licensed-agent pool once, for the base picker, and not again for bundling, when the viewer does not manage in their own right', async () => {
+    const poolReads = () => mockRequest.mock.calls.filter(([q]) => q === APP_ORG_AGENT_GRANTS_QUERY).length;
+    await loadAs(agentInA, [orgWithMembers([row('admin-1', 'ADMIN')])]);
+    const asManager = poolReads(); // the base candidates and the bundle candidates
+    mockRequest.mockClear();
+    await loadAs(agentInA, [orgWithMembers([row('someone-else', 'OWNER')])]);
+    expect(poolReads()).toBe(asManager - 1);
+    expect(mockRequest.mock.calls.some(([q]) => q === SELF_AGENT_MANAGE_QUERY)).toBe(false);
   });
 });

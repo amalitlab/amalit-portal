@@ -24,8 +24,8 @@ describe('showCloneEntry', () => {
     ['PERSONAL', false, 1, false],
     ['PUBLIC', false, 0, false],
     ['PERSONAL', true, 0, false],
-  ])('visibility %s managed %s eligible %i -> %s', (visibility, canManage, n, want) => {
-    expect(showCloneEntry({ visibility, canManage, eligibleCount: n })).toBe(want);
+  ])('visibility %s managed in own right %s eligible %i -> %s', (visibility, managesInOwnRight, n, want) => {
+    expect(showCloneEntry({ visibility, managesInOwnRight, eligibleCount: n })).toBe(want);
   });
 });
 
