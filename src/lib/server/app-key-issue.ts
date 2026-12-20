@@ -5,8 +5,8 @@ import { appKeyRefusal } from '$lib/server/app-key-refusal';
 import { APP_KEY_PLATFORM_ROLE_ONLY } from '$lib/app-key-copy';
 
 /**
- * portal#3413 (hadron-server#7044, cor:acl:010:01 "An admin never lets themselves
- * in"): on an ORGANIZATION's App the platform role lists and revokes keys but
+ * portal#3413 (hadron-server#7044, hrn:node:hadronmemory.com:specs:cor:acl:010:01,
+ * "An admin never lets themselves in"): on an ORGANIZATION's App the platform role lists and revokes keys but
  * creates none. `platform-only` is a viewer with that role and no right of their
  * own (org ADMIN / OWNER, or an owner-role App member). A failed read is
  * `unknown`, so the controls stay and the server answers. Display and wording
