@@ -67,13 +67,23 @@ try {
   // class is meant to hold without it. The second pass below strips the global rule from the CSS the page gets, so
   // removing the class then fails. The rule's text is asserted first: if app.css rewrites it, this fails loudly
   // instead of the pass silently running with the rule still in place. portal#3527: only a STANDALONE rule is
-  // stripped, one that starts the stylesheet or follows a `}`, `{`, `;` or the end of a comment, so the tail of
-  // `a, fieldset {…}` or `.x fieldset {…}` is never cut off (which would leave `a,` or `.x` glued to the next
+  // stripped: one that starts the stylesheet or follows a `}` or `;` (comments between are skipped only when they too
+  // sit at such a boundary), or sits directly inside an at-rule block (`@layer base {`, `@media … {`). A `{` that opens
+  // a style rule is not a boundary, so a nested `.x { fieldset {…} }` stays; known limit: a nested rule after a
+  // declaration or another rule (`.x { color: red; fieldset {…} }`) follows a `;` or `}` and is still stripped, which
+  // is not a shape app.css has. The tail of `a, fieldset {…}`,
+  // `a, /* c */ fieldset {…}` or `.x fieldset {…}` is never cut off (which would leave `a,` or `.x` glued to the next
   // rule). Every standalone match is removed. That is proved on fixture CSS below, before any page is mounted.
   // A bare fieldset is also measured in each pass (a positive control), placed next to the page's own fieldset so a
   // rule scoped to the page's ancestors (`main fieldset {…}`) reaches it as well: 0px with the global rule,
   // min-content without it, so a pass that still carries a rule keeping fieldsets at 0px is named, not trusted.
-  const GLOBAL_FIELDSET_RULE = /(?<=^|[{};]|\*\/)\s*fieldset\s*\{\s*min-width:\s*0(?:px)?;?\s*\}/;
+  // The pieces, named. A boundary is the start of the sheet, a `}` or `;`, or the `{` of an at-rule block. A comment is
+  // one comment: its body may not contain `*/`, so the group cannot reach back over a selector to an earlier comment.
+  const BOUNDARY = String.raw`(?:^|[};]|@(?:layer|media|supports|container|scope|starting-style)\b[^{};]*\{)`;
+  const COMMENT = String.raw`\s*\/\*(?:(?!\*\/)[\s\S])*\*\/`;
+  const RULE = String.raw`fieldset\s*\{\s*min-width:\s*0(?:px)?;?\s*\}`;
+  // The lookahead goes first, so the lookbehind is tried only where such a rule begins.
+  const GLOBAL_FIELDSET_RULE = new RegExp(String.raw`(?=\s*${RULE})(?<=${BOUNDARY}(?:${COMMENT})*)\s*${RULE}`);
   const stripGlobalFieldsetRule = (source) => source.replace(new RegExp(GLOBAL_FIELDSET_RULE.source, 'g'), '');
   const squash = (source) => source.replace(/\s+/g, ' ').trim();
   for (const [input, want] of [
@@ -84,11 +94,25 @@ try {
     ['fieldset{min-width:0}\np{color:red}\nfieldset{min-width:0}', 'p{color:red}'],
     ['/* note */ fieldset { min-width: 0; }', '/* note */'],
     ['@layer base { fieldset { min-width: 0; } }', '@layer base { }'],
+    // portal#3531: shapes the strip must leave alone, or take, that the table did not cover.
+    ['.x { fieldset { min-width: 0; } }', '.x { fieldset { min-width: 0; } }'],
+    ['a, /* c */ fieldset { min-width: 0; }', 'a, /* c */ fieldset { min-width: 0; }'],
+    ['a,fieldset{min-width:0}', 'a,fieldset{min-width:0}'],
+    [':is(a, fieldset) { min-width: 0; }', ':is(a, fieldset) { min-width: 0; }'],
+    ['fieldset { min-width: 0; color: red; }', 'fieldset { min-width: 0; color: red; }'],
+    ['@import url(x.css); fieldset { min-width: 0; }', '@import url(x.css);'],
+    // portal#3531 (BLIND): a comment is skipped only as one comment; two comments with a selector between them are not one.
+    ['a { } /* x */ b, /* c */ fieldset { min-width: 0; }', 'a { } /* x */ b, /* c */ fieldset { min-width: 0; }'],
+    ['@media (min-width: 1px) { fieldset { min-width: 0; } }', '@media (min-width: 1px) { }'],
+    ['@supports (display: grid) { fieldset { min-width: 0; } }', '@supports (display: grid) { }'],
+    ['@layer base { /* c */ fieldset { min-width: 0; } }', '@layer base { /* c */ }'],
+    ['a { } /* c */ fieldset { min-width: 0; }', 'a { } /* c */'],
+    ['@import url(x.css); /* c */ fieldset { min-width: 0; }', '@import url(x.css); /* c */'],
   ]) {
     const got = squash(stripGlobalFieldsetRule(input));
     if (got !== want) failures.push(`strip fixture: ${JSON.stringify(input)} became ${JSON.stringify(got)}, expected ${JSON.stringify(want)}`);
   }
-  assert.match(css, GLOBAL_FIELDSET_RULE, "app.css's global fieldset min-width rule was not found in the compiled CSS (it moved or was reworded)");
+  assert.match(css, GLOBAL_FIELDSET_RULE, "app.css's global fieldset min-width rule was not found in the compiled CSS (it moved, was reworded or was merged into a selector list)");
   const PASSES = [
     { tag: '', css, globalRule: true, widths: [390, 1280], schemes: ['light', 'dark'] },
     { tag: ', page class alone', css: stripGlobalFieldsetRule(css), globalRule: false, widths: [390], schemes: ['light'] },
@@ -99,6 +123,7 @@ try {
   for (const [fixtureCss, want, why] of [
     ['a, fieldset { min-width: 0; } fieldset { min-width: 0; }', '0px', 'the `a, fieldset` rule must survive the strip'],
     ['fieldset { min-width: 0; }', 'min-content', 'the plain rule must be gone after the strip'],
+    ['main fieldset { min-width: 0; } fieldset { min-width: 0; }', '0px', 'the ancestor-scoped `main fieldset` rule must survive the strip'],
   ]) {
     const fixturePage = await browser.newPage();
     try {
@@ -145,14 +170,14 @@ try {
                 scrollWidth: document.documentElement.scrollWidth,
                 form: form ? { left: Math.round(form.left), right: Math.round(form.right), width: Math.round(form.width) } : null,
                 fieldset: fieldset ? { disabled: fieldset.disabled, minWidth: getComputedStyle(fieldset).minWidth } : null,
-              bareFieldsetMinWidth: (() => {
-                // Beside the page's own fieldset, so a rule scoped to its ancestors reaches it too (portal#3527).
-              const bare = document.createElement('fieldset');
-              if (fieldset) fieldset.after(bare); else document.body.appendChild(bare);
-                const w = getComputedStyle(bare).minWidth;
-                bare.remove();
-                return w;
-              })(),
+                bareFieldsetMinWidth: (() => {
+                  // Beside the page's own fieldset, so a rule scoped to its ancestors reaches it too (portal#3527).
+                  const bare = document.createElement('fieldset');
+                  if (fieldset) fieldset.after(bare); else document.body.appendChild(bare);
+                  const w = getComputedStyle(bare).minWidth;
+                  bare.remove();
+                  return w;
+                })(),
                 // A control inside the disabled fieldset is itself disabled, at every depth the builder rendered. Every
                 // kind the form draws (text inputs, selects, textareas, buttons including add and save), not only Remove.
                 controls: fieldset
