@@ -9,6 +9,7 @@ import { mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
 import { reactiveProps } from '$lib/test/reactiveProps.svelte';
 import MemoryBrowser from './MemoryBrowser.svelte';
 import { graphState } from './GraphState.svelte';
+import { graphTeardowns } from '$lib/test/fixtures/graph-teardowns';
 
 // The real graph clears the shared selection when it is torn down; this one does the same, so the page re-mounting it
 // on an appended working set is seen here.
@@ -104,6 +105,32 @@ describe('#3476: Show more under a capped server search', () => {
     expect(rows(target)).toHaveLength(25);
     expect(showMore(target)).toBeNull();
     expect(target.textContent).not.toContain('Showing the first');
+    expect(target.textContent).toContain('No more matches');
+  });
+
+  it('moves focus to the notice when the last page takes the button away', async () => {
+    serve = (body) => (body.offset ? page(20, 5, false) : page(0, 20, true));
+    const { target } = mountBrowser();
+    await search(target, 'kelp');
+    showMore(target)!.focus();
+    await press(target);
+    await tick();
+    flushSync();
+    const status = [...target.querySelectorAll<HTMLElement>('[tabindex="-1"]')].find((e) => e.textContent?.includes('No more matches'));
+    expect(status).toBeTruthy();
+    expect(document.activeElement).toBe(status);
+  });
+
+  it('does not re-mount the graph for a page that adds nothing new', async () => {
+    serve = (body) => (body.offset ? { nodes: [hit(0), hit(1)], total: null, capped: true } : page(0, 20, true));
+    const props = reactiveProps<Record<string, unknown>>({ nodes: NODES, basePath: '/app/memories/mem-1', forcedView: 'graph', refreshKey: 0 });
+    const m = mountComponent(MemoryBrowser as never, props as never) as Mounted<Record<string, unknown>>;
+    mounted.push(m);
+    await search(m.target, 'kelp');
+    const before = graphTeardowns.count;
+    await press(m.target);
+    await tick();
+    expect(graphTeardowns.count).toBe(before);
   });
 
   it('shows no button when nothing is capped', async () => {
@@ -153,8 +180,10 @@ describe('#3476: Show more under a capped server search', () => {
     mounted.push(m);
     await search(m.target, 'kelp');
     graphState.selectedNodeId = 'hit-3';
+    const before = graphTeardowns.count;
     await press(m.target);
     await tick();
+    expect(graphTeardowns.count).toBeGreaterThan(before);
     expect(graphState.selectedNodeId).toBe('hit-3');
   });
 

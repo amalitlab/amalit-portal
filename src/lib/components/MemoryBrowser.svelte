@@ -826,9 +826,10 @@
       if (kept) void tick().then(() => { if (seq === searchSeq && graphState.selectedNodeId === null) graphState.selectedNodeId = kept; });
       // The button leaves with the last page: put focus where the reader is told so.
       if (hadFocus) void tick().then(() => { if (seq === searchSeq && !searchCapped) searchStatusEl?.focus(); });
-      // An empty page is the one case where nothing follows is certain, whatever `capped` says.
-      searchNoMore = sent.length === 0;
-      searchCapped = !searchNoMore && !!data.capped;
+      // An empty page is the one case where nothing follows is certain, whatever `capped` says. Any press that ends
+      // the list says so, so the status text (and the focus moved to it) outlives the button.
+      searchNoMore = sent.length === 0 || !data.capped;
+      searchCapped = sent.length > 0 && !!data.capped;
       searchSnippets = { ...searchSnippets, ...(data.snippets ?? {}) };
       searchMeta = { ...searchMeta, ...(data.meta ?? {}) };
       if (Array.isArray(data.deletedIds)) searchDeletedIds = [...new Set([...searchDeletedIds, ...data.deletedIds])];
@@ -1750,7 +1751,7 @@
             onclick={loadMoreResults}
             data-show-more
             aria-disabled={searchLoadingMore}
-            class="rounded border border-zinc-300 px-2 py-0.5 font-medium text-zinc-700 hover:bg-zinc-100 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-800"
+            class="rounded border border-zinc-300 px-2 py-0.5 font-medium text-zinc-700 hover:bg-zinc-100 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:hover:bg-transparent dark:border-zinc-600 dark:text-zinc-200 dark:hover:bg-zinc-800"
           >{searchLoadingMore ? t('memory-browser.loading-more', 'Loading…') : t('memory-browser.show-more', 'Show more')}</button>
         {/if}
       </div>

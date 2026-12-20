@@ -2,9 +2,10 @@
 <script lang="ts">
   import { onDestroy } from 'svelte';
   import { graphState } from '$lib/components/GraphState.svelte';
+  import { graphTeardowns } from './graph-teardowns';
 
   let { data }: { data: { topics: unknown[] }; focusId?: string | null; basePath?: string } = $props();
-  onDestroy(() => { graphState.selectedNodeId = null; });
+  onDestroy(() => { graphTeardowns.count++; graphState.selectedNodeId = null; });
 </script>
 
 <div data-testid="graph-teardown-probe">{data.topics.length}</div>
