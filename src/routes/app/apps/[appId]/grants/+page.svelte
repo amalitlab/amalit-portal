@@ -1161,6 +1161,7 @@
     {/if}
     <EarlierGrants
       earlier={data.earlier}
+      appId={data.app.id}
       revokeAction={data.impersonating ? undefined : "?/revokeEarlier"}
     />
   {/if}

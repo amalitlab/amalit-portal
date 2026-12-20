@@ -76,6 +76,14 @@ describe("the rows given before the fold, as the grants page reads them (#3031 a
     expect(d.earlier.total).toBe(450);
     expect(request.mock.calls.filter(([q]) => String(q).includes("AppEarlierGrants")).map(([, v]) => v.offset)).toEqual([0, 200, 400]);
   });
+  it("drops a row that two pages both return, and still pages by what the server sent", async () => {
+    const all = Array.from({ length: 5 }, (_, i) => row(`d${i}`, "APP_MEMBERS", "Engineer"));
+    const pages = [all.slice(0, 3), [all[2], ...all.slice(3)]];
+    let n = 0;
+    earlierAnswer = () => ({ appWorkerGrants: { items: pages[n++] ?? [], total: 5 } });
+    const d = await load();
+    expect(d.earlier.items.map((g: EarlierGrant) => g.id)).toEqual(["d0", "d1", "d2", "d3", "d4"]);
+  });
   it("stops on an empty page even when the total says more, and keeps what it read", async () => {
     let n = 0;
     earlierAnswer = () => (n++ === 0 ? { appWorkerGrants: { items: [row("a", "APP_MEMBERS", "Engineer")], total: 5 } } : { appWorkerGrants: { items: [], total: 5 } });

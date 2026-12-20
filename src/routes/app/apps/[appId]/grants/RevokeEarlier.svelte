@@ -59,6 +59,7 @@
   };
 </script>
 
+{#if !grant.revokedAt || done}
 <form method="POST" {action} use:enhance={submit} class="space-y-2">
   <input type="hidden" name="workerRef" value={grant.worker.id} />
   <input type="hidden" name="name" value={grant.name} />
@@ -72,6 +73,9 @@
     <!-- the row's State column reads Revoked after the reload; nothing more to offer here -->
   {:else if confirming}
     <p class="text-sm">{t("grants.earlier.confirm", "Revoke {grant} from {worker}?", what)}</p>
+    <p class="text-sm text-zinc-600 dark:text-zinc-400">{grant.name === "TICKER_SUBSCRIBE_WORKERS"
+        ? t("grants.earlier.effect.ticker", "The worker can no longer subscribe or unsubscribe other workers of this App.")
+        : t("grants.earlier.effect.folded", "This row allows nothing now. Revoking removes it from the live rows.")}</p>
     <div class="flex flex-wrap gap-2">
       <button bind:this={cancelButton} type="button" disabled={busy} onclick={cancel} class="min-h-11 rounded-md border border-zinc-300 px-3 py-2 text-sm dark:border-zinc-700">{t("grants.cancel", "Cancel")}</button>
       <button type="submit" disabled={busy} class="min-h-11 rounded-md bg-red-600 px-3 py-2 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50">{t("grants.revoke", "Revoke")}</button>
@@ -80,3 +84,4 @@
     <button bind:this={revokeButton} type="button" onclick={ask} aria-label={t("grants.earlier.revoke-label", "Revoke {grant} from {worker}", what)} class="min-h-11 rounded-md border border-zinc-300 px-3 py-2 text-sm hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">{t("grants.revoke", "Revoke")}</button>
   {/if}
 </form>
+{/if}

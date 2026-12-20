@@ -6,6 +6,9 @@ import Harness from "./EarlierGrants.harness.svelte";
 import { mountComponent } from "$lib/test/mountComponent";
 import { beginEnhanced, kitAppliedResults, resetKitAppliedResults } from "$lib/test/stubs/app-forms";
 import { navigationCalls, resetNavigationCalls } from "$lib/test/stubs/app-navigation";
+import PageHarness from "./Page.harness.svelte";
+import { grantsFixture } from "./grants.fixture";
+import { setStubPage, resetStubPage } from "$lib/test/stubs/app-stores";
 import type { EarlierGrant } from "$lib/grants/earlier";
 
 let mounted: ReturnType<typeof mountComponent> | undefined;
@@ -15,7 +18,7 @@ const row = (id: string, name: EarlierGrant["name"], agent: string | null, revok
   worker: { id: `w-${id}`, name: `worker-${id}`, urn: `hrn:worker:example.test:team:${id}`, agent: agent ? { id: `a-${agent}`, name: agent, urn: `hrn:agent:example.test:${agent.toLowerCase()}` } : null },
 });
 const mountWith = (earlier: unknown, revokeAction: string | null = "?/revokeEarlier") => {
-  mounted = mountComponent(EarlierGrants, { earlier, revokeAction: revokeAction ?? undefined } as never);
+  mounted = mountComponent(EarlierGrants, { earlier, appId: "app-a", revokeAction: revokeAction ?? undefined } as never);
   flushSync();
   return mounted.target;
 };
@@ -136,5 +139,55 @@ describe("the section for grants given before signed grants", () => {
     const t = mounted.target;
     expect(t.textContent).toContain("workers.staff");
     expect(t.querySelector('[role="alert"]')?.textContent).toContain("may be out of date");
+  });
+  it("never shows another App's kept rows after a failed read for a different App", () => {
+    mounted = mountComponent(Harness, { earlier: { items: [row("1", "WORKERS_STAFF", "Engineer")], total: 1 }, revokeAction: "?/revokeEarlier" } as never);
+    flushSync();
+    expect(mounted.target.textContent).toContain("worker-1");
+    (mounted.instance.setEarlier as (e: null, a: string) => void)(null, "app-b");
+    flushSync();
+    expect(mounted.target.textContent).not.toContain("worker-1");
+    expect(mounted.target.querySelector('[role="alert"]')?.textContent).toContain("could not be loaded");
+  });
+  it("keeps the result and the focus in the table when the reload returns the row as revoked", async () => {
+    const live = row("1", "WORKERS_STAFF", "Engineer");
+    mounted = mountComponent(Harness, { earlier: { items: [live], total: 1 }, revokeAction: "?/revokeEarlier" } as never);
+    flushSync();
+    const t = mounted.target;
+    const form = t.querySelector<HTMLFormElement>("form")!;
+    t.querySelector<HTMLButtonElement>("form button")!.click();
+    flushSync();
+    await (await beginEnhanced(form, { update: vi.fn() }))({ type: "success", status: 200, data: { earlier: { revokedAt: "2026-02-01T00:00:00Z" } } });
+    flushSync();
+    await new Promise((r) => setTimeout(r, 0));
+    (mounted.instance.setEarlier as (e: unknown) => void)({ items: [{ ...live, revokedAt: "2026-02-01T00:00:00Z" }], total: 1 });
+    flushSync();
+    expect(t.textContent).toContain("Revoked at Feb 1, 2026");
+    expect(t.contains(document.activeElement) && document.activeElement !== t).toBe(true);
+    expect(t.querySelector("form")).not.toBeNull();
+  });
+  it("shows a row that was already revoked with no form, and says what revoking does before it happens", () => {
+    const t = mountWith({ items: [row("1", "WORKERS_STAFF", "Engineer", "2026-02-01T00:00:00Z"), row("2", "TICKER_SUBSCRIBE_WORKERS", "Engineer")], total: 2 });
+    expect(t.querySelectorAll("form")).toHaveLength(1);
+    t.querySelector<HTMLButtonElement>("form button")!.click();
+    flushSync();
+    expect(t.textContent).toContain("can no longer subscribe or unsubscribe other workers");
+  });
+});
+
+describe("the page wiring", () => {
+  const mountPage = (impersonating: boolean) => {
+    setStubPage("http://localhost/app/apps/app-example/grants", { appId: "app-example" });
+    const d = { ...grantsFixture(), impersonating, earlier: { items: [row("1", "WORKERS_STAFF", "Engineer")], total: 1 } };
+    mounted = mountComponent(PageHarness, { data: d, form: null } as never);
+    flushSync();
+    return mounted.target;
+  };
+  afterEach(() => resetStubPage());
+  it("offers Revoke to a manager and not to an impersonated session", () => {
+    expect(mountPage(false).querySelector('form[action*="revokeEarlier"]')).not.toBeNull();
+    mounted?.unmount();
+    expect(mountPage(true).querySelector('form[action*="revokeEarlier"]')).toBeNull();
+    expect(mounted!.target.textContent).toContain("worker-1");
   });
 });

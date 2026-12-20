@@ -489,18 +489,22 @@ export const WITHDRAW_GRANT_SIGNING_SELECTION = /* GraphQL */ `
 export async function readEarlierGrants(client: GraphQLClient, app: { id: string }): Promise<EarlierGrantPage | null> {
   try {
     const items: EarlierGrantPage["items"] = [];
+    const seen = new Set<string>();
     let total = 0;
+    let offset = 0;
     do {
       const { appWorkerGrants } = await client.request<{ appWorkerGrants: EarlierGrantPage }>(EARLIER_GRANTS_PAGE, {
         appRef: app.id,
         limit: EARLIER_GRANTS_LIMIT,
-        offset: items.length,
+        offset,
       });
       total = appWorkerGrants.total;
-      items.push(...appWorkerGrants.items);
+      // A row can show on two pages when the list shifts between reads (newest first, offset paging): keep the first.
+      for (const g of appWorkerGrants.items) if (!seen.has(g.id)) { seen.add(g.id); items.push(g); }
       // An empty page ends the loop even when `total` says more: a shrinking list must not spin.
       if (appWorkerGrants.items.length === 0) break;
-    } while (items.length < total && items.length < EARLIER_GRANTS_MAX);
+      offset += appWorkerGrants.items.length;
+    } while (offset < total && items.length < EARLIER_GRANTS_MAX);
     return { items, total };
   } catch (e) {
     // The error's class and the GraphQL code only: the message and variables can carry a ref. A server that answered

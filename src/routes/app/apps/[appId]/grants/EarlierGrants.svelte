@@ -14,14 +14,15 @@
   import RevokeEarlier from "./RevokeEarlier.svelte";
 
   // hadron-portal#3031 acceptance 3. A null `earlier` is a read that did not answer, which is not "none".
-  let { earlier, revokeAction }: { earlier: EarlierGrantPage | null; revokeAction?: string } = $props();
+  let { earlier, appId, revokeAction }: { earlier: EarlierGrantPage | null; appId: string; revokeAction?: string } = $props();
   // A reload that fails (after a revoke, say) must not take the table, and the answer beside the row, away: the last
   // page that did answer stays, with a note that it may be out of date.
-  let kept = $state<EarlierGrantPage | null>(null);
+  // The kept page is tied to the App it answered for: another App's rows are never shown in its place.
+  let kept = $state<{ appId: string; page: EarlierGrantPage } | null>(null);
   $effect(() => {
-    if (earlier) kept = earlier;
+    if (earlier) kept = { appId, page: earlier };
   });
-  const shown = $derived(earlier ?? kept);
+  const shown = $derived(earlier ?? (kept && kept.appId === appId ? kept.page : null));
   const rows = $derived(shown ? earlierGrantsByAgent(shown.items) : []);
   let globalFilter = $state("");
   const columns: PortalColumnDef<EarlierGrant>[] = [
@@ -92,7 +93,7 @@
             <time class="block text-xs text-zinc-500" datetime={g.revokedAt}>{formatPortalDateTime(g.revokedAt)}</time>
           {:else}<span>{t("grants.earlier.not-revoked", "Not revoked")}</span>{/if}
         {:else if c.column.id === "revoke"}
-          {#if revokeAction && !g.revokedAt}{#key g.id}<RevokeEarlier grant={g} action={revokeAction} />{/key}{/if}
+          {#if revokeAction}{#key g.id}<RevokeEarlier grant={g} action={revokeAction} />{/key}{/if}
         {/if}
       {/snippet}
     </DataTable>
