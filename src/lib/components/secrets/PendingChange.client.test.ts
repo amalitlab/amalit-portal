@@ -9,7 +9,7 @@ import PendingChange from './PendingChange.svelte';
 const LINK = 'https://hadron.example/secret-changes/r1';
 const props = { requestId: 'r1', secretId: 's1', ceremonyUrl: LINK, state: 'open', operation: 'CREATE', expiresAt: '2026-11-21T01:00:00Z' };
 const OPEN_LINK_COPY = t('secrets.request.open-link', 'Open the signing page');
-const UNLINKED_COPY = t('secrets.request.unlinked', "This change is staged on the server and still needs your signature, but this portal cannot offer its signing page. Open the request with the Hadron CLI or on the server's own page. Nothing has been changed yet.");
+const UNLINKED_COPY = t('secrets.request.unlinked', "This change is staged on the server and still needs your signature, but this portal cannot offer its signing page. Open the request with the amalit CLI or on the server's own page. Nothing has been changed yet.");
 // The signing link is the anchor that opens the signing page: found by its role and its copy, so an added
 // anchor elsewhere in the notice neither hides a missing one nor breaks the test.
 const signingLink = (root: HTMLElement) => Array.from(root.querySelectorAll('a')).find((a) => a.textContent?.includes(OPEN_LINK_COPY)) ?? null;

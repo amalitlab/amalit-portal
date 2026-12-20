@@ -20,8 +20,14 @@ const SCRIPTS = join(ROOT, 'scripts');
 const SELF = join(SRC, 'lib', 'cli-binary-name.test.ts');
 
 // `hadron` as its own word (not hadron_, hadron-, hrn:…:hadron, a path or a package),
-// then a command word, or the phrase "hadron CLI".
-const COMMAND = /(^|[^A-Za-z0-9_./:@-])hadron( +[a-z][a-z-]*| +CLI| +cli)\b/;
+// then a command word.
+const COMMAND = /(^|[^A-Za-z0-9_./:@-])hadron +[a-z][a-z-]*\b/;
+
+// portal#3518 (Holger, 2026-12-20, QRU = A): the CLI's prose name is "the amalit CLI". "Hadron CLI" in any
+// capitalisation is the old name; `hadron-cli` (the repo, one word with a hyphen) does not match, because the
+// space is what makes it prose.
+const OLD_PROSE_NAME = /(^|[^A-Za-z0-9_./:@-])hadron +cli\b/i;
+const left_ = (line: string) => COMMAND.test(line) || OLD_PROSE_NAME.test(line);
 
 // Prose that names the MCP server entry, not the CLI.
 const KEEP = ['Merge the hadron entry from the `global-configs/` folder'];
@@ -34,7 +40,7 @@ function files(dir: string): string[] {
 }
 
 describe('the CLI binary name in src/, scripts/ and CLAUDE.md', () => {
-  it('leaves no `hadron <command>` behind', () => {
+  it('leaves no `hadron <command>` and no "Hadron CLI" behind', () => {
     const left: string[] = [];
     // CLAUDE.md is what agents copy commands from; AGENTS.md is a symlink to it.
     for (const f of [...files(SRC), ...files(SCRIPTS), join(ROOT, 'CLAUDE.md')]) {
@@ -42,7 +48,7 @@ describe('the CLI binary name in src/, scripts/ and CLAUDE.md', () => {
       readFileSync(f, 'utf8')
         .split('\n')
         .forEach((line, i) => {
-          if (COMMAND.test(line) && !KEEP.some((k) => line.includes(k))) left.push(`${relative(ROOT, f)}:${i + 1}: ${line.trim().slice(0, 120)}`);
+          if (left_(line) && !KEEP.some((k) => line.includes(k))) left.push(`${relative(ROOT, f)}:${i + 1}: ${line.trim().slice(0, 120)}`);
         });
     }
     expect(left).toEqual([]);
@@ -50,7 +56,12 @@ describe('the CLI binary name in src/, scripts/ and CLAUDE.md', () => {
 
   it('the search shape finds a command and ignores the keep-names', () => {
     expect(COMMAND.test('run `hadron team task get 1`')).toBe(true);
-    expect(COMMAND.test('use the hadron CLI to change it')).toBe(true);
+    expect(left_('use the hadron CLI to change it')).toBe(true);
+    expect(left_('Open the request with the Hadron CLI or on the')).toBe(true);
+    expect(left_('the HADRON CLI')).toBe(true);
+    expect(left_('the amalit CLI')).toBe(false);
+    expect(left_('see the hadron-cli repo and hadron-cli#4130')).toBe(false);
+    expect(left_('Hadron CLIent')).toBe(false);
     expect(COMMAND.test('hadron_find_nodes')).toBe(false);
     expect(COMMAND.test('hrn:node:hadronmemory.com:x')).toBe(false);
     expect(COMMAND.test("name: 'hadron',")).toBe(false);
