@@ -57,7 +57,7 @@ export async function secretWrite<D>(
  * (its link failed the origin pin). Never shows the link, and never says nothing is open.
  */
 export const STAGED_UNLINKED_TEXT = () =>
-  t('secrets.write.staged-unlinked', "This change was staged on the server, but this portal cannot offer its signing page. Open the request with the Hadron CLI or on the server's own page. Nothing has been changed yet.");
+  t('secrets.write.staged-unlinked', "This change was staged on the server, but this portal cannot offer its signing page. Open the request with the amalit CLI or on the server's own page. Nothing has been changed yet.");
 
 export const PLAIN_PROTECTED_TEXT = () =>
   t('secrets.write.protected', 'This secret is protected, and only a person acting as themselves can change it. Nothing was changed.');
