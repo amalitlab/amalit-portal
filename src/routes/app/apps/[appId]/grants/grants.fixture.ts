@@ -62,4 +62,5 @@ export const grantsFixture = (signing = true) => ({
   },
   memories: { kind: "ok" as const, value: [] },
   offset: 0,
+  earlier: { items: [], total: 0 },
 });

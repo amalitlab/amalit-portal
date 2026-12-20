@@ -7,6 +7,7 @@
   import { page } from "$app/state";
   import Breadcrumb from "$lib/components/Breadcrumb.svelte";
   import Urn from "$lib/components/Urn.svelte";
+  import EarlierGrants from "./EarlierGrants.svelte";
   import DataTable from "$lib/components/table/DataTable.svelte";
   import SelectNode from "$lib/components/SelectNode.svelte";
   import { makeGlobalFilterFn } from "$lib/table/global-filter";
@@ -1158,5 +1159,10 @@
         {/await}
       {/key}
     {/if}
+    <EarlierGrants
+      earlier={data.earlier}
+      appId={data.app.id}
+      revokeAction={data.impersonating ? undefined : "?/revokeEarlier"}
+    />
   {/if}
 </div>
