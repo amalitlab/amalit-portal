@@ -69,13 +69,21 @@ try {
   // instead of the pass silently running with the rule still in place. portal#3527: only a STANDALONE rule is
   // stripped: one that starts the stylesheet or follows a `}` or `;` (comments between are skipped only when they too
   // sit at such a boundary), or sits directly inside an at-rule block (`@layer base {`, `@media … {`). A `{` that opens
-  // a style rule is not a boundary, so a nested `.x { fieldset {…} }` stays, and the tail of `a, fieldset {…}`,
+  // a style rule is not a boundary, so a nested `.x { fieldset {…} }` stays; known limit: a nested rule after a
+  // declaration or another rule (`.x { color: red; fieldset {…} }`) follows a `;` or `}` and is still stripped, which
+  // is not a shape app.css has. The tail of `a, fieldset {…}`,
   // `a, /* c */ fieldset {…}` or `.x fieldset {…}` is never cut off (which would leave `a,` or `.x` glued to the next
   // rule). Every standalone match is removed. That is proved on fixture CSS below, before any page is mounted.
   // A bare fieldset is also measured in each pass (a positive control), placed next to the page's own fieldset so a
   // rule scoped to the page's ancestors (`main fieldset {…}`) reaches it as well: 0px with the global rule,
   // min-content without it, so a pass that still carries a rule keeping fieldsets at 0px is named, not trusted.
-  const GLOBAL_FIELDSET_RULE = /(?<=(?:^|[};]|@(?:layer|media|supports|container|scope|starting-style)\b[^{};]*\{)(?:\s*\/\*[\s\S]*?\*\/)*)\s*fieldset\s*\{\s*min-width:\s*0(?:px)?;?\s*\}/;
+  // The pieces, named. A boundary is the start of the sheet, a `}` or `;`, or the `{` of an at-rule block. A comment is
+  // one comment: its body may not contain `*/`, so the group cannot reach back over a selector to an earlier comment.
+  const BOUNDARY = String.raw`(?:^|[};]|@(?:layer|media|supports|container|scope|starting-style)\b[^{};]*\{)`;
+  const COMMENT = String.raw`\s*\/\*(?:(?!\*\/)[\s\S])*\*\/`;
+  const RULE = String.raw`fieldset\s*\{\s*min-width:\s*0(?:px)?;?\s*\}`;
+  // The lookahead goes first, so the lookbehind is tried only where such a rule begins.
+  const GLOBAL_FIELDSET_RULE = new RegExp(String.raw`(?=\s*${RULE})(?<=${BOUNDARY}(?:${COMMENT})*)\s*${RULE}`);
   const stripGlobalFieldsetRule = (source) => source.replace(new RegExp(GLOBAL_FIELDSET_RULE.source, 'g'), '');
   const squash = (source) => source.replace(/\s+/g, ' ').trim();
   for (const [input, want] of [
