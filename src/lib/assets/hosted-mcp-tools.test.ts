@@ -26,7 +26,7 @@ const KEPT = [
 ];
 
 describe('the hosted tool list and the disabled team tools', () => {
-  it('holds the server\'s switched-off set equal to the pinned 71', () => {
+  it('holds the server\'s switched-off set equal to the pinned 71 tools, under both prefixes', () => {
     expect([...SWITCHED_OFF_MCP_TOOLS].sort()).toEqual([...DISABLED_TEAM_TOOLS].sort());
   });
 
@@ -49,5 +49,9 @@ describe('the hosted tool list and the disabled team tools', () => {
 
   it.each(KEPT)('still hosts %s', (name) => {
     expect(HOSTED_MCP_TOOLS.has(name)).toBe(true);
+  });
+
+  it.each(KEPT)('still hosts %s under the amalit_ prefix (portal#3556)', (name) => {
+    expect(HOSTED_MCP_TOOLS.has(name.replace('hadron_', 'amalit_'))).toBe(true);
   });
 });

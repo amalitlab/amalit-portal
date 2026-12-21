@@ -23,27 +23,45 @@ const KEPT = [
 describe('the disabled team tool list', () => {
   const names = [...DISABLED_TEAM_TOOLS];
 
-  it('has exactly 71 unique tool names', () => {
-    expect(names).toHaveLength(71);
-    for (const n of names) expect(n).toMatch(/^hadron_[a-z_]+$/);
+  // portal#3556: each tool is listed under both prefixes, so the list is right before and after the server's rename.
+  it('has exactly 71 tools, each under both prefixes: 142 unique names', () => {
+    expect(names).toHaveLength(142);
+    for (const n of names) expect(n).toMatch(/^(hadron|amalit)_[a-z_]+$/);
+    const stems = new Set(names.map((n) => n.replace(/^(hadron|amalit)_/, '')));
+    expect(stems.size).toBe(71);
+    for (const s of stems) {
+      expect(DISABLED_TEAM_TOOLS.has(`hadron_${s}`), `hadron_${s}`).toBe(true);
+      expect(DISABLED_TEAM_TOOLS.has(`amalit_${s}`), `amalit_${s}`).toBe(true);
+    }
   });
 
   // The plan writes these with a shared prefix ("`hadron_task_create`, `_update`, …");
   // the list must carry them expanded.
-  it.each(['hadron_task_make_ready', 'hadron_stop_signal_lift', 'hadron_agent_ticker_template_delete', 'hadron_delivery_settings_set'])(
+  it.each([
+    'hadron_task_make_ready',
+    'hadron_stop_signal_lift',
+    'hadron_agent_ticker_template_delete',
+    'hadron_delivery_settings_set',
+    'amalit_task_make_ready',
+    'amalit_stop_signal_lift',
+    'amalit_agent_ticker_template_delete',
+    'amalit_delivery_settings_set',
+  ])(
     'expands the prefixed name %s',
     (n) => expect(DISABLED_TEAM_TOOLS.has(n)).toBe(true),
   );
 
-  it('shares no name with the tools that stay', () => {
+  it('shares no name with the tools that stay, under either prefix', () => {
     expect(KEPT.filter((n) => DISABLED_TEAM_TOOLS.has(n))).toEqual([]);
+    expect(KEPT.filter((n) => DISABLED_TEAM_TOOLS.has(n.replace('hadron_', 'amalit_')))).toEqual([]);
   });
 
-  // Counted a second way: the source file holds 71 quoted names, so no entry
+  // Counted a second way: the source file holds 142 quoted names (71 under each prefix), so no entry
   // is built at run time from a prefix.
   it('writes every name out in full in its source', () => {
     const src = readFileSync(fileURLToPath(new URL('./disabled-team-tools.ts', import.meta.url)), 'utf8');
     expect(src.match(/^ {2}'hadron_[a-z_]+',$/gm)).toHaveLength(71);
+    expect(src.match(/^ {2}'amalit_[a-z_]+',$/gm)).toHaveLength(71);
   });
 
   it('names the plan revision it is a copy of', () => {
@@ -57,7 +75,7 @@ describe('the disabled team tool list', () => {
 describe('disabledToolsIn', () => {
   // The extractor has to see every listed name, or a name it cannot match
   // would pass every asset check below.
-  it('finds each of the 71 names in prose, a code span and a table cell', () => {
+  it('finds each of the 142 names in prose, a code span and a table cell', () => {
     for (const n of DISABLED_TEAM_TOOLS) {
       expect(disabledToolsIn(`call ${n} now`)).toEqual([n]);
       expect(disabledToolsIn(`use \`${n}\`.`)).toEqual([n]);
@@ -65,8 +83,9 @@ describe('disabledToolsIn', () => {
     }
   });
 
-  it('does not count a kept tool', () => {
+  it('does not count a kept tool, under either prefix', () => {
     expect(disabledToolsIn(KEPT.map((n) => `\`${n}\``).join(' '))).toEqual([]);
+    expect(disabledToolsIn(KEPT.map((n) => `\`${n.replace('hadron_', 'amalit_')}\``).join(' '))).toEqual([]);
   });
 });
 
@@ -81,6 +100,10 @@ describe.each([
 
   it('fails, naming the tool, when a disabled tool is added', () => {
     expect(disabledToolsIn(`${asset}\nPost with \`hadron_team_chat_post\`.\n`)).toEqual(['hadron_team_chat_post']);
+  });
+
+  it('fails, naming the tool, when a disabled tool is added under the new prefix', () => {
+    expect(disabledToolsIn(`${asset}\nPost with \`amalit_team_chat_post\`.\n`)).toEqual(['amalit_team_chat_post']);
   });
 
   it('still passes when a kept tool is added', () => {

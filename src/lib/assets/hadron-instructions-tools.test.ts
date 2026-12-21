@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest';
 import instructions from './hadron-instructions.md?raw';
 import { HOSTED_MCP_TOOLS } from './hosted-mcp-tools';
 
-const named = [...new Set(instructions.match(/\bhadron_[a-z_]+\b/g) ?? [])];
+const named = [...new Set(instructions.match(/\b(?:hadron|amalit)_[a-z_]+\b/g) ?? [])];
 
 describe('hadron-instructions.md names only registered MCP tools (#1116)', () => {
   it('names some tools at all, so the check below is not vacuous', () => {

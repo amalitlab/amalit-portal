@@ -8,9 +8,11 @@
  * same line or the next one.
  */
 import { describe, expect, it } from 'vitest';
+import { readdirSync, readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
 import { MIN_HOSTED, SWITCH, decodeModule, mcpModules, renderAsset, scanSource, serverTools } from './refresh-hosted-mcp-tools.mjs';
-import { HOSTED_MCP_TOOLS } from '../src/lib/assets/hosted-mcp-tools';
+import { HOSTED_MCP_TOOLS, SWITCHED_OFF_MCP_TOOLS } from '../src/lib/assets/hosted-mcp-tools';
 
 const kept = `
   server.tool(
@@ -232,5 +234,78 @@ describe('renderAsset', () => {
 describe('the committed asset', () => {
   it('stays above the floor the script refuses under', () => {
     expect(HOSTED_MCP_TOOLS.size).toBeGreaterThanOrEqual(MIN_HOSTED);
+  });
+});
+
+/**
+ * portal#3556: server step 4 (amalit-server#4534) registers `amalit_*` where the server registered `hadron_*`, and
+ * translates an old name once before its gates. The script reads both spellings and writes one list for any of them:
+ * every tool under both prefixes (the old name stays callable through the alias table, so both are real names), so
+ * the committed asset is the same before and after the server merge.
+ */
+describe('both prefixes (portal#3556)', () => {
+  const treeDir = (tree: string) => fileURLToPath(new URL(`./fixtures/mcp-tools/${tree}/`, import.meta.url));
+  const treeSources = (tree: string) => readdirSync(treeDir(tree)).filter((f) => f.endsWith('.fixture')).map((f) => readFileSync(treeDir(tree) + f, 'utf8'));
+  const both = (stem: string) => [`hadron_${stem}`, `amalit_${stem}`];
+
+  it('reads an amalit_ registration, a switched-off one and one through the helper', () => {
+    expect(scanSource(`server.tool('amalit_kept', 'x');`).registered).toEqual(['amalit_kept']);
+    expect(scanSource(`const off = offTeamTool(server);\noff('amalit_gone', 'x');`).switchedOff).toEqual(['amalit_gone']);
+    expect(scanSource(`offTeamTool(server)('amalit_gone_direct', 'x');`).switchedOff).toEqual(['amalit_gone_direct']);
+  });
+
+  it('still reads only a tool-shaped name: another prefix is not a registration', () => {
+    expect(scanSource(`server.tool('other_kept', 'x');`).registered).toEqual([]);
+  });
+
+  it.each(['old-host', 'renamed', 'mixed'])('finds the same 55 hosted tools and 5 switched-off ones in the %s tree, each under both prefixes', (tree) => {
+    const { hosted, switchedOff } = serverTools(treeSources(tree));
+    expect(hosted).toEqual(Array.from({ length: 55 }, (_, i) => both(`fx_read_${String(i + 1).padStart(2, '0')}`)).flat().sort());
+    expect(switchedOff).toEqual(Array.from({ length: 5 }, (_, i) => both(`fx_team_0${i + 1}`)).flat().sort());
+  });
+
+  it('writes one list for the old, the renamed and the mixed tree', () => {
+    const [old, renamed, mixed] = ['old-host', 'renamed', 'mixed'].map((t) => serverTools(treeSources(t)));
+    expect(renamed).toEqual(old);
+    expect(mixed).toEqual(old);
+  });
+
+  it('a name registered under only one prefix is hosted under both', () => {
+    const { hosted } = serverTools([`server.tool('amalit_only_new', 'x');`, `const off = offTeamTool(server);\noff('hadron_only_old', 'x');`, many]);
+    expect(hosted).toEqual(expect.arrayContaining(both('only_new')));
+    expect(hosted).not.toContain('hadron_only_old');
+  });
+
+  it('a tool switched off under one prefix is off under both, even if registered under the other', () => {
+    const { hosted, switchedOff } = serverTools([`server.tool('amalit_split', 'x');`, `const off = offTeamTool(server);\noff('hadron_split', 'x');`, many]);
+    expect(switchedOff).toEqual(both('split'));
+    expect(hosted.filter((n) => n.endsWith('_split'))).toEqual([]);
+  });
+
+  it('counts tools, not spellings, against the floor: half the floor under both prefixes is still below it', () => {
+    const half = Array.from({ length: MIN_HOSTED / 2 }, (_, i) => `server.tool('amalit_half_${i}', 'x');`).join('\n');
+    expect(() => serverTools([switched, half])).toThrow(/registration shape/);
+  });
+
+  it('still refuses an empty tree', () => {
+    expect(() => serverTools([''])).toThrow(SWITCH.helper);
+    expect(() => serverTools([`const off = offTeamTool(server);\noff('amalit_gone', 'x');`])).toThrow(/registration shape/);
+  });
+
+  it('keeps a tool and its twin together in the rendered asset header counts', () => {
+    const { hosted, switchedOff } = serverTools(treeSources('renamed'));
+    const header = renderAsset({ sha: 'a'.repeat(40), date: '2026-12-21', hosted, switchedOff }).split('export const')[0];
+    expect(header).toContain('110 names hosted');
+    expect(header).toContain('10 switched off');
+    expect(header).toMatch(/both prefixes|`hadron_\*` and `amalit_\*`/);
+  });
+});
+
+describe('the committed asset holds both prefixes (portal#3556)', () => {
+  it('has the twin of every name, hosted and switched off', () => {
+    const twin = (n: string) => (n.startsWith('hadron_') ? `amalit_${n.slice(7)}` : `hadron_${n.slice(7)}`);
+    expect([...HOSTED_MCP_TOOLS].filter((n) => !HOSTED_MCP_TOOLS.has(twin(n)))).toEqual([]);
+    expect([...SWITCHED_OFF_MCP_TOOLS].filter((n) => !SWITCHED_OFF_MCP_TOOLS.has(twin(n)))).toEqual([]);
+    expect([...HOSTED_MCP_TOOLS].some((n) => n.startsWith('amalit_'))).toBe(true);
   });
 });
