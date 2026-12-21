@@ -213,6 +213,21 @@ describe('ChatTurnLimits (portal#3037)', () => {
     expect(root.textContent).not.toMatch(/reloaded/i);
     expect(root.textContent).toMatch(/Saved\./);
   });
+  // portal#3520, BLIND delta N3: a null answer means the server holds nothing, so that is what the reload is checked against.
+  it('a null answer after a save: no warning when the reload shows nothing set, a warning when it shows what was sent', async () => {
+    for (const [reloadShows, warns] of [[null, false], [{ inputChars: 600 }, true]] as const) {
+      const props = reactiveProps({ ownerId: `n${warns}`, settings: { inputChars: 500 } as unknown, maximums: null, action: '?/updateChatTurnLimits' });
+      const m = mountComponent(ChatTurnLimits as never, props as never) as Mounted<Record<string, unknown>>;
+      mounted.push(m);
+      await tick();
+      type(field(m.target, 'inputChars'), '600');
+      navigationHooks.onInvalidateAll = () => { props.settings = reloadShows; };
+      await submitEnhancedWithResult(m.target.querySelector('form')!, { type: 'success', status: 200, data: { chatTurnLimitsSaved: true, chatTurnLimits: null } });
+      await tick(3);
+      flushSync();
+      expect(m.target.querySelector('div[role=alert]') !== null).toBe(warns);
+    }
+  });
   it('still warns when the reload shows something other than what the server wrote', async () => {
     const props = reactiveProps({ ownerId: 'a1', settings: { inputChars: 500 } as unknown, maximums: null, action: '?/updateChatTurnLimits' });
     const m = mountComponent(ChatTurnLimits as never, props as never) as Mounted<Record<string, unknown>>;

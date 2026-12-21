@@ -187,6 +187,23 @@ describe('a save that changes nothing (portal#3520)', () => {
     });
     expect(await save({ requestMs: '', ...was({ requestMs: '9000' }) }, 'app')).toEqual({ chatTurnLimitsSaved: true, chatTurnLimits: { requestMs: 1234 } });
   });
+  // portal#3520, BLIND delta N3: the server's answer is accepted only as a plain object or null.
+  it('a null answer after writing a non-empty object is taken as what the server holds: nothing', async () => {
+    stored = { inputChars: 500 };
+    request.mockImplementation(async (query: string) => {
+      if (query === AGENT_CHAT_TURN_LIMITS_READ_QUERY) return { agent: { id: 'x-1', chatTurnLimits: stored } };
+      return { updateAgent: { id: 'x-1', chatTurnLimits: null } };
+    });
+    expect(await save({ inputChars: '600', ...was({ inputChars: '500' }) })).toEqual({ chatTurnLimitsSaved: true, chatTurnLimits: null });
+  });
+  it.each([['a string', 'inputChars=600'], ['an array', [{ inputChars: 600 }]], ['a number', 600]])('an answer that is %s is not taken: the merge that was sent is what the page is told', async (_what, bad) => {
+    stored = { inputChars: 500 };
+    request.mockImplementation(async (query: string) => {
+      if (query === AGENT_CHAT_TURN_LIMITS_READ_QUERY) return { agent: { id: 'x-1', chatTurnLimits: stored } };
+      return { updateAgent: { id: 'x-1', chatTurnLimits: bad } };
+    });
+    expect(await save({ inputChars: '600', ...was({ inputChars: '500' }) })).toEqual({ chatTurnLimitsSaved: true, chatTurnLimits: { inputChars: 600 } });
+  });
   it('the save answers with the object it wrote, so the page can tell its own write from another client\'s', async () => {
     stored = { inputChars: 500, requestMs: 9000 };
     const r = await save({ inputChars: '600', requestMs: '8000', ...was({ inputChars: '500', requestMs: '8000' }) });
