@@ -4953,6 +4953,7 @@
               {/if}
             </div>
             <div>
+              <input type="hidden" name="urnWas" value={$appSettingsForm.urnWas ?? ""} />
               <label for="urn" class="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300">URN</label>
               <div class="flex items-stretch">
                 <span class="inline-flex items-center rounded-l-lg border border-r-0 border-zinc-300 bg-zinc-100 px-3 text-sm text-zinc-500 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400">{urnPrefix}:</span>

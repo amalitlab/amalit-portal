@@ -1037,6 +1037,7 @@ export async function _loadAppPage(
       {
         name: appData.app.name,
         urn: slugOfUrn(appData.app.urn),
+        urnWas: slugOfUrn(appData.app.urn),
         appType: appData.app.appType,
         // portal#2859: a member's App answers null for what it withholds, and App.role is the constant READER: none of
         // those seeds the form ("null" strings and schema defaults would read as the App's own settings).
@@ -1528,7 +1529,8 @@ export const actions: Actions = {
       await gqlClient(locals.token).request(UPDATE_APP_MUTATION, {
         ref: params.appId,
         name: form.data.name,
-        urn: form.data.urn,
+        // portal#3567: an unchanged slug is not sent; the server refuses any urn on a user-owned App.
+        ...(form.data.urnWas !== undefined && form.data.urn === form.data.urnWas ? {} : { urn: form.data.urn }),
         appType: form.data.appType,
         role: form.data.role,
         description: form.data.description || null,
