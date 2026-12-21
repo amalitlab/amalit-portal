@@ -327,10 +327,10 @@ describe('task page', () => {
     expect(without).not.toMatch(/tier/i);
   });
 
-  it('the description is text: markup is escaped and only http(s) URLs link', () => {
+  it('the description is markdown rendered in the browser only: SSR holds the container and no raw text (#3572)', () => {
     const html = taskPage({ task: detail({ description: '<b>hi</b> see https://example.com/x and javascript:alert(1)' }) });
-    expect(html).toContain('&lt;b>hi&lt;/b>');
-    expect(html).toContain('href="https://example.com/x"');
+    expect(html).toContain('data-testid="task-description"');
+    expect(html).not.toContain('<b>hi</b>');
     expect(html).not.toContain('href="javascript:');
   });
 
