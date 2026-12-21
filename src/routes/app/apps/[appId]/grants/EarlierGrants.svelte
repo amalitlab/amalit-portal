@@ -38,6 +38,8 @@
       return rows;
     },
     columns,
+    // The row id is the grant's id: DataTable keys each row, and so its cells (and each Revoke's own state), by it. A
+    // row prepended by a reload keeps its neighbours' state (earlier-grants-3031.client.test.ts).
     getRowId: (g) => g.id,
     manualPagination: true,
     state: {
@@ -93,7 +95,7 @@
             <time class="block text-xs text-zinc-500" datetime={g.revokedAt}>{formatPortalDateTime(g.revokedAt)}</time>
           {:else}<span>{t("grants.earlier.not-revoked", "Not revoked")}</span>{/if}
         {:else if c.column.id === "revoke"}
-          {#if revokeAction}{#key g.id}<RevokeEarlier grant={g} action={revokeAction} />{/key}{/if}
+          {#if revokeAction}<RevokeEarlier grant={g} action={revokeAction} />{/if}
         {/if}
       {/snippet}
     </DataTable>
