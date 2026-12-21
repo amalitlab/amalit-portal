@@ -74,6 +74,7 @@ export function terminalReasonLabel(reason: string): string {
     case 'no_terminal': return t('worker.terminal.reason.no-terminal', 'No terminal found');
     case 'bare_shell': return t('worker.terminal.reason.bare-shell', 'Agent not running (plain shell)');
     case 'no_agent': return t('worker.terminal.reason.no-agent', 'No agent in the terminal');
+    case 'draft_held': return t('worker.terminal.reason.draft-held', 'Holding a message while a draft is typed');
     case 'multiple_terminals': return t('worker.terminal.reason.multiple-terminals', 'More than one terminal found');
     case 'no_screen': return t('worker.terminal.reason.no-screen', 'No screen to read');
     default: return t('worker.terminal.reason.unknown', 'Other reason');

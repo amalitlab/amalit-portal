@@ -48,7 +48,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
     // scroll-up never re-runs the chat-metadata read or its 404 branch (#785).
     const [chat, page] = await Promise.all([
       findAgentChat(client, body.agentId, body.chatId),
-      loadAgentChatPage(client, body.chatId, null, AGENT_CHAT_PAGE_SIZE),
+      loadAgentChatPage(client, body.chatId, null, AGENT_CHAT_PAGE_SIZE, locals.user?.id ?? null),
     ]);
     if (!chat) {
       return new Response(JSON.stringify({ error: 'Chat not found' }), {

@@ -2822,7 +2822,17 @@ export const CHAT_HISTORY_QUERY = /* GraphQL */ `
       content
       seq
       createdAt
+      # portal#3533 (hadron-server#7206): set when an App sent the message for a person, else null.
+      sentByApp { appId forUserId }
     }
+  }
+`;
+
+// portal#3533: the name of the App that sent a message, read with the VIEWER's own session so the shared read gate
+// decides whether the viewer may know it. `name` only: no id, no URN, nothing else of the App.
+export const CHAT_SENT_BY_APP_NAME_QUERY = /* GraphQL */ `
+  query ChatSentByAppName($ref: ID!) {
+    app(ref: $ref) { name }
   }
 `;
 

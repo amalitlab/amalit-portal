@@ -1,4 +1,5 @@
 <script lang="ts">
+  import SentByAppCaption from '$lib/components/SentByAppCaption.svelte';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import ServedPrompt from '$lib/components/ServedPrompt.svelte';
   import { onDestroy, onMount, tick } from 'svelte';
@@ -1381,15 +1382,18 @@
         {/if}
         {#each messages as msg, idx (msg.seq ?? `legacy-${idx}`)}
           <div class="flex {msg.role === 'user' ? 'justify-end' : 'justify-start'}">
+            <div class="flex min-w-0 max-w-[85%] flex-col {msg.role === 'user' ? 'items-end' : 'items-start'}">
             {#if msg.role === 'user'}
-              <div class="min-w-0 max-w-[85%] whitespace-pre-wrap rounded-2xl bg-indigo-600 [overflow-wrap:anywhere] px-3 py-2 text-sm text-white">{msg.content}</div>
+              <div class="min-w-0 max-w-full whitespace-pre-wrap rounded-2xl bg-indigo-600 [overflow-wrap:anywhere] px-3 py-2 text-sm text-white">{msg.content}</div>
             {:else}
-              <div class="min-w-0 max-w-[85%] rounded-2xl bg-zinc-100 px-3 py-2 text-sm text-zinc-900 [overflow-wrap:anywhere] dark:bg-zinc-800 dark:text-zinc-100">
+              <div class="min-w-0 max-w-full rounded-2xl bg-zinc-100 px-3 py-2 text-sm text-zinc-900 [overflow-wrap:anywhere] dark:bg-zinc-800 dark:text-zinc-100">
                 <div class="prose prose-sm dark:prose-invert max-w-none">
                   {@html renderMarkdown(msg.content)}
                 </div>
               </div>
             {/if}
+            <SentByAppCaption mark={msg.sentByApp} />
+            </div>
           </div>
         {/each}
         {#if sending}

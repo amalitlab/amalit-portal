@@ -1,9 +1,57 @@
 import { AGENT_CHAT_PAGE_SIZE, hasOlderBefore, type AgentChatPage } from '$lib/agent-chat-window';
-import { CHAT_HISTORY_QUERY } from '$lib/server/queries';
-import type { ChatMessage } from '$lib/types';
+import { CHAT_HISTORY_QUERY, CHAT_SENT_BY_APP_NAME_QUERY } from '$lib/server/queries';
+import type { ChatMessage, SentByAppMark } from '$lib/types';
 
 interface HistoryClient {
   request<T>(document: string, variables?: Record<string, unknown>): Promise<T>;
+}
+
+type WireMark = { appId: string; forUserId: string };
+type WireMessage = Omit<ChatMessage, 'sentByApp'> & { sentByApp?: unknown };
+
+function wireMark(raw: unknown): WireMark | null {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
+  const { appId, forUserId } = raw as Record<string, unknown>;
+  return typeof appId === 'string' && typeof forUserId === 'string' ? { appId, forUserId } : null;
+}
+
+/**
+ * portal#3533: turn the server's `sentByApp { appId forUserId }` into what this viewer may see.
+ *
+ * The App's name is read with the viewer's own client (`app(ref:)`, `name` only), once per distinct App: the shared
+ * read gate decides, so an App the viewer cannot read comes back null or refused, and either gives `appName: null`
+ * (the caption says "an App", with no id). No join and no name remembered from another viewer's read. `forYou` is the
+ * viewer's own id against the person's; the person's id and the App's id are dropped here, so neither reaches the
+ * browser.
+ */
+async function markSentByApp(
+  client: HistoryClient,
+  rows: WireMessage[],
+  viewerId: string | null,
+): Promise<ChatMessage[]> {
+  const marks = rows.map((r) => wireMark(r.sentByApp));
+  const ids = [...new Set(marks.flatMap((m) => (m ? [m.appId] : [])))];
+  const names = new Map<string, string | null>();
+  await Promise.all(
+    ids.map(async (ref) => {
+      try {
+        const { app } = await client.request<{ app: { name?: unknown } | null }>(CHAT_SENT_BY_APP_NAME_QUERY, { ref });
+        names.set(ref, typeof app?.name === 'string' && app.name !== '' ? app.name : null);
+      } catch {
+        names.set(ref, null);
+      }
+    }),
+  );
+  return rows.map((row, i) => {
+    const { sentByApp: _raw, ...rest } = row;
+    const mark = marks[i];
+    if (!mark) return rest;
+    const out: SentByAppMark = {
+      appName: names.get(mark.appId) ?? null,
+      forYou: viewerId !== null && mark.forUserId === viewerId,
+    };
+    return { ...rest, sentByApp: out };
+  });
 }
 
 /**
@@ -28,11 +76,12 @@ export async function loadAgentChatPage(
   chatId: string,
   beforeSeq?: number | null,
   limit: number = AGENT_CHAT_PAGE_SIZE,
+  viewerId: string | null = null,
 ): Promise<AgentChatPage> {
-  const { chatHistory } = await client.request<{ chatHistory: ChatMessage[] }>(
+  const { chatHistory } = await client.request<{ chatHistory: WireMessage[] }>(
     CHAT_HISTORY_QUERY,
     { chatId, limit, beforeSeq: beforeSeq ?? null },
   );
-  const messages = chatHistory ?? [];
+  const messages = await markSentByApp(client, chatHistory ?? [], viewerId);
   return { messages, hasOlder: hasOlderBefore(messages, limit) };
 }

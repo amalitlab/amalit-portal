@@ -224,6 +224,17 @@ export interface ChatMessage {
   content: string;
   seq: number | null;
   createdAt: string;
+  /**
+   * portal#3533: present when an App sent this message for a person. The server resolves it for this viewer
+   * (`$lib/server/agent-chat`): the App's name only when the viewer's own session may read the App (else null),
+   * and whether the person is the viewer. The App's id and the person's id never reach the browser.
+   */
+  sentByApp?: SentByAppMark | null;
+}
+
+export interface SentByAppMark {
+  appName: string | null;
+  forYou: boolean;
 }
 
 /**

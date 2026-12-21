@@ -69,6 +69,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
       body.chatId,
       beforeSeq as number,
       AGENT_CHAT_PAGE_SIZE,
+      locals.user?.id ?? null,
     );
     return json({ messages: page.messages, hasOlder: page.hasOlder });
   } catch (e) {
