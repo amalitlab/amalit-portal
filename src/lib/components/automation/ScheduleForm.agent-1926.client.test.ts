@@ -15,8 +15,8 @@ vi.mock('$app/environment', () => ({ browser: true, dev: false, building: false,
 let mounted: Mounted<Record<string, unknown>> | null = null;
 afterEach(() => { mounted?.unmount(); mounted = null; vi.restoreAllMocks(); });
 
-const A = { id: 'a1', name: 'Alpha', urn: 'hrn:agent:acme.com:alpha' };
-const B = { id: 'a2', name: 'Beta', urn: 'hrn:agent:acme.com:beta' };
+const A = { id: 'a1', name: 'Alpha', urn: 'ama:agent:acme.com:alpha' };
+const B = { id: 'a2', name: 'Beta', urn: 'ama:agent:acme.com:beta' };
 const initial = { name: '', entryNodeUrn: '', entryName: null, timing: null, timezone: null, agentId: null };
 const base = { nodeMemories: { kind: 'ok', value: [] }, submitLabel: 'Create', mode: 'create' };
 async function show(props: Record<string, unknown>) {
@@ -56,7 +56,7 @@ describe('choosing', () => {
     expect(agentField(t)!.value).toBe('a2');
     expect(section(t)!.textContent).toContain('Beta');
     // The Urn chip splits the URN into segments; read it with the gaps closed.
-    expect(section(t)!.textContent!.replace(/\s+/g, '')).toContain('hrn:agent:acme.com:beta');
+    expect(section(t)!.textContent!.replace(/\s+/g, '')).toContain('ama:agent:acme.com:beta');
     expect(choose(t)!.textContent).toContain('Change…');
     expect(onpick).toHaveBeenCalled();
   });

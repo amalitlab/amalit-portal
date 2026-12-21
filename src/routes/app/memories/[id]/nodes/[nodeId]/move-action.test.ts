@@ -65,7 +65,7 @@ describe('move action (#503 / #489)', () => {
       status: 303,
       location: '/app/memories/mem-1/nodes/pk',
     });
-    expect(moveVars()).toEqual({ sourceRef: 'pk', targetUrn: 'hrn:node:acme.com:flows:flows:renamed' });
+    expect(moveVars()).toEqual({ sourceRef: 'pk', targetUrn: 'ama:node:acme.com:flows:flows:renamed' });
   });
 
   it('passes a full cross-memory URN straight through as targetUrn', async () => {
@@ -84,13 +84,13 @@ describe('move action (#503 / #489)', () => {
       if (query === NODE_BY_ID_QUERY) return { node };
       throw new Error('unexpected query');
     });
-    const result = (await runMove('hrn:mem:acme.com:archive')) as { status: number };
+    const result = (await runMove('ama:mem:acme.com:archive')) as { status: number };
     expect(result.status).toBe(400);
     expect(superFormFrom(result)?.errors?.target?.[0]).toMatch(/node URN/i);
     expect(moveVars()).toBeUndefined();
   });
 
-  it.each(['a::', 'hrn:node:', 'hrn:node:junk'])('refuses the malformed URN %j: a field error and no move (#3299)', async (value) => {
+  it.each(['a::', 'ama:node:', 'ama:node:junk'])('refuses the malformed URN %j: a field error and no move (#3299)', async (value) => {
     mockRequest.mockImplementation(async (query: string) => {
       if (query === NODE_BY_ID_QUERY) return { node };
       throw new Error('unexpected query');
@@ -114,13 +114,13 @@ describe('move action (#503 / #489)', () => {
     expect(moveVars()).toBeUndefined();
   });
 
-  it('no-ops when the target uses the canonical hrn:node prefix', async () => {
+  it('no-ops when the target uses the canonical ama:node prefix', async () => {
     mockRequest.mockImplementation(async (query: string) => {
       if (query === NODE_BY_ID_QUERY) return { node };
       throw new Error('unexpected query');
     });
 
-    const result = await runMove('hrn:node:acme.com::flows::flows:classify');
+    const result = await runMove('ama:node:acme.com::flows::flows:classify');
 
     expect(superFormFrom(result)?.message).toMatchObject({ type: 'success' });
     expect(moveVars()).toBeUndefined();
@@ -132,8 +132,8 @@ describe('move action (#503 / #489)', () => {
   // same node, so both must no-op — otherwise the user gets a pointless move
   // mutation instead of "already at that destination".
   it.each([
-    ['v1 `::` grammar', 'hrn:node:acme.com::flows::flows:classify'],
-    ['v2 flat grammar', 'hrn:node:acme.com:flows:flows:classify'],
+    ['v1 `::` grammar', 'ama:node:acme.com::flows::flows:classify'],
+    ['v2 flat grammar', 'ama:node:acme.com:flows:flows:classify'],
     ['v2 flat, no prefix', 'acme.com:flows:flows:classify'],
   ])('no-ops when the target is the current node written in %s', async (_label, target) => {
     mockRequest.mockImplementation(async (query: string) => {

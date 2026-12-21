@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { composeNodeUrn } from './compose-node-urn';
 import { openUrnCandidates } from './open-urn-candidates';
 import { isOwnershipChainUrn, moveHintGrammar } from './move-hint-grammar';
-import { isFullNodeUrn, isNonNodeUrn, moveTargetProblem } from './move-destination';
+import { isFullNodeUrn, isNonNodeUrn, locOfSameMemoryTarget, moveTargetProblem } from './move-destination';
 import { memoryOwnerOrgUrn } from './memory-owner-attribution';
 import { buildResolverUrl } from './parse-urn';
 import { canonicalUrnScheme, hasUrnScheme, hasUrnType, sameUrn, stripUrnScheme } from './scheme';
@@ -48,8 +48,13 @@ describe.each(SCHEMES)('%s: URNs read the same whichever scheme they carry', (s)
     expect(moveTargetProblem(`${s}:node:acme.com:docs:intro`)).toBeNull();
   });
 
+  it('a destination in the node\'s own memory reads back as its loc, whichever scheme it was written in', () => {
+    expect(locOfSameMemoryTarget('ama:mem:acme.com:flows', `${s}:node:acme.com:flows:a:b`)).toBe('a:b');
+    expect(locOfSameMemoryTarget('ama:mem:acme.com:flows', `${s}:node:acme.com:other:a:b`)).toBeNull();
+  });
+
   it('a memory URN names its owner organization', () => {
-    expect(memoryOwnerOrgUrn(`${s}:mem:acme.com`)).toBe('ama:org:acme.com');
+    expect(memoryOwnerOrgUrn(`${s}:mem:acme.com:docs`)).toBe('ama:org:acme.com');
   });
 
   it('the resolver URL keeps a #data fragment a browser fragment', () => {
@@ -89,7 +94,7 @@ describe.each(SCHEMES)('%s: URNs read the same whichever scheme they carry', (s)
   });
 
   it('a markdown link to a node URN becomes a portal link', () => {
-    expect(renderChatMarkdown(`[n](${s}:node:acme.com:docs:intro)`)).toContain(`/app/u/${s}:node:acme.com:docs:intro`);
+    expect(renderChatMarkdown(`[n](${s}:node:acme.com:docs:intro)`)).toContain('/app/u/ama:node:acme.com:docs:intro');
   });
 });
 

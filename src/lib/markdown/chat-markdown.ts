@@ -29,7 +29,7 @@ export function renderChatMarkdown(source: string): string {
   const links: WikilinkMap = {};
   for (const ref of extractWikilinks(source)) {
     // Only node-prefixed targets are claimed by the renderer; the rest need no entry.
-    if (!ref.memoryUrn || !/^(?:hrn|urn):node:/i.test(ref.target)) continue;
+    if (!ref.memoryUrn || !/^(?:ama|hrn|urn):node:/i.test(ref.target)) continue;
     try {
       links[ref.target] = {
         // #1512: one encoded segment, so an authored `../` cannot leave /app/u/.

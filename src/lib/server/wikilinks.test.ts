@@ -19,8 +19,8 @@ import { resolveWikilinks } from './wikilinks';
 import { WIKILINK_TARGETS_BATCH_QUERY } from './queries';
 
 const MEM = 'mem-A';
-const MEM_URN = 'hrn:memory:hadronmemory.com::hadron-portal';
-const NODE_URN = (loc: string) => `hrn:node:hadronmemory.com:hadron-portal:${loc}`;
+const MEM_URN = 'ama:memory:hadronmemory.com::hadron-portal';
+const NODE_URN = (loc: string) => `ama:node:hadronmemory.com:hadron-portal:${loc}`;
 
 const table: Record<string, { id: string; name: string | null; memoryId: string }> = {
   [NODE_URN('findings:x')]: { id: 'n1', name: 'Finding X', memoryId: MEM },
@@ -29,7 +29,7 @@ const table: Record<string, { id: string; name: string | null; memoryId: string 
 
 /**
  * A stub server: answers a `nodeBatch` with the rows at its `refs` (the loc is
- * the URN's tail after `hrn:node:<org>:<memory>:`), and each `w{i}` alias from
+ * the URN's tail after `ama:node:<org>:<memory>:`), and each `w{i}` alias from
  * `table` by the URN in `r{i}`.
  */
 function serve(rows: typeof table = table) {
@@ -66,7 +66,7 @@ describe('resolveWikilinks — same-memory (bare loc)', () => {
     // is only ever composed against this memory.
     const client = serve({
       ...table,
-      'hrn:node:other.test:foreign:findings:x': { id: 'foreign', name: 'Foreign X', memoryId: 'mem-B' },
+      'ama:node:other.test:foreign:findings:x': { id: 'foreign', name: 'Foreign X', memoryId: 'mem-B' },
     });
     const links = await resolveWikilinks(client, ['[[findings:x]]'], ctx());
     expect(links['findings:x']?.href).toContain('/nodes/n1');
@@ -172,11 +172,11 @@ describe('resolveWikilinks — grammar v2 (cor:urn:010:01)', () => {
     const request = vi.fn().mockResolvedValue({ w0: { id: 'r1', name: 'R', memoryId: 'mem-R' } });
     const links = await resolveWikilinks(
       { request },
-      ['[[hrn:node:hadronmemory.com:dev:findings:a]]'],
+      ['[[ama:node:hadronmemory.com:dev:findings:a]]'],
       ctx(),
     );
-    expect(request.mock.calls[0][1]).toEqual({ r0: 'hrn:node:hadronmemory.com:dev:findings:a' });
-    expect(links['hrn:node:hadronmemory.com:dev:findings:a']?.href).toBe(
+    expect(request.mock.calls[0][1]).toEqual({ r0: 'ama:node:hadronmemory.com:dev:findings:a' });
+    expect(links['ama:node:hadronmemory.com:dev:findings:a']?.href).toBe(
       '/app/memories/mem-R/nodes/r1',
     );
   });
@@ -185,10 +185,10 @@ describe('resolveWikilinks — grammar v2 (cor:urn:010:01)', () => {
     const client = serve();
     const links = await resolveWikilinks(
       client,
-      ['[[hrn:node:hadronmemory.com:hadron-portal:findings:x]]'],
+      ['[[ama:node:hadronmemory.com:hadron-portal:findings:x]]'],
       ctx(),
     );
-    expect(links['hrn:node:hadronmemory.com:hadron-portal:findings:x']?.href).toContain('/nodes/n1');
+    expect(links['ama:node:hadronmemory.com:hadron-portal:findings:x']?.href).toContain('/nodes/n1');
   });
 
   it('gives a bare loc FIRST refusal — a local hit is never reinterpreted as v2 flat', async () => {
@@ -203,7 +203,7 @@ describe('resolveWikilinks — grammar v2 (cor:urn:010:01)', () => {
 
   it('gives a MISSED bare loc a second chance as an unprefixed v2 flat URN', async () => {
     // The spelling you get by copying a canonical URN and dropping the prefix.
-    const flatUrn = 'hrn:node:hadronmemory.com:dev:findings:a';
+    const flatUrn = 'ama:node:hadronmemory.com:dev:findings:a';
     const client = serve({ [flatUrn]: { id: 'r1', name: 'R', memoryId: 'mem-R' } });
     const links = await resolveWikilinks(client, ['[[hadronmemory.com:dev:findings:a]]'], ctx());
     // First this memory's reading (a miss), then the flat reading.
@@ -249,8 +249,8 @@ describe('resolveWikilinks — cross-memory', () => {
     // document — authored content must not reach the GraphQL parser as syntax.
     // Composed in grammar v2 (hrn:node:hadronmemory.com:specs:cor:urn:010:01) — flat, single colon.
     expect(vars).toEqual({
-      r0: 'hrn:node:hadronmemory.com:dev:findings:a',
-      r1: 'hrn:node:hadronmemory.com:dev:findings:b',
+      r0: 'ama:node:hadronmemory.com:dev:findings:a',
+      r1: 'ama:node:hadronmemory.com:dev:findings:b',
     });
 
     expect(links['hadronmemory.com::dev::findings:a']).toEqual({
@@ -267,13 +267,13 @@ describe('resolveWikilinks — cross-memory', () => {
     const request = vi.fn().mockResolvedValue({ w0: { id: 'r1', name: 'R', memoryId: 'mem-R' } });
     const links = await resolveWikilinks(
       { request },
-      ['[[hrn:org:x::conventions:y]] [[hadronmemory.com::dev::findings:a]]'],
+      ['[[ama:org:x::conventions:y]] [[hadronmemory.com::dev::findings:a]]'],
       ctx(),
     );
-    expect(links['hrn:org:x::conventions:y']).toBeNull();
+    expect(links['ama:org:x::conventions:y']).toBeNull();
     expect(links['hadronmemory.com::dev::findings:a']).not.toBeNull();
     expect(request.mock.calls[0][1]).toEqual({
-      r0: 'hrn:node:hadronmemory.com:dev:findings:a',
+      r0: 'ama:node:hadronmemory.com:dev:findings:a',
     });
   });
 
@@ -312,7 +312,7 @@ describe('resolveWikilinks — cross-memory', () => {
     const request = vi.fn().mockRejectedValue(new Error('ECONNREFUSED'));
     const links = await resolveWikilinks({ request }, ['[[o::m::findings:a]]'], ctx());
     expect(links['o::m::findings:a']).toEqual({
-      href: '/app/u/hrn:node:o:m:findings:a',
+      href: '/app/u/ama:node:o:m:findings:a',
       label: 'findings:a',
     });
   });
@@ -325,7 +325,7 @@ describe('resolveWikilinks — cross-memory', () => {
 
     expect(Object.keys(request.mock.calls[0][1])).toHaveLength(50);
     // Not read is not "no node": the resolver route re-checks on click.
-    expect(links['o::m::loc204']).toEqual({ href: '/app/u/hrn:node:o:m:loc204', label: 'loc204' });
+    expect(links['o::m::loc204']).toEqual({ href: '/app/u/ama:node:o:m:loc204', label: 'loc204' });
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('exceeds the 200 per-page cap'));
     warn.mockRestore();
   });

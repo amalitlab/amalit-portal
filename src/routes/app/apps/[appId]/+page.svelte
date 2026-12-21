@@ -11,6 +11,7 @@
   import FloatingAddButton from '$lib/components/FloatingAddButton.svelte';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import AppSweepMode from './AppSweepMode.svelte';
+  import { hasUrnScheme } from '$lib/urn/scheme';
   import ChatTurnLimits from '$lib/components/ChatTurnLimits.svelte';
   import TabRow from '$lib/components/TabRow.svelte';
   import BootInstallCompile from '$lib/components/BootInstallCompile.svelte';
@@ -3329,7 +3330,7 @@
           <option value={entry.key}>{entry.labelKey ? t(entry.labelKey, entry.label) : entry.label}</option>
         {/each}
       </select>
-      {#if tabData.selectedChannelId && tabData.selectedChatKey?.startsWith('hrn:')}
+      {#if tabData.selectedChannelId && !!tabData.selectedChatKey && hasUrnScheme(tabData.selectedChatKey)}
         <Urn value={tabData.selectedChatKey} type="node" />
       {/if}
     </div>

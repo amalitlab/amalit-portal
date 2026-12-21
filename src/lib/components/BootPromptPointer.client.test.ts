@@ -11,7 +11,7 @@ import { reactiveProps } from '$lib/test/reactiveProps.svelte';
 import { submitEnhancedWithResult } from '$lib/test/stubs/app-forms';
 import BootPromptPointer from './BootPromptPointer.svelte';
 
-const URN = 'hrn:node:acme.com:team-sys:boot:compiled';
+const URN = 'ama:node:acme.com:team-sys:boot:compiled';
 // portal#1399: what is served today (hrn:node:hadronmemory.com:specs:cor:agt:040:07, :10).
 const SERVED = 'Agents start with the newest approved revision of the compiled prompt named by the highest set pointer: the worker’s, else the App’s, else the Agent’s.';
 const OLD_NOT_SERVED = /not used to start agents yet/i;

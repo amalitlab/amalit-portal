@@ -43,7 +43,7 @@ describe('install customisation', () => {
   it('uses server total and distinguishes empty text from an unreadable original', async () => {
     const c = client([
       app,
-      { installMemory: { id: 'install', urn: 'hrn:mem:acme.com:install' } },
+      { installMemory: { id: 'install', urn: 'ama:mem:acme.com:install' } },
       { memoryNodes: { nodes: [{ id: 'n', loc: 'x', name: 'X' }], total: 25 } },
       { node: { id: 'n', loc: 'x', name: 'X', content: '', revision: 7 } },
       { node: null },
@@ -210,15 +210,17 @@ describe('customisation refusal and revision safety', () => {
 describe('bare-loc boundary on the demand read (#1368)', () => {
   const listed = () => [
     app,
-    { installMemory: { id: 'install', urn: 'hrn:mem:acme.com:install' } },
+    { installMemory: { id: 'install', urn: 'ama:mem:acme.com:install' } },
     { memoryNodes: { nodes: [{ id: 'n', loc: 'x', name: 'X' }], total: 1 } },
   ];
   const queries = (c: ReturnType<typeof client>) =>
     c.request.mock.calls.map((call: unknown[]) => String(call[0]));
   it.each([
+    'ama:node:acme.com:other:secret',
+    '  ama:node:acme.com:other:secret',
+    'ama:mem:acme.com:other',
     'hrn:node:acme.com:other:secret',
-    '  hrn:node:acme.com:other:secret',
-    'hrn:mem:acme.com:other',
+    'urn:node:acme.com:other:secret',
   ])('sends no node read for the qualified ref %j and keeps the list', async (loc) => {
     const c = client([
       ...listed(),
@@ -282,7 +284,7 @@ describe('bare-loc boundary on the write (#1368)', () => {
     ['create', true],
     ['save', false],
   ])('refuses a qualified loc on %s before any request', async (_kind, create) => {
-    for (const loc of ['hrn:node:acme.com:other:x', ' hrn:node:acme.com:other:x']) {
+    for (const loc of ['ama:node:acme.com:other:x', ' ama:node:acme.com:other:x']) {
       const c = client([]);
       const fd = new FormData();
       for (const [k, v] of Object.entries({
@@ -429,7 +431,7 @@ describe('every customisation node read is pinned to its memory (#1504 §10)', (
   it.each([
     '0123456789abcdef0123456789abcdef',
     'cjld2cjxh0000qzrmn831i7rn',
-    'urn:node:acme.com:other:secret',
+    'node:acme.com:other:secret',
     'loc:x',
     'x',
   ])('demand reads send ref loc:%s', async (loc) => {
@@ -440,7 +442,7 @@ describe('every customisation node read is pinned to its memory (#1504 §10)', (
       { memoryRef: 'original', ref: `loc:${loc}` },
     ]);
   });
-  it.each(['0123456789abcdef0123456789abcdef', 'urn:node:acme.com:other:secret', 'x'])(
+  it.each(['0123456789abcdef0123456789abcdef', 'node:acme.com:other:secret', 'x'])(
     'the save door pre-read sends ref loc:%s',
     async (loc) => {
       const c = client([{ installMemory: { id: 'install' } }, { node: { role: null, isRunnable: false } }, {}]);

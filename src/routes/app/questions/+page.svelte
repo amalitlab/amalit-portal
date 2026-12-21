@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sameUrn } from '$lib/urn/scheme';
   import { BRAND } from '$lib/brand';
   import { tick, untrack } from 'svelte';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
@@ -61,7 +62,7 @@
     untrack(() => {
       const row = f.question
         ? (shown.find((r) => r.id === f.question!.id) ?? kept[f.question.id])
-        : (shown.find((r) => r.urn === f.ref) ?? Object.values(kept).find((r) => r.urn === f.ref));
+        : (shown.find((r) => sameUrn(r.urn, f.ref)) ?? Object.values(kept).find((r) => sameUrn(r.urn, f.ref)));
       if (!row) return;
       if (!f.ok) {
         if (f.error) refusals[row.id] = { kind: f.kind!, error: f.error, conflict: f.code === 'NODE_WRITE_CONFLICT' };
@@ -148,7 +149,7 @@
     if (!selected) return null;
     const refused = refusals[selected.id];
     if (refused) return writing[selected.id] ? null : { kind: refused.kind, ok: false, error: refused.error };
-    return (form as { ref?: string } | null | undefined)?.ref === selected.urn ? questionResultOf(form) : null;
+    return sameUrn((form as { ref?: string } | null | undefined)?.ref, selected.urn) ? questionResultOf(form) : null;
   });
 
   // The open card can be replaced by the notice, or leave with its row. Focus that went with it goes to the notice, or to the

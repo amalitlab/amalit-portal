@@ -17,7 +17,7 @@ describe("App Grants screen", () => {
   it("shows facts and server allows, without inventing lifecycle labels", () => {
     const html = draw();
     expect(html).toContain("Documentation worker");
-    expect(html).toContain("hrn:worker:example.test:team:docs");
+    expect(html).toContain("ama:worker:example.test:team:docs");
     expect(html).toContain("Allows now: No");
     expect(html).not.toMatch(
       />\s*(Pending|Active|Ended|Withdrawn|Retired|Departed)\s*</,
@@ -29,12 +29,12 @@ describe("App Grants screen", () => {
         "node-example": {
           id: "node-example",
           name: "Daily entry",
-          urn: "hrn:node:example.test:knowledge:daily",
+          urn: "ama:node:example.test:knowledge:daily",
         },
       },
     });
     expect(html).toContain("Daily entry");
-    expect(html).toContain("hrn:node:example.test:knowledge:daily");
+    expect(html).toContain("ama:node:example.test:knowledge:daily");
     expect(html).toContain(fixtureGrant.createdAt);
     expect(html).not.toContain("Grant ID");
   });

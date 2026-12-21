@@ -95,7 +95,7 @@ export interface TaskLink {
  * else is refused rather than turned into a link to somewhere unintended.
  */
 export function taskLink(ref: string | null | undefined, revision: number | null | undefined): TaskLink | null {
-  if (typeof ref !== 'string' || !/^hrn:node:\S+$/.test(ref)) return null;
+  if (typeof ref !== 'string' || !/^(?:ama|hrn|urn):node:\S+$/.test(ref)) return null;
   return { urn: ref, href: `/app/u/${ref}`, revision: revision ?? null };
 }
 

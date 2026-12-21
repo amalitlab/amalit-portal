@@ -12,9 +12,9 @@ afterEach(() => {
   while (mounted.length) mounted.pop()!.unmount();
 });
 
-const acme = { id: 'o-acme', name: 'Acme', urn: 'hrn:org:acme.com' };
-const beta = { id: 'o-beta', name: 'Beta Co', urn: 'hrn:org:beta.com' };
-const app = (n: number, orgId: string | null) => ({ id: `app-${n}`, name: `App ${String(n).padStart(2, '0')}`, urn: `hrn:app:x:app-${n}`, orgId });
+const acme = { id: 'o-acme', name: 'Acme', urn: 'ama:org:acme.com' };
+const beta = { id: 'o-beta', name: 'Beta Co', urn: 'ama:org:beta.com' };
+const app = (n: number, orgId: string | null) => ({ id: `app-${n}`, name: `App ${String(n).padStart(2, '0')}`, urn: `ama:app:x:app-${n}`, orgId });
 
 async function mountApps(extra: Record<string, unknown>, agentId = 'a') {
   const data = await pageData(agentId, { mentionOnly: false });
@@ -56,7 +56,7 @@ describe('agent Apps tab (#472)', () => {
     const rows = rowNames(m.target);
     expect(rows).toHaveLength(2);
     expect(rows[0]).toContain('App 01');
-    expect(rows[0].replace(/\s/g, '')).toContain('hrn:app:x:app-1');
+    expect(rows[0].replace(/\s/g, '')).toContain('ama:app:x:app-1');
     expect(rows[0]).toContain('Acme');
     expect(rows[1]).toContain('Personal');
     expect(m.target.querySelector('a[href="/app/apps/app-1"]')).not.toBeNull();

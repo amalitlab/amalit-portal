@@ -167,7 +167,7 @@ export function boardEmptyText(filter: BoardFilter): string {
 export function sourceKind(source: string): 'url' | 'urn' | 'text' {
   const s = source.trim();
   if (/^https?:\/\/\S+$/i.test(s)) return 'url';
-  if (/^hrn:\S+$/.test(s)) return 'urn';
+  if (/^(?:ama|hrn|urn):\S+$/.test(s)) return 'urn';
   return 'text';
 }
 

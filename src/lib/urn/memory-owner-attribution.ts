@@ -1,4 +1,5 @@
 import { composeUrnV2, parseUrnV2 } from './parse-urn';
+import { hasUrnScheme } from './scheme';
 
 /**
  * Derive an organization URN from the root of an already-disclosed canonical
@@ -6,7 +7,7 @@ import { composeUrnV2, parseUrnV2 } from './parse-urn';
  * guessed from a malformed, legacy, fragmented, or non-memory identity.
  */
 export function memoryOwnerOrgUrn(memoryUrn: string | null | undefined): string | null {
-  if (typeof memoryUrn !== 'string' || !memoryUrn.startsWith('hrn:')) return null;
+  if (typeof memoryUrn !== 'string' || !hasUrnScheme(memoryUrn)) return null;
   try {
     const parsed = parseUrnV2(memoryUrn);
     if (parsed.type !== 'mem' || parsed.segments.length !== 1 || parsed.fragment) return null;

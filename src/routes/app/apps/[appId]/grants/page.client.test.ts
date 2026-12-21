@@ -203,13 +203,13 @@ const pickableMemories = [
     id: "mem-a",
     name: "Design notes",
     loc: "design",
-    urn: "hrn:mem:example.test:design",
+    urn: "ama:mem:example.test:design",
   },
   {
     id: "mem-b",
     name: "Handbook",
     loc: "handbook",
-    urn: "hrn:mem:example.test:handbook",
+    urn: "ama:mem:example.test:handbook",
   },
 ];
 
@@ -318,7 +318,7 @@ describe("ask for read access (#2688)", () => {
     ].map((i) => i.value);
     expect(ids).toEqual(["mem-a", "mem-b"]);
     expect(form.textContent).toContain("Design notes");
-    expect(form.querySelector('[title="hrn:mem:example.test:design"]')).not.toBeNull();
+    expect(form.querySelector('[title="ama:mem:example.test:design"]')).not.toBeNull();
     // A picked memory can be taken back off the ask.
     (
       [...form.querySelectorAll("button")].find((b) =>
@@ -417,7 +417,7 @@ describe("grants form follow-ups (#2737)", () => {
       id: `mem-${i}`,
       name: `Memory ${i}`,
       loc: `m${i}`,
-      urn: `hrn:mem:example.test:m${i}`,
+      urn: `ama:mem:example.test:m${i}`,
     }));
   const mountAsk = (n: number) => {
     mounted = mountComponent(Page, {
@@ -534,13 +534,13 @@ describe("memory.read rows (#2688)", () => {
           "APP:app-example": {
             id: "app-example",
             name: "Documentation team",
-            urn: "hrn:app:example.test:team",
+            urn: "ama:app:example.test:team",
           },
         },
         nodes: {
-          "mem-a": { id: "mem-a", name: "Design notes", urn: "hrn:mem:example.test:design" },
+          "mem-a": { id: "mem-a", name: "Design notes", urn: "ama:mem:example.test:design" },
           "mem-b": null,
-          "mem-c": { id: "mem-c", name: "Handbook", urn: "hrn:mem:example.test:handbook" },
+          "mem-c": { id: "mem-c", name: "Handbook", urn: "ama:mem:example.test:handbook" },
         },
       },
       form: null,
@@ -550,10 +550,10 @@ describe("memory.read rows (#2688)", () => {
     expect(rows[0].textContent).toContain("The organization’s knowledge");
     expect(rows[1].textContent).toContain("Design notes");
     // The Urn chip renders segmented; the full URN is the value span's title.
-    expect(rows[1].querySelector('[title="hrn:mem:example.test:design"]')).not.toBeNull();
+    expect(rows[1].querySelector('[title="ama:mem:example.test:design"]')).not.toBeNull();
     // An unreadable named memory never gets an invented URN.
     expect(rows[1].textContent).toContain("Memory unavailable");
-    expect(rows[1].querySelector('[title="hrn:mem:example.test:mem-b"]')).toBeNull();
+    expect(rows[1].querySelector('[title="ama:mem:example.test:mem-b"]')).toBeNull();
     expect(rows[1].textContent).toContain("Documentation team");
     expect(rows[2].textContent).toContain("Handbook");
   });
@@ -566,10 +566,10 @@ describe("memory.read rows (#2688)", () => {
           "APP:app-example": {
             id: "app-example",
             name: "Documentation team",
-            urn: "hrn:app:example.test:team",
+            urn: "ama:app:example.test:team",
           },
         },
-        nodes: { "mem-a": { id: "mem-a", name: "Design notes", urn: "hrn:mem:example.test:design" } },
+        nodes: { "mem-a": { id: "mem-a", name: "Design notes", urn: "ama:mem:example.test:design" } },
       },
       form: null,
     } as never);

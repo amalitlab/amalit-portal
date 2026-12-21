@@ -19,17 +19,17 @@ import { sectionProps } from '$lib/test/ticker-section-props';
 import Detail from './[tickerId]/+page.svelte';
 import WakeUpsPanel from '$lib/components/tickers/WakeUpsPanel.svelte';
 
-const app = { id: 'app-1', name: 'Team', urn: 'hrn:app:acme.com:team', organizationId: null };
+const app = { id: 'app-1', name: 'Team', urn: 'ama:app:acme.com:team', organizationId: null };
 const settings = { kind: 'ok', value: { minCadenceSeconds: 120, selfSubscribeCadenceSeconds: 600, liveCap: 20, dailyWakeBudget: 480, dailyWakeBudgetDerived: true } };
 const delivery = { kind: 'ok', value: { batchWindowSeconds: 120, busyDelaySeconds: 600, stuckWindowSeconds: 900, standbyEnabled: false, standbyEffective: false } };
 const LOADED = '2026-10-16T10:00:00Z';
 
 const ticker = (over: Record<string, unknown> = {}) => ({
-  id: 'tk-1', name: 'engineering', slug: 'engineering', tickCode: 'tick.engineering', urn: 'hrn:ticker:acme.com:team:engineering',
+  id: 'tk-1', name: 'engineering', slug: 'engineering', tickCode: 'tick.engineering', urn: 'ama:ticker:acme.com:team:engineering',
   enabled: true, cadenceSeconds: 600, anchorAt: '2026-10-01T00:00:00Z',
   nextTickAt: '2026-10-16T10:10:00Z', lastTickAt: '2026-10-16T10:00:00Z',
   quietHours: { timezone: 'Europe/Berlin', windows: [{ days: [1, 2, 3, 4, 5], from: '22:00', to: '07:00' }] },
-  relevance: 'ALL', channels: [], owner: { id: 'w-dara', name: 'Dara', urn: 'hrn:worker:acme.com:team:dara' },
+  relevance: 'ALL', channels: [], owner: { id: 'w-dara', name: 'Dara', urn: 'ama:worker:acme.com:team:dara' },
   createdAt: '2026-10-01T00:00:00Z', updatedAt: null,
   subscribers: { hasNextPage: false, items: [{ id: 's1' }, { id: 's2' }] },
   ...over,
@@ -88,7 +88,7 @@ describe('Tickers list', () => {
   it('renders a ticker row: linked name, URN, state, cadence, quiet hours, a counted page of subscribers', () => {
     const html = list({ tickers: { kind: 'ok', value: [ticker()] } });
     expect(html).toContain('href="/app/apps/app-1/tickers/tk-1"');
-    expect(html).toContain('hrn:ticker:acme.com:team:engineering');
+    expect(html).toContain('ama:ticker:acme.com:team:engineering');
     expect(html).toContain('Ticking');
     expect(html).toContain('10 min');
     expect(html).toContain('22:00–07:00 Mon–Fri');
@@ -155,7 +155,7 @@ function detailFull(over: Record<string, unknown> = {}) {
         tickerTask: { kind: 'ok', value: { registerTaskLoc: 'tasks:on-base-tick' } },
         // portal#1497: the Add-subscriber chooser's one roster read, ok by
         // default here (its own bad states are the client controls' tests).
-        roster: { kind: 'ok', workers: [{ id: 'w-dara', name: 'Dara', urn: 'hrn:worker:acme.com:team:dara' }] },
+        roster: { kind: 'ok', workers: [{ id: 'w-dara', name: 'Dara', urn: 'ama:worker:acme.com:team:dara' }] },
         user: null,
         subscribers: { kind: 'ok', value: { items: [], hasNextPage: false, endCursor: null } },
         ...over,
@@ -215,7 +215,7 @@ describe('Ticker page', () => {
       subscribers: {
         kind: 'ok',
         value: {
-          items: [{ id: 's1', createdAt: '2026-10-10T00:00:00Z', viaGrant: true, createdBy: { id: 'w-ada', name: 'Ada', urn: null }, worker: { id: 'w-liam', name: 'Liam', urn: 'hrn:worker:acme.com:team:liam', retiredAt: null } }],
+          items: [{ id: 's1', createdAt: '2026-10-10T00:00:00Z', viaGrant: true, createdBy: { id: 'w-ada', name: 'Ada', urn: null }, worker: { id: 'w-liam', name: 'Liam', urn: 'ama:worker:acme.com:team:liam', retiredAt: null } }],
           hasNextPage: true,
           endCursor: 's1',
         },
@@ -277,17 +277,17 @@ describe('Wake-ups panel', () => {
 
   // portal#1496 (MCP cut P1): the CLI commands, each with a setting operand.
   it('gives the CLI commands to change wake settings, naming no MCP tool', () => {
-    const html = panel({ worker: { retiredAt: null, id: 'w-liam', urn: 'hrn:worker:acme.com:team:liam' } });
+    const html = panel({ worker: { retiredAt: null, id: 'w-liam', urn: 'ama:worker:acme.com:team:liam' } });
     expect(html).not.toContain('hadron_');
     for (const setting of ['--mentions off', '--mentions immediate', '--clear-pause', '--paused-until &lt;RFC3339>']) {
-      expect(html).toContain(`amalit team wake-settings set --worker hrn:worker:acme.com:team:liam ${setting}`);
+      expect(html).toContain(`amalit team wake-settings set --worker ama:worker:acme.com:team:liam ${setting}`);
     }
   });
 
   // hrn:node:hadronmemory.com:specs:cor:agt:080:21: mentions and pause only;
   // subscriptions follow hrn:node:hadronmemory.com:specs:cor:agt:080:20.
   it('says who may change mentions and pause, not subscriptions', () => {
-    const html = panel({ worker: { retiredAt: null, id: 'w-liam', urn: 'hrn:worker:acme.com:team:liam' } });
+    const html = panel({ worker: { retiredAt: null, id: 'w-liam', urn: 'ama:worker:acme.com:team:liam' } });
     expect(html).toContain('Only the worker itself, its holder, or whoever manages the App can change its mentions or pause.');
     expect(html).not.toContain('mentions, pause or subscriptions');
   });
@@ -454,7 +454,7 @@ describe('Ticker page: the Task entry (portal#1384)', () => {
     for (const tickerTask of [{ kind: 'ok', value: { registerTaskLoc: 'tasks:on-base-tick' } }, noLoc]) {
       const e = entry(detail({ tickerTask }));
       expect(e).not.toBe('');
-      expect(e).not.toContain('hrn:node:');
+      expect(e).not.toContain('ama:node:');
       expect(e).not.toContain('/app/u/');
       expect(e).not.toMatch(/<a\b/);
     }
@@ -514,7 +514,7 @@ describe('the copy says what the user can or must do', () => {
     expect(list()).toContain('Add one below to schedule wakes.');
   });
   it('says what happens at the limit, and only at the limit', () => {
-    const many = (n: number) => Array.from({ length: n }, (_, i) => ticker({ id: `tk-${i}`, name: `t${i}`, urn: `hrn:ticker:acme.com:team:t${i}` }));
+    const many = (n: number) => Array.from({ length: n }, (_, i) => ticker({ id: `tk-${i}`, name: `t${i}`, urn: `ama:ticker:acme.com:team:t${i}` }));
     expect(list({ tickers: { kind: 'ok', value: many(20) } })).toContain('data-testid="ticker-cap-reached"');
     expect(list({ tickers: { kind: 'ok', value: many(19) } })).not.toContain('ticker-cap-reached');
   });

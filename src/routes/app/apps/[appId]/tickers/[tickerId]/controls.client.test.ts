@@ -15,22 +15,22 @@ import { setStubPage, resetStubPage } from '$lib/test/stubs/app-stores';
 import { setTickerRemoveOutcomeMarker, TICKER_REMOVE_OUTCOME_MARKER_KEY } from '$lib/tickers/ticker-remove-outcome-marker';
 import Page from './+page.svelte';
 
-const app = { id: 'app-1', name: 'Team', urn: 'hrn:app:acme.com:team', organizationId: null };
+const app = { id: 'app-1', name: 'Team', urn: 'ama:app:acme.com:team', organizationId: null };
 const ticker = (enabled: boolean) => ({
-  id: 'tk-1', name: 'eng', slug: 'eng', urn: 'hrn:ticker:acme.com:team:eng',
+  id: 'tk-1', name: 'eng', slug: 'eng', urn: 'ama:ticker:acme.com:team:eng',
   enabled, cadenceSeconds: 600, anchorAt: '2026-10-01T00:00:00Z',
   nextTickAt: null, lastTickAt: null, quietHours: null, relevance: 'ALL', channels: [],
-  owner: { id: 'w-1', name: 'Dara', urn: 'hrn:worker:acme.com:team:dara' },
+  owner: { id: 'w-1', name: 'Dara', urn: 'ama:worker:acme.com:team:dara' },
   createdAt: '2026-10-01T00:00:00Z', updatedAt: null, reasons: ['READ_TEAM_CHANNEL'],
 });
 const subscriber = (id: string, workerId: string, name: string) => ({
   id, createdAt: '2026-10-10T00:00:00Z', viaGrant: false,
   createdBy: { id: 'w-ada', name: 'Ada', urn: null },
-  worker: { id: workerId, name, urn: `hrn:worker:acme.com:team:${workerId}`, retiredAt: null },
+  worker: { id: workerId, name, urn: `ama:worker:acme.com:team:${workerId}`, retiredAt: null },
 });
 const ROSTER = { kind: 'ok', workers: [
-  { id: 'w-1', name: 'Dara', urn: 'hrn:worker:acme.com:team:dara' },
-  { id: 'w-2', name: 'Liam', urn: 'hrn:worker:acme.com:team:liam' },
+  { id: 'w-1', name: 'Dara', urn: 'ama:worker:acme.com:team:dara' },
+  { id: 'w-2', name: 'Liam', urn: 'ama:worker:acme.com:team:liam' },
 ] };
 const SUBSCRIBERS = { kind: 'ok', value: { items: [subscriber('s1', 'w-2', 'Liam'), subscriber('s2', 'w-3', 'Vera')], hasNextPage: false, endCursor: null } };
 
@@ -59,7 +59,7 @@ const rowWorkers = (root: HTMLElement) =>
   [...root.querySelectorAll('[data-testid="subscribers-empty"], table tbody tr')].map((r) => r.textContent ?? '');
 
 describe('portal#1497 — the controls on the rendered page', () => {
-  it('turning the ticker OFF leaves the subscriber list exactly as it was (hrn:node:hadronmemory.com:specs:cor:agt:080:06)', async () => {
+  it('turning the ticker OFF leaves the subscriber list exactly as it was (ama:node:hadronmemory.com:specs:cor:agt:080:06)', async () => {
     const root = await mountPage(true);
     const before = rowWorkers(root);
     expect(before.length).toBe(2);
@@ -81,7 +81,7 @@ describe('portal#1497 — the controls on the rendered page', () => {
     for (const b of focusable) expect(b.tabIndex).toBe(0); // nothing is reached by pointer only
   });
 
-  it('hrn:node:hadronmemory.com:specs:cor:agt:080:20’s sentence sits beside the subscriber controls — the same text the SUBSCRIBE_FORBIDDEN refusal uses', async () => {
+  it('ama:node:hadronmemory.com:specs:cor:agt:080:20’s sentence sits beside the subscriber controls — the same text the SUBSCRIBE_FORBIDDEN refusal uses', async () => {
     const root = await mountPage(true);
     const line = root.querySelector('[data-testid="ticker-subscriber-who"]')!;
     expect(line.textContent).toBe('Only a worker’s holder or whoever manages the App can subscribe or unsubscribe that worker.');
@@ -161,7 +161,7 @@ describe('portal#1502 delta — the outcome outlives the panel; the panel carrie
     // already-populated beside it (Gaby P3-1).
     const region = root.querySelector('[data-testid="ticker-remove-outcome"]')!;
     expect(region.textContent).toContain('Removed Liam');
-    expect(region.querySelector('[title="hrn:worker:acme.com:team:w-2"]')).not.toBeNull();
+    expect(region.querySelector('[title="ama:worker:acme.com:team:w-2"]')).not.toBeNull();
     expect(region.querySelector('[data-testid="ticker-remove-outcome-announcement"]')).not.toBeNull();
   });
 
@@ -196,7 +196,7 @@ describe('portal#1502 delta — the outcome outlives the panel; the panel carrie
     expect(root.querySelector('[data-testid="ticker-remove-outcome"]')!.textContent).toContain('Removed'); // tk-1’s own outcome shows on tk-1
     // kit REUSES this page component when only the ticker param changes (the
     // portal#1244 pattern): data.ticker swaps in place, nothing remounts.
-    loader.data = { ...loader.data, ticker: { ...ticker(true), id: 'tk-2', name: 'ops', slug: 'ops', urn: 'hrn:ticker:acme.com:team:ops' } };
+    loader.data = { ...loader.data, ticker: { ...ticker(true), id: 'tk-2', name: 'ops', slug: 'ops', urn: 'ama:ticker:acme.com:team:ops' } };
     await tick(2);
     const region = root.querySelector('[data-testid="ticker-remove-outcome"]')!;
     expect(region.textContent?.trim()).toBe(''); // a removal of tk-1 claims nothing on tk-2

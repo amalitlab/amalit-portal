@@ -34,7 +34,7 @@ function isLegacyMemoryUrn(value: string | null | undefined): boolean {
   try {
     const parsed = parseUrn(value);
     if (parsed.type !== 'memory') return false;
-    return !/^(?:hrn|urn):mem:/.test(value) || parsed.pathSegments.length === 2;
+    return !/^(?:ama|hrn|urn):mem:/.test(value) || parsed.pathSegments.length === 2;
   } catch {
     return false;
   }

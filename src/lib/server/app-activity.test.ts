@@ -2,8 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { ClientError } from 'graphql-request';
 import { loadActivity, appRefOfEventUrn } from './app-activity';
 
-const URN = 'hrn:appevent:acme.com:team:ev5';
-const ev = (n: number) => ({ id: `ev${n}`, urn: `hrn:appevent:acme.com:team:ev${n}`, type: 'task.started' });
+const URN = 'ama:appevent:acme.com:team:ev5';
+const ev = (n: number) => ({ id: `ev${n}`, urn: `ama:appevent:acme.com:team:ev${n}`, type: 'task.started' });
 const refusal = (code: string) => new ClientError({ status: 200, errors: [{ message: 'x', extensions: { code } }] } as never, { query: '' });
 
 /** A stream of ev1 (oldest) … ev9, answering as `agentTeamEventsPage` does; `hidden` rows are never served. */
@@ -56,7 +56,7 @@ describe('loadActivity (portal#1949)', () => {
       await loadActivity(server({ resolve: null }).client, 'app1', q(`event=${URN}`)),
       await loadActivity(server().client, 'app1', q('event=nonsense')),
       await loadActivity(server({ resolve: { kind: 'app', id: 'a' } }).client, 'app1', q(`event=${URN}`)),
-      await loadActivity(server().client, 'app1', q('event=hrn:appevent:acme.com:other:zz')),
+      await loadActivity(server().client, 'app1', q('event=ama:appevent:acme.com:other:zz')),
       await loadActivity(server({ fail: 'APP_NOT_FOUND' }).client, 'app1', q(`event=${URN}`)),
     ];
     for (const answer of answers) expect(answer).toEqual({ kind: 'event-not-found' });
@@ -68,9 +68,9 @@ describe('loadActivity (portal#1949)', () => {
   });
 
   it('reads the App part of an event URN, and nothing from anything else', () => {
-    expect(appRefOfEventUrn(URN)).toBe('hrn:app:acme.com:team');
-    expect(appRefOfEventUrn('hrn:app:acme.com:team')).toBeNull();
-    expect(appRefOfEventUrn('hrn:appevent:acme.com')).toBeNull();
+    expect(appRefOfEventUrn(URN)).toBe('ama:app:acme.com:team');
+    expect(appRefOfEventUrn('ama:app:acme.com:team')).toBeNull();
+    expect(appRefOfEventUrn('ama:appevent:acme.com')).toBeNull();
   });
 });
 

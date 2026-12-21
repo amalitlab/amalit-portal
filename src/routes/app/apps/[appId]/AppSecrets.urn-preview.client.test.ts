@@ -16,14 +16,14 @@ async function type(m: Mounted<Record<string, unknown>>, v: string) {
 const preview = (m: Mounted<Record<string, unknown>>) => m.target.querySelector('[data-testid="secret-urn-preview"]');
 
 it('shows the full secret URN for a valid name and drops it for an invalid or empty one', async () => {
-  const m = mountComponent(AppSecrets as never, { appId: 'a1', appUrn: 'hrn:app:acme.com:billing', panel, form: null } as never) as Mounted<Record<string, unknown>>;
+  const m = mountComponent(AppSecrets as never, { appId: 'a1', appUrn: 'ama:app:acme.com:billing', panel, form: null } as never) as Mounted<Record<string, unknown>>;
   mounted.push(m);
   await tick(4);
   expect(preview(m)).toBeNull();
   await type(m, 'db-password');
-  expect(preview(m)?.querySelector('[title]')?.getAttribute('title')).toBe('hrn:secret:acme.com:app:billing:db-password');
+  expect(preview(m)?.querySelector('[title]')?.getAttribute('title')).toBe('ama:secret:acme.com:app:billing:db-password');
   await type(m, '  db-password  ');
-  expect(preview(m)?.querySelector('[title]')?.getAttribute('title')).toBe('hrn:secret:acme.com:app:billing:db-password');
+  expect(preview(m)?.querySelector('[title]')?.getAttribute('title')).toBe('ama:secret:acme.com:app:billing:db-password');
   await type(m, 'Bad Name');
   expect(preview(m)).toBeNull();
   await type(m, '');

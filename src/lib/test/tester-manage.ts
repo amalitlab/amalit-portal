@@ -34,7 +34,7 @@ export function asTesterManager(
       return { effectiveAccess: canManage === null ? null : { canManage } };
     }
     if (visibleAgentIds.length > 0) {
-      const agents = visibleAgentIds.map((id) => ({ id, name: 'Agent', urn: `hrn:agent:test:${id}`, organizationId: 'org-test', systemMemoryId: `sys-${id}` }));
+      const agents = visibleAgentIds.map((id) => ({ id, name: 'Agent', urn: `ama:agent:test:${id}`, organizationId: 'org-test', systemMemoryId: `sys-${id}` }));
       if (query === TESTER_AGENT_QUERY) {
         return { agent: agents.find((a) => a.id === (vars as { ref?: string } | undefined)?.ref) ?? null };
       }

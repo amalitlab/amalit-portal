@@ -16,11 +16,11 @@ function worker(over: Record<string, unknown>) {
   return {
     hasLiveSession: false,
     id: 'w-a', appId: 'app-1', agentId: 'agent-1', name: 'Dara', slug: 'dara',
-    urn: 'hrn:worker:hadronmemory.com:team:dara', role: 'engineer',
+    urn: 'ama:worker:hadronmemory.com:team:dara', role: 'engineer',
     prompt: null, memoryId: null, retiredAt: null,
     heldByUserId: null, heldAt: null, createdAt: '1789430400000',
-    agent: { id: 'agent-1', name: 'Engineer', urn: 'hrn:agent:x:engineer', },
-    app: { id: 'app-1', name: 'Team', urn: 'hrn:app:x:team', organizationId: 'org-1' },
+    agent: { id: 'agent-1', name: 'Engineer', urn: 'ama:agent:x:engineer', },
+    app: { id: 'app-1', name: 'Team', urn: 'ama:app:x:team', organizationId: 'org-1' },
     reportsToWorkerId: null, reportsToRetired: false, reportsTo: null,
     ...over,
   };
@@ -57,13 +57,13 @@ describe('worker page: Reports to (#1067)', () => {
   it('links to the worker it reports to, with that worker’s URN', async () => {
     const target = await mount(worker({
       reportsToWorkerId: 'w-ada',
-      reportsTo: { id: 'w-ada', name: 'Ada', urn: 'hrn:worker:hadronmemory.com:team:ada', retiredAt: null },
+      reportsTo: { id: 'w-ada', name: 'Ada', urn: 'ama:worker:hadronmemory.com:team:ada', retiredAt: null },
     }));
     const row = reportsToRow(target);
     expect(row).not.toBeNull();
     const link = row!.querySelector<HTMLAnchorElement>('a[href="/app/workers/w-ada"]');
     expect(link?.textContent?.trim()).toBe('Ada');
-    expect(row!.textContent?.replace(/\s+/g, '')).toContain('hrn:worker:hadronmemory.com:team:ada');
+    expect(row!.textContent?.replace(/\s+/g, '')).toContain('ama:worker:hadronmemory.com:team:ada');
     expect(row!.textContent).not.toContain('retired');
   });
 

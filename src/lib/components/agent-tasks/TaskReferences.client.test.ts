@@ -18,7 +18,7 @@ import SelectTask from './SelectTask.svelte';
 
 const holger = { id: 'u1', kind: 'USER' as const, name: 'Holger', urn: null };
 const issue = { kind: 'ISSUE', target: 'https://github.com/o/r/issues/1', label: 'The bug' };
-const node = { kind: 'NODE', target: 'hrn:node:acme.com:team:x', label: null };
+const node = { kind: 'NODE', target: 'ama:node:acme.com:team:x', label: null };
 const link = { kind: 'URL', target: 'https://example.com/notes', label: null };
 const task = (references: unknown[]) => ({
   id: 't1', appId: 'app-1', parentTaskId: null, title: 'Ship it', status: 'PENDING', queued: false, waitingOnChildren: false,
@@ -36,10 +36,10 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function openEdit(references: unknown[] = [], nodeMemories: unknown = { kind: 'ok', value: [{ id: 'm1', name: 'Team KB', urn: 'hrn:mem:acme.com:team', visibility: null }] }) {
+async function openEdit(references: unknown[] = [], nodeMemories: unknown = { kind: 'ok', value: [{ id: 'm1', name: 'Team KB', urn: 'ama:mem:acme.com:team', visibility: null }] }) {
   const p = reactiveProps<Record<string, unknown>>({
     task: task(references), canWrite: true, impersonating: null, loadPickers: async () => ({ kind: 'ok' as const, value: { workers: [], people: [], roles: [], families: [] } }),
-    openChildren: { count: 0, capped: false }, appUrn: 'hrn:app:acme.com:team',
+    openChildren: { count: 0, capped: false }, appUrn: 'ama:app:acme.com:team',
     // portal#1576: the NODE picker's memory stage (the page streams this).
     loadMemories: async () => (nodeMemories instanceof Promise ? await nodeMemories : nodeMemories) as never,
   });
@@ -164,7 +164,7 @@ describe('Edit details: references (acceptance 6, the form side)', () => {
     const form = await openEdit([issue]);
     byLabel(form, 'Remove reference 1')!.click();
     await tick(2);
-    await pickNode(form, { id: 'n1', name: 'Findings index', loc: 'findings:index', urn: 'hrn:node:acme.com:team:y' });
+    await pickNode(form, { id: 'n1', name: 'Findings index', loc: 'findings:index', urn: 'ama:node:acme.com:team:y' });
     buttonText(form, 'Add reference')!.click();
     await tick(2);
     const message = 'references[0].target: no such node';
@@ -172,13 +172,13 @@ describe('Edit details: references (acceptance 6, the form side)', () => {
     await tick(2);
     const still = document.querySelector<HTMLFormElement>('#task-panel-edit')!;
     expect(still.textContent).toContain(message);
-    expect(posted(still)).toEqual([{ kind: 'NODE', target: 'hrn:node:acme.com:team:y', label: null }]);
+    expect(posted(still)).toEqual([{ kind: 'NODE', target: 'ama:node:acme.com:team:y', label: null }]);
   });
 });
 
 describe('the NODE pick (acceptance 5, #1576 step 2)', () => {
   // The server urn deliberately differs from any memory-urn + loc concatenation.
-  const choice = { id: 'n1', name: 'Findings index', loc: 'findings:index', urn: 'hrn:node:acme.com:team:special-alias' };
+  const choice = { id: 'n1', name: 'Findings index', loc: 'findings:index', urn: 'ama:node:acme.com:team:special-alias' };
 
   it('is picked, never typed: no NODE text field, and the SERVER urn is the target', async () => {
     const form = await openEdit([]);
@@ -190,7 +190,7 @@ describe('the NODE pick (acceptance 5, #1576 step 2)', () => {
     expect(form.textContent).toContain('findings:index');
     buttonText(form, 'Add reference')!.click();
     await tick(2);
-    expect(posted(form)).toEqual([{ kind: 'NODE', target: 'hrn:node:acme.com:team:special-alias', label: null }]);
+    expect(posted(form)).toEqual([{ kind: 'NODE', target: 'ama:node:acme.com:team:special-alias', label: null }]);
   });
 
   it('a picked but un-added node blocks submit, so it is never silently dropped', async () => {
@@ -201,7 +201,7 @@ describe('the NODE pick (acceptance 5, #1576 step 2)', () => {
     buttonText(form, 'Add reference')!.click();
     await tick(2);
     expect(form.checkValidity()).toBe(true);
-    expect(posted(form)).toEqual([{ kind: 'NODE', target: 'hrn:node:acme.com:team:special-alias', label: null }]);
+    expect(posted(form)).toEqual([{ kind: 'NODE', target: 'ama:node:acme.com:team:special-alias', label: null }]);
   });
 
   it('Clear drops the pick and unblocks submit, posting nothing for it', async () => {
@@ -262,7 +262,7 @@ describe('the NODE pick (acceptance 5, #1576 step 2)', () => {
 describe('the TASK pick (acceptance 3 in the form)', () => {
   const answer = (items: unknown[]) => ({ ok: true, json: async () => ({ kind: 'ok', value: { items, hasMore: false } }) });
 
-  it('is picked, never typed, and becomes hrn:agenttask:<app key>:<handle>', async () => {
+  it('is picked, never typed, and becomes ama:agenttask:<app key>:<handle>', async () => {
     const fetch = vi.fn().mockResolvedValue(answer([{ id: 'x1', appId: 'app-1', title: 'Old work', handle: 'AT0.3898', status: 'FINISHED' }]));
     vi.stubGlobal('fetch', fetch);
     const form = await openEdit([]);
@@ -277,7 +277,7 @@ describe('the TASK pick (acceptance 3 in the form)', () => {
     expect(form.textContent).toContain('Old work');
     buttonText(form, 'Add reference')!.click();
     await tick(2);
-    expect(posted(form)).toEqual([{ kind: 'TASK', target: 'hrn:agenttask:acme.com:team:at0.3898', label: null }]);
+    expect(posted(form)).toEqual([{ kind: 'TASK', target: 'ama:agenttask:acme.com:team:at0.3898', label: null }]);
   });
 
   // #1578 BLIND P2 (Gizelle): a picked task not yet added was dropped by the outer Save.
@@ -298,7 +298,7 @@ describe('the TASK pick (acceptance 3 in the form)', () => {
     buttonText(form, 'Add reference')!.click();
     await tick(2);
     expect(form.checkValidity()).toBe(true);
-    expect(posted(form)).toEqual([{ kind: 'TASK', target: 'hrn:agenttask:acme.com:team:at0.3898', label: null }]);
+    expect(posted(form)).toEqual([{ kind: 'TASK', target: 'ama:agenttask:acme.com:team:at0.3898', label: null }]);
   });
 
   it('Clear selection drops the pick and unblocks submit, posting nothing for it', async () => {
@@ -327,7 +327,7 @@ describe('the TASK pick (acceptance 3 in the form)', () => {
     expect(form.querySelector<HTMLInputElement>('#edit-ref-target')!.value).toBe('');
     expect(posted(form)).toEqual([]);
     // A picked NODE is cleared the same way, in both directions.
-    await pickNode(form, { id: 'n1', name: 'Findings index', loc: 'findings:index', urn: 'hrn:node:acme.com:team:special-alias' });
+    await pickNode(form, { id: 'n1', name: 'Findings index', loc: 'findings:index', urn: 'ama:node:acme.com:team:special-alias' });
     await choose(form.querySelector<HTMLSelectElement>('#edit-ref-kind')!, 'URL');
     expect(form.textContent).not.toContain('Findings index');
     expect(form.checkValidity()).toBe(true);

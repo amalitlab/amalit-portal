@@ -10,8 +10,8 @@ import { buildSchema, parse, validate } from 'graphql';
 const mockRequest = vi.fn();
 vi.mock('$lib/server/api', () => ({ gqlClient: () => ({ request: mockRequest }) }));
 vi.mock('$lib/server/guards', () => ({ requireNonConsumer: vi.fn().mockResolvedValue(undefined) }));
-const org = { id: 'org-1', urn: 'hrn:org:x', name: 'Org', agents: [{ id: 'agent-1', urn: 'hrn:agent:x:helper', name: 'Helper', organizationId: null }], apps: [] };
-vi.mock('$lib/server/paginate', () => ({ fetchAllItems: vi.fn().mockResolvedValue([org, { id: 'agent-1', urn: 'hrn:agent:x:helper', name: 'Helper' }]), PAGE_LIMIT: 200 }));
+const org = { id: 'org-1', urn: 'ama:org:x', name: 'Org', agents: [{ id: 'agent-1', urn: 'ama:agent:x:helper', name: 'Helper', organizationId: null }], apps: [] };
+vi.mock('$lib/server/paginate', () => ({ fetchAllItems: vi.fn().mockResolvedValue([org, { id: 'agent-1', urn: 'ama:agent:x:helper', name: 'Helper' }]), PAGE_LIMIT: 200 }));
 
 const report = {
   written: [{ requestNodeId: 'node-w', grantId: 'grant-w', appId: 'app-a' }],
@@ -48,7 +48,7 @@ const settle = (p: Promise<unknown>) => p.then((value) => ({ value, thrown: unde
 function answer(door: Door, grantRequests: unknown) {
   mockRequest.mockImplementation(async (doc: string) => {
     if (/^\s*mutation/m.test(doc)) return { [door.successor]: { [door.entity]: door.value, grantRequests } };
-    return { app: { id: 'app-a', urn: 'hrn:app:x:a', name: 'App A' } };
+    return { app: { id: 'app-a', urn: 'ama:app:x:a', name: 'App A' } };
   });
 }
 
@@ -135,12 +135,12 @@ describe('DoorGrantReport wording', () => {
     const C = (await import('$lib/components/DoorGrantReport.svelte')).default;
     return render(C, { props: { outcome: outcome as never } }).body;
   };
-  const apps = { 'app-a': { name: 'App A', urn: 'hrn:app:x:a' } };
+  const apps = { 'app-a': { name: 'App A', urn: 'ama:app:x:a' } };
 
   it('shows skipped entries with their reason codes, under each App', async () => {
     const out = await html({ kind: 'report', report, apps });
     expect(out).toContain('App A');
-    expect(out).toContain('hrn:app:x:a');
+    expect(out).toContain('ama:app:x:a');
     expect(out).toContain('/app/apps/app-b/grants');
     expect(out).toContain('node-s');
     expect(out).toContain('VALUES_INVALID');

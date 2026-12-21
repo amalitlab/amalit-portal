@@ -3,7 +3,7 @@ import { mountComponent, tick } from '$lib/test/mountComponent';
 import TasksAlarms from './TasksAlarms.svelte';
 import TaskHistory from './TaskHistory.svelte';
 
-const worker = { id: 'worker-1', kind: 'WORKER' as const, name: 'Wren', urn: 'hrn:worker:acme.com:team:wren' };
+const worker = { id: 'worker-1', kind: 'WORKER' as const, name: 'Wren', urn: 'ama:worker:acme.com:team:wren' };
 const alarm = {
   id: 'alarm-1', type: 'alarm.start-failing', severity: 'ALARM' as const,
   taskId: null, createdAt: '2026-11-21T12:00:00Z', subjectWorker: worker,

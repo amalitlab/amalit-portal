@@ -212,7 +212,7 @@
   // ── Subscribed tab table (#486) ───────────────────────────────────────
   /** Owning org's slug out of a canonical agent URN (hrn:agent:<org>::<slug>). */
   function ownerSlugOf(urn: string): string {
-    const bare = urn.replace(/^(hrn|urn):agent:/, '');
+    const bare = urn.replace(/^(ama|hrn|urn):agent:/, '');
     const sep = bare.indexOf('::');
     return sep >= 0 ? bare.slice(0, sep) : bare;
   }

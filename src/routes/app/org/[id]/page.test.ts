@@ -6,13 +6,13 @@ function page(overrides: Record<string, unknown> = {}) {
   const organization = {
     id: 'org-1',
     name: 'Public <script> Org',
-    urn: 'hrn:org:public.test',
+    urn: 'ama:org:public.test',
     listedOnMarketplace: true,
     publicMemoriesPage: {
       items: Array.from({ length: 20 }, (_, index) => ({
         id: `mem-${index + 1}`,
         name: index === 0 ? 'Public Docs' : `Public Memory ${index + 1}`,
-        urn: index === 0 ? 'hrn:mem:public.test:docs' : `hrn:mem:public.test:docs-${index + 1}`,
+        urn: index === 0 ? 'ama:mem:public.test:docs' : `ama:mem:public.test:docs-${index + 1}`,
         description: index === 0 ? 'Public documentation' : null,
       })),
       total: 21,
@@ -22,7 +22,7 @@ function page(overrides: Record<string, unknown> = {}) {
       items: Array.from({ length: 20 }, (_, index) => ({
         id: `agent-${index + 1}`,
         name: index === 0 ? 'Public Helper' : `Public Agent ${index + 1}`,
-        urn: index === 0 ? 'hrn:agent:public.test:helper' : `hrn:agent:public.test:helper-${index + 1}`,
+        urn: index === 0 ? 'ama:agent:public.test:helper' : `ama:agent:public.test:helper-${index + 1}`,
         description: index === 0 ? 'Answers questions' : null,
       })),
       total: 205,
@@ -52,7 +52,7 @@ describe('/app/org/[id] public organization page (#1846 slice B)', () => {
     const body = page();
     expect(body).toContain('Public &lt;script> Org');
     expect(body).not.toContain('Public <script> Org');
-    expect(body).toContain('hrn:org:public.test');
+    expect(body).toContain('ama:org:public.test');
     expect(body).toContain('Listed in the marketplace');
     expect(body).toContain('Public memories (21)');
     expect(body).toContain('Public agents (205)');
@@ -60,8 +60,8 @@ describe('/app/org/[id] public organization page (#1846 slice B)', () => {
     expect(body).toContain('Public documentation');
     expect(body).toContain('Public Helper');
     expect(body).toContain('Answers questions');
-    expect(body).toContain('href="/app/u/hrn:mem:public.test:docs"');
-    expect(body).toContain('href="/app/u/hrn:agent:public.test:helper"');
+    expect(body).toContain('href="/app/u/ama:mem:public.test:docs"');
+    expect(body).toContain('href="/app/u/ama:agent:public.test:helper"');
     expect(body.match(/<table/g)).toHaveLength(2);
     expect(body).toContain('Showing 1–20 of 21');
     expect(body).toContain('Showing 1–20 of 205');
@@ -89,13 +89,13 @@ describe('/app/org/[id] public organization page (#1846 slice B)', () => {
   it('encodes public resource links into one resolver segment and offers no raw Copy URL for a malformed URN', () => {
     const body = page({
       publicMemoriesPage: {
-        items: [{ id: 'bad', name: 'Bad', urn: 'hrn:mem:public.test:../../../settings/tokens', description: null }],
+        items: [{ id: 'bad', name: 'Bad', urn: 'ama:mem:public.test:../../../settings/tokens', description: null }],
         total: 1,
         hasMore: false,
       },
     });
-    expect(body).toContain('href="/app/u/hrn:mem:public.test:..%2F..%2F..%2Fsettings%2Ftokens"');
-    expect(body).not.toContain('href="/app/u/hrn:mem:public.test:../../../settings/tokens"');
+    expect(body).toContain('href="/app/u/ama:mem:public.test:..%2F..%2F..%2Fsettings%2Ftokens"');
+    expect(body).not.toContain('href="/app/u/ama:mem:public.test:../../../settings/tokens"');
     expect(body).not.toContain('aria-label="Copy Bad URL"');
   });
 
@@ -122,7 +122,7 @@ describe('/app/org/[id] public organization page (#1846 slice B)', () => {
       props: {
         data: {
           organization: {
-            id: 'org-1', name: 'Public Org', urn: 'hrn:org:public.test', listedOnMarketplace: false,
+            id: 'org-1', name: 'Public Org', urn: 'ama:org:public.test', listedOnMarketplace: false,
             publicMemoriesPage: { items: [], total: 45, hasMore: false },
             publicAgentsPage: { items: [], total: 0, hasMore: false },
           },

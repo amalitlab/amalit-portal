@@ -7,7 +7,7 @@ import { AI_SERVICE_CONFIG_FIELDS } from '$lib/server/queries';
 import { parseAiConfigList } from './ai-config-readback';
 import type { AiServiceConfig } from '$lib/types';
 
-const urn = 'hrn:aiconf:acme.com:org:default';
+const urn = 'ama:aiconf:acme.com:org:default';
 const row = {
   id: 'c1', name: 'default', ownerType: 'ORGANIZATION', ownerId: 'o1', provider: 'glm', model: 'glm-5',
   endpoint: null, effectiveEndpoint: 'https://api.z.ai/api/paas/v4', apiStyle: null, effectiveApiStyle: 'CHAT_COMPLETIONS',

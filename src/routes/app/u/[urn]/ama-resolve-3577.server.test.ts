@@ -18,7 +18,7 @@ async function run(urn: string) {
 }
 
 describe.each(['ama', 'hrn', 'urn'])('/app/u/%s:…', (s) => {
-  beforeEach(() => request.mockReset());
+  beforeEach(() => { request.mockReset(); });
 
   it('an appevent URN is read as one', async () => {
     request.mockResolvedValueOnce({ resolveUrn: { kind: 'appevent', id: 'ev5', memoryId: null, organizationId: 'o1' } }).mockResolvedValueOnce({ agentTeamEventsPage: { events: [{ appId: 'app1' }] } });

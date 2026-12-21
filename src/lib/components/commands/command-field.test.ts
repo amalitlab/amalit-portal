@@ -2,16 +2,16 @@ import { describe, it, expect } from 'vitest';
 import { normalizeUserRef, normalizeField, missingRequired, defaultValue, type CommandField } from './command-field';
 
 describe('normalizeUserRef', () => {
-  it('rewrites the @handle shorthand to a hrn:user URN', () => {
-    expect(normalizeUserRef('@harneet')).toBe('hrn:user:harneet');
+  it('rewrites the @handle shorthand to a ama:user URN', () => {
+    expect(normalizeUserRef('@harneet')).toBe('ama:user:harneet');
   });
 
-  it('passes an already-qualified hrn:user URN through unchanged', () => {
-    expect(normalizeUserRef('hrn:user:harneet')).toBe('hrn:user:harneet');
+  it('passes an already-qualified ama:user URN through unchanged', () => {
+    expect(normalizeUserRef('ama:user:harneet')).toBe('ama:user:harneet');
   });
 
-  it('upgrades the legacy urn: scheme to hrn:', () => {
-    expect(normalizeUserRef('urn:user:harneet')).toBe('hrn:user:harneet');
+  it('upgrades the legacy urn: scheme to ama:', () => {
+    expect(normalizeUserRef('urn:user:harneet')).toBe('ama:user:harneet');
   });
 
   it('leaves a bare id untouched (just trimmed)', () => {
@@ -28,11 +28,11 @@ describe('normalizeField', () => {
   const urnField: CommandField = { name: 'resource', label: 'Resource', kind: 'urn' };
 
   it('normalizes user fields via normalizeUserRef', () => {
-    expect(normalizeField(userField, '@bob')).toBe('hrn:user:bob');
+    expect(normalizeField(userField, '@bob')).toBe('ama:user:bob');
   });
 
   it('only trims non-user fields', () => {
-    expect(normalizeField(urnField, '  hrn:memory:acme::docs  ')).toBe('hrn:memory:acme::docs');
+    expect(normalizeField(urnField, '  ama:memory:acme::docs  ')).toBe('ama:memory:acme::docs');
   });
 });
 

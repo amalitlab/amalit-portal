@@ -25,7 +25,7 @@ const NODE_BASE = {
 };
 const PARENT = {
   canWriteMemory: true,
-  graph: { id: 'mem-A', urn: 'hrn:mem:acme.com:mem-a', name: 'Mem A', class: 'org', isEncrypted: false, schema: null },
+  graph: { id: 'mem-A', urn: 'ama:mem:acme.com:mem-a', name: 'Mem A', class: 'org', isEncrypted: false, schema: null },
   graphNodes: [{ id: 'leaf-pk', memoryId: 'mem-A', loc: 'foo', name: 'Foo', nodeType: 'info', tags: [] }],
   isConsumerMode: false,
   activeOrgId: 'org-1',
@@ -80,7 +80,7 @@ const settle = async () => { for (let i = 0; i < 5; i++) { await new Promise((r)
 const row = (name: string | null, urn: string | null, over: Record<string, unknown> = {}) => ({
   name, urn, omitted: false, depth: 0, revNo: 3, selection: { rev: null, approved: false, signed: false }, pruned: false, ...over,
 });
-const SRC_A = row('Persona source', 'hrn:node:acme.com:mem-a:boot:persona');
+const SRC_A = row('Persona source', 'ama:node:acme.com:mem-a:boot:persona');
 const calls: string[] = [];
 function stubProvenance(responder: (url: string) => { ok: boolean; body: unknown }) {
   calls.length = 0;
@@ -91,7 +91,7 @@ function stubProvenance(responder: (url: string) => { ok: boolean; body: unknown
   }));
 }
 const pageOf = (items: unknown[], extra: Record<string, unknown> = {}) => ({ ok: true, body: { page: { items, total: items.length, hasMore: false, pruned: false, offset: 0, ...extra } } });
-const SYSTEM_AGENT = { class: 'system', appId: null, agent: { id: 'ag-1', urn: 'hrn:agent:acme.com:helper', name: 'Helper' } };
+const SYSTEM_AGENT = { class: 'system', appId: null, agent: { id: 'ag-1', urn: 'ama:agent:acme.com:helper', name: 'Helper' } };
 
 describe('portal#1901: the compiled node page explains itself and lists its sources', () => {
   it('shows the note, the recompile guidance and the source list on a compiled node, and none of it on a source or ordinary node', async () => {
@@ -121,19 +121,19 @@ describe('portal#1901: the compiled node page explains itself and lists its sour
     const { target } = await mountPage('content', { ...COMPILED });
     await settle();
     const links = Array.from(target.querySelectorAll<HTMLAnchorElement>('[data-testid="compiled-prompt-sources"] a')).map((a) => a.getAttribute('href'));
-    expect(links.filter((h) => h?.includes('hrn:node:acme.com:mem-a:boot:persona')).length).toBe(1);
+    expect(links.filter((h) => h?.includes('ama:node:acme.com:mem-a:boot:persona')).length).toBe(1);
     const region = text(target.querySelector('[data-testid="compiled-prompt-sources"]')!);
     // an omitted and an unavailable source read the same, and neither is named
     expect(region.match(/Not available to you/g)).toHaveLength(2);
     expect(region).not.toContain('name not loaded');
     // a hidden source leaks nothing: only the one readable URN appears anywhere in the region (the chip splits its text)
     expect(region.match(/acme\.com:mem-a:boot:persona/g)).toHaveLength(1);
-    expect(region.match(/hrn:/g)).toHaveLength(1);
-    expect(links.filter((h) => h?.includes('hrn:node:')).length).toBe(1);
+    expect(region.match(/ama:/g)).toHaveLength(1);
+    expect(links.filter((h) => h?.includes('ama:node:')).length).toBe(1);
   });
 
   it('portal#1901: shows each occurrence\'s kind and order, and the owner Agent\'s URN beside its name', async () => {
-    stubProvenance(() => pageOf([row('Persona source', 'hrn:node:acme.com:mem-a:boot:persona', { kind: 'include', order: 2 })]));
+    stubProvenance(() => pageOf([row('Persona source', 'ama:node:acme.com:mem-a:boot:persona', { kind: 'include', order: 2 })]));
     const { target } = await mountPage('content', { ...COMPILED, graph: SYSTEM_AGENT });
     await settle();
     expect(text(target.querySelector('[data-testid="compiled-prompt-sources"] table')!)).toMatch(/include, order 2/);
@@ -141,7 +141,7 @@ describe('portal#1901: the compiled node page explains itself and lists its sour
   });
 
   it('repeats a source per occurrence, with no merging by name', async () => {
-    stubProvenance(() => pageOf([SRC_A, row('Persona source', 'hrn:node:acme.com:mem-a:boot:persona', { depth: 1, revNo: 5 })]));
+    stubProvenance(() => pageOf([SRC_A, row('Persona source', 'ama:node:acme.com:mem-a:boot:persona', { depth: 1, revNo: 5 })]));
     const { target } = await mountPage('content', { ...COMPILED });
     await settle();
     expect(text(target).match(/Persona source/g)?.length).toBe(2);
@@ -149,7 +149,7 @@ describe('portal#1901: the compiled node page explains itself and lists its sour
 
   it('does not drain pages: the next page is read only when asked', async () => {
     stubProvenance((u) => u.includes('offset=20')
-      ? pageOf([row('Second page source', 'hrn:node:acme.com:mem-a:boot:two')], { total: 21, offset: 20 })
+      ? pageOf([row('Second page source', 'ama:node:acme.com:mem-a:boot:two')], { total: 21, offset: 20 })
       : pageOf([SRC_A], { total: 21, hasMore: true }));
     const { target } = await mountPage('content', { ...COMPILED });
     await settle();
@@ -168,7 +168,7 @@ describe('portal#1901: the compiled node page explains itself and lists its sour
     await settle();
     const region = text(target.querySelector('[data-testid="compiled-prompt-sources"]')!);
     expect(region).toMatch(/Couldn.t load what this revision was built from/);
-    expect(region).not.toMatch(/hrn:/);
+    expect(region).not.toMatch(/ama:/);
   });
 
   it('word the recompile step by owner, and give an unresolved owner no link and no command', async () => {

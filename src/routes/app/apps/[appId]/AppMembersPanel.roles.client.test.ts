@@ -28,10 +28,10 @@ const member = {
 
 async function mountPanel(appOver: Record<string, unknown>, members: unknown[] = []) {
   const app = {
-    id: 'a1', name: 'Digest', urn: 'hrn:app:acme.com:digest', organizationId: 'o1',
+    id: 'a1', name: 'Digest', urn: 'ama:app:acme.com:digest', organizationId: 'o1',
     agentId: 'ag1',
     // The deprecated single Agent still offers ONLY `legacy`: a panel that reads it fails the pins below.
-    agent: { id: 'ag1', urn: 'hrn:agent:acme.com:one', name: 'One', installationPolicy: { memberRoles: ['legacy'], maxMembers: 'unlimited' } },
+    agent: { id: 'ag1', urn: 'ama:agent:acme.com:one', name: 'One', installationPolicy: { memberRoles: ['legacy'], maxMembers: 'unlimited' } },
     agents: [], ...appOver,
   };
   const m = mountComponent(AppMembersPanel as never, reactiveProps({
@@ -86,7 +86,7 @@ describe('App members panel: roles come from App.availableMemberRoles (portal#14
   it('maxMembers keeps its existing read from app.agent (R211 changes roles, not capacity)', async () => {
     const target = await mountPanel({
       availableMemberRoles: ['owner'],
-      agent: { id: 'ag1', urn: 'hrn:agent:acme.com:one', name: 'One', installationPolicy: { memberRoles: ['legacy'], maxMembers: '3' } },
+      agent: { id: 'ag1', urn: 'ama:agent:acme.com:one', name: 'One', installationPolicy: { memberRoles: ['legacy'], maxMembers: '3' } },
     });
     expect(target.textContent).toContain('/ 3)');
   });
@@ -96,7 +96,7 @@ describe('App members panel: roles come from App.availableMemberRoles (portal#14
 // someone copies into a CLI or a message, so each shows its URN under the name
 // (hrn:node:hadronmemory.com:hadron-portal:review:render-urn).
 describe('App members panel: the linked Agent shows its URN (portal#1417)', () => {
-  const AGENT_URN = 'hrn:agent:acme.com:one';
+  const AGENT_URN = 'ama:agent:acme.com:one';
   const chips = (scope: Element | null | undefined) => [...(scope?.querySelectorAll(`[title="${AGENT_URN}"]`) ?? [])];
   // portal#2532: nothing between a copy button and the panel may clip. The Urn truncates itself and
   // keeps its copy buttons outside any clipping element, so a clipping wrapper cuts the buttons' focus
@@ -219,7 +219,7 @@ describe('App members panel: action result is announced in a persistent live reg
   it('at the member limit the reason is visible text with the form never opened, and the round "+" stays focusable but inert', async () => {
     const target = await mountPanel({
       availableMemberRoles: ['owner'],
-      agent: { id: 'ag1', urn: 'hrn:agent:acme.com:one', name: 'One', installationPolicy: { memberRoles: ['owner'], maxMembers: '1' } },
+      agent: { id: 'ag1', urn: 'ama:agent:acme.com:one', name: 'One', installationPolicy: { memberRoles: ['owner'], maxMembers: '1' } },
     }, [member]);
     const plus = [...target.querySelectorAll('button')].find((b) => !b.form && b.textContent?.trim() === 'Add member')!;
     expect(plus.getAttribute('aria-disabled')).toBe('true');

@@ -10,7 +10,7 @@ import Urn from '$lib/components/Urn.svelte';
 import { selectsFieldPath } from '$lib/test/graphql-selection';
 import { AGENT_TASK_DETAIL_QUERY, AGENT_TASKS_BOARD_QUERY } from '$lib/server/queries';
 
-const TASK_URN = 'hrn:agenttask:hadronmemory.com:hadron-dev-team:at3.405';
+const TASK_URN = 'ama:agenttask:hadronmemory.com:hadron-dev-team:at3.405';
 
 describe('task URN (#1914)', () => {
   it('is selected by the detail query', () => {

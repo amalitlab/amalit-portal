@@ -21,7 +21,7 @@ import {
   sameReferences,
 } from './references';
 
-const app = { id: 'app-1', urn: 'hrn:app:acme.com:team' };
+const app = { id: 'app-1', urn: 'ama:app:acme.com:team' };
 
 describe('neutralizeFormatChars (acceptance 2)', () => {
   // Every \p{Cf} range the issue names, one code point at a time.
@@ -103,38 +103,38 @@ describe('non-Cf blank characters (portal#1580)', () => {
 });
 
 describe('taskReferenceTarget (acceptance 3)', () => {
-  it('builds hrn:agenttask:<app key>:<handle> from the App’s own URN', () => {
-    expect(taskReferenceTarget(app.urn, 'AT1.2')).toBe('hrn:agenttask:acme.com:team:at1.2');
+  it('builds ama:agenttask:<app key>:<handle> from the App’s own URN', () => {
+    expect(taskReferenceTarget(app.urn, 'AT1.2')).toBe('ama:agenttask:acme.com:team:at1.2');
   });
 
   it('round-trips through parseHandle: same handle, same App key', () => {
-    const target = taskReferenceTarget('hrn:app:hadronmemory.com:hadron-dev-team', 'AT0.3898')!;
+    const target = taskReferenceTarget('ama:app:hadronmemory.com:hadron-dev-team', 'AT0.3898')!;
     expect(parseHandle(target)).toEqual({ handle: 'AT0.3898', appUrn: 'hadronmemory.com:hadron-dev-team' });
   });
 
   it.each([
-    ['not an App URN', 'hrn:node:acme.com:team:x', 'AT1'],
+    ['not an App URN', 'ama:node:acme.com:team:x', 'AT1'],
     ['an unparseable App URN', 'team', 'AT1'],
-    ['not a handle', 'hrn:app:acme.com:team', 'some-id'],
-    ['a qualified handle', 'hrn:app:acme.com:team', 'hrn:agenttask:acme.com:team:AT1'],
+    ['not a handle', 'ama:app:acme.com:team', 'some-id'],
+    ['a qualified handle', 'ama:app:acme.com:team', 'ama:agenttask:acme.com:team:AT1'],
   ])('builds nothing from %s', (_name, appUrn, handle) => {
     expect(taskReferenceTarget(appUrn, handle)).toBeNull();
   });
 });
 
 describe('isNodeUrn (acceptance 5, the NODE field’s shape check)', () => {
-  it.each(['hrn:node:acme.com:team:findings:x', 'hrn:node:hadronmemory.com:hadron-portal:hadron-portal'])('accepts %s', (v) => {
+  it.each(['ama:node:acme.com:team:findings:x', 'ama:node:hadronmemory.com:hadron-portal:hadron-portal'])('accepts %s', (v) => {
     expect(isNodeUrn(v)).toBe(true);
   });
   it.each([
     '',
-    'hrn:mem:acme.com:team',
-    'hrn:agenttask:acme.com:team:AT1',
+    'ama:mem:acme.com:team',
+    'ama:agenttask:acme.com:team:AT1',
     'acme.com:team:x',
-    'https://us.amalit.ai/app/u/hrn:node:acme.com:team:x',
-    ' hrn:node:acme.com:team:x',
-    'hrn:node:acme.com:team:x ',
-    'hrn:node:acme.com:team:‮x',
+    'https://us.amalit.ai/app/u/ama:node:acme.com:team:x',
+    ' ama:node:acme.com:team:x',
+    'ama:node:acme.com:team:x ',
+    'ama:node:acme.com:team:‮x',
   ])('refuses %j', (v) => {
     expect(isNodeUrn(v)).toBe(false);
   });
@@ -159,29 +159,29 @@ describe('referenceLink (acceptance 1, the one link rule)', () => {
   });
 
   it('a node URN is a resolver chip', () => {
-    expect(referenceLink(ref('NODE', 'hrn:node:acme.com:team:x'), app)).toEqual({ kind: 'urn', urn: 'hrn:node:acme.com:team:x', linked: true });
+    expect(referenceLink(ref('NODE', 'ama:node:acme.com:team:x'), app)).toEqual({ kind: 'urn', urn: 'ama:node:acme.com:team:x', linked: true });
   });
 
-  it('an event code URN is a resolver chip, and the retired hrn:action spelling is not linked (#2654)', () => {
-    const urn = 'hrn:eventcode:acme.com:team:gate-an-issue';
+  it('an event code URN is a resolver chip, and the retired ama:action spelling is not linked (#2654)', () => {
+    const urn = 'ama:eventcode:acme.com:team:gate-an-issue';
     expect(referenceLink(ref('URL', urn), app)).toEqual({ kind: 'urn', urn, linked: true });
-    expect(referenceLink(ref('URL', 'hrn:action:acme.com:team:gate-an-issue'), app)).toEqual({ kind: 'text' });
+    expect(referenceLink(ref('URL', 'ama:action:acme.com:team:gate-an-issue'), app)).toEqual({ kind: 'text' });
   });
 
   it('a URN carrying a format character is text, never a chip', () => {
-    expect(referenceLink(ref('NODE', 'hrn:node:acme.com:team:‮x'), app)).toEqual({ kind: 'text' });
+    expect(referenceLink(ref('NODE', 'ama:node:acme.com:team:‮x'), app)).toEqual({ kind: 'text' });
   });
 
   describe('TASK: decided by its kind, before the URL/URN rule', () => {
     it('a same-App reference links to the task page by its handle', () => {
-      expect(referenceLink(ref('TASK', 'hrn:agenttask:acme.com:team:AT1.2'), app)).toEqual({ kind: 'href', href: '/app/apps/app-1/tasks/AT1.2', external: false });
+      expect(referenceLink(ref('TASK', 'ama:agenttask:acme.com:team:AT1.2'), app)).toEqual({ kind: 'href', href: '/app/apps/app-1/tasks/AT1.2', external: false });
     });
     it('the App key compares without case, as the route does', () => {
-      expect(referenceLink(ref('TASK', 'hrn:agenttask:ACME.com:Team:at1.2'), app)).toEqual({ kind: 'href', href: '/app/apps/app-1/tasks/AT1.2', external: false });
+      expect(referenceLink(ref('TASK', 'ama:agenttask:ACME.com:Team:at1.2'), app)).toEqual({ kind: 'href', href: '/app/apps/app-1/tasks/AT1.2', external: false });
     });
     it.each([
-      ['another App', 'hrn:agenttask:acme.com:other:AT1.2'],
-      ['an id, not a handle', 'hrn:agenttask:acme.com:team:01a1b2c3'],
+      ['another App', 'ama:agenttask:acme.com:other:AT1.2'],
+      ['an id, not a handle', 'ama:agenttask:acme.com:team:01a1b2c3'],
       ['a bare handle', 'AT1.2'],
       ['a URL', 'https://github.com/o/r/issues/1'],
     ])('%s is text with no link', (_name, target) => {
@@ -189,9 +189,9 @@ describe('referenceLink (acceptance 1, the one link rule)', () => {
     });
   });
 
-  it('an hrn:agenttask target under any other kind is text, never /app/u', () => {
+  it('an ama:agenttask target under any other kind is text, never /app/u', () => {
     for (const kind of ['NODE', 'URL', 'ISSUE']) {
-      expect(referenceLink(ref(kind, 'hrn:agenttask:acme.com:team:AT1.2'), app)).toEqual({ kind: 'text' });
+      expect(referenceLink(ref(kind, 'ama:agenttask:acme.com:team:AT1.2'), app)).toEqual({ kind: 'text' });
     }
   });
 });
@@ -206,12 +206,12 @@ describe('readReferences: what a form posts', () => {
   it('reads the posted list in order, keeping each target exactly', () => {
     const list = [
       { kind: 'ISSUE', target: 'https://github.com/o/r/issues/1', label: 'the bug' },
-      { kind: 'NODE', target: 'hrn:node:acme.com:team:x', label: null },
+      { kind: 'NODE', target: 'ama:node:acme.com:team:x', label: null },
       { kind: 'URL', target: 'https://example.com/‮x', label: '' },
     ];
     expect(readReferences(JSON.stringify(list))).toEqual([
       { kind: 'ISSUE', target: 'https://github.com/o/r/issues/1', label: 'the bug' },
-      { kind: 'NODE', target: 'hrn:node:acme.com:team:x', label: null },
+      { kind: 'NODE', target: 'ama:node:acme.com:team:x', label: null },
       { kind: 'URL', target: 'https://example.com/‮x', label: null },
     ]);
   });

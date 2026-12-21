@@ -10,12 +10,12 @@ import { APP_SHELL_ROW, APP_SHELL_CONTENT } from '$lib/layout/app-shell';
 
 const row = (n: number, over: Record<string, unknown>) => ({
   linkHandle: `handle-${n}`, active: true, createdAt: '2026-12-01T10:00:00Z', attachedByHandle: 'rae',
-  app: { id: `a${n}`, name: `Docs bot ${n}`, urn: `hrn:app:acme.com:docs-bot-${n}` }, ...over,
+  app: { id: `a${n}`, name: `Docs bot ${n}`, urn: `ama:app:acme.com:docs-bot-${n}` }, ...over,
 });
 const ROWS = [
-  row(1, { app: { id: 'a1', name: 'The documentation assistant for the whole customer success organization', urn: 'hrn:app:acme.com:the-documentation-assistant-for-customer-success' }, attachedByHandle: 'a-person-with-a-long-handle' }),
+  row(1, { app: { id: 'a1', name: 'The documentation assistant for the whole customer success organization', urn: 'ama:app:acme.com:the-documentation-assistant-for-customer-success' }, attachedByHandle: 'a-person-with-a-long-handle' }),
   row(2, { app: null, attachedByHandle: null }),
-  row(3, { active: false, app: { id: 'a3', name: 'Old bot', urn: 'hrn:app:acme.com:old-bot' } }),
+  row(3, { active: false, app: { id: 'a3', name: 'Old bot', urn: 'ama:app:acme.com:old-bot' } }),
 ];
 
 export async function mountAppAttachments(target: HTMLElement) {

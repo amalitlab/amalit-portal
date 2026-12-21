@@ -13,7 +13,7 @@ const named = (handle: string, over: Partial<AppLinkRow> = {}): AppLinkRow => ({
   linkHandle: handle,
   active: true,
   createdAt: '2026-12-01T00:00:00Z',
-  app: { id: 'a1', name: 'Docs bot', urn: 'hrn:app:acme.com:docs-bot' },
+  app: { id: 'a1', name: 'Docs bot', urn: 'ama:app:acme.com:docs-bot' },
   attachedByHandle: 'rae',
   ...over,
 });
@@ -72,7 +72,7 @@ describe('the rows', () => {
       await tick();
       const row = m.target.querySelector('tbody tr')!;
       expect(text(row)).toContain('Docs bot');
-      expect(row.querySelector('[title="hrn:app:acme.com:docs-bot"]')).not.toBeNull();
+      expect(row.querySelector('[title="ama:app:acme.com:docs-bot"]')).not.toBeNull();
       expect(text(row)).toContain('rae');
     } finally { m.unmount(); }
   });
@@ -84,13 +84,13 @@ describe('the rows', () => {
       const row = m.target.querySelector('tbody tr')!;
       expect(text(row)).toContain('an App in another organization');
       expect(text(row)).not.toContain('should-not-show');
-      expect(row.querySelector('[title^="hrn:"]')).toBeNull();
+      expect(row.querySelector('[title^="ama:"]')).toBeNull();
       expect(row.querySelector('[data-testid=app-attachment-detach]')).not.toBeNull();
     } finally { m.unmount(); }
   });
 
   it('an inactive attachment carries an Inactive badge and no other row does', async () => {
-    const m = mountComponent(AppAttachments as never, await props(ok([named('h1'), named('h3', { active: false, app: { id: 'a3', name: 'Old bot', urn: 'hrn:app:acme.com:old-bot' } })])));
+    const m = mountComponent(AppAttachments as never, await props(ok([named('h1'), named('h3', { active: false, app: { id: 'a3', name: 'Old bot', urn: 'ama:app:acme.com:old-bot' } })])));
     try {
       await tick();
       const marks = m.target.querySelectorAll('[data-testid=app-attachment-inactive]');
@@ -132,7 +132,7 @@ describe('the rows', () => {
 
 describe('search and entity scope', () => {
   it('finds the Inactive badge by its text, since the cell renders it', async () => {
-    const rows = [named('h1'), named('h3', { active: false, app: { id: 'a3', name: 'Old bot', urn: 'hrn:app:acme.com:old-bot' } })];
+    const rows = [named('h1'), named('h3', { active: false, app: { id: 'a3', name: 'Old bot', urn: 'ama:app:acme.com:old-bot' } })];
     const m = mountComponent(AppAttachments as never, await props(ok(rows)));
     try {
       await tick();
@@ -176,7 +176,7 @@ describe('detaching', () => {
       await tick(3);
       const dialog = document.body.querySelector('[data-testid=app-attachment-detach-dialog]')!;
       expect(text(dialog)).toContain('Docs bot');
-      expect(dialog.querySelector('[title="hrn:app:acme.com:docs-bot"]')).not.toBeNull();
+      expect(dialog.querySelector('[title="ama:app:acme.com:docs-bot"]')).not.toBeNull();
       expect(text(dialog)).toContain('every attachment of this memory to this App');
       expect(posted).toEqual([]);
       button(dialog, 'Cancel')!.click();
@@ -208,7 +208,7 @@ describe('detaching', () => {
       const dialog = document.body.querySelector('[data-testid=app-attachment-detach-dialog]')!;
       expect(text(dialog)).toContain('an App in another organization');
       expect(text(dialog)).toContain('every attachment of this memory to this App');
-      expect(dialog.querySelector('[title^="hrn:"]')).toBeNull();
+      expect(dialog.querySelector('[title^="ama:"]')).toBeNull();
       button(dialog, 'Cancel')!.click();
       await tick(3);
     } finally { m.unmount(); }

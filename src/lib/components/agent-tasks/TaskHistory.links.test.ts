@@ -38,33 +38,33 @@ describe('TaskHistory — link values (portal#1711)', () => {
   });
 
   it('a node URN renders through the shared Urn chip, with its copy controls', () => {
-    const body = frozen('hrn:node:acme.com:reviews:r-1');
-    expect(body).toContain('hrn:');
+    const body = frozen('ama:node:acme.com:reviews:r-1');
+    expect(body).toContain('ama:');
     expect(body).toContain('node:');
     expect(body).toContain('Copy Pull request URN');
-    expect(body).toContain('href="/app/u/hrn:node:acme.com:reviews:r-1"');
+    expect(body).toContain('href="/app/u/ama:node:acme.com:reviews:r-1"');
     // Not the plain-text path: no <code> element holds the value itself (the
     // text path renders `class="break-all font-mono"`, so the old negative —
     // a `class="font-mono"` code — could never match and proved nothing).
-    expect(body).not.toContain('hrn:node:acme.com:reviews:r-1</code>');
+    expect(body).not.toContain('ama:node:acme.com:reviews:r-1</code>');
   });
 
   it('a verdict review node gets the Review-node chip label', () => {
-    const body = html([{ ...base, type: 'review.verdict', payload: { verdict: 'APPROVE', slot: 'BLIND', head: '92bc8add2930', node: 'hrn:node:acme.com:reviews:r-2', receipt: 'https://github.com/o/r/pull/1#issuecomment-1' } }]);
+    const body = html([{ ...base, type: 'review.verdict', payload: { verdict: 'APPROVE', slot: 'BLIND', head: '92bc8add2930', node: 'ama:node:acme.com:reviews:r-2', receipt: 'https://github.com/o/r/pull/1#issuecomment-1' } }]);
     expect(body).toContain('Copy Review node URN');
     expect(body).toContain('Copy Review node URL');
     expect(body).toContain('href="https://github.com/o/r/pull/1#issuecomment-1"');
   });
 
-  it('a non-node URN and hrn:node: garbage are plain text — no chip, no copy controls', () => {
-    const body = frozen('hrn:mem:acme.com:reviews');
+  it('a non-node URN and ama:node: garbage are plain text — no chip, no copy controls', () => {
+    const body = frozen('ama:mem:acme.com:reviews');
     expect(body).not.toContain('Copy');
-    expect(body).toContain('hrn:mem:acme.com:reviews</code>');
+    expect(body).toContain('ama:mem:acme.com:reviews</code>');
     // node-typed garbage: the chip needs the grammar to PARSE, not the prefix.
-    const garbage = frozen('hrn:node:not-a-urn');
+    const garbage = frozen('ama:node:not-a-urn');
     expect(garbage).not.toContain('Copy');
-    expect(garbage).not.toContain('href="/app/u/hrn:node:not-a-urn"');
-    expect(garbage).toContain('hrn:node:not-a-urn</code>');
+    expect(garbage).not.toContain('href="/app/u/ama:node:not-a-urn"');
+    expect(garbage).toContain('ama:node:not-a-urn</code>');
   });
 
   it('a 32-hex supersedes id links to the sibling seat task; a handle stays text', () => {
@@ -88,7 +88,7 @@ describe('TaskHistory — link values (portal#1711)', () => {
     // jsdom measures nothing: the wrapping itself is pinned in real Chromium by
     // scripts/test-task-history-links-layout.mjs (long url, long text, long
     // node-URN chip). Here only the classes that make it wrap are pinned.
-    const longUrn = `hrn:node:acme.com:${'a-very-long-loc-'.repeat(12)}:end`;
+    const longUrn = `ama:node:acme.com:${'a-very-long-loc-'.repeat(12)}:end`;
     expect(frozen(longUrn)).toContain(longUrn.slice(0, 40));
   });
 });

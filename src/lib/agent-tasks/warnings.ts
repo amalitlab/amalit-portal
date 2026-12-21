@@ -1,5 +1,6 @@
 import { t } from '$lib/i18n/t';
 import { isFlatV2, parseUrnV2 } from '$lib/urn/parse-urn';
+import { canonicalUrnScheme, hasUrnType } from '$lib/urn/scheme';
 
 /**
  * portal#1214 — the warnings a task write's response carries
@@ -35,7 +36,7 @@ const str = (x: unknown, max: number): string | null => (typeof x === 'string' &
 
 /** A mapped task's URN is shown only when it is a canonical v2 node URN. */
 function nodeUrn(x: unknown): string | null {
-  if (typeof x !== 'string' || !x.startsWith('hrn:node:') || !isFlatV2(x)) return null;
+  if (typeof x !== 'string' || !hasUrnType(x, 'node') || !isFlatV2(canonicalUrnScheme(x))) return null;
   try {
     return parseUrnV2(x).type === 'node' ? x : null;
   } catch {

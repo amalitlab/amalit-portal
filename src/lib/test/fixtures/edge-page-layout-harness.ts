@@ -21,7 +21,7 @@ export const CONDITIONS = {
 
 export async function mountEdgePage(target: HTMLElement, shape: keyof typeof CONDITIONS, { canWriteMemory = true }: { canWriteMemory?: boolean } = {}) {
   setStubPage('https://example.test/app/memories/m1/nodes/n1/edges/e1', { id: 'm1', nodeId: 'n1', edgeId: 'e1' });
-  const memory = { id: 'm1', urn: 'hrn:mem:example.com:flows' };
+  const memory = { id: 'm1', urn: 'ama:mem:example.com:flows' };
   const edge = {
     id: 'e1', name: 'next.1', loc: 'classify:next-1:act', description: null, isRunnable: false,
     condition: CONDITIONS[shape], priority: 0, data: null,

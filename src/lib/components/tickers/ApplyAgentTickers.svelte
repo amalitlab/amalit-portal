@@ -24,6 +24,7 @@
     already moved to another control (Uma's P2/P3 on #1464).
 -->
 <script module lang="ts">
+  import { sameUrn } from '$lib/urn/scheme';
   // The mount that is showing a panel right now. Client-only: it is set in onMount.
   let live: { id: number; key: string } | null = null;
   let sequence = 0;
@@ -81,7 +82,7 @@
 
   // An error page for this worker, in any of its spellings, is this panel's own refresh having failed.
   const failedHere = (errorAt: string | null) =>
-    errorAt !== null && (errorAt === originKey || errorAt === workerIdentity?.id || (!!workerIdentity?.urn && errorAt === workerIdentity.urn));
+    errorAt !== null && (errorAt === originKey || errorAt === workerIdentity?.id || (!!workerIdentity?.urn && sameUrn(errorAt, workerIdentity.urn)));
 
   const mine = ++sequence;
   const originKey = untrack(() => workerKey);

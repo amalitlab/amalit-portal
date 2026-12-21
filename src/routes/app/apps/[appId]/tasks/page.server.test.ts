@@ -8,7 +8,7 @@ import { selectsFieldPath } from '$lib/test/graphql-selection';
 const request = vi.fn();
 vi.mock('$lib/server/api', () => ({ gqlClient: () => ({ request }) }));
 
-const app = { id: 'app-1', name: 'Team', urn: 'hrn:app:acme.com:team', organizationId: null };
+const app = { id: 'app-1', name: 'Team', urn: 'ama:app:acme.com:team', organizationId: null };
 const gqlError = (code: string) => ({ response: { errors: [{ message: code, extensions: { code } }] } });
 
 beforeEach(() => {
@@ -97,7 +97,7 @@ describe('board loader', () => {
     const answer = (items: unknown[] = [], total = items.length, hasMore = false) => async (q: string) => {
       if (q === AGENT_TASKS_APP_QUERY) return { app };
       if (q === AGENT_TASKS_BOARD_QUERY) return { agentTasksPage: { items, total, hasMore } };
-      if (q === TEAM_ROSTER_QUERY) return { teamRoster: { workers: [{ worker: { id: 'w1', name: 'Dara', urn: 'hrn:worker:acme.com:team:dara' }, role: 'eng', family: 'claude', freeFamilies: [], launchableFamilies: [], unavailableFamilies: [] }] } };
+      if (q === TEAM_ROSTER_QUERY) return { teamRoster: { workers: [{ worker: { id: 'w1', name: 'Dara', urn: 'ama:worker:acme.com:team:dara' }, role: 'eng', family: 'claude', freeFamilies: [], launchableFamilies: [], unavailableFamilies: [] }] } };
       return { app: { members: [{ user: { id: 'u9', handle: 'ana', name: 'Ana' } }] } };
     };
     const boardVars = () => request.mock.calls.filter((c) => c[0] === AGENT_TASKS_BOARD_QUERY).at(-1)![1];
@@ -403,7 +403,7 @@ describe('task loader: handles', () => {
   it('a bare handle is qualified with THIS route’s App and forwarded to the server resolver', async () => {
     request.mockImplementation(async (q: string) => asked(q, detail({ handle: 'AT3.405' })));
     const r = await loadDetail('AT3.405');
-    expect(request).toHaveBeenCalledWith(AGENT_TASK_DETAIL_QUERY, { ref: 'hrn:agenttask:acme.com:team:at3.405' });
+    expect(request).toHaveBeenCalledWith(AGENT_TASK_DETAIL_QUERY, { ref: 'ama:agenttask:acme.com:team:at3.405' });
     expect(r.task).toMatchObject({ id: 't1', handle: 'AT3.405' });
   });
 
@@ -414,7 +414,7 @@ describe('task loader: handles', () => {
       return asked(q, detail({ handle: 'AT3.405' }));
     });
     await loadDetail('AT3.405');
-    expect(request).toHaveBeenCalledWith(AGENT_TASK_DETAIL_QUERY, { ref: 'hrn:agenttask:acme.com:team:at3.405' });
+    expect(request).toHaveBeenCalledWith(AGENT_TASK_DETAIL_QUERY, { ref: 'ama:agenttask:acme.com:team:at3.405' });
     // The first load asks no relations; the section does, by the canonical id.
     expect(request.mock.calls.some((c) => c[0] === TASK_DEPENDENCIES_QUERY)).toBe(false);
     expect(await loadSection('dependencies', 'AT3.405')).toEqual({ kind: 'ok', value: { blockedBy: page, blocks: page } });
@@ -429,14 +429,14 @@ describe('task loader: handles', () => {
 
   it('another App’s qualified handle is a 404 BEFORE any task read — no redirect, same words as unknown', async () => {
     request.mockImplementation(async (q: string) => asked(q, detail({ appId: 'app-2' })));
-    await expect(loadDetail('hrn:agenttask:acme.com:other:AT3')).rejects.toMatchObject({ status: 404, body: { message: 'Task not found' } });
+    await expect(loadDetail('ama:agenttask:acme.com:other:AT3')).rejects.toMatchObject({ status: 404, body: { message: 'Task not found' } });
     expect(request.mock.calls.map((c) => c[0])).not.toContain(AGENT_TASK_DETAIL_QUERY);
   });
 
   it('this App’s qualified handle is forwarded with the handle in lower case (ruling 0278)', async () => {
     request.mockImplementation(async (q: string) => asked(q, detail({ handle: 'AT3' })));
-    await loadDetail('hrn:agenttask:acme.com:team:AT3');
-    expect(request).toHaveBeenCalledWith(AGENT_TASK_DETAIL_QUERY, { ref: 'hrn:agenttask:acme.com:team:at3' });
+    await loadDetail('ama:agenttask:acme.com:team:AT3');
+    expect(request).toHaveBeenCalledWith(AGENT_TASK_DETAIL_QUERY, { ref: 'ama:agenttask:acme.com:team:at3' });
   });
 
   it('an unknown, malformed or unreadable handle answers exactly like an unknown id', async () => {

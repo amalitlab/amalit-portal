@@ -20,12 +20,12 @@ export async function mountSharesPage(target: HTMLElement) {
   ]);
   const shares = [{
     role: 'reader', createdAt: '1789430400000', updatedAt: null, endsAt: null, ended: false,
-    grantee: { id: 'u-2', urn: 'hrn:user:hadronmemory.com:grantee', handle: 'grantee', name: 'Grantee', email: null, avatarUrl: null },
-    grantor: { id: 'owner-1', urn: 'hrn:user:hadronmemory.com:the-grantor-with-a-long-handle', handle: 'holger', name: LONG_GRANTOR },
+    grantee: { id: 'u-2', urn: 'ama:user:hadronmemory.com:grantee', handle: 'grantee', name: 'Grantee', email: null, avatarUrl: null },
+    grantor: { id: 'owner-1', urn: 'ama:user:hadronmemory.com:the-grantor-with-a-long-handle', handle: 'holger', name: LONG_GRANTOR },
   }];
   const props = {
     data: {
-      shareMemory: { id: 'mem-1', name: 'Notes', urn: 'hrn:mem:acme.com:notes', class: 'personal', userId: 'owner-1', shareable: true, canSeeShares: true, shares },
+      shareMemory: { id: 'mem-1', name: 'Notes', urn: 'ama:mem:acme.com:notes', class: 'personal', userId: 'owner-1', shareable: true, canSeeShares: true, shares },
       shares, user: { id: 'owner-1', handle: 'holger', roles: [] }, createForm, roleForm, revokeForm, endForm,
     },
     form: null,

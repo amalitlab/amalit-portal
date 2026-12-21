@@ -9,8 +9,8 @@ import { cloneAgentSchema } from './schema';
 let mounted: Mounted<Record<string, unknown>> | null = null;
 afterEach(() => { mounted?.unmount(); mounted = null; });
 
-const agent = { id: 'agent-1', name: 'Helper', urn: 'hrn:agent:acme.com:helper', description: null, organizationId: 'o', visibility: 'PUBLIC' };
-const targets = [{ id: 'org-2', name: 'Beta', urn: 'hrn:org:beta.com' }];
+const agent = { id: 'agent-1', name: 'Helper', urn: 'ama:agent:acme.com:helper', description: null, organizationId: 'o', visibility: 'PUBLIC' };
+const targets = [{ id: 'org-2', name: 'Beta', urn: 'ama:org:beta.com' }];
 
 let props: Record<string, unknown>;
 async function open(opts: { form?: unknown; targets?: typeof targets; message?: unknown } = {}) {
@@ -32,12 +32,12 @@ describe('#1262 clone page', () => {
     for (const w of ['Grants and subscriptions', 'App installs', 'Secrets and key material', 'AI service configuration', 'App-scoped memories']) {
       expect(root.textContent).toContain(w);
     }
-    expect(root.querySelector('[title="hrn:agent:acme.com:helper"]')).not.toBeNull();
+    expect(root.querySelector('[title="ama:agent:acme.com:helper"]')).not.toBeNull();
   });
   it('preselects a single eligible target, shows its URN, and enables submit', async () => {
     const root = await open();
     expect(root.querySelector<HTMLInputElement>('input[name=target]')!.value).toBe('org-2');
-    expect(root.querySelector('[title="hrn:org:beta.com"]')).not.toBeNull();
+    expect(root.querySelector('[title="ama:org:beta.com"]')).not.toBeNull();
     expect(root.querySelector<HTMLButtonElement>('button[type=submit]')!.disabled).toBe(false);
   });
   it('with no eligible target there is no form, only an explanation', async () => {
@@ -67,7 +67,7 @@ describe('#1262 clone page', () => {
     expect(root.querySelector('#clone-name')!.getAttribute('aria-invalid')).toBe('true');
   });
   it('with several orgs Clone stays enabled and a refused submit shows the target error', async () => {
-    const two = [...targets, { id: 'org-3', name: 'Gamma', urn: 'hrn:org:gamma.com' }];
+    const two = [...targets, { id: 'org-3', name: 'Gamma', urn: 'ama:org:gamma.com' }];
     const sv = await superValidate({ target: '', name: '', slug: '' }, zod4(cloneAgentSchema));
     const root = await open({ targets: two, form: { form: sv, blockers: [] } });
     expect(root.querySelector<HTMLButtonElement>('button[type=submit]')!.disabled).toBe(false);
@@ -83,7 +83,7 @@ describe('#1262 clone page', () => {
     const root = await open({ form: { form: sv, blockers: [] } });
     expect(root.textContent).toContain('Old agent refusal');
     const fresh = await superValidate({ target: 'org-2', name: '', slug: '' }, zod4(cloneAgentSchema), { errors: false });
-    (props as any).data = { agent: { ...agent, id: 'agent-2', name: 'Other', urn: 'hrn:agent:acme.com:other' }, targets, form: fresh };
+    (props as any).data = { agent: { ...agent, id: 'agent-2', name: 'Other', urn: 'ama:agent:acme.com:other' }, targets, form: fresh };
     (props as any).form = null;
     await tick();
     expect(root.textContent).not.toContain('Old agent refusal');

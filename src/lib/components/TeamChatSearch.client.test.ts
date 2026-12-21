@@ -24,7 +24,7 @@ afterEach(() => {
 });
 
 const hit = (seq: number, over: Record<string, unknown> = {}) => ({
-  nodeId: `n${seq}`, urn: `hrn:node:acme.com:team:m${seq}`, seq, channelId: 'c1', channelIncarnation: 1,
+  nodeId: `n${seq}`, urn: `ama:node:acme.com:team:m${seq}`, seq, channelId: 'c1', channelIncarnation: 1,
   body: `body ${seq}`, at: '2026-10-30T10:00:00Z', authorName: 'Ada', ...over,
 });
 const ok = (items: unknown[], over: Record<string, unknown> = {}) => ({
@@ -68,7 +68,7 @@ describe('TeamChatSearch', () => {
     expect(fetchMock.mock.calls[0][0]).toContain('/app/apps/a1/team-chat/search?q=body');
     expect(m.target.textContent).toContain('body 2');
     expect(m.target.textContent).toContain('acme.com:team:m2');
-    expect(m.target.querySelector('a[href*="/app/u/"]')?.getAttribute('href')).toBe('/app/u/hrn:node:acme.com:team:m2');
+    expect(m.target.querySelector('a[href*="/app/u/"]')?.getAttribute('href')).toBe('/app/u/ama:node:acme.com:team:m2');
     expect(q(m, 'none')).toBeNull();
     expect(q(m, 'more')).toBeNull();
   });

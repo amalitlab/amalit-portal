@@ -39,8 +39,8 @@ const forms = (schemas: Parameters<typeof zod4>[0][]) =>
   Promise.all(schemas.map((schema) => superValidate(zod4(schema), { errors: false })));
 
 const reader = { id: 'u2', handle: 'rae', githubUsername: 'rae', name: 'Rae Reader', avatarUrl: null, email: null };
-const agentOne = { id: 'ag1', urn: 'hrn:agent:acme.com:scribe', name: 'Scribe', personaRole: 'writer' };
-const agentTwo = { id: 'ag2', urn: 'hrn:agent:acme.com:critic', name: 'Critic', personaRole: 'reviewer' };
+const agentOne = { id: 'ag1', urn: 'ama:agent:acme.com:scribe', name: 'Scribe', personaRole: 'writer' };
+const agentTwo = { id: 'ag2', urn: 'ama:agent:acme.com:critic', name: 'Critic', personaRole: 'reviewer' };
 
 /** The last mount's props, reactive, so a test can replay a navigation that reuses the page. */
 let lastProps: Record<string, unknown> = {};
@@ -60,14 +60,14 @@ async function mountTab(tab: string, over: { app?: Record<string, unknown>; data
     // portal#2240: every tab already read, as before the first-screen load.
     ...everyTabRead(),
     app: {
-      id: 'a1', urn: 'hrn:app:acme.com:team', name: 'Team', appType: 'WORKSTATION', role: 'OWNER',
+      id: 'a1', urn: 'ama:app:acme.com:team', name: 'Team', appType: 'WORKSTATION', role: 'OWNER',
       surfaces: [], agentId: 'ag1', availableMemberRoles: ['reader'], agent: { ...agentOne, installationPolicy: { memberRoles: ['reader'], maxMembers: 'unlimited' } },
       agents: [agentOne, agentTwo], memberCount: 1,
       createUserPermission: 'DENY', identifyUserMethod: 'USER_ID', sessionTimeoutSeconds: 3600, anonymousTtlDays: 14,
       createdAt: '2026-01-01T00:00:00.000Z',
       ...over.app,
     },
-    org: null, availableAgents: [agentOne, { id: 'ag3', urn: 'hrn:agent:acme.com:extra', name: 'Extra' }],
+    org: null, availableAgents: [agentOne, { id: 'ag3', urn: 'ama:agent:acme.com:extra', name: 'Extra' }],
     staff: [], staffError: false, members: [{ appId: 'a1', userId: 'u2', role: 'reader', user: reader }],
     teamChatMessages: [], teamChatTotal: 0, teamChatError: false, teamFilter: { kind: 'none' }, teamFilterInvalid: false, teamChatRefusal: null,
     appChats: [{ key: 'chats:team', label: 'Team chat' }], chatsError: false,
@@ -282,8 +282,8 @@ describe('Agents tab (#1006)', () => {
     const panel = target.querySelector('#section-agents-body')!;
     expect(panel.querySelector('table')).not.toBeNull();
     const text = panel.textContent!.replace(/\s+/g, '');
-    expect(text).toContain('hrn:agent:acme.com:scribe');
-    expect(text).toContain('hrn:agent:acme.com:critic');
+    expect(text).toContain('ama:agent:acme.com:scribe');
+    expect(text).toContain('ama:agent:acme.com:critic');
   });
 
   it('offers to add an agent that is not installed yet, even with agents installed', async () => {
@@ -327,7 +327,7 @@ describe('Agents tab (#1006)', () => {
   });
 
   it('keeps the canonical install URN, on the primary agent’s row only (P2 from step 5)', async () => {
-    const urn = 'hrn:agent:acme.com:team:scribe';
+    const urn = 'ama:agent:acme.com:team:scribe';
     const target = await mountTab('agents', { app: { installedAgentUrn: urn } });
     const shown = [...target.querySelectorAll('#section-agents-body [data-testid="install-urn"]')];
     expect(shown).toHaveLength(1);
@@ -361,7 +361,7 @@ describe('Agents tab (#1006)', () => {
 // #1043 interim: the primary agent link does not establish the App/viewer's
 // rights on other agents' memories. Do not label them by omission.
 it('App memory filters do not infer read-only access from the primary agent', async () => {
-  const memory = (id: string, name: string) => ({ id, name, urn: `hrn:mem:acme.com:${id}` });
+  const memory = (id: string, name: string) => ({ id, name, urn: `ama:mem:acme.com:${id}` });
   const target = await mountTab('memory', {
     app: { agent: { ...agentOne, memoryItems: [{ id: 'item1', role: 'read-write', memory: memory('roles', 'Roles') }] } },
     data: { appNodes: ['roles', 'notes'].map((id) => ({ id: `node-${id}`, memoryId: id, memory: memory(id, id === 'roles' ? 'Roles' : 'Eng Notes'), nodeType: 'info', loc: id, name: id, tags: [], outgoingEdges: [], incomingEdges: [] })) },
@@ -453,7 +453,7 @@ describe('paged node lists on the App page (#1881)', () => {
 // portal#1142 S8 (hadron-server#2219; Xylon's stamp 6330444824): each install's
 // boot-prompt pointer, joined by agent id, with a per-row panel.
 describe('Agents tab: boot-prompt pointers (portal#1142 S8)', () => {
-  const URN = 'hrn:node:acme.com:team-install:boot';
+  const URN = 'ama:node:acme.com:team-install:boot';
   const bootPointers = { ok: true, byAgent: { ag1: { ref: URN, deleted: false } } };
   const rows = (target: HTMLElement) => [...target.querySelectorAll<HTMLTableRowElement>('#section-agents-body tbody tr')];
   const rowOf = (target: HTMLElement, name: string) => rows(target).find((r) => r.textContent?.includes(name))!;
@@ -519,7 +519,7 @@ describe('Agents tab: boot-prompt pointers (portal#1142 S8)', () => {
 
     const data = lastProps.data as Record<string, unknown>;
     setStubPage('https://example.test/app/apps/a2?tab=agents', { appId: 'a2' });
-    lastProps.data = { ...data, app: { ...(data.app as Record<string, unknown>), id: 'a2', urn: 'hrn:app:acme.com:other' }, bootPointerAppKey: 'a2' };
+    lastProps.data = { ...data, app: { ...(data.app as Record<string, unknown>), id: 'a2', urn: 'ama:app:acme.com:other' }, bootPointerAppKey: 'a2' };
     flushSync();
     await tick(2);
     expect(target.querySelector('#app-agent-pointer-panel')).toBeNull();
@@ -761,7 +761,7 @@ describe('App tab navigation failure feedback (#2288)', () => {
     const data = lastProps.data as Record<string, unknown>;
     const app = data.app as Record<string, unknown>;
     setStubPage('https://example.test/app/apps/a2?tab=chats', { appId: 'a2' });
-    lastProps.data = { ...data, app: { ...app, id: 'a2', urn: 'hrn:app:acme.com:other' } };
+    lastProps.data = { ...data, app: { ...app, id: 'a2', urn: 'ama:app:acme.com:other' } };
     flushSync();
     await tick(4);
     expect(alerts(target)).toHaveLength(0);

@@ -60,8 +60,8 @@ describe('App team chat roster refresh', () => {
           json: async () => failed
             ? { workers: [], loadFailed: true }
             : { workers: [
-                { id: 'w1', urn: 'hrn:worker:acme.com:team:ada' },
-                { id: 'w2', urn: 'hrn:worker:acme.com:team:dara' },
+                { id: 'w1', urn: 'ama:worker:acme.com:team:ada' },
+                { id: 'w2', urn: 'ama:worker:acme.com:team:dara' },
               ], loadFailed: false },
         } as Response;
       }
@@ -266,7 +266,7 @@ describe('Worker agents tab (#1009)', () => {
     return m.target;
   }
   const worker = (over: Record<string, unknown>) => ({
-    id: 'w1', name: 'Ada', urn: 'hrn:worker:acme.com:team:ada', role: 'coordinator', retiredAt: null,
+    id: 'w1', name: 'Ada', urn: 'ama:worker:acme.com:team:ada', role: 'coordinator', retiredAt: null,
     memoryId: 'mem-ada', agent: { id: 'ag-coord', name: 'Coordinator', systemMemoryId: 'mem-sys' }, family: 'claude', hasLiveSession: true, heldByUserId: 'u1', heldAt: '2026-10-01T00:00:00.000Z',
     ...over,
   });
@@ -284,7 +284,7 @@ describe('Worker agents tab (#1009)', () => {
     expect([...target.querySelectorAll('thead th')].map((th) => th.textContent?.trim())).not.toContain('URN');
     const nameCell = target.querySelector('a[href="/app/workers/w1"]')!.closest('td')!;
     // The Urn chip renders its segments as separate elements; compare without the gaps.
-    expect(nameCell.textContent?.replace(/\s+/g, '')).toContain('hrn:worker:acme.com:team:ada');
+    expect(nameCell.textContent?.replace(/\s+/g, '')).toContain('ama:worker:acme.com:team:ada');
   });
 
   it('an active worker you hold: Edit, Open working memory, Open system memory, Open role agent, Release, Retire', async () => {
@@ -325,7 +325,7 @@ describe('Worker agents tab (#1009)', () => {
   it('the menu offers the role agent’s system memory only when the server shows it', async () => {
     const target = await mountStaff([
       worker({}),
-      worker({ id: 'w2', name: 'Bo', urn: 'hrn:worker:acme.com:team:bo', agent: { id: 'ag-x', name: 'X', systemMemoryId: null } }),
+      worker({ id: 'w2', name: 'Bo', urn: 'ama:worker:acme.com:team:bo', agent: { id: 'ag-x', name: 'X', systemMemoryId: null } }),
     ]);
     expect(menuOf(target, 'Ada')).toContainEqual(['Open system memory', '/app/memories/mem-sys']);
     expect(menuOf(target, 'Bo').map(([l]) => l)).not.toContain('Open system memory');
@@ -334,7 +334,7 @@ describe('Worker agents tab (#1009)', () => {
   it('shows a Model family column: the bound family, or a dash when none is shown', async () => {
     const target = await mountStaff([
       worker({}),
-      worker({ id: 'w2', name: 'Bo', urn: 'hrn:worker:acme.com:team:bo', family: null }),
+      worker({ id: 'w2', name: 'Bo', urn: 'ama:worker:acme.com:team:bo', family: null }),
     ]);
     expect(columnTexts(target, 'Model family')).toEqual(['claude', '—']);
   });
@@ -342,9 +342,9 @@ describe('Worker agents tab (#1009)', () => {
   it('shows a Status column that keeps masked apart from idle and never', async () => {
     const target = await mountStaff([
       worker({ id: 'w1', name: 'Ada', hasLiveSession: true }),
-      worker({ id: 'w2', name: 'Bo', urn: 'hrn:worker:acme.com:team:bo', hasLiveSession: false, lastActiveAt: '2026-10-14T10:00:00.000Z' }),
-      worker({ id: 'w3', name: 'Cy', urn: 'hrn:worker:acme.com:team:cy', hasLiveSession: false, lastActiveAt: null }),
-      worker({ id: 'w4', name: 'Dee', urn: 'hrn:worker:acme.com:team:dee', hasLiveSession: null, lastActiveAt: null }),
+      worker({ id: 'w2', name: 'Bo', urn: 'ama:worker:acme.com:team:bo', hasLiveSession: false, lastActiveAt: '2026-10-14T10:00:00.000Z' }),
+      worker({ id: 'w3', name: 'Cy', urn: 'ama:worker:acme.com:team:cy', hasLiveSession: false, lastActiveAt: null }),
+      worker({ id: 'w4', name: 'Dee', urn: 'ama:worker:acme.com:team:dee', hasLiveSession: null, lastActiveAt: null }),
     ]);
     expect(columnTexts(target, 'Status')).toEqual(['Active now', 'Idle', 'No recorded activity', 'Not shown to you']);
   });
@@ -356,7 +356,7 @@ describe('Worker agents tab (#1009)', () => {
 
   it('shows each worker’s current task, linked, with its status; none is a dash', async () => {
     const target = await mountStaff(
-      [worker({}), worker({ id: 'w2', name: 'Bo', urn: 'hrn:worker:acme.com:team:bo' })],
+      [worker({}), worker({ id: 'w2', name: 'Bo', urn: 'ama:worker:acme.com:team:bo' })],
       { kind: 'ok', byWorker: {
         w1: entry({ currentTask: { id: 't9', title: 'Ship the grid', status: 'STARTED' } }),
         w2: entry(),
@@ -368,10 +368,10 @@ describe('Worker agents tab (#1009)', () => {
     expect(columnTexts(target, 'Task')[1]).toBe('—');
   });
 
-  it.each(['Sample Holder', 'hrn:user:acme.com:sample-holder'])('finds a worker by displayed holder identity: %s (#1168)', async (needle) => {
+  it.each(['Sample Holder', 'ama:user:acme.com:sample-holder'])('finds a worker by displayed holder identity: %s (#1168)', async (needle) => {
     const target = await mountStaff([worker({ heldByUserId: 'u9' })], {
       kind: 'ok', byWorker: { w1: entry({ heldBy: {
-        id: 'u9', name: 'Sample Holder', handle: 'sample-holder', urn: 'hrn:user:acme.com:sample-holder',
+        id: 'u9', name: 'Sample Holder', handle: 'sample-holder', urn: 'ama:user:acme.com:sample-holder',
       } }) },
     });
     expect(columnTexts(target, 'Name held by')[0]).toContain('Sample Holder');
@@ -385,12 +385,12 @@ describe('Worker agents tab (#1009)', () => {
   it.each(['self', 'other'])('renders the authorized %s holder name and copyable URN (#1168)', async (kind) => {
     const target = await mountStaff([worker({ heldByUserId: kind === 'self' ? 'u1' : 'u9' })], {
       kind: 'ok', byWorker: { w1: entry({ heldBy: {
-        id: kind === 'self' ? 'u1' : 'u9', name: 'Sample Holder', handle: 'sample-holder', urn: 'hrn:user:acme.com:sample-holder',
+        id: kind === 'self' ? 'u1' : 'u9', name: 'Sample Holder', handle: 'sample-holder', urn: 'ama:user:acme.com:sample-holder',
       } }) },
     });
     const cell = target.querySelector('tbody tr')!;
     expect(columnTexts(target, 'Name held by')[0]).toContain('Sample Holder');
-    expect(cell.querySelector('[title="hrn:user:acme.com:sample-holder"]')).not.toBeNull();
+    expect(cell.querySelector('[title="ama:user:acme.com:sample-holder"]')).not.toBeNull();
   });
 
   it.each([null, { id: 'u9', name: null, handle: null, urn: null }])('keeps a masked holder unnamed and unsearchable (#1168)', async (holder) => {
@@ -398,7 +398,7 @@ describe('Worker agents tab (#1009)', () => {
       kind: 'ok', byWorker: { w1: entry({ heldBy: holder }) },
     });
     expect(columnTexts(target, 'Name held by')[0]).toContain('Held by another member');
-    expect(target.querySelector('[title="hrn:user:acme.com:sample-holder"]')).toBeNull();
+    expect(target.querySelector('[title="ama:user:acme.com:sample-holder"]')).toBeNull();
     const search = target.querySelector<HTMLInputElement>('input[aria-label="Search worker agents"]')!;
     search.value = 'Sample Holder';
     search.dispatchEvent(new Event('input', { bubbles: true }));
@@ -411,15 +411,15 @@ describe('Worker agents tab (#1009)', () => {
   it.each(['self', 'other'])('ignores a %s-hold roster holder whose id is not the hold\'s (#1330)', async (kind) => {
     const target = await mountStaff([worker({ heldByUserId: kind === 'self' ? 'u1' : 'u9' })], {
       kind: 'ok', byWorker: { w1: entry({ heldBy: {
-        id: 'u-other-read', name: 'Wrong Person', handle: 'wrong-person', urn: 'hrn:user:acme.com:wrong-person',
+        id: 'u-other-read', name: 'Wrong Person', handle: 'wrong-person', urn: 'ama:user:acme.com:wrong-person',
       } }) },
     });
     const text = columnTexts(target, 'Name held by')[0];
     expect(text).not.toContain('Wrong Person');
     expect(text).toContain(kind === 'self' ? 'Your name — held by you' : 'Held by another member');
-    expect(target.querySelector('[title="hrn:user:acme.com:wrong-person"]')).toBeNull();
+    expect(target.querySelector('[title="ama:user:acme.com:wrong-person"]')).toBeNull();
     const search = target.querySelector<HTMLInputElement>('input[aria-label="Search worker agents"]')!;
-    for (const q of ['Wrong Person', 'wrong-person', 'hrn:user:acme.com:wrong-person']) {
+    for (const q of ['Wrong Person', 'wrong-person', 'ama:user:acme.com:wrong-person']) {
       search.value = q;
       search.dispatchEvent(new Event('input', { bubbles: true }));
       await tick(2);
@@ -432,7 +432,7 @@ describe('Worker agents tab (#1009)', () => {
       kind: 'ok', byWorker: { w1: entry({ heldBy: null }) },
     });
     expect(columnTexts(target, 'Name held by')[0]).toContain('Your name — held by you');
-    expect(target.querySelector('tbody tr [title^="hrn:user:"]')).toBeNull();
+    expect(target.querySelector('tbody tr [title^="ama:user:"]')).toBeNull();
   });
 
   // portal#1330 BLIND P3: the search text must never carry the cell's fallback copy. A matching holder with no
@@ -440,7 +440,7 @@ describe('Worker agents tab (#1009)', () => {
   it.each(['self', 'other'])('does not search the %s fallback copy of a nameless holder (#1330)', async (kind) => {
     const id = kind === 'self' ? 'u1' : 'u9';
     const target = await mountStaff([worker({ heldByUserId: id })], {
-      kind: 'ok', byWorker: { w1: entry({ heldBy: { id, name: null, handle: null, urn: 'hrn:user:acme.com:sample-holder' } }) },
+      kind: 'ok', byWorker: { w1: entry({ heldBy: { id, name: null, handle: null, urn: 'ama:user:acme.com:sample-holder' } }) },
     });
     const search = target.querySelector<HTMLInputElement>('input[aria-label="Search worker agents"]')!;
     for (const q of ['held by you', 'Your name', 'held by another']) {
@@ -470,7 +470,7 @@ describe('Worker agents tab (#1009)', () => {
   it.each([null, undefined])('does not search an undisclosed holder projection (#1168)', async (heldByUserId) => {
     const target = await mountStaff([worker({ heldByUserId })], {
       kind: 'ok', byWorker: { w1: entry({ heldBy: {
-        id: 'u9', name: 'Sample Holder', handle: 'sample-holder', urn: 'hrn:user:acme.com:sample-holder',
+        id: 'u9', name: 'Sample Holder', handle: 'sample-holder', urn: 'ama:user:acme.com:sample-holder',
       } }) },
     });
     expect(columnTexts(target, 'Name held by')[0]).toBe('—');
@@ -485,7 +485,7 @@ describe('Worker agents tab (#1009)', () => {
   // "Task unavailable": no link, no stale title, unsearchable, and not the "no task" dash.
   it('an unresolved current task is neutral “Task unavailable”, unlinked and unsearchable; a resolved one is found by its handle', async () => {
     const target = await mountStaff(
-      [worker({}), worker({ id: 'w2', name: 'Bo', urn: 'hrn:worker:acme.com:team:bo' }), worker({ id: 'w3', name: 'Cy', urn: 'hrn:worker:acme.com:team:cy' })],
+      [worker({}), worker({ id: 'w2', name: 'Bo', urn: 'ama:worker:acme.com:team:bo' }), worker({ id: 'w3', name: 'Cy', urn: 'ama:worker:acme.com:team:cy' })],
       { kind: 'ok', byWorker: {
         w1: entry({ currentTask: { id: 't9', title: 'Ship the grid', status: 'STARTED', handle: 'AT3.405' } }),
         w2: entry({ currentTask: null, currentTaskUnavailable: true }),
@@ -513,7 +513,7 @@ describe('Worker agents tab (#1009)', () => {
   it('marks a paused worker from the server’s check status, not from pausedUntil alone', async () => {
     const future = '2099-01-01T00:00:00.000Z';
     const target = await mountStaff(
-      [worker({}), worker({ id: 'w2', name: 'Bo', urn: 'hrn:worker:acme.com:team:bo' }), worker({ id: 'w3', name: 'Cy', urn: 'hrn:worker:acme.com:team:cy' })],
+      [worker({}), worker({ id: 'w2', name: 'Bo', urn: 'ama:worker:acme.com:team:bo' }), worker({ id: 'w3', name: 'Cy', urn: 'ama:worker:acme.com:team:cy' })],
       { kind: 'ok', byWorker: {
         w1: entry({ checkStatus: { status: 'PENDING', pendingReason: 'PAUSED' }, pausedUntil: future }),
         // An expired stored timestamp is history: the server says OK, so no badge.
@@ -589,7 +589,7 @@ describe('Worker agents tab (#1009)', () => {
 
   it('a worker the successful roster read did not return is “Not available”, not a quiet dash', async () => {
     const target = await mountStaff(
-      [worker({}), worker({ id: 'w2', name: 'Bo', urn: 'hrn:worker:acme.com:team:bo' })],
+      [worker({}), worker({ id: 'w2', name: 'Bo', urn: 'ama:worker:acme.com:team:bo' })],
       { kind: 'ok', byWorker: { w1: entry() } },
     );
     expect(columnTexts(target, 'Task')).toEqual(['—', 'Not available']);
@@ -609,7 +609,7 @@ describe('Worker agents tab (#1009)', () => {
 
   // Colin P2: a delayed answer for one worker/dialog must not act on another.
   it('a delayed success for Ada does not close Bo’s fresh dialog or its draft', async () => {
-    const target = await mountStaff([worker({}), worker({ id: 'w2', name: 'Bo', urn: 'hrn:worker:acme.com:team:bo' })]);
+    const target = await mountStaff([worker({}), worker({ id: 'w2', name: 'Bo', urn: 'ama:worker:acme.com:team:bo' })]);
     pick(target, 'Ada', 'Pause…');
     await tick(2);
     const adaForm = target.querySelector<HTMLFormElement>('[role="dialog"] form')!;
@@ -633,7 +633,7 @@ describe('Worker agents tab (#1009)', () => {
   });
 
   it('a delayed refusal for Ada does not appear inside Bo’s fresh dialog', async () => {
-    const target = await mountStaff([worker({}), worker({ id: 'w2', name: 'Bo', urn: 'hrn:worker:acme.com:team:bo' })]);
+    const target = await mountStaff([worker({}), worker({ id: 'w2', name: 'Bo', urn: 'ama:worker:acme.com:team:bo' })]);
     pick(target, 'Ada', 'Pause…');
     await tick(2);
     const adaForm = target.querySelector<HTMLFormElement>('[role="dialog"] form')!;
@@ -679,9 +679,9 @@ describe('Worker agents tab (#1009)', () => {
   it('shows who each worker reports to, linked, with a retired target flagged', async () => {
     const target = await mountStaff([
       worker({ id: 'w1', name: 'Ada', reportsToWorkerId: null, reportsToRetired: false }),
-      worker({ id: 'w2', name: 'Bo', urn: 'hrn:worker:acme.com:team:bo', reportsToWorkerId: 'w1', reportsToRetired: false }),
-      worker({ id: 'w3', name: 'Cy', urn: 'hrn:worker:acme.com:team:cy', reportsToWorkerId: 'w4', reportsToRetired: true }),
-      worker({ id: 'w4', name: 'Dee', urn: 'hrn:worker:acme.com:team:dee', retiredAt: '2026-09-01T00:00:00.000Z' }),
+      worker({ id: 'w2', name: 'Bo', urn: 'ama:worker:acme.com:team:bo', reportsToWorkerId: 'w1', reportsToRetired: false }),
+      worker({ id: 'w3', name: 'Cy', urn: 'ama:worker:acme.com:team:cy', reportsToWorkerId: 'w4', reportsToRetired: true }),
+      worker({ id: 'w4', name: 'Dee', urn: 'ama:worker:acme.com:team:dee', retiredAt: '2026-09-01T00:00:00.000Z' }),
     ]);
     expect(columnTexts(target, 'Reports to')).toEqual(['—', 'Ada', 'Dee (retired)', '—']);
     const boRow = target.querySelector('a[href="/app/workers/w2"]')!.closest('tr')!;
@@ -691,10 +691,10 @@ describe('Worker agents tab (#1009)', () => {
   it('sorting by Reports to groups workers under their target, unassigned at the top level', async () => {
     const target = await mountStaff([
       worker({ id: 'w1', name: 'Ada', reportsToWorkerId: null }),
-      worker({ id: 'w2', name: 'Bo', urn: 'hrn:worker:acme.com:team:bo', reportsToWorkerId: 'w5' }),
-      worker({ id: 'w3', name: 'Cy', urn: 'hrn:worker:acme.com:team:cy', reportsToWorkerId: 'w1', heldByUserId: null, heldAt: null }),
-      worker({ id: 'w4', name: 'Dee', urn: 'hrn:worker:acme.com:team:dee', reportsToWorkerId: 'w1' }),
-      worker({ id: 'w5', name: 'Eve', urn: 'hrn:worker:acme.com:team:eve', reportsToWorkerId: null }),
+      worker({ id: 'w2', name: 'Bo', urn: 'ama:worker:acme.com:team:bo', reportsToWorkerId: 'w5' }),
+      worker({ id: 'w3', name: 'Cy', urn: 'ama:worker:acme.com:team:cy', reportsToWorkerId: 'w1', heldByUserId: null, heldAt: null }),
+      worker({ id: 'w4', name: 'Dee', urn: 'ama:worker:acme.com:team:dee', reportsToWorkerId: 'w1' }),
+      worker({ id: 'w5', name: 'Eve', urn: 'ama:worker:acme.com:team:eve', reportsToWorkerId: null }),
     ]);
     const header = [...target.querySelectorAll<HTMLElement>('thead th')].find((th) => th.textContent?.trim().startsWith('Reports to'))!;
     header.querySelector<HTMLElement>('button, [role="button"]')?.click() ?? header.click();
@@ -707,7 +707,7 @@ describe('Worker agents tab (#1009)', () => {
   it('a Last active column renders the date, and absence as a dash', async () => {
     const target = await mountStaff([
       worker({ id: 'w1', name: 'Ada', lastActiveAt: '2026-10-14T10:00:00.000Z' }),
-      worker({ id: 'w2', name: 'Bo', urn: 'hrn:worker:acme.com:team:bo', lastActiveAt: null }),
+      worker({ id: 'w2', name: 'Bo', urn: 'ama:worker:acme.com:team:bo', lastActiveAt: null }),
     ]);
     const cells = columnTexts(target, 'Last active');
     expect(cells[0]).not.toBe('—');
@@ -721,7 +721,7 @@ describe('Worker agents tab (#1009)', () => {
     // (hrn:node:hadronmemory.com:hadron-portal:review:date-column-sorts-by-instant).
     const target = await mountStaff([
       worker({ id: 'w1', name: 'Ada', lastActiveAt: '2026-07-30T22:00:00Z' }),
-      worker({ id: 'w2', name: 'Bo', urn: 'hrn:worker:acme.com:team:bo', lastActiveAt: '2026-07-30T23:00:00+02:00' }),
+      worker({ id: 'w2', name: 'Bo', urn: 'ama:worker:acme.com:team:bo', lastActiveAt: '2026-07-30T23:00:00+02:00' }),
     ]);
     const header = [...target.querySelectorAll<HTMLElement>('thead th')].find((th) => th.textContent?.trim().startsWith('Last active'))!;
     header.querySelector<HTMLElement>('button, [role="button"]')?.click() ?? header.click();
@@ -757,14 +757,14 @@ describe('Worker agents tab (#1009)', () => {
       window.history.replaceState({}, '', '/app/apps/a1?tab=staff');
       const data = await pageData();
       const ada = worker({});
-      const bo = worker({ id: 'w2', name: 'Bo', urn: 'hrn:worker:acme.com:team:bo', retiredAt: '2026-09-01T00:00:00.000Z' });
+      const bo = worker({ id: 'w2', name: 'Bo', urn: 'ama:worker:acme.com:team:bo', retiredAt: '2026-09-01T00:00:00.000Z' });
       const props = reactiveProps({ data: { ...data, user: { id: 'u1' }, initialTab: 'staff', staff: [ada, bo], teamRoster: { kind: 'unavailable' } }, form: null });
       m = mountComponent(Page as never, props as never) as Mounted<Record<string, unknown>>;
       await tick(2);
       pick(m.target, 'Bo', 'Delete verified-unused worker'); await tick();
       const dialog = m.target.querySelector('dialog')!;
       expect(dialog.textContent).toContain('Bo');
-      expect(dialog.textContent?.replace(/\s+/g, '')).toContain('hrn:worker:acme.com:team:bo');
+      expect(dialog.textContent?.replace(/\s+/g, '')).toContain('ama:worker:acme.com:team:bo');
       const form = dialog.querySelector('form')!;
       expect(new FormData(form).get('workerRef')).toBe('w2');
       const checkbox = form.querySelector<HTMLInputElement>('input[type=checkbox]')!;
@@ -819,7 +819,7 @@ describe('Worker agents tab (#1009)', () => {
 
       // SvelteKit replaces the App object on revalidation, even when its ID is unchanged.
       props.data = { ...props.data, app: { ...props.data.app,
-        ...(changesApp ? { id: 'a2', urn: 'hrn:app:acme.com:other', name: 'Other App' } : {}),
+        ...(changesApp ? { id: 'a2', urn: 'ama:app:acme.com:other', name: 'Other App' } : {}),
       } };
       await tick(2);
       if (changesApp) {
@@ -856,7 +856,7 @@ describe('Worker agents tab (#1009)', () => {
   it('picking Retire submits the retire form for THAT worker, uncancelled', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     const requestSubmit = vi.spyOn(HTMLFormElement.prototype, 'requestSubmit').mockImplementation(() => {});
-    const target = await mountStaff([worker({}), worker({ id: 'w2', name: 'Bo', urn: 'hrn:worker:acme.com:team:bo' })]);
+    const target = await mountStaff([worker({}), worker({ id: 'w2', name: 'Bo', urn: 'ama:worker:acme.com:team:bo' })]);
     pick(target, 'Bo', 'Retire');
     await tick(2);
     expect(requestSubmit).toHaveBeenCalledTimes(1);
@@ -869,7 +869,7 @@ describe('Worker agents tab (#1009)', () => {
   it('picking Release submits the release form for THAT worker, asserting the hold the row showed', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true);
     const requestSubmit = vi.spyOn(HTMLFormElement.prototype, 'requestSubmit').mockImplementation(() => {});
-    const target = await mountStaff([worker({}), worker({ id: 'w2', name: 'Bo', urn: 'hrn:worker:acme.com:team:bo', heldByUserId: 'u9' })]);
+    const target = await mountStaff([worker({}), worker({ id: 'w2', name: 'Bo', urn: 'ama:worker:acme.com:team:bo', heldByUserId: 'u9' })]);
     pick(target, 'Bo', 'Force-release');
     await tick(2);
     const form = requestSubmit.mock.contexts[0] as HTMLFormElement;
@@ -908,7 +908,7 @@ describe('Worker agents tab (#1009)', () => {
     ] as const)('a release notice (%s) lands in the %s region that was already mounted and empty', async (outcome, role, text) => {
       vi.spyOn(window, 'confirm').mockReturnValue(true);
       const requestSubmit = vi.spyOn(HTMLFormElement.prototype, 'requestSubmit').mockImplementation(() => {});
-      const target = await mountStaff([worker({}), worker({ id: 'w2', name: 'Bo', urn: 'hrn:worker:acme.com:team:bo', heldByUserId: 'u9' })]);
+      const target = await mountStaff([worker({}), worker({ id: 'w2', name: 'Bo', urn: 'ama:worker:acme.com:team:bo', heldByUserId: 'u9' })]);
       const { before } = regions(target);
       expect(before.map((r) => r.getAttribute('role'))).toEqual(expect.arrayContaining(['status', 'alert']));
       pick(target, 'Bo', 'Force-release');
@@ -936,7 +936,7 @@ describe('Worker agents tab (#1009)', () => {
   it('search still matches the URN, now that it lives in the Name cell', async () => {
     const target = await mountStaff([
       worker({}),
-      worker({ id: 'w2', name: 'Bo', urn: 'hrn:worker:acme.com:team:zeta-slug' }),
+      worker({ id: 'w2', name: 'Bo', urn: 'ama:worker:acme.com:team:zeta-slug' }),
     ]);
     const search = target.querySelector<HTMLInputElement>('input[aria-label="Search worker agents"]')!;
     search.value = 'zeta-slug';
@@ -970,7 +970,7 @@ describe('Worker agents tab (#1009)', () => {
       return m.target;
     }
     const w = (id: string, name: string, over: Record<string, unknown> = {}) =>
-      worker({ id, name, urn: `hrn:worker:acme.com:team:${name.toLowerCase()}`, hasLiveSession: false, ...over });
+      worker({ id, name, urn: `ama:worker:acme.com:team:${name.toLowerCase()}`, hasLiveSession: false, ...over });
     function colTexts(target: HTMLElement, header: string): string[] {
       const ths = [...target.querySelectorAll('thead th')];
       const idx = ths.findIndex((th) => th.textContent?.trim().startsWith(header));
@@ -1306,8 +1306,8 @@ describe('App header (#1010)', () => {
     setStubPage('https://example.test/app/apps/a1', { appId: 'a1' });
     const data = await pageData();
     const teamAgent = {
-      id: 'ag1', name: 'Team Agent', urn: 'hrn:agent:acme.com:team', personaRole: null,
-      memoryItems: [{ role: 'read', memory: { id: 'm1', urn: 'hrn:mem:acme.com:core', name: 'Core' } }],
+      id: 'ag1', name: 'Team Agent', urn: 'ama:agent:acme.com:team', personaRole: null,
+      memoryItems: [{ role: 'read', memory: { id: 'm1', urn: 'ama:mem:acme.com:core', name: 'Core' } }],
     };
     const m = mountComponent(Page as never, {
       data: { ...data, app: { ...data.app, agentId: 'ag1', agent: teamAgent, agents: [teamAgent] } },
@@ -2463,7 +2463,7 @@ describe('App key inventory states (portal#1068)', () => {
 // portal#1148 (hadron-server#2089): a roster the server WITHHOLDS (null) is not an empty roster,
 // not a failed fetch, and not "no agent". Each known-empty control keeps its existing copy.
 describe('withheld App rosters (portal#1148)', () => {
-  const agent = { id: 'ag1', urn: 'hrn:agent:acme.com:coordinator', name: 'Coordinator', personaRole: 'coordinator' };
+  const agent = { id: 'ag1', urn: 'ama:agent:acme.com:coordinator', name: 'Coordinator', personaRole: 'coordinator' };
   async function mountTab(tab: string, appOver: Record<string, unknown>, dataOver: Record<string, unknown> = {}) {
     setStubPage(`https://example.test/app/apps/a1?tab=${tab}`, { appId: 'a1' });
     const data = await pageData();
@@ -2503,7 +2503,7 @@ describe('withheld App rosters (portal#1148)', () => {
   });
 
   it('Human Team: withheld members say so — not "No members yet.", not a failed fetch, no count, no add form', async () => {
-    const panel = await mountTab('members', { agent: { id: 'ag1', urn: 'hrn:agent:acme.com:coordinator', name: 'Coordinator', installationPolicy: { maxMembers: 'unlimited', memberRoles: ['member'] } }, agents: [agent] }, { members: [], membersError: false, membersWithheld: true });
+    const panel = await mountTab('members', { agent: { id: 'ag1', urn: 'ama:agent:acme.com:coordinator', name: 'Coordinator', installationPolicy: { maxMembers: 'unlimited', memberRoles: ['member'] } }, agents: [agent] }, { members: [], membersError: false, membersWithheld: true });
     expect(panel.textContent).toContain('The members of this App aren’t visible to you.');
     expect(panel.textContent).not.toContain('No members yet.');
     expect(panel.textContent).not.toContain('could not be loaded');
@@ -2599,7 +2599,7 @@ describe('App AI configuration readback lifecycle', () => {
           agents: [{ id: 'ag1', name: 'Bot' }], organizationId: 'o1',
         },
         appChats: [{ key: AGENT_CHAT_KEY, label: 'Bot' }],
-        org: { id: 'o1', name: 'Acme', urn: 'hrn:org:acme.com' }, orgMembers: [{ user: { id: 'u1' }, role: 'ADMIN' }],
+        org: { id: 'o1', name: 'Acme', urn: 'ama:org:acme.com' }, orgMembers: [{ user: { id: 'u1' }, role: 'ADMIN' }],
       },
       form: null,
     }) as never) as Mounted<Record<string, unknown>>;
@@ -3525,8 +3525,8 @@ describe('Cast role follows the selected Agent (#1319)', () => {
     setStubPage('https://example.test/app/apps/a1?tab=staff', { appId: 'a1' });
     const data = await pageData();
     Object.assign(data.app, { agents: [
-      { id: 'agent-a', name: 'Portal Engineer', urn: 'hrn:agent:acme.com:portal', personaRole: 'portal-engineer' },
-      { id: 'agent-b', name: 'QA Engineer', urn: 'hrn:agent:acme.com:qa', personaRole: 'qa-engineer' },
+      { id: 'agent-a', name: 'Portal Engineer', urn: 'ama:agent:acme.com:portal', personaRole: 'portal-engineer' },
+      { id: 'agent-b', name: 'QA Engineer', urn: 'ama:agent:acme.com:qa', personaRole: 'qa-engineer' },
     ] });
     data.initialTab = 'staff';
     const m = mountComponent(Page as never, { data, form: null } as never) as Mounted<Record<string, unknown>>;
@@ -3548,7 +3548,7 @@ describe('Cast role follows the selected Agent (#1319)', () => {
       agent.dispatchEvent(new Event('change', { bubbles: true }));
       await tick(2);
       expect(role.textContent).toContain(expected);
-      const expectedUrn = id === 'agent-a' ? 'hrn:agent:acme.com:portal' : id === 'agent-b' ? 'hrn:agent:acme.com:qa' : null;
+      const expectedUrn = id === 'agent-a' ? 'ama:agent:acme.com:portal' : id === 'agent-b' ? 'ama:agent:acme.com:qa' : null;
       const urnCopies = form.querySelectorAll('button[title="Copy URN"]');
       expect(urnCopies).toHaveLength(expectedUrn ? 1 : 0);
       if (expectedUrn) expect(form.querySelector(`span[title="${expectedUrn}"]`)).not.toBeNull();
@@ -3562,7 +3562,7 @@ describe('Cast role follows the selected Agent (#1319)', () => {
   it('keeps the Cast button focusable (aria-disabled, not disabled) while casting', async () => {
     setStubPage('https://example.test/app/apps/a1?tab=staff', { appId: 'a1' });
     const data = await pageData();
-    Object.assign(data.app, { agents: [{ id: 'agent-a', name: 'Portal Engineer', urn: 'hrn:agent:acme.com:portal', personaRole: 'portal-engineer' }] });
+    Object.assign(data.app, { agents: [{ id: 'agent-a', name: 'Portal Engineer', urn: 'ama:agent:acme.com:portal', personaRole: 'portal-engineer' }] });
     data.initialTab = 'staff';
     Object.assign(data.castWorkerForm.data, { agentId: 'agent-a', name: 'Probe', reporting: 'none' });
     const m = mountComponent(Page as never, { data, form: null } as never) as Mounted<Record<string, unknown>>;
@@ -3598,8 +3598,8 @@ describe('Cast role follows the selected Agent (#1319)', () => {
     setStubPage('https://example.test/app/apps/a1?tab=staff', { appId: 'a1' });
     const data = await pageData();
     Object.assign(data.app, { agents: [
-      { id: 'roleless', name: 'Changed Agent', urn: 'hrn:agent:acme.com:changed', personaRole },
-      { id: 'valid', name: 'Portal Engineer', urn: 'hrn:agent:acme.com:portal', personaRole: 'portal-engineer' },
+      { id: 'roleless', name: 'Changed Agent', urn: 'ama:agent:acme.com:changed', personaRole },
+      { id: 'valid', name: 'Portal Engineer', urn: 'ama:agent:acme.com:portal', personaRole: 'portal-engineer' },
     ] });
     data.initialTab = 'staff';
     Object.assign(data.castWorkerForm.data, { agentId: 'roleless' });
@@ -3612,7 +3612,7 @@ describe('Cast role follows the selected Agent (#1319)', () => {
     expect(form.querySelector('#castRole')?.textContent).toContain('This agent has no role. Choose a different agent.');
     expect(form.querySelector('#castRole')?.textContent).not.toContain('Select an agent');
     expect(form.querySelector('[name="role"]')).toBeNull();
-    expect(form.querySelector('span[title="hrn:agent:acme.com:changed"]')).not.toBeNull();
+    expect(form.querySelector('span[title="ama:agent:acme.com:changed"]')).not.toBeNull();
   });
 
 });
@@ -3622,7 +3622,7 @@ describe('adding an App memory (#487)', () => {
   async function memoryPage(role: string, installed = true, members: { role: string; user: { id: string } }[] | null = [{ role, user: { id: 'u1' } }]) {
     setStubPage('http://localhost/app/apps/a1?tab=memory', { appId: 'a1' });
     const data = await pageData();
-    return { ...data, createMemoryForm: await superValidate(zod4(createAppMemorySchema),{id:'createAppMemory:a1',errors:false}), attachMemoryForm: await superValidate(zod4(attachAppMemorySchema),{id:'attachAppMemory:a1',errors:false}), createOwnMemoryForm: await superValidate(zod4(createOwnAppMemorySchema),{id:'createOwnAppMemory:a1',errors:false}), canCreateMemory: role === 'OWNER' || role === 'ADMIN', initialTab: 'memory', currentUserId: 'u1', org: members === null ? null : { id:'o1',name:'Acme',urn:'hrn:org:acme.com',members }, app: {...data.app, organizationId: members === null ? null : 'o1',agents:installed?[{id:'ag1',name:'Role',urn:'hrn:agent:acme.com:role'}]:[]}, appMemories: [{id:'m1',name:'Project notes',urn:'hrn:mem:acme.com:notes',class:'app',appId:'a1'}] };
+    return { ...data, createMemoryForm: await superValidate(zod4(createAppMemorySchema),{id:'createAppMemory:a1',errors:false}), attachMemoryForm: await superValidate(zod4(attachAppMemorySchema),{id:'attachAppMemory:a1',errors:false}), createOwnMemoryForm: await superValidate(zod4(createOwnAppMemorySchema),{id:'createOwnAppMemory:a1',errors:false}), canCreateMemory: role === 'OWNER' || role === 'ADMIN', initialTab: 'memory', currentUserId: 'u1', org: members === null ? null : { id:'o1',name:'Acme',urn:'ama:org:acme.com',members }, app: {...data.app, organizationId: members === null ? null : 'o1',agents:installed?[{id:'ag1',name:'Role',urn:'ama:agent:acme.com:role'}]:[]}, appMemories: [{id:'m1',name:'Project notes',urn:'ama:mem:acme.com:notes',class:'app',appId:'a1'}] };
   }
   const mountPage = async (data: unknown) => { const m=mountComponent(Page as never,{data,form:null} as never) as Mounted<Record<string,unknown>>;mounted.push(m);await tick();return m; };
   const textOf = (b: Element) => b.textContent?.trim();
@@ -3631,7 +3631,7 @@ describe('adding an App memory (#487)', () => {
   it('lists each memory with its URN and class', async () => {
     const m=await mountPage(await memoryPage('OWNER'));
     expect(m.target.textContent).toContain('Project notes');
-    expect(m.target.querySelector('[title="hrn:mem:acme.com:notes"]')).not.toBeNull();
+    expect(m.target.querySelector('[title="ama:mem:acme.com:notes"]')).not.toBeNull();
     expect(m.target.querySelector('select[name=memoryClass],input[name=memoryRef]')).toBeNull();
   });
   it('puts the Add memory button in the table footer, left of the page-size dropdown', async () => {
@@ -3707,13 +3707,13 @@ describe('adding an App memory (#487)', () => {
 });
 
 describe('App memory scope inventory (#1043)', () => {
-  const scopeRow = (id: string, kind = 'AGENT_LINK', viewerCanWrite = true) => ({ memoryId: id, memoryUrn: `hrn:mem:acme.com:${id}`, name: `Scope ${id}`, class: 'knowledge', viewerCanWrite, sources: [{ kind, agentId: kind === 'TEAM_SPACE' ? null : 'withheld-agent' }] });
+  const scopeRow = (id: string, kind = 'AGENT_LINK', viewerCanWrite = true) => ({ memoryId: id, memoryUrn: `ama:mem:acme.com:${id}`, name: `Scope ${id}`, class: 'knowledge', viewerCanWrite, sources: [{ kind, agentId: kind === 'TEAM_SPACE' ? null : 'withheld-agent' }] });
   async function showSettings(scope: unknown) {
     setStubPage('https://example.test/app/apps/a1?tab=settings', { appId: 'a1' });
     const data = { ...await pageData(), initialTab: 'settings', appMemoryScope: scope };
     // A participant App with two Agents. The deprecated first Agent has a
     // misleading write role; the new inventory must follow the leaf projection.
-    Object.assign(data.app, { agent: { id: 'first', name: 'First', memoryItems: [{ role: 'read-write', memory: { id: 'old', urn: 'hrn:mem:acme.com:old', name: 'OLD FIRST ONLY' } }] }, agents: [{ id: 'first', name: 'First' }, { id: 'role-agent', name: 'Engineer' }] });
+    Object.assign(data.app, { agent: { id: 'first', name: 'First', memoryItems: [{ role: 'read-write', memory: { id: 'old', urn: 'ama:mem:acme.com:old', name: 'OLD FIRST ONLY' } }] }, agents: [{ id: 'first', name: 'First' }, { id: 'role-agent', name: 'Engineer' }] });
     const m = mountComponent(Page as never, { data, form: null } as never) as Mounted<Record<string, unknown>>;
     mounted.push(m); await tick(3);
     const button = [...m.target.querySelectorAll('button')].find(b => b.textContent?.includes('Accessible Memories'));
@@ -3922,8 +3922,8 @@ it('portal#1624 QA restores the newer composer focus after the keyed route destr
 // org App and a user-owned one alike. Description is no longer a column for either.
 describe('App memories list wiring (portal#1469)', () => {
   const memoryRows = [
-    { id: 'm1', urn: 'hrn:mem:acme.com:m1', name: 'First', class: 'app', appId: 'a1' },
-    { id: 'm2', urn: 'hrn:mem:acme.com:m2', name: 'Second', class: 'personal', appId: 'a1' },
+    { id: 'm1', urn: 'ama:mem:acme.com:m1', name: 'First', class: 'app', appId: 'a1' },
+    { id: 'm2', urn: 'ama:mem:acme.com:m2', name: 'Second', class: 'personal', appId: 'a1' },
   ];
   async function mountMemoryTab(app: Record<string, unknown>): Promise<HTMLElement> {
     setStubPage('https://example.test/app/apps/a1?tab=memory', { appId: 'a1' });
@@ -3957,7 +3957,7 @@ describe('Cast reporting choice (#1149)', () => {
     setStubPage('https://example.test/app/apps/a1?tab=staff', { appId: 'a1' });
     const data = await pageData();
     Object.assign(data.app, { agents: [
-      { id: 'agent-a', name: 'Portal Engineer', urn: 'hrn:agent:acme.com:portal', personaRole: 'portal-engineer' },
+      { id: 'agent-a', name: 'Portal Engineer', urn: 'ama:agent:acme.com:portal', personaRole: 'portal-engineer' },
     ] });
     if (staff) (data as { staff: unknown }).staff = staff;
     data.initialTab = 'staff';
@@ -4013,8 +4013,8 @@ describe('Cast reporting choice (#1149)', () => {
 
   it('choosing a worker reveals the picker of ACTIVE workers only, with the URN under the name', async () => {
     const { form } = await openCast([
-      { id: 'w1', name: 'Ada', urn: 'hrn:worker:acme.com:team:ada', role: 'coordinator', retiredAt: null },
-      { id: 'w2', name: 'Old', urn: 'hrn:worker:acme.com:team:old', role: 'qa', retiredAt: '2026-09-01T00:00:00.000Z' },
+      { id: 'w1', name: 'Ada', urn: 'ama:worker:acme.com:team:ada', role: 'coordinator', retiredAt: null },
+      { id: 'w2', name: 'Old', urn: 'ama:worker:acme.com:team:old', role: 'qa', retiredAt: '2026-09-01T00:00:00.000Z' },
     ]);
     reportsBox(form).click();
     await tick(2);
@@ -4025,12 +4025,12 @@ describe('Cast reporting choice (#1149)', () => {
     pick.value = 'w1';
     pick.dispatchEvent(new Event('change', { bubbles: true }));
     await tick(2);
-    expect(form.querySelector('span[title="hrn:worker:acme.com:team:ada"]')).not.toBeNull();
+    expect(form.querySelector('span[title="ama:worker:acme.com:team:ada"]')).not.toBeNull();
   });
 
   it('unchecking hides the picker, clears the picked worker, and submits only the No team arm', async () => {
     const { form } = await openCast([
-      { id: 'w1', name: 'Ada', urn: 'hrn:worker:acme.com:team:ada', role: 'coordinator', retiredAt: null },
+      { id: 'w1', name: 'Ada', urn: 'ama:worker:acme.com:team:ada', role: 'coordinator', retiredAt: null },
     ]);
     reportsBox(form).click();
     await tick(2);
@@ -4053,7 +4053,7 @@ describe('Cast reporting choice (#1149)', () => {
 
   it('a refused cast keeps the user’s choice for correction and shows the server’s sentence', async () => {
     const { m, form } = await openCast([
-      { id: 'w1', name: 'Ada', urn: 'hrn:worker:acme.com:team:ada', role: 'coordinator', retiredAt: null },
+      { id: 'w1', name: 'Ada', urn: 'ama:worker:acme.com:team:ada', role: 'coordinator', retiredAt: null },
     ]);
     (form.querySelector('[name="agentId"]') as HTMLSelectElement).value = 'agent-a';
     form.querySelector('[name="agentId"]')!.dispatchEvent(new Event('change', { bubbles: true }));
@@ -4083,8 +4083,8 @@ describe('Cast reporting choice (#1149)', () => {
 
 describe('Cast composer lifecycle (#1149, late result crosses App navigation)', () => {
   const AGENTS = [
-    { id: 'agent-a', name: 'Portal Engineer', urn: 'hrn:agent:acme.com:portal', personaRole: 'portal-engineer' },
-    { id: 'agent-b', name: 'Server Engineer', urn: 'hrn:agent:acme.com:server', personaRole: 'server-engineer' },
+    { id: 'agent-a', name: 'Portal Engineer', urn: 'ama:agent:acme.com:portal', personaRole: 'portal-engineer' },
+    { id: 'agent-b', name: 'Server Engineer', urn: 'ama:agent:acme.com:server', personaRole: 'server-engineer' },
   ];
   async function dataFor(appId: string) {
     setStubPage(`https://example.test/app/apps/${appId}?tab=staff`, { appId });
@@ -4901,7 +4901,7 @@ describe('Cast composer lifecycle (#1149, late result crosses App navigation)', 
 
   // portal#1715 S3.
   describe('the agent list in the composer', () => {
-    const IMPORTER = { id: 'ag0', name: 'Alpha', urn: 'hrn:agent:acme.com:alpha' };
+    const IMPORTER = { id: 'ag0', name: 'Alpha', urn: 'ama:agent:acme.com:alpha' };
     async function selectOf(installMarks: Record<string, unknown>) {
       const data = await dataFor('a1');
       const m = mountComponent(Page as never, reactiveProps({ data: { ...data, installMarks }, form: null }) as never) as Mounted<Record<string, unknown>>;
@@ -4934,7 +4934,7 @@ describe('Roster placement readback (#1149)', () => {
     setStubPage('https://example.test/app/apps/a1?tab=staff', { appId: 'a1' });
     const data = await pageData();
     (data as { staff: unknown }).staff = placements.map((teamPlacement, i) => ({
-      id: `w${i}`, name: `Worker${i}`, urn: `hrn:worker:acme.com:team:worker${i}`, role: 'qa',
+      id: `w${i}`, name: `Worker${i}`, urn: `ama:worker:acme.com:team:worker${i}`, role: 'qa',
       retiredAt: null, reportsToWorkerId: null, reportsToRetired: false, teamPlacement,
     }));
     data.initialTab = 'staff';
@@ -4954,8 +4954,8 @@ describe('Roster placement readback (#1149)', () => {
 });
 
 describe('Install on a derived row: its result belongs to one App window (#1684, LOCAL on #1714)', () => {
-  const BETA = { id: 'ag1', urn: 'hrn:agent:acme.com:beta', name: 'Beta', personaRole: null };
-  const IMPORTER = { id: 'ag0', name: 'Alpha', urn: 'hrn:agent:acme.com:alpha' };
+  const BETA = { id: 'ag1', urn: 'ama:agent:acme.com:beta', name: 'Beta', personaRole: null };
+  const IMPORTER = { id: 'ag0', name: 'Alpha', urn: 'ama:agent:acme.com:alpha' };
   const LINKED = 'Agent linked.';
   const REFUSED = 'That agent cannot be installed.';
   async function dataFor(appId: string) {
@@ -5320,10 +5320,10 @@ describe('Install on a derived row: its result belongs to one App window (#1684,
 // disabled attribute alone wouldn't show a write didn't go out, because the row's
 // actions reach `requestSubmit()`, which ignores disabled controls.
 describe('one agent write at a time on the Agents tab (portal#1715)', () => {
-  const BETA = { id: 'ag1', urn: 'hrn:agent:acme.com:beta', name: 'Beta', personaRole: null };
-  const DELTA = { id: 'ag3', urn: 'hrn:agent:acme.com:delta', name: 'Delta', personaRole: null };
-  const GAMMA = { id: 'ag2', urn: 'hrn:agent:acme.com:gamma', name: 'Gamma' };
-  const IMPORTER = { id: 'ag0', name: 'Alpha', urn: 'hrn:agent:acme.com:alpha' };
+  const BETA = { id: 'ag1', urn: 'ama:agent:acme.com:beta', name: 'Beta', personaRole: null };
+  const DELTA = { id: 'ag3', urn: 'ama:agent:acme.com:delta', name: 'Delta', personaRole: null };
+  const GAMMA = { id: 'ag2', urn: 'ama:agent:acme.com:gamma', name: 'Gamma' };
+  const IMPORTER = { id: 'ag0', name: 'Alpha', urn: 'ama:agent:acme.com:alpha' };
   async function mountAgents() {
     vi.stubGlobal('fetch', vi.fn(async (url) => ({ ok: true, json: async () => String(url).includes('/customisation?') ? { list: { state: 'not-shown' }, original: { state: 'not-shown' }, replacement: { state: 'not-shown' } } : {} }) as Response));
     setStubPage('https://example.test/app/apps/a1?tab=agents', { appId: 'a1' });
@@ -5462,8 +5462,8 @@ describe('one agent write at a time on the Agents tab (portal#1715)', () => {
 
 // #1776: real Superforms callbacks, held across a reused Page's App change.
 describe('Link and Unlink answers belong to their App visit (#1776)', () => {
-  const DELTA = { id: 'ag3', urn: 'hrn:agent:acme.com:delta', name: 'Delta', personaRole: null };
-  const GAMMA = { id: 'ag2', urn: 'hrn:agent:acme.com:gamma', name: 'Gamma' };
+  const DELTA = { id: 'ag3', urn: 'ama:agent:acme.com:delta', name: 'Delta', personaRole: null };
+  const GAMMA = { id: 'ag2', urn: 'ama:agent:acme.com:gamma', name: 'Gamma' };
   type Kind = 'link' | 'unlink';
   type Outcome = 'success' | 'refusal' | 'error' | 'redirect';
   async function dataFor(appId: string) {
@@ -5843,7 +5843,7 @@ describe('App page results are announced in persistent live regions (portal#2375
     window.history.replaceState({}, '', '/app/apps/a1?tab=staff');
     const data = await pageData();
     const staff = [{
-      id: 'w1', name: 'Ada', urn: 'hrn:worker:acme.com:team:ada', role: 'coordinator', retiredAt: null,
+      id: 'w1', name: 'Ada', urn: 'ama:worker:acme.com:team:ada', role: 'coordinator', retiredAt: null,
       memoryId: 'mem-ada', agent: { id: 'ag-coord', name: 'Coordinator', systemMemoryId: 'mem-sys' }, family: 'claude', hasLiveSession: true, heldByUserId: 'u1', heldAt: '2026-10-01T00:00:00.000Z',
     }];
     const props = reactiveProps<Record<string, unknown>>({ data: { ...data, user: { id: 'u1' }, initialTab: 'staff', staff, teamRoster: { kind: 'unavailable' } }, form: null });

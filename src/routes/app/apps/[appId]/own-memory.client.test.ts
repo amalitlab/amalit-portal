@@ -56,13 +56,13 @@ describe('portal#2634 own memory in the Add memory dialog', () => {
       (m.target.querySelector('[data-testid=app-memory-own-personal]') as HTMLElement).click();
       await tick(3);
       const form = m.target.querySelector('form[action="?/createOwnMemory"]') as HTMLFormElement;
-      const created = { id: 'm9', urn: 'hrn:mem:alice:tutor-alice-private-2', name: 'tutor-alice-private-2' };
+      const created = { id: 'm9', urn: 'ama:mem:alice:tutor-alice-private-2', name: 'tutor-alice-private-2' };
       await submitEnhancedWithResult(form, { type: 'success', status: 200, data: { form: { ...ownForm, valid: true, posted: true, data: { _kind: 'createOwnAppMemory', memoryClass: 'personal', agentId: 'ag1' }, message: { type: 'success', text: 'Memory created.', created } } } });
       await tick(3);
       const region = m.target.querySelector('[role=status]')!;
       expect(region.textContent).toContain('tutor-alice-private-2');
       expect(region.querySelector('a')?.getAttribute('href')).toBe('/app/memories/m9');
-      expect(region.querySelectorAll('[title="hrn:mem:alice:tutor-alice-private-2"]').length).toBe(1);
+      expect(region.querySelectorAll('[title="ama:mem:alice:tutor-alice-private-2"]').length).toBe(1);
       await open(m);
       (m.target.querySelector('[data-testid=app-memory-own-personal]') as HTMLElement).click();
       await tick(3);

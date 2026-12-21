@@ -27,11 +27,11 @@ const NODE = {
   objectType: null, ownerRepo: null, role: null,
   isRunnable: false, createdAt: '2026-10-01T00:00:00Z', updatedAt: '2026-10-01T00:00:00Z',
   outgoingEdges: [], incomingEdges: [],
-  memory: { id: 'mem-A', urn: 'hrn:mem:acme.com:mem-a' },
+  memory: { id: 'mem-A', urn: 'ama:mem:acme.com:mem-a' },
 };
 const PARENT = {
   canWriteMemory: true,
-  graph: { id: 'mem-A', urn: 'hrn:mem:acme.com:mem-a', name: 'Mem A', class: 'org', isEncrypted: false, schema: null },
+  graph: { id: 'mem-A', urn: 'ama:mem:acme.com:mem-a', name: 'Mem A', class: 'org', isEncrypted: false, schema: null },
   graphNodes: [{ id: 'leaf-pk', memoryId: 'mem-A', loc: 'foo', name: 'Foo', nodeType: 'info', tags: [] }],
   isConsumerMode: false,
   activeOrgId: 'org-1',
@@ -39,7 +39,7 @@ const PARENT = {
 };
 const HREF = 'http://localhost/app/memories/mem-A/nodes/leaf-pk';
 /** A valid node URN in another memory: the one case that swaps Location for the full-URN field. */
-const FOREIGN = 'hrn:node:other.com:mem-b:flows:landing';
+const FOREIGN = 'ama:node:other.com:mem-b:flows:landing';
 
 const mounted: Array<Mounted<Record<string, unknown>>> = [];
 beforeEach(() => {
@@ -140,6 +140,6 @@ describe('portal#3300: pasting a full node URN of another memory into Move → L
     location.dispatchEvent(new Event('input', { bubbles: true }));
     await settle();
     expect(m.target.textContent).not.toContain('Destination node URN');
-    expect(submitted(m.target)).toBe('hrn:node:acme.com:mem-a:flows:landing');
+    expect(submitted(m.target)).toBe('ama:node:acme.com:mem-a:flows:landing');
   });
 });

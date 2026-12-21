@@ -70,7 +70,7 @@ const MEMORY_TABS = { 'orgs-memories-personal': 'personal', 'orgs-memories-org':
 
 async function mountMemories(target: HTMLElement, kind: keyof typeof MEMORY_TABS) {
   const memory = (i: number) => ({
-    id: `m${i}`, name: i === 0 ? 'Notes' : LONG_MEMORY_NAME, urn: `hrn:mem:example.test:memory-${i}`, visibility: 'ORGANIZATION', source: { id: 'src' }, readBranch: 'main',
+    id: `m${i}`, name: i === 0 ? 'Notes' : LONG_MEMORY_NAME, urn: `ama:mem:example.test:memory-${i}`, visibility: 'ORGANIZATION', source: { id: 'src' }, readBranch: 'main',
     lastSyncedAt: '2026-11-01T02:04:36Z', vectorIndexEnabled: true, embeddingSource: 'LOCAL', class: 'personal',
   });
   const [subscribeForm, deleteForm, syncAllForm, unsubscribeForm] = await Promise.all(
@@ -78,7 +78,7 @@ async function mountMemories(target: HTMLElement, kind: keyof typeof MEMORY_TABS
   );
   const items = [memory(0), memory(1), memory(2)];
   const data = {
-    org: { id: 'org1', name: 'Acme', urn: 'hrn:org:example.test:acme', memories: items, subscriptions: items.map((m) => ({ id: `s${m.id}`, role: 'CONTRIBUTOR', memory: m })) },
+    org: { id: 'org1', name: 'Acme', urn: 'ama:org:example.test:acme', memories: items, subscriptions: items.map((m) => ({ id: `s${m.id}`, role: 'CONTRIBUTOR', memory: m })) },
     systemMemories: [], availableMemories: [], personalMemories: items,
     systemMemoriesDegraded: false, personalMemoriesDegraded: false, availableMemoriesDegraded: false,
     initialTab: MEMORY_TABS[kind],
@@ -95,13 +95,13 @@ async function mountMemories(target: HTMLElement, kind: keyof typeof MEMORY_TABS
 async function mountApps(target: HTMLElement) {
   const deleteForm = await superValidate(zod4(deleteOrgAppSchema as never), { errors: false });
   const apps = [1, 2, 3].map((i) => ({
-    id: `a${i}`, name: i === 1 ? LONG_APP_NAME : `App ${i}`, urn: `hrn:app:example.test:app-${i}`,
+    id: `a${i}`, name: i === 1 ? LONG_APP_NAME : `App ${i}`, urn: `ama:app:example.test:app-${i}`,
     organizationId: 'org1', appType: 'WORKSTATION', role: 'OWNER', description: null, agentTools: [], expiresAt: null,
     createUserPermission: 'EXPLICIT', identifyUserMethod: 'SECRET', sessionTimeoutSeconds: 86400, anonymousTtlDays: 30,
-    agentId: 'ag1', agent: { id: 'ag1', name: LONG_AGENT_NAME, urn: 'hrn:agent:example.test:agent' },
+    agentId: 'ag1', agent: { id: 'ag1', name: LONG_AGENT_NAME, urn: 'ama:agent:example.test:agent' },
   }));
   const data = {
-    org: { id: 'org1', name: 'Acme', urn: 'hrn:org:example.test:acme' }, apps, keyCounts: Object.fromEntries(apps.map((a, i) => [a.id, { kind: 'ok', count: 12 + i }])),
+    org: { id: 'org1', name: 'Acme', urn: 'ama:org:example.test:acme' }, apps, keyCounts: Object.fromEntries(apps.map((a, i) => [a.id, { kind: 'ok', count: 12 + i }])),
     deleteForm,
   };
   const instance = mount(AppsPage, { target, props: pageProps(AppsPage, data) });
@@ -111,15 +111,15 @@ async function mountApps(target: HTMLElement) {
 async function mountAgents(target: HTMLElement, kind: OrgsCellKind) {
   const [subscribeForm, unsubscribeForm] = await Promise.all([orgAgentSubscribeSchema, orgAgentUnsubscribeSchema].map((schema) => superValidate(zod4(schema as never), { errors: false })));
   const agents = [1, 2, 3].map((i) => ({
-    id: `ag${i}`, name: i === 1 ? LONG_AGENT_NAME : `Agent ${i}`, urn: `hrn:agent:example.test:agent-${i}`, personaRole: i === 1 ? 'a-very-long-role-token-with-no-spaces-0123456789' : 'portal-engineer',
+    id: `ag${i}`, name: i === 1 ? LONG_AGENT_NAME : `Agent ${i}`, urn: `ama:agent:example.test:agent-${i}`, personaRole: i === 1 ? 'a-very-long-role-token-with-no-spaces-0123456789' : 'portal-engineer',
     description: 'A description that is long enough to need the room it is given in its column.', memoryItems: [{ id: 'm1' }], systemMemoryId: 'sm1',
   }));
   const grants = [1, 2, 3].map((i) => ({
-    id: `g${i}`, agentId: `pa${i}`, agent: { id: `pa${i}`, name: i === 1 ? LONG_AGENT_NAME : `Public ${i}`, urn: `hrn:agent:other-org.example.test:agent-${i}` },
+    id: `g${i}`, agentId: `pa${i}`, agent: { id: `pa${i}`, name: i === 1 ? LONG_AGENT_NAME : `Public ${i}`, urn: `ama:agent:other-org.example.test:agent-${i}` },
     isActive: true, revokedAt: null, expiresAt: null, activatedAt: '2026-11-01T02:04:36Z', createdAt: '2026-10-01T02:04:36Z',
   }));
   const data = {
-    org: { id: 'org1', name: 'Acme', urn: 'hrn:org:example.test:acme', agents }, installedByAgent: { ag1: { appId: 'app1', appName: 'Team' } },
+    org: { id: 'org1', name: 'Acme', urn: 'ama:org:example.test:acme', agents }, installedByAgent: { ag1: { appId: 'app1', appName: 'Team' } },
     subscribedGrants: grants, subscribablePublicAgents: [], subscribeForm, unsubscribeForm,
   };
   const instance = mount(AgentsPage, { target, props: pageProps(AgentsPage, data) });
@@ -141,11 +141,11 @@ async function mountAgents(target: HTMLElement, kind: OrgsCellKind) {
 async function mountRuns(target: HTMLElement) {
   const run = (i: number) => ({
     id: `r${i}`, appId: `app${i}`, status: i === 1 ? 'FAILED' : 'SUCCEEDED', triggerKind: 'SCHEDULE', eventData: { scheduleName: 'a-schedule-name-with-no-break-points-0123456789' },
-    entryNodeUrn: 'hrn:node:example.test:memory:flows:a-very-long-flow-entry-node-name-with-no-break-points-0123456789', createdAt: '2026-11-01T02:04:36Z',
+    entryNodeUrn: 'ama:node:example.test:memory:flows:a-very-long-flow-entry-node-name-with-no-break-points-0123456789', createdAt: '2026-11-01T02:04:36Z',
     startedAt: '2026-11-01T02:04:36Z', finishedAt: '2026-11-01T02:09:41Z', failure: { code: 'A_FAILURE_CODE_WITH_NO_BREAK_POINTS_AT_ALL_0123456789', message: 'boom' },
   });
   const runs = [1, 2, 3].map(run);
-  const data = { org: { id: 'org1', name: 'Acme', urn: 'hrn:org:example.test:acme' }, runs, appNames: Object.fromEntries(runs.map((r, i) => [r.appId, i === 0 ? LONG_APP_NAME : `App ${i}`])), failed: false, truncated: false, total: 3 };
+  const data = { org: { id: 'org1', name: 'Acme', urn: 'ama:org:example.test:acme' }, runs, appNames: Object.fromEntries(runs.map((r, i) => [r.appId, i === 0 ? LONG_APP_NAME : `App ${i}`])), failed: false, truncated: false, total: 3 };
   const instance = mount(RunsPage, { target, props: pageProps(RunsPage, data) });
   return checked(instance, () => expectHeaders(target, 'orgs-runs', ['Started', 'Trigger', 'Entry node', 'Duration', 'Failure']));
 }
@@ -159,10 +159,10 @@ async function mountSessions(target: HTMLElement) {
   });
   const sessions = [
     session(1, { id: 'w1', name: 'AWorkerNameWithNoBreakPointsAtAll0123456789', retiredAt: null, app: null }),
-    session(2, { id: 'w2', name: 'Qualified', retiredAt: null, app: { id: 'app1', urn: 'hrn:app:example.test:an-app' } }),
+    session(2, { id: 'w2', name: 'Qualified', retiredAt: null, app: { id: 'app1', urn: 'ama:app:example.test:an-app' } }),
     session(3, null),
   ];
-  const data = { org: { id: 'org1', name: 'Acme', urn: 'hrn:org:example.test:acme' }, sessions, pageNum: 1, hasMore: false };
+  const data = { org: { id: 'org1', name: 'Acme', urn: 'ama:org:example.test:acme' }, sessions, pageNum: 1, hasMore: false };
   const instance = mount(SessionsPage, { target, props: pageProps(SessionsPage, data) });
   return checked(instance, async () => {
     await expectHeaders(target, 'orgs-sessions', ['Started', 'Type', 'Summary', 'Worker']);
@@ -181,7 +181,7 @@ async function mountMembers(target: HTMLElement) {
     user: { id: `u${i}`, handle: i === 0 ? 'owner' : `a-handle-with-no-break-points-${i}-0123456789`, name: i === 0 ? 'Owner' : LONG_MEMBER_NAME, githubUsername: null, email: `a-very-long-local-part-with-no-break-points-${i}@example.test`, avatarUrl: null },
   });
   const members = [member(0, 'OWNER'), member(1, 'ADMIN'), member(2, 'MEMBER'), member(3, 'MEMBER')];
-  const data = { org: { id: 'org1', name: 'Acme', urn: 'hrn:org:example.test:acme', members }, currentUserId: 'u0', isImpersonating: false, addForm, impersonateForm, inviteForm, leaveForm, removeForm, updateForm };
+  const data = { org: { id: 'org1', name: 'Acme', urn: 'ama:org:example.test:acme', members }, currentUserId: 'u0', isImpersonating: false, addForm, impersonateForm, inviteForm, leaveForm, removeForm, updateForm };
   const instance = mount(MembersPage, { target, props: pageProps(MembersPage, data) });
   return checked(instance, () => expectHeaders(target, 'orgs-members', ['Member', 'Email', 'Role']));
 }
@@ -189,7 +189,7 @@ async function mountMembers(target: HTMLElement) {
 export async function mountOrgsCellFixture(target: HTMLElement, kind: string): Promise<() => void> {
   if (kind === 'orgs-mine') {
     const orgs = [LONG_ORG_NAME, 'Acme', 'Globex'].map((name, i) => ({
-      id: `org${i}`, name, urn: `hrn:org:example.test:${name.toLowerCase()}`, createdAt: '2026-11-01T02:04:36Z',
+      id: `org${i}`, name, urn: `ama:org:example.test:${name.toLowerCase()}`, createdAt: '2026-11-01T02:04:36Z',
       members: list(1234), memories: list(12), agents: list(3), apps: list(2),
     }));
     const instance = mount(OrgsPage, { target, props: { data: { orgs } } as unknown as ComponentProps<typeof OrgsPage> });

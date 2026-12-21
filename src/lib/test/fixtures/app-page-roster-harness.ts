@@ -59,8 +59,8 @@ window.__mountAppPage = async () => {
     // row, and a task the loaded roster can name.
     teamRoster: null,
     staff: [
-      { id: 'w1', name: 'Ada', urn: 'hrn:worker:acme.com:team:ada', retiredAt: null },
-      { id: 'w2', name: 'Dara', urn: 'hrn:worker:acme.com:team:dara', retiredAt: null },
+      { id: 'w1', name: 'Ada', urn: 'ama:worker:acme.com:team:ada', retiredAt: null },
+      { id: 'w2', name: 'Dara', urn: 'ama:worker:acme.com:team:dara', retiredAt: null },
     ],
   };
   const target = document.createElement('div');
