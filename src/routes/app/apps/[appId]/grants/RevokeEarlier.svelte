@@ -19,6 +19,7 @@
   let revokeButton = $state<HTMLButtonElement>();
   let cancelButton = $state<HTMLButtonElement>();
   let result = $state<HTMLElement>();
+  let refusalLine = $state<HTMLElement>();
   const what = $derived({ grant: EARLIER_GRANT_LABEL[grant.name], worker: grant.worker.name });
   const failed = () => t("grants.earlier.failed", "This could not be revoked. Try again.");
 
@@ -31,6 +32,13 @@
     confirming = false;
     await tick();
     revokeButton?.focus();
+  };
+  // Focus goes to the reason, unless the reader moved outside this form while the write was pending.
+  const showRefusal = async (message: string) => {
+    refusal = message;
+    await tick();
+    const at = document.activeElement;
+    if (!at || at === document.body || refusalLine?.closest("form")?.contains(at)) refusalLine?.focus();
   };
   const submit: SubmitFunction = () => {
     busy = true;
@@ -49,11 +57,9 @@
         result?.focus();
         await invalidateAll();
       } else if (r.type === "failure") {
-        refusal = String((r.data as { error?: string } | undefined)?.error ?? failed());
-        await tick();
-        cancelButton?.focus();
+        await showRefusal(String((r.data as { error?: string } | undefined)?.error ?? failed()));
       } else {
-        refusal = failed();
+        await showRefusal(failed());
       }
     };
   };
@@ -68,7 +74,7 @@
           ? t("grants.revoke.done", "Revoked at {time}.", { time: formatPortalDateTime(doneAt) })
           : t("grants.earlier.revoked", "Revoked")}</p>{/if}
   </LiveRegion>
-  {#if refusal}<p role="alert" class="text-sm text-red-800 dark:text-red-200">{refusal}</p>{/if}
+  {#if refusal}<p bind:this={refusalLine} tabindex="-1" role="alert" class="text-sm text-red-800 dark:text-red-200">{refusal}</p>{/if}
   {#if done}
     <!-- the row's State column reads Revoked after the reload; nothing more to offer here -->
   {:else if confirming}

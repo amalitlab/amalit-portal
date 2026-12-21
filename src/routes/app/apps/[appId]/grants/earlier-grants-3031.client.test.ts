@@ -85,6 +85,7 @@ describe("the section for grants given before signed grants", () => {
     flushSync();
     expect(t.querySelector('[role="alert"]')?.textContent).toBe("Only a manager can do that.");
     expect(t.querySelector('form button[type="submit"]')).not.toBeNull();
+    expect(document.activeElement).toBe(t.querySelector('[role="alert"]'));
   });
   it("never passes the browser's clock off as the revocation's time", async () => {
     const t = mountWith({ items: [row("1", "WORKERS_STAFF", "Engineer")], total: 1 });
@@ -114,6 +115,26 @@ describe("the section for grants given before signed grants", () => {
     flushSync();
     expect(t.querySelector('[role="alert"]')?.textContent).toBe("This could not be revoked. Try again.");
     expect(t.querySelector('form button[type="submit"]')).not.toBeNull();
+    expect(document.activeElement).toBe(t.querySelector('[role="alert"]'));
+  });
+  it.each([
+    ["failure", { type: "failure", status: 403, data: { error: "Only a manager can do that." } }],
+    ["error", { type: "error", status: 500, error: new Error("x") }],
+  ])("leaves focus where the reader moved it while a revoke answering %s was pending", async (_kind, outcome) => {
+    const t = mountWith({ items: [row("1", "WORKERS_STAFF", "Engineer")], total: 1 });
+    const form = t.querySelector<HTMLFormElement>("form")!;
+    t.querySelector<HTMLButtonElement>("form button")!.click();
+    flushSync();
+    // The confirm step focuses Cancel a tick after the press; let that happen before the reader moves.
+    await new Promise((r) => setTimeout(r, 0));
+    const answer = await beginEnhanced(form, { update: vi.fn() });
+    const elsewhere = document.body.appendChild(document.createElement("button"));
+    elsewhere.focus();
+    await answer(outcome as never);
+    flushSync();
+    expect(t.querySelector('[role="alert"]')).not.toBeNull();
+    expect(document.activeElement).toBe(elsewhere);
+    elsewhere.remove();
   });
   it("keeps each row's state with its own grant when a newer row is prepended by a reload", () => {
     const a = row("a", "WORKERS_STAFF", "Engineer");
