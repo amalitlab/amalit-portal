@@ -473,12 +473,26 @@ describe('OWNER doors: a passkey is asked for (portal#3312, hadron-server#7225)'
     expect(result.inviteUrl).toBeUndefined();
   });
 
-  it.each(['add', 'update', 'invite'] as const)('%s: a worker session (a refusal with no request) is unavailable, not pending', async (action) => {
+  it.each(['add', 'update', 'invite'] as const)('%s: a refusal that asks for a passkey but gives no request is a plain refusal, not pending (portal#3503)', async (action) => {
     mockRequest.mockRejectedValueOnce(refusal({ code: 'PASSKEY_CONFIRMATION_REQUIRED' }));
     const { actions } = await importMod();
     const fields: Record<string, string> = action === 'invite' ? { name: 'Ada', email: 'ada@example.test', memberRole: 'OWNER' } : { userId: 'u2', role: 'OWNER' };
     const result = data(await (actions[action] as (e: unknown) => Promise<unknown>)(actionEv(fields)));
-    expect(result.confirmation).toEqual({ kind: 'unavailable' });
+    expect(result.confirmation).toEqual({ kind: 'no-request' });
+    expect(result.inviteUrl).toBeUndefined();
+  });
+
+  it.each(['add', 'update', 'invite'] as const)('%s: PASSKEY_CONFIRMATION_UNAVAILABLE carries the reason and no link, whatever the reason (portal#3503)', async (action) => {
+    for (const reason of ['IMPERSONATION', 'RUN', 'WORKER_SESSION', 'APP_KEY'] as const) {
+      mockRequest.mockRejectedValueOnce(refusal({ code: 'PASSKEY_CONFIRMATION_UNAVAILABLE', reason }));
+      const { actions } = await importMod();
+      const fields: Record<string, string> = action === 'invite' ? { name: 'Ada', email: 'ada@example.test', memberRole: 'OWNER' } : { userId: 'u2', role: 'OWNER' };
+      const result = data(await (actions[action] as (e: unknown) => Promise<unknown>)(actionEv(fields)));
+      expect(result.confirmation).toEqual({ kind: 'unavailable', reason });
+      expect(result.inviteUrl).toBeUndefined();
+      expect(JSON.stringify(result)).not.toContain('confirmations');
+      expect(JSON.stringify(result)).not.toContain('Member added');
+    }
   });
 
   it('a role other than OWNER is unchanged: it acts in the call and reports success', async () => {

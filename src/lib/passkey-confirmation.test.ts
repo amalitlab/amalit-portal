@@ -22,8 +22,8 @@ describe('passkeyConfirmation', () => {
     expect(passkeyConfirmation(err({ code: 'PASSKEY_CONFIRMATION_REQUIRED', requestId: ID, ceremonyUrl: LINK }))).toEqual({ kind: 'pending', ceremonyUrl: LINK });
   });
 
-  it('a worker session, App key, run or impersonation: nothing staged, so unavailable, not pending', () => {
-    expect(passkeyConfirmation(err({ code: 'PASSKEY_CONFIRMATION_REQUIRED' }))).toEqual({ kind: 'unavailable' });
+  it('REQUIRED with no request id: nothing to open, a plain refusal (not the UNAVAILABLE answer, and never pending)', () => {
+    expect(passkeyConfirmation(err({ code: 'PASSKEY_CONFIRMATION_REQUIRED' }))).toEqual({ kind: 'no-request' });
   });
 
   it('a request id with a link that fails the check: still pending, with no link', () => {
@@ -60,7 +60,7 @@ describe('passkeyConfirmation', () => {
   });
 
   it('a link with no request id to match is not rendered, and nothing is pending', () => {
-    expect(passkeyConfirmation(err({ code: 'PASSKEY_CONFIRMATION_REQUIRED', ceremonyUrl: LINK }))).toEqual({ kind: 'unavailable' });
+    expect(passkeyConfirmation(err({ code: 'PASSKEY_CONFIRMATION_REQUIRED', ceremonyUrl: LINK }))).toEqual({ kind: 'no-request' });
   });
 
   it('a link on the configured server is kept, https or a local http server alike', () => {
@@ -84,6 +84,34 @@ describe('passkeyConfirmation', () => {
   it('an id with path characters cannot be matched by a path that climbs', () => {
     const odd = 'a/../b';
     expect(passkeyConfirmation(err({ code: 'PASSKEY_CONFIRMATION_REQUIRED', requestId: odd, ceremonyUrl: 'http://localhost:4000/confirmations/a/../b' }))).toEqual({ kind: 'pending', ceremonyUrl: null });
+  });
+
+  // portal#3503, hadron-server#7419 (QRC = A, cor:aut:040): a caller that can never confirm gets this code with one
+  // `extensions.reason`, and no request and no link. Branch on the code; the reason only picks the words.
+  it.each(['IMPERSONATION', 'RUN', 'WORKER_SESSION', 'APP_KEY'])('PASSKEY_CONFIRMATION_UNAVAILABLE with reason %s: unavailable, carrying that reason', (reason) => {
+    expect(passkeyConfirmation(err({ code: 'PASSKEY_CONFIRMATION_UNAVAILABLE', reason }))).toEqual({ kind: 'unavailable', reason });
+  });
+
+  it.each([
+    ['a reason the portal does not know', 'SERVICE_ACCOUNT'],
+    ['a lower-case known reason', 'impersonation'],
+    ['an empty reason', ''],
+    ['a non-string reason', 42],
+    ['a missing reason', undefined],
+    ['an object reason', { name: 'RUN' }],
+  ])('PASSKEY_CONFIRMATION_UNAVAILABLE with %s: still unavailable, with no reason (never a ceremony, never a failure)', (_name, reason) => {
+    expect(passkeyConfirmation(err({ code: 'PASSKEY_CONFIRMATION_UNAVAILABLE', reason }))).toEqual({ kind: 'unavailable', reason: null });
+  });
+
+  it('PASSKEY_CONFIRMATION_UNAVAILABLE with no extensions at all is still unavailable', () => {
+    expect(passkeyConfirmation({ response: { errors: [{ message: 'x', extensions: { code: 'PASSKEY_CONFIRMATION_UNAVAILABLE' } }] }, request: {} })).toEqual({ kind: 'unavailable', reason: null });
+  });
+
+  it('UNAVAILABLE never carries a link, even when the answer holds a request id and a valid ceremony link', () => {
+    const answer = passkeyConfirmation(err({ code: 'PASSKEY_CONFIRMATION_UNAVAILABLE', reason: 'RUN', requestId: ID, ceremonyUrl: LINK }));
+    expect(answer).toEqual({ kind: 'unavailable', reason: 'RUN' });
+    expect(JSON.stringify(answer)).not.toContain('confirmations');
+    expect(JSON.stringify(answer)).not.toContain(ID);
   });
 
   it.each([
