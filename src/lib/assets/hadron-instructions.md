@@ -53,7 +53,7 @@ Team workers post with `amalit team chat post <message>`.
 | `hadron_set_active_memory`| Set which memory you're working in                                           |
 
 When setting the active memory with `hadron_set_active_memory`, set the URN of that memory
-also in the local config file at `.hadron/config.yml`.
+also in the local config file at `.amalit/config.yml`.
 
 ### Writing & Editing
 

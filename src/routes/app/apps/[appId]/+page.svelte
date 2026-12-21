@@ -2915,8 +2915,8 @@
           author: { name: 'Baragaun' },
         }],
       };
-      zip.file('.hadron/plugin/.claude-plugin/marketplace.json', JSON.stringify(marketplaceManifest, null, 2));
-      zip.file('.hadron/plugin/plugins/hadron/.claude-plugin/plugin.json', JSON.stringify(pluginManifest, null, 2));
+      zip.file('.amalit/plugin/.claude-plugin/marketplace.json', JSON.stringify(marketplaceManifest, null, 2));
+      zip.file('.amalit/plugin/plugins/hadron/.claude-plugin/plugin.json', JSON.stringify(pluginManifest, null, 2));
       zip.file('.mcp.json', JSON.stringify(mcpConfig, null, 2));
       // #774 — the two skill bodies live in `.md` assets rather than inline
       // template literals. They were the repo's second instance of the #751
@@ -2938,10 +2938,10 @@
       // out of the replacement (#817). Same one safe door as every other
       // substitution in this repo.
       zip.file(
-        '.hadron/plugin/plugins/hadron/skills/get-started/SKILL.md',
+        '.amalit/plugin/plugins/hadron/skills/get-started/SKILL.md',
         fill(skillGetStarted, { appName: app.name }),
       );
-      zip.file('.hadron/plugin/plugins/hadron/skills/search/SKILL.md', skillSearch);
+      zip.file('.amalit/plugin/plugins/hadron/skills/search/SKILL.md', skillSearch);
     }
 
     if (tools.includes('CLAUDE_CODE'))
@@ -2961,13 +2961,13 @@
     if (tools.includes('ANTIGRAVITY'))
       zip.file('global-configs/antigravity-mcp_config.json', JSON.stringify(antigravityMcpConfig(url, apiKey), null, 2));
 
-    zip.file('.hadron/INSTRUCTIONS.md', INSTRUCTIONS_MD);
+    zip.file('.amalit/INSTRUCTIONS.md', INSTRUCTIONS_MD);
 
     const user = data.user;
     const configYml = [
-      '# .hadron/config.yml',
+      '# .amalit/config.yml',
       '#',
-      '# Project-level configuration for Hadron. This file lives in the .hadron/',
+      '# Project-level configuration for Hadron. This file lives in the .amalit/',
       '# directory at the project root and persists across sessions.',
       '',
       '# The default Hadron memory URN for this project.',
@@ -2981,7 +2981,7 @@
       `  email: "${user?.email ?? ''}"`,
       `  github_username: "${user?.githubUsername ?? ''}"`,
     ].join('\n');
-    zip.file('.hadron/config.yml', configYml);
+    zip.file('.amalit/config.yml', configYml);
 
     const hasGlobalTools = tools.includes('WINDSURF') || tools.includes('ANTIGRAVITY');
     const readmeLines = [
@@ -3001,9 +3001,11 @@
       '',
       '### Hadron config',
       '',
-      '1. Copy `.hadron/` into your project root',
-      '2. Edit `.hadron/config.yml` — fill in your `default_memory`, user details, etc.',
-      '3. `.hadron/INSTRUCTIONS.md` is read by AI agents — no edits needed',
+      '1. Copy `.amalit/` into your project root',
+      '2. Edit `.amalit/config.yml` — fill in your `default_memory`, user details, etc.',
+      '3. `.amalit/INSTRUCTIONS.md` is read by AI agents — no edits needed',
+      '',
+      'A project that already has a `.hadron` folder keeps working: the tools still read it when there is no `.amalit` folder.',
       '',
       '### AI tool configs',
       '',
