@@ -49,7 +49,7 @@ beforeEach(() => {
     switch (name) {
       case 'App': return { app: {
         id: APP_ID, name: 'App', urn: 'hrn:app:example.test:demo', organizationId: null,
-        appType: 'CHATBOT', role: 'ADMIN', description: null, agentId: null, agent: null, agents: [],
+        appType: 'CHATBOT', description: null, agentId: null, agent: null, agents: [],
         createUserPermission: 'DENY', identifyUserMethod: 'USER_ID', sessionTimeoutSeconds: 3600, anonymousTtlDays: 14,
       } };
       case 'AiServiceConfigs': return { aiServiceConfigs: page(configs, variables) };

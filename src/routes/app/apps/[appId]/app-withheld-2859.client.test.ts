@@ -107,7 +107,7 @@ describe('App profile, an outside member of an organization’s App', () => {
 
 describe('the owner’s view, with real values', () => {
   it('renders the settings exactly as today', async () => {
-    const target = await mountPage('settings', { ...OWNER_VALUES, role: 'OWNER' }, { canManageApp: true, org: { id: 'o1', name: 'Acme', urn: 'hrn:org:acme.com' } });
+    const target = await mountPage('settings', { ...OWNER_VALUES }, { canManageApp: true, org: { id: 'o1', name: 'Acme', urn: 'hrn:org:acme.com' } });
     const text = target.textContent ?? '';
     expect(text).not.toMatch(NOT_SHOWN);
     expect(text).toContain('EXPLICIT');
@@ -118,7 +118,7 @@ describe('the owner’s view, with real values', () => {
   });
 
   it('renders the profile counts as numbers', async () => {
-    const target = await mountPage('profile', { ...OWNER_VALUES, role: 'OWNER', agents: [] }, { canManageApp: true, org: { id: 'o1', name: 'Acme', urn: 'hrn:org:acme.com' } });
+    const target = await mountPage('profile', { ...OWNER_VALUES, agents: [] }, { canManageApp: true, org: { id: 'o1', name: 'Acme', urn: 'hrn:org:acme.com' } });
     expect(target.querySelector('[data-testid="profile-member-count"]')?.textContent?.trim()).toBe('4');
     expect(target.querySelector('[data-testid="profile-agent-count"]')?.textContent?.trim()).toBe('0');
   });
@@ -128,7 +128,7 @@ describe('the chatbot AI config, for a manager whose App has none set', () => {
   // chatbotAiConfigId is null for "none set" AND for "withheld"; only the member projection tells them apart,
   // so a manager with an explicit null must still get the picker, never "Not shown to you".
   it('offers the picker and does not say it is withheld', async () => {
-    const target = await mountPage('settings', { ...OWNER_VALUES, role: 'OWNER', chatbotAiConfigId: null, agentId: 'ag1', agent: { id: 'ag1', urn: 'hrn:agent:acme.com:scribe', name: 'Scribe', personaRole: 'writer' } }, { canManageApp: true, org: { id: 'o1', name: 'Acme', urn: 'hrn:org:acme.com' }, viewerManages: { kind: 'known', manages: true }, aiChoices: [{ id: 'c1', name: 'Default', provider: 'p', model: 'm' }], chatbotAiConfig: { ok: true, configId: null } }, 'chatbot-ai-config');
+    const target = await mountPage('settings', { ...OWNER_VALUES, chatbotAiConfigId: null, agentId: 'ag1', agent: { id: 'ag1', urn: 'hrn:agent:acme.com:scribe', name: 'Scribe', personaRole: 'writer' } }, { canManageApp: true, org: { id: 'o1', name: 'Acme', urn: 'hrn:org:acme.com' }, viewerManages: { kind: 'known', manages: true }, aiChoices: [{ id: 'c1', name: 'Default', provider: 'p', model: 'm' }], chatbotAiConfig: { ok: true, configId: null } }, 'chatbot-ai-config');
     expect(target.querySelector('[data-testid="chatbot-ai-config-withheld"]')).toBeNull();
     expect(target.querySelector('[data-section="chatbot-ai-config"] select')).not.toBeNull();
   });
@@ -165,7 +165,7 @@ describe('an open editor does not survive a switch to a withheld App (Jane F1, G
       ...base, app: { ...base.app, organizationId: 'o1', description: null, createdAt: '2026-01-02T03:04:05.000Z', updatedAt: '2026-02-03T04:05:06.000Z', expiresAt: null, ...appOver },
       initialTab: 'settings', ...dataOver,
     });
-    const props = reactiveProps<Record<string, unknown>>({ data: dataFor({ ...OWNER_VALUES, role: 'OWNER' }, { canManageApp: true }), form: null });
+    const props = reactiveProps<Record<string, unknown>>({ data: dataFor({ ...OWNER_VALUES }, { canManageApp: true }), form: null });
     const m = mountComponent(Page as never, props as never) as Mounted<Record<string, unknown>>;
     mounted.push(m);
     await tick(3);

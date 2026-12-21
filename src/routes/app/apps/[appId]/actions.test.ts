@@ -64,7 +64,6 @@ function baseApp(over: Record<string, unknown> = {}) {
     urn: 'hadronmemory.com:demo-org:demo-app',
     organizationId: null,
     appType: 'CHATBOT',
-    role: 'ADMIN',
     description: null,
 
     createUserPermission: 'DENY',
@@ -119,7 +118,6 @@ const validSettings = {
   name: 'Demo App',
   urn: 'demo-app',
   appType: 'CHATBOT',
-  role: 'ADMIN',
   description: 'A demo',
 
   createUserPermission: 'IMPLICIT',
@@ -152,7 +150,6 @@ describe('load', () => {
             // below) and availableAgents = org.agents.
             organizationId: 'org-1',
             appType: 'CHATBOT',
-            role: 'ADMIN',
             description: null,
 
             createUserPermission: 'DENY',
@@ -223,7 +220,7 @@ describe('load', () => {
         return Promise.resolve({
           app: {
             id: 'app-1', name: 'Demo App', urn: 'hadronmemory.com:demo-org:demo-app',
-            organizationId: 'org-1', appType: 'CHATBOT', role: 'ADMIN', description: null,
+            organizationId: 'org-1', appType: 'CHATBOT', description: null,
             createUserPermission: 'DENY', identifyUserMethod: 'USER_ID', sessionTimeoutSeconds: 3600,
             anonymousTtlDays: 14, agentId: null, agent: null,
           },
@@ -285,7 +282,7 @@ describe('load', () => {
         return Promise.resolve({
           app: {
             id: 'app-1', name: 'Demo App', urn: 'hadronmemory.com:demo-org:demo-app',
-            organizationId: null, appType: 'CHATBOT', role: 'ADMIN',
+            organizationId: null, appType: 'CHATBOT',
             description: null, systemPrompt: null,
             createUserPermission: 'DENY', identifyUserMethod: 'USER_ID',
             sessionTimeoutSeconds: 3600, anonymousTtlDays: 14,
@@ -335,7 +332,7 @@ describe('load', () => {
         return Promise.resolve({
           app: {
             id: 'app-1', name: 'Demo App', urn: 'hadronmemory.com:demo-org:demo-app',
-            organizationId: null, appType: 'CHATBOT', role: 'ADMIN',
+            organizationId: null, appType: 'CHATBOT',
             description: null, systemPrompt: null,
             createUserPermission: 'DENY', identifyUserMethod: 'USER_ID',
             sessionTimeoutSeconds: 3600, anonymousTtlDays: 14,
@@ -611,7 +608,7 @@ describe('load', () => {
 describe('update action', () => {
   it('updates app settings from a validated Superform and returns a typed success', async () => {
     mockRequest.mockResolvedValueOnce({});
-    const result = await runAction('update', { ...validSettings, systemPrompt: 'stale must not be forwarded' });
+    const result = await runAction('update', { ...validSettings, systemPrompt: 'stale must not be forwarded', role: 'ADMIN' });
     expect(result).toMatchObject({
       form: {
         valid: true,
@@ -626,7 +623,6 @@ describe('update action', () => {
         name: 'Demo App',
         urn: 'demo-app',
         appType: 'CHATBOT',
-        role: 'ADMIN',
         description: 'A demo',
 
         createUserPermission: 'IMPLICIT',
@@ -2663,7 +2659,7 @@ describe('load: key inventory (portal#1068)', () => {
         return Promise.resolve({
           app: {
             id: 'app-1', name: 'Demo App', urn: 'hadronmemory.com:demo-org:demo-app', organizationId: null,
-            appType: 'CHATBOT', role: 'ADMIN', description: null, systemPrompt: null,
+            appType: 'CHATBOT', description: null, systemPrompt: null,
             createUserPermission: 'DENY', identifyUserMethod: 'USER_ID',
             sessionTimeoutSeconds: 3600, anonymousTtlDays: 14, agentId: null, agent: null,
           },
@@ -2794,7 +2790,7 @@ describe('load: Human Team roster states (portal#1148)', () => {
         return Promise.resolve({
           app: {
             id: 'app-1', name: 'Demo App', urn: 'hadronmemory.com:demo-org:demo-app', organizationId: null,
-            appType: 'CHATBOT', role: 'ADMIN', description: null, systemPrompt: null,
+            appType: 'CHATBOT', description: null, systemPrompt: null,
             createUserPermission: 'DENY', identifyUserMethod: 'USER_ID',
             sessionTimeoutSeconds: 3600, anonymousTtlDays: 14, agentId: null, agent: null,
           },
@@ -3192,7 +3188,7 @@ describe('load: key creation by the platform role alone (portal#3413)', () => {
     mockRequest.mockImplementation((query) => {
       const q = String(query);
       if (query === APP_QUERY) {
-        return Promise.resolve({ app: { id: 'app-1', name: 'Demo App', urn: 'hrn:app:acme.com:demo', organizationId, appType: 'WORKSTATION', role: 'ADMIN', agentId: null, agent: null } });
+        return Promise.resolve({ app: { id: 'app-1', name: 'Demo App', urn: 'hrn:app:acme.com:demo', organizationId, appType: 'WORKSTATION', agentId: null, agent: null } });
       }
       if (q.includes('AppKeyOwnRight')) return grants instanceof Error ? Promise.reject(grants) : Promise.resolve({ effectiveAccess: { grants } });
       // Every other read is refused; the organization's is then withheld, and the rest coerce.

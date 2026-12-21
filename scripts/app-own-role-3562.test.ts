@@ -57,7 +57,9 @@ describe('the portal without the App\'s own role (portal#3562)', () => {
   it('the settings form no longer has an App role field', () => {
     const settings = readFileSync(join(ROOT, 'src/routes/app/apps/[appId]/schema.ts'), 'utf8');
     const page = readFileSync(join(ROOT, 'src/routes/app/apps/[appId]/+page.svelte'), 'utf8');
-    expect(settings).not.toMatch(/appSettingsSchema[\s\S]*?\n {2}role:/);
+    const block = settings.slice(settings.indexOf('export const appSettingsSchema'), settings.indexOf('\n});', settings.indexOf('export const appSettingsSchema')));
+    expect(block).toContain('appType:'); // the right block was cut
+    expect(block).not.toMatch(/\n {2}role:/);
     expect(page).not.toContain('id="editRole"');
   });
 });

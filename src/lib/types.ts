@@ -355,7 +355,7 @@ export interface TeamWorkItem {
  * hadron-server#5661 / #5952 (hrn:node:hadronmemory.com:specs:cor:dmo:050:02): for a plain member the server answers `null` for every field outside
  * the member projection, meaning WITHHELD, never a default. The nullable fields below (and `members`, `memberCount`,
  * `organization`, `sharedMemory`, the AI fields, `chatbotAiConfigId`, `attachedMemories`) render "not shown", not a
- * value. `role` is the constant READER, never the viewer's role. See lib/withheld.ts.
+ * value. See lib/withheld.ts.
  */
 export interface App {
   /** hadron-server#5688: whether deleteApp would admit this caller; null when the server could not tell. Selected only by the org Apps list. */
@@ -369,7 +369,6 @@ export interface App {
   urn: string;
   organizationId: string;
   appType: AppType;
-  role: AppMembershipRole;
   description: string | null;
   agentTools: string[] | null;
   expiresAt: string | null;

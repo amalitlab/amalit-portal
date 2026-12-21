@@ -20,7 +20,6 @@ import { OPTIONAL_LIST_TIMEOUT_MS, withTimeout } from '$lib/server/with-timeout'
 import { appKeyRefusal } from '$lib/server/app-key-refusal';
 import { appKeyCreateRefusal, loadKeyIssue } from '$lib/server/app-key-issue';
 import { agentToolsRefusal } from './agent-tools-refusal';
-import { hasMemberProjection } from '$lib/app-withheld';
 import { gqlClient } from '$lib/server/api';
 import { loadChatTurnLimitMaximums, saveChatTurnLimits } from '$lib/server/chat-turn-limits';
 import { logAppActionTransportFailure } from '$lib/server/app-action-transport-diagnostic';
@@ -1038,9 +1037,8 @@ export async function _loadAppPage(
         name: appData.app.name,
         urn: slugOfUrn(appData.app.urn),
         appType: appData.app.appType,
-        // portal#2859: a member's App answers null for what it withholds, and App.role is the constant READER: none of
-        // those seeds the form ("null" strings and schema defaults would read as the App's own settings).
-        ...(hasMemberProjection(appData.app) ? {} : { role: appData.app.role }),
+        // portal#2859: a member's App answers null for what it withholds, and none of that seeds the form ("null" strings and
+        // schema defaults would read as the App's own settings).
         description: appData.app.description ?? '',
 
         ...(appData.app.createUserPermission != null ? { createUserPermission: appData.app.createUserPermission } : {}),
@@ -1530,7 +1528,6 @@ export const actions: Actions = {
         name: form.data.name,
         urn: form.data.urn,
         appType: form.data.appType,
-        role: form.data.role,
         description: form.data.description || null,
 
         createUserPermission: form.data.createUserPermission,
