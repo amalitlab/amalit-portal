@@ -65,6 +65,10 @@ describe('a time maximum said in seconds (portal#3520)', () => {
     const en = await mountEditor({ locale: 'en-US', maximums: { modelCallMs: 1500 } });
     expect(help(en, 'modelCallMs')).toBe('milliseconds · Platform maximum 1500 (1.5 s)');
   });
+  it('without a locale it writes English, the page\'s declared language, whatever the runtime\'s own is', async () => {
+    const root = await mountEditor({ maximums: { modelCallMs: 1500 } });
+    expect(help(root, 'modelCallMs')).toBe('milliseconds · Platform maximum 1500 (1.5 s)');
+  });
   it('says a whole number of seconds without a fraction, and at most one decimal', async () => {
     const root = await mountEditor({ locale: 'en-US', maximums: { modelCallMs: 45000, requestMs: 1250 } });
     expect(help(root, 'modelCallMs')).toBe('milliseconds · Platform maximum 45000 (45 s)');

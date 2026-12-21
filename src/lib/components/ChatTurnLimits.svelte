@@ -12,7 +12,7 @@
   import { t } from '$lib/i18n/t';
   import { CHAT_TURN_LIMIT_KEYS, parseChatTurnLimitsForm, readChatTurnLimits, wasField, type ChatTurnLimitKey, type ChatTurnLimits } from '$lib/chat-turn-limits';
 
-  let { ownerId, settings, maximums = null, action, embedded = false, locale = undefined }: {
+  let { ownerId, settings, maximums = null, action, embedded = false, locale = 'en' }: {
     /** Whose limits these are (the Agent's or the App's id); a reused control starts clean when it changes. */
     ownerId: string;
     /** `chatTurnLimits` as the server returned it. */
@@ -23,7 +23,7 @@
     action: string;
     /** Inside a titled section: that heading is the title, so none is drawn here. */
     embedded?: boolean;
-    /** The locale a number is written in (a BCP 47 tag); the runtime's own when not given. */
+    /** The locale a number is written in (a BCP 47 tag). The page declares `en` (`app.html`) and `t()` has no other language yet, so that is the default: the same on the server and in the browser, never the runtime's own. */
     locale?: string;
   } = $props();
 
