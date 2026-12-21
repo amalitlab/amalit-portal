@@ -1031,11 +1031,13 @@ export async function _loadAppPage(
     // (never throws): a stop read that fails must not take the App page with it.
     liveStopsP,
   ]);
+  const appSlug = slugOfUrn(appData.app.urn);
   const [appSettingsForm, addAgentForm, createKeyForm, removeAgentForm, updateAgentToolsForm, revokeKeyForm, grantKeyScopeForm, revokeKeyScopeForm, deleteAppForm, castWorkerForm, retireWorkerForm, releaseWorkerForm, addMemberForm, ensureMemberForm, removeMemberForm] = await Promise.all([
     superValidate<AppSettingsForm>(
       {
         name: appData.app.name,
-        urn: slugOfUrn(appData.app.urn),
+        urn: appSlug,
+        urnWas: appSlug,
         appType: appData.app.appType,
         // portal#2859: a member's App answers null for what it withholds, and none of that seeds the form ("null" strings and
         // schema defaults would read as the App's own settings).
@@ -1522,11 +1524,15 @@ export const actions: Actions = {
     );
     if (!form.valid) return fail(400, { form });
 
+    // portal#3567: an empty or missing urnWas is "no slug to compare with", so urn is sent as before.
+    const urnUnchanged = !!form.data.urnWas && form.data.urn === form.data.urnWas;
+
     try {
       await gqlClient(locals.token).request(UPDATE_APP_MUTATION, {
         ref: params.appId,
         name: form.data.name,
-        urn: form.data.urn,
+        // portal#3567: an unchanged slug is not sent; the server refuses any urn on a user-owned App.
+        ...(urnUnchanged ? {} : { urn: form.data.urn }),
         appType: form.data.appType,
         description: form.data.description || null,
 

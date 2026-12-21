@@ -204,9 +204,12 @@ describe('load', () => {
       // param to be added will need this comment more than the churn is worth.
       depends: () => {},
       url: new URL('http://localhost/app/apps/app-1?tab=chats'),
-    } as unknown as Parameters<typeof load>[0])) as { addAgentForm: { data: { agentId: string } } };
+    } as unknown as Parameters<typeof load>[0])) as { addAgentForm: { data: { agentId: string } }; appSettingsForm: { data: { urn: string; urnWas?: string } } };
 
     expect(result.addAgentForm.data.agentId).toBe('');
+    // portal#3567: the settings form opens with the slug of the App's URN, and remembers it as the slug it opened with.
+    expect(result.appSettingsForm.data.urn).toBe('demo-app');
+    expect(result.appSettingsForm.data.urnWas).toBe('demo-app');
   });
 
   // portal#1767 row 6 (`tabgate`): the Runs read is gated on the Runs tab.
@@ -632,6 +635,51 @@ describe('update action', () => {
         anonymousTtlDays: 14,
       },
     ]);
+  });
+
+  // portal#3567: the server refuses any `urn` on an App with no organization, so a save that leaves the slug alone must not send one.
+  it('leaves urn out of the mutation when the slug is the one the form opened with', async () => {
+    mockRequest.mockResolvedValueOnce({});
+    await runAction('update', { ...validSettings, urnWas: 'demo-app', description: 'Changed' });
+    const variables = mockRequest.mock.calls[0][1] as Record<string, unknown>;
+    expect(variables).not.toHaveProperty('urn');
+    expect(variables).toMatchObject({ ref: 'app-1', name: 'Demo App', description: 'Changed' });
+  });
+
+  it('sends urn when urnWas is empty or missing: no slug to compare with means no claim that it is unchanged', async () => {
+    mockRequest.mockResolvedValue({});
+    await runAction('update', { ...validSettings, urnWas: '' });
+    await runAction('update', { ...validSettings });
+    expect(mockRequest.mock.calls[0][1]).toMatchObject({ urn: 'demo-app' });
+    expect(mockRequest.mock.calls[1][1]).toMatchObject({ urn: 'demo-app' });
+  });
+
+  it('compares the slugs after trimming, so whitespace around an unchanged slug does not send urn', async () => {
+    mockRequest.mockResolvedValueOnce({});
+    await runAction('update', { ...validSettings, urn: '  demo-app ', urnWas: 'demo-app  ' });
+    expect(mockRequest.mock.calls[0][1]).not.toHaveProperty('urn');
+  });
+
+  it('still sends urn when the slug was edited, so an org-owned App renames', async () => {
+    mockRequest.mockResolvedValueOnce({});
+    await runAction('update', { ...validSettings, urn: 'renamed-app', urnWas: 'demo-app' });
+    expect(mockRequest.mock.calls[0][1]).toMatchObject({ urn: 'renamed-app' });
+  });
+
+  it('shows the server refusal when a slug edit is refused, and does not drop it', async () => {
+    mockRequest.mockRejectedValueOnce(
+      Object.assign(new Error('Renaming via urn is not supported'), {
+        response: { errors: [{ message: 'Renaming via urn is not supported', extensions: { code: 'BAD_USER_INPUT' } }] },
+      }),
+    );
+    const result = (await runAction('update', { ...validSettings, urn: 'renamed-app', urnWas: 'demo-app' })) as {
+      status: number;
+      data: { form: { message: { type: string; text: string } } };
+    };
+    expect(mockRequest.mock.calls[0][1]).toMatchObject({ urn: 'renamed-app' });
+    expect(result.status).toBe(500);
+    expect(result.data.form.message.type).toBe('error');
+    expect(result.data.form.message.text).toContain('Renaming via urn is not supported');
   });
 
   it('normalizes blank optional text fields to null', async () => {

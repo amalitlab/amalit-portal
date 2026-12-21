@@ -929,3 +929,32 @@ describe('portal#1949: the Activity tab', () => {
     expect(target.textContent).toContain('You don’t have access to this App’s activity.');
   });
 });
+
+async function openSettingsForm(appSettingsForm: unknown) {
+  const target = await mountTab('settings', { data: { appSettingsForm } });
+  (target.querySelector('#section-app-toggle') as HTMLButtonElement).click();
+  await tick(2);
+  const edit = [...target.querySelectorAll<HTMLButtonElement>('#section-app-body button')].find((b) => b.textContent?.trim() === 'Edit');
+  edit!.click();
+  await tick(2);
+  return target;
+}
+
+describe('The settings form remembers the slug it opened with (portal#3567)', () => {
+  it('renders urnWas as a hidden input beside the URN field, so a save can tell an unchanged slug', async () => {
+    const appSettingsForm = await superValidate(
+      { name: 'Team', urn: 'team', urnWas: 'team', appType: 'WORKSTATION' },
+      zod4(appSettingsSchema as never),
+    );
+    const target = await openSettingsForm(appSettingsForm);
+    const hidden = target.querySelector<HTMLInputElement>('input[type="hidden"][name="urnWas"]');
+    expect(hidden?.value).toBe('team');
+    expect(target.querySelector<HTMLInputElement>('input[name="urn"]')?.value).toBe('team');
+  });
+
+  it('renders no urnWas input when the form was seeded without one', async () => {
+    const appSettingsForm = await superValidate({ name: 'Team', urn: 'team', appType: 'WORKSTATION' }, zod4(appSettingsSchema as never));
+    const target = await openSettingsForm(appSettingsForm);
+    expect(target.querySelector('input[name="urnWas"]')).toBeNull();
+  });
+});

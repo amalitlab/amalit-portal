@@ -14,6 +14,9 @@ export const appSettingsSchema = z.object({
   _kind: z.literal('updateApp').default('updateApp'),
   name: z.string().trim().min(1, 'Name is required').prefault(''),
   urn: z.string().trim().min(1, 'URN slug is required').prefault(''),
+  // portal#3567: the slug the form opened with. The action sends `urn` only when it differs, because the server refuses any `urn`
+  // on an App with no organization. Absent (an older page) means "send it", the previous behaviour.
+  urnWas: z.string().trim().optional(),
   appType: z.enum(APP_TYPES).prefault('WORKSTATION'),
   description: z.string().trim().default(''),
   createUserPermission: z.enum(['DENY', 'EXPLICIT', 'IMPLICIT']).prefault('DENY'),
