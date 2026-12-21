@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { BRAND, PORTAL_ORIGIN } from '$lib/brand';
+  import { BRAND, PLATFORM_EMAIL, PORTAL_ORIGIN } from '$lib/brand';
   import { EMPTY_CELL, cellText, cellTitle } from '$lib/empty-cell';
   import { APP_KEY_SCOPES, type AppKeyScope } from '$lib/app-key-scopes';
   import InstallGrantReport from '$lib/components/InstallGrantReport.svelte';
@@ -2907,7 +2907,7 @@
       const mcpConfig = claudeCodeMcpConfig(url, apiKey);
       const marketplaceManifest = {
         name: 'hadron',
-        owner: { name: 'Baragaun', email: 'platform@amalit.ai' },
+        owner: { name: 'Baragaun', email: PLATFORM_EMAIL },
         metadata: { description: 'Hadron knowledge memory plugins' },
         plugins: [{
           name: 'hadron',

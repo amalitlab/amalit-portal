@@ -59,8 +59,8 @@ export function fill(template: string, vars: TemplateVars): string {
 export function t(id: string, defaultText: string, vars?: TemplateVars): string {
   // Stable string ids let a future loader resolve localized copy.
   // For now the default is the only shipped value.
-  // `{brand}` is the product name in every message; no caller passes it.
-  return fill(defaultText, { brand: BRAND, ...vars });
+  // `{brand}` is the product name in every message; `vars` comes first so a caller cannot replace it.
+  return fill(defaultText, { ...vars, brand: BRAND });
 }
 
 /**
