@@ -15,7 +15,6 @@ export const appSettingsSchema = z.object({
   name: z.string().trim().min(1, 'Name is required').prefault(''),
   urn: z.string().trim().min(1, 'URN slug is required').prefault(''),
   appType: z.enum(APP_TYPES).prefault('WORKSTATION'),
-  role: z.enum(['OWNER', 'ADMIN', 'CONTRIBUTOR', 'READER']).prefault('READER'),
   description: z.string().trim().default(''),
   createUserPermission: z.enum(['DENY', 'EXPLICIT', 'IMPLICIT']).prefault('DENY'),
   identifyUserMethod: z.enum(['USER_ID', 'SECRET']).prefault('USER_ID'),

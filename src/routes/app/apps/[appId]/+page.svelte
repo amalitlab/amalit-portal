@@ -2716,8 +2716,6 @@
         name: app.name,
         urn: slugOfUrn(app.urn),
         appType: app.appType,
-        // portal#2859: App.role is the constant READER, so a member's form is never seeded from it.
-        ...(memberProjection ? {} : { role: app.role }),
         description: app.description ?? '',
 
         // portal#2859: a withheld value seeds nothing (the editor is not offered over one), never "null" or a default.
@@ -4984,18 +4982,6 @@
                   {#each APP_TYPE_VALUES as appTypeValue (appTypeValue)}
                     <option value={appTypeValue}>{appTypeLabel(appTypeValue)}</option>
                   {/each}
-                </select>
-              </div>
-              <div>
-                <label for="editRole" class="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300">Role</label>
-                <select id="editRole" name="role" bind:value={$appSettingsForm.role}
-                  class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white">
-                  {#if $appSettingsForm.role === 'OWNER'}
-                    <option value="OWNER">Owner</option>
-                  {/if}
-                  <option value="READER">Reader</option>
-                  <option value="CONTRIBUTOR">Contributor</option>
-                  <option value="ADMIN">Admin</option>
                 </select>
               </div>
               <div>

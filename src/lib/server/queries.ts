@@ -125,7 +125,6 @@ export const APP_FIELDS = /* GraphQL */ `
     urn
     organizationId
     appType
-    role
     description
 
     agentTools
@@ -2399,7 +2398,7 @@ export const CREATE_APP_MUTATION = /* GraphQL */ `
   ${APP_FIELDS}
   mutation CreateApp(
     $orgRef: ID!, $agentRef: ID!, $name: String!, $urn: String,
-    $appType: AppType, $role: AppMembershipRole,
+    $appType: AppType,
     $description: String,
     $surfaces: [String!],
     $createUserPermission: CreateUserPermission,
@@ -2408,7 +2407,7 @@ export const CREATE_APP_MUTATION = /* GraphQL */ `
   ) {
     createApp(
       orgRef: $orgRef, agentRef: $agentRef, name: $name, urn: $urn,
-      appType: $appType, role: $role,
+      appType: $appType,
       description: $description,
       surfaces: $surfaces,
       createUserPermission: $createUserPermission,
@@ -2425,7 +2424,7 @@ export const CREATE_APP_WITH_REPORT_MUTATION = /* GraphQL */ `
   ${DOOR_GRANT_REPORT_FIELDS}
     mutation CreateAppWithGrantReport(
     $orgRef: ID!, $agentRef: ID!, $name: String!, $urn: String,
-    $appType: AppType, $role: AppMembershipRole,
+    $appType: AppType,
     $description: String,
     $surfaces: [String!],
     $createUserPermission: CreateUserPermission,
@@ -2434,7 +2433,7 @@ export const CREATE_APP_WITH_REPORT_MUTATION = /* GraphQL */ `
   ) {
     createAppWithGrantReport(
       orgRef: $orgRef, agentRef: $agentRef, name: $name, urn: $urn,
-      appType: $appType, role: $role,
+      appType: $appType,
       description: $description,
       surfaces: $surfaces,
       createUserPermission: $createUserPermission,
@@ -2489,7 +2488,6 @@ export const UPDATE_APP_MUTATION = /* GraphQL */ `
   ${APP_FIELDS}
   mutation UpdateApp(
     $ref: ID!, $name: String, $urn: String, $appType: AppType,
-    $role: AppMembershipRole,
     $description: String, $agentTools: [String!],
     $aiProvider: String, $aiModel: String, $aiApiKey: String,
     $expiresAt: String,
@@ -2498,7 +2496,7 @@ export const UPDATE_APP_MUTATION = /* GraphQL */ `
     $sessionTimeoutSeconds: Int, $anonymousTtlDays: Int
   ) {
     updateApp(
-      ref: $ref, name: $name, urn: $urn, appType: $appType, role: $role,
+      ref: $ref, name: $name, urn: $urn, appType: $appType,
       description: $description
       agentTools: $agentTools,
       aiProvider: $aiProvider, aiModel: $aiModel, aiApiKey: $aiApiKey,

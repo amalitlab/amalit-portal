@@ -28,7 +28,7 @@ const h = vi.hoisted(() => {
   const emptyPage = { items: [], total: 0, hasMore: false };
   const appRow = () => ({
     id: 'a1', urn: 'hrn:app:acme.com:team', name: 'Team', appType: 'WORKSTATION',
-    role: 'OWNER', description: '', createUserPermission: 'DENY', identifyUserMethod: 'USER_ID',
+    description: '', createUserPermission: 'DENY', identifyUserMethod: 'USER_ID',
     sessionTimeoutSeconds: 3600, anonymousTtlDays: 30,
     organizationId: opts.orgApp ? 'o1' : null,
     // An agent is linked, so the chat AI-config reads are in play: they are

@@ -24,7 +24,7 @@ export async function mountMembersPanel(target: HTMLElement, variant: MembersPan
   // (svelte-check covers this file) instead of being hidden by a cast.
   const app: App = {
     id: 'a1', name: 'Digest', urn: 'hrn:app:example.com:digest', organizationId: 'o1', agentId: 'ag1',
-    appType: 'AGENT', role: 'OWNER', description: null, agentTools: [], expiresAt: null,
+    appType: 'AGENT', description: null, agentTools: [], expiresAt: null,
     createUserPermission: 'DENY', identifyUserMethod: 'USER_ID', sessionTimeoutSeconds: 3600, anonymousTtlDays: 30,
     agent: { id: 'ag1', urn: LONG_AGENT_URN, name: 'One', description: null, installationPolicy: { memberRoles: [], maxMembers: 'unlimited' } },
     agents: [],
@@ -71,7 +71,7 @@ export async function mountMemberRow(target: HTMLElement, pending: boolean, line
   const { roles, ...identity } = MEMBER_LINES[line];
   const app: App = {
     id: 'a1', name: 'Digest', urn: 'hrn:app:example.com:digest', organizationId: 'o1', agentId: 'ag1',
-    appType: 'AGENT', role: 'OWNER', description: null, agentTools: [], expiresAt: null,
+    appType: 'AGENT', description: null, agentTools: [], expiresAt: null,
     createUserPermission: 'DENY', identifyUserMethod: 'USER_ID', sessionTimeoutSeconds: 3600, anonymousTtlDays: 30,
     agent: { id: 'ag1', urn: 'hrn:agent:example.com:one', name: 'One', description: null, installationPolicy: { memberRoles: ['member', 'admin'], maxMembers: 'unlimited' } },
     agents: [], availableMemberRoles: [...roles],
