@@ -14,7 +14,7 @@ vi.mock('$lib/server/guards', () => ({ requireNonConsumer: vi.fn().mockResolvedV
 
 const APP = {
   id: 'app-1', name: 'Demo App', urn: 'hadronmemory.com:demo-org:demo-app', organizationId: null,
-  appType: 'CHATBOT', role: 'ADMIN', description: null, systemPrompt: null, createUserPermission: 'DENY',
+  appType: 'CHATBOT', description: null, systemPrompt: null, createUserPermission: 'DENY',
   identifyUserMethod: 'USER_ID', sessionTimeoutSeconds: 3600, anonymousTtlDays: 14, agentId: null, agent: null,
 };
 
