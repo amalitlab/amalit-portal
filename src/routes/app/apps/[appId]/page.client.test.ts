@@ -2984,12 +2984,41 @@ describe('Client tab: a refused key mint (#1068)', () => {
     downloadButton(target).click();
     const written = (path: string) => zipped.mock.calls.find((c) => String(c[0]) === path)?.[1];
     const manifest = (path: string) => JSON.parse(String(written(path)));
-    const marketplace = '.hadron/plugin/.claude-plugin/marketplace.json';
+    const marketplace = '.amalit/plugin/.claude-plugin/marketplace.json';
     await vi.waitFor(() => expect(written(marketplace)).toBeDefined());
     expect(manifest(marketplace).owner).toEqual({ name: 'Baragaun', email: 'platform@amalit.ai' });
-    const plugin = manifest('.hadron/plugin/plugins/hadron/.claude-plugin/plugin.json');
+    const plugin = manifest('.amalit/plugin/plugins/hadron/.claude-plugin/plugin.json');
     expect(plugin.homepage).toBe('https://us.amalit.ai');
     expect(plugin.author).toEqual({ name: 'Baragaun', url: 'https://us.amalit.ai' });
+  });
+
+  // portal#3542: the per-repo folder is `.amalit/`; `.hadron/` is only read as a fallback by the tools.
+  it('the bundle writes its folder as .amalit/ and names no .hadron/ path anywhere', async () => {
+    const zipped = vi.spyOn(JSZip.prototype, 'file');
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    URL.createObjectURL ??= () => '';
+    URL.revokeObjectURL ??= () => {};
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:setup');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const target = await mountClient(async () =>
+      new Response(JSON.stringify({ rawKey: 'test-key' }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    downloadButton(target).click();
+    await vi.waitFor(() => expect(zipped.mock.calls.some((c) => String(c[0]) === 'README.md')).toBe(true));
+    const files = new Map(zipped.mock.calls.map((c) => [String(c[0]), String(c[1])]));
+    const paths = [...files.keys()];
+    expect(paths).toContain('.amalit/config.yml');
+    expect(paths).toContain('.amalit/INSTRUCTIONS.md');
+    expect(paths).toContain('.amalit/plugin/.claude-plugin/marketplace.json');
+    expect(paths).toContain('.amalit/plugin/plugins/hadron/.claude-plugin/plugin.json');
+    expect(paths.filter((p) => p.startsWith('.hadron'))).toEqual([]);
+    // No file's text points at the old path either (the fallback note names the folder without the slash).
+    const mentions = [...files].filter(([, text]) => text.includes('.hadron/')).map(([path]) => path);
+    expect(mentions).toEqual([]);
+    const readme = files.get('README.md')!;
+    expect(readme).toContain('Copy `.amalit/` into your project root');
+    expect(readme).toContain('`.amalit/config.yml`');
+    expect(readme).toContain('`.amalit/INSTRUCTIONS.md`');
+    expect(readme).toMatch(/\.hadron.* still read/);
   });
 
   it('shows the server’s refusal copy, not a generic alert', async () => {
