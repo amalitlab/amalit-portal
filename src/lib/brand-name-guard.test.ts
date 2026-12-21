@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 // The product is called Amalit (#3539). This fails when the capitalised word
-// "Hadron" is added to a text file under src/ or static/. Test files, test
+// "Hadron" is added to a file under src/ or static/. Images, test files, test
 // support and generated GraphQL code are not scanned, and lower-case or joined
 // forms (hadronmemory.com, HadronClient) do not count. Comments do count, so it
 // needs no parser to tell visible text from the rest.
@@ -26,7 +26,9 @@ const ALLOWED: Record<string, number> = {
 };
 
 const SKIPPED_DIRS = ['src/lib/gql', 'src/lib/test'];
-const TEXT_FILE = /\.(svelte|ts|js|mjs|html|css|json|md|ya?ml|svg|txt|webmanifest)$/;
+// Everything else is read as text, so a new file type is scanned by default.
+const BINARY_FILE = /\.(png|ico)$/;
+const TEST_FILE = /\.(test|spec)\.[cm]?[jt]s$/;
 
 function countOldName(text: string): number {
   return text.match(/\bHadron\b/g)?.length ?? 0;
@@ -36,7 +38,7 @@ function shippedFiles(dir: string): string[] {
   return readdirSync(join(root, dir), { withFileTypes: true }).flatMap((entry) => {
     const path = `${dir}/${entry.name}`;
     if (entry.isDirectory()) return SKIPPED_DIRS.includes(path) ? [] : shippedFiles(path);
-    return TEXT_FILE.test(entry.name) && !/\.test\.ts$/.test(entry.name) ? [path] : [];
+    return BINARY_FILE.test(entry.name) || TEST_FILE.test(entry.name) ? [] : [path];
   });
 }
 
@@ -54,6 +56,6 @@ describe('the old product name', () => {
         .map((file) => [file, countOldName(readFileSync(join(root, file), 'utf8'))] as const)
         .filter(([, count]) => count > 0)
     );
-    expect(found).toEqual(ALLOWED);
+    expect(found, 'The product is called Amalit. Rename a new "Hadron", or lower the count of one that is gone.').toEqual(ALLOWED);
   });
 });

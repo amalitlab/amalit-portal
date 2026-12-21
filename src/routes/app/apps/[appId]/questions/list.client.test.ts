@@ -58,6 +58,7 @@ describe('rows', () => {
     const m = await mount({ questions: { kind: 'ok', value: { total: 1, items: [row({ portalUrl: null })] } } });
     const tr = m.target.querySelector('tbody tr')!;
     const heads = [...m.target.querySelectorAll('thead th')].map((th) => th.textContent!.replace(/[^\p{L} ]/gu, '').trim());
+    expect(heads).toContain('Question');
     const titleCell = tr.querySelectorAll('td')[heads.indexOf('Question')];
     expect(titleCell.textContent).toContain('Ship the migration?');
     expect(titleCell.querySelector('a')).toBeNull();

@@ -46,7 +46,8 @@ describe('passkeyConfirmation', () => {
     expect(passkeyConfirmation(err({ code: 'ACT_CONFIRMATION_LIMIT' }))).toEqual({ kind: 'limit' });
   });
 
-  // Each differs from LINK, a link on the configured server, in one way only, so each names the check that refuses it.
+  // Those on another host, port, path or id, or with a query, fragment or credentials, differ from LINK (a link on
+  // the configured server) in that one way only, so each names the check that refuses it.
   it.each([
     ['a link on another host', `http://evil.example:4000/confirmations/${ID}`],
     ['a link on another port', `http://localhost:4001/confirmations/${ID}`],
