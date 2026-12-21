@@ -131,7 +131,7 @@ describe('isNodeUrn (acceptance 5, the NODE field’s shape check)', () => {
     'hrn:mem:acme.com:team',
     'hrn:agenttask:acme.com:team:AT1',
     'acme.com:team:x',
-    'https://hadronmemory.com/app/u/hrn:node:acme.com:team:x',
+    'https://us.amalit.ai/app/u/hrn:node:acme.com:team:x',
     ' hrn:node:acme.com:team:x',
     'hrn:node:acme.com:team:x ',
     'hrn:node:acme.com:team:‮x',

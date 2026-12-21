@@ -16,7 +16,7 @@ For orientation, see:
 - [package.json](package.json) — dependencies and dev scripts (`pnpm dev` to start)
 - [vite.config.ts](vite.config.ts) — Vite/SvelteKit configuration
 - [svelte.config.js](svelte.config.js) — SvelteKit adapter and hooks
-- [`hrn:node:hadronmemory.com:dev:instructions`](https://hadronmemory.com/app/u/hrn:node:hadronmemory.com:dev:instructions) — what Hadron is, repo layout, where the source of truth lives
+- [`hrn:node:hadronmemory.com:dev:instructions`](https://us.amalit.ai/app/u/hrn:node:hadronmemory.com:dev:instructions) — what Hadron is, repo layout, where the source of truth lives
 
 ## Before every change: consult Hadron memory
 
@@ -65,7 +65,7 @@ Use `hadron_set_active_memory <urn>` to scope queries to a specific memory. When
 
 ### URN grammar: always fully-qualified, and v2 (flat, single colon)
 
-Per [`cor:urn:010:01`](https://hadronmemory.com/app/u/hrn:node:hadronmemory.com:specs:cor:urn:010:01), a URN is
+Per [`hrn:node:hadronmemory.com:specs:cor:urn:010:01`](https://us.amalit.ai/app/u/hrn:node:hadronmemory.com:specs:cor:urn:010:01), a URN is
 `hrn:<type>:<root>[:<container>]:<name-or-loc>` — **single colon throughout**:
 
 ```
@@ -253,7 +253,7 @@ addressable. Nullable-by-contract URNs render as absent, never as an empty chip.
 ### Any new screen, section or form follows the UI ground rules
 
 Before building or changing anything a user sees, run the portal engineer's task
-[`hrn:node:hadronmemory.com:portal-engineer-system:tasks:build-portal-ui`](https://hadronmemory.com/app/u/hrn:node:hadronmemory.com:portal-engineer-system:tasks:build-portal-ui).
+[`hrn:node:hadronmemory.com:portal-engineer-system:tasks:build-portal-ui`](https://us.amalit.ai/app/u/hrn:node:hadronmemory.com:portal-engineer-system:tasks:build-portal-ui).
 It holds the full ground rules and the procedure, and it is the source of truth
 if the two ever differ; in short:
 

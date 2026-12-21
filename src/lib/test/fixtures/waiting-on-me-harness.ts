@@ -6,7 +6,7 @@ import { APP_SHELL_ROW, APP_SHELL_CONTENT } from '$lib/layout/app-shell';
 
 const person = (id: string, name: string) => ({ id, name, handle: name.toLowerCase() });
 const row = (n: number, title: string) => ({
-  id: `q${n}`, urn: `hrn:node:acme.com:m:q${n}`, portalUrl: `https://hadronmemory.com/app/u/hrn:node:acme.com:m:q${n}`, code: `Q${n}`, title,
+  id: `q${n}`, urn: `hrn:node:acme.com:m:q${n}`, portalUrl: `https://us.amalit.ai/app/u/hrn:node:acme.com:m:q${n}`, code: `Q${n}`, title,
   background: null, whyNow: null, priority: 'URGENT', tier: 'ANSWERED', authorizes: false, state: 'OPEN', answered: false, revSeq: 3,
   viewerIsDecider: true, viewerMayAnswer: true, neededBy: '2026-12-20T10:00:00Z', defaultAction: null, askedAt: '2026-12-10T10:00:00Z', answeredAt: null,
   options: ['A', 'B'].map((key) => ({ key, label: `Option ${key}`, whyChoose: null, whyNot: null, risks: null })),

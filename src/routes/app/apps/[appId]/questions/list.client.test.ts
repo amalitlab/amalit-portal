@@ -12,7 +12,7 @@ afterEach(() => { while (mounted.length) mounted.pop()!.unmount(); });
 const LOG = { id: 'l1', urn: 'hrn:node:acme.com:team:questions', name: 'Questions', memoryId: 'm1', prefix: 'D', portalUrl: null, revSeq: 1, defaultDeciders: [], eligibleDeciders: [] };
 const person = (id: string, name: string) => ({ id, name, handle: name.toLowerCase() });
 const row = (over: Record<string, unknown> = {}) => ({
-  id: 'q1', urn: 'hrn:node:acme.com:team:questions:q-1', portalUrl: 'https://hadronmemory.com/app/u/hrn:node:acme.com:team:questions:q-1',
+  id: 'q1', urn: 'hrn:node:acme.com:team:questions:q-1', portalUrl: 'https://us.amalit.ai/app/u/hrn:node:acme.com:team:questions:q-1',
   code: 'Q-1', title: 'Ship the migration?', state: 'OPEN', answered: false, priority: 'HIGH', tier: 'DEFAULT',
   askedAt: '2026-11-20T10:00:00Z', answeredAt: null, revSeq: 1, answer: null,
   effectiveAssignee: person('u2', 'Bob'),
@@ -23,7 +23,7 @@ const filter = (over: Record<string, unknown> = {}) => ({ status: 'pending', ass
 const data = (over: Record<string, unknown> = {}) => ({
   app: { id: 'a1', name: 'Team', urn: 'hrn:app:acme.com:team', organizationId: null },
   filter: filter(), viewerId: 'u1', impersonating: null,
-  questions: { kind: 'ok', value: { total: 2, items: [row(), row({ id: 'q2', code: 'Q-2', title: 'Rotate the key?', effectiveAssignee: null, state: 'DECIDED', answered: true, answeredAt: '2026-11-21T09:00:00Z', answer: { key: 'yes', text: null, at: '2026-11-21T09:00:00Z' }, portalUrl: 'https://hadronmemory.com/app/u/q-2' })] } },
+  questions: { kind: 'ok', value: { total: 2, items: [row(), row({ id: 'q2', code: 'Q-2', title: 'Rotate the key?', effectiveAssignee: null, state: 'DECIDED', answered: true, answeredAt: '2026-11-21T09:00:00Z', answer: { key: 'yes', text: null, at: '2026-11-21T09:00:00Z' }, portalUrl: 'https://us.amalit.ai/app/u/q-2' })] } },
   logs: null,
   people: { people: [person('u1', 'Ada'), person('u2', 'Bob')], withheld: false, failed: false },
   navigation: { offset: 0, count: 2, total: 2, previousHref: null, nextHref: null },
@@ -48,9 +48,9 @@ describe('rows', () => {
   it('links the title to the row’s portalUrl, copied not built; the code is plain text, so a row has one link, not two (portal#2664)', async () => {
     const m = await mount();
     const rows = [...m.target.querySelectorAll('tbody tr')];
-    const hrefs = (r: Element) => [...r.querySelectorAll<HTMLAnchorElement>('a')].filter((a) => !a.closest('[data-urn-chip]') && a.getAttribute('href')?.startsWith('https://hadronmemory.com/app/u/')).map((a) => [a.textContent!.trim(), a.getAttribute('href')]);
+    const hrefs = (r: Element) => [...r.querySelectorAll<HTMLAnchorElement>('a')].filter((a) => !a.closest('[data-urn-chip]') && a.getAttribute('href')?.startsWith('https://us.amalit.ai/app/u/')).map((a) => [a.textContent!.trim(), a.getAttribute('href')]);
     expect(hrefs(rows[0])).toEqual([['Ship the migration?', row().portalUrl]]);
-    expect(hrefs(rows[1])).toEqual([['Rotate the key?', 'https://hadronmemory.com/app/u/q-2']]);
+    expect(hrefs(rows[1])).toEqual([['Rotate the key?', 'https://us.amalit.ai/app/u/q-2']]);
     expect(rows[0].textContent).toContain('Q-1');
   });
 
@@ -58,7 +58,7 @@ describe('rows', () => {
     const m = await mount({ questions: { kind: 'ok', value: { total: 1, items: [row({ portalUrl: null })] } } });
     const tr = m.target.querySelector('tbody tr')!;
     expect(tr.textContent).toContain('Ship the migration?');
-    expect(tr.querySelectorAll('a[href^="https://hadronmemory.com"]').length).toBe(0);
+    expect(tr.querySelectorAll('a[href^="https://us.amalit.ai"]').length).toBe(0);
   });
 
   it('shows the effective assignee, or "Any decider" for an unassigned row', async () => {

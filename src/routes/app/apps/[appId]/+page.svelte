@@ -2898,15 +2898,15 @@
         name: 'hadron',
         version: '1.0.0',
         description: `Hadron knowledge memory for app "${app.name}"`,
-        author: { name: 'Baragaun', url: 'https://hadronmemory.com' },
-        homepage: 'https://hadronmemory.com',
+        author: { name: 'Baragaun', url: 'https://us.amalit.ai' },
+        homepage: 'https://us.amalit.ai',
         license: 'MIT',
         keywords: ['hadron', 'memory', 'knowledge-graph', 'mcp'],
       };
       const mcpConfig = claudeCodeMcpConfig(url, apiKey);
       const marketplaceManifest = {
         name: 'hadron',
-        owner: { name: 'Baragaun', email: 'help@hadronmemory.com' },
+        owner: { name: 'Baragaun', email: 'platform@amalit.ai' },
         metadata: { description: 'Hadron knowledge memory plugins' },
         plugins: [{
           name: 'hadron',

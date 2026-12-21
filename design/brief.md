@@ -5,7 +5,7 @@ parts of the code are the real system and which parts are drift, and which
 rules a design has to follow so the handoff can be built without translating it.
 
 The **source of truth for brand color** is the platform spec
-[`hrn:node:hadronmemory.com:specs:cor:brd:010:01`](https://hadronmemory.com/app/u/hrn:node:hadronmemory.com:specs:cor:brd:010:01).
+[`hrn:node:hadronmemory.com:specs:cor:brd:010:01`](https://us.amalit.ai/app/u/hrn:node:hadronmemory.com:specs:cor:brd:010:01).
 The code below implements that spec.
 
 ## Stack

@@ -43,8 +43,8 @@ describe('portal#1485 intro and workflow', () => {
     const intro = tab(root).querySelector<HTMLElement>('[data-boot-intro]')!;
     expect(intro.textContent).toMatch(/compiled/i);
     const hrefs = [...intro.querySelectorAll('a')].map((a) => a.getAttribute('href'));
-    expect(hrefs).toContain('https://docs.hadronmemory.com/reference/compile-boot-prompt/');
-    expect(hrefs).toContain('https://docs.hadronmemory.com/reference/boot-prompt-pointers/');
+    expect(hrefs).toContain('https://docs.amalit.ai/reference/compile-boot-prompt/');
+    expect(hrefs).toContain('https://docs.amalit.ai/reference/boot-prompt-pointers/');
   });
   it('shows the four steps in order', async () => {
     const { root } = await open(source());

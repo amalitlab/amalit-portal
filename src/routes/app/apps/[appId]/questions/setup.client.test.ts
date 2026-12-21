@@ -13,7 +13,7 @@ afterEach(() => { while (mounted.length) mounted.pop()!.unmount(); });
 const person = (id: string, name: string) => ({ id, name, handle: name.toLowerCase() });
 const memory = (id: string, name: string) => ({ id, name, urn: `hrn:mem:acme.com:${id}` });
 const log = (over: Record<string, unknown> = {}) => ({
-  id: 'l1', urn: 'hrn:node:acme.com:team:questions', name: 'Questions', memoryId: 'm1', prefix: 'D', portalUrl: 'https://hadronmemory.com/app/u/hrn:node:acme.com:team:questions',
+  id: 'l1', urn: 'hrn:node:acme.com:team:questions', name: 'Questions', memoryId: 'm1', prefix: 'D', portalUrl: 'https://us.amalit.ai/app/u/hrn:node:acme.com:team:questions',
   defaultDeciders: [person('u1', 'Ada'), person('u2', 'Bob')], eligibleDeciders: [person('u1', 'Ada'), person('u2', 'Bob')], revSeq: 3, ...over,
 });
 const emptyList = { kind: 'ok', value: { total: 0, items: [] } };

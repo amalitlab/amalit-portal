@@ -393,7 +393,7 @@ describe('spec citations (#816)', () => {
   });
 
   it('flags bare link text whose href is a portal URL', () => {
-    const line = ' * Per [`cor:urn:010:01`](https://hadronmemory.com/app/u/hrn:node:hadronmemory.com:specs:cor:urn:010:01)';
+    const line = ' * Per [`cor:urn:010:01`](https://us.amalit.ai/app/u/hrn:node:hadronmemory.com:specs:cor:urn:010:01)';
     expect(findBareCitations(line, 'src/x.ts').map((f) => f.text)).toEqual(['cor:urn:010:01']);
   });
 
