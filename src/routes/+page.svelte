@@ -153,12 +153,12 @@
 <!-- Hero -->
 <section class="mx-auto max-w-7xl px-4 pb-16 pt-24 text-center">
   <img
-    src="/img/amalit-workmark.png"
+    src="/img/amalit-workmark.svg"
     alt="Amalit"
     class="mx-auto mb-10 block h-24 w-auto dark:hidden sm:h-28"
   />
   <img
-    src="/img/amalit-workmark-dark.png"
+    src="/img/amalit-workmark-dark.svg"
     alt="Amalit"
     class="mx-auto mb-10 hidden h-24 w-auto dark:block sm:h-28"
   />
