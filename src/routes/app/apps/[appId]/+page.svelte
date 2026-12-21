@@ -2906,7 +2906,7 @@
       const mcpConfig = claudeCodeMcpConfig(url, apiKey);
       const marketplaceManifest = {
         name: 'hadron',
-        owner: { name: 'Baragaun', email: 'help@hadronmemory.com' },
+        owner: { name: 'Baragaun', email: 'platform@amalit.ai' },
         metadata: { description: 'Hadron knowledge memory plugins' },
         plugins: [{
           name: 'hadron',
