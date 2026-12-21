@@ -181,7 +181,7 @@ describe.each(['light', 'dark'] as const)('landing page footer contrast, %s (#31
     const [footer] = all('footer');
     expect(ratio(foreground(footer, theme), background(footer, theme))).toBeGreaterThanOrEqual(4.5);
     const links = all('footer a');
-    expect(links.map((a) => a.textContent?.trim())).toEqual(['hadronmemory.com', 'Privacy', 'Terms']);
+    expect(links.map((a) => a.textContent?.trim())).toEqual(['us.amalit.ai', 'Privacy', 'Terms']);
     // So the ratio above is theirs too; a resting `text-*` on a link would need measuring itself.
     expect(links.map((a) => [classColour(a, 'text', theme), a.style.color])).toEqual(links.map(() => [null, '']));
   });
