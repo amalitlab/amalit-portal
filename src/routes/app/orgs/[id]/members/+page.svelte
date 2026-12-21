@@ -54,7 +54,7 @@
   const members = $derived((org.members ?? []) as OrgMember[]);
 
   const isOwner = $derived(members.some((m) => m.role === 'OWNER' && m.user.id === data.currentUserId));
-  // #3328 (hrn:node:hadronmemory.com:specs:hrn:node:hadronmemory.com:specs:cor:dmo:040:03): an organization owner or a platform admin (a display hint from the session; the server
+  // #3328 (hrn:node:hadronmemory.com:specs:cor:dmo:040:03): an organization owner or a platform admin (a display hint from the session; the server
   // refuses anyone else) may grant Owner and change or remove members, owners included.
   const canManageOwners = $derived(isOwner || data.isPlatformAdmin === true);
   // The caller's own role in this org — drives the impersonation affordance
@@ -617,17 +617,17 @@
   <!-- Leave organization -->
   {#if canLeave}
     <section class="border-t border-zinc-200 pt-6 dark:border-zinc-800">
-      <h2 class="mb-3 text-sm font-semibold text-red-500">Leave organization</h2>
+      <h2 class="mb-3 text-sm font-semibold text-red-500">{t('form.org-member-leave.heading', 'Leave organization')}</h2>
       <form method="POST" action="?/leave" use:leaveEnhance>
         <input type="hidden" name="_kind" value="leaveOrg" />
         <button type="submit" disabled={$leaveSubmitting} class="rounded-md border border-red-300 px-3 py-1.5 text-sm text-red-500 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-950">
-          Leave organization
+          {t('form.org-member-leave.submit', 'Leave organization')}
         </button>
       </form>
     </section>
   {:else if mustKeepOwner}
     <section class="border-t border-zinc-200 pt-6 dark:border-zinc-800">
-      <h2 class="mb-3 text-sm font-semibold text-red-500">Leave organization</h2>
+      <h2 class="mb-3 text-sm font-semibold text-zinc-700 dark:text-zinc-300">{t('form.org-member-leave.heading', 'Leave organization')}</h2>
       <p class="text-sm text-zinc-600 dark:text-zinc-400">{t('form.org-member-leave.only-owner', 'You are the only owner. Make someone else an owner before you leave.')}</p>
     </section>
   {/if}
