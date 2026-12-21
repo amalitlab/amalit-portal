@@ -109,7 +109,10 @@ export async function saveChatTurnLimits(opts: {
     const answered = await client.request<{ updateAgent?: { chatTurnLimits?: unknown } | null; updateApp?: { chatTurnLimits?: unknown } | null }>(mutation, { ref, chatTurnLimits: merged.value });
     // What the server says it holds now (it may normalise, and it is what a reload will show); what was sent only when the answer does not carry it.
     const held = (subject === 'agent' ? answered?.updateAgent : answered?.updateApp);
-    return { chatTurnLimitsSaved: true as const, chatTurnLimits: held && 'chatTurnLimits' in held ? (held.chatTurnLimits ?? null) : merged.value };
+    // Only a plain object or null is taken as the server's word (null: it holds nothing, and the page checks its reload against that); any other shape is not, and the merge is.
+    const heldValue = held?.chatTurnLimits;
+    const plainOrNull = heldValue === null || (typeof heldValue === 'object' && !Array.isArray(heldValue));
+    return { chatTurnLimitsSaved: true as const, chatTurnLimits: plainOrNull ? heldValue : merged.value };
   } catch (e: unknown) {
     // Only a recognised refusal came before any commit; anything else may have come after one (never "Not saved").
     const refusal = definiteRefusal(e, subject, url);
