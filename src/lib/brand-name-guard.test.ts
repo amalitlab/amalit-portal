@@ -3,9 +3,11 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-// The product is called Amalit (#3539). This fails when the old name comes back
-// in shipped source or static files. The scan is of whole files, comments
-// included, so it needs no parser to tell visible text from the rest.
+// The product is called Amalit (#3539). This fails when the capitalised word
+// "Hadron" is added to a text file under src/ or static/. Test files, test
+// support and generated GraphQL code are not scanned, and lower-case or joined
+// forms (hadronmemory.com, HadronClient) do not count. Comments do count, so it
+// needs no parser to tell visible text from the rest.
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 
