@@ -54,7 +54,7 @@
   const members = $derived((org.members ?? []) as OrgMember[]);
 
   const isOwner = $derived(members.some((m) => m.role === 'OWNER' && m.user.id === data.currentUserId));
-  // #3328 (hrn:node:hadronmemory.com:specs:cor:dmo:040:03): an organization owner or a platform admin (a display hint from the session; the server
+  // #3328 (hrn:node:hadronmemory.com:specs:hrn:node:hadronmemory.com:specs:cor:dmo:040:03): an organization owner or a platform admin (a display hint from the session; the server
   // refuses anyone else) may grant Owner and change or remove members, owners included.
   const canManageOwners = $derived(isOwner || data.isPlatformAdmin === true);
   // The caller's own role in this org — drives the impersonation affordance
@@ -75,7 +75,7 @@
   }
   const ownerCount = $derived(members.filter((m) => m.role === 'OWNER').length);
   const isOnlyOwner = $derived(isOwner && ownerCount === 1);
-  // #3345 (cor:dmo:040:03): any member may leave on their own, except the last owner, who is told why instead. Hidden
+  // #3345 (hrn:node:hadronmemory.com:specs:cor:dmo:040:03): any member may leave on their own, except the last owner, who is told why instead. Hidden
   // from someone who is not a member (a platform admin) and while impersonating: leaving is the person's own act.
   // Presentation only; the server gate decides, and a refusal that still arrives is shown by the alert below.
   const isMember = $derived(callerRole !== null);

@@ -167,10 +167,10 @@ describe('org members row ⋯ menu (#1020)', () => {
 });
 
 /**
- * #3345 (cor:dmo:040:03, QAW A): any member may leave, except the last owner, who is told why. Leave stays hidden from
+ * #3345 (hrn:node:hadronmemory.com:specs:cor:dmo:040:03, QAW A): any member may leave, except the last owner, who is told why. Leave stays hidden from
  * someone who is not a member (a platform admin) and while impersonating. This replaces two pins of #2881 on purpose:
  * READER and CONTRIBUTOR now see Leave, and the last owner sees the reason instead of nothing. The confirm never claims
- * the organization is deleted, and says what stays (cor:dmo:050:04, cor:acl:010:01).
+ * the organization is deleted, and says what stays (hrn:node:hadronmemory.com:specs:cor:dmo:050:04, hrn:node:hadronmemory.com:specs:cor:acl:010:01).
  */
 describe('org members Leave section (#3345)', () => {
   const leaveForm = (t: HTMLElement) => t.querySelector<HTMLFormElement>('form[action="?/leave"]');
