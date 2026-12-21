@@ -33,6 +33,13 @@
     await tick();
     revokeButton?.focus();
   };
+  // Focus goes to the reason, unless the reader moved outside this form while the write was pending.
+  const showRefusal = async (message: string) => {
+    refusal = message;
+    await tick();
+    const at = document.activeElement;
+    if (!at || at === document.body || refusalLine?.closest("form")?.contains(at)) refusalLine?.focus();
+  };
   const submit: SubmitFunction = () => {
     busy = true;
     refusal = null;
@@ -50,13 +57,9 @@
         result?.focus();
         await invalidateAll();
       } else if (r.type === "failure") {
-        refusal = String((r.data as { error?: string } | undefined)?.error ?? failed());
-        await tick();
-        refusalLine?.focus();
+        await showRefusal(String((r.data as { error?: string } | undefined)?.error ?? failed()));
       } else {
-        refusal = failed();
-        await tick();
-        refusalLine?.focus();
+        await showRefusal(failed());
       }
     };
   };
