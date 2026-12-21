@@ -100,13 +100,17 @@ describe('serverTools', () => {
   });
 
   it('collects the switched-off names of every module', () => {
-    expect(serverTools([switched, otherAlias, many]).switchedOff).toEqual(['hadron_gone', 'hadron_gone_inline', 'hadron_gone_other']);
+    // Each tool under both prefixes (portal#3556).
+    expect(serverTools([switched, otherAlias, many]).switchedOff).toEqual(
+      ['hadron_gone', 'hadron_gone_inline', 'hadron_gone_other'].flatMap((n) => [n, n.replace('hadron_', 'amalit_')]).sort(),
+    );
   });
 
   it('subtracts a disabled call the generic regex also matches', () => {
     const { hosted, switchedOff } = serverTools([genericLooking, many]);
-    expect(switchedOff).toEqual(['hadron_gone_generic']);
+    expect(switchedOff).toEqual(['amalit_gone_generic', 'hadron_gone_generic']);
     expect(hosted).not.toContain('hadron_gone_generic');
+    expect(hosted).not.toContain('amalit_gone_generic');
   });
 
   it('adds up: hosted is registered minus switched off', () => {
@@ -278,7 +282,7 @@ describe('both prefixes (portal#3556)', () => {
 
   it('a tool switched off under one prefix is off under both, even if registered under the other', () => {
     const { hosted, switchedOff } = serverTools([`server.tool('amalit_split', 'x');`, `const off = offTeamTool(server);\noff('hadron_split', 'x');`, many]);
-    expect(switchedOff).toEqual(both('split'));
+    expect(switchedOff).toEqual(both('split').sort());
     expect(hosted.filter((n) => n.endsWith('_split'))).toEqual([]);
   });
 

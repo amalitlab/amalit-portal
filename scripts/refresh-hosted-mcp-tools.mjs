@@ -2,6 +2,10 @@
 // hadron-server hosts, which the agent-instructions test checks every
 // `hadron_*` name in hadron-instructions.md against.
 //
+// portal#3556: the server registers `amalit_*` tools since amalit-server#4534 step 4 (an old `hadron_*` name is
+// translated once, before its gates), and `hadron_*` before it. The script reads either prefix, and writes every tool
+// under BOTH, so the list is the same against an old-host tree, a renamed tree and one mixed of the two.
+//
 // Reads every non-test `.ts` module in an `mcp/` folder under `src/` in
 // hadron-server at a commit (`src/mcp/`, or since hadron-server#6153 the `mcp/`
 // folder of `src/composition`, each `src/modules/<name>` and `src/tools/gh`; through
@@ -27,12 +31,20 @@ export const SWITCH = { module: 'src/shared/mcp/disabledTools.ts', helper: 'offT
 // On what's hosted: the switched-off names alone would clear it on the registrations.
 export const MIN_HOSTED = 50;
 
-const NAME = `['"](hadron_\\w+)['"]`;
+// A tool name in either spelling; the script treats the two prefixes as one tool (see `bothPrefixes`).
+export const PREFIXES = ['hadron_', 'amalit_'];
+const NAME = `['"]((?:hadron|amalit)_\\w+)['"]`;
 const REGISTRATION = new RegExp(`\\b(?:\\w+\\.)?(?:tool|registerTool|addTool)\\(\\s*${NAME}`, 'g');
 const ALIAS = new RegExp(`\\b(?:const|let)\\s+(\\w+)[^=\\n]*=\\s*${SWITCH.helper}\\s*\\(`, 'g');
 const THROUGH_HELPER = new RegExp(`\\b${SWITCH.helper}\\(\\s*\\w+\\s*\\)\\(\\s*${NAME}`, 'g');
 
 const sorted = (names) => [...new Set(names)].sort();
+
+/** A tool's name without its prefix. */
+export const stemOf = (name) => name.replace(/^(?:hadron|amalit)_/, '');
+
+/** Every tool under both prefixes, sorted: the same list whichever spelling the server registers. */
+const bothPrefixes = (stems) => sorted([...stems].flatMap((stem) => PREFIXES.map((prefix) => `${prefix}${stem}`)));
 
 /**
  * One module's tools. `registered` holds every registration, the switched-off
@@ -50,20 +62,23 @@ export function scanSource(source) {
   return { registered: sorted([...matched, ...switchedOff]), switchedOff: sorted(switchedOff) };
 }
 
-/** The tools across every module. Refuses anything that would make a plausible but wrong list. */
+/**
+ * The tools across every module, each under both prefixes. Refuses anything that would make a plausible but wrong list.
+ * A tool is its name without the prefix: one registered under only one prefix, or under each in two modules, is one
+ * tool, and one switched off under either prefix is off under both. The floor counts tools, not spellings.
+ */
 export function serverTools(sources) {
   const scans = sources.map(scanSource);
-  const registered = sorted(scans.flatMap((s) => s.registered));
-  const switchedOff = sorted(scans.flatMap((s) => s.switchedOff));
-  if (switchedOff.length === 0) {
+  const registeredStems = new Set(scans.flatMap((s) => s.registered).map(stemOf));
+  const offStems = new Set(scans.flatMap((s) => s.switchedOff).map(stemOf));
+  if (offStems.size === 0) {
     throw new Error(`no tool registered through ${SWITCH.helper}: was the switch (${SWITCH.module}) renamed, or does this ref predate it?`);
   }
-  const off = new Set(switchedOff);
-  const hosted = registered.filter((n) => !off.has(n));
-  if (hosted.length < MIN_HOSTED) {
-    throw new Error(`only ${hosted.length} hosted tools found: has the registration shape changed?`);
+  const hostedStems = [...registeredStems].filter((stem) => !offStems.has(stem));
+  if (hostedStems.length < MIN_HOSTED) {
+    throw new Error(`only ${hostedStems.length} hosted tools found: has the registration shape changed?`);
   }
-  return { registered, switchedOff, hosted };
+  return { registered: bothPrefixes(registeredStems), switchedOff: bothPrefixes(offStems), hosted: bothPrefixes(hostedStems) };
 }
 
 /** The modules to read from a git tree. A truncated listing would pass for a smaller server. */
@@ -95,7 +110,9 @@ export function renderAsset({ sha, date, hosted, switchedOff, folder = 'src/mcp/
  * edit by hand. Source: the modules under hadron-server \`${folder}\` at
  * ${sha.slice(0, 12)} (${date}), every registration minus those made through the
  * disabled-tool switch (\`${SWITCH.helper}\`, hadron-server#3082); ${hosted.length} names hosted,
- * ${switchedOff.length} switched off. Some are feature-gated, so a live tools/list
+ * ${switchedOff.length} switched off. Every tool is listed under both prefixes,
+ * \`hadron_*\` and \`amalit_*\` (portal#3556): the server registers one and answers the
+ * other through its alias table, so both are real names. Some are feature-gated, so a live tools/list
  * can show fewer. As a superset of what can exist, it answers "is this a real
  * tool". It isn't a list to advertise: refresh it, at the commit that ships a
  * tool, only once production serves it.
