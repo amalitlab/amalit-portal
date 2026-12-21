@@ -3005,7 +3005,7 @@
       '2. Edit `.amalit/config.yml` — fill in your `default_memory`, user details, etc.',
       '3. `.amalit/INSTRUCTIONS.md` is read by AI agents — no edits needed',
       '',
-      'A project that already has a `.hadron` folder keeps working: the tools still read it when there is no `.amalit` folder.',
+      '**Upgrading from `.hadron`:** if your project already has a `.hadron` folder, rename it to `.amalit` and add the new files to it, instead of copying a second folder next to it. The amalit CLI reads `.amalit` first, and still reads `.hadron` when there is no `.amalit` folder.',
       '',
       '### AI tool configs',
       '',

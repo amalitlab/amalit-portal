@@ -3018,7 +3018,12 @@ describe('Client tab: a refused key mint (#1068)', () => {
     expect(readme).toContain('Copy `.amalit/` into your project root');
     expect(readme).toContain('`.amalit/config.yml`');
     expect(readme).toContain('`.amalit/INSTRUCTIONS.md`');
-    expect(readme).toMatch(/\.hadron.* still read/);
+    expect(readme).toContain('**Upgrading from `.hadron`:**');
+    expect(readme).toContain('rename it to `.amalit`');
+    expect(readme).toContain('reads `.amalit` first');
+    // The instructions an agent reads name the new config path and which folder wins.
+    expect(files.get('.amalit/INSTRUCTIONS.md')).toContain('`.amalit/config.yml`');
+    expect(files.get('.amalit/INSTRUCTIONS.md')).toContain('`.amalit` is the one that is read');
   });
 
   it('shows the server’s refusal copy, not a generic alert', async () => {
