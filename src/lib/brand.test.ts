@@ -12,8 +12,10 @@ const root = fileURLToPath(new URL('../../', import.meta.url));
 const SCANNED_DIRS = ['src', 'static'];
 const SKIPPED_DIRS = ['src/lib/gql', 'src/lib/test'];
 // Files that may name the product: brand.ts defines it; the manifest cannot import
-// it and is held to BRAND by its own test below.
+// it and is held to BRAND by its own test below. The manifest is exempt from the
+// name scan only: an origin written there is still caught (#3571).
 const MAY_NAME_IT = ['src/lib/brand.ts', 'static/manifest.json'];
+const MAY_WRITE_A_HOST = ['src/lib/brand.ts'];
 const TESTS = /\.(test|spec)\.[cm]?[jt]s$/;
 const TEXT = /\.(?:[cm]?[jt]s|svelte|html|css|md|json|ya?ml|svg|txt|xml|webmanifest)$/;
 const BINARY = /\.(?:png|ico|jpe?g|gif|webp|woff2?)$/;
@@ -21,7 +23,10 @@ const BINARY = /\.(?:png|ico|jpe?g|gif|webp|woff2?)$/;
 /** Drops comments from script text. Strings are copied whole, so a `//` or
  *  `/*` inside one stays; `https://` in a string is never a comment. A quote
  *  ends at a line break (except a template literal), which bounds the damage
- *  if a regex literal holding a quote throws the walk off. `lineComments` is
+ *  if a regex literal holding a quote throws the walk off. A regex literal is
+ *  not recognised either: one ending in `\/\/` reads as a line comment and drops
+ *  the rest of its line, so a brand literal later on that line goes unscanned
+ *  (#3571). `lineComments` is
  *  false for CSS, which has no `//` comment. */
 export function stripScript(src: string, lineComments = true): string {
   let out = '';
@@ -68,14 +73,18 @@ function files(dir: string): string[] {
   return readdirSync(join(root, dir), { withFileTypes: true }).flatMap((entry) => {
     const path = `${dir}/${entry.name}`;
     if (entry.isDirectory()) return SKIPPED_DIRS.includes(path) ? [] : files(path);
-    return TESTS.test(entry.name) || MAY_NAME_IT.includes(path) ? [] : [path];
+    return TESTS.test(entry.name) ? [] : [path];
   });
 }
 
 const shipped = SCANNED_DIRS.flatMap(files);
 const texts = new Map(shipped.filter((f) => TEXT.test(f)).map((f) => [f, code(f, readFileSync(join(root, f), 'utf8'))]));
 
-const written = (pattern: RegExp) => [...texts].filter(([, text]) => pattern.test(text)).map(([file]) => file);
+/** The files whose text matches `pattern`, leaving out the `exempt` ones. */
+export const writtenIn = (scanned: Map<string, string>, pattern: RegExp, exempt: string[]) =>
+  [...scanned].filter(([file, text]) => !exempt.includes(file) && pattern.test(text)).map(([file]) => file);
+
+const written = (pattern: RegExp, exempt: string[]) => writtenIn(texts, pattern, exempt);
 
 describe('the product name and origins', () => {
   it('drops comments in script and style, nowhere else', () => {
@@ -116,11 +125,24 @@ describe('the product name and origins', () => {
   });
 
   it('writes the name nowhere but brand.ts', () => {
-    expect(written(/\bAmalit\b/), 'Use BRAND, or {brand} in a t() message.').toEqual([]);
+    expect(written(/\bAmalit\b/, MAY_NAME_IT), 'Use BRAND, or {brand} in a t() message.').toEqual([]);
   });
 
   it('writes an amalit.ai host nowhere but brand.ts', () => {
-    expect(written(/\bamalit\.ai\b/i), 'Use PORTAL_ORIGIN or DOCS_ORIGIN.').toEqual([]);
+    expect(written(/\bamalit\.ai\b/i, MAY_WRITE_A_HOST), 'Use PORTAL_ORIGIN or DOCS_ORIGIN.').toEqual([]);
+  });
+
+  it('scans the manifest for a host, and for no more than that', () => {
+    expect(texts.has('static/manifest.json')).toBe(true);
+    const manifest = new Map([['static/manifest.json', '{ "start_url": "https://app.amalit.ai/" }']]);
+    expect(writtenIn(manifest, /\bamalit\.ai\b/i, MAY_WRITE_A_HOST)).toEqual(['static/manifest.json']);
+    const named = new Map([['static/manifest.json', '{ "name": "Amalit" }']]);
+    expect(writtenIn(named, /\bAmalit\b/, MAY_NAME_IT)).toEqual([]);
+    expect(writtenIn(named, /\bamalit\.ai\b/i, MAY_WRITE_A_HOST)).toEqual([]);
+  });
+
+  it('has a known limit: a regex literal ending in // hides the rest of its line', () => {
+    expect(code('a.ts', "const r = /a\\/\\//; const b = 'Amalit';")).not.toContain('Amalit');
   });
 
   it('fills {brand} in a message, with or without other values', () => {
