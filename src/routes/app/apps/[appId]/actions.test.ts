@@ -637,6 +637,37 @@ describe('update action', () => {
     ]);
   });
 
+  // portal#3567: the server refuses any `urn` on an App with no organization, so a save that leaves the slug alone must not send one.
+  it('leaves urn out of the mutation when the slug is the one the form opened with', async () => {
+    mockRequest.mockResolvedValueOnce({});
+    await runAction('update', { ...validSettings, urnWas: 'demo-app', description: 'Changed' });
+    const variables = mockRequest.mock.calls[0][1] as Record<string, unknown>;
+    expect(variables).not.toHaveProperty('urn');
+    expect(variables).toMatchObject({ ref: 'app-1', name: 'Demo App', description: 'Changed' });
+  });
+
+  it('still sends urn when the slug was edited, so an org-owned App renames', async () => {
+    mockRequest.mockResolvedValueOnce({});
+    await runAction('update', { ...validSettings, urn: 'renamed-app', urnWas: 'demo-app' });
+    expect(mockRequest.mock.calls[0][1]).toMatchObject({ urn: 'renamed-app' });
+  });
+
+  it('shows the server refusal when a slug edit is refused, and does not drop it', async () => {
+    mockRequest.mockRejectedValueOnce(
+      Object.assign(new Error('Renaming via urn is not supported'), {
+        response: { errors: [{ message: 'Renaming via urn is not supported', extensions: { code: 'BAD_USER_INPUT' } }] },
+      }),
+    );
+    const result = (await runAction('update', { ...validSettings, urn: 'renamed-app', urnWas: 'demo-app' })) as {
+      status: number;
+      data: { form: { message: { type: string; text: string } } };
+    };
+    expect(mockRequest.mock.calls[0][1]).toMatchObject({ urn: 'renamed-app' });
+    expect(result.status).toBe(500);
+    expect(result.data.form.message.type).toBe('error');
+    expect(result.data.form.message.text).toContain('Renaming via urn is not supported');
+  });
+
   it('normalizes blank optional text fields to null', async () => {
     mockRequest.mockResolvedValueOnce({});
     await runAction('update', {
