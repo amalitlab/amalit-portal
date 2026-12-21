@@ -155,11 +155,15 @@
   <img
     src="/img/amalit-workmark.svg"
     alt="Amalit"
+    width="1500"
+    height="442"
     class="mx-auto mb-10 block h-24 w-auto dark:hidden sm:h-28"
   />
   <img
     src="/img/amalit-workmark-dark.svg"
     alt="Amalit"
+    width="1500"
+    height="442"
     class="mx-auto mb-10 hidden h-24 w-auto dark:block sm:h-28"
   />
   <h1 class="mb-6 text-5xl font-bold tracking-tight text-zinc-900 dark:text-white sm:text-6xl">

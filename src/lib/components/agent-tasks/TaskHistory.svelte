@@ -56,7 +56,7 @@
                 {t('app.tasks.history.run', 'Run {id}', { id: actor.runId.slice(0, 8) })}
               </a>
             {:else}
-              <span class="font-medium" title={t('app.tasks.history.hadron-title', 'Recorded automatically by the platform')}>Amalit</span>
+              <span class="font-medium" title={t('app.tasks.history.hadron-title', 'Recorded automatically by the platform')}>{t('app.tasks.history.platform-name', 'Amalit')}</span>
             {/if}
             {#if sentence && sentence.known}
               <span>{sentence.text}</span>

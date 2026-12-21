@@ -22,6 +22,7 @@ import {
   createAppMemorySchema, attachAppMemorySchema, createOwnAppMemorySchema, addAgentSchema, castWorkerSchema, removeAppAgentSchema,
   retireWorkerSchema, revokeAppKeySchema, grantAppKeyScopeSchema, revokeAppKeyScopeSchema, addAppMemberSchema, ensureAppMemberSchema, removeAppMemberSchema, releaseWorkerSchema,
 } from './schema';
+import JSZip from 'jszip';
 import { firstPopulatedStatusText } from '$lib/test/firstPopulatedStatusText';
 import { APP_KEY_SCOPES } from '$lib/app-key-scopes';
 
@@ -2970,6 +2971,26 @@ describe('Client tab: a refused key mint (#1068)', () => {
   function downloadButton(target: HTMLElement) {
     return [...target.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Download setup files'))!;
   }
+
+  it('the downloaded plugin names its owner and homepage', async () => {
+    const zipped = vi.spyOn(JSZip.prototype, 'file');
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    URL.createObjectURL ??= () => '';
+    URL.revokeObjectURL ??= () => {};
+    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:setup');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    const target = await mountClient(async () =>
+      new Response(JSON.stringify({ rawKey: 'test-key' }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
+    downloadButton(target).click();
+    const written = (path: string) => zipped.mock.calls.find((c) => String(c[0]) === path)?.[1];
+    const manifest = (path: string) => JSON.parse(String(written(path)));
+    const marketplace = '.hadron/plugin/.claude-plugin/marketplace.json';
+    await vi.waitFor(() => expect(written(marketplace)).toBeDefined());
+    expect(manifest(marketplace).owner).toEqual({ name: 'Baragaun', email: 'platform@amalit.ai' });
+    const plugin = manifest('.hadron/plugin/plugins/hadron/.claude-plugin/plugin.json');
+    expect(plugin.homepage).toBe('https://us.amalit.ai');
+    expect(plugin.author).toEqual({ name: 'Baragaun', url: 'https://us.amalit.ai' });
+  });
 
   it('shows the server’s refusal copy, not a generic alert', async () => {
     const alertSpy = vi.spyOn(window, 'alert').mockImplementation(() => {});

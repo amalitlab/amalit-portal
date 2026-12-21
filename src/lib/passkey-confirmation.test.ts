@@ -46,14 +46,17 @@ describe('passkeyConfirmation', () => {
     expect(passkeyConfirmation(err({ code: 'ACT_CONFIRMATION_LIMIT' }))).toEqual({ kind: 'limit' });
   });
 
+  // Each differs from LINK, a link on the configured server, in one way only, so each names the check that refuses it.
   it.each([
-    ['a link on another path', `https://us.amalit.ai/passkeys/register`],
+    ['a link on another host', `http://evil.example:4000/confirmations/${ID}`],
+    ['a link on another port', `http://localhost:4001/confirmations/${ID}`],
+    ['a link on another path', `http://localhost:4000/passkeys/${ID}`],
     ['a link for another request id', 'http://localhost:4000/confirmations/other-id'],
     ['a link with a query', `${LINK}?next=https://evil.example`],
     ['a link with a fragment', `${LINK}#x`],
-    ['a link with credentials', `https://user:pw@api-us.amalit.ai/confirmations/${ID}`],
+    ['a link with credentials', `http://user:pw@localhost:4000/confirmations/${ID}`],
     ['a javascript: link', `javascript:alert(1)//confirmations/${ID}`],
-    ['a non-http link', `ftp://us.amalit.ai/confirmations/${ID}`],
+    ['a non-http link', `ftp://localhost:4000/confirmations/${ID}`],
     ['not a URL', 'confirmations'],
   ])('%s is not rendered as a link', (_name, ceremonyUrl) => {
     expect(passkeyConfirmation(err({ code: 'PASSKEY_CONFIRMATION_REQUIRED', requestId: ID, ceremonyUrl }))).toEqual({ kind: 'pending', ceremonyUrl: null });
@@ -71,8 +74,8 @@ describe('passkeyConfirmation', () => {
   });
 
   it('http on a real host is not a link (the server is https there)', () => {
-    env.PUBLIC_SERVER_URL = 'https://us.amalit.ai';
-    expect(passkeyConfirmation(err({ code: 'PASSKEY_CONFIRMATION_REQUIRED', requestId: ID, ceremonyUrl: `http://us.amalit.ai/confirmations/${ID}` }))).toEqual({ kind: 'pending', ceremonyUrl: null });
+    env.PUBLIC_SERVER_URL = 'https://api-us.amalit.ai';
+    expect(passkeyConfirmation(err({ code: 'PASSKEY_CONFIRMATION_REQUIRED', requestId: ID, ceremonyUrl: `http://api-us.amalit.ai/confirmations/${ID}` }))).toEqual({ kind: 'pending', ceremonyUrl: null });
   });
 
   it('an id that needs encoding is matched as the encoded path segment the server would write', () => {
