@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import Urn from '$lib/components/Urn.svelte';
   import HeldWorkersTable from '$lib/components/HeldWorkersTable.svelte';
   import { t } from '$lib/i18n/t';
@@ -16,7 +17,7 @@
   const initial = $derived((user.handle ?? user.githubUsername ?? '?').charAt(0).toUpperCase());
 </script>
 
-<svelte:head><title>{label ?? t('user.profile.title', 'Profile')} · Amalit</title></svelte:head>
+<svelte:head><title>{label ?? t('user.profile.title', 'Profile')} · {BRAND}</title></svelte:head>
 
 <div class="space-y-6">
 <div class="max-w-lg">

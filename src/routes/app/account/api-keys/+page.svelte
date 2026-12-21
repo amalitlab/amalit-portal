@@ -17,6 +17,7 @@
   Constitution Principle III; no hardcoded copy.
 -->
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import { cellText } from '$lib/empty-cell';
   import { onDestroy, tick, untrack } from 'svelte';
   import { focusTrap } from '$lib/a11y/focus-trap';
@@ -446,7 +447,7 @@
 
 </script>
 
-<svelte:head><title>API keys · Amalit</title></svelte:head>
+<svelte:head><title>API keys · {BRAND}</title></svelte:head>
 
 <div class="space-y-8">
   <p class="max-w-3xl text-sm text-zinc-500 dark:text-zinc-400">{i18n.pageLead()}</p>

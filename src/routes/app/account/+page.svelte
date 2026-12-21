@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import { untrack } from 'svelte';
   import { browser } from '$app/environment';
   import { enhance } from '$app/forms';
@@ -83,7 +84,7 @@
   let deleting = $state(false);
 </script>
 
-<svelte:head><title>Account · Amalit</title></svelte:head>
+<svelte:head><title>Account · {BRAND}</title></svelte:head>
 
 <div class="max-w-lg space-y-8">
   {#if $profileMessage?.type === 'success' && !isEditing}

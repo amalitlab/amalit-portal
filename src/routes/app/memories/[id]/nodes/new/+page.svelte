@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import LimitActionLink from '$lib/components/LimitActionLink.svelte';
   import { t } from '$lib/i18n/t';
   import { postFailureOnError, postFailureText, type MessageSink } from '$lib/forms/post-failure';
@@ -158,7 +159,7 @@
   });
 </script>
 
-<svelte:head><title>{t('node.new.title', 'New node')} &middot; {memory.name} &middot; Amalit</title></svelte:head>
+<svelte:head><title>{t('node.new.title', 'New node')} &middot; {memory.name} &middot; {BRAND}</title></svelte:head>
 
 <div class="mx-auto max-w-2xl space-y-4 p-4">
   <Breadcrumb items={breadcrumbItems} />

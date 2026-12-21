@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import LimitActionLink from '$lib/components/LimitActionLink.svelte';
   import { untrack } from 'svelte';
   import { postFailureOnError, postFailureText, type MessageSink } from '$lib/forms/post-failure';
@@ -67,7 +68,7 @@
   }
 </script>
 
-<svelte:head><title>Add memory · Amalit</title></svelte:head>
+<svelte:head><title>Add memory · {BRAND}</title></svelte:head>
 
 <div class="max-w-lg">
   <div class="mb-6">

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   // "Task Nodes" — runnable nodes in the active org's memories. Uses the shared
   // DataTable chrome (search + saved-views "+ view" + Columns on one row, sticky
@@ -94,7 +95,7 @@
   });
 </script>
 
-<svelte:head><title>Task Nodes · {org?.name ?? ''} · Amalit</title></svelte:head>
+<svelte:head><title>Task Nodes · {org?.name ?? ''} · {BRAND}</title></svelte:head>
 
 <div class="space-y-4">
   <div>

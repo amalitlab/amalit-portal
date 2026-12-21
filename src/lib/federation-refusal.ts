@@ -13,4 +13,4 @@ export const FEDERATION_NOT_SUPPORTED = 'FEDERATION_NOT_SUPPORTED';
 export const isFederationRefusal = (code: string | null | undefined): boolean => code === FEDERATION_NOT_SUPPORTED;
 
 export const federationNotSupportedCopy = (): string =>
-  t('errors.federationNotSupported', 'References to another Amalit server are not supported yet.');
+  t('errors.federationNotSupported', 'References to another {brand} server are not supported yet.');

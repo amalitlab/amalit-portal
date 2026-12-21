@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import { enhance } from '$app/forms';
   import Breadcrumb from '$lib/components/Breadcrumb.svelte';
   import ScheduleForm from '$lib/components/automation/ScheduleForm.svelte';
@@ -23,7 +24,7 @@
   let submitting = $state(false);
 </script>
 
-<svelte:head><title>{t('app.automations.edit.head', 'Change schedule')} · {data.schedule.name} · Amalit</title></svelte:head>
+<svelte:head><title>{t('app.automations.edit.head', 'Change schedule')} · {data.schedule.name} · {BRAND}</title></svelte:head>
 
 <div class="max-w-2xl space-y-5">
   <Breadcrumb items={[

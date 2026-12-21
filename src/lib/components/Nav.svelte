@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND, DOCS_ORIGIN } from '$lib/brand';
   import { page } from '$app/stores';
   import { afterNavigate } from '$app/navigation';
   import CommandBar from './CommandBar.svelte';
@@ -44,7 +45,7 @@
   // menu below sm, so both stay in sync from one source.
   const navLinks = [
     { href: '/', label: 'Home' },
-    { href: 'https://docs.amalit.ai', label: 'Docs', external: true },
+    { href: DOCS_ORIGIN, label: 'Docs', external: true },
     { href: '/contact', label: 'Contact' },
     { href: '/about', label: 'About' },
   ];
@@ -64,7 +65,7 @@
     <a href="/" class="shrink-0">
       <img
         src={dark ? '/img/amalit-mark-round-dark-128.png' : '/img/amalit-mark-round-128.png'}
-        alt="Amalit"
+        alt={BRAND}
         class="h-8 w-auto"
       />
     </a>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import TaskFindings from '$lib/components/agent-tasks/TaskFindings.svelte';
   import TaskHandBack from '$lib/components/agent-tasks/TaskHandBack.svelte';
   import TaskRejection from '$lib/components/agent-tasks/TaskRejection.svelte';
@@ -127,7 +128,7 @@
   );
 </script>
 
-<svelte:head><title>{task.title} · {t('app.tasks.head', 'Tasks')} · {data.app.name} · Amalit</title></svelte:head>
+<svelte:head><title>{task.title} · {t('app.tasks.head', 'Tasks')} · {data.app.name} · {BRAND}</title></svelte:head>
 
 <div class="space-y-5">
   <Breadcrumb items={crumbs} />

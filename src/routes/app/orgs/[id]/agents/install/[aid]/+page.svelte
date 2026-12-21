@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import CreatedWithReport from '$lib/components/CreatedWithReport.svelte';
   import InstallGrantReport from '$lib/components/InstallGrantReport.svelte';
   import { installReportSummary } from '$lib/grants/install-report';
@@ -186,7 +187,7 @@
     'w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400';
 </script>
 
-<svelte:head><title>{t('install.page.title-prefix', 'Install')} {agent.name} · {org.name} · Amalit</title></svelte:head>
+<svelte:head><title>{t('install.page.title-prefix', 'Install')} {agent.name} · {org.name} · {BRAND}</title></svelte:head>
 
 <div class="space-y-6">
   <div>

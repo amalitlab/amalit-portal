@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import { untrack } from 'svelte';
   import { postFailureOnError, postFailureText, type MessageSink } from '$lib/forms/post-failure';
   import { superForm } from 'sveltekit-superforms';
@@ -55,7 +56,7 @@
   }
 </script>
 
-<svelte:head><title>New organization · Amalit</title></svelte:head>
+<svelte:head><title>New organization · {BRAND}</title></svelte:head>
 
 <div class="max-w-lg">
   <div class="mb-6">

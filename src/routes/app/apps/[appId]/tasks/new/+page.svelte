@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import SelectTask from '$lib/components/agent-tasks/SelectTask.svelte';
   import TaskReferencesEditor from '$lib/components/agent-tasks/TaskReferencesEditor.svelte';
   import TaskEndConditionFields from '$lib/components/agent-tasks/TaskEndConditionFields.svelte';
@@ -241,7 +242,7 @@
   const helpClass = 'text-xs text-zinc-500 dark:text-zinc-400';
 </script>
 
-<svelte:head><title>{data.clone ? t('app.tasks.clone.head', 'Clone task') : t('app.tasks.new.head', 'New task')} · {data.app.name} · Amalit</title></svelte:head>
+<svelte:head><title>{data.clone ? t('app.tasks.clone.head', 'Clone task') : t('app.tasks.new.head', 'New task')} · {data.app.name} · {BRAND}</title></svelte:head>
 
 <div class="mx-auto max-w-2xl space-y-4">
   <Breadcrumb items={[
@@ -438,7 +439,7 @@
           label={t('app.tasks.new.assignee', 'Assignee')}
           bind:value={assignee}
           other={v('assigneeOther')}
-          leading={[{ value: 'nobody', label: t('app.tasks.new.assignee.nobody', 'Nobody: let Amalit match a worker') }]}
+          leading={[{ value: 'nobody', label: t('app.tasks.new.assignee.nobody', 'Nobody: let {brand} match a worker') }]}
           workers={data.candidates.workers}
           people={data.candidates.people}
           peopleWithheld={data.candidates.peopleWithheld ?? false}

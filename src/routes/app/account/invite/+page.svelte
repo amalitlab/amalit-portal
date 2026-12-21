@@ -82,10 +82,10 @@
   const inputClass = "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400";
 </script>
 
-<svelte:head><title>{t('account.invite.title', "Invite \u00b7 Amalit")}</title></svelte:head>
+<svelte:head><title>{t('account.invite.title', "Invite \u00b7 {brand}")}</title></svelte:head>
 
 <div class="max-w-lg space-y-4">
-  <p class="text-sm text-zinc-500">{t('account.invite.introduction', "Invite someone to join Amalit. They'll get their own account and personal workspace \u2014 no organization required.")}</p>
+  <p class="text-sm text-zinc-500">{t('account.invite.introduction', "Invite someone to join {brand}. They'll get their own account and personal workspace \u2014 no organization required.")}</p>
 
   {#if actionError}
     <div role="alert" class="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-200">{actionError}</div>

@@ -8,6 +8,7 @@
   install, and creation happens via the install flow.
 -->
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import { cellText } from '$lib/empty-cell';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import { tick, untrack } from 'svelte';
@@ -127,7 +128,7 @@
 
 </script>
 
-<svelte:head><title>Apps · {org.name} · Amalit</title></svelte:head>
+<svelte:head><title>Apps · {org.name} · {BRAND}</title></svelte:head>
 
 <div class="space-y-4">
   <div>

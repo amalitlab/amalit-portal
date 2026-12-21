@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import { enhance } from '$app/forms';
   import { invalidateAll } from '$app/navigation';
@@ -99,7 +100,7 @@
   );
 </script>
 
-<svelte:head><title>{summary.name} · {t('app.automations.head', 'Automations')} · {data.app.name} · Amalit</title></svelte:head>
+<svelte:head><title>{summary.name} · {t('app.automations.head', 'Automations')} · {data.app.name} · {BRAND}</title></svelte:head>
 
 <div class="space-y-5">
   <Breadcrumb items={[

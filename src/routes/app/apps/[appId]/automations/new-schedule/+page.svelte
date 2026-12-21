@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import { enhance } from '$app/forms';
   import { onMount, untrack } from 'svelte';
   import Breadcrumb from '$lib/components/Breadcrumb.svelte';
@@ -72,7 +73,7 @@
   const canCreate = $derived(view.state === 'ready');
 </script>
 
-<svelte:head><title>{t('app.automations.new.head', 'New schedule')} · {data.app.name} · Amalit</title></svelte:head>
+<svelte:head><title>{t('app.automations.new.head', 'New schedule')} · {data.app.name} · {BRAND}</title></svelte:head>
 
 <div class="max-w-2xl space-y-5">
   <Breadcrumb items={[

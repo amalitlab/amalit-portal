@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   // #375/#395 — shared chrome for every command page under /app/commands/*.
   // Each command's load() returns `command: { title, description }`; this
   // layout renders the breadcrumb + heading from it, so the individual pages
@@ -18,7 +19,7 @@
   const containerClass = $derived(command?.wide ? 'space-y-6' : 'max-w-3xl space-y-6');
 </script>
 
-<svelte:head><title>{command?.title ?? t('commands.fallback-title', 'Command')} · Amalit</title></svelte:head>
+<svelte:head><title>{command?.title ?? t('commands.fallback-title', 'Command')} · {BRAND}</title></svelte:head>
 
 <div class={containerClass}>
   <Breadcrumb items={[{ label: t('commands.breadcrumb', 'Commands') }, { label: command?.title ?? t('commands.fallback-title', 'Command') }]} />
