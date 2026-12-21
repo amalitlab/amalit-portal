@@ -125,6 +125,8 @@ describe("the section for grants given before signed grants", () => {
     const form = t.querySelector<HTMLFormElement>("form")!;
     t.querySelector<HTMLButtonElement>("form button")!.click();
     flushSync();
+    // The confirm step focuses Cancel a tick after the press; let that happen before the reader moves.
+    await new Promise((r) => setTimeout(r, 0));
     const answer = await beginEnhanced(form, { update: vi.fn() });
     const elsewhere = document.body.appendChild(document.createElement("button"));
     elsewhere.focus();
