@@ -77,7 +77,8 @@ export function mergeChatTurnLimitsForm(fd: FormData, stored: unknown): MergedCh
 
 /**
  * Whether two stored settings mean the same value (portal#3520): key order does not matter, and nothing set is the same however it is stored
- * (null or an empty object). Keys the portal does not offer count, since a save sends them back.
+ * (null or an empty object). Keys the portal does not offer count, since a save sends them back. Made for the flat objects of whole numbers the
+ * server stores: nested keys are not sorted, `undefined` reads as null, and a number is not its text.
  */
 export function sameChatTurnLimitSettings(a: unknown, b: unknown): boolean {
   const norm = (v: unknown) => {

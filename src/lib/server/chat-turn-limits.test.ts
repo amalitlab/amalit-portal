@@ -6,6 +6,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadChatTurnLimitMaximums, saveChatTurnLimits } from './chat-turn-limits';
+import { wasField } from '$lib/chat-turn-limits';
 import {
   APP_CHAT_TURN_LIMITS_READ_QUERY, AGENT_CHAT_TURN_LIMITS_READ_QUERY, UPDATE_AGENT_CHAT_TURN_LIMITS_MUTATION, UPDATE_APP_CHAT_TURN_LIMITS_MUTATION,
 } from './queries';
@@ -147,7 +148,7 @@ describe('a save merges over the stored object (portal#3511)', () => {
 
 // portal#3520
 describe('a save that changes nothing (portal#3520)', () => {
-  const was = (o: Record<string, string>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [`was.${k}`, v]));
+  const was = (o: Record<string, string>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [wasField(k as never), v]));
   it('text that means the stored value (0500 for 500) sends no write and says nothing changed', async () => {
     stored = { inputChars: 500, criterionChars: 100 };
     const r = await save({ inputChars: '0500', ...was({ inputChars: '500' }) });
@@ -169,6 +170,22 @@ describe('a save that changes nothing (portal#3520)', () => {
     stored = { inputChars: 500 };
     await save({ inputChars: '600', ...was({ inputChars: '500' }) });
     expect(writes()).toHaveLength(1);
+  });
+  it('the answer carries what the server says it holds after the write, not only what was sent', async () => {
+    stored = { inputChars: 500 };
+    request.mockImplementation(async (query: string) => {
+      if (query === AGENT_CHAT_TURN_LIMITS_READ_QUERY) return { agent: { id: 'x-1', chatTurnLimits: stored } };
+      return { updateAgent: { id: 'x-1', chatTurnLimits: { inputChars: 600, requestMs: 7000 } } };
+    });
+    expect(await save({ inputChars: '600', ...was({ inputChars: '500' }) })).toEqual({ chatTurnLimitsSaved: true, chatTurnLimits: { inputChars: 600, requestMs: 7000 } });
+  });
+  it('the answer carries what the server says on an App too', async () => {
+    stored = { requestMs: 9000 };
+    request.mockImplementation(async (query: string) => {
+      if (query === APP_CHAT_TURN_LIMITS_READ_QUERY) return { app: { id: 'x-1', chatTurnLimits: stored, viewerManages: true } };
+      return { updateApp: { id: 'x-1', chatTurnLimits: { requestMs: 1234 } } };
+    });
+    expect(await save({ requestMs: '', ...was({ requestMs: '9000' }) }, 'app')).toEqual({ chatTurnLimitsSaved: true, chatTurnLimits: { requestMs: 1234 } });
   });
   it('the save answers with the object it wrote, so the page can tell its own write from another client\'s', async () => {
     stored = { inputChars: 500, requestMs: 9000 };

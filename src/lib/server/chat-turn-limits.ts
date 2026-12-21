@@ -106,8 +106,10 @@ export async function saveChatTurnLimits(opts: {
   // Both answers carry the object the setting holds, so the page can tell its own write from another client's when it reloads.
   if (sameChatTurnLimitSettings(merged.value, storedRead.stored)) return { chatTurnLimitsUnchanged: true as const, chatTurnLimits: merged.value };
   try {
-    await client.request(mutation, { ref, chatTurnLimits: merged.value });
-    return { chatTurnLimitsSaved: true as const, chatTurnLimits: merged.value };
+    const answered = await client.request<{ updateAgent?: { chatTurnLimits?: unknown } | null; updateApp?: { chatTurnLimits?: unknown } | null }>(mutation, { ref, chatTurnLimits: merged.value });
+    // What the server says it holds now (it may normalise, and it is what a reload will show); what was sent only when the answer does not carry it.
+    const held = (subject === 'agent' ? answered?.updateAgent : answered?.updateApp);
+    return { chatTurnLimitsSaved: true as const, chatTurnLimits: held && 'chatTurnLimits' in held ? (held.chatTurnLimits ?? null) : merged.value };
   } catch (e: unknown) {
     // Only a recognised refusal came before any commit; anything else may have come after one (never "Not saved").
     const refusal = definiteRefusal(e, subject, url);
