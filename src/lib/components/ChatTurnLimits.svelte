@@ -12,7 +12,7 @@
   import { t } from '$lib/i18n/t';
   import { CHAT_TURN_LIMIT_KEYS, parseChatTurnLimitsForm, readChatTurnLimits, wasField, type ChatTurnLimitKey, type ChatTurnLimits } from '$lib/chat-turn-limits';
 
-  let { ownerId, settings, maximums = null, action, embedded = false }: {
+  let { ownerId, settings, maximums = null, action, embedded = false, locale = 'en' }: {
     /** Whose limits these are (the Agent's or the App's id); a reused control starts clean when it changes. */
     ownerId: string;
     /** `chatTurnLimits` as the server returned it. */
@@ -23,6 +23,8 @@
     action: string;
     /** Inside a titled section: that heading is the title, so none is drawn here. */
     embedded?: boolean;
+    /** The locale a number is written in (a BCP 47 tag). The page declares `en` (`app.html`) and `t()` has no other language yet, so that is the default: the same on the server and in the browser, never the runtime's own. */
+    locale?: string;
   } = $props();
 
   const saved = $derived(readChatTurnLimits(settings));
@@ -45,10 +47,13 @@
   });
   // The server stores times in milliseconds, so the field takes milliseconds; a time maximum is also said in seconds (portal#3511).
   const TIME_KEYS: readonly ChatTurnLimitKey[] = ['modelCallMs', 'requestMs'];
+  // The seconds text is the language's own: the whole phrase is one `t()` key, so its words and their order are the locale's, and the number is written the way the locale writes it (portal#3520).
   const maximumText = (k: ChatTurnLimitKey) => {
     const n = max[k];
     if (n === undefined) return '';
-    return TIME_KEYS.includes(k) ? `${n} (${Number.isInteger(n / 1000) ? n / 1000 : (n / 1000).toFixed(1)} s)` : String(n);
+    if (!TIME_KEYS.includes(k)) return String(n);
+    const seconds = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(n / 1000);
+    return t('chat-turn-limits.maximum-time', '{ms} ({seconds} s)', { ms: n, seconds });
   };
 
   // The typed text per field, kept only while it differs from the saved value, so a reused control follows the loader again.
@@ -56,7 +61,7 @@
   const textOf = (k: ChatTurnLimitKey) => draft[k] ?? (saved[k] === undefined ? '' : String(saved[k]));
   const changed = $derived(CHAT_TURN_LIMIT_KEYS.some((k) => textOf(k).trim() !== (saved[k] === undefined ? '' : String(saved[k]))));
   let saving = $state(false);
-  let feedback = $state<{ kind: 'ok' | 'error'; text: string } | null>(null);
+  let feedback = $state<{ kind: 'ok' | 'info' | 'error'; text: string } | null>(null);
   let fieldErrors = $state<Partial<Record<ChatTurnLimitKey, string>>>({});
   let seenOwner: string | undefined;
   let seeded = false;
@@ -87,6 +92,8 @@
     // A value the server would refuse for its shape is not sent: the reason is shown against its field.
     if (!check.ok) { fieldErrors = check.errors; feedback = null; cancel(); return; }
     const written = canonical(check.value ?? {});
+    // Text that differs but means the value already saved (0500 for 500) is not a change: nothing is sent (portal#3520).
+    if (written === savedKey) { draft = {}; feedback = { kind: 'info', text: t('chat-turn-limits.unchanged', 'No changes to save.') }; cancel(); return; }
     const token = beginWrite(key, written);
     saving = true;
     feedback = null;
@@ -101,12 +108,18 @@
       }
       const uncertain = isUncertainResult(result);
       if (result.type === 'success' || uncertain) {
+        // The server answers with the object the setting holds after the save (the merge, with what another client set meanwhile), so the
+        // reload is checked against that and not against this form's own reading (portal#3520).
+        const answer = result.type === 'success' ? (result.data as { chatTurnLimits?: unknown; chatTurnLimitsUnchanged?: boolean } | undefined) : undefined;
+        const held = answer && 'chatTurnLimits' in answer ? canonical(readChatTurnLimits(answer.chatTurnLimits)) : written;
         if (mine === gen) {
           saving = false;
           draft = {};
-          feedback = uncertain ? null : { kind: 'ok', text: t('chat-turn-limits.saved', 'Saved.') };
+          feedback = uncertain ? null
+            : answer?.chatTurnLimitsUnchanged ? { kind: 'info', text: t('chat-turn-limits.unchanged', 'No changes to save.') }
+            : { kind: 'ok', text: t('chat-turn-limits.saved', 'Saved.') };
         }
-        await settleWriteOutcome(key, token, written, mine === gen, () => (ownerId === owner ? savedKey : undefined), uncertain);
+        await settleWriteOutcome(key, token, held, mine === gen, () => (ownerId === owner ? savedKey : undefined), uncertain);
         return;
       }
       failWrite(key, token);
@@ -148,6 +161,8 @@
     <LiveRegion>
       {#if feedback?.kind === 'ok'}
         <p class="text-sm text-emerald-600 dark:text-emerald-400">{feedback.text}</p>
+      {:else if feedback?.kind === 'info'}
+        <p class="text-sm text-zinc-500">{feedback.text}</p>
       {:else if feedback?.kind === 'error' && feedback.text}
         <p role="alert" class="text-sm text-red-600 dark:text-red-400">{feedback.text}</p>
       {/if}
@@ -164,7 +179,7 @@
             ? t('chat-turn-limits.stale-unconfirmed-reloaded', 'Couldn’t confirm the save. The page reloaded and shows the values now stored, which may not include your change. Check them before relying on what it shows.')
             : t('chat-turn-limits.stale-unconfirmed', 'Couldn’t confirm the save, and this page could not reload. Reload the page before relying on what it shows.')
           : recovery.reloaded
-            ? t('chat-turn-limits.stale-reloaded', 'The page reloaded and shows other values than the ones you saved, so they may have been changed since. Reload the page before relying on what it shows.')
+            ? t('chat-turn-limits.stale-reloaded', 'The page reloaded and shows other values than the ones you saved, so they may have been changed since. Check them before relying on what it shows.')
             : t('chat-turn-limits.stale', 'Saved, but this page could not reload and may be out of date. Reload the page before relying on what it shows.')}</p>
         <button type="button" onclick={() => location.reload()} class="rounded-lg border border-zinc-300 px-3 py-1 text-sm text-zinc-700 dark:border-zinc-700 dark:text-zinc-200">{t('chat-turn-limits.reload', 'Reload')}</button>
       </div>

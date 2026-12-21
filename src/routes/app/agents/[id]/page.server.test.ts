@@ -265,8 +265,12 @@ describe('/app/agents/[id] loader', () => {
       const gate = new Promise<void>((r) => { release = r; });
       const { run } = await load(true, { query: AGENT_REGISTER_DEFAULTS_QUERY, release: gate });
       const pending = run();
-      await vi.waitFor(() => expect(asked()).toBe(true));
-      release();
+      // The gate is released whatever the assertions find, so a failing one cannot leave the load hanging (portal#3520).
+      try {
+        await vi.waitFor(() => expect(asked()).toBe(true));
+      } finally {
+        release();
+      }
       expect((await pending).chatTurnLimitMaximums).toEqual(maxima);
     });
   });
