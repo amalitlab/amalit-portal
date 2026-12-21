@@ -86,7 +86,7 @@ describe('passkeyConfirmation', () => {
     expect(passkeyConfirmation(err({ code: 'PASSKEY_CONFIRMATION_REQUIRED', requestId: odd, ceremonyUrl: 'http://localhost:4000/confirmations/a/../b' }))).toEqual({ kind: 'pending', ceremonyUrl: null });
   });
 
-  // portal#3503, hadron-server#7419 (QRC = A, cor:aut:040): a caller that can never confirm gets this code with one
+  // portal#3503, hadron-server#7419 (QRC = A, hrn:node:hadronmemory.com:specs:cor:aut:040): a caller that can never confirm gets this code with one
   // `extensions.reason`, and no request and no link. Branch on the code; the reason only picks the words.
   it.each(['IMPERSONATION', 'RUN', 'WORKER_SESSION', 'APP_KEY'])('PASSKEY_CONFIRMATION_UNAVAILABLE with reason %s: unavailable, carrying that reason', (reason) => {
     expect(passkeyConfirmation(err({ code: 'PASSKEY_CONFIRMATION_UNAVAILABLE', reason }))).toEqual({ kind: 'unavailable', reason });

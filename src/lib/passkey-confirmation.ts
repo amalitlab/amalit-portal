@@ -7,8 +7,12 @@ import { publicServerBaseUrl } from '$lib/public-server-base-url';
  * request and answers a coded refusal; the person finishes the act on a page the server hosts.
  *
  * - `PASSKEY_CONFIRMATION_REQUIRED` with `extensions.requestId` and `extensions.ceremonyUrl` (`<server>/confirmations/<id>`):
- *   the act is pending. A worker session, App key, run or impersonation gets the same code with neither, and nothing is
- *   staged (`unavailable`).
+ *   the act is pending. With no request id the server staged nothing and gave nothing to open (`no-request`): a plain
+ *   refusal, never a ceremony.
+ * - `PASSKEY_CONFIRMATION_UNAVAILABLE` (hadron-server#7419, portal#3503; rule hrn:node:hadronmemory.com:specs:cor:aut:040, QRC = A): this caller can never
+ *   confirm: an impersonation, a run, a worker session or an App key. `extensions.reason` names one of them, chosen by an
+ *   order the server set; nothing is staged and no link is given. The portal branches on the CODE, never on the reason:
+ *   the reason only picks the words, and an unknown or missing one still gets the refusal with no ceremony.
  * - `PASSKEY_REGISTRATION_REQUIRED`: the person has no passkey; nothing was staged.
  * - `PASSKEY_COOLING_OFF` with `extensions.windowEndsAt`: every live passkey is still in its first-passkey window (the
  *   server's head 8e9bfc05); nothing was staged and nothing changed.
@@ -19,11 +23,22 @@ import { publicServerBaseUrl } from '$lib/public-server-base-url';
 export type PasskeyConfirmation =
   /** A request is waiting. `ceremonyUrl` is null when the server's link failed the shape check; the request still waits. */
   | { kind: 'pending'; ceremonyUrl: string | null }
-  /** The server asked for a passkey but staged nothing and gave no link: a worker session, App key, run or impersonation. */
-  | { kind: 'unavailable' }
+  /** This session can never confirm (`PASSKEY_CONFIRMATION_UNAVAILABLE`). `reason` is one the portal knows, else null. Never a link. */
+  | { kind: 'unavailable'; reason: PasskeyUnavailableReason | null }
+  /** The server asked for a passkey confirmation but gave no request to open: nothing was staged, nothing is offered. */
+  | { kind: 'no-request' }
   | { kind: 'registration' }
   | { kind: 'cooling-off'; windowEndsAt: string | null }
   | { kind: 'limit' };
+
+/** The reasons the server names for a caller that can never confirm (hadron-server#7419). */
+export type PasskeyUnavailableReason = 'IMPERSONATION' | 'RUN' | 'WORKER_SESSION' | 'APP_KEY';
+const UNAVAILABLE_REASONS: readonly string[] = ['IMPERSONATION', 'RUN', 'WORKER_SESSION', 'APP_KEY'];
+
+/** The reason, only when it is exactly one the portal has words for; anything else is null (a generic refusal, not a failure). */
+function unavailableReason(value: unknown): PasskeyUnavailableReason | null {
+  return typeof value === 'string' && UNAVAILABLE_REASONS.includes(value) ? (value as PasskeyUnavailableReason) : null;
+}
 
 /** The act a notice is about; it only picks the sentence. */
 export type PasskeyAct = 'api-key' | 'delete-account' | 'owner-grant' | 'owner-invite';
@@ -61,9 +76,11 @@ export function passkeyConfirmation(e: unknown): PasskeyConfirmation | null {
   if (code === 'PASSKEY_REGISTRATION_REQUIRED') return { kind: 'registration' };
   if (code === 'ACT_CONFIRMATION_LIMIT') return { kind: 'limit' };
   if (code === 'PASSKEY_COOLING_OFF') return { kind: 'cooling-off', windowEndsAt: windowEnd(extractGqlErrorExtensions(e)?.windowEndsAt) };
+  // The code decides. Nothing else in the answer (a request id, a link) can turn this into a ceremony.
+  if (code === 'PASSKEY_CONFIRMATION_UNAVAILABLE') return { kind: 'unavailable', reason: unavailableReason(extractGqlErrorExtensions(e)?.reason) };
   if (code !== 'PASSKEY_CONFIRMATION_REQUIRED') return null;
   const ext = extractGqlErrorExtensions(e);
   const requestId = ext?.requestId;
-  if (typeof requestId !== 'string' || requestId === '') return { kind: 'unavailable' };
+  if (typeof requestId !== 'string' || requestId === '') return { kind: 'no-request' };
   return { kind: 'pending', ceremonyUrl: ceremonyLink(requestId, ext?.ceremonyUrl) };
 }
