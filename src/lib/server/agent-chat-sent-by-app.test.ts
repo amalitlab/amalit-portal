@@ -23,7 +23,7 @@ function client(history: unknown[], apps: Record<string, string | 'throw'> = {})
     }
     throw new Error('unexpected document');
   });
-  return { request };
+  return { request, asClient: { request } as unknown as Parameters<typeof loadAgentChatPage>[0] };
 }
 
 describe('the history read selects the mark', () => {
@@ -38,19 +38,19 @@ describe('the history read selects the mark', () => {
 describe('loadAgentChatPage marks the messages an App sent', () => {
   it('names the App and says it was for the viewer', async () => {
     const c = client([row(1, { appId: 'a1', forUserId: 'u1' })], { a1: 'Helper' });
-    const page = await loadAgentChatPage(c, 'chat', null, 100, 'u1');
+    const page = await loadAgentChatPage(c.asClient, 'chat', null, 100, 'u1');
     expect(page.messages[0].sentByApp).toEqual({ appName: 'Helper', forYou: true });
   });
 
   it('says it was for someone else when the person is another', async () => {
     const c = client([row(1, { appId: 'a1', forUserId: 'u2' })], { a1: 'Helper' });
-    const page = await loadAgentChatPage(c, 'chat', null, 100, 'u1');
+    const page = await loadAgentChatPage(c.asClient, 'chat', null, 100, 'u1');
     expect(page.messages[0].sentByApp).toEqual({ appName: 'Helper', forYou: false });
   });
 
   it('leaves a message with no mark exactly as it was', async () => {
     const c = client([row(1, null)]);
-    const page = await loadAgentChatPage(c, 'chat', null, 100, 'u1');
+    const page = await loadAgentChatPage(c.asClient, 'chat', null, 100, 'u1');
     expect(page.messages[0].sentByApp ?? null).toBeNull();
     expect(c.request).toHaveBeenCalledTimes(1);
   });
@@ -60,7 +60,7 @@ describe('loadAgentChatPage marks the messages an App sent', () => {
       [row(1, { appId: 'a1', forUserId: 'u1' }), row(2, { appId: 'a1', forUserId: 'u2' }), row(3, { appId: 'a2', forUserId: 'u1' })],
       { a1: 'One', a2: 'Two' },
     );
-    const page = await loadAgentChatPage(c, 'chat', null, 100, 'u1');
+    const page = await loadAgentChatPage(c.asClient, 'chat', null, 100, 'u1');
     const nameReads = c.request.mock.calls.filter(([d]) => d === CHAT_SENT_BY_APP_NAME_QUERY);
     expect(nameReads.map(([, v]) => v)).toEqual([{ ref: 'a1' }, { ref: 'a2' }]);
     expect(page.messages.map((m) => m.sentByApp?.appName)).toEqual(['One', 'One', 'Two']);
@@ -71,14 +71,14 @@ describe('loadAgentChatPage marks the messages an App sent', () => {
     ['a refused read', { a1: 'throw' as const }],
   ])('gives no name for %s, and no id', async (_label, apps) => {
     const c = client([row(1, { appId: 'a1', forUserId: 'u1' })], apps);
-    const page = await loadAgentChatPage(c, 'chat', null, 100, 'u1');
+    const page = await loadAgentChatPage(c.asClient, 'chat', null, 100, 'u1');
     expect(page.messages[0].sentByApp).toEqual({ appName: null, forYou: true });
     expect(JSON.stringify(page)).not.toContain('a1');
   });
 
   it('never sends the person or the App id to the browser', async () => {
     const c = client([row(1, { appId: 'a1', forUserId: 'u-secret' })], { a1: 'Helper' });
-    const out = JSON.stringify(await loadAgentChatPage(c, 'chat', null, 100, 'u1'));
+    const out = JSON.stringify(await loadAgentChatPage(c.asClient, 'chat', null, 100, 'u1'));
     expect(out).not.toContain('u-secret');
     expect(out).not.toContain('forUserId');
     expect(out).not.toContain('appId');
@@ -86,13 +86,13 @@ describe('loadAgentChatPage marks the messages an App sent', () => {
 
   it('is not for the viewer when the viewer is unknown', async () => {
     const c = client([row(1, { appId: 'a1', forUserId: 'u1' })], { a1: 'Helper' });
-    const page = await loadAgentChatPage(c, 'chat', null, 100, null);
+    const page = await loadAgentChatPage(c.asClient, 'chat', null, 100, null);
     expect(page.messages[0].sentByApp).toEqual({ appName: 'Helper', forYou: false });
   });
 
   it('treats a mark that is not an object with string ids as no mark', async () => {
     const c = client([row(1, 'x' as never), row(2, { appId: 5, forUserId: 'u1' } as never)]);
-    const page = await loadAgentChatPage(c, 'chat', null, 100, 'u1');
+    const page = await loadAgentChatPage(c.asClient, 'chat', null, 100, 'u1');
     expect(page.messages.map((m) => m.sentByApp ?? null)).toEqual([null, null]);
   });
 });

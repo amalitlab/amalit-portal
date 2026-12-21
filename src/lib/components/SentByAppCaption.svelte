@@ -3,7 +3,7 @@
   import type { SentByAppMark } from '$lib/types';
 
   // portal#3533: the line under a message an App sent for a person. "for someone", never "for a member": the record
-  // does not say the person belongs to the App (cor:acl:010:01). No App id and no person's name, ever.
+  // does not say the person belongs to the App (hrn:node:hadronmemory.com:specs:cor:acl:010:01). No App id and no person's name, ever.
   let { mark }: { mark: SentByAppMark | null | undefined } = $props();
 
   // Four whole sentences, not a sentence built from a translated fragment: a translator orders each one.
