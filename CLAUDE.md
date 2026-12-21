@@ -8,7 +8,7 @@
 > file telling agents to do what this one forbids. Don't replace the symlink
 > with a copy.
 
-**hadron-portal** is a SvelteKit web UI for the Hadron knowledge memory platform. It provides the interface for managing memories, nodes, agents, and apps across the Hadron ecosystem.
+**hadron-portal** is a SvelteKit web UI for the Amalit knowledge memory platform. It provides the interface for managing memories, nodes, agents, and apps across the Amalit ecosystem.
 
 ## Quick start
 
@@ -16,13 +16,13 @@ For orientation, see:
 - [package.json](package.json) — dependencies and dev scripts (`pnpm dev` to start)
 - [vite.config.ts](vite.config.ts) — Vite/SvelteKit configuration
 - [svelte.config.js](svelte.config.js) — SvelteKit adapter and hooks
-- [`hrn:node:hadronmemory.com:dev:instructions`](https://us.amalit.ai/app/u/hrn:node:hadronmemory.com:dev:instructions) — what Hadron is, repo layout, where the source of truth lives
+- [`hrn:node:hadronmemory.com:dev:instructions`](https://us.amalit.ai/app/u/hrn:node:hadronmemory.com:dev:instructions) — what Amalit is, repo layout, where the source of truth lives
 
-## Before every change: consult Hadron memory
+## Before every change: consult Amalit memory
 
 At the start of **every change** — before drafting a plan — call `hadron_get_node`
 with `urn: "hrn:node:hadronmemory.com:dev:preflight"`. It's a
-symptom-to-pattern routing index for hadron-server and shared concerns that apply across the Hadron ecosystem.
+symptom-to-pattern routing index for hadron-server and shared concerns that apply across the Amalit ecosystem.
 
 Then consult **portal-specific** findings, conventions, and review criteria in the `hrn:mem:hadronmemory.com:hadron-portal` memory:
 
@@ -49,9 +49,9 @@ session's defaults — default memory *and* default App alike. Pass
 
 For a one-time orientation, read `hrn:node:hadronmemory.com:hadron-portal:hadron-portal` (overview).
 
-## Hadron memory organization
+## Amalit memory organization
 
-The Hadron knowledge graph is split across component-specific memories. When consulting Hadron:
+The Amalit knowledge graph is split across component-specific memories. When consulting Amalit:
 
 | Memory | URN | Purpose |
 |--------|-----|---------|
@@ -109,9 +109,9 @@ than two atoms) has no string-derivable v2 form — the server resolves it throu
 the alias map. Leave those as-is; flattening one silently addresses a different
 node. `composeNodeUrn` in [src/lib/urn/compose-node-urn.ts](src/lib/urn/compose-node-urn.ts) implements exactly this split.
 
-## Reading code with Hadron memory
+## Reading code with Amalit memory
 
-Before diving into the codebase, query Hadron:
+Before diving into the codebase, query Amalit:
 
 1. **Query the active memory** with `hadron_find_nodes` for the topics, entities, and decision areas in your task (e.g., "breadcrumb", "DataTable", "node detail page").
 2. **Read promising hits** with `hadron_get_node` to pull in context. Note the node's full URN so you can cite it later.
@@ -121,7 +121,7 @@ Before diving into the codebase, query Hadron:
    pasted into a PR, a commit message, or another repo's issue, where a bare loc
    no longer says which memory it belongs to.
 
-Hadron is the project's institutional memory — assume it covers things that aren't obvious from code alone: past incidents, decisions whose rationale isn't documented, conventions baked into multiple places.
+Amalit is the project's institutional memory — assume it covers things that aren't obvious from code alone: past incidents, decisions whose rationale isn't documented, conventions baked into multiple places.
 
 ### Finding nodes (search modes — don't trust a single keyword miss)
 
@@ -275,7 +275,7 @@ if the two ever differ; in short:
    With no browser available, say so in the PR ("visual check not done") and
    leave it to the QA browser seat. Never imply it was done.
 
-If the task cannot be loaded (no MCP or network access to Hadron), the six rules
+If the task cannot be loaded (no MCP or network access to Amalit), the six rules
 above are enough to proceed: follow them and note in the PR that the task was not
 consulted.
 
@@ -288,12 +288,12 @@ breaks a rule above.
 
 - **Branch naming**: Use `feature/`, `fix/`, `refactor/`, or `docs/` prefixes (e.g., `feature/node-detail-redesign`)
 - **Commit messages**: Lead with the conventional type (e.g., `feat:`, `fix:`, `refactor:`, `docs:`). Include *why* the change, not just what.
-- **PRs**: Always link to related issues and include a test plan. If your change touches Hadron memory, note what was captured.
+- **PRs**: Always link to related issues and include a test plan. If your change touches Amalit memory, note what was captured.
 - **Review**: Run `/code-review` before pushing. Portal-specific review criteria live at `hrn:node:hadronmemory.com:hadron-portal:review` — check the incoming `Applies when …` review nodes before opening a PR.
 
 ## Portal review criteria
 
-Portal code is reviewed against project-specific criteria stored in Hadron as a
+Portal code is reviewed against project-specific criteria stored in Amalit as a
 **review checklist tree**: each criterion is a child node under the
 `hrn:node:hadronmemory.com:hadron-portal:review` parent, and every child carries an
 `Applies when …` edge **back** to that parent. So the canonical way to discover
