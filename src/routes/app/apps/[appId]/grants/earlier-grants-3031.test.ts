@@ -3,7 +3,7 @@
 import { GraphQLError } from "graphql";
 import { ClientError } from "graphql-request";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { EARLIER_GRANT_NAMES, earlierGrantsByAgent, type EarlierGrant } from "$lib/grants/earlier";
+import { EARLIER_GRANT_NAMES, EARLIER_GRANTS_LIMIT, EARLIER_GRANTS_MAX, earlierGrantsByAgent, type EarlierGrant } from "$lib/grants/earlier";
 const request = vi.fn();
 vi.mock("$lib/server/api", () => ({ gqlClient: () => ({ request }) }));
 vi.mock("$lib/server/signing-capability", () => ({ deploymentOffersSigning: async () => false }));
@@ -76,6 +76,24 @@ describe("the rows given before the fold, as the grants page reads them (#3031 a
     expect(d.earlier.total).toBe(450);
     expect(request.mock.calls.filter(([q]) => String(q).includes("AppEarlierGrants")).map(([, v]) => v.offset)).toEqual([0, 200, 400]);
   });
+  it("stops at the row cap and keeps what it read, however large the total says the list is (#3535 D2)", async () => {
+    // A total of 10000 would take 50 pages; the read stops once it holds EARLIER_GRANTS_MAX rows, and the page's total
+    // still says how many exist, so the section can say it shows part.
+    const all = Array.from({ length: 10000 }, (_, i) => row(`m${i}`, "WORKERS_STAFF", "Engineer"));
+    request.mockImplementation(async (q: string, vars: Record<string, number>) => {
+      if (q.includes("query AppGrantsApp")) return { app };
+      if (q.includes("query AppGrantsPage")) return { appGrants: { items: [], total: 0 } };
+      if (q.includes("query AppGrantActions")) return { grantActions: { items: [], total: 0 } };
+      if (q.includes("query AppEarlierGrants")) return { appWorkerGrants: { items: all.slice(vars.offset, vars.offset + vars.limit), total: all.length } };
+      throw Error(`unexpected ${q}`);
+    });
+    const d = await load();
+    expect(d.earlier.items).toHaveLength(EARLIER_GRANTS_MAX);
+    expect(d.earlier.total).toBe(10000);
+    const offsets = request.mock.calls.filter(([q]) => String(q).includes("AppEarlierGrants")).map(([, v]) => v.offset);
+    expect(offsets).toHaveLength(EARLIER_GRANTS_MAX / EARLIER_GRANTS_LIMIT);
+    expect(offsets.at(-1)).toBe(EARLIER_GRANTS_MAX - EARLIER_GRANTS_LIMIT);
+  });
   it("drops a row that two pages both return, and still pages by what the server sent", async () => {
     const all = Array.from({ length: 5 }, (_, i) => row(`d${i}`, "APP_MEMBERS", "Engineer"));
     const pages = [all.slice(0, 3), [all[2], ...all.slice(3)]];
@@ -93,11 +111,15 @@ describe("the rows given before the fold, as the grants page reads them (#3031 a
     expect(n).toBe(2);
   });
   it("answers null, not an empty list, when the read fails (an older server, a fault)", async () => {
-    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     earlierAnswer = () => { throw new ClientError({ status: 400, headers: new Headers(), body: "{}", data: null, errors: [new GraphQLError("Cannot query field", { extensions: { code: "GRAPHQL_VALIDATION_FAILED" } })] }, { query: "q" }); };
     const d = await load();
     expect(d.earlier).toBeNull();
     expect(d.app.id).toBe(app.id);
+    // The class and the server's GraphQL code, and nothing else (#3535 D3): the message and variables can carry a ref.
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith("[app-grants] earlier grants unavailable: ClientError GRAPHQL_VALIDATION_FAILED");
+    warn.mockRestore();
   });
   it("never reads them for a person who does not manage the App", async () => {
     manager = false;
