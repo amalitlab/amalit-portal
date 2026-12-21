@@ -65,7 +65,7 @@ Use `hadron_set_active_memory <urn>` to scope queries to a specific memory. When
 
 ### URN grammar: always fully-qualified, and v2 (flat, single colon)
 
-Per [`cor:urn:010:01`](https://us.amalit.ai/app/u/hrn:node:hadronmemory.com:specs:cor:urn:010:01), a URN is
+Per [`hrn:node:hadronmemory.com:specs:cor:urn:010:01`](https://us.amalit.ai/app/u/hrn:node:hadronmemory.com:specs:cor:urn:010:01), a URN is
 `hrn:<type>:<root>[:<container>]:<name-or-loc>` — **single colon throughout**:
 
 ```
