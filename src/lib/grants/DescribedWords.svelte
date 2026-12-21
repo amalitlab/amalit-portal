@@ -1,5 +1,5 @@
 <script lang="ts">
-  // portal#3552 / cor:acl:140:07: the words are a quoted value apart from the platform's own text. They are a text node
+  // portal#3552 / hrn:node:hadronmemory.com:specs:cor:acl:140:07: the words are a quoted value apart from the platform's own text. They are a text node
   // in a pre-wrap block, so markup, quotes, a backslash and a line feed show as written and change nothing around them.
   import { t } from '$lib/i18n/t';
   let { words, explain = true }: { words: string; explain?: boolean } = $props();
