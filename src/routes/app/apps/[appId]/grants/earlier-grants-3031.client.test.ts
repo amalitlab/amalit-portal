@@ -85,6 +85,7 @@ describe("the section for grants given before signed grants", () => {
     flushSync();
     expect(t.querySelector('[role="alert"]')?.textContent).toBe("Only a manager can do that.");
     expect(t.querySelector('form button[type="submit"]')).not.toBeNull();
+    expect(document.activeElement).toBe(t.querySelector('[role="alert"]'));
   });
   it("never passes the browser's clock off as the revocation's time", async () => {
     const t = mountWith({ items: [row("1", "WORKERS_STAFF", "Engineer")], total: 1 });
@@ -114,6 +115,7 @@ describe("the section for grants given before signed grants", () => {
     flushSync();
     expect(t.querySelector('[role="alert"]')?.textContent).toBe("This could not be revoked. Try again.");
     expect(t.querySelector('form button[type="submit"]')).not.toBeNull();
+    expect(document.activeElement).toBe(t.querySelector('[role="alert"]'));
   });
   it("keeps each row's state with its own grant when a newer row is prepended by a reload", () => {
     const a = row("a", "WORKERS_STAFF", "Engineer");
