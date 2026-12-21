@@ -1,3 +1,5 @@
+import { SWITCHED_OFF_SINCE_PLAN } from './team-tools-since-plan';
+
 /**
  * portal#1496 (MCP cut P1, hadron-server#2937): the 71 agent-team MCP tools
  * that phase 3 (S1) switches off. Text the portal ships to people and agents
@@ -13,11 +15,13 @@
  * (portal#1550) holds it equal to what S1's switch disabled at hadron-server
  * 99246d46, in hosted-mcp-tools.test.ts.
  *
+ * The server's switch has moved since: `team-tools-since-plan.ts` records how (portal#3560).
+ *
  * Names are written out in full, never built from a prefix, so a search for any
  * one of them finds it.
  *
  * portal#3556: each tool is listed under both prefixes, `hadron_*` and the
- * `amalit_*` the server registers since amalit-server#4534 step 4, so the list
+ * `amalit_*` the server registers from amalit-server#4534 step 4, so the list
  * is right before and after that merge. 71 tools, 142 names.
  */
 export const DISABLED_TEAM_TOOLS: ReadonlySet<string> = new Set([
@@ -173,11 +177,11 @@ export const DISABLED_TEAM_TOOLS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The disabled tools a text names, each once. A name counts wherever it
+ * The disabled tools a text names each once: those on the ruled list and those switched off since. A name counts wherever it
  * appears (a table, prose or a code span), because an agent reading the text
  * acts on all of them.
  */
 export function disabledToolsIn(text: string): string[] {
   const named = new Set(text.match(/(?:hadron|amalit)_[a-z_]+/g) ?? []);
-  return [...named].filter((n) => DISABLED_TEAM_TOOLS.has(n));
+  return [...named].filter((n) => DISABLED_TEAM_TOOLS.has(n) || SWITCHED_OFF_SINCE_PLAN.has(n));
 }

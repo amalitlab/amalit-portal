@@ -2,9 +2,9 @@
 // hadron-server hosts, which the agent-instructions test checks every
 // `hadron_*` name in hadron-instructions.md against.
 //
-// portal#3556: the server registers `amalit_*` tools since amalit-server#4534 step 4 (an old `hadron_*` name is
-// translated once, before its gates), and `hadron_*` before it. The script reads either prefix, and writes every tool
-// under BOTH, so the list is the same against an old-host tree, a renamed tree and one mixed of the two.
+// portal#3556: the server registers `hadron_*` tools until amalit-server#4534 step 4 and `amalit_*` from it. The
+// script reads either prefix, and writes every tool under BOTH, so the list is the same against an old-host tree, a
+// renamed tree and one mixed of the two.
 //
 // Reads every non-test `.ts` module in an `mcp/` folder under `src/` in
 // hadron-server at a commit (`src/mcp/`, or since hadron-server#6153 the `mcp/`
@@ -20,7 +20,7 @@ import { writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const REPO = 'amalitlab/hadron-server';
+const REPO = 'amalitlab/amalit-server';
 
 // The server's switch, from hadron-server#3208 (merge 99246d46): each module
 // binds `const off = offTeamTool(server)` and registers a disabled tool with
@@ -33,7 +33,9 @@ export const MIN_HOSTED = 50;
 
 // A tool name in either spelling; the script treats the two prefixes as one tool (see `bothPrefixes`).
 export const PREFIXES = ['hadron_', 'amalit_'];
-const NAME = `['"]((?:hadron|amalit)_\\w+)['"]`;
+const PREFIX = `(?:${PREFIXES.join('|')})`;
+const LEADING_PREFIX = new RegExp(`^${PREFIX}`);
+const NAME = `['"](${PREFIX}\\w+)['"]`;
 const REGISTRATION = new RegExp(`\\b(?:\\w+\\.)?(?:tool|registerTool|addTool)\\(\\s*${NAME}`, 'g');
 const ALIAS = new RegExp(`\\b(?:const|let)\\s+(\\w+)[^=\\n]*=\\s*${SWITCH.helper}\\s*\\(`, 'g');
 const THROUGH_HELPER = new RegExp(`\\b${SWITCH.helper}\\(\\s*\\w+\\s*\\)\\(\\s*${NAME}`, 'g');
@@ -41,7 +43,7 @@ const THROUGH_HELPER = new RegExp(`\\b${SWITCH.helper}\\(\\s*\\w+\\s*\\)\\(\\s*$
 const sorted = (names) => [...new Set(names)].sort();
 
 /** A tool's name without its prefix. */
-export const stemOf = (name) => name.replace(/^(?:hadron|amalit)_/, '');
+export const stemOf = (name) => name.replace(LEADING_PREFIX, '');
 
 /** Every tool under both prefixes, sorted: the same list whichever spelling the server registers. */
 const bothPrefixes = (stems) => sorted([...stems].flatMap((stem) => PREFIXES.map((prefix) => `${prefix}${stem}`)));
@@ -111,11 +113,12 @@ export function renderAsset({ sha, date, hosted, switchedOff, folder = 'src/mcp/
  * ${sha.slice(0, 12)} (${date}), every registration minus those made through the
  * disabled-tool switch (\`${SWITCH.helper}\`, hadron-server#3082); ${hosted.length} names hosted,
  * ${switchedOff.length} switched off. Every tool is listed under both prefixes,
- * \`hadron_*\` and \`amalit_*\` (portal#3556): the server registers one and answers the
- * other through its alias table, so both are real names. Some are feature-gated, so a live tools/list
- * can show fewer. As a superset of what can exist, it answers "is this a real
- * tool". It isn't a list to advertise: refresh it, at the commit that ships a
- * tool, only once production serves it.
+ * \`hadron_*\` and \`amalit_*\` (portal#3556), so the list is the same whichever
+ * spelling the server registers. A name here is therefore not proof that production answers it in that spelling:
+ * a server from before amalit-server#4534 step 4 serves only \`hadron_*\`. Some
+ * tools are feature-gated, so a live tools/list can show fewer. It answers "is
+ * this a real tool", and isn't a list to advertise: refresh it, at the commit
+ * that ships a tool, only once production serves it.
  */
 export const HOSTED_MCP_TOOLS: ReadonlySet<string> = new Set([
 ${setBody(hosted)}

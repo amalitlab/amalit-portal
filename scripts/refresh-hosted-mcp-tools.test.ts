@@ -8,8 +8,7 @@
  * same line or the next one.
  */
 import { describe, expect, it } from 'vitest';
-import { readdirSync, readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 import ts from 'typescript';
 import { MIN_HOSTED, SWITCH, decodeModule, mcpModules, renderAsset, scanSource, serverTools } from './refresh-hosted-mcp-tools.mjs';
 import { HOSTED_MCP_TOOLS, SWITCHED_OFF_MCP_TOOLS } from '../src/lib/assets/hosted-mcp-tools';
@@ -248,8 +247,17 @@ describe('the committed asset', () => {
  * the committed asset is the same before and after the server merge.
  */
 describe('both prefixes (portal#3556)', () => {
-  const treeDir = (tree: string) => fileURLToPath(new URL(`./fixtures/mcp-tools/${tree}/`, import.meta.url));
-  const treeSources = (tree: string) => readdirSync(treeDir(tree)).filter((f) => f.endsWith('.fixture')).map((f) => readFileSync(treeDir(tree) + f, 'utf8'));
+  // Server source text for three trees of the same tools, in the three spellings a server can be in while
+  // amalit-server#4534 lands: every name `hadron_*`, every name `amalit_*`, or each under one prefix, alternating.
+  const readStems = Array.from({ length: 55 }, (_, i) => `fx_read_${String(i + 1).padStart(2, '0')}`);
+  const teamStems = Array.from({ length: 5 }, (_, i) => `fx_team_0${i + 1}`);
+  const prefixIn = { 'old-host': () => 'hadron_', renamed: () => 'amalit_', mixed: (i: number) => (i % 2 ? 'amalit_' : 'hadron_') };
+  const treeSources = (tree: keyof typeof prefixIn) => {
+    const calls = (stems: string[], call: (i: number) => string) =>
+      stems.map((stem, i) => `  ${call(i)}(\n    '${prefixIn[tree](i)}${stem}',\n    'A tool.',\n  );`).join('\n');
+    const methods = ['server.tool', 'server.registerTool', 'server.addTool'];
+    return [calls(readStems, (i) => methods[i % methods.length]), `const off = offTeamTool(server);\n${calls(teamStems, () => 'off')}`];
+  };
   const both = (stem: string) => [`hadron_${stem}`, `amalit_${stem}`];
 
   it('reads an amalit_ registration, a switched-off one and one through the helper', () => {
@@ -262,10 +270,10 @@ describe('both prefixes (portal#3556)', () => {
     expect(scanSource(`server.tool('other_kept', 'x');`).registered).toEqual([]);
   });
 
-  it.each(['old-host', 'renamed', 'mixed'])('finds the same 55 hosted tools and 5 switched-off ones in the %s tree, each under both prefixes', (tree) => {
+  it.each(['old-host', 'renamed', 'mixed'] as const)('finds the same 55 hosted tools and 5 switched-off ones in the %s tree, each under both prefixes', (tree) => {
     const { hosted, switchedOff } = serverTools(treeSources(tree));
-    expect(hosted).toEqual(Array.from({ length: 55 }, (_, i) => both(`fx_read_${String(i + 1).padStart(2, '0')}`)).flat().sort());
-    expect(switchedOff).toEqual(Array.from({ length: 5 }, (_, i) => both(`fx_team_0${i + 1}`)).flat().sort());
+    expect(hosted).toEqual(readStems.flatMap(both).sort());
+    expect(switchedOff).toEqual(teamStems.flatMap(both).sort());
   });
 
   it('writes one list for the old, the renamed and the mixed tree', () => {
@@ -288,7 +296,8 @@ describe('both prefixes (portal#3556)', () => {
 
   it('counts tools, not spellings, against the floor: half the floor under both prefixes is still below it', () => {
     const half = Array.from({ length: MIN_HOSTED / 2 }, (_, i) => `server.tool('amalit_half_${i}', 'x');`).join('\n');
-    expect(() => serverTools([switched, half])).toThrow(/registration shape/);
+    // `switched` adds one hosted tool of its own to the half.
+    expect(() => serverTools([switched, half])).toThrow(`only ${MIN_HOSTED / 2 + 1} hosted tools found`);
   });
 
   it('still refuses an empty tree', () => {
@@ -301,7 +310,43 @@ describe('both prefixes (portal#3556)', () => {
     const header = renderAsset({ sha: 'a'.repeat(40), date: '2026-12-21', hosted, switchedOff }).split('export const')[0];
     expect(header).toContain('110 names hosted');
     expect(header).toContain('10 switched off');
-    expect(header).toMatch(/both prefixes|`hadron_\*` and `amalit_\*`/);
+    expect(header).toContain('Every tool is listed under both prefixes,\n * `hadron_*` and `amalit_*` (portal#3556)');
+  });
+});
+
+// portal#3560: the steps the script's main takes between `gh` and the asset, on a git tree and contents bodies.
+describe('from a git tree to the tool list (portal#3560)', () => {
+  it('reads an amalit_ registration and a switched-off one through module selection and decoding', () => {
+    const files: Record<string, string> = {
+      'src/modules/core/mcp/tools.ts': `${many}\nserver.tool('amalit_from_module', 'x');`,
+      'src/composition/mcp/server.ts': `const off = offTeamTool(server);\noff('amalit_off_module', 'x');`,
+      'src/composition/mcp/server.test.ts': `server.tool('amalit_from_test', 'x');`,
+      'src/modules/core/lib/other.ts': `server.tool('amalit_outside_mcp', 'x');`,
+    };
+    const paths = mcpModules({ tree: Object.keys(files).map((path) => ({ path })), truncated: false });
+    const sources = paths.map((path) => decodeModule(path, { content: Buffer.from(files[path]).toString('base64'), encoding: 'base64' }));
+    const { hosted, switchedOff } = serverTools(sources);
+    expect(hosted).toContain('amalit_from_module');
+    expect(hosted).not.toContain('amalit_from_test');
+    expect(hosted).not.toContain('amalit_outside_mcp');
+    expect(switchedOff).toEqual(['amalit_off_module', 'hadron_off_module']);
+  });
+});
+
+// portal#3560: the asset had been edited by hand, and nothing tied it to the script's output.
+describe('the committed asset is the script\'s own output (portal#3560)', () => {
+  const committed = readFileSync(new URL('../src/lib/assets/hosted-mcp-tools.ts', import.meta.url), 'utf8');
+
+  it('renders back byte for byte from its own commit, date, folder and sets', () => {
+    const [, folder] = committed.match(/under hadron-server `([^`]+)` at/) ?? [];
+    const [, sha, date] = committed.match(/^ \* ([0-9a-f]{12}) \((\d{4}-\d{2}-\d{2})\)/m) ?? [];
+    expect(renderAsset({ sha, date, folder, hosted: [...HOSTED_MCP_TOOLS], switchedOff: [...SWITCHED_OFF_MCP_TOOLS] })).toBe(committed);
+  });
+
+  // A server from before amalit-server#4534 step 4 serves `hadron_*` only, so the list cannot vouch for `amalit_*`.
+  it('does not claim that production answers both spellings', () => {
+    expect(committed).not.toContain('both are real names');
+    expect(committed).toContain('not proof that production answers it in that spelling');
   });
 });
 
