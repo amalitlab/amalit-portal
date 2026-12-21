@@ -11,7 +11,8 @@
  * lists. A hand edit that drops a name moves the Set and not the count.
  */
 import { describe, expect, it } from 'vitest';
-import { DISABLED_TEAM_TOOLS } from './disabled-team-tools';
+import { DISABLED_TEAM_TOOLS, disabledToolsIn } from './disabled-team-tools';
+import { REMOVED_SINCE_PLAN, SWITCHED_OFF_SINCE_PLAN } from './team-tools-since-plan';
 import { HOSTED_MCP_TOOLS, SWITCHED_OFF_MCP_TOOLS } from './hosted-mcp-tools';
 import assetSource from './hosted-mcp-tools.ts?raw';
 
@@ -26,12 +27,23 @@ const KEPT = [
 ];
 
 describe('the hosted tool list and the disabled team tools', () => {
-  it('holds the server\'s switched-off set equal to the pinned 71 tools, under both prefixes', () => {
-    expect([...SWITCHED_OFF_MCP_TOOLS].sort()).toEqual([...DISABLED_TEAM_TOOLS].sort());
+  it('holds the server\'s switched-off set equal to the ruled list and the recorded drift since', () => {
+    const ruledAndStillThere = [...DISABLED_TEAM_TOOLS].filter((n) => !REMOVED_SINCE_PLAN.has(n));
+    expect([...SWITCHED_OFF_MCP_TOOLS].sort()).toEqual([...ruledAndStillThere, ...SWITCHED_OFF_SINCE_PLAN].sort());
+  });
+
+  it('records as removed only ruled tools, and as added only tools the plan does not list', () => {
+    expect([...REMOVED_SINCE_PLAN].filter((n) => !DISABLED_TEAM_TOOLS.has(n))).toEqual([]);
+    expect([...SWITCHED_OFF_SINCE_PLAN].filter((n) => DISABLED_TEAM_TOOLS.has(n))).toEqual([]);
+    expect([...REMOVED_SINCE_PLAN].filter((n) => HOSTED_MCP_TOOLS.has(n) || SWITCHED_OFF_MCP_TOOLS.has(n))).toEqual([]);
+  });
+
+  it('counts a tool switched off since the plan as disabled in shipped text', () => {
+    for (const n of SWITCHED_OFF_SINCE_PLAN) expect(disabledToolsIn(`call \`${n}\``)).toEqual([n]);
   });
 
   it('hosts none of the disabled tools', () => {
-    expect([...HOSTED_MCP_TOOLS].filter((n) => DISABLED_TEAM_TOOLS.has(n))).toEqual([]);
+    expect([...HOSTED_MCP_TOOLS].filter((n) => DISABLED_TEAM_TOOLS.has(n) || SWITCHED_OFF_SINCE_PLAN.has(n))).toEqual([]);
   });
 
   it('holds both committed sets to the counts the script wrote', () => {
