@@ -414,7 +414,6 @@ export interface App {
 }
 
 export type AppType = 'WORKSTATION' | 'CHATBOT' | 'AGENT' | 'AUTOMATION' | 'CLOUD' | 'IOT';
-export type AppMembershipRole = 'OWNER' | 'ADMIN' | 'CONTRIBUTOR' | 'READER';
 
 /**
  * A Worker (#974, `hrn:node:hadronmemory.com:specs:cor:dmo:050:11`) — the named casting of an installed Agent

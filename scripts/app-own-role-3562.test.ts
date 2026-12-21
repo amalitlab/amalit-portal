@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { buildASTSchema, parse, visit } from 'graphql';
 import { describe, expect, it } from 'vitest';
+import { appSettingsSchema } from '../src/routes/app/apps/[appId]/schema';
 import { ROOT, collectPortalDocuments, findInvalid } from './validate-graphql.mjs';
 
 /**
@@ -43,10 +44,12 @@ function schemaWithoutTheAppsOwnRole() {
 describe('the portal without the App\'s own role (portal#3562)', () => {
   const { schema, removedField, removedArgs } = schemaWithoutTheAppsOwnRole();
 
-  it('the schema edit removed what it means to remove, so a pass is not an empty pass', () => {
-    // Fails loudly if the committed snapshot stops carrying the fields (a schema refresh after stage 2): this file is then done.
-    expect(removedField).toBe(1);
-    expect(removedArgs).toBe(3);
+  it('the schema edit strips the fields while the snapshot still carries them, and is a no-op once a refresh has dropped them', () => {
+    // Both states are valid: before the refresh the edit models stage 2; after it there is nothing left to strip and the
+    // documents are validated against the real schema. Anything between (some fields gone, some not) is a half-refresh.
+    expect([0, 1]).toContain(removedField);
+    expect([0, APP_MUTATIONS.size]).toContain(removedArgs);
+    expect(removedField === 0).toBe(removedArgs === 0);
   });
 
   it('every portal document is valid against a schema with no App.role and no role argument on the three mutations', () => {
@@ -55,11 +58,10 @@ describe('the portal without the App\'s own role (portal#3562)', () => {
   });
 
   it('the settings form no longer has an App role field', () => {
-    const settings = readFileSync(join(ROOT, 'src/routes/app/apps/[appId]/schema.ts'), 'utf8');
     const page = readFileSync(join(ROOT, 'src/routes/app/apps/[appId]/+page.svelte'), 'utf8');
-    const block = settings.slice(settings.indexOf('export const appSettingsSchema'), settings.indexOf('\n});', settings.indexOf('export const appSettingsSchema')));
-    expect(block).toContain('appType:'); // the right block was cut
-    expect(block).not.toMatch(/\n {2}role:/);
+    expect(Object.keys(appSettingsSchema.shape)).toContain('appType'); // the right schema
+    expect(Object.keys(appSettingsSchema.shape)).not.toContain('role');
+    expect(page).not.toContain('appSettingsForm.role');
     expect(page).not.toContain('id="editRole"');
   });
 });

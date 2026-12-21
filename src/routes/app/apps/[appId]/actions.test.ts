@@ -616,6 +616,7 @@ describe('update action', () => {
         message: { type: 'success', text: 'Saved.' },
       },
     });
+    expect(mockRequest.mock.calls[0][1]).not.toHaveProperty('role'); // portal#3562: a posted role is never forwarded
     expect(mockRequest.mock.calls[0]).toEqual([
       UPDATE_APP_MUTATION,
       {
