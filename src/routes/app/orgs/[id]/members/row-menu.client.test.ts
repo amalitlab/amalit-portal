@@ -55,6 +55,7 @@ const member = (id: string, name: string, role: string) => ({
 async function mountMembers(
   currentRole = 'OWNER',
   members = [member('me', 'Me', currentRole), member('u2', 'Ada', 'CONTRIBUTOR'), member('u3', 'Bo', 'READER')],
+  extra: { data?: Record<string, unknown>; form?: unknown } = {},
 ) {
   setStubPage('https://example.test/app/orgs/org-1/members', { id: 'org-1' });
   const [addForm, updateForm, removeForm, leaveForm, impersonateForm, inviteForm] = await Promise.all(
@@ -66,8 +67,9 @@ async function mountMembers(
       org: { id: 'org-1', name: 'Acme', members },
       currentUserId: 'me', isImpersonating: false, users: [],
       addForm, updateForm, removeForm, leaveForm, impersonateForm, inviteForm,
+      ...extra.data,
     },
-    form: null,
+    form: extra.form ?? null,
   } as never) as Mounted<Record<string, unknown>>;
   mounted.push(m);
   await tick(2);
@@ -165,41 +167,72 @@ describe('org members row ⋯ menu (#1020)', () => {
 });
 
 /**
- * #2881: Leave is offered only to a live ADMIN, or an OWNER who is not the
- * sole owner, and its confirm never claims the organization is deleted (the
- * leave action soft-removes one membership; it deletes nothing).
+ * #3345 (hrn:node:hadronmemory.com:specs:cor:dmo:040:03, QAW A): any member may leave, except the last owner, who is told why. Leave stays hidden from
+ * someone who is not a member (a platform admin) and while impersonating. This replaces two pins of #2881 on purpose:
+ * READER and CONTRIBUTOR now see Leave, and the last owner sees the reason instead of nothing. The confirm never claims
+ * the organization is deleted, and says what stays (hrn:node:hadronmemory.com:specs:cor:dmo:050:04, hrn:node:hadronmemory.com:specs:cor:acl:010:01).
  */
-describe('org members Leave section (#2881)', () => {
+describe('org members Leave section (#3345)', () => {
   const leaveForm = (t: HTMLElement) => t.querySelector<HTMLFormElement>('form[action="?/leave"]');
+  const REASON = 'You are the only owner. Make someone else an owner before you leave.';
 
   it('a non-member viewer of a one-member org sees no Leave section and no deletion copy', async () => {
     const target = await mountMembers('OWNER', [member('u2', 'Ada', 'OWNER')]);
     expect(leaveForm(target)).toBeNull();
-    expect(target.textContent).not.toMatch(/delete the organization|Leave and delete/i);
+    expect(target.textContent).not.toMatch(/delete the organization|Leave and delete|only owner/i);
   });
 
-  it('the sole owner sees no Leave section', async () => {
+  it('a platform admin who is not a member sees neither Leave nor the reason', async () => {
+    const target = await mountMembers('OWNER', [member('u2', 'Ada', 'OWNER')], { data: { isPlatformAdmin: true } });
+    expect(leaveForm(target)).toBeNull();
+    expect(target.textContent).not.toContain(REASON);
+  });
+
+  it('the sole owner sees the reason and no Leave form', async () => {
     const target = await mountMembers('OWNER', [member('me', 'Me', 'OWNER'), member('u2', 'Ada', 'ADMIN')]);
     expect(leaveForm(target)).toBeNull();
+    expect(target.textContent).toContain(REASON);
   });
 
-  it.each(['READER', 'CONTRIBUTOR'])('a %s member sees no Leave section', async (role) => {
-    const target = await mountMembers(role, [member('me', 'Me', role), member('u2', 'Ada', 'OWNER')]);
+  it('an impersonated session sees no Leave section and no reason', async () => {
+    const target = await mountMembers('ADMIN', [member('me', 'Me', 'ADMIN'), member('u2', 'Ada', 'OWNER')], { data: { isImpersonating: true } });
     expect(leaveForm(target)).toBeNull();
+    const sole = await mountMembers('OWNER', [member('me', 'Me', 'OWNER')], { data: { isImpersonating: true } });
+    expect(sole.textContent).not.toContain(REASON);
+  });
+
+  it.each(['READER', 'CONTRIBUTOR'])('a %s member sees Leave and not the reason', async (role) => {
+    const target = await mountMembers(role, [member('me', 'Me', role), member('u2', 'Ada', 'OWNER')]);
+    expect(leaveForm(target)).not.toBeNull();
+    expect(target.textContent).not.toContain(REASON);
   });
 
   it.each([
     ['ADMIN', [member('me', 'Me', 'ADMIN'), member('u2', 'Ada', 'OWNER')]],
-    ['a non-sole OWNER', [member('me', 'Me', 'OWNER'), member('u2', 'Ada', 'OWNER')]],
-  ])('%s gets the plain confirm and one ?/leave post; declining posts nothing', async (_label, members) => {
+    ['READER', [member('me', 'Me', 'READER'), member('u2', 'Ada', 'OWNER')]],
+    ['one of two OWNERs', [member('me', 'Me', 'OWNER'), member('u2', 'Ada', 'OWNER')]],
+  ])('%s gets the confirm that says what stays, and one ?/leave post; declining posts nothing', async (_label, members) => {
     const target = await mountMembers(members[0].role, members);
     const form = leaveForm(target)!;
     expect(form.textContent?.trim()).toBe('Leave organization');
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
     expect((await submitEnhanced(form)).cancelled).toBe(true);
-    expect(confirm).toHaveBeenLastCalledWith('Leave "Acme"? You will lose access to this organization.');
+    expect(confirm).toHaveBeenLastCalledWith(
+      'Leave Acme? You lose what you can open as a member of Acme, and any owner role on its Apps. '
+      + 'Apps and group memories you were added to yourself stay open to you. '
+      + 'To come back, someone has to add or invite you, and owner roles and permissions are not restored.',
+    );
     confirm.mockReturnValue(true);
     expect((await submitEnhanced(form)).cancelled).toBe(false);
     expect(confirm).toHaveBeenCalledTimes(2);
+  });
+
+  it('a refusal that still arrives (the other owner left meanwhile) is shown, with Leave still on the page', async () => {
+    const leaveFailed = await superValidate({ _kind: 'leaveOrg' }, zod4(leaveOrgSchema as never), { id: 'leaveOrg', errors: false });
+    const target = await mountMembers('OWNER', [member('me', 'Me', 'OWNER'), member('u2', 'Ada', 'OWNER')], {
+      form: { form: { ...leaveFailed, message: { type: 'error', text: 'An organization needs one owner.' } } },
+    });
+    expect(target.querySelector('[role="alert"]')?.textContent).toContain('An organization needs one owner.');
+    expect(leaveForm(target)).not.toBeNull();
   });
 });

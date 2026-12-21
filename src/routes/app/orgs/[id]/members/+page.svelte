@@ -75,11 +75,12 @@
   }
   const ownerCount = $derived(members.filter((m) => m.role === 'OWNER').length);
   const isOnlyOwner = $derived(isOwner && ownerCount === 1);
-  // Leave is offered to a live ADMIN, or an OWNER who is not the sole owner:
-  // the server's removeOrgMember is ADMIN-gated and refuses the last owner, so
-  // anything else would show a form that is refused (or, for a non-member,
-  // one that names nobody). Presentation only; the server gate is unchanged.
-  const canLeave = $derived((callerRole === 'ADMIN' || callerRole === 'OWNER') && !isOnlyOwner);
+  // #3345 (hrn:node:hadronmemory.com:specs:cor:dmo:040:03): any member may leave on their own, except the last owner, who is told why instead. Hidden
+  // from someone who is not a member (a platform admin) and while impersonating: leaving is the person's own act.
+  // Presentation only; the server gate decides, and a refusal that still arrives is shown by the alert below.
+  const isMember = $derived(callerRole !== null);
+  const canLeave = $derived(isMember && !data.isImpersonating && !isOnlyOwner);
+  const mustKeepOwner = $derived(isMember && !data.isImpersonating && isOnlyOwner);
 
   // Display name: prefer the real name, then GitHub handle, Amalit handle,
   // email, finally the opaque id so a row is never blank.
@@ -298,7 +299,13 @@
     autoFocusOnError: 'detect',
     clearOnSubmit: 'none',
     onSubmit: ({ cancel }) => {
-      if (!confirm(`Leave "${org.name}"? You will lose access to this organization.`)) cancel();
+      if (!confirm(t(
+        'form.org-member-leave.confirm',
+        'Leave {name}? You lose what you can open as a member of {name}, and any owner role on its Apps. '
+        + 'Apps and group memories you were added to yourself stay open to you. '
+        + 'To come back, someone has to add or invite you, and owner roles and permissions are not restored.',
+        { name: org.name },
+      ))) cancel();
     },
   });
   const leaveActionError = $derived(
@@ -610,13 +617,18 @@
   <!-- Leave organization -->
   {#if canLeave}
     <section class="border-t border-zinc-200 pt-6 dark:border-zinc-800">
-      <h2 class="mb-3 text-sm font-semibold text-red-500">Leave organization</h2>
+      <h2 class="mb-3 text-sm font-semibold text-red-500">{t('form.org-member-leave.heading', 'Leave organization')}</h2>
       <form method="POST" action="?/leave" use:leaveEnhance>
         <input type="hidden" name="_kind" value="leaveOrg" />
         <button type="submit" disabled={$leaveSubmitting} class="rounded-md border border-red-300 px-3 py-1.5 text-sm text-red-500 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-950">
-          Leave organization
+          {t('form.org-member-leave.submit', 'Leave organization')}
         </button>
       </form>
+    </section>
+  {:else if mustKeepOwner}
+    <section class="border-t border-zinc-200 pt-6 dark:border-zinc-800">
+      <h2 class="mb-3 text-sm font-semibold text-zinc-700 dark:text-zinc-300">{t('form.org-member-leave.heading', 'Leave organization')}</h2>
+      <p class="text-sm text-zinc-600 dark:text-zinc-400">{t('form.org-member-leave.only-owner', 'You are the only owner. Make someone else an owner before you leave.')}</p>
     </section>
   {/if}
 </div>
