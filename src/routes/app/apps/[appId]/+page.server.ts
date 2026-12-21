@@ -356,7 +356,7 @@ function releaseOutcomeMessage(payload: ReleaseWorkerPayload): ReleaseWorkerMess
       outcome: 'announcement-failed',
       text: t(
         'app.staff.release.announcement-failed',
-        'Name released — but the team-chat announcement did not post. The hold ended and the name goes to whoever binds it next; the team has no notice of it from Amalit, so tell them yourself.',
+        'Name released — but the team-chat announcement did not post. The hold ended and the name goes to whoever binds it next; the team has no notice of it from {brand}, so tell them yourself.',
       ),
     };
   }

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import { cellText } from '$lib/empty-cell';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   // portal#1921 (R1, R3, R4): what switching on org boot-prompt signing would
@@ -94,7 +95,7 @@
   });
 </script>
 
-<svelte:head><title>{t('org.signing.head', 'Boot prompt signing')} · {org.name} · Amalit</title></svelte:head>
+<svelte:head><title>{t('org.signing.head', 'Boot prompt signing')} · {org.name} · {BRAND}</title></svelte:head>
 
 <div class="space-y-4">
   <div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import { cellText } from '$lib/empty-cell';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import { formatPortalDate, formatPortalDateTime } from '$lib/format-portal-date';
@@ -825,7 +826,7 @@
   }
 </script>
 
-<svelte:head><title>{g.name} &middot; Settings &middot; Amalit</title></svelte:head>
+<svelte:head><title>{g.name} &middot; Settings &middot; {BRAND}</title></svelte:head>
 
 <fieldset disabled={data.impersonation != null || (data.canWriteMemory === false && !canEditSettings)} class="space-y-8">
   <LiveRegion>

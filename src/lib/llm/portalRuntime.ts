@@ -4,6 +4,8 @@
  * with it, so the two can never disagree. Moved here from $lib/server/llm/agentChatLlm, which re-exports it.
  */
 
+import { BRAND } from '$lib/brand';
+
 // ── Which configs this runtime may run (stopgap, Holger 2026-09-27) ─────────
 //
 // This runtime calls providers from the PORTAL with the config's decrypted key,
@@ -77,7 +79,7 @@ export function isMissingEffectiveEndpoint(message: string): boolean {
 }
 
 export const EFFECTIVE_ENDPOINT_UNSUPPORTED =
-  "The Amalit server didn't recognize effectiveEndpoint, which portal chats need to check where an AI configuration sends requests, so the chat won't run. The server may be older than this portal.";
+  `The ${BRAND} server didn't recognize effectiveEndpoint, which portal chats need to check where an AI configuration sends requests, so the chat won't run. The server may be older than this portal.`;
 
 const INVALID_ENDPOINT = "This AI configuration's endpoint isn't a valid URL, so portal chats won't run it. Check the configuration's endpoint, or use another configuration.";
 
@@ -90,7 +92,7 @@ export function portalRuntimeRefusal(config: { provider: string; effectiveEndpoi
   const { provider } = config;
   const endpoint = config.effectiveEndpoint ?? null;
   if (!Object.hasOwn(PORTAL_RUNTIME_HOSTS, provider)) {
-    return `This AI configuration uses the "${provider}" provider, which portal chats can't run yet: only the Amalit server calls it. Until portal chats run on the server, use a configuration with a built-in provider.`;
+    return `This AI configuration uses the "${provider}" provider, which portal chats can't run yet: only the ${BRAND} server calls it. Until portal chats run on the server, use a configuration with a built-in provider.`;
   }
   const hosts = PORTAL_RUNTIME_HOSTS[provider];
   if (hosts === null) {
@@ -106,7 +108,7 @@ export function portalRuntimeRefusal(config: { provider: string; effectiveEndpoi
   if (!hosts.some((h) => sameEndpoint(h, endpoint))) {
     const host = hostOf(endpoint);
     if (!host) return INVALID_ENDPOINT;
-    return `This AI configuration sends requests to a custom endpoint (${host}), which portal chats can't use yet: custom endpoints are called only by the Amalit server. Until portal chats run on the server, use a configuration on the provider's default endpoint.`;
+    return `This AI configuration sends requests to a custom endpoint (${host}), which portal chats can't use yet: custom endpoints are called only by the ${BRAND} server. Until portal chats run on the server, use a configuration on the provider's default endpoint.`;
   }
   return null;
 }

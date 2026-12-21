@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import type { PageData } from './$types';
   import Urn from '$lib/components/Urn.svelte';
   import { t } from '$lib/i18n/t';
@@ -71,7 +72,7 @@
   }
 </script>
 
-<svelte:head><title>{data.q ? `${t('app.search.title', 'Search')}: ${data.q}` : t('app.search.title', 'Search')} · Amalit</title></svelte:head>
+<svelte:head><title>{data.q ? `${t('app.search.title', 'Search')}: ${data.q}` : t('app.search.title', 'Search')} · {BRAND}</title></svelte:head>
 
 <div class="space-y-6">
   <div>

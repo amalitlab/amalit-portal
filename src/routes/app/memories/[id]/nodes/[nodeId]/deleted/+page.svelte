@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import { enhance } from '$app/forms';
   import Urn from '$lib/components/Urn.svelte';
   import Breadcrumb from '$lib/components/Breadcrumb.svelte';
@@ -13,7 +14,7 @@
   let restoring = $state(false);
 </script>
 
-<svelte:head><title>{node.name} &middot; {t('node.deleted.badge', 'Deleted')} &middot; Amalit</title></svelte:head>
+<svelte:head><title>{node.name} &middot; {t('node.deleted.badge', 'Deleted')} &middot; {BRAND}</title></svelte:head>
 
 <div class="space-y-4">
   <Breadcrumb items={[

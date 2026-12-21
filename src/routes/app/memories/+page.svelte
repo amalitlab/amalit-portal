@@ -126,7 +126,7 @@
   });
 </script>
 
-<svelte:head><title>{t('my-memories.title', 'My memories — Amalit')}</title></svelte:head>
+<svelte:head><title>{t('my-memories.title', 'My memories — {brand}')}</title></svelte:head>
 
 <div class="mx-auto max-w-4xl space-y-4 py-6">
   <LiveRegion>

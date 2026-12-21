@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import { invalidateAll } from '$app/navigation';
   import { untrack } from 'svelte';
@@ -100,7 +101,7 @@
   const rowValue = 'text-sm text-zinc-800 dark:text-zinc-200';
 </script>
 
-<svelte:head><title>Run {run.id.slice(0, 8)} · {data.app.name} · Amalit</title></svelte:head>
+<svelte:head><title>Run {run.id.slice(0, 8)} · {data.app.name} · {BRAND}</title></svelte:head>
 
 <div class="max-w-3xl space-y-4">
   <Breadcrumb items={[

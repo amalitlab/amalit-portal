@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import { onDestroy, onMount, untrack } from "svelte";
   import { enhance } from "$app/forms";
   import LiveRegion from "$lib/components/LiveRegion.svelte";
@@ -527,7 +528,7 @@
 />
 
 <svelte:head
-  ><title>{t("grants.head", "Grants")} · {data.app.name} · Amalit</title
+  ><title>{t("grants.head", "Grants")} · {data.app.name} · {BRAND}</title
   ></svelte:head
 >
 <div class="min-w-0 space-y-5">

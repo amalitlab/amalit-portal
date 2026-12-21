@@ -1,3 +1,4 @@
+import { BRAND } from '$lib/brand';
 import { CANONICAL_SCHEME, parseUrn, UrnParseError } from '$lib/urn/parse-urn';
 import { t } from '$lib/i18n/t';
 import { parseHandle } from '$lib/agent-tasks/handle';
@@ -150,7 +151,7 @@ export const BUILTIN_COMMANDS: CommandSpec[] = [
     id: 'sign-out',
     title: 'Sign out',
     triggers: ['sign out', 'signout', 'logout', 'log out'],
-    desc: 'Sign out of Amalit',
+    desc: `Sign out of ${BRAND}`,
     tint: 'rose',
     arg: null,
   },

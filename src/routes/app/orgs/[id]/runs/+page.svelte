@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import { cellText } from '$lib/empty-cell';
   import { untrack } from 'svelte';
   import { goto } from '$app/navigation';
@@ -192,7 +193,7 @@
   const visibleRowCount = $derived(table.getFilteredRowModel().rows.length);
 </script>
 
-<svelte:head><title>App Runs · {org.name} · Amalit</title></svelte:head>
+<svelte:head><title>App Runs · {org.name} · {BRAND}</title></svelte:head>
 
 <div class="space-y-4">
   <div>

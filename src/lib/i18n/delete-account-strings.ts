@@ -81,7 +81,7 @@ export const deleteAccountStrings = {
 
 export const goodbyeStrings = {
   /** Browser tab title. */
-  pageTitle: (): string => t('goodbye.page-title', 'Account deleted · Amalit'),
+  pageTitle: (): string => t('goodbye.page-title', 'Account deleted · {brand}'),
 
   /** Page heading. */
   heading: (): string => t('goodbye.heading', 'Your account has been deleted.'),

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   // #266: Subscriptions tab — org subscriptions, split out of the Settings page.
   import { t } from '$lib/i18n/t';
@@ -71,7 +72,7 @@
   }
 </script>
 
-<svelte:head><title>{g.name} &middot; Subscriptions &middot; Amalit</title></svelte:head>
+<svelte:head><title>{g.name} &middot; Subscriptions &middot; {BRAND}</title></svelte:head>
 
 <div class="space-y-6">
   {#if unsubscribeActionError}

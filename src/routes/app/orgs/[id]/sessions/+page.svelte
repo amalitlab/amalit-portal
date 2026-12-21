@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import { cellText, cellTitle } from '$lib/empty-cell';
   // #323: relocated from /app/usage/sessions. Same chrome conventions as the
   // other org grids — @tanstack/table-core + the Svelte 5 runes adapter
@@ -136,7 +137,7 @@
   });
 </script>
 
-<svelte:head><title>{t('sessions.title', 'Sessions')} · {org.name} · Amalit</title></svelte:head>
+<svelte:head><title>{t('sessions.title', 'Sessions')} · {org.name} · {BRAND}</title></svelte:head>
 
 <div class="space-y-4">
   <!-- #734 / hadron-server#1034 — the vocabulary sweep deliberately does NOT
@@ -166,7 +167,7 @@
          renaming the page.) -->
     {t(
       'sessions.description',
-      'Agent and coding sessions recorded in Amalit — tokens, turns, duration and errors. The Worker column names the worker a session was bound to, and is empty when the session was not worker-bound. These are not your chat sessions.',
+      'Agent and coding sessions recorded in {brand} — tokens, turns, duration and errors. The Worker column names the worker a session was bound to, and is empty when the session was not worker-bound. These are not your chat sessions.',
     )}
   </p>
 

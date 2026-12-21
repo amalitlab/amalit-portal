@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import LimitActionLink from '$lib/components/LimitActionLink.svelte';
   import { t } from '$lib/i18n/t';
   import { untrack } from 'svelte';
@@ -89,7 +90,7 @@
   }
 </script>
 
-<svelte:head><title>Create Chatbot Agent · {org.name} · Amalit</title></svelte:head>
+<svelte:head><title>Create Chatbot Agent · {org.name} · {BRAND}</title></svelte:head>
 
 <div class="max-w-2xl mx-auto">
   <div class="mb-6">

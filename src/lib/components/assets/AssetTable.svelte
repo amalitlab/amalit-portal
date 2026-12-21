@@ -122,7 +122,7 @@
    * not missing data, so it gets its own label rather than an em dash.
    */
   function uploaderLabel(asset: AssetSummary): string {
-    if (!asset.uploadedBy) return t('assets.uploader.server', 'Amalit (agent run)');
+    if (!asset.uploadedBy) return t('assets.uploader.server', '{brand} (agent run)');
     if (currentUserId && asset.uploadedBy === currentUserId) return t('assets.uploader.you', 'You');
     // `user(ref:)` returns null for a caller who may not see that user, so an
     // unresolved id is expected; show the id rather than pretending it's absent.

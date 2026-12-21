@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   // portal#696 (2) — the memory's files, and the upload affordance, out of agent
   // chat and onto the memory page.
   //
@@ -94,7 +95,7 @@
   });
 </script>
 
-<svelte:head><title>{g.name} &middot; {t('memory-assets.tab', 'Files')} &middot; Amalit</title></svelte:head>
+<svelte:head><title>{g.name} &middot; {t('memory-assets.tab', 'Files')} &middot; {BRAND}</title></svelte:head>
 
 <div class="space-y-4">
   <div class="flex items-start justify-between gap-4">

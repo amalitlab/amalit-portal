@@ -8,6 +8,7 @@
   cells, so neither wraps the other.
 -->
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import DoorGrantReport from '$lib/components/DoorGrantReport.svelte';
   import { cellText, cellTitle } from '$lib/empty-cell';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
@@ -297,7 +298,7 @@
   });
 </script>
 
-<svelte:head><title>Agents · {org.name} · Amalit</title></svelte:head>
+<svelte:head><title>Agents · {org.name} · {BRAND}</title></svelte:head>
 
 <div class="space-y-4">
   <div class="flex items-start justify-between">

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import PasskeyConfirmationNotice from '$lib/components/PasskeyConfirmationNotice.svelte';
   import { tick, untrack } from 'svelte';
@@ -374,7 +375,7 @@
   }
 </script>
 
-<svelte:head><title>Members · {org.name} · Amalit</title></svelte:head>
+<svelte:head><title>Members · {org.name} · {BRAND}</title></svelte:head>
 
 <div class="space-y-8">
   <!-- Visually redundant with the active "Team" tab, but kept as an sr-only H1

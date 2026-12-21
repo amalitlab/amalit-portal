@@ -85,7 +85,7 @@
   );
 </script>
 
-<svelte:head><title>{t('my-apps.new.title', 'New app — Amalit')}</title></svelte:head>
+<svelte:head><title>{t('my-apps.new.title', 'New app — {brand}')}</title></svelte:head>
 
 <div class="mx-auto max-w-2xl space-y-6 py-6">
   <div>

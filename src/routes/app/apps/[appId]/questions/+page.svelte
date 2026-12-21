@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import Breadcrumb from '$lib/components/Breadcrumb.svelte';
   import DataTable from '$lib/components/table/DataTable.svelte';
@@ -142,7 +143,7 @@
   });
 </script>
 
-<svelte:head><title>{t('app.questions.head', 'Questions')} · {data.app.name} · Amalit</title></svelte:head>
+<svelte:head><title>{t('app.questions.head', 'Questions')} · {data.app.name} · {BRAND}</title></svelte:head>
 
 <div class="space-y-4">
   <Breadcrumb items={[

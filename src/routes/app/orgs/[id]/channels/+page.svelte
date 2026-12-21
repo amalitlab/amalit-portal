@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import { cellText } from '$lib/empty-cell';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   // #942 — an organization's Channels and its own register rows. The rows set
@@ -59,7 +60,7 @@
   });
 </script>
 
-<svelte:head><title>{t('org.channels.head', 'Channels')} · {data.org.name} · Amalit</title></svelte:head>
+<svelte:head><title>{t('org.channels.head', 'Channels')} · {data.org.name} · {BRAND}</title></svelte:head>
 
 <div class="space-y-4">
   <div>

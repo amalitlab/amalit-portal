@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import CreatedWithReport from '$lib/components/CreatedWithReport.svelte';
   import { untrack } from 'svelte';
   import LimitActionLink from '$lib/components/LimitActionLink.svelte';
@@ -75,7 +76,7 @@
   ];
 </script>
 
-<svelte:head><title>{t('agent.clone.title-prefix', 'Clone')} {agent.name} · Amalit</title></svelte:head>
+<svelte:head><title>{t('agent.clone.title-prefix', 'Clone')} {agent.name} · {BRAND}</title></svelte:head>
 
 <div class="space-y-6">
   <div>
