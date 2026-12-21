@@ -86,7 +86,7 @@
   const emailSentMessage = $derived(scopedActionSuccess<InviteEmailForm>(form, 'sendEmail', $emailMessage));
 </script>
 
-<svelte:head><title>Invitation · Hadron</title></svelte:head>
+<svelte:head><title>Invitation · Amalit</title></svelte:head>
 
 <div class="mx-auto max-w-lg px-4 py-16">
   <div class="rounded-2xl border border-zinc-200 bg-white p-8 dark:border-zinc-800 dark:bg-zinc-900">
@@ -114,7 +114,7 @@
         {#if inv.sender}
           <p class="mt-2 text-sm text-zinc-500">
             {inv.sender.name ?? inv.sender.githubUsername ?? 'Someone'} invited you
-            {#if inv.organization}to join <strong class="text-zinc-900 dark:text-white">{inv.organization.name}</strong> as a <strong class="text-zinc-900 dark:text-white">{inv.memberRole.toLowerCase()}</strong>{:else}to join <strong class="text-zinc-900 dark:text-white">Hadron</strong>{/if}.
+            {#if inv.organization}to join <strong class="text-zinc-900 dark:text-white">{inv.organization.name}</strong> as a <strong class="text-zinc-900 dark:text-white">{inv.memberRole.toLowerCase()}</strong>{:else}to join <strong class="text-zinc-900 dark:text-white">Amalit</strong>{/if}.
           </p>
         {:else if inv.organization}
           <p class="mt-2 text-sm text-zinc-500">
@@ -122,7 +122,7 @@
             as a <strong class="text-zinc-900 dark:text-white">{inv.memberRole.toLowerCase()}</strong>.
           </p>
         {:else}
-          <p class="mt-2 text-sm text-zinc-500">You've been invited to join <strong class="text-zinc-900 dark:text-white">Hadron</strong>.</p>
+          <p class="mt-2 text-sm text-zinc-500">You've been invited to join <strong class="text-zinc-900 dark:text-white">Amalit</strong>.</p>
         {/if}
 
         {#if acceptActionError}

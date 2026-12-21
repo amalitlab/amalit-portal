@@ -153,7 +153,7 @@ describe('AssetTable file column', () => {
 
 describe('AssetTable row rendering', () => {
   it('labels a NULL uploader as the platform, not an em dash', () => {
-    expect(body([asset({ uploadedBy: null })])).toContain('Hadron (agent run)');
+    expect(body([asset({ uploadedBy: null })])).toContain('Amalit (agent run)');
   });
 
   it('labels the current user’s own upload as "You"', () => {

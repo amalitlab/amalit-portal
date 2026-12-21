@@ -7,4 +7,4 @@
   let { data }: { data: PageData } = $props();
 </script>
 
-<svelte:head><title>{data.graph.name} &middot; Nodes &middot; Hadron</title></svelte:head>
+<svelte:head><title>{data.graph.name} &middot; Nodes &middot; Amalit</title></svelte:head>

@@ -127,7 +127,7 @@
   );
 </script>
 
-<svelte:head><title>{task.title} · {t('app.tasks.head', 'Tasks')} · {data.app.name} · Hadron</title></svelte:head>
+<svelte:head><title>{task.title} · {t('app.tasks.head', 'Tasks')} · {data.app.name} · Amalit</title></svelte:head>
 
 <div class="space-y-5">
   <Breadcrumb items={crumbs} />

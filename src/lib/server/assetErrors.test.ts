@@ -37,7 +37,7 @@ describe('mapAssetError', () => {
   it('maps FEDERATION_NOT_SUPPORTED to 400 with the shared copy', () => {
     const [body, init] = mapAssetError(gqlError(FEDERATION_NOT_SUPPORTED, 'server prose'), 'x');
     expect(init.status).toBe(400);
-    expect(body).toMatchObject({ code: FEDERATION_NOT_SUPPORTED, message: 'References to another Hadron server are not supported yet.' });
+    expect(body).toMatchObject({ code: FEDERATION_NOT_SUPPORTED, message: 'References to another Amalit server are not supported yet.' });
   });
 
   it('maps a known auth code to 401', () => {

@@ -63,7 +63,7 @@ describe('portalRuntimeRefusal', () => {
       const msg = portalRuntimeRefusal({ provider, effectiveEndpoint: endpoint });
       expect(msg).toMatch(/custom endpoint \(/);
       expect(msg).toContain(new URL(endpoint).host);
-      expect(msg).toMatch(/called only by the Hadron server/);
+      expect(msg).toMatch(/called only by the Amalit server/);
     }
   });
 

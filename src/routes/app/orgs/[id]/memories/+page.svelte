@@ -445,7 +445,7 @@
   });
 </script>
 
-<svelte:head><title>Memories · {org.name} · Hadron</title></svelte:head>
+<svelte:head><title>Memories · {org.name} · Amalit</title></svelte:head>
 
 <div class="space-y-4">
   <!-- #364: section caption — the org H1 now lives on the Profile tab only. -->

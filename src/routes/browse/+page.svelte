@@ -20,7 +20,7 @@
 </script>
 
 <svelte:head>
-  <title>Memories · Hadron</title>
+  <title>Memories · Amalit</title>
 </svelte:head>
 
 <div class="mx-auto max-w-7xl px-4 py-12">

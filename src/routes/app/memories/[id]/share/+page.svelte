@@ -321,7 +321,7 @@
     'rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white';
 </script>
 
-<svelte:head><title>{memory.name} · {t('memory-share.title', 'Sharing')} · Hadron</title></svelte:head>
+<svelte:head><title>{memory.name} · {t('memory-share.title', 'Sharing')} · Amalit</title></svelte:head>
 
 <div class="space-y-6">
   <div>

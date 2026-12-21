@@ -67,7 +67,7 @@
     },
     {
       title: 'Fact evolution',
-      body: 'Facts change over time. Hadron tracks revisions, so your AI knows what was true then and what is true now.',
+      body: 'Facts change over time. Amalit tracks revisions, so your AI knows what was true then and what is true now.',
       color: brandColors[4],
       textClass: orange,
     },
@@ -111,7 +111,7 @@
     },
     {
       name: 'Slack app',
-      body: 'Bring Hadron memory into the conversations your team already has.',
+      body: 'Bring Amalit memory into the conversations your team already has.',
       glyph: '💬',
       color: brandColors[2],
       soon: true,
@@ -143,24 +143,24 @@
 </script>
 
 <svelte:head>
-  <title>Hadron — Knowledge your AI can use</title>
+  <title>Amalit — Knowledge your AI can use</title>
   <meta
     name="description"
-    content="Hadron is a secure knowledge platform for teams. Capture what your organization knows, then give your AI the context it needs to answer, act, and automate."
+    content="Amalit is a secure knowledge platform for teams. Capture what your organization knows, then give your AI the context it needs to answer, act, and automate."
   />
 </svelte:head>
 
 <!-- Hero -->
 <section class="mx-auto max-w-7xl px-4 pb-16 pt-24 text-center">
   <img
-    src="/img/hadron-logo-01-round-w-name-1024.png"
-    alt="Hadron"
-    class="mx-auto mb-10 block h-16 w-auto dark:hidden sm:h-20"
+    src="/img/amalit-workmark.png"
+    alt="Amalit"
+    class="mx-auto mb-10 block h-24 w-auto dark:hidden sm:h-28"
   />
   <img
-    src="/img/hadron-logo-01-round-w-name-dark-1024.png"
-    alt="Hadron"
-    class="mx-auto mb-10 hidden h-16 w-auto dark:block sm:h-20"
+    src="/img/amalit-workmark-dark.png"
+    alt="Amalit"
+    class="mx-auto mb-10 hidden h-24 w-auto dark:block sm:h-28"
   />
   <h1 class="mb-6 text-5xl font-bold tracking-tight text-zinc-900 dark:text-white sm:text-6xl">
     Knowledge lego-style
@@ -177,7 +177,7 @@
     <h2 class="mb-2 text-center text-2xl font-semibold text-zinc-900 dark:text-white">Feed AI your knowledge — without losing control of it</h2>
     <p class="mx-auto mb-8 max-w-2xl text-center text-sm text-zinc-600 dark:text-zinc-400">
       Generic AI doesn't know your business — but pouring your company's knowledge into it
-      isn't safe. Hadron gives each team and agent exactly the knowledge it needs, and
+      isn't safe. Amalit gives each team and agent exactly the knowledge it needs, and
       nothing it shouldn't have.
     </p>
     <div class="grid gap-8 sm:grid-cols-2">
@@ -219,7 +219,7 @@
 
 <!-- Capabilities -->
 <section class="mx-auto max-w-7xl px-4 py-16">
-  <h2 class="mb-10 text-center text-2xl font-semibold text-zinc-900 dark:text-white">What Hadron does</h2>
+  <h2 class="mb-10 text-center text-2xl font-semibold text-zinc-900 dark:text-white">What Amalit does</h2>
   <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
     {#each capabilities as cap}
       <div class="rounded-xl border-l-4 bg-white p-6 shadow-sm dark:bg-zinc-900" style="border-left-color: {cap.color};">
@@ -234,7 +234,7 @@
 <section class="mx-auto max-w-7xl px-4 py-16">
   <h2 class="mb-2 text-center text-2xl font-semibold text-zinc-900 dark:text-white">Knowledge that comes to you</h2>
   <p class="mx-auto mb-10 max-w-2xl text-center text-sm text-zinc-600 dark:text-zinc-400">
-    Memory is only useful where you work. Hadron feeds your AI over MCP and API — and meets
+    Memory is only useful where you work. Amalit feeds your AI over MCP and API — and meets
     your people in the tools they already use.
   </p>
   <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -250,7 +250,7 @@
             </div>
             <img
               src={client.img}
-              alt="Hadron {client.name} screenshot"
+              alt="Amalit {client.name} screenshot"
               loading="lazy"
               class="aspect-[3/2] w-full object-cover object-top"
             />
@@ -302,7 +302,7 @@
       <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold text-indigo-900" style="background: #ffb703;">2</div>
       <div>
         <h3 class="font-semibold text-zinc-900 dark:text-white">Connect your AI</h3>
-        <p class="mt-1 text-sm text-zinc-600 dark:text-zinc-400">Plug Hadron into any MCP-compatible tool — Claude Code, Cursor, GPT, or your own application. One connection, instant memory.</p>
+        <p class="mt-1 text-sm text-zinc-600 dark:text-zinc-400">Plug Amalit into any MCP-compatible tool — Claude Code, Cursor, GPT, or your own application. One connection, instant memory.</p>
       </div>
     </div>
     <div class="flex gap-4">

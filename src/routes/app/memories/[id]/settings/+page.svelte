@@ -825,7 +825,7 @@
   }
 </script>
 
-<svelte:head><title>{g.name} &middot; Settings &middot; Hadron</title></svelte:head>
+<svelte:head><title>{g.name} &middot; Settings &middot; Amalit</title></svelte:head>
 
 <fieldset disabled={data.impersonation != null || (data.canWriteMemory === false && !canEditSettings)} class="space-y-8">
   <LiveRegion>

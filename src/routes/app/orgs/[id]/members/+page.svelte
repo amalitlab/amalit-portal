@@ -367,7 +367,7 @@
   }
 </script>
 
-<svelte:head><title>Members · {org.name} · Hadron</title></svelte:head>
+<svelte:head><title>Members · {org.name} · Amalit</title></svelte:head>
 
 <div class="space-y-8">
   <!-- Visually redundant with the active "Team" tab, but kept as an sr-only H1

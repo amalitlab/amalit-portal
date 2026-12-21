@@ -61,7 +61,7 @@ describe('create page', () => {
     expect(html).toMatch(/<input[^>]*name="start"[^>]*value="now"[^>]*checked/);
     expect(html).toMatch(/<input[^>]*name="start"[^>]*value="backlog"/);
     expect(html).toMatch(/<option[^>]*value="me"[^>]*selected/);
-    expect(html).toMatch(/<option[^>]*value="nobody"[^>]*selected[^>]*>Nobody: let Hadron match a worker/);
+    expect(html).toMatch(/<option[^>]*value="nobody"[^>]*selected[^>]*>Nobody: let Amalit match a worker/);
     expect(html).toMatch(/<optgroup label="Workers">[\s\S]*value="worker:w1"/);
     expect(html).toMatch(/<optgroup label="People">[\s\S]*value="user:u2"/);
     expect(html).toMatch(/<input[^>]*name="closeSessionWhenDone"[^>]*checked/);

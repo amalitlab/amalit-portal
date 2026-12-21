@@ -728,7 +728,7 @@ describe('/app/u/[urn] — an unresolved URN explains itself by input shape', ()
     } catch (e) {
       msg = (e as { body?: { message?: string } }).body?.message ?? '';
     }
-    expect(msg).toContain('is not a valid Hadron URN.');
+    expect(msg).toContain('is not a valid Amalit URN.');
     expect(msg).toContain('has no "hrn:<type>:" prefix');
     // The server already said it is malformed; "no resource found" would
     // contradict that in the same sentence.
@@ -840,7 +840,7 @@ describe('ticker URN provider-error mapping (#1213)', () => {
   it.each(['BAD_USER_INPUT', 'GRAPHQL_VALIDATION_FAILED'])('maps %s to input 400', async (code) => {
     mockRequest.mockRejectedValueOnce(rejection(code));
     const load = await importLoad();
-    await expect(load(ev(urn))).rejects.toMatchObject({ status: 400, body: { message: expect.stringContaining('is not a valid Hadron URN') } });
+    await expect(load(ev(urn))).rejects.toMatchObject({ status: 400, body: { message: expect.stringContaining('is not a valid Amalit URN') } });
   });
 
   it.each(['UNAUTHENTICATED', 'SESSION_EXPIRED'])('maps %s to signin with the whole deep link', async (code) => {

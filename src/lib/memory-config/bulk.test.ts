@@ -70,7 +70,7 @@ describe('rowErrorCopy', () => {
   });
   it('says a malformed reference is malformed', () => expect(rowErrorCopy(error('URN_NOT_QUALIFIED'))).toContain('malformed'));
   it('portal#2967: says a reference to another server is not supported, never malformed', () => {
-    expect(rowErrorCopy(error('FEDERATION_NOT_SUPPORTED'))).toBe('References to another Hadron server are not supported yet.');
+    expect(rowErrorCopy(error('FEDERATION_NOT_SUPPORTED'))).toBe('References to another Amalit server are not supported yet.');
   });
   it('says a duplicate was already in the list', () => expect(rowErrorCopy(error('DUPLICATE_TARGET'))).toContain('Already in the list'));
   it('shows the requestId of an internal fault, and no server text', () => {

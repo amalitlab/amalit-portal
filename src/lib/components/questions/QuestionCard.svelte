@@ -192,7 +192,7 @@
   {#if problem}
     <div role="note" data-testid="question-problem" class="mt-3 rounded border border-red-300 bg-red-50 p-2 text-sm text-red-800 dark:border-red-800 dark:bg-red-950 dark:text-red-200">
       {question.state === 'TAMPERED'
-        ? t('question.card.tampered', 'This question was changed outside Hadron. It cannot be answered.')
+        ? t('question.card.tampered', 'This question was changed outside Amalit. It cannot be answered.')
         : t('question.card.unverifiable', 'This question cannot be verified. It cannot be answered.')}
     </div>
   {:else if withdrawn}

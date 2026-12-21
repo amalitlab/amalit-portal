@@ -83,7 +83,7 @@
   let deleting = $state(false);
 </script>
 
-<svelte:head><title>Account · Hadron</title></svelte:head>
+<svelte:head><title>Account · Amalit</title></svelte:head>
 
 <div class="max-w-lg space-y-8">
   {#if $profileMessage?.type === 'success' && !isEditing}

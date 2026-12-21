@@ -56,7 +56,7 @@
   });
 </script>
 
-<svelte:head><title>{t('app.automations.head', 'Automations')} · {data.app.name} · Hadron</title></svelte:head>
+<svelte:head><title>{t('app.automations.head', 'Automations')} · {data.app.name} · Amalit</title></svelte:head>
 
 <div class="space-y-4">
   <Breadcrumb items={[

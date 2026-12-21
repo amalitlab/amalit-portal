@@ -192,7 +192,7 @@
   const visibleRowCount = $derived(table.getFilteredRowModel().rows.length);
 </script>
 
-<svelte:head><title>App Runs · {org.name} · Hadron</title></svelte:head>
+<svelte:head><title>App Runs · {org.name} · Amalit</title></svelte:head>
 
 <div class="space-y-4">
   <div>

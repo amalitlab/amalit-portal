@@ -280,7 +280,7 @@
   const deleteExchangeConnectionActionSuccess = $derived(lastDeleteWasGoogle ? null : scopedActionSuccess<DeleteExchangeConnectionForm>(form, 'deleteExchangeConnection', $deleteExchangeConnectionMessage));
 </script>
 
-<svelte:head><title>Integrations · {org.name} · Hadron</title></svelte:head>
+<svelte:head><title>Integrations · {org.name} · Amalit</title></svelte:head>
 
 <div class="space-y-8">
   <!-- Integrations -->
@@ -461,7 +461,7 @@
       <div class="mt-4 rounded-xl border border-zinc-200 bg-zinc-50 p-5 dark:border-zinc-800 dark:bg-zinc-900/50">
         <h3 class="mb-1 text-sm font-medium text-zinc-900 dark:text-white">Connect Microsoft Exchange</h3>
         <p class="mb-4 text-sm text-zinc-500">
-          Sign in with your Microsoft account to grant Hadron access to your email.
+          Sign in with your Microsoft account to grant Amalit access to your email.
           You'll be redirected to Microsoft to authorize the connection.
         </p>
         <div class="flex items-center gap-3">
@@ -612,7 +612,7 @@
                 <span class="font-medium">Install the app</span>
                 <ul class="ml-6 mt-1 list-disc space-y-1 text-zinc-500 dark:text-zinc-400">
                   <li>Back on GitHub, click "Install App" in the left sidebar, then click "Install"</li>
-                  <li>Select the repositories that contain Hadron memories</li>
+                  <li>Select the repositories that contain Amalit memories</li>
                   <li>After installing, check the URL &mdash; it ends with <code class="rounded bg-zinc-200 px-1.5 py-0.5 font-mono text-xs dark:bg-zinc-800">/installations/XXXXXXXX</code></li>
                   <li>That number is your <span class="font-medium text-zinc-700 dark:text-zinc-300">Installation ID</span> &mdash; enter it below</li>
                 </ul>

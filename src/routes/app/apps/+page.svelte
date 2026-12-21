@@ -53,7 +53,7 @@
   });
 </script>
 
-<svelte:head><title>{t('my-apps.title', 'My apps — Hadron')}</title></svelte:head>
+<svelte:head><title>{t('my-apps.title', 'My apps — Amalit')}</title></svelte:head>
 
 <div class="mx-auto max-w-5xl space-y-4 py-6">
   <div class="flex items-center justify-between gap-3">

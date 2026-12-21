@@ -94,7 +94,7 @@
   });
 </script>
 
-<svelte:head><title>{g.name} &middot; {t('memory-assets.tab', 'Files')} &middot; Hadron</title></svelte:head>
+<svelte:head><title>{g.name} &middot; {t('memory-assets.tab', 'Files')} &middot; Amalit</title></svelte:head>
 
 <div class="space-y-4">
   <div class="flex items-start justify-between gap-4">

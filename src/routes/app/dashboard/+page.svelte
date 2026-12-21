@@ -105,7 +105,7 @@
   );
 </script>
 
-<svelte:head><title>{t('dashboard.title', 'Dashboard — Hadron')}</title></svelte:head>
+<svelte:head><title>{t('dashboard.title', 'Dashboard — Amalit')}</title></svelte:head>
 
 <div class="mx-auto max-w-3xl space-y-6 py-6">
   <div class="flex items-center justify-between gap-4">

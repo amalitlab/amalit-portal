@@ -16,7 +16,7 @@
   const initial = $derived((user.handle ?? user.githubUsername ?? '?').charAt(0).toUpperCase());
 </script>
 
-<svelte:head><title>{label ?? t('user.profile.title', 'Profile')} · Hadron</title></svelte:head>
+<svelte:head><title>{label ?? t('user.profile.title', 'Profile')} · Amalit</title></svelte:head>
 
 <div class="space-y-6">
 <div class="max-w-lg">

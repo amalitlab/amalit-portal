@@ -55,7 +55,7 @@
   }
 </script>
 
-<svelte:head><title>New organization · Hadron</title></svelte:head>
+<svelte:head><title>New organization · Amalit</title></svelte:head>
 
 <div class="max-w-lg">
   <div class="mb-6">

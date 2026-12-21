@@ -241,7 +241,7 @@
   }
 </script>
 
-<svelte:head><title>{worker.name} · Worker · Hadron</title></svelte:head>
+<svelte:head><title>{worker.name} · Worker · Amalit</title></svelte:head>
 
 {#if !workerInternalsVisible(worker)}
   <WorkerProfile {worker} />

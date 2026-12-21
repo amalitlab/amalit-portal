@@ -251,7 +251,7 @@ it.each([
   }],
 ] as const)('portal#2967: %s answers a federated reference with 400 and the shared copy', async (_label, run) => {
   const result = await run();
-  expect(result).toMatchObject({ status: 400, data: { form: { message: { type: 'error', text: 'References to another Hadron server are not supported yet.' } } } });
+  expect(result).toMatchObject({ status: 400, data: { form: { message: { type: 'error', text: 'References to another Amalit server are not supported yet.' } } } });
   expect(JSON.stringify(result)).not.toContain('server prose');
   // Blind P2: collision-like prose in the typed refusal must not turn it into the 409 URN collision. Not a kill pin:
   // gqlErrorTextForBranching reads no text for a typed code outside its known list, so the order is hardening only.

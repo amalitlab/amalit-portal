@@ -150,7 +150,7 @@ export const BUILTIN_COMMANDS: CommandSpec[] = [
     id: 'sign-out',
     title: 'Sign out',
     triggers: ['sign out', 'signout', 'logout', 'log out'],
-    desc: 'Sign out of Hadron',
+    desc: 'Sign out of Amalit',
     tint: 'rose',
     arg: null,
   },

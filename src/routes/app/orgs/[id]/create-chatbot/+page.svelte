@@ -89,7 +89,7 @@
   }
 </script>
 
-<svelte:head><title>Create Chatbot Agent · {org.name} · Hadron</title></svelte:head>
+<svelte:head><title>Create Chatbot Agent · {org.name} · Amalit</title></svelte:head>
 
 <div class="max-w-2xl mx-auto">
   <div class="mb-6">

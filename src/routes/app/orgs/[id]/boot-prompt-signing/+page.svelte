@@ -94,7 +94,7 @@
   });
 </script>
 
-<svelte:head><title>{t('org.signing.head', 'Boot prompt signing')} · {org.name} · Hadron</title></svelte:head>
+<svelte:head><title>{t('org.signing.head', 'Boot prompt signing')} · {org.name} · Amalit</title></svelte:head>
 
 <div class="space-y-4">
   <div>

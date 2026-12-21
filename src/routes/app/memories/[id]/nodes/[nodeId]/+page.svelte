@@ -3314,7 +3314,7 @@
   historyMenuFor = null; // #529: close the History row menu on Escape too
 }} />
 
-<svelte:head><title>{node.name} &middot; Hadron</title></svelte:head>
+<svelte:head><title>{node.name} &middot; Amalit</title></svelte:head>
 
 <div class="space-y-4">
   <!-- Breadcrumb -->

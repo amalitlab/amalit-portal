@@ -23,7 +23,7 @@
   let submitting = $state(false);
 </script>
 
-<svelte:head><title>{t('app.automations.edit.head', 'Change schedule')} · {data.schedule.name} · Hadron</title></svelte:head>
+<svelte:head><title>{t('app.automations.edit.head', 'Change schedule')} · {data.schedule.name} · Amalit</title></svelte:head>
 
 <div class="max-w-2xl space-y-5">
   <Breadcrumb items={[

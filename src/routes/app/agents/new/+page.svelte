@@ -49,7 +49,7 @@
     'w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400';
 </script>
 
-<svelte:head><title>{t('personal-agent.new.title', 'New agent — Hadron')}</title></svelte:head>
+<svelte:head><title>{t('personal-agent.new.title', 'New agent — Amalit')}</title></svelte:head>
 
 <div class="mx-auto max-w-2xl space-y-4 p-4">
   <Breadcrumb items={[

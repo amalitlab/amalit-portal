@@ -446,7 +446,7 @@
 
 </script>
 
-<svelte:head><title>API keys · Hadron</title></svelte:head>
+<svelte:head><title>API keys · Amalit</title></svelte:head>
 
 <div class="space-y-8">
   <p class="max-w-3xl text-sm text-zinc-500 dark:text-zinc-400">{i18n.pageLead()}</p>

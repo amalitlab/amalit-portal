@@ -158,7 +158,7 @@
   });
 </script>
 
-<svelte:head><title>{t('node.new.title', 'New node')} &middot; {memory.name} &middot; Hadron</title></svelte:head>
+<svelte:head><title>{t('node.new.title', 'New node')} &middot; {memory.name} &middot; Amalit</title></svelte:head>
 
 <div class="mx-auto max-w-2xl space-y-4 p-4">
   <Breadcrumb items={breadcrumbItems} />

@@ -98,7 +98,7 @@
   });
 </script>
 
-<svelte:head><title>{g.name} &middot; Usage &middot; Hadron</title></svelte:head>
+<svelte:head><title>{g.name} &middot; Usage &middot; Amalit</title></svelte:head>
 
 <section>
   <!-- #417: no caption — the tab is already labelled "Usage", so an "Usage

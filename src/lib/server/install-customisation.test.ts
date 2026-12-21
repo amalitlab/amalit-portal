@@ -338,7 +338,7 @@ describe('fixed refusal lead per mapped code (#1368)', () => {
     FORBIDDEN: 'This change was refused. Your draft is kept.',
     URN_NOT_QUALIFIED: 'Use a bare loc for this customisation.',
     // portal#2967 site 3
-    FEDERATION_NOT_SUPPORTED: 'References to another Hadron server are not supported yet.',
+    FEDERATION_NOT_SUPPORTED: 'References to another Amalit server are not supported yet.',
     AGENT_ORG_GRANT_REQUIRED:
       'This App’s organization needs an active grant to customise this Agent. Your draft is kept.',
   };

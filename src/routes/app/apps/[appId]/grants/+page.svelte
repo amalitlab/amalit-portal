@@ -527,7 +527,7 @@
 />
 
 <svelte:head
-  ><title>{t("grants.head", "Grants")} · {data.app.name} · Hadron</title
+  ><title>{t("grants.head", "Grants")} · {data.app.name} · Amalit</title
   ></svelte:head
 >
 <div class="min-w-0 space-y-5">

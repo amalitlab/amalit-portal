@@ -82,7 +82,7 @@ export const aiConfigStrings = {
   keptKeyPlaceholder: (): string =>
     t('ai-config.kept-key-placeholder', '(leave blank to keep current key)'),
   encryptedNote: (): string =>
-    t('ai-config.encrypted-note', "Encrypted at rest with the Hadron server's master key."),
+    t('ai-config.encrypted-note', "Encrypted at rest with the Amalit server's master key."),
 
   // server#1373: endpoint, wire protocol, tool calling.
   endpointLabel: (): string => t('ai-config.endpoint-label', 'Endpoint'),

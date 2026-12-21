@@ -20,7 +20,7 @@ it('routes invite form labels, placeholders, hints and success through the trans
     form: { invited: true, inviteUrl: 'https://example.test/invite/synthetic', maxActivations: 2, expiresAt: null },
   } as never);
   await tick(2);
-  expect(document.title).toBe('[account.invite.title]Invite · Hadron');
+  expect(document.title).toBe('[account.invite.title]Invite · Amalit');
   const root = mounted.target;
   for (const id of ['introduction', 'created', 'copy', 'name', 'optional', 'email', 'email-hint', 'github', 'github-hint', 'create']) {
     expect(root.textContent).toContain(`[account.invite.${id}]`);
