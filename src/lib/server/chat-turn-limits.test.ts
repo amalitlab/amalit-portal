@@ -42,6 +42,7 @@ describe('save chat turn limits (portal#3037)', () => {
     expect(writes()).toHaveLength(2);
   });
   it('clears with null when every field is empty (never an omitted variable, which would leave it)', async () => {
+    stored = { inputChars: 5 };
     await save({ inputChars: '' });
     expect(request).toHaveBeenCalledWith(expect.any(String), { ref: 'x-1', chatTurnLimits: null });
   });
@@ -151,17 +152,17 @@ describe('a save that changes nothing (portal#3520)', () => {
     stored = { inputChars: 500, criterionChars: 100 };
     const r = await save({ inputChars: '0500', ...was({ inputChars: '500' }) });
     expect(writes()).toHaveLength(0);
-    expect(r).toEqual({ chatTurnLimitsUnchanged: true });
+    expect(r).toEqual({ chatTurnLimitsUnchanged: true, chatTurnLimits: { inputChars: 500, criterionChars: 100 } });
   });
   it('a value that another client has already set is not written again', async () => {
     stored = { inputChars: 600 };
     const r = await save({ inputChars: '600', ...was({ inputChars: '500' }) });
     expect(writes()).toHaveLength(0);
-    expect(r).toEqual({ chatTurnLimitsUnchanged: true });
+    expect(r).toEqual({ chatTurnLimitsUnchanged: true, chatTurnLimits: { inputChars: 600 } });
   });
   it('clearing a field that is already empty in the store sends nothing either', async () => {
     stored = null;
-    expect(await save({ inputChars: '', ...was({ inputChars: '500' }) })).toEqual({ chatTurnLimitsUnchanged: true });
+    expect(await save({ inputChars: '', ...was({ inputChars: '500' }) })).toEqual({ chatTurnLimitsUnchanged: true, chatTurnLimits: null });
     expect(writes()).toHaveLength(0);
   });
   it('a real change is still written', async () => {

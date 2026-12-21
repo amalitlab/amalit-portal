@@ -8,8 +8,8 @@ import { t } from '$lib/i18n/t';
  *
  * portal#3511 (hrn:node:hadronmemory.com:specs:cor:cht:020:01): the server REPLACES the whole object on a save, so a save merges the person's edits over the stored one
  * (`mergeChatTurnLimitsForm`) and sends every other key back unchanged: dropping a stored key would silently raise that limit back to the platform maximum.
- * The server's validator accepts only the seven keys below (hadron-server#6103 left `criterionChars` and `judgedReplyChars` unsettable; Bill, team chat #192291: no server
- * change), so an object that still holds another key cannot be saved from here, and the save says which key (see `saveChatTurnLimits`).
+ * The server's validator accepts only the seven keys below (hadron-server#6103 left `criterionChars` and `judgedReplyChars` unsettable, and no server
+ * change followed), so an object that still holds another key cannot be saved from here, and the save says which key (see `saveChatTurnLimits`).
  */
 export const CHAT_TURN_LIMIT_KEYS = [
   'inputChars', 'historyMessages', 'historyChars', 'outputTokens', 'judgeOutputTokens', 'modelCallMs', 'requestMs',
@@ -73,6 +73,20 @@ export function mergeChatTurnLimitsForm(fd: FormData, stored: unknown): MergedCh
     else base[k] = v;
   }
   return { ok: true, value: Object.keys(base).length > 0 ? base : null };
+}
+
+/**
+ * Whether two stored settings mean the same value (portal#3520): key order does not matter, and nothing set is the same however it is stored
+ * (null or an empty object). Keys the portal does not offer count, since a save sends them back.
+ */
+export function sameChatTurnLimitSettings(a: unknown, b: unknown): boolean {
+  const norm = (v: unknown) => {
+    if (v === null || v === undefined) return 'null';
+    if (typeof v !== 'object' || Array.isArray(v)) return JSON.stringify(v);
+    const entries = Object.entries(v).sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0));
+    return entries.length === 0 ? 'null' : JSON.stringify(entries);
+  };
+  return norm(a) === norm(b);
 }
 
 /** The field a server BAD_USER_INPUT names (`extensions.field`), when it is one of the seven. The server raises it as the bare key (`Invalid chatTurnLimits.requestMs.` with `field: 'requestMs'`); `field: 'chatTurnLimits'` is the whole setting. */
