@@ -9,7 +9,7 @@
 @custom-variant idle (&:is(:empty, [data-idle]));
 
 /*
- * Hadron brand color palette
+ * Amalit brand color palette
  * Overrides Tailwind's indigo scale so all indigo-* classes use brand colors.
  * Spec: cor:brd:010:01 (hadronmemory.com:specs) — color families & their roles.
  *

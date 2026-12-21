@@ -13,7 +13,7 @@ import { encodeUrnPathSegment } from '$lib/urn/encode-urn-segment';
 import type { PageServerLoad } from './$types';
 
 /**
- * #262 — URN resolver route. Takes a Hadron URN in a single path segment
+ * #262 — URN resolver route. Takes an Amalit URN in a single path segment
  * (URNs are colon-delimited, never slash-delimited, so the whole URN fits
  * one SvelteKit segment) and 307-redirects to the resource's canonical
  * PK-based page. URN links are stable, shareable aliases that survive PK

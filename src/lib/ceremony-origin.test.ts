@@ -6,11 +6,11 @@ describe('ceremony origin (portal#2417)', () => {
   beforeEach(() => { Reflect.deleteProperty(env, 'PUBLIC_SERVER_URL'); });
   it('is read from PUBLIC_SERVER_URL with no default: unset is no origin, never localhost', () => {
     expect(ceremonyOrigin()).toBeNull();
-    env.PUBLIC_SERVER_URL = 'https://hadron.example/some/path';
-    expect(ceremonyOrigin()).toBe('https://hadron.example');
+    env.PUBLIC_SERVER_URL = 'https://amalit.example/some/path';
+    expect(ceremonyOrigin()).toBe('https://amalit.example');
   });
   it('refuses anything that is not a bare http(s) origin', () => {
-    for (const raw of [undefined, null, '', 'hadron.example', 'ftp://h.example', 'javascript:1', 'https://u:p@h.example']) expect(parseCeremonyOrigin(raw)).toBeNull();
+    for (const raw of [undefined, null, '', 'amalit.example', 'ftp://h.example', 'javascript:1', 'https://u:p@h.example']) expect(parseCeremonyOrigin(raw)).toBeNull();
   });
   it('pins by exact origin; the prefix is optional', () => {
     expect(pinCeremonyUrl('https://h.example/a', 'https://h.example')).toBe('https://h.example/a');

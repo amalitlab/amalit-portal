@@ -171,7 +171,7 @@
   </p>
 </section>
 
-<!-- The hook: what makes Hadron different -->
+<!-- The hook: what makes Amalit different -->
 <section class="mx-auto max-w-4xl px-4 py-12">
   <div class="rounded-2xl border border-zinc-200 bg-zinc-50 p-8 dark:border-zinc-800 dark:bg-zinc-900/50">
     <h2 class="mb-2 text-center text-2xl font-semibold text-zinc-900 dark:text-white">Feed AI your knowledge — without losing control of it</h2>
