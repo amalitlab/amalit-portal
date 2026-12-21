@@ -19,6 +19,7 @@
   let revokeButton = $state<HTMLButtonElement>();
   let cancelButton = $state<HTMLButtonElement>();
   let result = $state<HTMLElement>();
+  let refusalLine = $state<HTMLElement>();
   const what = $derived({ grant: EARLIER_GRANT_LABEL[grant.name], worker: grant.worker.name });
   const failed = () => t("grants.earlier.failed", "This could not be revoked. Try again.");
 
@@ -51,9 +52,11 @@
       } else if (r.type === "failure") {
         refusal = String((r.data as { error?: string } | undefined)?.error ?? failed());
         await tick();
-        cancelButton?.focus();
+        refusalLine?.focus();
       } else {
         refusal = failed();
+        await tick();
+        refusalLine?.focus();
       }
     };
   };
@@ -68,7 +71,7 @@
           ? t("grants.revoke.done", "Revoked at {time}.", { time: formatPortalDateTime(doneAt) })
           : t("grants.earlier.revoked", "Revoked")}</p>{/if}
   </LiveRegion>
-  {#if refusal}<p role="alert" class="text-sm text-red-800 dark:text-red-200">{refusal}</p>{/if}
+  {#if refusal}<p bind:this={refusalLine} tabindex="-1" role="alert" class="text-sm text-red-800 dark:text-red-200">{refusal}</p>{/if}
   {#if done}
     <!-- the row's State column reads Revoked after the reload; nothing more to offer here -->
   {:else if confirming}
