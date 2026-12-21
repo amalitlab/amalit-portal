@@ -3,7 +3,7 @@
  * (null); a typed value is a positive whole number or a per-field reason; the server's field name is read back.
  */
 import { describe, expect, it } from 'vitest';
-import { CHAT_TURN_LIMIT_KEYS, chatTurnLimitFieldOf, mergeChatTurnLimitsForm, parseChatTurnLimitsForm, readChatTurnLimits, wasField } from './chat-turn-limits';
+import { CHAT_TURN_LIMIT_KEYS, chatTurnLimitFieldOf, mergeChatTurnLimitsForm, parseChatTurnLimitsForm, readChatTurnLimits, sameChatTurnLimitSettings, wasField } from './chat-turn-limits';
 import serverErrors from './test/fixtures/hadron-server-chat-limit-errors.json';
 
 const form = (o: Record<string, string>) => { const fd = new FormData(); for (const [k, v] of Object.entries(o)) fd.set(k, v); return fd; };
@@ -80,5 +80,28 @@ describe('merge a save over the stored limits (portal#3511)', () => {
   });
   it('an unset stored value merges as an empty object', () => {
     expect(mergeChatTurnLimitsForm(form({ inputChars: '5', ...was({ inputChars: '' }) }), null)).toEqual({ ok: true, value: { inputChars: 5 } });
+  });
+});
+
+// portal#3520: text that differs but means the same value (0500 for 500) must not count as a change to write.
+describe('sameChatTurnLimitSettings (portal#3520)', () => {
+  const was = (o: Record<string, string>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [wasField(k as never), v]));
+  it('compares by value, whatever the key order', () => {
+    expect(sameChatTurnLimitSettings({ inputChars: 500, requestMs: 9000 }, { requestMs: 9000, inputChars: 500 })).toBe(true);
+    expect(sameChatTurnLimitSettings({ inputChars: 500 }, { inputChars: 501 })).toBe(false);
+  });
+  it('keys the portal does not offer count: a stored extra key is not the same as none', () => {
+    expect(sameChatTurnLimitSettings({ inputChars: 500, criterionChars: 100 }, { inputChars: 500 })).toBe(false);
+    expect(sameChatTurnLimitSettings({ inputChars: 500, criterionChars: 100 }, { criterionChars: 100, inputChars: 500 })).toBe(true);
+  });
+  it('nothing set is the same however it is stored: null and an empty object', () => {
+    expect(sameChatTurnLimitSettings(null, {})).toBe(true);
+    expect(sameChatTurnLimitSettings(null, null)).toBe(true);
+    expect(sameChatTurnLimitSettings(null, { inputChars: 1 })).toBe(false);
+  });
+  it('merging 0500 over a stored 500 yields the stored object', () => {
+    const stored = { inputChars: 500, criterionChars: 100 };
+    const r = mergeChatTurnLimitsForm(form({ inputChars: '0500', ...was({ inputChars: '500' }) }), stored);
+    expect(r.ok && sameChatTurnLimitSettings(r.value, stored)).toBe(true);
   });
 });

@@ -6,10 +6,13 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { flushSync } from 'svelte';
 import { mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
 import { submitEnhanced, submitEnhancedWithResult } from '$lib/test/stubs/app-forms';
+import { navigationHooks, resetNavigationCalls } from '$lib/test/stubs/app-navigation';
+import { resetWriteRecovery } from '$lib/write-recovery.svelte';
+import { reactiveProps } from '$lib/test/reactive-props.svelte';
 import ChatTurnLimits from './ChatTurnLimits.svelte';
 
 const mounted: Mounted<Record<string, unknown>>[] = [];
-afterEach(() => { while (mounted.length) mounted.pop()!.unmount(); });
+afterEach(() => { while (mounted.length) mounted.pop()!.unmount(); resetNavigationCalls(); resetWriteRecovery(); });
 async function mountEditor(props: Record<string, unknown> = {}) {
   const m = mountComponent(ChatTurnLimits as never, { ownerId: 'a1', settings: null, maximums: null, action: '?/updateChatTurnLimits', ...props } as never) as Mounted<Record<string, unknown>>;
   mounted.push(m);
@@ -142,7 +145,17 @@ describe('ChatTurnLimits (portal#3037)', () => {
     await tick(); await tick();
     flushSync();
     expect(root.textContent).not.toMatch(/could not reload/i);
-    expect(root.textContent).toMatch(/reloaded/i);
+    expect(root.querySelector('div[role=alert] p')!.textContent)
+      .toBe('The page reloaded and shows other values than the ones you saved, so they may have been changed since. Check them before relying on what it shows.');
+  });
+  // portal#3520: a page that already reloaded must not tell the person to reload it.
+  it('does not ask for a reload after saying the page reloaded', async () => {
+    const root = await mountEditor({ settings: { inputChars: 500 } });
+    type(field(root, 'inputChars'), '600');
+    await submitEnhancedWithResult(root.querySelector('form')!, { type: 'success', status: 200, data: { chatTurnLimitsSaved: true } });
+    await tick(); await tick();
+    flushSync();
+    expect(root.querySelector('div[role=alert] p')!.textContent).not.toMatch(/reload the page/i);
   });
   // portal#3511 item 8: milliseconds are what the server stores; a maximum of 45000 is also said in seconds.
   it('says a time maximum in seconds too, and no other maximum', async () => {
@@ -151,9 +164,66 @@ describe('ChatTurnLimits (portal#3037)', () => {
     expect(root.querySelector('#chatTurnLimit-requestMsHelp')!.textContent).toMatch(/Platform maximum 60000 \(60 s\)/);
     expect(root.querySelector('#chatTurnLimit-inputCharsHelp')!.textContent).not.toMatch(/\(\d+ s\)/);
   });
-  // portal#3511 item 10: the unit and maximum wrap under the field on a phone instead of running past it.
-  it('lets the unit and the maximum wrap under the field', async () => {
+  // portal#3511 item 10: the unit and maximum sit beside the field and drop under it on a phone instead of running past it. jsdom has no layout,
+  // so the structure that lets them wrap is what is pinned: one text block holding both, a sibling of the input in the same row; the wrapping
+  // itself is the browser pass (portal#3520, replacing a pin on the `flex-wrap` class name).
+  it('keeps the unit and the maximum together in one block beside the field, so the block wraps as a whole', async () => {
     const root = await mountEditor({ maximums: { requestMs: 60000 } });
-    expect(root.querySelector('#chatTurnLimit-requestMs')!.parentElement!.className).toMatch(/\bflex-wrap\b/);
+    const input = root.querySelector('#chatTurnLimit-requestMs')!;
+    const help = root.querySelector('#chatTurnLimit-requestMsHelp')!;
+    expect(help.parentElement).toBe(input.parentElement);
+    expect(help.textContent).toMatch(/milliseconds · Platform maximum 60000/);
+    expect(input.contains(help)).toBe(false);
+  });
+
+  // portal#3520: text that differs but means the same value is not a change.
+  it('saving 0500 over 500 sends nothing and says there is nothing to save', async () => {
+    const root = await mountEditor({ settings: { inputChars: 500 } });
+    type(field(root, 'inputChars'), '0500');
+    expect(save(root).disabled).toBe(false);
+    const { cancelled } = await submitEnhanced(root.querySelector('form')!);
+    flushSync();
+    expect(cancelled).toBe(true);
+    expect(root.textContent).toMatch(/No changes to save\./);
+    expect(root.querySelector('[role=alert]:not([hidden])')).toBeNull();
+    expect(field(root, 'inputChars').value).toBe('500');
+  });
+  it('shows the same line when the server found nothing to write', async () => {
+    const root = await mountEditor({ settings: { inputChars: 500 } });
+    type(field(root, 'inputChars'), '600');
+    await submitEnhancedWithResult(root.querySelector('form')!, { type: 'success', status: 200, data: { chatTurnLimitsUnchanged: true } });
+    flushSync();
+    expect(root.textContent).toMatch(/No changes to save\./);
+    expect(root.textContent).not.toMatch(/Saved\./);
+  });
+  // portal#3520: the stale check compares against what the server wrote (the merge), not the form's own parse.
+  it('a correct save over a concurrent change to a field the person did not edit shows no stale warning', async () => {
+    const props = reactiveProps({ ownerId: 'a1', settings: { inputChars: 500, requestMs: 8000 } as unknown, maximums: null, action: '?/updateChatTurnLimits' });
+    const m = mountComponent(ChatTurnLimits as never, props as never) as Mounted<Record<string, unknown>>;
+    mounted.push(m);
+    await tick();
+    const root = m.target;
+    type(field(root, 'inputChars'), '600');
+    // another client set requestMs to 9000 meanwhile; the server merged it, and the reload shows exactly what was written
+    navigationHooks.onInvalidateAll = () => { props.settings = { inputChars: 600, requestMs: 9000 }; };
+    await submitEnhancedWithResult(root.querySelector('form')!, { type: 'success', status: 200, data: { chatTurnLimitsSaved: true, chatTurnLimits: { inputChars: 600, requestMs: 9000 } } });
+    await tick(3);
+    flushSync();
+    expect(root.querySelector('div[role=alert]')).toBeNull();
+    expect(root.textContent).not.toMatch(/reloaded/i);
+    expect(root.textContent).toMatch(/Saved\./);
+  });
+  it('still warns when the reload shows something other than what the server wrote', async () => {
+    const props = reactiveProps({ ownerId: 'a1', settings: { inputChars: 500 } as unknown, maximums: null, action: '?/updateChatTurnLimits' });
+    const m = mountComponent(ChatTurnLimits as never, props as never) as Mounted<Record<string, unknown>>;
+    mounted.push(m);
+    await tick();
+    const root = m.target;
+    type(field(root, 'inputChars'), '600');
+    navigationHooks.onInvalidateAll = () => { props.settings = { inputChars: 700 }; };
+    await submitEnhancedWithResult(root.querySelector('form')!, { type: 'success', status: 200, data: { chatTurnLimitsSaved: true, chatTurnLimits: { inputChars: 600 } } });
+    await tick(3);
+    flushSync();
+    expect(root.querySelector('div[role=alert]')!.textContent).toMatch(/reloaded/i);
   });
 });

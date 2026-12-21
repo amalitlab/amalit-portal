@@ -35,7 +35,7 @@ const save = (o: Record<string, string>, subject: 'agent' | 'app' = 'agent') =>
 
 describe('save chat turn limits (portal#3037)', () => {
   it('sends exactly ref and the filled fields, on the Agent and on the App', async () => {
-    expect(await save({ inputChars: '500', requestMs: '' })).toEqual({ chatTurnLimitsSaved: true });
+    expect(await save({ inputChars: '500', requestMs: '' })).toEqual({ chatTurnLimitsSaved: true, chatTurnLimits: { inputChars: 500 } });
     expect(request).toHaveBeenCalledWith(UPDATE_AGENT_CHAT_TURN_LIMITS_MUTATION, { ref: 'x-1', chatTurnLimits: { inputChars: 500 } });
     await save({ outputTokens: '64' }, 'app');
     expect(request).toHaveBeenLastCalledWith(UPDATE_APP_CHAT_TURN_LIMITS_MUTATION, { ref: 'x-1', chatTurnLimits: { outputTokens: 64 } });
@@ -144,6 +144,38 @@ describe('a save merges over the stored object (portal#3511)', () => {
   });
 });
 
+// portal#3520
+describe('a save that changes nothing (portal#3520)', () => {
+  const was = (o: Record<string, string>) => Object.fromEntries(Object.entries(o).map(([k, v]) => [`was.${k}`, v]));
+  it('text that means the stored value (0500 for 500) sends no write and says nothing changed', async () => {
+    stored = { inputChars: 500, criterionChars: 100 };
+    const r = await save({ inputChars: '0500', ...was({ inputChars: '500' }) });
+    expect(writes()).toHaveLength(0);
+    expect(r).toEqual({ chatTurnLimitsUnchanged: true });
+  });
+  it('a value that another client has already set is not written again', async () => {
+    stored = { inputChars: 600 };
+    const r = await save({ inputChars: '600', ...was({ inputChars: '500' }) });
+    expect(writes()).toHaveLength(0);
+    expect(r).toEqual({ chatTurnLimitsUnchanged: true });
+  });
+  it('clearing a field that is already empty in the store sends nothing either', async () => {
+    stored = null;
+    expect(await save({ inputChars: '', ...was({ inputChars: '500' }) })).toEqual({ chatTurnLimitsUnchanged: true });
+    expect(writes()).toHaveLength(0);
+  });
+  it('a real change is still written', async () => {
+    stored = { inputChars: 500 };
+    await save({ inputChars: '600', ...was({ inputChars: '500' }) });
+    expect(writes()).toHaveLength(1);
+  });
+  it('the save answers with the object it wrote, so the page can tell its own write from another client\'s', async () => {
+    stored = { inputChars: 500, requestMs: 9000 };
+    const r = await save({ inputChars: '600', requestMs: '8000', ...was({ inputChars: '500', requestMs: '8000' }) });
+    expect(r).toEqual({ chatTurnLimitsSaved: true, chatTurnLimits: { inputChars: 600, requestMs: 9000 } });
+  });
+});
+
 describe('an expired sign-in sends the person to sign in (portal#3511)', () => {
   it.each(['agent', 'app'] as const)('UNAUTHENTICATED on the write of the %s is a redirect to sign-in, back to the page and not the action', async (subject) => {
     writeError = gqlError('UNAUTHENTICATED', 'Authentication required');
@@ -167,7 +199,11 @@ describe('platform maximums (portal#3037)', () => {
     await loadChatTurnLimitMaximums(client);
     request.mockRejectedValue(gqlError('GRAPHQL_VALIDATION_FAILED', 'Cannot query field'));
     await loadChatTurnLimitMaximums(client);
-    expect(warn.mock.calls.map((c) => c[1])).toEqual(['network', 'GRAPHQL_VALIDATION_FAILED']);
+    // portal#3520: the code is a field of one object, not a bare second argument
+    expect(warn.mock.calls).toEqual([
+      ['[chat-turn-limits] platform maximums unavailable', { code: 'network' }],
+      ['[chat-turn-limits] platform maximums unavailable', { code: 'GRAPHQL_VALIDATION_FAILED' }],
+    ]);
     warn.mockRestore();
   });
   it('is null when the read fails or the field is missing, never a guessed number', async () => {
