@@ -1,0 +1,223 @@
+// FIXTURE for scripts/refresh-hosted-mcp-tools.test.ts: server source text, never compiled.
+export function register(server: McpServer) {
+  server.tool(
+    'hadron_fx_read_01',
+    'A hosted tool.',
+  );
+  server.registerTool(
+    'amalit_fx_read_02',
+    'A hosted tool.',
+  );
+  server.addTool(
+    'hadron_fx_read_03',
+    'A hosted tool.',
+  );
+  server.tool(
+    'amalit_fx_read_04',
+    'A hosted tool.',
+  );
+  server.registerTool(
+    'hadron_fx_read_05',
+    'A hosted tool.',
+  );
+  server.addTool(
+    'amalit_fx_read_06',
+    'A hosted tool.',
+  );
+  server.tool(
+    'hadron_fx_read_07',
+    'A hosted tool.',
+  );
+  server.registerTool(
+    'amalit_fx_read_08',
+    'A hosted tool.',
+  );
+  server.addTool(
+    'hadron_fx_read_09',
+    'A hosted tool.',
+  );
+  server.tool(
+    'amalit_fx_read_10',
+    'A hosted tool.',
+  );
+  server.registerTool(
+    'hadron_fx_read_11',
+    'A hosted tool.',
+  );
+  server.addTool(
+    'amalit_fx_read_12',
+    'A hosted tool.',
+  );
+  server.tool(
+    'hadron_fx_read_13',
+    'A hosted tool.',
+  );
+  server.registerTool(
+    'amalit_fx_read_14',
+    'A hosted tool.',
+  );
+  server.addTool(
+    'hadron_fx_read_15',
+    'A hosted tool.',
+  );
+  server.tool(
+    'amalit_fx_read_16',
+    'A hosted tool.',
+  );
+  server.registerTool(
+    'hadron_fx_read_17',
+    'A hosted tool.',
+  );
+  server.addTool(
+    'amalit_fx_read_18',
+    'A hosted tool.',
+  );
+  server.tool(
+    'hadron_fx_read_19',
+    'A hosted tool.',
+  );
+  server.registerTool(
+    'amalit_fx_read_20',
+    'A hosted tool.',
+  );
+  server.addTool(
+    'hadron_fx_read_21',
+    'A hosted tool.',
+  );
+  server.tool(
+    'amalit_fx_read_22',
+    'A hosted tool.',
+  );
+  server.registerTool(
+    'hadron_fx_read_23',
+    'A hosted tool.',
+  );
+  server.addTool(
+    'amalit_fx_read_24',
+    'A hosted tool.',
+  );
+  server.tool(
+    'hadron_fx_read_25',
+    'A hosted tool.',
+  );
+  server.registerTool(
+    'amalit_fx_read_26',
+    'A hosted tool.',
+  );
+  server.addTool(
+    'hadron_fx_read_27',
+    'A hosted tool.',
+  );
+  server.tool(
+    'amalit_fx_read_28',
+    'A hosted tool.',
+  );
+  server.registerTool(
+    'hadron_fx_read_29',
+    'A hosted tool.',
+  );
+  server.addTool(
+    'amalit_fx_read_30',
+    'A hosted tool.',
+  );
+  server.tool(
+    'hadron_fx_read_31',
+    'A hosted tool.',
+  );
+  server.registerTool(
+    'amalit_fx_read_32',
+    'A hosted tool.',
+  );
+  server.addTool(
+    'hadron_fx_read_33',
+    'A hosted tool.',
+  );
+  server.tool(
+    'amalit_fx_read_34',
+    'A hosted tool.',
+  );
+  server.registerTool(
+    'hadron_fx_read_35',
+    'A hosted tool.',
+  );
+  server.addTool(
+    'amalit_fx_read_36',
+    'A hosted tool.',
+  );
+  server.tool(
+    'hadron_fx_read_37',
+    'A hosted tool.',
+  );
+  server.registerTool(
+    'amalit_fx_read_38',
+    'A hosted tool.',
+  );
+  server.addTool(
+    'hadron_fx_read_39',
+    'A hosted tool.',
+  );
+  server.tool(
+    'amalit_fx_read_40',
+    'A hosted tool.',
+  );
+  server.registerTool(
+    'hadron_fx_read_41',
+    'A hosted tool.',
+  );
+  server.addTool(
+    'amalit_fx_read_42',
+    'A hosted tool.',
+  );
+  server.tool(
+    'hadron_fx_read_43',
+    'A hosted tool.',
+  );
+  server.registerTool(
+    'amalit_fx_read_44',
+    'A hosted tool.',
+  );
+  server.addTool(
+    'hadron_fx_read_45',
+    'A hosted tool.',
+  );
+  server.tool(
+    'amalit_fx_read_46',
+    'A hosted tool.',
+  );
+  server.registerTool(
+    'hadron_fx_read_47',
+    'A hosted tool.',
+  );
+  server.addTool(
+    'amalit_fx_read_48',
+    'A hosted tool.',
+  );
+  server.tool(
+    'hadron_fx_read_49',
+    'A hosted tool.',
+  );
+  server.registerTool(
+    'amalit_fx_read_50',
+    'A hosted tool.',
+  );
+  server.addTool(
+    'hadron_fx_read_51',
+    'A hosted tool.',
+  );
+  server.tool(
+    'amalit_fx_read_52',
+    'A hosted tool.',
+  );
+  server.registerTool(
+    'hadron_fx_read_53',
+    'A hosted tool.',
+  );
+  server.addTool(
+    'amalit_fx_read_54',
+    'A hosted tool.',
+  );
+  server.tool(
+    'hadron_fx_read_55',
+    'A hosted tool.',
+  );
+}
