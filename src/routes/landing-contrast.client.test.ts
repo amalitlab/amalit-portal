@@ -182,6 +182,7 @@ describe.each(['light', 'dark'] as const)('landing page footer contrast, %s (#31
     expect(ratio(foreground(footer, theme), background(footer, theme))).toBeGreaterThanOrEqual(4.5);
     const links = all('footer a');
     expect(links.map((a) => a.textContent?.trim())).toEqual(['us.amalit.ai', 'Privacy', 'Terms']);
+    expect(links.map((a) => a.getAttribute('href'))).toEqual(['https://us.amalit.ai', 'https://docs.amalit.ai/legal/privacy/', 'https://docs.amalit.ai/legal/terms/']);
     // So the ratio above is theirs too; a resting `text-*` on a link would need measuring itself.
     expect(links.map((a) => [classColour(a, 'text', theme), a.style.color])).toEqual(links.map(() => [null, '']));
   });
