@@ -2,7 +2,7 @@
  * portal#3560: how the server's disabled-tool switch has moved since plan rev 2, the ruled list that
  * `disabled-team-tools.ts` copies. These are facts read from the server's source, not a change to that ruling.
  * The parity test (hosted-mcp-tools.test.ts) holds the refreshed asset equal to the ruled list, less
- * `REMOVED_SINCE_PLAN`, plus `SWITCHED_OFF_SINCE_PLAN`, so the next drift fails there and is recorded here.
+ * `REMOVED_SINCE_PLAN`, plus `SWITCHED_OFF_SINCE_PLAN`, so a refresh that drifts further fails there until it is recorded here.
  *
  * Names are written out in full, as in the ruled list, so a search for any one of them finds it.
  */
