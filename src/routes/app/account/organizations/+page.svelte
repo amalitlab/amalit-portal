@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   // #327 follow-up: the Organizations section moved off the Account tab into its
   // own "Organization" tab. Static links — org membership management lives under
   // /app/orgs. Reachable here from consumer-mode accounts with no left-menu org
@@ -6,7 +7,7 @@
   import { t } from '$lib/i18n/t';
 </script>
 
-<svelte:head><title>Organization · Amalit</title></svelte:head>
+<svelte:head><title>Organization · {BRAND}</title></svelte:head>
 
 <div class="max-w-lg space-y-4">
   <div>

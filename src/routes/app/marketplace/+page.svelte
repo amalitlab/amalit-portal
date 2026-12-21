@@ -89,7 +89,7 @@
 </script>
 
 <svelte:head>
-  <title>{t('marketplace.page.title', 'Browse Marketplace · Amalit')}</title>
+  <title>{t('marketplace.page.title', 'Browse Marketplace · {brand}')}</title>
 </svelte:head>
 
 {#snippet card(r: MarketplaceRef)}

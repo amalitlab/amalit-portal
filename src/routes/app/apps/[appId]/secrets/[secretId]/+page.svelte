@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import { enhance } from '$app/forms';
   import Breadcrumb from '$lib/components/Breadcrumb.svelte';
   import PendingChange from '$lib/components/secrets/PendingChange.svelte';
@@ -36,7 +37,7 @@
   $effect(() => { if (confirmingDelete) confirmPrompt?.focus(); });
 </script>
 
-<svelte:head><title>{secret?.name ?? t('secrets.head', 'Secrets')} · {data.app.name} · Amalit</title></svelte:head>
+<svelte:head><title>{secret?.name ?? t('secrets.head', 'Secrets')} · {data.app.name} · {BRAND}</title></svelte:head>
 
 <div class="space-y-6">
   <Breadcrumb items={[

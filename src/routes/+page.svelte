@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND, DOCS_ORIGIN, PORTAL_ORIGIN } from '$lib/brand';
   const brandColors = ['#8ecae6', '#219ebc', '#023047', '#ffb703', '#fb8500'];
 
   // Brand text takes its colour from a ramp stop per theme, so it clears 4.5:1 on its card (#3142, #3140).
@@ -67,7 +68,7 @@
     },
     {
       title: 'Fact evolution',
-      body: 'Facts change over time. Amalit tracks revisions, so your AI knows what was true then and what is true now.',
+      body: `Facts change over time. ${BRAND} tracks revisions, so your AI knows what was true then and what is true now.`,
       color: brandColors[4],
       textClass: orange,
     },
@@ -111,7 +112,7 @@
     },
     {
       name: 'Slack app',
-      body: 'Bring Amalit memory into the conversations your team already has.',
+      body: `Bring ${BRAND} memory into the conversations your team already has.`,
       glyph: '💬',
       color: brandColors[2],
       soon: true,
@@ -143,10 +144,10 @@
 </script>
 
 <svelte:head>
-  <title>Amalit — Knowledge your AI can use</title>
+  <title>{BRAND} — Knowledge your AI can use</title>
   <meta
     name="description"
-    content="Amalit is a secure knowledge platform for teams. Capture what your organization knows, then give your AI the context it needs to answer, act, and automate."
+    content="{BRAND} is a secure knowledge platform for teams. Capture what your organization knows, then give your AI the context it needs to answer, act, and automate."
   />
 </svelte:head>
 
@@ -154,14 +155,14 @@
 <section class="mx-auto max-w-7xl px-4 pb-16 pt-24 text-center">
   <img
     src="/img/amalit-workmark.svg"
-    alt="Amalit"
+    alt={BRAND}
     width="1500"
     height="442"
     class="mx-auto mb-10 block h-24 w-auto dark:hidden sm:h-28"
   />
   <img
     src="/img/amalit-workmark-dark.svg"
-    alt="Amalit"
+    alt={BRAND}
     width="1500"
     height="442"
     class="mx-auto mb-10 hidden h-24 w-auto dark:block sm:h-28"
@@ -181,7 +182,7 @@
     <h2 class="mb-2 text-center text-2xl font-semibold text-zinc-900 dark:text-white">Feed AI your knowledge — without losing control of it</h2>
     <p class="mx-auto mb-8 max-w-2xl text-center text-sm text-zinc-600 dark:text-zinc-400">
       Generic AI doesn't know your business — but pouring your company's knowledge into it
-      isn't safe. Amalit gives each team and agent exactly the knowledge it needs, and
+      isn't safe. {BRAND} gives each team and agent exactly the knowledge it needs, and
       nothing it shouldn't have.
     </p>
     <div class="grid gap-8 sm:grid-cols-2">
@@ -223,7 +224,7 @@
 
 <!-- Capabilities -->
 <section class="mx-auto max-w-7xl px-4 py-16">
-  <h2 class="mb-10 text-center text-2xl font-semibold text-zinc-900 dark:text-white">What Amalit does</h2>
+  <h2 class="mb-10 text-center text-2xl font-semibold text-zinc-900 dark:text-white">What {BRAND} does</h2>
   <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
     {#each capabilities as cap}
       <div class="rounded-xl border-l-4 bg-white p-6 shadow-sm dark:bg-zinc-900" style="border-left-color: {cap.color};">
@@ -238,7 +239,7 @@
 <section class="mx-auto max-w-7xl px-4 py-16">
   <h2 class="mb-2 text-center text-2xl font-semibold text-zinc-900 dark:text-white">Knowledge that comes to you</h2>
   <p class="mx-auto mb-10 max-w-2xl text-center text-sm text-zinc-600 dark:text-zinc-400">
-    Memory is only useful where you work. Amalit feeds your AI over MCP and API — and meets
+    Memory is only useful where you work. {BRAND} feeds your AI over MCP and API — and meets
     your people in the tools they already use.
   </p>
   <div class="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
@@ -254,7 +255,7 @@
             </div>
             <img
               src={client.img}
-              alt="Amalit {client.name} screenshot"
+              alt="{BRAND} {client.name} screenshot"
               loading="lazy"
               class="aspect-[3/2] w-full object-cover object-top"
             />
@@ -306,7 +307,7 @@
       <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold text-indigo-900" style="background: #ffb703;">2</div>
       <div>
         <h3 class="font-semibold text-zinc-900 dark:text-white">Connect your AI</h3>
-        <p class="mt-1 text-sm text-zinc-600 dark:text-zinc-400">Plug Amalit into any MCP-compatible tool — Claude Code, Cursor, GPT, or your own application. One connection, instant memory.</p>
+        <p class="mt-1 text-sm text-zinc-600 dark:text-zinc-400">Plug {BRAND} into any MCP-compatible tool — Claude Code, Cursor, GPT, or your own application. One connection, instant memory.</p>
       </div>
     </div>
     <div class="flex gap-4">
@@ -342,9 +343,9 @@
 <footer class="border-t border-zinc-200 py-8 text-center text-sm text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
   &copy; {new Date().getFullYear()} Baragaun
   &middot;
-  <a href="https://us.amalit.ai" class="hover:text-zinc-700 dark:hover:text-zinc-300">us.amalit.ai</a>
+  <a href={PORTAL_ORIGIN} class="hover:text-zinc-700 dark:hover:text-zinc-300">{new URL(PORTAL_ORIGIN).host}</a>
   &middot;
-  <a href="https://docs.amalit.ai/legal/privacy/" class="hover:text-zinc-700 dark:hover:text-zinc-300">Privacy</a>
+  <a href="{DOCS_ORIGIN}/legal/privacy/" class="hover:text-zinc-700 dark:hover:text-zinc-300">Privacy</a>
   &middot;
-  <a href="https://docs.amalit.ai/legal/terms/" class="hover:text-zinc-700 dark:hover:text-zinc-300">Terms</a>
+  <a href="{DOCS_ORIGIN}/legal/terms/" class="hover:text-zinc-700 dark:hover:text-zinc-300">Terms</a>
 </footer>

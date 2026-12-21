@@ -1,3 +1,4 @@
+import { BRAND } from '$lib/brand';
 import { error, redirect } from '@sveltejs/kit';
 import { ClientError } from 'graphql-request';
 import { gqlClient } from '$lib/server/api';
@@ -125,7 +126,7 @@ export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
         // even more useful here than on a null resolution — this reader is
         // definitely holding a malformed URN rather than a dead one.
         const hint = shapeHint(urn);
-        throw error(400, `"${urn}" is not a valid Amalit URN.${hint ? ` ${hint}` : ''}`);
+        throw error(400, `"${urn}" is not a valid ${BRAND} URN.${hint ? ` ${hint}` : ''}`);
       }
       if (code === 'UNAUTHENTICATED' || code === 'SESSION_EXPIRED') {
         // #761: `url.search` too — signing in to reach a deep link must not be

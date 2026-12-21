@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import LiveOutcome from '$lib/components/LiveOutcome.svelte';
   import WorkerLeaveAlone from './WorkerLeaveAlone.svelte';
@@ -241,7 +242,7 @@
   }
 </script>
 
-<svelte:head><title>{worker.name} · Worker · Amalit</title></svelte:head>
+<svelte:head><title>{worker.name} · Worker · {BRAND}</title></svelte:head>
 
 {#if !workerInternalsVisible(worker)}
   <WorkerProfile {worker} />

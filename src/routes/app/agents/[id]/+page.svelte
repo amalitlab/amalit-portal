@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import DoorGrantReport from '$lib/components/DoorGrantReport.svelte';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import AgentLifecycle from './AgentLifecycle.svelte';
@@ -1019,7 +1020,7 @@
   });
 </script>
 
-<svelte:head><title>{agent.name} · Amalit</title></svelte:head>
+<svelte:head><title>{agent.name} · {BRAND}</title></svelte:head>
 
 <div class="space-y-4">
   <!-- Breadcrumb -->

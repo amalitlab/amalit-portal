@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import { untrack } from 'svelte';
   import { superForm, type Infer, type SuperValidated } from 'sveltekit-superforms';
@@ -222,7 +223,7 @@
   });
 </script>
 
-<svelte:head><title>Edge · {host.name} · Amalit</title></svelte:head>
+<svelte:head><title>Edge · {host.name} · {BRAND}</title></svelte:head>
 
 <div class="space-y-4">
   <Breadcrumb items={[

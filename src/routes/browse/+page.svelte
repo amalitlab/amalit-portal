@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import { t } from '$lib/i18n/t';
   import type { PageData } from './$types';
 
@@ -20,7 +21,7 @@
 </script>
 
 <svelte:head>
-  <title>Memories · Amalit</title>
+  <title>Memories · {BRAND}</title>
 </svelte:head>
 
 <div class="mx-auto max-w-7xl px-4 py-12">

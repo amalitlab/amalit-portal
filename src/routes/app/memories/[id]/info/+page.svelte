@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   // #266: Info tab — read-only overview of the memory (owner, class, visibility,
   // description, tags, dates) + stats. Edge count, last use,
   // and "agents/apps that include this memory" need new server queries and are
@@ -37,7 +38,7 @@
   const rowValue = 'text-sm font-medium text-zinc-900 dark:text-white';
 </script>
 
-<svelte:head><title>{g.name} &middot; Info &middot; Amalit</title></svelte:head>
+<svelte:head><title>{g.name} &middot; Info &middot; {BRAND}</title></svelte:head>
 
 <div class="max-w-2xl space-y-6">
   <!-- Overview -->

@@ -14,6 +14,8 @@
  * `defaultText` is the English fallback that ships today.
  */
 
+import { BRAND } from '../brand';
+
 /** A value that can be substituted into a template. */
 export type TemplateVars = Record<string, string | number | null | undefined>;
 
@@ -57,7 +59,8 @@ export function fill(template: string, vars: TemplateVars): string {
 export function t(id: string, defaultText: string, vars?: TemplateVars): string {
   // Stable string ids let a future loader resolve localized copy.
   // For now the default is the only shipped value.
-  return vars ? fill(defaultText, vars) : defaultText;
+  // `{brand}` is the product name in every message; no caller passes it.
+  return fill(defaultText, { brand: BRAND, ...vars });
 }
 
 /**

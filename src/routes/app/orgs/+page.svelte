@@ -120,7 +120,7 @@
   });
 </script>
 
-<svelte:head><title>{t('orgs.title', 'Organizations · Amalit')}</title></svelte:head>
+<svelte:head><title>{t('orgs.title', 'Organizations · {brand}')}</title></svelte:head>
 
 <div class="mx-auto max-w-5xl space-y-4 py-6">
   <div class="flex items-center justify-between gap-3">

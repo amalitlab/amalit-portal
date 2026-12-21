@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import { onMount, untrack } from 'svelte';
   import DOMPurify from 'dompurify';
@@ -130,7 +131,7 @@
 
 </script>
 
-<svelte:head><title>Inbox · {connection.mailboxEmail} · Amalit</title></svelte:head>
+<svelte:head><title>Inbox · {connection.mailboxEmail} · {BRAND}</title></svelte:head>
 
 <div class="space-y-6">
   <div>

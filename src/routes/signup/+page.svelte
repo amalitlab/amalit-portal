@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import TurnstileWidget from '$lib/components/TurnstileWidget.svelte';
   import { emailSubmitFailure } from '$lib/forms/email-submit-failure.svelte';
@@ -72,7 +73,7 @@
 </script>
 
 <svelte:head>
-  <title>Create Account — Amalit</title>
+  <title>Create Account — {BRAND}</title>
 </svelte:head>
 
 <div class="flex min-h-[60vh] items-center justify-center px-4">
@@ -80,7 +81,7 @@
     <!-- #669: keep the heading spacing in step with /signin. -->
     <h1 class="mt-8 mb-2 text-center text-2xl font-bold text-zinc-900 dark:text-white">Create Account</h1>
     <p class="mb-8 text-center text-sm text-zinc-500 dark:text-zinc-400">
-      Get started with Amalit
+      Get started with {BRAND}
     </p>
 
     <LiveRegion>

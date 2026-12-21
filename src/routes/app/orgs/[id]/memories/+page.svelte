@@ -10,6 +10,7 @@
   toggleable via the column menu).
 -->
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import { cellText } from '$lib/empty-cell';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import TabRow from '$lib/components/TabRow.svelte';
@@ -445,7 +446,7 @@
   });
 </script>
 
-<svelte:head><title>Memories · {org.name} · Amalit</title></svelte:head>
+<svelte:head><title>Memories · {org.name} · {BRAND}</title></svelte:head>
 
 <div class="space-y-4">
   <!-- #364: section caption — the org H1 now lives on the Profile tab only. -->

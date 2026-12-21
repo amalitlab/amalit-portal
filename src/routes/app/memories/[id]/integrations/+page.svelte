@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import { formatPortalDate } from '$lib/format-portal-date';
   // #266: Integrations tab — GitHub source + branches and the sync/push actions,
@@ -97,7 +98,7 @@
 
 </script>
 
-<svelte:head><title>{g.name} &middot; Integrations &middot; Amalit</title></svelte:head>
+<svelte:head><title>{g.name} &middot; Integrations &middot; {BRAND}</title></svelte:head>
 
 <div class="max-w-lg space-y-8">
   {#if commandError}

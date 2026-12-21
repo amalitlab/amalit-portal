@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND, PORTAL_ORIGIN } from '$lib/brand';
   import { EMPTY_CELL, cellText, cellTitle } from '$lib/empty-cell';
   import { APP_KEY_SCOPES, type AppKeyScope } from '$lib/app-key-scopes';
   import InstallGrantReport from '$lib/components/InstallGrantReport.svelte';
@@ -2898,8 +2899,8 @@
         name: 'hadron',
         version: '1.0.0',
         description: `Hadron knowledge memory for app "${app.name}"`,
-        author: { name: 'Baragaun', url: 'https://us.amalit.ai' },
-        homepage: 'https://us.amalit.ai',
+        author: { name: 'Baragaun', url: PORTAL_ORIGIN },
+        homepage: PORTAL_ORIGIN,
         license: 'MIT',
         keywords: ['hadron', 'memory', 'knowledge-graph', 'mcp'],
       };
@@ -3065,7 +3066,7 @@
 
 <!-- portal#2292: the shown tab's label leads the title, so browser tabs, history entries and screen-reader
      announcements tell the tabs apart. The tab with no `?tab=` (Chats) keeps the title the page always had. -->
-<svelte:head><title>{tabTitleLabel ? `${tabTitleLabel} · ` : ''}{app.name} · Apps · {org ? `${org.name} · ` : ''}Amalit</title></svelte:head>
+<svelte:head><title>{tabTitleLabel ? `${tabTitleLabel} · ` : ''}{app.name} · Apps · {org ? `${org.name} · ` : ''}{BRAND}</title></svelte:head>
 <!-- Escape leaves the maximised team chat. Bound at the window so it works
      from the composer, the thread and the button alike. -->
 <svelte:window onkeydown={onWindowKeydown} />

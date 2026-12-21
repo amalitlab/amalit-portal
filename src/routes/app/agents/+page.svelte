@@ -70,7 +70,7 @@
   });
 </script>
 
-<svelte:head><title>{t('my-agents.title', 'My agents — Amalit')}</title></svelte:head>
+<svelte:head><title>{t('my-agents.title', 'My agents — {brand}')}</title></svelte:head>
 
 <div class="mx-auto max-w-5xl space-y-4 py-6">
   <div class="flex items-center justify-between gap-3">

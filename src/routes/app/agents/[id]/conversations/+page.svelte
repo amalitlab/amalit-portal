@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import { onMount, tick, untrack } from 'svelte';
   import { deserialize } from '$app/forms';
@@ -573,7 +574,7 @@
   }
 </script>
 
-<svelte:head><title>Conversations · {agent.name} · Amalit</title></svelte:head>
+<svelte:head><title>Conversations · {agent.name} · {BRAND}</title></svelte:head>
 
 <div class="flex h-full min-h-0 flex-col space-y-4">
   <div>

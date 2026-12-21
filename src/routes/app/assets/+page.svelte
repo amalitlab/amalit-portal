@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   // portal#696 part 1 — the top-level Files section, parallel to Memories.
   //
   // Three slices of ONE query (hadron-server#895's cross-memory `assets()`):
@@ -49,7 +50,7 @@
   );
 </script>
 
-<svelte:head><title>Files &middot; Amalit</title></svelte:head>
+<svelte:head><title>Files &middot; {BRAND}</title></svelte:head>
 
 <div class="space-y-4">
   <div>

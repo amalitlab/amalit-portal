@@ -27,21 +27,21 @@
   );
 </script>
 
-<svelte:head><title>{t('setup.title', 'Welcome — Amalit')}</title></svelte:head>
+<svelte:head><title>{t('setup.title', 'Welcome — {brand}')}</title></svelte:head>
 
 <div class="mx-auto max-w-2xl space-y-8 py-8">
   <div>
     <h1 class="text-2xl font-bold text-zinc-900 dark:text-white">
       {#if displayName}
-        {t('setup.heading-named', 'Welcome to Amalit, {name}', { name: displayName })}
+        {t('setup.heading-named', 'Welcome to {brand}, {name}', { name: displayName })}
       {:else}
-        {t('setup.heading', 'Welcome to Amalit')}
+        {t('setup.heading', 'Welcome to {brand}')}
       {/if}
     </h1>
     <p class="mt-2 text-sm text-zinc-600 dark:text-zinc-400">
       {t(
         'setup.intro',
-        'Amalit is your knowledge memory — a graph of notes, tasks, and context that you and your AI agents can read and write. Here’s how to get started.',
+        '{brand} is your knowledge memory — a graph of notes, tasks, and context that you and your AI agents can read and write. Here’s how to get started.',
       )}
     </p>
   </div>

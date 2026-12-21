@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   // #266 Usage tab — per-memory usage events. Two representations of the same
   // activity behind a Table | Chart toggle (persisted, mirroring the Nodes
   // tab's Tree/Table pattern): the raw event rows, or the read/write time
@@ -98,7 +99,7 @@
   });
 </script>
 
-<svelte:head><title>{g.name} &middot; Usage &middot; Amalit</title></svelte:head>
+<svelte:head><title>{g.name} &middot; Usage &middot; {BRAND}</title></svelte:head>
 
 <section>
   <!-- #417: no caption — the tab is already labelled "Usage", so an "Usage

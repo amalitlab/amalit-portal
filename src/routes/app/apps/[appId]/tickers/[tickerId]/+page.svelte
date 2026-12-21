@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import { untrack } from 'svelte';
   import { invalidateAll } from '$app/navigation';
   import Breadcrumb from '$lib/components/Breadcrumb.svelte';
@@ -218,7 +219,7 @@
   });
 </script>
 
-<svelte:head><title>{tk.name} · {t('app.tickers.head', 'Tickers')} · {data.app.name} · Amalit</title></svelte:head>
+<svelte:head><title>{tk.name} · {t('app.tickers.head', 'Tickers')} · {data.app.name} · {BRAND}</title></svelte:head>
 
 <div class="space-y-4">
   <Breadcrumb items={[

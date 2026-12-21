@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import { tick, untrack } from 'svelte';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import DataTable from '$lib/components/table/DataTable.svelte';
@@ -238,7 +239,7 @@
   });
 </script>
 
-<svelte:head><title>{t('waiting.head', 'Waiting on me')} · Amalit</title></svelte:head>
+<svelte:head><title>{t('waiting.head', 'Waiting on me')} · {BRAND}</title></svelte:head>
 
 <div class="space-y-4">
   <h1 bind:this={heading} tabindex="-1" class="rounded text-xl font-bold text-zinc-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-white">{t('waiting.title', 'Waiting on me')}</h1>

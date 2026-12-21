@@ -11,7 +11,7 @@ export function questionStateLabels(): Record<string, string> {
     ANSWERED_UNCONFIRMED: t('question.card.state.unconfirmed', 'Answered, not confirmed'),
     STALE: t('question.card.state.stale', 'Answered, approval out of date'),
     WITHDRAWN: t('question.card.state.withdrawn', 'Withdrawn'),
-    TAMPERED: t('question.card.state.tampered', 'Changed outside Amalit'),
+    TAMPERED: t('question.card.state.tampered', 'Changed outside {brand}'),
     UNVERIFIABLE: t('question.card.state.unverifiable', 'Cannot be verified'),
   };
 }

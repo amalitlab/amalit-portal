@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import TurnstileWidget from '$lib/components/TurnstileWidget.svelte';
   import { emailSubmitFailure } from '$lib/forms/email-submit-failure.svelte';
@@ -74,7 +75,7 @@
 </script>
 
 <svelte:head>
-  <title>Sign In — Amalit</title>
+  <title>Sign In — {BRAND}</title>
 </svelte:head>
 
 <div class="flex min-h-[60vh] items-center justify-center px-4">
@@ -82,7 +83,7 @@
     <!-- #669: match the breathing room below "Welcome back to Amalit". -->
     <h1 class="mt-8 mb-2 text-center text-2xl font-bold text-zinc-900 dark:text-white">Sign In</h1>
     <p class="mb-8 text-center text-sm text-zinc-500 dark:text-zinc-400">
-      Welcome back to Amalit
+      Welcome back to {BRAND}
     </p>
 
     <LiveRegion>

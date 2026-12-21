@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import { untrack } from 'svelte';
   import { superForm } from 'sveltekit-superforms';
@@ -36,7 +37,7 @@
     'w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-800 dark:text-white dark:placeholder-zinc-400';
 </script>
 
-<svelte:head><title>Contact · Amalit</title></svelte:head>
+<svelte:head><title>Contact · {BRAND}</title></svelte:head>
 
 <div class="mx-auto max-w-lg px-4 py-16">
   <h1 class="mb-6 text-center text-3xl font-bold text-zinc-900 dark:text-white">Get in touch</h1>

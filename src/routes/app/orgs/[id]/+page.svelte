@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   // #336: Profile tab of the org-detail tab layout. The org name + URN live in
   // the layout header; this page is the overview — the org properties box and
@@ -91,7 +92,7 @@
   let switchingOff = $state(false);
 </script>
 
-<svelte:head><title>{org.name} · Amalit</title></svelte:head>
+<svelte:head><title>{org.name} · {BRAND}</title></svelte:head>
 
 <div class="space-y-8">
   <!-- Action feedback -->

@@ -552,7 +552,7 @@
         <h3 id="task-panel-ready-title" bind:this={panelHeading} tabindex="-1" class="text-sm font-semibold text-zinc-900 dark:text-white">
           {t('app.tasks.write.ready.title', 'Make “{title}” ready?', { title: task.title })}
         </h3>
-        <p class="text-sm text-zinc-700 dark:text-zinc-300">{t('app.tasks.write.ready.body', 'It becomes pending and joins the queue, where Amalit can match it to a worker.')}</p>
+        <p class="text-sm text-zinc-700 dark:text-zinc-300">{t('app.tasks.write.ready.body', 'It becomes pending and joins the queue, where {brand} can match it to a worker.')}</p>
         <p class="text-xs text-zinc-500 dark:text-zinc-400">{t('app.tasks.write.ready.no-park', 'Until someone is assigned, you can put it back in the backlog with Park.')}</p>
         {@render refusalFor('ready', true)}
         <div class="flex flex-wrap items-center gap-3">

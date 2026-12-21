@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { BRAND } from '$lib/brand';
   import { untrack } from 'svelte';
   import { invalidateAll } from '$app/navigation';
   import Breadcrumb from '$lib/components/Breadcrumb.svelte';
@@ -117,7 +118,7 @@
 <svelte:head>
   <!-- portal#1525: the team channel's caption IS its name for a tab/title;
        agent chats keep the node-name form they have always had. -->
-  <title>{isTeamChannel ? caption : `${node.name} · Team Chat`} · Amalit</title>
+  <title>{isTeamChannel ? caption : `${node.name} · Team Chat`} · {BRAND}</title>
 </svelte:head>
 
 <div class="flex flex-col h-screen bg-white dark:bg-zinc-950">
