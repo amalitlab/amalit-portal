@@ -47,7 +47,8 @@ describe('passkeyConfirmation', () => {
   });
 
   // Those on another host, port, path or id, or with a query, fragment or credentials, differ from LINK (a link on
-  // the configured server) in that one way only, so each names the check that refuses it.
+  // the configured server) in that one way only, so each names the check that refuses it. No case can isolate the
+  // protocol check: a link with another scheme has another origin too.
   it.each([
     ['a link on another host', `http://evil.example:4000/confirmations/${ID}`],
     ['a link on another port', `http://localhost:4001/confirmations/${ID}`],
