@@ -82,7 +82,7 @@ const tasks = [
   },
 ];
 const initial = {
-  app: { id: 'app-1', name: 'Team', urn: 'hrn:app:acme.com:team', organizationId: null },
+  app: { id: 'app-1', name: 'Team', urn: 'ama:app:acme.com:team', organizationId: null },
   view: 'board', filter: 'all', text: '', boardLimit: 200, loadedAt: '2026-11-18T00:00:00Z', impersonating: null,
   board: { kind: 'ok', value: { capped: false, tasks } },
 };

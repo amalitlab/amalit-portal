@@ -438,7 +438,7 @@ const widths = cellWidth !== null ? [cellWidth] : [PHONE_WIDTH, 1280];
     assert.equal(await target.getAttribute('href'),'/app/apps/fixture/runs/fixture-run');
     const copy = page.getByRole('button',{name:'Copy URN',exact:true});
     await page.evaluate(()=>{window.copied=[]; Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText:async value=>window.copied.push(value)}})});
-    await copy.scrollIntoViewIfNeeded(); await copy.click(); assert.deepEqual(await page.evaluate(()=>window.copied),['hrn:node:example.test:fixture:forty-character-unbroken-loc-ABCDEFGHIJKLMN']);
+    await copy.scrollIntoViewIfNeeded(); await copy.click(); assert.deepEqual(await page.evaluate(()=>window.copied),['ama:node:example.test:fixture:forty-character-unbroken-loc-ABCDEFGHIJKLMN']);
     if (width===390) {const reveal=page.getByRole('button',{name:/Show full URN/}); await reveal.click(); assert.equal(await reveal.getAttribute('aria-expanded'),'true');}
    }
    if (process.env.CELL_SHOTS) await page.__cellShot({ path: `${process.env.CELL_SHOTS}/${kind}-${width}-${dark ? 'dark' : 'light'}.png`, fullPage: true });
@@ -667,11 +667,11 @@ async function loadNodePageData(devServer, tab) {
    objectType: 'competitor',
    properties: { [LONG_FIELD]: LONG64, longObjectField: { nested: LONG64 }, plain: 'short' },
    createdAt: AT, updatedAt: AT, outgoingEdges: [], incomingEdges: [],
-   memory: { id: 'mem-A', urn: 'hrn:mem:example.test:mem-a', name: 'Mem A', appId: null },
+   memory: { id: 'mem-A', urn: 'ama:mem:example.test:mem-a', name: 'Mem A', appId: null },
   };
   const PARENT = {
    graph: {
-    id: 'mem-A', urn: 'hrn:mem:example.test:mem-a', name: 'Mem A', class: 'knowledge', isEncrypted: false,
+    id: 'mem-A', urn: 'ama:mem:example.test:mem-a', name: 'Mem A', class: 'knowledge', isEncrypted: false,
     schema: { objectTypes: { competitor: { fields: {
      [LONG_FIELD]: { type: 'text', required: true },
      longObjectField: { type: 'text' },
@@ -692,7 +692,7 @@ async function loadNodePageData(devServer, tab) {
    if (doc === queries.NODE_REVISIONS_PAGE_QUERY) {
     return { nodeRevisionsPage: { items: [
      revision({ id: 'rev-1', editedByInfo: LONG_INFO }),
-     revision({ id: 'rev-2', revNo: 1, editedByUser: { handle: 'fixture-user', urn: 'hrn:user:example.test:fixture:user' }, changedFields: [] }),
+     revision({ id: 'rev-2', revNo: 1, editedByUser: { handle: 'fixture-user', urn: 'ama:user:example.test:fixture:user' }, changedFields: [] }),
     ], total: 2, hasMore: false } };
    }
    if (doc === queries.NODE_EDGE_REMOVALS_QUERY) {
@@ -900,7 +900,7 @@ async function loadNodePageData(devServer, tab) {
     // Scoped to the "Shared by" column by its header, not by the URN shape: the grantee column carries user chips too.
     const chips = await page.evaluate(() => {
      const idx = [...document.querySelectorAll('thead th')].find(h => h.textContent.trim().startsWith('Shared by'))?.cellIndex ?? -1;
-     return [...document.querySelectorAll('tbody tr')].flatMap(tr => [...(tr.children[idx]?.querySelectorAll('span[title^="hrn:user:"].line-clamp-1') ?? [])]).map(el => ({ urn: el.title, px: Math.round(el.clientWidth), whole: el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1 }));
+     return [...document.querySelectorAll('tbody tr')].flatMap(tr => [...(tr.children[idx]?.querySelectorAll('span[title^="ama:user:"].line-clamp-1') ?? [])]).map(el => ({ urn: el.title, px: Math.round(el.clientWidth), whole: el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1 }));
     });
     if (!chips.length) failures.push(`${leg}: no compact grantor chip found in the Shared by column to measure`);
     const narrow = chips.filter(c => c.px < CHIP_VALUE_MIN_PX && !c.whole);
@@ -1239,7 +1239,7 @@ const cellEscapes = (page, scope) => page.locator(`${scope}tbody td`).evaluateAl
  // 0.6rem mono, the shape "e2e-alpha:team:bartholomew"), at every width, and must still carry the full URN as its title.
  const CHIP_READABLE_ROWS = ['app-tasks:roster', 'app-tasks:composition-workers', 'app-tasks:composition-lanes', 'task-review-slots', 'app-tasks:alarms', 'app-tasks:board'];
  const chipReadable = scope => async (page, leg) => {
-  const chips = await page.locator(`${scope}tbody td span[title^="hrn:"].line-clamp-1`).evaluateAll(els => els.map(el => ({ urn: el.title, titled: /^hrn:worker:example\.test:fixture:[a-z0-9]+$/.test(el.title), px: Math.round(el.clientWidth), whole: el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1 })));
+  const chips = await page.locator(`${scope}tbody td span[title^="ama:"].line-clamp-1`).evaluateAll(els => els.map(el => ({ urn: el.title, titled: /^ama:worker:example\.test:fixture:[a-z0-9]+$/.test(el.title), px: Math.round(el.clientWidth), whole: el.scrollHeight <= el.clientHeight + 1 && el.scrollWidth <= el.clientWidth + 1 })));
   if (!chips.length) failures.push(`${leg}: no compact URN chip found to measure`);
   const untitled = chips.filter(c => !c.titled);
   if (untitled.length) failures.push(`${leg}: compact URN chip title is not the fixture row's full worker URN ${JSON.stringify(untitled)}`);

@@ -36,7 +36,7 @@ window.scenario = async ({ canWrite = true, fail = false } = {}) => {
     ? new Response(JSON.stringify(set(fail)), { status: 200, headers: { 'content-type': 'application/json' } })
     : new Response('{}', { status: 500 });
   component = mount(TaskFindings, { target: document.querySelector('main'), props: {
-    appId: 'app', appUrn: 'hrn:app:acme.com:team', taskId: 'task', canWrite,
+    appId: 'app', appUrn: 'ama:app:acme.com:team', taskId: 'task', canWrite,
     initial: { kind: 'page', page: { taskId: 'task', offset: 0, items: findings, total: 5, hasMore: false } },
   } });
   await tick();

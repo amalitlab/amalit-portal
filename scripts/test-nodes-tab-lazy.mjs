@@ -15,7 +15,7 @@ const SCHEMA = { objectTypes: { competitor: { fields: { stage: { type: 'text' },
 const RELOADED = /Execution context was destroyed|navigation/i;
 const TOP = 3000;
 const KIDS = 9;
-const node = (loc, i) => ({ id: `id:${loc}`, loc, name: `Node ${i}`, description: null, nodeType: 'info', tags: [], memoryId: MEM, memory: { id: MEM, urn: 'hrn:mem:fixture.test:m', name: 'M' } });
+const node = (loc, i) => ({ id: `id:${loc}`, loc, name: `Node ${i}`, description: null, nodeType: 'info', tags: [], memoryId: MEM, memory: { id: MEM, urn: 'ama:mem:fixture.test:m', name: 'M' } });
 const TABLE_TOTAL = TOP * (KIDS + 1);
 const topLoc = (i) => `t${String(i).padStart(5, '0')}`;
 // Table order: every top node then its kids; 30,000 rows in all, the last one a node-less `ghost:` row (inside the declared count, so a drain reaches it).

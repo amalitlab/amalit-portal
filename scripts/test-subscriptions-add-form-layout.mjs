@@ -44,7 +44,7 @@ const server = await createServer({
 const reloads = watchViteReloads(server);
 
 const WIDTHS = [390, 1280];
-const ORG_URN = 'hrn:org:sample.org';
+const ORG_URN = 'ama:org:sample.org';
 
 /** Measured inside the page: every box the checks need. */
 function measure(urn) {
@@ -112,7 +112,7 @@ try {
         const got = await page.evaluate(measure, ORG_URN);
         assert.ok(got.hasForm, `${label}: precondition: the Add form did not render`);
         assert.ok(got.hasChip, `${label}: precondition: no URN chip titled ${ORG_URN} in the Add form (is an organization chosen?)`);
-        // The chip shows the URN without its `hrn:org:` scheme and type; the whole value is in its title.
+        // The chip shows the URN without its `ama:org:` scheme and type; the whole value is in its title.
         assert.ok(got.chipText && ORG_URN.endsWith(got.chipText), `${label}: the chip reads ${JSON.stringify(got.chipText)}, not the URN`);
         // Readable: the text box is not collapsed, and the form has room for all of the URN, so nothing is cut.
         assert.ok(got.chipWidth > 0, `${label}: the URN text box is collapsed to ${got.chipWidth}px`);
