@@ -12,6 +12,11 @@ import { ROOT, collectPortalDocuments, findInvalid } from './validate-graphql.mj
  * fields and stay (`ensureAppMember`, `addOrgMember`, ...), so they are left in.
  */
 const APP_MUTATIONS = new Set(['createApp', 'createAppWithGrantReport', 'updateApp']);
+/** `App.role` is one field; the snapshot either still carries it or a refresh has dropped it. */
+const APP_ROLE_FIELDS = 1;
+
+/** What `findInvalid` reports for a document that fails validation. */
+type Failure = { name: string; errors: string[] };
 
 function schemaWithoutTheAppsOwnRole() {
   const sdl = parse(readFileSync(join(ROOT, 'schema', 'schema.graphql'), 'utf8'));
@@ -41,20 +46,20 @@ function schemaWithoutTheAppsOwnRole() {
   return { schema: buildASTSchema(stripped), removedField, removedArgs };
 }
 
-describe('the portal without the App\'s own role (portal#3562)', () => {
+describe("the portal without the App's own role (portal#3562)", () => {
   const { schema, removedField, removedArgs } = schemaWithoutTheAppsOwnRole();
 
-  it('the schema edit strips the fields while the snapshot still carries them, and is a no-op once a refresh has dropped them', () => {
+  it('strips the role while the snapshot carries it, and is a no-op after a refresh', () => {
     // Both states are valid: before the refresh the edit models stage 2; after it there is nothing left to strip and the
     // documents are validated against the real schema. Anything between (some fields gone, some not) is a half-refresh.
-    expect([0, 1]).toContain(removedField);
+    expect([0, APP_ROLE_FIELDS]).toContain(removedField);
     expect([0, APP_MUTATIONS.size]).toContain(removedArgs);
     expect(removedField === 0).toBe(removedArgs === 0);
   });
 
   it('every portal document is valid against a schema with no App.role and no role argument on the three mutations', () => {
-    const failures = findInvalid(schema, collectPortalDocuments());
-    expect(failures.map((f: { name: string; errors: string[] }) => `${f.name}: ${f.errors.join('; ')}`)).toEqual([]);
+    const failures: Failure[] = findInvalid(schema, collectPortalDocuments());
+    expect(failures.map((f) => `${f.name}: ${f.errors.join('; ')}`)).toEqual([]);
   });
 
   it('the settings form no longer has an App role field', () => {

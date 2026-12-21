@@ -107,7 +107,7 @@ describe('App profile, an outside member of an organization’s App', () => {
 
 describe('the owner’s view, with real values', () => {
   it('renders the settings exactly as today', async () => {
-    const target = await mountPage('settings', { ...OWNER_VALUES }, { canManageApp: true, org: { id: 'o1', name: 'Acme', urn: 'hrn:org:acme.com' } });
+    const target = await mountPage('settings', OWNER_VALUES, { canManageApp: true, org: { id: 'o1', name: 'Acme', urn: 'hrn:org:acme.com' } });
     const text = target.textContent ?? '';
     expect(text).not.toMatch(NOT_SHOWN);
     expect(text).toContain('EXPLICIT');
@@ -165,7 +165,7 @@ describe('an open editor does not survive a switch to a withheld App (Jane F1, G
       ...base, app: { ...base.app, organizationId: 'o1', description: null, createdAt: '2026-01-02T03:04:05.000Z', updatedAt: '2026-02-03T04:05:06.000Z', expiresAt: null, ...appOver },
       initialTab: 'settings', ...dataOver,
     });
-    const props = reactiveProps<Record<string, unknown>>({ data: dataFor({ ...OWNER_VALUES }, { canManageApp: true }), form: null });
+    const props = reactiveProps<Record<string, unknown>>({ data: dataFor(OWNER_VALUES, { canManageApp: true }), form: null });
     const m = mountComponent(Page as never, props as never) as Mounted<Record<string, unknown>>;
     mounted.push(m);
     await tick(3);
