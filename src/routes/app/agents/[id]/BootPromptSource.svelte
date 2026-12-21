@@ -91,9 +91,9 @@
     <p>{t('agent.boot.intro', 'The boot prompt is what a worker of this Agent reads when it starts. You write its source as a node. Compiling the source fills in its includes and writes a new revision of the compiled prompt, and an approved compiled revision can be served, where the App’s organisation does not require signing or the revision is also signed.')}</p>
     <p>
       {t('agent.boot.intro-how', 'To change it, follow the steps below.')}
-      <a href="https://docs.hadronmemory.com/reference/compile-boot-prompt/" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:underline dark:text-indigo-400">{t('agent.boot.docs', 'How boot prompts are compiled')}</a>
+      <a href="https://docs.amalit.ai/reference/compile-boot-prompt/" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:underline dark:text-indigo-400">{t('agent.boot.docs', 'How boot prompts are compiled')}</a>
       ·
-      <a href="https://docs.hadronmemory.com/reference/boot-prompt-pointers/" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:underline dark:text-indigo-400">{t('agent.boot.docs-pointers', 'Boot-prompt pointers')}</a>
+      <a href="https://docs.amalit.ai/reference/boot-prompt-pointers/" target="_blank" rel="noopener noreferrer" class="text-indigo-600 hover:underline dark:text-indigo-400">{t('agent.boot.docs-pointers', 'Boot-prompt pointers')}</a>
     </p>
   </div>
 

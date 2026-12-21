@@ -2898,8 +2898,8 @@
         name: 'hadron',
         version: '1.0.0',
         description: `Hadron knowledge memory for app "${app.name}"`,
-        author: { name: 'Baragaun', url: 'https://hadronmemory.com' },
-        homepage: 'https://hadronmemory.com',
+        author: { name: 'Baragaun', url: 'https://us.amalit.ai' },
+        homepage: 'https://us.amalit.ai',
         license: 'MIT',
         keywords: ['hadron', 'memory', 'knowledge-graph', 'mcp'],
       };

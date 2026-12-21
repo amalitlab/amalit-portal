@@ -44,7 +44,7 @@
   // menu below sm, so both stay in sync from one source.
   const navLinks = [
     { href: '/', label: 'Home' },
-    { href: 'https://docs.hadronmemory.com', label: 'Docs', external: true },
+    { href: 'https://docs.amalit.ai', label: 'Docs', external: true },
     { href: '/contact', label: 'Contact' },
     { href: '/about', label: 'About' },
   ];

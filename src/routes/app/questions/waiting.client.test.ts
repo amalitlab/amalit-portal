@@ -15,7 +15,7 @@ afterEach(() => { while (mounted.length) mounted.pop()!.unmount(); });
 const person = (id: string, name: string) => ({ id, name, handle: name.toLowerCase() });
 const OPTIONS = ['A', 'B'].map((key) => ({ key, label: `Option ${key}`, whyChoose: null, whyNot: null, risks: null }));
 const row = (over: Record<string, unknown> = {}) => ({
-  id: 'q1', urn: 'hrn:node:acme.com:m:q1', portalUrl: 'https://hadronmemory.com/app/u/hrn:node:acme.com:m:q1', code: 'Q1', title: 'Ship the migration?',
+  id: 'q1', urn: 'hrn:node:acme.com:m:q1', portalUrl: 'https://us.amalit.ai/app/u/hrn:node:acme.com:m:q1', code: 'Q1', title: 'Ship the migration?',
   background: null, whyNow: null, priority: 'URGENT', tier: 'ANSWERED', authorizes: false, state: 'OPEN', answered: false, revSeq: 3,
   viewerIsDecider: true, viewerMayAnswer: true, neededBy: '2026-12-20T10:00:00Z', defaultAction: null, askedAt: '2026-12-10T10:00:00Z', answeredAt: null,
   options: OPTIONS, recommendation: { key: 'B', reason: 'cheapest', by: null }, noRecommendationReason: null, answer: null, answers: [],

@@ -335,20 +335,20 @@ describe('parseCanonicalUrn — node-leaf locs are NOT mangled by cat 4 strip', 
 
 describe('buildResolverUrl (#310)', () => {
   it('appends the URN raw — colons are left unescaped for a readable link', () => {
-    expect(buildResolverUrl('https://hadronmemory.com', 'hrn:node:acme.com::kb::findings:x')).toBe(
-      'https://hadronmemory.com/app/u/hrn:node:acme.com::kb::findings:x',
+    expect(buildResolverUrl('https://us.amalit.ai', 'hrn:node:acme.com::kb::findings:x')).toBe(
+      'https://us.amalit.ai/app/u/hrn:node:acme.com::kb::findings:x',
     );
   });
 
   it('tolerates a trailing slash on the base URL', () => {
-    expect(buildResolverUrl('https://hadronmemory.com/', 'hrn:org:acme.com')).toBe(
-      'https://hadronmemory.com/app/u/hrn:org:acme.com',
+    expect(buildResolverUrl('https://us.amalit.ai/', 'hrn:org:acme.com')).toBe(
+      'https://us.amalit.ai/app/u/hrn:org:acme.com',
     );
   });
 
   it('round-trips through the resolver route: normalizeUrn(segment) === urn', () => {
     const urn = 'hrn:node:micromentor.org::mmdata::preflight';
-    const url = buildResolverUrl('https://hadronmemory.com', urn);
+    const url = buildResolverUrl('https://us.amalit.ai', urn);
     const segment = url.slice(url.lastIndexOf('/app/u/') + '/app/u/'.length);
     // The raw segment is already a valid single path param; SvelteKit hands it
     // back verbatim and the route trims it via normalizeUrn.
@@ -356,8 +356,8 @@ describe('buildResolverUrl (#310)', () => {
   });
 
   it('keeps a malformed org URN inside the resolver segment (#1846)', () => {
-    const url = buildResolverUrl('https://hadronmemory.com', 'hrn:org:../../../settings/tokens');
-    expect(url).toBe('https://hadronmemory.com/app/u/hrn:org:..%2F..%2F..%2Fsettings%2Ftokens');
+    const url = buildResolverUrl('https://us.amalit.ai', 'hrn:org:../../../settings/tokens');
+    expect(url).toBe('https://us.amalit.ai/app/u/hrn:org:..%2F..%2F..%2Fsettings%2Ftokens');
     const path = new URL(url).pathname;
     expect(path.startsWith('/app/u/')).toBe(true);
     expect(path.slice('/app/u/'.length)).not.toContain('/');
@@ -367,8 +367,8 @@ describe('buildResolverUrl (#310)', () => {
     'hrn:node:acme.com:kb:findings:flaky-ci#data',
     'hrn:apprun:acme.com:chatbot:run-1#data',
   ])('preserves the valid data deep-link fragment through resolver redirects: %s', (urn) => {
-    const url = buildResolverUrl('https://hadronmemory.com', urn);
-    expect(url).toBe(`https://hadronmemory.com/app/u/${urn}`);
+    const url = buildResolverUrl('https://us.amalit.ai', urn);
+    expect(url).toBe(`https://us.amalit.ai/app/u/${urn}`);
     expect(new URL(url).hash).toBe('#data');
     expect(new URL(url).pathname).not.toContain('%23');
   });

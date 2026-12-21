@@ -11,14 +11,14 @@ import { appendConnectSrc, appendPublicServerFormAction, publicOrigin, resolveAs
 // Shaped like the header SvelteKit emits for svelte.config.js's directives.
 const HEADER =
   "default-src 'self'; script-src 'self' 'nonce-abc123'; style-src 'self' 'unsafe-inline'; " +
-  "connect-src 'self' https://srv.hadronmemory.com; object-src 'none'; base-uri 'self'; " +
+  "connect-src 'self' https://api-us.amalit.ai; object-src 'none'; base-uri 'self'; " +
   "frame-ancestors 'none'; form-action 'self'";
 
 describe('appendConnectSrc', () => {
   it('appends the origin to connect-src and nothing else', () => {
     const patched = appendConnectSrc(HEADER, 'https://nbg1.your-objectstorage.com');
     expect(patched).toContain(
-      "connect-src 'self' https://srv.hadronmemory.com https://nbg1.your-objectstorage.com"
+      "connect-src 'self' https://api-us.amalit.ai https://nbg1.your-objectstorage.com"
     );
     // Every other directive is untouched, including the script-src nonce.
     expect(patched).toContain("script-src 'self' 'nonce-abc123'");
@@ -150,7 +150,7 @@ describe('#2430 asset origin host allowlist', () => {
     const origin = resolveAssetStorageOrigin(`${raw}/bucket/`);
     expect(origin).toBe(new URL(raw).origin);
     expect(error).not.toHaveBeenCalled();
-    expect(appendConnectSrc(HEADER, origin!)).toContain(`connect-src 'self' https://srv.hadronmemory.com ${origin};`);
+    expect(appendConnectSrc(HEADER, origin!)).toContain(`connect-src 'self' https://api-us.amalit.ai ${origin};`);
   });
 
   it('both splices use the one helper: connect-src and form-action admit and refuse the same origins', () => {

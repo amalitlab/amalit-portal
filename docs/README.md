@@ -1,6 +1,6 @@
 # Documentation has moved
 
-All documentation is now maintained at **https://docs.hadronmemory.com**
+All documentation is now maintained at **https://docs.amalit.ai**
 and managed via the [hadron-web-content](https://github.com/amalitlab/hadron-web-content)
 repository with the [Hadron CMS](https://cms-admin.hadronmemory.com).
 

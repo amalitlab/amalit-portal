@@ -9,7 +9,7 @@ const person = (id: string, name: string) => ({ id, name, handle: name.toLowerCa
 const worker = { id: 'w1', name: 'Beryl', urn: 'hrn:worker:hadronmemory.com:hadron-dev-team:beryl' };
 const longWorker = { id: 'w2', name: 'A worker with a very long display name', urn: 'hrn:worker:hadronmemory.com:hadron-dev-team:a-worker-with-an-unbroken-and-very-long-slug-that-keeps-going-and-going' };
 const row = (n: number, over: Record<string, unknown> = {}) => ({
-  id: `q${n}`, urn: `hrn:node:hadronmemory.com:hadron-dev-team:questions:q-${n}`, portalUrl: `https://hadronmemory.com/app/u/q-${n}`,
+  id: `q${n}`, urn: `hrn:node:hadronmemory.com:hadron-dev-team:questions:q-${n}`, portalUrl: `https://us.amalit.ai/app/u/q-${n}`,
   code: `Q-${n}`, title: 'Should the release wait for the migration to finish on every region before we announce it?', state: 'OPEN', answered: false,
   priority: 'HIGH', tier: 'DEFAULT', askedAt: '2026-11-20T10:00:00Z', answeredAt: null, revSeq: 1, answer: null,
   effectiveAssignee: person('u2', 'Bob'), askedBy: { user: null, worker, app: null }, ...over,
@@ -18,7 +18,7 @@ const ok = (items: unknown[], total = items.length) => ({ kind: 'ok', value: { t
 const nav = (count: number, total: number) => ({ offset: 0, count, total, previousHref: null, nextHref: count < total ? '/app/apps/app-1/questions?offset=50' : null });
 const people = { people: [person('u1', 'Ada'), person('u2', 'Bob')], withheld: false, failed: false };
 const LOG = {
-  id: 'l1', urn: 'hrn:node:hadronmemory.com:hadron-dev-team:questions', name: 'Questions', memoryId: 'm1', prefix: 'Q', portalUrl: 'https://hadronmemory.com/app/u/q',
+  id: 'l1', urn: 'hrn:node:hadronmemory.com:hadron-dev-team:questions', name: 'Questions', memoryId: 'm1', prefix: 'Q', portalUrl: 'https://us.amalit.ai/app/u/q',
   defaultDeciders: [person('u1', 'Ada'), person('u2', 'A person with a very long display name that keeps going'), person('u3', 'Cleo')], eligibleDeciders: [], revSeq: 1,
 };
 const memories = [

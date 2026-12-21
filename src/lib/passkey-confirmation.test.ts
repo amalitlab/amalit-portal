@@ -47,13 +47,13 @@ describe('passkeyConfirmation', () => {
   });
 
   it.each([
-    ['a link on another path', `https://hadronmemory.com/passkeys/register`],
+    ['a link on another path', `https://us.amalit.ai/passkeys/register`],
     ['a link for another request id', 'http://localhost:4000/confirmations/other-id'],
     ['a link with a query', `${LINK}?next=https://evil.example`],
     ['a link with a fragment', `${LINK}#x`],
-    ['a link with credentials', `https://user:pw@hadronmemory.com/confirmations/${ID}`],
+    ['a link with credentials', `https://user:pw@api-us.amalit.ai/confirmations/${ID}`],
     ['a javascript: link', `javascript:alert(1)//confirmations/${ID}`],
-    ['a non-http link', `ftp://hadronmemory.com/confirmations/${ID}`],
+    ['a non-http link', `ftp://us.amalit.ai/confirmations/${ID}`],
     ['not a URL', 'confirmations'],
   ])('%s is not rendered as a link', (_name, ceremonyUrl) => {
     expect(passkeyConfirmation(err({ code: 'PASSKEY_CONFIRMATION_REQUIRED', requestId: ID, ceremonyUrl }))).toEqual({ kind: 'pending', ceremonyUrl: null });
@@ -65,14 +65,14 @@ describe('passkeyConfirmation', () => {
 
   it('a link on the configured server is kept, https or a local http server alike', () => {
     expect(passkeyConfirmation(err({ code: 'PASSKEY_CONFIRMATION_REQUIRED', requestId: ID, ceremonyUrl: LINK }))).toEqual({ kind: 'pending', ceremonyUrl: LINK });
-    env.PUBLIC_SERVER_URL = 'https://hadronmemory.com/';
-    const live = `https://hadronmemory.com/confirmations/${ID}`;
+    env.PUBLIC_SERVER_URL = 'https://api-us.amalit.ai/';
+    const live = `https://api-us.amalit.ai/confirmations/${ID}`;
     expect(passkeyConfirmation(err({ code: 'PASSKEY_CONFIRMATION_REQUIRED', requestId: ID, ceremonyUrl: live }))).toEqual({ kind: 'pending', ceremonyUrl: live });
   });
 
   it('http on a real host is not a link (the server is https there)', () => {
-    env.PUBLIC_SERVER_URL = 'https://hadronmemory.com';
-    expect(passkeyConfirmation(err({ code: 'PASSKEY_CONFIRMATION_REQUIRED', requestId: ID, ceremonyUrl: `http://hadronmemory.com/confirmations/${ID}` }))).toEqual({ kind: 'pending', ceremonyUrl: null });
+    env.PUBLIC_SERVER_URL = 'https://us.amalit.ai';
+    expect(passkeyConfirmation(err({ code: 'PASSKEY_CONFIRMATION_REQUIRED', requestId: ID, ceremonyUrl: `http://us.amalit.ai/confirmations/${ID}` }))).toEqual({ kind: 'pending', ceremonyUrl: null });
   });
 
   it('an id that needs encoding is matched as the encoded path segment the server would write', () => {
