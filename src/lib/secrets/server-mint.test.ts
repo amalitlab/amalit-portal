@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest';
 import { safeCeremonyUrl } from './staged';
 import { recordedServerMint, SERVER_REQUEST_IDS } from '$lib/test/fixtures/server-secret-change-mint';
 
-const ORIGINS = ['https://hadron.example', 'https://us.amalit.ai', 'http://localhost:4000'];
+const ORIGINS = ['https://hadron.example', 'https://api-us.amalit.ai', 'http://localhost:4000'];
 const CASES = ORIGINS.flatMap((origin) => SERVER_REQUEST_IDS.map((id) => ({ origin, id })));
 
 describe('the pin accepts the recorded server mint (portal#2582, #2722)', () => {
