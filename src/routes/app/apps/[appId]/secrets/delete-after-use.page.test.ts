@@ -14,7 +14,7 @@ import Detail from './[secretId]/+page.svelte';
 
 const app = { id: 'app-1', name: 'Team', urn: 'hrn:app:acme.com:team', organizationId: null };
 const secret = { id: 's1', ownerType: 'app', ownerId: 'app-1', name: 'stripe-key', kind: 'generic', protected: true, deleteAfterUse: false, currentVersion: 2, metadata: null, createdAt: '2026-11-01T00:00:00Z', createdBy: 'u1', updatedAt: '2026-11-02T00:00:00Z', updatedBy: 'u1' };
-const LINK = 'https://hadron.example/secret-changes/r1';
+const LINK = 'https://amalit.example/secret-changes/r1';
 const pending = (operation: string, state = 'open') => ({ requestId: 'r1', secretId: 's1', ceremonyUrl: LINK, state, operation, expiresAt: '2099-01-01T00:00:00Z' });
 
 const switchTag = (html: string) => html.match(/<button\b[^>]*role="switch"[^>]*>/)?.[0] ?? '';

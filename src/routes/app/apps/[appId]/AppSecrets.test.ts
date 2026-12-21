@@ -11,7 +11,7 @@ vi.mock('$app/environment', () => ({ browser: false, dev: false, building: false
 import Section from './AppSecrets.svelte';
 
 const secret = { id: 's1', ownerType: 'app', ownerId: 'app-1', name: 'stripe-key', kind: 'generic', protected: true, currentVersion: 2, metadata: null, createdAt: '2026-11-01T00:00:00Z', createdBy: 'u1', updatedAt: '2026-11-02T00:00:00Z', updatedBy: 'u1' };
-const LINK = 'https://hadron.example/secret-changes/r1';
+const LINK = 'https://amalit.example/secret-changes/r1';
 const pending = { requestId: 'r1', secretId: 's1', ceremonyUrl: LINK, state: 'open', operation: 'STORE', expiresAt: '2026-11-21T01:00:00Z' };
 const panel = (extra: Record<string, unknown> = {}) => ({ secrets: { kind: 'ok', secrets: [secret], total: 1 }, signing: 'on', pending: [], pendingUnchecked: 0, impersonating: null, ...extra });
 const html = (p: Record<string, unknown> = {}, form: unknown = null) => render(Section as never, { props: { appId: 'app-1', panel: panel(p), form } } as never).body;

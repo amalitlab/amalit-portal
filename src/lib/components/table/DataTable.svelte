@@ -11,7 +11,7 @@
   can special-case by `cell.column.id` (name links, badges, <Urn>, action
   buttons/forms).
 
-  Chrome conventions (Hadron: findings:portal-table-chrome-conventions):
+  Chrome conventions (Amalit: hrn:node:hadronmemory.com:hadron-portal:findings:table-chrome-conventions):
   tableStrings pagination copy, keyboard-accessible sorting (tabindex /
   valid aria-sort tokens / Enter+Space), keyboard-accessible column
   resizing (role="separator", arrow keys), and a scroll area that sizes

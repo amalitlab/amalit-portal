@@ -6,7 +6,7 @@ import { submitEnhancedWithResult } from '$lib/test/stubs/app-forms';
 import { holdInvalidateAll, navigationCalls, navigationHooks, resetNavigationCalls } from '$lib/test/stubs/app-navigation';
 import PendingChange from './PendingChange.svelte';
 
-const LINK = 'https://hadron.example/secret-changes/r1';
+const LINK = 'https://amalit.example/secret-changes/r1';
 const props = { requestId: 'r1', secretId: 's1', ceremonyUrl: LINK, state: 'open', operation: 'CREATE', expiresAt: '2026-11-21T01:00:00Z' };
 const OPEN_LINK_COPY = t('secrets.request.open-link', 'Open the signing page');
 const UNLINKED_COPY = t('secrets.request.unlinked', "This change is staged on the server and still needs your signature, but this portal cannot offer its signing page. Open the request with the amalit CLI or on the server's own page. Nothing has been changed yet.");

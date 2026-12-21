@@ -6,7 +6,7 @@
  * request (that is the separately granted live corroboration).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { RESPOND_ONCE_INSTRUCTION, callAgentChatLlm, type HadronTool } from './agentChatLlm.js';
+import { RESPOND_ONCE_INSTRUCTION, callAgentChatLlm, type AmalitTool } from './agentChatLlm.js';
 import { CHAT_ERROR, publicChatError } from './chatError.js';
 
 const KEY = 'sk-ant-api03-SYNTHETIC1979remedyKEYabcdef0123456789';
@@ -33,7 +33,7 @@ const SERVER_SCHEMA = {
   },
   required: ['message', 'onTrack'],
 };
-const TOOLS: HadronTool[] = [{ name: 'respond', description: 'Respond to the user and extract data', parameters: SERVER_SCHEMA }];
+const TOOLS: AmalitTool[] = [{ name: 'respond', description: 'Respond to the user and extract data', parameters: SERVER_SCHEMA }];
 const HISTORY = [
   { role: 'user' as const, content: 'hello' },
   { role: 'assistant' as const, content: 'hi there' },
@@ -65,7 +65,7 @@ beforeEach(() => {
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
-const call = (model: string, provider: 'anthropic' | 'openai' | 'glm' = 'anthropic', messages = HISTORY, tools: HadronTool[] | null = TOOLS, toolChoice: 'AUTO' | 'FORCED' = 'AUTO') =>
+const call = (model: string, provider: 'anthropic' | 'openai' | 'glm' = 'anthropic', messages = HISTORY, tools: AmalitTool[] | null = TOOLS, toolChoice: 'AUTO' | 'FORCED' = 'AUTO') =>
   callAgentChatLlm({ provider, apiKey: KEY, model, systemMessage: STAGE_SYSTEM, tools, messages, toolChoice });
 
 describe.each(LISTED)('%s: request on the wire', (model) => {

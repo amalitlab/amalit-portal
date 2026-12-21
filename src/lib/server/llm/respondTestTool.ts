@@ -1,4 +1,4 @@
-import type { HadronTool } from './agentChatLlm';
+import type { AmalitTool } from './agentChatLlm';
 
 /**
  * buildRespondToolSchema with an empty extraction spec, copied from
@@ -7,7 +7,7 @@ import type { HadronTool } from './agentChatLlm';
  * extraction fields are invented; both objects remain open as on the server.
  * The route's real-wire fixture independently pins this server snapshot.
  */
-export const RESPOND_TEST_TOOLS: HadronTool[] = [{
+export const RESPOND_TEST_TOOLS: AmalitTool[] = [{
   name: 'respond',
   description: 'Respond to the user and extract data',
   parameters: {

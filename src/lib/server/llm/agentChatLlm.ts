@@ -21,11 +21,11 @@ export interface RespondCall {
 }
 
 /**
- * Hadron's tools array as returned by startChat / sendChatMessage. Currently
+ * Amalit's tools array as returned by startChat / sendChatMessage. Currently
  * always a single `respond` tool with a parameters JSON schema derived from
  * the stage's extraction spec.
  */
-export interface HadronTool {
+export interface AmalitTool {
   name: string;
   description?: string;
   parameters: Record<string, unknown>;
@@ -46,7 +46,7 @@ export {
 } from '$lib/llm/portalRuntime';
 
 /**
- * Build a Vercel AI SDK language model instance for a given Hadron agent
+ * Build a Vercel AI SDK language model instance for a given Amalit agent
  * provider / model / key triple. The three providers we support cover the
  * existing portal setup.
  */
@@ -87,7 +87,7 @@ export function createLanguageModel(provider: AIProvider, apiKey: string, model:
  * Run one Chat API turn against the configured LLM and return the parsed
  * `respond` tool call. Throws when the LLM fails to produce a tool call.
  *
- * `messages` is the message history Hadron returned from sendChatMessage
+ * `messages` is the message history Amalit returned from sendChatMessage
  * (or an empty array for turn zero / welcome).
  */
 export async function callAgentChatLlm(args: {
@@ -95,7 +95,7 @@ export async function callAgentChatLlm(args: {
   apiKey: string;
   model: string;
   systemMessage: string;
-  tools: HadronTool[] | null;
+  tools: AmalitTool[] | null;
   messages: Array<{ role: 'user' | 'assistant'; content: string }>;
   /** Inline config probe only: one bounded request and exactly one string-message respond call. */
   respondTest?: true;
@@ -249,7 +249,7 @@ async function callAgentChatLlmUnsafe(args: {
   apiKey: string;
   model: string;
   systemMessage: string;
-  tools: HadronTool[] | null;
+  tools: AmalitTool[] | null;
   messages: Array<{ role: 'user' | 'assistant'; content: string }>;
   /** Inline config probe only: one bounded request and exactly one string-message respond call. */
   respondTest?: true;
@@ -282,7 +282,7 @@ async function callAgentChatLlmUnsafe(args: {
   const trimmedSystem = systemMessage.trim();
   const baseSystem = trimmedSystem.length > 0 ? trimmedSystem : undefined;
 
-  // Find the respond tool. Hadron always ships a single tool per stage but
+  // Find the respond tool. Amalit always ships a single tool per stage but
   // the array shape leaves room for more later.
   const respondTool = (args.tools ?? []).find((t) => t.name === 'respond');
   trace.stage = 'request';
@@ -312,7 +312,7 @@ async function callAgentChatLlmUnsafe(args: {
   }
 
   // Force the LLM to use the respond tool. jsonSchema() accepts a raw JSON
-  // Schema object, which is what Hadron gives us from the stage's
+  // Schema object, which is what Amalit gives us from the stage's
   // extractionSpec — no Zod conversion needed. The cast to `any` on the
   // `tool({...})` arg works around an SDK overload that can't reconcile
   // an untyped jsonSchema with a typed execute.

@@ -81,7 +81,7 @@
   // one that names nobody). Presentation only; the server gate is unchanged.
   const canLeave = $derived((callerRole === 'ADMIN' || callerRole === 'OWNER') && !isOnlyOwner);
 
-  // Display name: prefer the real name, then GitHub handle, Hadron handle,
+  // Display name: prefer the real name, then GitHub handle, Amalit handle,
   // email, finally the opaque id so a row is never blank.
   function memberName(m: OrgMember): string {
     return m.user.name || m.user.githubUsername || m.user.handle || m.user.email || m.user.id;

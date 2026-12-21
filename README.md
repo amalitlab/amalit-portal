@@ -1,6 +1,6 @@
-# hadron-web
+# amalit-web
 
-SvelteKit SaaS frontend for [Hadron](https://hadrongraph.io) — a knowledge graph platform for AI agents.
+SvelteKit SaaS frontend for [Amalit](https://us.amalit.ai) — a knowledge graph platform for AI agents.
 
 Serves both consumers (browse marketplace, one-click setup) and teams (org management, memory sync, role-based access). The UI adapts automatically: users with only a personal workspace see a simplified consumer experience; users with organizations see the full enterprise navigation.
 

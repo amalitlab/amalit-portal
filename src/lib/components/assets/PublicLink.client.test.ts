@@ -33,7 +33,7 @@ function asset(over: Partial<AssetSummary> = {}): AssetSummary {
   };
 }
 
-const URL_ON = 'https://hadron.example/assets/asset-1';
+const URL_ON = 'https://amalit.example/assets/asset-1';
 
 /** A manager's view of the asset after the server switched the link. */
 const switched = (enabled: boolean) => asset({ publicLinkEnabled: enabled, publicUrl: enabled ? URL_ON : null });
@@ -547,7 +547,7 @@ describe('a refetch or navigation while the request is out', () => {
     button(m.target, 'Turn on')!.click();
     flushSync();
     // The list refetched meanwhile and already says the link is on, with a newer URL.
-    setAssets(m, [asset({ publicLinkEnabled: true, publicUrl: 'https://hadron.example/assets/newer' })]);
+    setAssets(m, [asset({ publicLinkEnabled: true, publicUrl: 'https://amalit.example/assets/newer' })]);
     release({ status: 200, body: switched(true) });
     await settle();
     expect(m.target.querySelector('button[aria-label^="Copy public link"]')).toBeNull();
@@ -583,7 +583,7 @@ describe('a refetch or navigation while the request is out', () => {
     flushSync();
     button(m.target, 'Turn on')!.click();
     flushSync();
-    const newer = asset({ publicLinkEnabled: true, publicUrl: 'https://hadron.example/assets/newer' });
+    const newer = asset({ publicLinkEnabled: true, publicUrl: 'https://amalit.example/assets/newer' });
     setAssets(m, [newer]);
     release({ status: 200, body: switched(true) });
     await settle();

@@ -66,7 +66,7 @@ describe('node Markdown rendering', () => {
   });
 });
 
-// #2719: inline marks (emphasis, strong, code, strikethrough) in a Hadron link's authored label, and nothing else.
+// #2719: inline marks (emphasis, strong, code, strikethrough) in an Amalit link's authored label, and nothing else.
 describe('marks in wikilink and node-URN link labels (#2719)', () => {
   const TARGET = 'hrn:node:a.com:m:x';
   const links: WikilinkMap = { [TARGET]: { href: '/app/u/hrn%3Anode%3Aa.com%3Am%3Ax', label: 'Fallback *plain*' } };
@@ -144,9 +144,9 @@ describe('marks in wikilink and node-URN link labels (#2719)', () => {
   });
 
   // The label grammar has no `[` or `]`, so these never form a wikilink at all; whatever marked makes of them,
-  // no Hadron link may swallow a link, an image or another wikilink.
+  // no Amalit link may swallow a link, an image or another wikilink.
   it.each([['[x](https://e.com)'], ['![i](u)'], ['[j](javascript:alert(1))'], ['[[hrn:node:a.com:m:y]]']])(
-    'a label containing %s never ends up as a link or image inside a Hadron link',
+    'a label containing %s never ends up as a link or image inside an Amalit link',
     (inner) => {
       const c = dom(`[[hrn:node:a.com:m:x|*m* ${inner}]] and [**z**](hrn:node:a.com:m:x)`);
       expect(c.querySelector('a.wikilink a, a.wikilink img')).toBeNull();

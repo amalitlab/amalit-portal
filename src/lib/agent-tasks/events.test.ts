@@ -85,10 +85,10 @@ describe('alarms', () => {
 });
 
 describe('eventActor', () => {
-  it('is the party, else the run, else Hadron', () => {
+  it('is the party, else the run, else Amalit', () => {
     expect(eventActor({ actor: dara, actorRunId: 'r1' })).toEqual({ kind: 'party', party: dara });
     expect(eventActor({ actor: null, actorRunId: 'r1' })).toEqual({ kind: 'run', runId: 'r1' });
-    expect(eventActor({ actor: null, actorRunId: null })).toEqual({ kind: 'hadron' });
+    expect(eventActor({ actor: null, actorRunId: null })).toEqual({ kind: 'platform' });
   });
 });
 
