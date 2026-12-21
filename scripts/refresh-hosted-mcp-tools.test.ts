@@ -340,6 +340,9 @@ describe('the committed asset is the script\'s own output (portal#3560)', () => 
   it('renders back byte for byte from its own commit, date, folder and sets', () => {
     const [, folder] = committed.match(/under hadron-server `([^`]+)` at/) ?? [];
     const [, sha, date] = committed.match(/^ \* ([0-9a-f]{12}) \((\d{4}-\d{2}-\d{2})\)/m) ?? [];
+    // A renamed header must fail here, naming the header, not as a confusing mismatch below.
+    expect(folder, 'the asset header no longer says "under hadron-server `<folder>` at"').toBeDefined();
+    expect(sha, 'the asset header no longer carries "<12-hex sha> (<date>)" on a line of its own').toBeDefined();
     expect(renderAsset({ sha, date, folder, hosted: [...HOSTED_MCP_TOOLS], switchedOff: [...SWITCHED_OFF_MCP_TOOLS] })).toBe(committed);
   });
 
