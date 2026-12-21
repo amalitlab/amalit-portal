@@ -63,7 +63,7 @@
     <!-- Logo -->
     <a href="/" class="shrink-0">
       <img
-        src={dark ? '/img/hadron-logo-01-round-dark-128.png' : '/img/hadron-logo-01-round-128.png'}
+        src={dark ? '/img/amalit-mark-round-dark-128.png' : '/img/amalit-mark-round-128.png'}
         alt="Amalit"
         class="h-8 w-auto"
       />
