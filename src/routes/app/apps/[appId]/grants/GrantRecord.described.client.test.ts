@@ -1,16 +1,16 @@
 // portal#3552: the words of a described grant are shown, as text and apart from the requester's reason.
 import { afterEach, describe, expect, it } from 'vitest';
 import { flushSync } from 'svelte';
-import { mountComponent, type Mounted } from '$lib/test/mountComponent';
+import { mountComponent } from '$lib/test/mountComponent';
 import GrantRecord from './GrantRecord.svelte';
 import { fixtureGrant } from './grants.fixture';
 
 const HOSTILE = '<img src=x onerror="alert(1)"> "double" \'single\' back\\slash\nsecond line </blockquote><b>bold</b>';
 const described = { ...fixtureGrant, action: 'act.described', values: { act: HOSTILE }, reason: 'because I asked' };
-let m: Mounted<Record<string, unknown>> | undefined;
+let m: ReturnType<typeof mountComponent> | undefined;
 afterEach(() => { m?.unmount(); m = undefined; });
 const mount = (grant: unknown, extra: Record<string, unknown> = {}) => {
-  m = mountComponent(GrantRecord as never, { grant, holder: { id: 'w', name: 'Worker One' }, ...extra } as never) as never;
+  m = mountComponent(GrantRecord as never, { grant, holder: { id: 'w', name: 'Worker One' }, ...extra } as never);
   flushSync();
   return m!.target;
 };
@@ -26,6 +26,8 @@ describe('a described grant on the App grants page', () => {
     expect(words(t)).toHaveLength(1);
     expect(words(t)[0].textContent).toBe(HOSTILE);
     expect(t.querySelector('img, b')).toBeNull();
+    // A line feed is kept as written: the block wraps pre-formatted text (jsdom has no layout to measure).
+    expect(words(t)[0].className).toContain('whitespace-pre-wrap');
     expect(t.textContent).toContain('Described in words');
   });
 

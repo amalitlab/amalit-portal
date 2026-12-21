@@ -13,6 +13,8 @@
   import { makeGlobalFilterFn } from '$lib/table/global-filter';
   import DataTable from '$lib/components/table/DataTable.svelte';
   import Urn from '$lib/components/Urn.svelte';
+  import DescribedWords from '$lib/grants/DescribedWords.svelte';
+  import { describedWords } from '$lib/grants/described';
   import { t } from '$lib/i18n/t';
   import type { PageData } from './$types';
   import type { MyGrant } from './+page.server';
@@ -33,6 +35,8 @@
   const allowsText = (g: MyGrant) => (g.allows ? t('grants.mine.allows.yes', 'Yes') : t('grants.mine.allows.no', 'No'));
   // `values` is a string, a list or an object: show key: value text, never raw JSON.
   const valuesText = (g: MyGrant): string => {
+    const words = describedWords(g);
+    if (words !== null) return words;
     const v = g.values;
     if (v == null) return '';
     if (typeof v === 'string') return v;
@@ -130,6 +134,10 @@
         {:else if cell.column.id in fmt}
           <!-- A date wraps at its spaces only (blind review, #2515): `anywhere` would split a time mid-digit in a narrowed column. -->
           <span class="block min-w-0 max-w-full">{cellText(cell.getValue(), fmt[cell.column.id])}</span>
+        {:else if cell.column.id === 'values' && describedWords(g) !== null}
+          <span class="block min-w-0 max-w-full [overflow-wrap:anywhere]"><DescribedWords words={describedWords(g)!} explain={false} /></span>
+        {:else if cell.column.id === 'uses'}
+          <span class="block min-w-0 max-w-full">{g.useCount}{#if g.maxUses != null}<span class="block text-xs text-zinc-600 dark:text-zinc-400">{t('grants.mine.uses-left', '{left} left', { left: Math.max(g.maxUses - g.useCount, 0) })}</span>{/if}</span>
         {:else if cell.column.id === 'action'}
           <!-- portal#2516: an action id is dotted, so it offers a break after each dot and wraps there before it falls back to splitting a word. -->
           <span class="block min-w-0 max-w-full [overflow-wrap:anywhere]">{#each cellText(cell.getValue()).split('.') as part, i}{#if i > 0}.<wbr />{/if}{part}{/each}</span>

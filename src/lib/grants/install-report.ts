@@ -21,7 +21,7 @@ export function readInstallGrantReport(value: unknown): InstallGrantReport | und
 }
 
 /**
- * Plain wording for the six InstallGrantSkipReason codes (portal#2744, FIT AT0.11498.2). Taken from the SDL
+ * Plain wording for the seven InstallGrantSkipReason codes (portal#2744, FIT AT0.11498.2). Taken from the SDL
  * descriptions, never worded as a platform rule: four of the six are built-as, not ruled (hrn:node:hadronmemory.com:specs:cor:acl:140:01), and
  * VALUES_INVALID is never the requester's mistake (who fills blank values is still open). The code itself is
  * always shown beside the label; an unknown code gets the generic label and is never dropped or blanked.
@@ -34,6 +34,7 @@ export function skipReasonLabel(code: string): string {
     case 'TERMS_INVALID': return t('install.report.reason.terms-invalid', 'The terms cannot be written as a grant');
     case 'NOT_ALLOWED': return t('install.report.reason.not-allowed', 'The grant writer did not allow it');
     case 'REQUEST_UNREADABLE': return t('install.report.reason.request-unreadable', 'The request is in an encrypted memory and could not be read');
+    case 'DESCRIBED_ACT': return t('install.report.reason.described-act', 'It asks for an act described in words, and an agent ships no request for one');
     default: return t('install.report.reason.unknown', 'Reason not recognised by this page');
   }
 }

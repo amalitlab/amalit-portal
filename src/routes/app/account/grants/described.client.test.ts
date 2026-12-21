@@ -1,6 +1,6 @@
 // portal#3552: My grants shows a described grant's words as text, and the uses left.
 import { afterEach, describe, expect, it } from 'vitest';
-import { mountComponent, type Mounted } from '$lib/test/mountComponent';
+import { mountComponent } from '$lib/test/mountComponent';
 import Page from './+page.svelte';
 
 const HOSTILE = '<img src=x onerror="alert(1)"> "double" \'single\' back\\slash\nsecond line <b>bold</b>';
@@ -9,10 +9,10 @@ const grant = (over: Record<string, unknown>) => ({
   reason: 'because', startsAt: null, expiresAt: '2027-03-01T00:00:00Z', maxUses: null, useCount: 0,
   createdAt: '2026-01-01T00:00:00Z', activatedAt: null, revokedAt: null, allows: false, app: null, appStatus: 'unopenable', ...over,
 });
-let m: Mounted<Record<string, unknown>> | undefined;
+let m: ReturnType<typeof mountComponent> | undefined;
 afterEach(() => { m?.unmount(); m = undefined; });
 const mount = (over: Record<string, unknown>) => {
-  m = mountComponent(Page as never, { data: { unavailable: false, grants: [grant(over)] } } as never) as never;
+  m = mountComponent(Page as never, { data: { unavailable: false, grants: [grant(over)] } } as never);
   return m!.target;
 };
 const cell = (t: HTMLElement, header: string) => {
