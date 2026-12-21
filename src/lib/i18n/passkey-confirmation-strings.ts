@@ -3,7 +3,24 @@
  * must not read as done) and what to do next; the server page does the confirming.
  */
 import { t } from './t';
-import type { PasskeyAct } from '$lib/passkey-confirmation';
+import type { PasskeyAct, PasskeyUnavailableReason } from '$lib/passkey-confirmation';
+
+function unavailableReasonWords(reason: PasskeyUnavailableReason): string {
+  switch (reason) {
+    case 'IMPERSONATION':
+      return t('passkey-confirmation.unavailable.reason.impersonation', 'you are impersonating someone');
+    case 'RUN':
+      return t('passkey-confirmation.unavailable.reason.run', 'this is an automated run');
+    case 'WORKER_SESSION':
+      return t('passkey-confirmation.unavailable.reason.worker-session', 'this is a worker session');
+    case 'APP_KEY':
+      return t('passkey-confirmation.unavailable.reason.app-key', 'this is an App key');
+    default: {
+      const unhandled: never = reason;
+      throw new Error(`Unknown passkey unavailable reason: ${String(unhandled)}`);
+    }
+  }
+}
 
 export const passkeyConfirmationStrings = {
   pendingHeading: (): string => t('passkey-confirmation.pending.heading', 'Waiting for your passkey'),
@@ -27,6 +44,10 @@ export const passkeyConfirmationStrings = {
   pendingNoLink: (): string => t('passkey-confirmation.pending.no-link', 'A confirmation is waiting, but its link could not be checked, so it is not shown here. Asking again adds another waiting confirmation.'),
   unavailableHeading: (): string => t('passkey-confirmation.unavailable.heading', 'Needs you, signed in as yourself'),
   unavailable: (): string => t('passkey-confirmation.unavailable.body', 'This session cannot confirm with a passkey, and nothing was changed. Sign in as yourself and try again.'),
+  // The server names one reason, chosen by an order it set; the copy gives that reason without claiming it is the only one.
+  unavailableReasonGiven: (reason: PasskeyUnavailableReason): string => t('passkey-confirmation.unavailable.reason-given', 'Reason given: {reason}.', { reason: unavailableReasonWords(reason) }),
+  noRequestHeading: (): string => t('passkey-confirmation.no-request.heading', 'No confirmation to open'),
+  noRequest: (): string => t('passkey-confirmation.no-request.body', 'The server asked for a passkey confirmation but gave none to open here, so nothing was changed. Try again.'),
   open: (): string => t('passkey-confirmation.open', 'Open the confirmation page'),
   opensNewTab: (): string => t('passkey-confirmation.opens-new-tab', '(opens on the server in a new tab)'),
   registrationHeading: (): string => t('passkey-confirmation.registration.heading', 'Register a passkey first'),

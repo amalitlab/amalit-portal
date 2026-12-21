@@ -369,12 +369,23 @@ describe('account deleteAccount action: a passkey is asked for (portal#3312, had
 
   it('PASSKEY_REGISTRATION_REQUIRED and ACT_CONFIRMATION_LIMIT keep the account and say what to do', async () => {
     const actions = await importActions();
-    for (const [code, kind] of [['PASSKEY_REGISTRATION_REQUIRED', 'registration'], ['ACT_CONFIRMATION_LIMIT', 'limit'], ['PASSKEY_CONFIRMATION_REQUIRED', 'unavailable']] as const) {
+    for (const [code, kind] of [['PASSKEY_REGISTRATION_REQUIRED', 'registration'], ['ACT_CONFIRMATION_LIMIT', 'limit'], ['PASSKEY_CONFIRMATION_REQUIRED', 'no-request']] as const) {
       mockRequest.mockRejectedValueOnce(refusal({ code }));
       const { ev, cookies } = deleteActionEv({ fields: { confirm: 'DELETE' } });
       expect(await actions.deleteAccount(ev)).toMatchObject({ deleteConfirmation: { kind } });
       expect(cookies.delete).not.toHaveBeenCalled();
     }
+  });
+
+  it.each(['IMPERSONATION', 'RUN', 'WORKER_SESSION', 'APP_KEY'] as const)('PASSKEY_CONFIRMATION_UNAVAILABLE (%s) keeps the account, says why, and offers no ceremony (portal#3503)', async (reason) => {
+    mockRequest.mockRejectedValueOnce(refusal({ code: 'PASSKEY_CONFIRMATION_UNAVAILABLE', reason }));
+    const actions = await importActions();
+    const { ev, cookies } = deleteActionEv({ fields: { confirm: 'DELETE' } });
+    const result = await actions.deleteAccount(ev);
+    expect(result).toMatchObject({ deleteConfirmation: { kind: 'unavailable', reason } });
+    expect(cookies.delete).not.toHaveBeenCalled();
+    expect(JSON.stringify(result)).not.toContain('confirmations');
+    expect((result as { deleteError?: unknown }).deleteError).toBeUndefined();
   });
 
   it('the sole-owner refusal is unchanged', async () => {

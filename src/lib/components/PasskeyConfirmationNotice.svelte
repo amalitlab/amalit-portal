@@ -41,7 +41,10 @@
     {/if}
   {:else if confirmation.kind === 'unavailable'}
     <p class="font-semibold">{s.unavailableHeading()}</p>
-    <p class="mt-1">{s.unavailable()}</p>
+    <p class="mt-1">{s.unavailable()}{#if confirmation.reason}{' '}{s.unavailableReasonGiven(confirmation.reason)}{/if}</p>
+  {:else if confirmation.kind === 'no-request'}
+    <p class="font-semibold">{s.noRequestHeading()}</p>
+    <p class="mt-1">{s.noRequest()}</p>
   {:else if confirmation.kind === 'registration'}
     <p class="font-semibold">{s.registrationHeading()}</p>
     <p class="mt-1">{s.registration()}</p>

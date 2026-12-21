@@ -34,6 +34,24 @@ describe('portal#3312 createUserApiKey', () => {
     expect(JSON.stringify(result)).not.toContain('"type":"error"');
   });
 
+  it.each(['IMPERSONATION', 'RUN', 'WORKER_SESSION', 'APP_KEY'] as const)('PASSKEY_CONFIRMATION_UNAVAILABLE (%s): unavailable with the reason, no key, no ceremony link, no error banner' , async (reason) => {
+    request.mockRejectedValueOnce(refusal({ code: 'PASSKEY_CONFIRMATION_UNAVAILABLE', reason }));
+    const result = data(await actions.create(create()));
+    expect(result.confirmation).toEqual({ kind: 'unavailable', reason });
+    expect(result.rawKey).toBeUndefined();
+    expect(result.success).toBeUndefined();
+    expect(JSON.stringify(result)).not.toContain('confirmations');
+    expect(JSON.stringify(result)).not.toContain('server words');
+    expect(JSON.stringify(result)).not.toContain('"type":"error"');
+  });
+
+  it('PASSKEY_CONFIRMATION_REQUIRED with no request id: a plain refusal, not pending and not unavailable', async () => {
+    request.mockRejectedValueOnce(refusal({ code: 'PASSKEY_CONFIRMATION_REQUIRED' }));
+    const result = data(await actions.create(create()));
+    expect(result.confirmation).toEqual({ kind: 'no-request' });
+    expect(result.rawKey).toBeUndefined();
+  });
+
   it('PASSKEY_REGISTRATION_REQUIRED: a passkey must be registered first', async () => {
     request.mockRejectedValueOnce(refusal({ code: 'PASSKEY_REGISTRATION_REQUIRED' }));
     expect(data(await actions.create(create())).confirmation).toEqual({ kind: 'registration' });
