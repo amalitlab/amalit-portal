@@ -12,8 +12,9 @@ import { SWITCHED_OFF_SINCE_PLAN } from './team-tools-since-plan';
  *
  * A pinned copy of the ruled list: a change to it is a new plan revision or a
  * Holger ruling, and the header above names the one this copy follows. Slice P2
- * (portal#1550) holds it equal to what S1's switch disabled at hadron-server
- * 99246d46, in hosted-mcp-tools.test.ts.
+ * (portal#1550) holds the server's switched-off set equal to this list, less
+ * `REMOVED_SINCE_PLAN`, plus `SWITCHED_OFF_SINCE_PLAN`, in hosted-mcp-tools.test.ts.
+ * It was equal to what S1's switch disabled at hadron-server 99246d46.
  *
  * The server's switch has moved since: `team-tools-since-plan.ts` records how (portal#3560).
  *
@@ -177,7 +178,7 @@ export const DISABLED_TEAM_TOOLS: ReadonlySet<string> = new Set([
 ]);
 
 /**
- * The disabled tools a text names each once: those on the ruled list and those switched off since. A name counts wherever it
+ * The disabled tools a text names, each once: those on the ruled list and those switched off since. A name counts wherever it
  * appears (a table, prose or a code span), because an agent reading the text
  * acts on all of them.
  */
