@@ -1,4 +1,4 @@
-# hadron-web
+# amalit-web
 
 SvelteKit SaaS frontend for [Amalit](https://us.amalit.ai) — a knowledge graph platform for AI agents.
 

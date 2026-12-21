@@ -7,7 +7,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { execFileSync } from 'node:child_process';
-import { callAgentChatLlm, type HadronTool } from '$lib/server/llm/agentChatLlm';
+import { callAgentChatLlm, type AmalitTool } from '$lib/server/llm/agentChatLlm';
 import {
   LEDGER_PATH, LIVE_DIR, LIVE_ENV, MAX_REQUESTS, claimMatrixRun, createGuard, fileLedger, redactDiagnostic, resolveGate,
   type GateDecision, type Guard, type Ledger, type Observation, type ProviderErrorType,
@@ -22,7 +22,7 @@ const HISTORY: Msg[] = [
   { role: 'assistant', content: 'Lovely! What space do you have?' },
   { role: 'user', content: 'A balcony about two meters wide.' },
 ];
-export const SYNTHETIC_RESPOND: HadronTool = {
+export const SYNTHETIC_RESPOND: AmalitTool = {
   name: 'respond',
   description: 'Respond to the user and extract data',
   parameters: {
@@ -36,7 +36,7 @@ export const SYNTHETIC_RESPOND: HadronTool = {
   },
 };
 
-export interface MatrixCase { id: string; branch: 'respond' | 'plain'; turn: 'welcome' | 'turn'; tools: HadronTool[] | null; messages: Msg[] }
+export interface MatrixCase { id: string; branch: 'respond' | 'plain'; turn: 'welcome' | 'turn'; tools: AmalitTool[] | null; messages: Msg[] }
 /** (a) welcome+respond, (b) history+respond, (c/d) the plain-branch controls. Order: the suspect first. */
 export const MATRIX: readonly MatrixCase[] = [
   { id: 'a-welcome-respond', branch: 'respond', turn: 'welcome', tools: [SYNTHETIC_RESPOND], messages: [] },

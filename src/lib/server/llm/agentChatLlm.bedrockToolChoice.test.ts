@@ -1,6 +1,6 @@
 /** #2031: real locked Bedrock SDK, synthetic credentials, intercepted transport only. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { callAgentChatLlm, RESPOND_ONCE_INSTRUCTION, type HadronTool } from './agentChatLlm.js';
+import { callAgentChatLlm, RESPOND_ONCE_INSTRUCTION, type AmalitTool } from './agentChatLlm.js';
 import { publicChatError } from './chatError.js';
 
 // AWS model-card Programmatic Access tables, read 2026-11-12. No derived aliases.
@@ -22,7 +22,7 @@ const SCHEMA = {
     offTrackReason: { type: 'string', description: 'If onTrack is false, explain why the conversation seems off-track' },
   }, required: ['message', 'onTrack'],
 };
-const TOOLS: HadronTool[] = [{ name: 'respond', description: 'Respond to the user and extract data', parameters: SCHEMA }];
+const TOOLS: AmalitTool[] = [{ name: 'respond', description: 'Respond to the user and extract data', parameters: SCHEMA }];
 const input = { message: 'fixture', onTrack: true, data: { undeclared: 42 }, next_stage: 'arbitrary' };
 const toolUse = (value: unknown = input, name = 'respond') => ({ toolUse: { toolUseId: 'fixture', name, input: value } });
 const reply = (content: unknown[]) => Response.json({ output: { message: { role: 'assistant', content } }, stopReason: 'tool_use', usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 } });
@@ -35,7 +35,7 @@ beforeEach(() => {
   vi.spyOn(console, 'warn').mockImplementation((...args) => { logs.push(args); });
 });
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
-const call = (model: string, messages: Array<{ role: 'user' | 'assistant'; content: string }> = [], tools: HadronTool[] | null = TOOLS, toolChoice: 'AUTO' | 'FORCED' = 'AUTO') => callAgentChatLlm({ provider: 'bedrock', apiKey: KEY, model, systemMessage: 'Stage prompt', tools, messages, toolChoice });
+const call = (model: string, messages: Array<{ role: 'user' | 'assistant'; content: string }> = [], tools: AmalitTool[] | null = TOOLS, toolChoice: 'AUTO' | 'FORCED' = 'AUTO') => callAgentChatLlm({ provider: 'bedrock', apiKey: KEY, model, systemMessage: 'Stage prompt', tools, messages, toolChoice });
 
 describe.each(LISTED)('%s Bedrock wire', model => {
   it.each([{ messages: [] }, { messages: [{ role: 'user' as const, content: 'hello' }] }])('auto request in welcome/history %#', async ({ messages }) => {

@@ -29,12 +29,12 @@ import type { AgentTaskParty, AgentTeamEvent } from './types';
 export type EventActorView =
   | { kind: 'party'; party: AgentTaskParty }
   | { kind: 'run'; runId: string }
-  | { kind: 'hadron' };
+  | { kind: 'platform' };
 
 export function eventActor(e: Pick<AgentTeamEvent, 'actor' | 'actorRunId'>): EventActorView {
   if (e.actor) return { kind: 'party', party: e.actor };
   if (e.actorRunId) return { kind: 'run', runId: e.actorRunId };
-  return { kind: 'hadron' };
+  return { kind: 'platform' };
 }
 
 /**

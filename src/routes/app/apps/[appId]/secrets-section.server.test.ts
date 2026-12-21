@@ -15,7 +15,7 @@ vi.mock('$lib/server/api', () => ({ gqlClient: () => ({ request }) }));
 
 const app = { id: 'app-1', name: 'Team', urn: 'hrn:app:acme.com:team', organizationId: null };
 const secret = { id: 's1', ownerType: 'app', ownerId: 'app-1', name: 'stripe-key', kind: 'generic', protected: true, currentVersion: 2, metadata: null, createdAt: '2026-11-01T00:00:00Z', createdBy: 'u1', updatedAt: '2026-11-02T00:00:00Z', updatedBy: 'u1' };
-const URL_ = 'https://hadron.example/secret-changes/r1';
+const URL_ = 'https://amalit.example/secret-changes/r1';
 const err = (extensions: Record<string, unknown>, message = 'x') => ({ response: { errors: [{ message, extensions }] }, request: { query: '', variables: {} } });
 const staged = () => err({ code: 'SECRET_PROTECTED_NEEDS_PASSKEY', requestId: 'r1', ceremonyUrl: URL_ });
 
@@ -35,7 +35,7 @@ const reads = (cr: unknown) => async (q: string) => {
   if (q === SECRET_CHANGE_REQUEST_QUERY) return { secretChangeRequest: cr };
 };
 
-beforeEach(() => { request.mockReset(); env.PUBLIC_SERVER_URL = 'https://hadron.example'; });
+beforeEach(() => { request.mockReset(); env.PUBLIC_SERVER_URL = 'https://amalit.example'; });
 
 describe('the section read', () => {
   it('reads nothing, and sets no header, unless the section is asked for', async () => {

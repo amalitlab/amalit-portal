@@ -534,7 +534,7 @@ export interface Worker {
  * Named `WorkerSession`, not `Session`, per the ratified vocabulary
  * (hadron-server#1034): a bare "session" is the general row, a WORKER session is
  * the subtype with a worker bound, and a CHAT session is the driver's own
- * conversation — which is not a Hadron entity at all, and which ending never
+ * conversation — which is not an Amalit entity at all, and which ending never
  * ends this.
  *
  * Deliberately carries no `worker`: the page already knows whose these are, and

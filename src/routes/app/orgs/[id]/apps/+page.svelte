@@ -23,7 +23,7 @@
   import { submittedForm } from '$lib/forms/submitted-form';
   import { t } from '$lib/i18n/t';
   import { installStrings } from '$lib/i18n/install-strings';
-  import type { App as HadronApp } from '$lib/types';
+  import type { App as AmalitApp } from '$lib/types';
   import type { PageData, ActionData } from './$types';
   import { deleteOrgAppSchema } from './schema';
 
@@ -54,8 +54,8 @@
 
   // portal#1068: a count only from an `ok` read. Hidden (not a manager), failed
   // and unknown are `undefined`, never 0: they sort last and render a dash.
-  const keyCountRead = (app: HadronApp) => data.keyCounts?.[app.id];
-  function activeKeyCount(app: HadronApp): number | undefined {
+  const keyCountRead = (app: AmalitApp) => data.keyCounts?.[app.id];
+  function activeKeyCount(app: AmalitApp): number | undefined {
     const r = keyCountRead(app);
     return r?.kind === 'ok' ? r.count : undefined;
   }
@@ -86,7 +86,7 @@
   // The settings columns a plain member's App answers null for (hadron-server#5661).
   const WITHHELD_COLUMNS = new Set(['identifyUserMethod', 'createUserPermission', 'sessionTimeoutSeconds', 'anonymousTtlDays']);
 
-  const columns: PortalColumnDef<HadronApp>[] = [
+  const columns: PortalColumnDef<AmalitApp>[] = [
     { accessorKey: 'name', header: t('org-apps.column.name', 'Name'), enableHiding: false, size: 180 }, // identity column
     { accessorKey: 'urn', header: t('org-apps.column.urn', 'URN'), size: 260 },
     { accessorFn: (row) => row.agent?.name ?? null, id: 'agent', header: t('org-apps.column.agent', 'Agent'), size: 150 },
@@ -104,7 +104,7 @@
     anonymousTtlDays: (v) => (v != null ? `${v}d` : '—'),
   };
 
-  const table = createSvelteTable<HadronApp>({
+  const table = createSvelteTable<AmalitApp>({
     get data() {
       return apps;
     },

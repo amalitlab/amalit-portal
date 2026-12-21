@@ -10,12 +10,12 @@
  * The real locked SDK over an intercepted fetch with a SYNTHETIC key; no provider call.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { callAgentChatLlm, type HadronTool } from './agentChatLlm.js';
+import { callAgentChatLlm, type AmalitTool } from './agentChatLlm.js';
 import { publicChatError } from './chatError.js';
 
 const KEY = 'sk-ant-api03-SYNTHETIC2049probeKEYabcdef0123456789';
 const MODEL = 'claude-sonnet-5-5';
-const RESPOND: HadronTool = {
+const RESPOND: AmalitTool = {
   name: 'respond',
   description: 'Respond to the user',
   parameters: { type: 'object', properties: { message: { type: 'string' } }, required: ['message'] },
@@ -59,7 +59,7 @@ async function settle<T>(turn: Promise<T>): Promise<void> {
   if (!done) throw new Error('the turn never settled');
 }
 
-const call = (extra: { respondTest?: true; tools?: HadronTool[] | null } = {}) =>
+const call = (extra: { respondTest?: true; tools?: AmalitTool[] | null } = {}) =>
   callAgentChatLlm({
     provider: 'anthropic', apiKey: KEY, model: MODEL, systemMessage: 'stage prompt',
     tools: extra.tools === undefined ? [RESPOND] : extra.tools, messages: MESSAGES,
@@ -96,7 +96,7 @@ describe('#2049 respondTest with no respond tool closes before the plain branch'
     ['no tools', []],
     ['only a tool that is not respond', [{ ...RESPOND, name: 'other' }]],
   ] as const)('%s: llmFailed, and no provider request is made', async (_t, tools) => {
-    const e = await call({ respondTest: true, tools: tools as HadronTool[] | null }).catch((x: unknown) => x);
+    const e = await call({ respondTest: true, tools: tools as AmalitTool[] | null }).catch((x: unknown) => x);
     expect(e).toBeInstanceOf(Error);
     expect(publicChatError(e).code).toBe('llmFailed');
     expect(seen).toHaveLength(0); // the plain branch would have sent one

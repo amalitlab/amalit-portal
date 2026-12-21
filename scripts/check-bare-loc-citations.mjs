@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * #781 — fail on a NEWLY ADDED bare-loc Hadron citation.
+ * #781 — fail on a NEWLY ADDED bare-loc Amalit citation.
  *
  * CLAUDE.md requires citations to be fully qualified
  * (`hrn:node:<root>:<memory>:<loc>`), because a bare `review:some-check`
@@ -43,7 +43,7 @@
  * have hidden it.
  */
 
-/** Hadron memory branch words that introduce a loc. */
+/** Amalit memory branch words that introduce a loc. */
 export const BRANCH_WORDS = ['review', 'findings', 'conventions', 'tasks', 'ops', 'specs'];
 
 /**
@@ -52,7 +52,7 @@ export const BRANCH_WORDS = ['review', 'findings', 'conventions', 'tasks', 'ops'
  * Structurally invisible to the branch-word pattern above, which is why the
  * gate could not see one: a spec loc starts with `cor` rather than a branch
  * word, and its tail is NUMERIC rather than `[a-z][a-z0-9-]*`. So the rule
- * CLAUDE.md states for every Hadron reference was enforced for node locs and
+ * CLAUDE.md states for every Amalit reference was enforced for node locs and
  * unenforced for the citations that carry platform law — #814 added SEVEN bare
  * `cor:dmo:060:12` refs and CI passed every time.
  *
@@ -128,7 +128,7 @@ function isQualified(line, index) {
  *
  * 1. **Prose only.** A citation lives in a comment or a markdown file. A loc in
  *    executable code is a value under test. This is what #781's title says —
- *    *source COMMENTS cite Hadron nodes by bare loc*.
+ *    *source COMMENTS cite Amalit nodes by bare loc*.
  * 2. **Not a single-quoted value.** Files documenting URN forms list them as
  *    `- bare loc: 'review:x'`. Qualifying one makes the label lie about its own
  *    example. Real citations here use backticks or bare parens.
@@ -402,7 +402,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     // `file=`/`line=`/`col=` is what turns a log entry into a jump target.
     for (const f of findings) {
       console.error(
-        `::error file=${f.file},line=${f.lineNumber},col=${f.column}::Bare-loc Hadron citation \`${f.citation}\` — use the fully-qualified form (hrn:node:<root>:<memory>:<loc>). A bare loc does not say which memory it belongs to once pasted elsewhere. See #781.`,
+        `::error file=${f.file},line=${f.lineNumber},col=${f.column}::Bare-loc Amalit citation \`${f.citation}\` — use the fully-qualified form (hrn:node:<root>:<memory>:<loc>). A bare loc does not say which memory it belongs to once pasted elsewhere. See #781.`,
       );
     }
     console.error(

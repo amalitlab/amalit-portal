@@ -153,7 +153,7 @@ try {
         if (mode === 'resolved') {
           // Emulate engines without field-sizing. A long origin must remain
           // manually scrollable, rather than hide its final wrapped lines.
-          const longUrl = `https://portal.staging.example-hadron-memory.com/invite/${'long-origin-control-'.repeat(16)}`;
+          const longUrl = `https://portal.staging.example-amalit-memory.com/invite/${'long-origin-control-'.repeat(16)}`;
           await page.evaluate(url => window.fixture.replace(url), longUrl);
           const fallback = page.getByRole('textbox', { name: 'Invitation link', exact: true });
           await fallback.evaluate(el => { el.style.setProperty('field-sizing', 'fixed'); el.scrollTop = 0; });

@@ -84,7 +84,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   // Spec 017: scope defaults to 'private' per FR-003.
   const scope: 'private' | 'shared' = body.scope === 'shared' ? 'shared' : 'private';
 
-  // 1. Create the chat in Hadron — provisions the user memory and opens the first stage.
+  // 1. Create the chat in Amalit — provisions the user memory and opens the first stage.
   let chatId: string;
   let conversationName: string | null;
   let stageName: string | null;

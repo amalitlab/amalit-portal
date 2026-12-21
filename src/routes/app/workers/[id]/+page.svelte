@@ -69,7 +69,7 @@
     // disclosure triangle should carry.
     { id: 'briefing', label: t('worker.tabs.briefing', 'Boot briefing') },
     // "Worker sessions", never a bare "Sessions": a reader could take that to
-    // mean their own chat sessions, which are not Hadron entities at all
+    // mean their own chat sessions, which are not Amalit entities at all
     // (hadron-server#1034). The tab is always present — an unavailable or empty
     // list is information, and hiding the tab would hide that.
     { id: 'sessions', label: t('worker.tabs.sessions', 'Worker sessions') },
@@ -679,7 +679,7 @@
     <div id="panel-sessions" role="tabpanel" aria-labelledby="tab-sessions" tabindex="0" class="space-y-6 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500">
     <!-- ───────── WORKER SESSIONS (#737) ─────────
          "Worker sessions", never a bare "Sessions" heading: a reader could take
-         that to mean their own chat sessions, which are not Hadron entities at
+         that to mean their own chat sessions, which are not Amalit entities at
          all (hadron-server#1034). -->
     <section class="space-y-3">
       <div>
