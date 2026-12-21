@@ -3,7 +3,7 @@ import { parseUrn, parseSecretUrnV2, UrnParseError } from './parse-urn';
 
 /**
  * portal#2108 (S0b): the App secret URN, through this repo's own entry point.
- * The grammar lives in @hadron-memory/urn-lib-js (hrn:node:hadronmemory.com:specs:cor:urn:010:01, "libs learn it
+ * The grammar lives in @amalit/urn-lib-js (hrn:node:hadronmemory.com:specs:cor:urn:010:01, "libs learn it
  * first"); these pins prove the pinned release is the one the portal needs, not the grammar itself.
  */
 describe('portal#2108: App secret URN via the urn-lib-js shim', () => {

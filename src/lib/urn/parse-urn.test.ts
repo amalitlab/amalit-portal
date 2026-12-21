@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import corpus from '@hadron-memory/urn-lib-js/fixtures/corpus.json';
+import corpus from '@amalit/urn-lib-js/fixtures/corpus.json';
 import * as urn from './parse-urn';
 import {
   parseDisplayUrn as parseUrn,
