@@ -27,6 +27,7 @@ const EXPECTED_SURFACES = [
   'lib/components/ChatThread.svelte',
   'lib/components/NodeDiscussion.svelte',
   'lib/components/TeamChatThread.svelte',
+  'lib/components/agent-tasks/TaskDescription.svelte',
   'lib/components/agent-tester/PersonaScript.svelte',
   'routes/app/agents/[id]/test/+page.svelte',
   'routes/app/workers/[id]/+page.svelte',
