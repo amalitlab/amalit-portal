@@ -13,6 +13,7 @@
   import BootApproveOwner from './BootApproveOwner.svelte';
   import BootReadBackNotice from './BootReadBackNotice.svelte';
   import StartBootSource from './StartBootSource.svelte';
+  import type { InstallState, UnusableReason } from './install-state';
   import AgentInheritanceSettings from '$lib/components/AgentInheritanceSettings.svelte';
   import AgentExtendedBy from '$lib/components/AgentExtendedBy.svelte';
   import type { NodeMenuAction } from '$lib/components/NodeActionsMenu.svelte';
@@ -110,7 +111,7 @@
   const orgSystemMemories = $derived((data as any).orgSystemMemories ?? []);
   // Apps this agent is installed into (built server-side from the AppAgent join).
   const installedApps = $derived(
-    (data as { installedApps?: Array<{ id: string; name: string; urn: string; orgId: string }> })
+    (data as { installedApps?: Array<{ id: string; name: string; urn: string; orgId: string; install?: InstallState }> })
       .installedApps ?? [],
   );
   // The loader reads the Apps list in two calls; a failed call is not an empty
@@ -946,6 +947,8 @@
     orgId: string | null;
     /** Null for a personal (org-less) App, or an org this user is not a member of. */
     orgName: string | null;
+    /** portal#3417: the server's answer about this install. A row without one is unchecked, never usable. */
+    install: InstallState;
   }
 
   const navOrgs = $derived((data as { navOrgs?: OrgSummary[] }).navOrgs ?? []);
@@ -957,6 +960,7 @@
       urn: a.urn,
       orgId: a.orgId || null,
       orgName: a.orgId ? (names.get(a.orgId) ?? null) : null,
+      install: a.install ?? { kind: 'unchecked' },
     }));
   });
   // Only orgs that own at least one of this agent's Apps can narrow the list.
@@ -976,10 +980,32 @@
       : t('agent.apps.org-personal', 'Personal');
   }
 
+  const UNUSABLE_REASON_TEXT: Record<UnusableReason, () => string> = {
+    APP_UNINSTALLED: () => t('agent.apps.status.app-uninstalled', 'Not usable: the App is uninstalled'),
+    LICENSE_UNAVAILABLE: () => t('agent.apps.status.license-unavailable', 'Not usable: no valid licence for this Agent. An admin of the App’s organization, or the owner of a personal App, can see why'),
+    LICENSE_MISSING: () => t('agent.apps.status.license-missing', 'Not usable: no licence for this Agent'),
+    LICENSE_REVOKED: () => t('agent.apps.status.license-revoked', 'Not usable: the licence was revoked'),
+    LICENSE_EXPIRED: () => t('agent.apps.status.license-expired', 'Not usable: the licence has expired'),
+    LICENSE_NOT_YET_ACTIVE: () => t('agent.apps.status.license-not-yet-active', 'Not usable: the licence is not active yet'),
+    // One server value covers both causes, so the row names both.
+    OWNER_NOT_ELIGIBLE: () => t('agent.apps.status.owner-not-eligible', 'Not usable: the App’s owner is not a current member of the Agent’s organization, or the Agent is not shared with that organization'),
+  };
+
+  function installStatusText(s: InstallState): string {
+    switch (s.kind) {
+      case 'usable': return '';
+      case 'unusable': return s.reason ? UNUSABLE_REASON_TEXT[s.reason]() : t('agent.apps.status.unusable', 'Not usable');
+      case 'hidden': return t('agent.apps.status.hidden', 'The state is not shown to you');
+      case 'unchecked': return t('agent.apps.status.unchecked', 'Could not be checked');
+    }
+  }
+
   const appColumns: PortalColumnDef<AgentAppRow>[] = [
     { accessorKey: 'name', header: 'Name', enableHiding: false, size: 240 }, // identity column
     { accessorKey: 'urn', header: 'URN', size: 340 },
     { accessorFn: (a) => appOrgLabel(a), id: 'org', header: 'Organization', size: 200 },
+    // portal#3417: what the server answered about this Agent's install in the App; a usable install says nothing extra.
+    { accessorFn: (a) => installStatusText(a.install), id: 'status', header: 'Status', size: 320 },
   ];
 
   const appsTable = createSvelteTable<AgentAppRow>({
@@ -1534,6 +1560,13 @@
               <Urn value={a.urn} type="app" size={10} />
             {:else if cell.column.id === 'org'}
               <span class="block truncate {a.orgName ? '' : 'text-zinc-500'}" title={a.orgName ? appOrgLabel(a) : undefined}>{appOrgLabel(a)}</span>
+            {:else if cell.column.id === 'status'}
+              <!-- portal#3417: a usable install says nothing; every other answer, a null and a failed read included, says its own words. -->
+              {#if a.install.kind !== 'usable'}
+                <span
+                  class="block whitespace-normal {a.install.kind === 'unusable' ? 'text-red-600 dark:text-red-400' : 'text-zinc-500 dark:text-zinc-400'}"
+                >{installStatusText(a.install)}</span>
+              {/if}
             {/if}
           {/snippet}
         </DataTable>
