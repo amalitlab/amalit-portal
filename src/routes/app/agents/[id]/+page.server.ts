@@ -115,13 +115,16 @@ type ResetContextState = { kind: 'ok'; value: boolean } | { kind: 'absent' } | {
 /**
  * portal#3417: one install-state read, App id to state. Null when the read failed for any reason, a server without the
  * field (a refused document) included: the rows then say the state could not be checked. It is never an empty map,
- * which would read as every App being hidden.
+ * which would read as every App being hidden. Anything but a refused document is logged (portal#3588).
  */
 async function fetchInstallState(client: GraphQLClient, document: string, agentId: string): Promise<Map<string, InstallState> | null> {
   try {
     const items = await fetchAllItems<{ id: string; agentInstallation: InstallAnswer | null }>(client, document, 'apps', { agentRef: agentId });
     return new Map(items.map((a) => [a.id, classifyInstall(a.agentInstallation ?? null)]));
-  } catch {
+  } catch (e) {
+    // portal#3588: the rows say "could not be checked" either way; a server that lacks the field is expected, anything
+    // else (a timeout, a resolver error) is logged so it is not invisible.
+    if (extractGqlErrorCode(e) !== 'GRAPHQL_VALIDATION_FAILED') console.error(`[agent ${agentId}] install state read failed; the rows stay unchecked:`, e);
     return null;
   }
 }
