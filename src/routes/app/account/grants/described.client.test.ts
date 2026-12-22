@@ -41,6 +41,21 @@ describe('a described grant on My grants', () => {
   });
 });
 
+describe('several described grants on My grants', () => {
+  it('each block is named by its own row, so a screen reader hears them apart (portal#3605)', () => {
+    const app = { id: 'app-1', name: 'Acme', urn: 'hrn:app:acme' };
+    const rows = [
+      grant({ id: 'g1', action: 'act.described', values: { act: 'first words' }, app, appStatus: 'ok', createdAt: '2026-12-20T09:00:00Z' }),
+      grant({ id: 'g2', action: 'act.described', values: { act: 'second words' }, app, appStatus: 'ok', createdAt: '2026-12-21T09:00:00Z' }),
+    ];
+    m = mountComponent(Page as never, { data: { unavailable: false, grants: rows } } as never);
+    const names = [...m.target.querySelectorAll('[data-testid="described-words"]')].map((el) => el.getAttribute('aria-label'));
+    expect(names).toHaveLength(2);
+    for (const n of names) expect(n).toMatch(/^Described in words: Acme, requested /);
+    expect(names[0]).not.toBe(names[1]);
+  });
+});
+
 describe('a described grant whose words cannot be read', () => {
   it('says so in the cell instead of showing JSON', () => {
     const t = mount({ action: 'act.described', values: { act: 5 } });
