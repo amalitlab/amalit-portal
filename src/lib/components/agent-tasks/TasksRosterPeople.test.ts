@@ -67,6 +67,17 @@ describe('the People section of the team report', () => {
     expect(at('Bravo Person')).toBeLessThan(at('Charlie Person'));
   });
 
+  it('Oldest is the greatest age among the listed tasks, and each row carries its own age', () => {
+    const body = html({
+      people: [person({ openTaskCount: 2, tasks: [task({ id: 'a', title: 'Newer task', ageSeconds: 100 }), task({ id: 'b', title: 'Older task', ageSeconds: 900 })] })],
+      peopleTotal: 1, peopleTruncated: false,
+    });
+    expect(body).toContain('assigned 1m 40s ago');
+    expect(body).toContain('assigned 15m ago');
+    expect(body).toMatch(/>15m<\/span>/); // the Oldest cell: the max (900 s), not the first or the min
+    expect(body).not.toMatch(/>1m 40s<\/span>/);
+  });
+
   it('says how long ago the task was assigned, not "old" after a state word', () => {
     const body = html({ people: [person()], peopleTotal: 1, peopleTruncated: false });
     expect(body).toContain('assigned 1d 2h ago');

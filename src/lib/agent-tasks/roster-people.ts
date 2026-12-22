@@ -10,7 +10,7 @@ import type { TeamRoster, TeamRosterPerson } from './types';
  *   - `[]` with a NULL total: the reader may not read the App's tasks, so the answer
  *     discloses nothing, and "no one holds a task" would be a claim the page cannot make;
  *   - `[]` with a total of 0: the reader may read, and nobody holds an open task.
- * The order, the totals and the cut flags are the server's; nothing is recounted or re-sorted here.
+ * The order, the totals and the cut flags are the server's; nothing is recounted, and the table's default sort (Oldest, descending, stable) reproduces the server's order.
  */
 export type RosterPeopleView =
   | { kind: 'hidden' }
