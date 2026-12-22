@@ -17,6 +17,7 @@ import {
   TASK_REVIEW_EVENTS_QUERY,
   TEAM_COMPOSITION_QUERY,
   TEAM_ROSTER_QUERY,
+  TEAM_ROSTER_PEOPLE_QUERY,
 } from '$lib/server/queries';
 import { rosterOf } from '$lib/withheld';
 import { REVIEW_EVENT_TYPES, reviewFacts, type PullRequestReadiness, type TaskReviewOutcome } from '$lib/agent-tasks/review';
@@ -292,7 +293,8 @@ export async function loadAncestors(
 
 export async function loadRoster(client: GraphQLClient, appRef: string): Promise<TaskRead<TeamRoster>> {
   try {
-    const r = await client.request<{ teamRoster: TeamRoster }>(TEAM_ROSTER_QUERY, { appRef });
+    // portal#3594: the Roster view also reads the people list.
+    const r = await client.request<{ teamRoster: TeamRoster }>(TEAM_ROSTER_PEOPLE_QUERY, { appRef });
     return { kind: 'ok', value: r.teamRoster };
   } catch (e) {
     return classify(e, `roster read for ${appRef}`);

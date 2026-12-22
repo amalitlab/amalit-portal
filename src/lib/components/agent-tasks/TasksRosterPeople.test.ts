@@ -11,6 +11,8 @@ const person = (over: Partial<TeamRosterPerson> = {}): TeamRosterPerson => ({
 });
 const html = (roster: Record<string, unknown>) =>
   render(TasksRosterPeople, { props: { roster, basePath: '/app/apps/a1' } }).body;
+/** Svelte's hydration markers are comments; "nothing rendered" is no element and no text. */
+const visible = (roster: Record<string, unknown>) => html(roster).replace(/<!--.*?-->/g, '').trim();
 
 describe('the People section of the team report', () => {
   it('shows each person once: name, then the URN, with their open tasks and the age of each', () => {
@@ -46,8 +48,8 @@ describe('the People section of the team report', () => {
   });
 
   it('an absent field and a reader who may not read the tasks render nothing at all', () => {
-    expect(html({}).trim()).toBe('');
-    expect(html({ people: [], peopleTotal: null, peopleTruncated: false }).trim()).toBe('');
+    expect(visible({})).toBe('');
+    expect(visible({ people: [], peopleTotal: null, peopleTruncated: false })).toBe('');
   });
 
   it('never prints an email or the raw user id', () => {

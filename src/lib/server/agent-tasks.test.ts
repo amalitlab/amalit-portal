@@ -5,7 +5,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GraphQLClient } from 'graphql-request';
-import { AGENT_TASK_DETAIL_QUERY, APP_PEOPLE_QUERY, AGENT_ALARMS_QUERY, AGENT_ALARMS_IN_EFFECT_QUERY, AGENT_TASK_ANCESTOR_QUERY, AGENT_TASK_EVENTS_QUERY, AGENT_TASK_REF_QUERY, AGENT_TASKS_BOARD_QUERY, TASK_ALARMS_IN_EFFECT_QUERY, PULL_REQUEST_READINESS_QUERY, TASK_REVIEW_EVENTS_QUERY, TEAM_ROSTER_QUERY } from '$lib/server/queries';
+import { AGENT_TASK_DETAIL_QUERY, APP_PEOPLE_QUERY, AGENT_ALARMS_QUERY, AGENT_ALARMS_IN_EFFECT_QUERY, AGENT_TASK_ANCESTOR_QUERY, AGENT_TASK_EVENTS_QUERY, AGENT_TASK_REF_QUERY, AGENT_TASKS_BOARD_QUERY, TASK_ALARMS_IN_EFFECT_QUERY, PULL_REQUEST_READINESS_QUERY, TASK_REVIEW_EVENTS_QUERY, TEAM_ROSTER_QUERY, TEAM_ROSTER_PEOPLE_QUERY } from '$lib/server/queries';
 import { loadWriteCandidates, ALARMS_PAGE_SIZE, BOARD_PAGE_SIZE, HISTORY_LIMIT, loadAlarms, loadAncestors, loadBoard, loadHistory, loadReview, loadRoster, loadTree, loadTaskAlarmsInEffect, TASK_ALARMS_PAGE_SIZE, TASK_ALARMS_MAX_PAGES, hydrateTaskRefs, canonicalTaskId, HYDRATE_CONCURRENCY } from './agent-tasks';
 import { selectsFieldPath } from '$lib/test/graphql-selection';
 
@@ -217,7 +217,10 @@ describe('slice 2: roster, titles and alarms', () => {
   it('the roster read keeps the three outcomes', async () => {
     request.mockResolvedValueOnce({ teamRoster: { asOf: 'x', workers: [] } });
     expect(await loadRoster(client, 'app-1')).toEqual({ kind: 'ok', value: { asOf: 'x', workers: [] } });
-    expect(request).toHaveBeenCalledWith(TEAM_ROSTER_QUERY, { appRef: 'app-1' });
+    // portal#3594: the Roster view reads the people list too; the picker read (TEAM_ROSTER_QUERY) does not.
+    expect(request).toHaveBeenCalledWith(TEAM_ROSTER_PEOPLE_QUERY, { appRef: 'app-1' });
+    expect(TEAM_ROSTER_PEOPLE_QUERY).toContain('people {');
+    expect(TEAM_ROSTER_QUERY).not.toContain('people');
     request.mockRejectedValueOnce(gqlError('APP_NOT_FOUND'));
     expect(await loadRoster(client, 'app-1')).toEqual({ kind: 'not-participant' });
     request.mockRejectedValueOnce(new Error('down'));

@@ -27,6 +27,7 @@
   import TaskRef from './TaskRef.svelte';
   import NotParticipant from './NotParticipant.svelte';
   import PartyLabel from './PartyLabel.svelte';
+  import TasksRosterPeople from './TasksRosterPeople.svelte';
 
   let {
     roster,
@@ -242,4 +243,5 @@
       {/if}
     {/snippet}
   </DataTable>
+  <TasksRosterPeople roster={roster.value} {basePath} />
 {/if}
