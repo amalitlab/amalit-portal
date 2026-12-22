@@ -34,20 +34,30 @@ try {
 
   for (const theme of ['light', 'dark']) {
     const dark = theme === 'dark';
-    const page = await browser.newPage({ viewport: { width: 640, height: 400 } });
-    const errors = [];
-    page.on('pageerror', (e) => errors.push(e.message));
-    await page.route('**/__command_bar_fixture', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Command bar fixture</title>' }));
-    const response = await page.goto(new URL('/__command_bar_fixture', origin).href);
-    assert.equal(response?.status(), 200, `${theme}: the inert fixture document did not load`);
-    await page.evaluate(async ({ css, dark, harness }) => {
-      document.head.innerHTML = `<style>${css}</style>`;
-      document.documentElement.classList.toggle('dark', dark);
-      document.body.className = dark ? 'bg-zinc-900 p-4' : 'bg-white p-4';
-      document.body.innerHTML = '<div id="fixture"></div>';
-      const h = await import(/* @vite-ignore */ harness);
-      h.mountCommandBar(document.getElementById('fixture'), dark);
-    }, { css, dark, harness: HARNESS });
+    let errors = [];
+    // portal#3591: a Vite re-optimisation can reload the page while it opens; `openFixture` drops that page and opens again.
+    const page = await reloads.openFixture(async () => {
+      const opened = await browser.newPage({ viewport: { width: 640, height: 400 } });
+      errors = [];
+      try {
+        opened.on('pageerror', (e) => errors.push(e.message));
+        await opened.route('**/__command_bar_fixture', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Command bar fixture</title>' }));
+        const response = await opened.goto(new URL('/__command_bar_fixture', origin).href);
+        assert.equal(response?.status(), 200, `${theme}: the inert fixture document did not load`);
+        await opened.evaluate(async ({ css, dark, harness }) => {
+          document.head.innerHTML = `<style>${css}</style>`;
+          document.documentElement.classList.toggle('dark', dark);
+          document.body.className = dark ? 'bg-zinc-900 p-4' : 'bg-white p-4';
+          document.body.innerHTML = '<div id="fixture"></div>';
+          const h = await import(/* @vite-ignore */ harness);
+          h.mountCommandBar(document.getElementById('fixture'), dark);
+        }, { css, dark, harness: HARNESS });
+      } catch (e) {
+        await opened.close().catch(() => {});
+        throw e;
+      }
+      return opened;
+    }, { label: `command bar hint ${theme}` });
     const input = page.getByRole('combobox');
     await input.click();
     await input.pressSequentially('open ');
