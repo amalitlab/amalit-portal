@@ -158,3 +158,12 @@ describe('loadAppKeyScopes', () => {
     expect(tickers.APP_KEY_SCOPES_QUERY).toMatch(/scopes/);
   });
 });
+
+describe('actor selections carry handle (portal#3598)', () => {
+  it('the owner and every creator selection ask for handle, so the fallback has it to use', () => {
+    expect(tickers.APP_TICKERS_QUERY).toMatch(/owner \{[^}]*\bhandle\b[^}]*\}/);
+    expect(tickers.TICKER_QUERY).toMatch(/owner \{[^}]*\bhandle\b[^}]*\}/);
+    expect(tickers.TICKER_SUBSCRIBERS_QUERY).toMatch(/createdBy \{[^}]*\bhandle\b[^}]*\}/);
+    expect(tickers.WORKER_WAKE_SETTINGS_QUERY).toMatch(/createdBy \{[^}]*\bhandle\b[^}]*\}/);
+  });
+});
