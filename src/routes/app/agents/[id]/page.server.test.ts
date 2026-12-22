@@ -1361,6 +1361,36 @@ describe('/app/agents/[id] — add a bundled agent (#1173)', () => {
     expect(r.bundleCandidatesError).toBe(true);
   });
 
+  it.each([
+    ['the licensed read fails', { orgAgents: { error: new Error('boom') } }],
+    ['the licensed read answers no organization', { orgAgents: { data: { organization: null } }, ownedOrgAgents: { data: { organization: { id: 'org-a', agents: [helper] } } } }],
+    ['the owned read answers no organization', { orgAgents: { data: { organization: { id: 'org-a', agentOrgGrants: [] } } }, ownedOrgAgents: { data: { organization: null } } }],
+    ['the owned read answers no agents field', { orgAgents: { data: { organization: { id: 'org-a', agentOrgGrants: [] } } }, ownedOrgAgents: { data: { organization: { id: 'org-a' } } } }],
+    ['the licensed read answers no grants field', { orgAgents: { data: { organization: { id: 'org-a' } } }, ownedOrgAgents: { data: { organization: { id: 'org-a', agents: [helper] } } } }],
+  ])('%s: reported, never a shorter picker (portal#3382)', async (_name, opts) => {
+    routeMock({
+      agent: { data: { agent: agentInA } },
+      myOrgs: { data: { organizations: [{ ...orgA, members: [{ id: 'm-viewer', role: 'ADMIN', user: { id: 'viewer' } }] }] } },
+      ...(opts as object),
+    });
+    const event = ev({ agentId: 'agent-aaa' });
+    Object.assign(event.locals, { user: { id: 'viewer' } });
+    const r = (await (await importLoad())(event)) as { bundleCandidates: unknown[]; bundleCandidatesError: boolean };
+    expect(r.bundleCandidates).toEqual([]);
+    expect(r.bundleCandidatesError).toBe(true);
+  });
+
+  it('a failed read is logged with which read it was (portal#3382)', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      await loadCandidates({ error: new Error('boom') });
+      const said = warn.mock.calls.map((c) => String(c[0]));
+      expect(said.some((m) => m.includes('[agent-bundled] licensed agents fetch failed'))).toBe(true);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
   it('a refusing candidates request costs the add control, not the page', async () => {
     const r = await loadCandidates({ error: new Error('boom') });
     expect(r.bundleCandidates).toEqual([]);

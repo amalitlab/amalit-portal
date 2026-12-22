@@ -385,21 +385,28 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
       withTimeout(
         client
           .request<{ organization: Pick<OrgAgentPool, 'agents'> | null }>(APP_ORG_AGENTS_QUERY, { ref: org.id })
-          .then((r) => (r.organization ? r.organization.agents : null)),
+          .then((r) => r.organization?.agents ?? null),
         OPTIONAL_LIST_TIMEOUT_MS,
         null,
-      ).catch(() => null),
+      ).catch((e) => {
+        console.warn(`[agent-bundled] owned agents fetch failed for ${agentId}:`, e);
+        return null;
+      }),
       withTimeout(
         client
           .request<{ organization: Pick<OrgAgentPool, 'agentOrgGrants'> | null }>(APP_ORG_AGENT_GRANTS_QUERY, { ref: org.id })
-          .then((r) => (r.organization ? r.organization.agentOrgGrants ?? [] : null)),
+          .then((r) => r.organization?.agentOrgGrants ?? null),
         OPTIONAL_LIST_TIMEOUT_MS,
         null,
-      ).catch(() => null),
+      ).catch((e) => {
+        console.warn(`[agent-bundled] licensed agents fetch failed for ${agentId}:`, e);
+        return null;
+      }),
     ]);
+    // A list the server did not answer (a refusal, a timeout, no organization, no field) is an error, never "none".
     bundleCandidatesError = owned === null || granted === null;
-    if (!bundleCandidatesError) {
-      bundleCandidates = mergeInstallableAgents({ agents: owned ?? [], agentOrgGrants: granted ?? [] })
+    if (owned !== null && granted !== null) {
+      bundleCandidates = mergeInstallableAgents({ agents: owned, agentOrgGrants: granted })
         .filter((a) => a.id !== agentId && !importedIds.has(a.id));
     }
   }
