@@ -78,4 +78,17 @@ describe('hadron-instructions.md sends team workers to the CLI (#1496)', () => {
   it('says a CLI session id is passed as `session` for attribution', () => {
     expect(instructions).toMatch(/pass its id as `session`/);
   });
+
+  // portal#3579: which config file holds the memory URN, as a short list rather than one sentence with three rules.
+  it('says which config file takes the memory URN, as a list, including when both folders exist', () => {
+    const at = instructions.indexOf('When setting the active memory');
+    const section = instructions.slice(at, instructions.indexOf('###', at));
+    const items = section.split('\n').filter((l) => l.startsWith('- '));
+    expect(items).toHaveLength(3);
+    expect(items[0]).toContain('`.amalit/config.yml`');
+    expect(items[1]).toContain('`.hadron/config.yml`');
+    expect(items[2]).toMatch(/both folders/);
+    expect(items[2]).toContain('`.amalit/config.yml`');
+    expect(items[2]).toMatch(/leave `\.hadron\/config\.yml` as it is/);
+  });
 });

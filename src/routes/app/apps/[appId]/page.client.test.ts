@@ -26,6 +26,7 @@ import JSZip from 'jszip';
 import { firstPopulatedStatusText } from '$lib/test/firstPopulatedStatusText';
 import { APP_KEY_SCOPES } from '$lib/app-key-scopes';
 
+const originalObjectUrls = { create: URL.createObjectURL, revoke: URL.revokeObjectURL };
 const mounted: Array<Mounted<Record<string, unknown>>> = [];
 afterEach(() => {
   while (mounted.length) mounted.pop()!.unmount();
@@ -2951,13 +2952,13 @@ describe('App AI configuration readback lifecycle', () => {
 describe('Client tab: a refused key mint (#1068)', () => {
   const MANAGERS_ONLY = 'Only people who manage this App can mint, revoke and scope its keys: its owners and, for an organization’s App, that organization’s owners and admins.';
 
-  async function mountClient(fetchImpl: (url: string) => Promise<Response>) {
+  async function mountClient(fetchImpl: (url: string) => Promise<Response>, user: Record<string, unknown> = { id: 'u1' }) {
     setStubPage('https://example.test/app/apps/a1?tab=client', { appId: 'a1' });
     window.history.replaceState({}, '', '/app/apps/a1?tab=client');
     vi.stubGlobal('fetch', vi.fn(fetchImpl));
     const data = await pageData();
     const m = mountComponent(Page as never, {
-      data: { ...data, app: { ...data.app, agentTools: ['CLAUDE_CODE'] }, user: { id: 'u1' }, initialTab: 'client' },
+      data: { ...data, app: { ...data.app, agentTools: ['CLAUDE_CODE'] }, user, initialTab: 'client' },
       form: null,
     } as never) as Mounted<Record<string, unknown>>;
     mounted.push(m);
@@ -2968,6 +2969,10 @@ describe('Client tab: a refused key mint (#1068)', () => {
     flushSync();
     return m.target;
   }
+  /** The download makes and revokes a blob URL; jsdom has neither. Stubbed on the global, which afterEach restores. */
+  function stubObjectUrls() {
+    vi.stubGlobal('URL', Object.assign(class extends URL {}, { createObjectURL: () => 'blob:setup', revokeObjectURL: () => {} }));
+  }
   function downloadButton(target: HTMLElement) {
     return [...target.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.includes('Download setup files'))!;
   }
@@ -2975,10 +2980,7 @@ describe('Client tab: a refused key mint (#1068)', () => {
   it('the downloaded plugin names its owner and homepage', async () => {
     const zipped = vi.spyOn(JSZip.prototype, 'file');
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
-    URL.createObjectURL ??= () => '';
-    URL.revokeObjectURL ??= () => {};
-    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:setup');
-    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    stubObjectUrls();
     const target = await mountClient(async () =>
       new Response(JSON.stringify({ rawKey: 'test-key' }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
     downloadButton(target).click();
@@ -2996,10 +2998,7 @@ describe('Client tab: a refused key mint (#1068)', () => {
   it('the bundle writes its folder as .amalit/ and names no .hadron/ path anywhere', async () => {
     const zipped = vi.spyOn(JSZip.prototype, 'file');
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
-    URL.createObjectURL ??= () => '';
-    URL.revokeObjectURL ??= () => {};
-    vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:setup');
-    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => {});
+    stubObjectUrls();
     const target = await mountClient(async () =>
       new Response(JSON.stringify({ rawKey: 'test-key' }), { status: 200, headers: { 'Content-Type': 'application/json' } }));
     downloadButton(target).click();
@@ -3024,6 +3023,29 @@ describe('Client tab: a refused key mint (#1068)', () => {
     // The instructions an agent reads name the new config path and which folder wins.
     expect(files.get('.amalit/INSTRUCTIONS.md')).toContain('`.amalit/config.yml`');
     expect(files.get('.amalit/INSTRUCTIONS.md')).toContain('`.amalit` is the one that is read');
+  });
+
+  // portal#3579: the download tests above stub the URL statics; afterEach must put them back. (jsdom has both
+  // natively, so the old `??=` was a no-op here and only the spies changed them: this pins that nothing is left behind.)
+  it('leaves URL.createObjectURL and URL.revokeObjectURL as it found them', () => {
+    expect(URL.createObjectURL).toBe(originalObjectUrls.create);
+    expect(URL.revokeObjectURL).toBe(originalObjectUrls.revoke);
+  });
+
+  // portal#3579 (BLIND F8): a quote in the person's email or GitHub name must not end the YAML string early.
+  it('writes config.yml with the email and GitHub name escaped as YAML strings', async () => {
+    const zipped = vi.spyOn(JSZip.prototype, 'file');
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+    stubObjectUrls();
+    const target = await mountClient(
+      async () => new Response(JSON.stringify({ rawKey: 'test-key' }), { status: 200, headers: { 'Content-Type': 'application/json' } }),
+      { id: 'u1', name: 'ada', email: 'a"b\\c@x.test', githubUsername: 'x"y' },
+    );
+    downloadButton(target).click();
+    await vi.waitFor(() => expect(zipped.mock.calls.some((c) => String(c[0]) === '.amalit/config.yml')).toBe(true));
+    const yml = String(zipped.mock.calls.find((c) => String(c[0]) === '.amalit/config.yml')![1]);
+    expect(yml).toContain('  email: "a\\"b\\\\c@x.test"');
+    expect(yml).toContain('  github_username: "x\\"y"');
   });
 
   it('shows the server’s refusal copy, not a generic alert', async () => {
