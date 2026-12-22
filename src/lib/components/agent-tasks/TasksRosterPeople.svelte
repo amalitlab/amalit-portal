@@ -24,7 +24,7 @@
     personUrn,
     rosterPeopleView,
   } from '$lib/agent-tasks/roster-people';
-  import type { TeamRoster, TeamRosterPerson } from '$lib/agent-tasks/types';
+  import type { AgentTaskRow, TeamRoster, TeamRosterPerson } from '$lib/agent-tasks/types';
 
   let { roster, basePath }: { roster: Pick<TeamRoster, 'people' | 'peopleTotal' | 'peopleTruncated'>; basePath: string } = $props();
 
@@ -72,6 +72,27 @@
   });
 </script>
 
+  {#snippet taskList(p: TeamRosterPerson)}
+    <div class="flex min-w-0 flex-col gap-1 text-sm">
+      <ul class="flex min-w-0 flex-col gap-1">
+        {#each p.tasks as x (x.id)}
+          <li class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+            <a href={taskHref(basePath, x)} class="min-w-0 [overflow-wrap:anywhere] text-indigo-600 hover:underline dark:text-indigo-300">{x.title}</a>
+            <TaskHandle handle={x.handle} />
+            <span class="text-xs text-zinc-600 dark:text-zinc-400">{taskStateLabel(taskDisplayState({ status: x.status as AgentTaskRow['status'], queued: false }), x.status)}</span>
+            {#if x.blocked}
+              <span class="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">{t('app.tasks.roster.people.blocked', 'Blocked')}</span>
+            {/if}
+            <span class="text-xs text-zinc-600 dark:text-zinc-400" title={x.since}>{t('app.tasks.roster.people.age', 'assigned {age} ago', { age: ageLabel(x.ageSeconds) })}</span>
+          </li>
+        {/each}
+      </ul>
+      {#if personTasksNote(p)}
+        <p class="text-xs text-zinc-600 dark:text-zinc-400">{personTasksNote(p)}</p>
+      {/if}
+    </div>
+  {/snippet}
+
 {#if view.kind !== 'hidden'}
   <section class="mt-6 space-y-2" aria-labelledby="roster-people-title">
     <h2 id="roster-people-title" class="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{t('app.tasks.roster.people.title', 'People')}</h2>
@@ -85,6 +106,8 @@
       {/if}
       <DataTable
         {table}
+        fitOnPhone
+        phoneHiddenColumns={['openTasks', 'oldest', 'tasks']}
         listKey="app-tasks:roster-people"
         searchPlaceholder={t('app.tasks.roster.people.search', 'Search people and their tasks…')}
         searchAriaLabel={t('app.tasks.roster.people.search', 'Search people and their tasks…')}
@@ -95,7 +118,7 @@
           {#if cell.column.id === 'name'}
             <div class="flex min-w-0 flex-col gap-0.5">
               <span class="inline-flex min-w-0 flex-wrap items-center gap-1.5">
-                <span class="font-medium [overflow-wrap:anywhere]">{personName(p)}</span>
+                <span class="font-medium text-zinc-900 [overflow-wrap:anywhere] dark:text-zinc-100">{personName(p)}</span>
                 {#if p.formerMember}
                   <span class="inline-flex items-center rounded-full bg-zinc-100 px-2 py-0.5 text-xs font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">{t('app.tasks.roster.people.former', 'Former member')}</span>
                 {/if}
@@ -103,30 +126,18 @@
               {#if personUrn(p)}
                 <span class="block max-w-full min-w-0"><Urn value={personUrn(p) as string} type="user" size={10} compact /></span>
               {/if}
+              <!-- Phone: the count, the oldest age and the tasks fold in here; their columns are hidden below sm (portal#3594, UX). -->
+              <div class="mt-1 flex min-w-0 flex-col gap-1.5 sm:hidden" data-people-phone-summary>
+                <span class="text-xs text-zinc-700 dark:text-zinc-300">{t('app.tasks.roster.people.summary', '{n} open · oldest {age}', { n: p.openTaskCount, age: p.tasks.length ? ageLabel(row.oldest) : '—' })}</span>
+                {@render taskList(p)}
+              </div>
             </div>
           {:else if cell.column.id === 'openTasks'}
             <span>{p.openTaskCount}</span>
           {:else if cell.column.id === 'oldest'}
             <span>{p.tasks.length ? ageLabel(row.oldest) : '—'}</span>
           {:else if cell.column.id === 'tasks'}
-            <div class="flex min-w-0 flex-col gap-1 text-sm">
-              <ul class="flex min-w-0 flex-col gap-1">
-                {#each p.tasks as x (x.id)}
-                  <li class="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
-                    <a href={taskHref(basePath, x)} class="min-w-0 [overflow-wrap:anywhere] text-indigo-600 hover:underline dark:text-indigo-300">{x.title}</a>
-                    <TaskHandle handle={x.handle} />
-                    <span class="text-xs text-zinc-600 dark:text-zinc-400">{taskStateLabel(taskDisplayState({ status: x.status as never, queued: false }), x.status)}</span>
-                    {#if x.blocked}
-                      <span class="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-900 dark:bg-amber-950 dark:text-amber-200">{t('app.tasks.roster.people.blocked', 'Blocked')}</span>
-                    {/if}
-                    <span class="text-xs text-zinc-600 dark:text-zinc-400" title={x.since}>{t('app.tasks.roster.people.age', '{age} old', { age: ageLabel(x.ageSeconds) })}</span>
-                  </li>
-                {/each}
-              </ul>
-              {#if personTasksNote(p)}
-                <p class="text-xs text-zinc-600 dark:text-zinc-400">{personTasksNote(p)}</p>
-              {/if}
-            </div>
+            {@render taskList(p)}
           {/if}
         {/snippet}
       </DataTable>

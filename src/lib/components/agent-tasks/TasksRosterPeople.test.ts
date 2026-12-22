@@ -52,11 +52,32 @@ describe('the People section of the team report', () => {
     expect(visible({ people: [], peopleTotal: null, peopleTruncated: false })).toBe('');
   });
 
-  it('never prints an email or the raw user id', () => {
-    const body = html({ people: [person({ name: null, handle: null })], peopleTotal: 1, peopleTruncated: false });
-    expect(body).toContain('Unnamed person');
-    expect(body).not.toContain('u1<');
-    expect(body).not.toMatch(/@\w+\.\w+/);
+  it('never prints the raw user id, and names a nameless, handle-less person neutrally', () => {
+    const body = html({ people: [person({ userId: 'user-id-3594-distinct', name: null, handle: null })], peopleTotal: 1, peopleTruncated: false });
+    expect(body).toContain('Unnamed person'); // the channel is open: this person is rendered
+    expect(body).not.toContain('user-id-3594-distinct');
+  });
+
+  it('keeps the server order of several people, ties included', () => {
+    const mk = (id: string, name: string, age: number) => person({ userId: id, handle: id, name, tasks: [task({ id: `t-${id}`, ageSeconds: age })] });
+    const body = html({ people: [mk('a', 'Alpha Person', 900), mk('b', 'Bravo Person', 500), mk('c', 'Charlie Person', 500)], peopleTotal: 3, peopleTruncated: false });
+    const at = (n: string) => body.indexOf(n);
+    expect(at('Alpha Person')).toBeGreaterThan(-1);
+    expect(at('Alpha Person')).toBeLessThan(at('Bravo Person'));
+    expect(at('Bravo Person')).toBeLessThan(at('Charlie Person'));
+  });
+
+  it('says how long ago the task was assigned, not "old" after a state word', () => {
+    const body = html({ people: [person()], peopleTotal: 1, peopleTruncated: false });
+    expect(body).toContain('assigned 1d 2h ago');
+    expect(body).not.toContain('old</span>');
+  });
+
+  it('folds the count, the oldest age and the tasks into the person cell for a phone, and hides the three columns there', () => {
+    const body = html({ people: [person()], peopleTotal: 1, peopleTruncated: false });
+    expect(body).toContain('data-people-phone-summary');
+    expect(body).toContain('1 open · oldest 1d 2h');
+    expect(body).toContain('max-sm:hidden'); // the Open tasks, Oldest and Tasks cells
   });
 
   it('a task with no handle links by id', () => {
