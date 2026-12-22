@@ -327,11 +327,18 @@ describe('task page', () => {
     expect(without).not.toMatch(/tier/i);
   });
 
-  it('the description is markdown rendered in the browser only: SSR holds the container and no raw text (#3572)', () => {
+  it('the description is markdown rendered in the browser only: SSR holds its text, escaped, never as markup (#3589)', () => {
     const html = taskPage({ task: detail({ description: '<b>hi</b> see https://example.com/x and javascript:alert(1)' }) });
-    expect(html).toMatch(/data-testid="task-description"[^>]*>(?:<!--[^>]*-->)*<\/div>/); // an empty container: not even escaped text
+    const box = /data-testid="task-description"[^>]*>([\s\S]*?)<\/div>/.exec(html)?.[1] ?? '';
+    // the text a reader gets without JavaScript, and before hydration: escaped, so it is text and not a tag or a link
+    expect(box).toContain('&lt;b>hi&lt;/b> see https://example.com/x'); // Svelte escapes < and &
+    expect(box).not.toMatch(/<(?:b|a|script)[\s>]/);
     expect(html).not.toContain('<b>hi</b>');
     expect(html).not.toContain('href="javascript:');
+  });
+
+  it('a task with no description renders no description section (#3589)', () => {
+    expect(taskPage({ task: detail({ description: '' }) })).not.toContain('data-testid="task-description"');
   });
 
   it('nests the subtasks below the task', () => {
