@@ -101,3 +101,14 @@ describe('renderChatMarkdown (#1493)', () => {
     expect(decodeURIComponent(u.pathname.slice('/app/u/'.length))).toBe(target);
   });
 });
+
+describe('renderChatMarkdown breaks option (#3572)', () => {
+  it('is off by default and when false: a single newline stays inside one paragraph', () => {
+    expect(renderChatMarkdown('a\nb')).not.toContain('<br');
+    expect(renderChatMarkdown('a\nb', { breaks: false })).not.toContain('<br');
+    expect(renderChatMarkdown('a\nb', {})).toBe(renderChatMarkdown('a\nb'));
+  });
+  it('turns a single newline into a line break only when asked', () => {
+    expect(renderChatMarkdown('a\nb', { breaks: true })).toContain('<br');
+  });
+});
