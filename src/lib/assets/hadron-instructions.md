@@ -52,8 +52,11 @@ Team workers post with `amalit team chat post <message>`.
 | `hadron_list_nodes`       | Browse the tree structure of a memory                                        |
 | `hadron_set_active_memory`| Set which memory you're working in                                           |
 
-When setting the active memory with `hadron_set_active_memory`, set the URN of that memory
-also in the project's local config file at `.amalit/config.yml`. A project that only has a `.hadron` folder keeps its config file there: update that one, and when both folders exist, `.amalit` is the one that is read.
+When setting the active memory with `hadron_set_active_memory`, also set the URN of that memory in the project's local config file:
+
+- If the project has an `.amalit` folder, update `.amalit/config.yml`.
+- If it only has a `.hadron` folder, update the `config.yml` in it.
+- If both folders exist, `.amalit` is the one that is read: set the URN in `.amalit/config.yml` and leave the `config.yml` in `.hadron` as it is.
 
 ### Writing & Editing
 

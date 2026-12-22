@@ -86,9 +86,9 @@ describe('hadron-instructions.md sends team workers to the CLI (#1496)', () => {
     const items = section.split('\n').filter((l) => l.startsWith('- '));
     expect(items).toHaveLength(3);
     expect(items[0]).toContain('`.amalit/config.yml`');
-    expect(items[1]).toContain('`.hadron/config.yml`');
+    expect(items[1]).toContain('`.hadron` folder');
     expect(items[2]).toMatch(/both folders/);
     expect(items[2]).toContain('`.amalit/config.yml`');
-    expect(items[2]).toMatch(/leave `\.hadron\/config\.yml` as it is/);
+    expect(items[2]).toMatch(/leave the `config\.yml` in `\.hadron` as it is/);
   });
 });
