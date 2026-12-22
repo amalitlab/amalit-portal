@@ -21,6 +21,13 @@ describe('TaskDescription (portal#3572)', () => {
     expect(el.querySelector('pre code')?.textContent).toContain('code');
     expect(el.querySelector('a[href="https://example.com/x"]')?.textContent).toBe('docs');
   });
+  it('keeps colspan and rowspan on table cells, and nothing else on them', async () => {
+    const el = await show('<table><tbody><tr><td colspan="2" rowspan="3" style="color:red" onclick="x()">a</td></tr></tbody></table>');
+    const td = el.querySelector('td') as HTMLElement;
+    expect(td.getAttribute('colspan')).toBe('2');
+    expect(td.getAttribute('rowspan')).toBe('3');
+    expect([...td.attributes].map((a) => a.name).sort()).toEqual(['colspan', 'rowspan']);
+  });
   it('drops script, handlers, style, class, images, forms and non-web links, in the rendered DOM', async () => {
     const el = await show([
       'hi <script>window.__pwn = 1</script>',
