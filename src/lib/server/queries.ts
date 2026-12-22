@@ -6407,35 +6407,62 @@ export const AGENT_TASK_EVENTS_QUERY = /* GraphQL */ `
 
 // portal#1052 slice 2 — the Roster and the Alarms list.
 
-export const TEAM_ROSTER_QUERY = /* GraphQL */ `
-  query TasksTeamRoster($appRef: ID!) {
-    teamRoster(appRef: $appRef) {
-      asOf
-      workers {
-        worker { id kind name urn }
-        role
-        state
-        family
-        freeFamilies
-        launchableFamilies
-        unavailableFamilies
-        unavailableReason
-        unavailableUntil
-        bound
-        liveSession
-        lastActiveAt
-        lastAssignedAt
-        reportsTo { id kind name urn }
-        reportsToRetired
-        startedTasks
-        pendingTasks
-        waitingOn
-        waitingSince
-        unreactedChildTask
-        alarms
-      }
+// portal#3594: the roster's own fields, shared by the picker read and the Roster view's read.
+const TEAM_ROSTER_FIELDS = /* GraphQL */ `
+  fragment TeamRosterFields on TeamRoster {
+    asOf
+    workers {
+      worker { id kind name urn }
+      role
+      state
+      family
+      freeFamilies
+      launchableFamilies
+      unavailableFamilies
+      unavailableReason
+      unavailableUntil
+      bound
+      liveSession
+      lastActiveAt
+      lastAssignedAt
+      reportsTo { id kind name urn }
+      reportsToRetired
+      startedTasks
+      pendingTasks
+      waitingOn
+      waitingSince
+      unreactedChildTask
+      alarms
     }
   }
+`;
+
+export const TEAM_ROSTER_QUERY = /* GraphQL */ `
+  query TasksTeamRoster($appRef: ID!) {
+    teamRoster(appRef: $appRef) { ...TeamRosterFields }
+  }
+  ${TEAM_ROSTER_FIELDS}
+`;
+
+// portal#3594 (amalit-server#7905): the Roster view only; the picker read above needs no people.
+export const TEAM_ROSTER_PEOPLE_QUERY = /* GraphQL */ `
+  query TasksTeamRosterPeople($appRef: ID!) {
+    teamRoster(appRef: $appRef) {
+      ...TeamRosterFields
+      people {
+        userId
+        handle
+        name
+        formerMember
+        openTaskCount
+        tasksTruncated
+        tasks { id handle title status blocked ageSeconds since }
+      }
+      peopleTotal
+      peopleTruncated
+    }
+  }
+  ${TEAM_ROSTER_FIELDS}
 `;
 
 // portal#1316 (hadron-server#2061 / #2475): the direct-report lanes and the

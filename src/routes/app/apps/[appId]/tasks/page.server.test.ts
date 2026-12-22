@@ -2,7 +2,7 @@
  * portal#1052 — the board's and the task page's loaders.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { AGENT_ALARMS_QUERY, AGENT_ALARMS_IN_EFFECT_QUERY, AGENT_TASK_DETAIL_QUERY, AGENT_TASK_EVENTS_QUERY, AGENT_TASK_TREE_QUERY, AGENT_TASKS_APP_QUERY, PULL_REQUEST_READINESS_QUERY, TASK_REVIEW_EVENTS_QUERY, AGENT_TASKS_BOARD_QUERY, AGENT_TASK_REF_QUERY, TASK_DEPENDENCIES_QUERY, TEAM_COMPOSITION_QUERY, TEAM_ROSTER_QUERY } from '$lib/server/queries';
+import { AGENT_ALARMS_QUERY, AGENT_ALARMS_IN_EFFECT_QUERY, AGENT_TASK_DETAIL_QUERY, AGENT_TASK_EVENTS_QUERY, AGENT_TASK_TREE_QUERY, AGENT_TASKS_APP_QUERY, PULL_REQUEST_READINESS_QUERY, TASK_REVIEW_EVENTS_QUERY, AGENT_TASKS_BOARD_QUERY, AGENT_TASK_REF_QUERY, TASK_DEPENDENCIES_QUERY, TEAM_COMPOSITION_QUERY, TEAM_ROSTER_QUERY, TEAM_ROSTER_PEOPLE_QUERY } from '$lib/server/queries';
 import { selectsFieldPath } from '$lib/test/graphql-selection';
 
 const request = vi.fn();
@@ -260,7 +260,7 @@ describe('views (slice 2)', () => {
   const answer = async (q: string) => {
     if (q === AGENT_TASKS_APP_QUERY) return { app };
     if (q === TEAM_COMPOSITION_QUERY) return { teamComposition: { appId: 'app-1', asOf: '2026-10-16T00:00:00Z', lanes: [] } };
-    if (q === TEAM_ROSTER_QUERY) return { teamRoster: { asOf: '2026-10-16T00:00:00Z', workers: [{ worker: { id: 'w1', name: 'Dara', urn: null }, role: 'eng', family: 'claude', freeFamilies: [], launchableFamilies: [], unavailableFamilies: [], startedTasks: ['t1'], pendingTasks: [], waitingOn: [], unreactedChildTask: null, alarms: [] }] } };
+    if (q === TEAM_ROSTER_PEOPLE_QUERY) return { teamRoster: { asOf: '2026-10-16T00:00:00Z', workers: [{ worker: { id: 'w1', name: 'Dara', urn: null }, role: 'eng', family: 'claude', freeFamilies: [], launchableFamilies: [], unavailableFamilies: [], startedTasks: ['t1'], pendingTasks: [], waitingOn: [], unreactedChildTask: null, alarms: [] }] } };
     if (q === AGENT_TASK_REF_QUERY) return { agentTask: { id: 't1', appId: 'app-1', handle: 'AT3', title: 'Ship it' } };
     if (q === AGENT_ALARMS_QUERY || q === AGENT_ALARMS_IN_EFFECT_QUERY) return { agentTeamEvents: [] };
     if (q === AGENT_TASKS_BOARD_QUERY) return { agentTasksPage: { items: [], total: 0, hasMore: false } };
@@ -291,7 +291,7 @@ describe('views (slice 2)', () => {
     expect(r.refs).toEqual({});
     expect(request).toHaveBeenCalledWith(TEAM_COMPOSITION_QUERY, { appRef: 'app-1' });
     const asked = request.mock.calls.map((c) => c[0]);
-    for (const other of [AGENT_TASKS_BOARD_QUERY, TEAM_ROSTER_QUERY, AGENT_ALARMS_QUERY, AGENT_ALARMS_IN_EFFECT_QUERY, AGENT_TASK_REF_QUERY]) expect(asked).not.toContain(other);
+    for (const other of [AGENT_TASKS_BOARD_QUERY, TEAM_ROSTER_QUERY, TEAM_ROSTER_PEOPLE_QUERY, AGENT_ALARMS_QUERY, AGENT_ALARMS_IN_EFFECT_QUERY, AGENT_TASK_REF_QUERY]) expect(asked).not.toContain(other);
   });
 
   it('a failed composition read reaches the page as failed, not as an empty team or a thrown load', async () => {
@@ -320,6 +320,7 @@ describe('views (slice 2)', () => {
     expect(r.alarmFilter).toBe('in-effect');
     expect(request).toHaveBeenCalledWith(AGENT_ALARMS_IN_EFFECT_QUERY, expect.objectContaining({ appRef: 'app-1' }));
     expect(request.mock.calls.map((c) => c[0])).not.toContain(TEAM_ROSTER_QUERY);
+    expect(request.mock.calls.map((c) => c[0])).not.toContain(TEAM_ROSTER_PEOPLE_QUERY);
   });
 
   it('page-local alarm filters read the untouched document; a pre-#2000 open link lands on in effect', async () => {
