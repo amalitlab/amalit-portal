@@ -3332,7 +3332,7 @@
           <option value={entry.key}>{entry.labelKey ? t(entry.labelKey, entry.label) : entry.label}</option>
         {/each}
       </select>
-      {#if tabData.selectedChannelId && !!tabData.selectedChatKey && hasUrnScheme(tabData.selectedChatKey)}
+      {#if tabData.selectedChannelId && tabData.selectedChatKey && hasUrnScheme(tabData.selectedChatKey)}
         <Urn value={tabData.selectedChatKey} type="node" />
       {/if}
     </div>

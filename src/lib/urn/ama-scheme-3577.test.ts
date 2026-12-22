@@ -58,8 +58,8 @@ describe.each(SCHEMES)('%s: URNs read the same whichever scheme they carry', (s)
   });
 
   it('the resolver URL keeps a #data fragment a browser fragment', () => {
-    expect(buildResolverUrl('http://x', `${s}:node:acme.com:docs:intro#data`)).toMatch(/#data$/);
-    expect(buildResolverUrl('http://x', `${s}:apprun:acme.com:team:r1#data`)).toMatch(/#data$/);
+    expect(buildResolverUrl('http://x', `${s}:node:acme.com:docs:intro#data`)).toBe(`http://x/app/u/${s}:node:acme.com:docs:intro#data`);
+    expect(buildResolverUrl('http://x', `${s}:apprun:acme.com:team:r1#data`)).toBe(`http://x/app/u/${s}:apprun:acme.com:team:r1#data`);
   });
 
   it('a qualified customisation ref is refused', () => {

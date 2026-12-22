@@ -59,7 +59,7 @@ const rowWorkers = (root: HTMLElement) =>
   [...root.querySelectorAll('[data-testid="subscribers-empty"], table tbody tr')].map((r) => r.textContent ?? '');
 
 describe('portal#1497 — the controls on the rendered page', () => {
-  it('turning the ticker OFF leaves the subscriber list exactly as it was (ama:node:hadronmemory.com:specs:cor:agt:080:06)', async () => {
+  it('turning the ticker OFF leaves the subscriber list exactly as it was (hrn:node:hadronmemory.com:specs:cor:agt:080:06)', async () => {
     const root = await mountPage(true);
     const before = rowWorkers(root);
     expect(before.length).toBe(2);
@@ -81,7 +81,7 @@ describe('portal#1497 — the controls on the rendered page', () => {
     for (const b of focusable) expect(b.tabIndex).toBe(0); // nothing is reached by pointer only
   });
 
-  it('ama:node:hadronmemory.com:specs:cor:agt:080:20’s sentence sits beside the subscriber controls — the same text the SUBSCRIBE_FORBIDDEN refusal uses', async () => {
+  it('hrn:node:hadronmemory.com:specs:cor:agt:080:20’s sentence sits beside the subscriber controls — the same text the SUBSCRIBE_FORBIDDEN refusal uses', async () => {
     const root = await mountPage(true);
     const line = root.querySelector('[data-testid="ticker-subscriber-who"]')!;
     expect(line.textContent).toBe('Only a worker’s holder or whoever manages the App can subscribe or unsubscribe that worker.');

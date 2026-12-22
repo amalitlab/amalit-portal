@@ -46,6 +46,11 @@ describe('toCanonicalForPreview', () => {
 });
 
 describe('isFullyCanonical', () => {
+  it('is false for the older hrn: and urn: spellings, which the library reads but does not write (portal#3577)', () => {
+    expect(isFullyCanonical('hrn:agent:hadronmemory.com:coding-agent')).toBe(false);
+    expect(isFullyCanonical('urn:agent:hadronmemory.com:coding-agent')).toBe(false);
+  });
+
   it('returns true for canonical v2 inputs', () => {
     expect(isFullyCanonical('ama:agent:hadronmemory.com:coding-agent')).toBe(true);
     expect(isFullyCanonical('ama:mem:hadronmemory.com:coding-agent')).toBe(true);

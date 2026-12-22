@@ -37,7 +37,9 @@ describe.each(['ama', 'hrn', 'urn'])('/app/u/%s:…', (s) => {
   it('a ticker URN is read by the ticker route, not by the generic resolver', async () => {
     request.mockResolvedValue({ resolveUrn: null, ticker: null });
     await run(`${s}:ticker:acme.com:team:t1`).catch(() => undefined);
-    expect(request.mock.calls.every(([query]) => !String(query).includes('ResolveUrn'))).toBe(true);
+    expect(request).toHaveBeenCalled();
+    // The generic resolver is asked with `{ urn }`; the ticker read is asked with its own ref.
+    expect(request.mock.calls.every(([, vars]) => !vars || !('urn' in (vars as object)))).toBe(true);
   });
 
   it('the URN reaches the server as it was typed', async () => {

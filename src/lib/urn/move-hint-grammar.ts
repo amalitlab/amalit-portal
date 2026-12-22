@@ -49,7 +49,7 @@ export const MOVE_HINT_GRAMMAR_V2 = 'ama:node:<root>:<memory>:<loc>';
 /** The v1 hierarchy separator. */
 const CHAIN_SEP = '::';
 
-/** `hrn:node:` — or the legacy `urn:` scheme `parse-urn` also normalizes. */
+/** A node URN in any of the three schemes the library reads: `ama:node:`, `hrn:node:`, `urn:node:`. */
 const NODE_URN_PREFIX = /^(ama|hrn|urn):node:/i;
 
 /**

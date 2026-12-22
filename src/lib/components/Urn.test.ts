@@ -171,7 +171,7 @@ describe('Urn.svelte — linked chip (#826)', () => {
 
 // #1360 / #2654 — an event code URN (ama:eventcode:<root>:<agent-slug>:<code>,
 // hadron-server#3669) is labelled by the library's display type, not the
-// `unknown` fallback, and links to /app/u/. The retired `ama:action:` spelling
+// `unknown` fallback, and links to /app/u/. The retired `hrn:action:` spelling
 // is not labelled as one.
 describe('Urn.svelte — event code URN chip (#2654)', () => {
   const REST = 'hadronmemory.com:hadron-dev-team:gate-an-issue';
@@ -190,8 +190,8 @@ describe('Urn.svelte — event code URN chip (#2654)', () => {
     expect(body).toContain(`href="/app/u/${EVENT_CODE}"`);
   });
 
-  it('does not read or rewrite an old ama:action value as an event code', () => {
-    const { body } = render(Urn, { props: { value: `ama:action:${REST}`, linked: true } });
+  it('does not read or rewrite an old hrn:action value as an event code', () => {
+    const { body } = render(Urn, { props: { value: `hrn:action:${REST}`, linked: true } });
     expect(body).not.toContain('eventcode');
     expect(body).toContain('unknown');
   });
@@ -238,5 +238,19 @@ describe('Urn.svelte — compact chips server-render without a reveal toggle (#1
     });
     expect(body).toMatch(/<code\b/);
     expect(body).not.toContain('aria-expanded');
+  });
+});
+
+// portal#3577: a value spelled in any of the three schemes renders as the one canonical chip.
+describe.each(['ama', 'hrn', 'urn'])('Urn.svelte — a %s: value (portal#3577)', (scheme) => {
+  it('renders a node URN with the canonical title and a resolver link', () => {
+    const { body } = render(Urn, { props: { value: `${scheme}:node:acme.com:docs:intro`, linked: true } });
+    expect(body).toContain('title="ama:node:acme.com:docs:intro"');
+    expect(body).toContain('href="/app/u/ama:node:acme.com:docs:intro"');
+  });
+
+  it('reads the legacy memory type word as mem', () => {
+    const { body } = render(Urn, { props: { value: `${scheme}:memory:acme.com:docs`, type: 'mem' } });
+    expect(body).toContain('title="ama:mem:acme.com:docs"');
   });
 });

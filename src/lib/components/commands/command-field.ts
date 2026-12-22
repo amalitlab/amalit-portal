@@ -9,6 +9,7 @@
  * convention).
  */
 import { CANONICAL_SCHEME } from '$lib/urn/parse-urn';
+import { hasUrnType, stripUrnScheme } from '$lib/urn/scheme';
 
 /** A field's value, by kind: text/urn/user/select → string; multiselect →
  *  string[]; checkbox → boolean. */
@@ -63,7 +64,7 @@ export function normalizeUserRef(raw: string): string {
   const s = raw.trim();
   if (!s) return s;
   if (s.startsWith('@')) return `${CANONICAL_SCHEME}:user:${s.slice(1)}`;
-  if (s.startsWith('urn:user:') || s.startsWith('hrn:user:')) return `${CANONICAL_SCHEME}:${s.slice('urn:'.length)}`;
+  if (hasUrnType(s, 'user') && !s.startsWith(`${CANONICAL_SCHEME}:`)) return `${CANONICAL_SCHEME}:${stripUrnScheme(s)}`;
   return s;
 }
 

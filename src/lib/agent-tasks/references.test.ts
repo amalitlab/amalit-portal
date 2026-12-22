@@ -123,7 +123,7 @@ describe('taskReferenceTarget (acceptance 3)', () => {
 });
 
 describe('isNodeUrn (acceptance 5, the NODE field’s shape check)', () => {
-  it.each(['ama:node:acme.com:team:findings:x', 'ama:node:hadronmemory.com:hadron-portal:hadron-portal'])('accepts %s', (v) => {
+  it.each(['ama:node:acme.com:team:findings:x', 'hrn:node:hadronmemory.com:hadron-portal:hadron-portal'])('accepts %s', (v) => {
     expect(isNodeUrn(v)).toBe(true);
   });
   it.each([
@@ -162,10 +162,10 @@ describe('referenceLink (acceptance 1, the one link rule)', () => {
     expect(referenceLink(ref('NODE', 'ama:node:acme.com:team:x'), app)).toEqual({ kind: 'urn', urn: 'ama:node:acme.com:team:x', linked: true });
   });
 
-  it('an event code URN is a resolver chip, and the retired ama:action spelling is not linked (#2654)', () => {
+  it('an event code URN is a resolver chip, and the retired hrn:action spelling is not linked (#2654)', () => {
     const urn = 'ama:eventcode:acme.com:team:gate-an-issue';
     expect(referenceLink(ref('URL', urn), app)).toEqual({ kind: 'urn', urn, linked: true });
-    expect(referenceLink(ref('URL', 'ama:action:acme.com:team:gate-an-issue'), app)).toEqual({ kind: 'text' });
+    expect(referenceLink(ref('URL', 'hrn:action:acme.com:team:gate-an-issue'), app)).toEqual({ kind: 'text' });
   });
 
   it('a URN carrying a format character is text, never a chip', () => {

@@ -37,3 +37,11 @@ it('shows nothing when the App URN is not known', async () => {
   await type(m, 'db-password');
   expect(preview(m)).toBeNull();
 });
+
+it.each(['ama', 'hrn', 'urn'])('previews the secret URN for an App URN spelled with the %s scheme (portal#3577)', async (scheme) => {
+  const m = mountComponent(AppSecrets as never, { appId: 'a1', appUrn: `${scheme}:app:acme.com:billing`, panel, form: null } as never) as Mounted<Record<string, unknown>>;
+  mounted.push(m);
+  await tick(4);
+  await type(m, 'db-password');
+  expect(preview(m)?.querySelector('[title]')?.getAttribute('title')).toBe('ama:secret:acme.com:app:billing:db-password');
+});

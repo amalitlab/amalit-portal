@@ -1,3 +1,4 @@
+import { sameUrn } from '$lib/urn/scheme';
 import { cronFor, timingFromSchedule, type StoredTiming, type Timing } from './schedule-timing';
 
 /**
@@ -71,7 +72,7 @@ const same = (a: Timing | null, b: Timing | null) => JSON.stringify(a) === JSON.
 export function updateScheduleInput(current: StoredSchedule, form: { name: string; entryNodeUrn: string; timing: Timing | null; agentRef?: string }): ScheduleUpdateInput {
   const out: ScheduleUpdateInput = {};
   if (form.name !== current.name) out.name = form.name;
-  if (form.entryNodeUrn !== current.entryNodeUrn) out.entryNodeUrn = form.entryNodeUrn;
+  if (!sameUrn(form.entryNodeUrn, current.entryNodeUrn)) out.entryNodeUrn = form.entryNodeUrn;
   // Re-picking the stored Agent, or choosing none, is not a change: agentRef re-captures the approval pin.
   const agentRef = form.agentRef?.trim();
   if (agentRef && agentRef !== current.agentId) out.agentRef = agentRef;
