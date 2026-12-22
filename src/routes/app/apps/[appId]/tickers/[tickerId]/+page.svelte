@@ -16,7 +16,7 @@
   import { makeGlobalFilterFn } from '$lib/table/global-filter';
   import type { PortalColumnDef } from '$lib/table/features';
   import { fmtRunTime, parseApiDate } from '$lib/flow/runs';
-  import { alarmReasonList, cadenceText, isKnownReason, isWellFormedReasons, noReasonsText, parseQuietHours, reasonHelp, reasonLabel, reasonsUnavailableText, subscriptionSearchText, unrecognisedReasonText, windowText } from '$lib/tickers/format';
+  import { actorLabel, alarmReasonList, cadenceText, isKnownReason, isWellFormedReasons, noReasonsText, parseQuietHours, reasonHelp, reasonLabel, reasonsUnavailableText, subscriptionSearchText, unrecognisedReasonText, windowText } from '$lib/tickers/format';
   import { tickerSubscribeWhoText, type TickerRemoveOutcome } from '$lib/tickers/controls';
   import { takeTickerRemoveOutcomeMarker } from '$lib/tickers/ticker-remove-outcome-marker';
   import type { TickerSubscriber } from '$lib/tickers/types';
@@ -60,7 +60,7 @@
       ? subscribers.value.items.map((sub) => ({
           sub,
           workerText: [sub.worker.name, sub.worker.urn ?? ''].join(' ').trim(),
-          byText: subscriptionSearchText({ name: sub.createdBy?.name, viaGrant: sub.viaGrant }),
+          byText: subscriptionSearchText({ name: sub.createdBy ? actorLabel(sub.createdBy) : undefined, viaGrant: sub.viaGrant }),
           sinceMs: ms(sub.createdAt),
         }))
       : [],
@@ -348,8 +348,8 @@
       <dt class="text-xs font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">{t('app.ticker.owner', 'Owner')}</dt>
       <dd class="min-w-0 text-zinc-900 dark:text-white">
         {#if tk.owner}
-          {tk.owner.name}
-          {#if tk.owner.urn}<Urn value={tk.owner.urn} size={9} compact linked />{/if}
+          {actorLabel(tk.owner)}
+          {#if tk.owner.urn && actorLabel(tk.owner) !== tk.owner.urn}<Urn value={tk.owner.urn} size={9} compact linked />{/if}
         {:else}—{/if}
       </dd>
     </div>
@@ -465,7 +465,7 @@
           {:else if cell.column.id === 'by'}
             <!-- hrn:node:hadronmemory.com:specs:cor:agt:080:02: the subscription records its creator, not the role it acted in, so no role label. -->
             <span class="flex min-w-0 flex-wrap items-center gap-1">
-              <span class="truncate">{row.sub.createdBy?.name ?? '—'}</span>
+              <span class="truncate">{row.sub.createdBy ? actorLabel(row.sub.createdBy) : '—'}</span>
               {#if row.sub.viaGrant}
                 <span class="rounded bg-amber-50 px-1.5 py-0.5 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-300">{t('app.ticker.via-grant', 'via grant')}</span>
               {/if}

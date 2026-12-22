@@ -9,7 +9,7 @@
   import { makeGlobalFilterFn } from '$lib/table/global-filter';
   import type { PortalColumnDef } from '$lib/table/features';
   import { fmtRunTime, parseApiDate } from '$lib/flow/runs';
-  import { alarmReasonList, cadenceText, isKnownReason, isWellFormedReasons, noVisibleChannelsText, noReasonsText, quietHoursSummary, reasonHelp, reasonLabel, reasonsSearchText, reasonsUnavailableText, relativeTime, tickerSearchText, tickerStateLabel, unrecognisedReasonText } from '$lib/tickers/format';
+  import { actorLabel, alarmReasonList, cadenceText, isKnownReason, isWellFormedReasons, noVisibleChannelsText, noReasonsText, quietHoursSummary, reasonHelp, reasonLabel, reasonsSearchText, reasonsUnavailableText, relativeTime, tickerSearchText, tickerStateLabel, unrecognisedReasonText } from '$lib/tickers/format';
   import type { TickerListRow } from '$lib/tickers/types';
   import { t } from '$lib/i18n/t';
   import type { loadTickersPanel } from './tickers-panel';
@@ -88,7 +88,7 @@
           nextMs: tk.nextTickAt ? ms(tk.nextTickAt) : Number.MAX_SAFE_INTEGER,
           lastMs: ms(tk.lastTickAt),
           createdMs: ms(tk.createdAt),
-          ownerText: tk.owner?.name ?? '',
+          ownerText: tk.owner ? actorLabel(tk.owner) : '',
         }))
       : [],
   );
@@ -262,8 +262,8 @@
           {:else if cell.column.id === 'owner'}
             {#if row.ticker.owner}
               <div class="flex min-w-0 flex-col">
-                <span class="truncate">{row.ticker.owner.name}</span>
-                {#if row.ticker.owner.urn}<Urn value={row.ticker.owner.urn} size={9} compact linked />{/if}
+                <span class="truncate">{actorLabel(row.ticker.owner)}</span>
+                {#if row.ticker.owner.urn && actorLabel(row.ticker.owner) !== row.ticker.owner.urn}<Urn value={row.ticker.owner.urn} size={9} compact linked />{/if}
               </div>
             {:else}
               <span class="text-zinc-400">—</span>
