@@ -1,6 +1,6 @@
 // portal#3114: failure controls for the install grant report layout check, loaded from outside with
 // `node --import`, so the script under test carries no test hook. `REPORT_CONTROL` picks one:
-// `vite-reload-open` sends a real Vite full reload while the first leg's fixture is still opening (portal#3582: the
+// `navigate-open` reloads the page under the open with no Vite message, as CI's main failures did; `vite-reload-open` sends a real Vite full reload while the first leg's fixture is still opening (portal#3582: the
 // check must survive it); `vite-reload` sends one under the first assertion, after the open (it must be named);
 // `page-overflow` widens the page under the first leg, a genuine layout break.
 import { register } from 'node:module';
@@ -36,6 +36,12 @@ chromium.launch = async function (...args) {
       fired = true;
       console.log(`CONTROL ACTIVE: ${control}`);
       if (control === 'page-overflow') await page.addStyleTag({ content: 'body { min-width: 3000px }' });
+      if (control === 'navigate-open') {
+        // The evaluate fails as soon as the page navigates, before `reload()` returns: catch it now, throw it after.
+        const pending = evaluate(() => new Promise(() => {})).then(() => undefined, (error) => error);
+        await page.reload();
+        throw await pending;
+      }
       if (control === 'vite-reload' || control === 'vite-reload-open') {
         await connected;
         const pending = evaluate(() => new Promise(() => {}));

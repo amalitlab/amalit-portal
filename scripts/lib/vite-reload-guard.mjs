@@ -7,6 +7,9 @@
 // and fail with an unrelated-looking error (Svelte's `lifecycle_outside_component`). A
 // `framenavigated` count cannot see that. The server's own `full-reload` message can.
 
+/** What Playwright says when a navigation destroys the context an `evaluate` was running in. */
+const NAVIGATION_FAILURE = /Execution context was destroyed|because of a navigation/i;
+
 export class ViteReloadError extends Error {
   name = 'ViteReloadError';
 }
@@ -58,14 +61,17 @@ export function watchViteReloads(server) {
           failure = error;
         }
         const count = reloads - before;
-        if (count === 0) {
+        // CI's failures on main (portal#3582) show a page that navigated with no full-reload counted here: a
+        // destroyed context under the open is that navigation itself, whatever Vite did or did not send.
+        const navigated = failed && NAVIGATION_FAILURE.test(String(/** @type {any} */ (failure)?.message));
+        if (count === 0 && !navigated) {
           if (failed) throw failure;
           return value;
         }
         if (!failed) await Promise.resolve(discard(value)).catch(() => {});
         if (attempt >= attempts) {
           throw new ViteReloadError(
-            `${label}: Vite sent a full reload during each of ${attempts} attempts to open the fixture. ` +
+            `${label}: the page reloaded or navigated during each of ${attempts} attempts to open the fixture. ` +
               'The usual cause is a dependency re-optimisation that never settles: find the "[vite] new dependencies optimized: …" ' +
               "line above and add that dependency to the script's optimizeDeps.include.",
             failed ? { cause: failure } : undefined,
