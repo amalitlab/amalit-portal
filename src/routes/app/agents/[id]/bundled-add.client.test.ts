@@ -46,7 +46,7 @@ describe('Bundled agents tab — add (#1173)', () => {
     expect(tab).toBeUndefined();
   });
 
-  it('an org agent with nothing licensed to bundle says so instead of showing an empty control', async () => {
+  it('an org agent with nothing to bundle says so instead of showing an empty control', async () => {
     const { root, tab } = await open({
       org: { id: 'org-1', name: 'Acme', urn: 'hrn:org:acme.com', members: [], memories: [], agents: [], apps: [] },
       bundledAgents: [{ id: 'x', name: 'X', urn: 'hrn:agent:acme.com:x', description: null, personaRole: null, via: 'Import' }],
@@ -56,7 +56,7 @@ describe('Bundled agents tab — add (#1173)', () => {
     tab!.click();
     await tick();
     expect(root.querySelector('form[action="?/addBundledAgent"]')).toBeNull();
-    expect(root.textContent).toContain('active license');
+    expect(root.textContent).toContain('No other agent is available to bundle');
   });
 
   // portal#3514: a platform admin who does not manage the Agent in their own right is refused bundling, so the sentence
@@ -71,8 +71,7 @@ describe('Bundled agents tab — add (#1173)', () => {
     tab!.click();
     await tick();
     expect(root.querySelector('form[action="?/addBundledAgent"]')).toBeNull();
-    expect(root.textContent).not.toContain('active license');
-    expect(root.textContent).not.toContain('No agent is available to bundle');
+    expect(root.textContent).not.toContain('No other agent is available to bundle');
   });
 
   it('nothing to add but something bundled: the tab shows, with no add form', async () => {
