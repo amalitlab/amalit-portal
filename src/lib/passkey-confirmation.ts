@@ -31,13 +31,13 @@ export type PasskeyConfirmation =
   | { kind: 'cooling-off'; windowEndsAt: string | null }
   | { kind: 'limit' };
 
-/** The reasons the server names for a caller that can never confirm (hadron-server#7419). */
-export type PasskeyUnavailableReason = 'IMPERSONATION' | 'RUN' | 'WORKER_SESSION' | 'APP_KEY';
-const UNAVAILABLE_REASONS: readonly string[] = ['IMPERSONATION', 'RUN', 'WORKER_SESSION', 'APP_KEY'];
+/** The reasons the server names for a caller that can never confirm (hadron-server#7419). The type is derived from this list, so the two cannot drift. */
+export const PASSKEY_UNAVAILABLE_REASONS = ['IMPERSONATION', 'RUN', 'WORKER_SESSION', 'APP_KEY'] as const;
+export type PasskeyUnavailableReason = (typeof PASSKEY_UNAVAILABLE_REASONS)[number];
 
 /** The reason, only when it is exactly one the portal has words for; anything else is null (a generic refusal, not a failure). */
 function unavailableReason(value: unknown): PasskeyUnavailableReason | null {
-  return typeof value === 'string' && UNAVAILABLE_REASONS.includes(value) ? (value as PasskeyUnavailableReason) : null;
+  return PASSKEY_UNAVAILABLE_REASONS.find((reason) => reason === value) ?? null;
 }
 
 /** The act a notice is about; it only picks the sentence. */

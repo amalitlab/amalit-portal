@@ -5,19 +5,24 @@
 import { t } from './t';
 import type { PasskeyAct, PasskeyUnavailableReason } from '$lib/passkey-confirmation';
 
-function unavailableReasonWords(reason: PasskeyUnavailableReason): string {
+/**
+ * A whole sentence per reason, never a fragment spliced into another sentence (word order differs between languages).
+ * IMPERSONATION and APP_KEY have none: the general body already says what to do, and null means "say nothing more".
+ * A reason added to the server's list before the portal has words for it gets null, never a failure.
+ */
+function unavailableReasonSentence(reason: PasskeyUnavailableReason): string | null {
   switch (reason) {
-    case 'IMPERSONATION':
-      return t('passkey-confirmation.unavailable.reason.impersonation', 'you are impersonating someone');
     case 'RUN':
-      return t('passkey-confirmation.unavailable.reason.run', 'this is an automated run');
+      return t('passkey-confirmation.unavailable.reason.run', 'This is an automated run.');
     case 'WORKER_SESSION':
-      return t('passkey-confirmation.unavailable.reason.worker-session', 'this is a worker session');
+      return t('passkey-confirmation.unavailable.reason.worker-session', 'This is a worker session.');
+    case 'IMPERSONATION':
     case 'APP_KEY':
-      return t('passkey-confirmation.unavailable.reason.app-key', 'this is an App key');
+      return null;
     default: {
       const unhandled: never = reason;
-      throw new Error(`Unknown passkey unavailable reason: ${String(unhandled)}`);
+      void unhandled;
+      return null;
     }
   }
 }
@@ -44,10 +49,10 @@ export const passkeyConfirmationStrings = {
   pendingNoLink: (): string => t('passkey-confirmation.pending.no-link', 'A confirmation is waiting, but its link could not be checked, so it is not shown here. Asking again adds another waiting confirmation.'),
   unavailableHeading: (): string => t('passkey-confirmation.unavailable.heading', 'Needs you, signed in as yourself'),
   unavailable: (): string => t('passkey-confirmation.unavailable.body', 'This session cannot confirm with a passkey, and nothing was changed. Sign in as yourself and try again.'),
-  // The server names one reason, chosen by an order it set; the copy gives that reason without claiming it is the only one.
-  unavailableReasonGiven: (reason: PasskeyUnavailableReason): string => t('passkey-confirmation.unavailable.reason-given', 'Reason given: {reason}.', { reason: unavailableReasonWords(reason) }),
+  // The server names one reason, chosen by an order it set; a sentence for it, or null when the general body is enough.
+  unavailableReason: (reason: PasskeyUnavailableReason): string | null => unavailableReasonSentence(reason),
   noRequestHeading: (): string => t('passkey-confirmation.no-request.heading', 'No confirmation to open'),
-  noRequest: (): string => t('passkey-confirmation.no-request.body', 'The server asked for a passkey confirmation but gave none to open here, so nothing was changed. Try again.'),
+  noRequest: (): string => t('passkey-confirmation.no-request.body', 'The server asked for a passkey confirmation but gave none to open here, so nothing was changed. Starting the act again may not help; if this keeps happening, report it.'),
   open: (): string => t('passkey-confirmation.open', 'Open the confirmation page'),
   opensNewTab: (): string => t('passkey-confirmation.opens-new-tab', '(opens on the server in a new tab)'),
   registrationHeading: (): string => t('passkey-confirmation.registration.heading', 'Register a passkey first'),

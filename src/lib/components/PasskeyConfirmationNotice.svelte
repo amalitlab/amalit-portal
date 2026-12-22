@@ -20,6 +20,8 @@
       : null,
   );
 
+  const reasonSentence = $derived(confirmation.kind === 'unavailable' && confirmation.reason ? s.unavailableReason(confirmation.reason) : null);
+
   const linkClass = 'font-medium underline underline-offset-2';
 </script>
 
@@ -41,7 +43,7 @@
     {/if}
   {:else if confirmation.kind === 'unavailable'}
     <p class="font-semibold">{s.unavailableHeading()}</p>
-    <p class="mt-1">{s.unavailable()}{#if confirmation.reason}{' '}{s.unavailableReasonGiven(confirmation.reason)}{/if}</p>
+    <p class="mt-1">{s.unavailable()}{#if reasonSentence}{' '}{reasonSentence}{/if}</p>
   {:else if confirmation.kind === 'no-request'}
     <p class="font-semibold">{s.noRequestHeading()}</p>
     <p class="mt-1">{s.noRequest()}</p>
