@@ -18,13 +18,17 @@
   {#if words === null}
     <p data-testid="described-words-unavailable" class="text-zinc-700 dark:text-zinc-300">{t('grants.described.unavailable', 'The words of this grant are unavailable.')}</p>
   {:else}
-    <blockquote
-      data-testid="described-words"
-      dir="auto"
-      class={[
-        'm-0 whitespace-pre-wrap break-words border-l-2 border-zinc-300 pl-3 text-zinc-900 [unicode-bidi:isolate] dark:border-zinc-600 dark:text-white',
-        clamp && 'max-h-32 overflow-y-auto',
-      ]}>{words}</blockquote>
+    {#if clamp}
+      <blockquote
+        data-testid="described-words"
+        dir="auto"
+        class="m-0 max-h-32 overflow-y-auto whitespace-pre-wrap break-words border-l-2 border-zinc-300 pl-3 text-zinc-900 [unicode-bidi:isolate] dark:border-zinc-600 dark:text-white">{words}</blockquote>
+    {:else}
+      <blockquote
+        data-testid="described-words"
+        dir="auto"
+        class="m-0 whitespace-pre-wrap break-words border-l-2 border-zinc-300 pl-3 text-zinc-900 [unicode-bidi:isolate] dark:border-zinc-600 dark:text-white">{words}</blockquote>
+    {/if}
   {/if}
   {#if explain}
     <p class="text-xs text-zinc-600 dark:text-zinc-400">
