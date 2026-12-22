@@ -38,6 +38,6 @@
 </script>
 
 <div
-  class="prose prose-sm max-w-none break-words text-zinc-700 dark:prose-invert dark:text-zinc-300 prose-a:text-indigo-600 dark:prose-a:text-indigo-300"
+  class="authored-html prose prose-sm max-w-none break-words text-zinc-700 dark:prose-invert dark:text-zinc-300 prose-a:text-indigo-600 dark:prose-a:text-indigo-300"
   data-testid="task-description"
 >{@html html}</div>

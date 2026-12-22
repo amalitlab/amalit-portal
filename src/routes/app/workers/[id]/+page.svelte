@@ -24,7 +24,7 @@
   import RenameWorker from './RenameWorker.svelte';
   import { changeAgentResultFor, type ChangeAgentResult } from '$lib/workers/change-agent';
   import { renderChatMarkdown } from '$lib/markdown/chat-markdown';
-  import DOMPurify from 'dompurify';
+  import { sanitizeChatHtml } from '$lib/markdown/authored-html';
   import { onMount, tick, untrack } from 'svelte';
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/stores';
@@ -90,7 +90,7 @@
     // raw prompt text during SSR or the pre-hydration render
     // (hrn:node:hadronmemory.com:hadron-portal:review:sanitize-html-with-dompurify).
     if (!isBrowser || !text) return '';
-    return DOMPurify.sanitize(renderChatMarkdown(text));
+    return sanitizeChatHtml(renderChatMarkdown(text));
   }
   const renderedBriefing = $derived(data.worker.prompt ? renderMarkdown(data.worker.prompt) : '');
 
@@ -627,7 +627,7 @@
         {#if data.worker.prompt}
           <div class="rounded-xl border border-zinc-200 bg-white px-5 py-4 dark:border-zinc-800 dark:bg-zinc-900">
             {#if isBrowser}
-              <div class="prose prose-sm prose-zinc max-w-none dark:prose-invert">{@html renderedBriefing}</div>
+              <div class="authored-html prose prose-sm prose-zinc max-w-none dark:prose-invert">{@html renderedBriefing}</div>
             {:else}
               <!-- Pre-hydration: the sanitizer cannot run, so show the text
                    verbatim rather than an empty panel that reads as "no

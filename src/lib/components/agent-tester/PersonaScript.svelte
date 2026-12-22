@@ -1,5 +1,5 @@
 <script lang="ts">
-  import DOMPurify from 'dompurify';
+  import { sanitizeChatHtml } from '$lib/markdown/authored-html';
   import { renderChatMarkdown } from '$lib/markdown/chat-markdown';
   import { t } from '$lib/i18n/t';
 
@@ -50,8 +50,7 @@
   }
 
   function renderMessageHtml(msg: string): string {
-    const raw = renderChatMarkdown(msg);
-    return DOMPurify.sanitize(raw);
+    return sanitizeChatHtml(renderChatMarkdown(msg));
   }
 
   async function runScript(e: SubmitEvent) {
@@ -296,7 +295,7 @@
                   </span>
                 {/if}
               </div>
-              <div class="prose prose-sm max-w-none dark:prose-invert">
+              <div class="authored-html prose prose-sm max-w-none dark:prose-invert">
                 {@html renderMessageHtml(turn.message)}
               </div>
             </li>

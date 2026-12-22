@@ -1,5 +1,5 @@
 <script lang="ts">
-  import DOMPurify from 'dompurify';
+  import { sanitizeChatHtml } from '$lib/markdown/authored-html';
   import { renderChatMarkdown } from '$lib/markdown/chat-markdown';
   import { invalidateAll } from '$app/navigation';
   import { t } from '$lib/i18n/t';
@@ -102,11 +102,10 @@
   let errorText = $state<string | null>(null);
   let saveLabel = $state('');
 
-  // Per Portal Invariant P4 — markdown → HTML → DOMPurify before insertion.
+  // Per Portal Invariant P4 — markdown → HTML → the shared sanitizer before insertion.
   const replyHtml = $derived.by(() => {
     if (!result?.reply) return '';
-    const raw = renderChatMarkdown(result.reply);
-    return DOMPurify.sanitize(raw);
+    return sanitizeChatHtml(renderChatMarkdown(result.reply));
   });
 
   async function run(payload: {
@@ -407,7 +406,7 @@
           <h3 class="mb-2 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
             {t('agent-tester.reply.heading', 'Reply')}
           </h3>
-          <div class="prose prose-sm max-w-none dark:prose-invert">
+          <div class="authored-html prose prose-sm max-w-none dark:prose-invert">
             {@html replyHtml}
           </div>
         </div>

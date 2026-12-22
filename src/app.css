@@ -125,6 +125,25 @@ html:not(.dark) textarea::placeholder {
 }
 
 /*
+ * Authored text (chat, comments, briefings, email, node content) is the author's, whatever the sanitizer
+ * keeps. Nothing inside may paint outside its own box and take clicks meant for portal controls: an inline
+ * link with large padding, or nested headings and superscripts that multiply an em offset, move paint
+ * without moving layout. Paint containment clips it to the box. Every element holding a sanitized
+ * `{@html}` carries this class; chat-surface-sanitizer.test.ts requires it.
+ *
+ * Containment clips, so a table wider than its box would be cut off with no way to reach the rest (before,
+ * the page scrolled sideways). Tables scroll inside the box instead.
+ */
+.authored-html {
+  contain: paint;
+}
+.authored-html table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+/*
  * #1086 — a scrolling tab strip fades on each edge that has more tabs past it,
  * so a phone user (whose browser hides the horizontal scrollbar) can see there
  * is more. The `scrollHint` action (src/lib/scroll-hint.ts) sets the two

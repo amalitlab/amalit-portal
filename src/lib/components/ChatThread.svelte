@@ -5,7 +5,7 @@
   import { superForm, type Infer, type SuperValidated } from 'sveltekit-superforms';
   import { zod4Client } from 'sveltekit-superforms/adapters';
   import { renderChatMarkdown } from '$lib/markdown/chat-markdown';
-  import DOMPurify from 'dompurify';
+  import { sanitizeChatHtml } from '$lib/markdown/authored-html';
   import Urn from '$lib/components/Urn.svelte';
   import { composeNodeUrn } from '$lib/urn/compose-node-urn';
   import { scopedActionError } from '$lib/forms/scoped-message';
@@ -215,7 +215,7 @@
     // ever populated with sanitized HTML — never raw attacker-controlled
     // markdown during SSR or the pre-hydration client render.
     if (!isBrowser || !text) return '';
-    return DOMPurify.sanitize(renderChatMarkdown(text));
+    return sanitizeChatHtml(renderChatMarkdown(text));
   }
 
   onMount(async () => {
@@ -373,7 +373,7 @@
 
             <!-- Bubble -->
             <div class="rounded-lg bg-white dark:bg-zinc-800 border border-gray-200 dark:border-zinc-700 px-4 py-3 text-zinc-900 dark:text-zinc-100 shadow-md">
-              <div class="prose prose-sm prose-zinc max-w-none dark:prose-invert [&>*]:my-1 [&>p]:my-1 [&>ul]:my-1 [&>ol]:my-1 [&>blockquote]:my-2">
+              <div class="authored-html prose prose-sm prose-zinc max-w-none dark:prose-invert [&>*]:my-1 [&>p]:my-1 [&>ul]:my-1 [&>ol]:my-1 [&>blockquote]:my-2">
                 {@html renderMarkdown(msg.content)}
               </div>
             </div>

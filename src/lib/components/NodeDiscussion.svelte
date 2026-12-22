@@ -9,7 +9,7 @@
    */
   import { onDestroy, onMount, tick, untrack } from 'svelte';
   import { renderChatMarkdown } from '$lib/markdown/chat-markdown';
-  import DOMPurify from 'dompurify';
+  import { sanitizeChatHtml } from '$lib/markdown/authored-html';
   import { t } from '$lib/i18n/t';
   import Urn from '$lib/components/Urn.svelte';
   import {
@@ -110,7 +110,7 @@
     // DOMPurify needs a real DOM: emit nothing under SSR, so the {@html} sink
     // only ever holds sanitized output (the same rule as ChatThread).
     if (!isBrowser || !text) return '';
-    return DOMPurify.sanitize(renderChatMarkdown(text));
+    return sanitizeChatHtml(renderChatMarkdown(text));
   }
 
   const permissions = $derived(discussion.ok ? discussion.permissions : { canWrite: false, canManage: false });
@@ -364,7 +364,7 @@
       {#if view.quote}
         <blockquote class="border-l-2 border-zinc-300 pl-2 text-sm text-zinc-600 dark:border-zinc-600 dark:text-zinc-400">{view.quote}</blockquote>
       {/if}
-      <div class="prose prose-sm max-w-none dark:prose-invert">{@html render(view.body)}</div>
+      <div class="authored-html prose prose-sm max-w-none dark:prose-invert">{@html render(view.body)}</div>
     {/if}
 
     {#if confirming?.id === c.id}
