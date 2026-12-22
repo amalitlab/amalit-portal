@@ -24,7 +24,7 @@ window.__mountCastPage = async () => {
   window.history.replaceState({}, '', '/app/apps/a1?tab=staff');
   const data = await pageData();
   Object.assign(data.app, { agents: [
-    { id: 'agent-a', name: 'Portal Engineer', urn: 'hrn:agent:acme.com:portal', personaRole: 'portal-engineer' },
+    { id: 'agent-a', name: 'Portal Engineer', urn: 'ama:agent:acme.com:portal', personaRole: 'portal-engineer' },
   ] });
   data.initialTab = 'staff';
   const target = document.createElement('div');

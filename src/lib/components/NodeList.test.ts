@@ -114,8 +114,8 @@ describe('open-feedback cue (portal#1014)', () => {
 
 const hit = {
   id: 'c1', isTopLevel: true, state: 'OPEN', anchorRevision: 2, deleted: false,
-  author: { kind: 'WORKER', worker: { id: 'w1', name: 'Gil', handle: null, urn: 'hrn:worker:o:a:gil' }, user: null, agent: null, app: null },
-  target: { id: 't1', name: 'Retention policy', nodeType: 'info', revSeq: 5, urn: 'hrn:node:o:m:retention' },
+  author: { kind: 'WORKER', worker: { id: 'w1', name: 'Gil', handle: null, urn: 'ama:worker:o:a:gil' }, user: null, agent: null, app: null },
+  target: { id: 't1', name: 'Retention policy', nodeType: 'info', revSeq: 5, urn: 'ama:node:o:m:retention' },
 };
 
 // portal#1015 (hrn:node:hadronmemory.com:specs:cor:dmo:110:08): a Comments or All hit is feedback, labelled as
@@ -129,9 +129,9 @@ describe('comment search hits (portal#1015)', () => {
     expect(body).toContain('data-testid="comment-hit"');
     expect(body).toContain('Comment · Open discussion');
     expect(body).toContain('by Gil');
-    expect(body).toContain('hrn:worker:o:a:gil');
+    expect(body).toContain('ama:worker:o:a:gil');
     expect(body).toContain('Retention policy');
-    expect(body).toContain('hrn:node:o:m:retention');
+    expect(body).toContain('ama:node:o:m:retention');
     expect(body).toContain('On revision 2; the target is now at 5');
   });
 

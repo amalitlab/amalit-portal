@@ -2,6 +2,7 @@ import type { GraphQLClient } from 'graphql-request';
 import { loadActionRegisterIndex, loadAgentAppOptions } from '$lib/server/action-register';
 import { parseLimit, parseOffset } from '$lib/action-register/present';
 import type { DefinitionRegister } from '$lib/action-register/definition';
+import { sameUrn } from '$lib/urn/scheme';
 
 /**
  * portal#1649 — the definition page's "Codes that send work to this task" read.
@@ -24,7 +25,7 @@ export async function loadDefinitionRegister(
   const limit = parseLimit(input.params.get('limit'));
   const offset = parseOffset(input.params.get('offset'));
   const asked = (input.params.get('app') ?? '').trim();
-  const app = opts.apps.length === 1 ? opts.apps[0] : (opts.apps.find((a) => a.id === asked || a.urn === asked) ?? null);
+  const app = opts.apps.length === 1 ? opts.apps[0] : (opts.apps.find((a) => a.id === asked || sameUrn(a.urn, asked)) ?? null);
 
   const index = app
     ? await loadActionRegisterIndex(client, { appRef: app.id, agentRef: input.agentId, taskLoc: input.node.loc, limit, offset })

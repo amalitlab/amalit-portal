@@ -27,7 +27,7 @@ vi.mock('$lib/server/api', () => ({ gqlClient: () => ({ request: mockRequest }) 
 vi.mock('$lib/server/guards', () => ({ requireNonConsumer: vi.fn().mockResolvedValue(undefined) }));
 
 const MEM = 'mem-1';
-const MEM_URN = 'hrn:mem:acme.com:notes';
+const MEM_URN = 'ama:mem:acme.com:notes';
 
 beforeEach(() => {
   mockRequest.mockReset();
@@ -115,7 +115,7 @@ describe('node-detail load with the node list off (portal#1524)', () => {
     const data = await runLoad({ node: nodeRow({ content: 'see [[other:thing]]' }), boundedReadsThrow: true });
     const link = data.wikilinks['other:thing'];
     expect(link).not.toBeNull(); // null is the "broken link" marker
-    expect(link!.href).toBe(`/app/u/${'hrn:node:acme.com:notes:other:thing'}`);
+    expect(link!.href).toBe(`/app/u/${'ama:node:acme.com:notes:other:thing'}`);
   });
 
   // portal#1656: the section reads with `childrenOf` (hadron-server#2832), a

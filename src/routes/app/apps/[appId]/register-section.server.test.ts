@@ -79,3 +79,11 @@ describe('register loader', () => {
     expect((await load()).options).toEqual({ kind: 'failed' });
   });
 });
+
+describe('portal#3577: the chosen Agent is found whichever scheme its URN is spelled in', () => {
+  it.each(['ama', 'hrn', 'urn'])('registerAgent=%s:agent:… names the Agent', async (scheme) => {
+    answer();
+    const d = await load(`?registerAgent=${scheme}:agent:acme.com:builder`);
+    expect(d.chosen).toMatchObject({ id: 'g1', name: 'Builder' });
+  });
+});

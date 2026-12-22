@@ -59,9 +59,9 @@ describe('my grants page', () => {
     expect(h).toContain('loc: a.b');
   });
   it('shows an openable App by name with its URN, and no derived state or signature wording', () => {
-    const h = html({ unavailable: false, grants: [row('g2', { app: { id: 'a', name: 'Alpha', urn: 'hrn:app:hadronmemory.com:alpha' }, allows: true })] });
+    const h = html({ unavailable: false, grants: [row('g2', { app: { id: 'a', name: 'Alpha', urn: 'ama:app:hadronmemory.com:alpha' }, allows: true })] });
     expect(h).toContain('Alpha');
-    expect(h).toContain('hrn:app:hadronmemory.com:alpha');
+    expect(h).toContain('ama:app:hadronmemory.com:alpha');
     for (const w of ['Pending', 'Active', 'Withdrawn', 'Departed', 'Signature', 'CURRENT']) expect(h).not.toContain(w);
   });
 

@@ -31,12 +31,12 @@ describe("grant approval history identities and facts", () => {
           "USER:person-one": {
             id: "person-one",
             name: "Signer",
-            urn: "hrn:user:signer",
+            urn: "ama:user:signer",
           },
           "WORKER:worker-example": {
             id: "worker-example",
             name: "Requester",
-            urn: "hrn:worker:example.test:team:requester",
+            urn: "ama:worker:example.test:team:requester",
           },
         },
       },
@@ -47,7 +47,7 @@ describe("grant approval history identities and facts", () => {
     );
     expect(html).toContain("Requested by worker");
     expect(html).toContain("Not in effect");
-    expect(html.match(/title="hrn:user:signer"/g)).toHaveLength(1);
+    expect(html.match(/title="ama:user:signer"/g)).toHaveLength(1);
     expect(html).not.toMatch(/>\s*(Spent|Departed|Withdrawn)\s*</);
   });
   it("falls back to the recorded id on missing or failed identity reads without asserting deletion", async () => {
@@ -68,11 +68,11 @@ describe("grant approval history identities and facts", () => {
     expect(html).not.toContain("private");
   });
   it("shares raw reads across holder and repeated requester/issuer/verifier/revoker roles while preserving per-grant fallbacks", async () => {
-    const person = { id: "person-one", name: "Signer", urn: "hrn:user:signer" };
+    const person = { id: "person-one", name: "Signer", urn: "ama:user:signer" };
     const worker = {
       id: "worker-example",
       name: "Worker",
-      urn: "hrn:worker:example.test:team:worker",
+      urn: "ama:worker:example.test:team:worker",
     };
     const request = vi.fn(async (q: string) => {
       if (q.includes("query AppGrantActions")) return { grantActions: { items: fixtureActions, total: fixtureActions.length } };
@@ -132,7 +132,7 @@ describe("grant approval history identities and facts", () => {
 describe('agent requester identity', () => {
   const agentGrant = { ...fixtureGrant, requestedByAgentId: 'requesting-agent' };
   it('uses the authorized agent query and renders a readable agent', async () => {
-    const request = vi.fn().mockResolvedValue({ agent: { id: 'requesting-agent', name: 'Helper', urn: 'hrn:agent:example.test:helper' } });
+    const request = vi.fn().mockResolvedValue({ agent: { id: 'requesting-agent', name: 'Helper', urn: 'ama:agent:example.test:helper' } });
     const actors = await grantActors({ request } as never, [agentGrant]);
     expect(request).toHaveBeenCalledOnce();
     expect(request.mock.calls[0][0]).toContain('agent(ref: $ref)');
@@ -140,7 +140,7 @@ describe('agent requester identity', () => {
     const html = render(History, { props: { grant: agentGrant, actors } }).body;
     expect(html).toContain('Requested by agent');
     expect(html).toContain('Helper');
-    expect(html).toContain('hrn:agent:example.test:helper');
+    expect(html).toContain('ama:agent:example.test:helper');
     expect(html).toContain('/app/u/');
   });
   it.each(['unreadable', 'failure'])('renders the id when the agent is %s', async (mode) => {

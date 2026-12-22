@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import type { GraphQLClient } from 'graphql-request';
 import { taskChoices, taskDependencies } from './task-planning';
-const app = { id: 'app', urn: 'hrn:app:acme.com:team' };
+const app = { id: 'app', urn: 'ama:app:acme.com:team' };
 const task = { id: 't1', appId: 'app', handle: 'AT1.2', title: 'Task', status: 'PENDING' };
 function client(answer: unknown) { const request = vi.fn().mockResolvedValue(answer); return { request, api: { request } as unknown as GraphQLClient }; }
 describe('task planning authorized reads', () => {
@@ -13,7 +13,7 @@ describe('task planning authorized reads', () => {
   it('scopes bare handles before the authorized exact read', async () => {
     const c = client({ agentTask: task });
     expect(await taskChoices(c.api, app, 0, 'AT1.2')).toMatchObject({ kind: 'ok', value: { items: [task], hasMore: false } });
-    expect(c.request.mock.calls[0][1]).toEqual({ ref: 'hrn:agenttask:acme.com:team:at1.2' });
+    expect(c.request.mock.calls[0][1]).toEqual({ ref: 'ama:agenttask:acme.com:team:at1.2' });
   });
   it.each([null, { ...task, appId: 'foreign' }, { ...task, status: 'FINISHED' }, { ...task, handle: 'AT0' }])('conceals unavailable exact results without exposing metadata', async (agentTask) => {
     const c = client({ agentTask });

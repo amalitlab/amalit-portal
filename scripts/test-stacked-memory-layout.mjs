@@ -193,7 +193,7 @@ try {
           const open = await chip();
           assert.equal(open.truncated, false, `${label}: tapping the URN chip did not reveal the whole URN`);
           assert.equal(open.text, open.title, `${label}: the revealed text is not the whole URN`);
-          assert.ok(open.text.startsWith('hrn:mem:'), `${label}: the revealed URN is not fully qualified: ${open.text}`);
+          assert.ok(open.text.startsWith('ama:mem:'), `${label}: the revealed URN is not fully qualified: ${open.text}`);
           assert.ok(open.right <= open.memoryRight, `${label}: the revealed URN runs out of the panel (${open.right} > ${open.memoryRight})`);
           if (process.env.STACKED_SHOTS) await page.screenshot({ path: `${process.env.STACKED_SHOTS}/stacked-${view}-${width}x${height}-${scheme}-urn-open.png` });
           await page.touchscreen.tap(open.x, open.y);

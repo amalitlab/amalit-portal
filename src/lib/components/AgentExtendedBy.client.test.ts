@@ -17,10 +17,10 @@ async function show(result: { items: Array<{ id: string; name: string; urn: stri
   const m = mountComponent(AgentExtendedBy, { agentId: 'base', result, requestedAfter } as never); mounted.push(m); await tick(5); return m.target;
 }
 it('shows readable names and linked URNs in the shared table and safely encodes continuation', async () => {
-  const target = await show({ items: [{ id: 'child', name: 'Child', urn: 'hrn:agent:example.com:child' }], hasMore: true, endCursor: 'opaque+/=', failed: false });
+  const target = await show({ items: [{ id: 'child', name: 'Child', urn: 'ama:agent:example.com:child' }], hasMore: true, endCursor: 'opaque+/=', failed: false });
   expect(target.querySelector('table')).not.toBeNull();
   expect(target.querySelector('a[href="/app/agents/child"]')?.textContent).toBe('Child');
-  expect(target.querySelector('a[href="/app/u/hrn:agent:example.com:child"]')).not.toBeNull();
+  expect(target.querySelector('a[href="/app/u/ama:agent:example.com:child"]')).not.toBeNull();
   expect(target.querySelector('a[href*="extendedAfter="]')?.getAttribute('href')).toBe('/app/agents/base?extendedAfter=opaque%2B%2F%3D#extended-by');
 });
 it('offers continuation after an empty bounded scan and does not claim there are no extending agents', async () => {
@@ -42,7 +42,7 @@ it('shows a completed empty page without a continuation', async () => {
 
 it('resets local row position on replacement server pages and keeps empty-grid controls mounted', async () => {
   setStubPage('http://localhost/app/agents/base');
-  const rows = Array.from({ length: 20 }, (_, i) => ({ id: `child-${i}`, name: `Child ${i}`, urn: `hrn:agent:example.com:child-${i}` }));
+  const rows = Array.from({ length: 20 }, (_, i) => ({ id: `child-${i}`, name: `Child ${i}`, urn: `ama:agent:example.com:child-${i}` }));
   const props = reactiveProps({ agentId: 'base', result: { items: rows, hasMore: true, endCursor: 'next' as string | null, failed: false } });
   const m = mountComponent(AgentExtendedBy, props); mounted.push(m); await tick(5);
   const size = m.target.querySelector('select[aria-label="Rows per page"]') as HTMLSelectElement;
@@ -89,7 +89,7 @@ it('keeps completed first-empty, later-final-empty and incomplete empty scans di
 });
 it('resets search and local row position only across Agent/requested-page identity, keeping saved grid controls', async () => {
   setStubPage('http://localhost/app/agents/base');
-  const rows = Array.from({ length: 20 }, (_, i) => ({ id: `row-${i}`, name: `Child ${i}`, urn: `hrn:agent:example.com:row-${i}` }));
+  const rows = Array.from({ length: 20 }, (_, i) => ({ id: `row-${i}`, name: `Child ${i}`, urn: `ama:agent:example.com:row-${i}` }));
   const props = reactiveProps({ agentId: 'base', requestedAfter: null as string | null, result: { ...empty, items: rows } });
   const m = mountComponent(AgentExtendedBy, props); mounted.push(m); await tick(5);
   const search = () => m.target.querySelector<HTMLInputElement>('input[aria-label="Search extending Agents on this page"]')!;
@@ -164,7 +164,7 @@ it('keeps search when a parent replaces its loader Agent object with the same id
   let succeed!: (body: unknown) => void;
   fetchMock.mockImplementationOnce(() => new Promise<Response>(resolve => { succeed = body => resolve(ok(body)); }));
   m.target.querySelector<HTMLAnchorElement>('nav a')!.click(); await tick(2);
-  succeed({ items: [{ id: 'c', name: 'Ext 1 child', urn: 'hrn:agent:example.com:c' }], hasMore: false, endCursor: null, failed: false }); await tick(5);
+  succeed({ items: [{ id: 'c', name: 'Ext 1 child', urn: 'ama:agent:example.com:c' }], hasMore: false, endCursor: null, failed: false }); await tick(5);
   expect(search.value).toBe('Ext 1');
   expect(m.target.querySelector('a[href="/app/agents/c"]')?.textContent).toBe('Ext 1 child');
   loader.after = 'next'; await tick(5);
@@ -291,7 +291,7 @@ describe('Retry feedback (#1311)', () => {
     const a = alert(root), s = status(root);
     const h = hold();
     retryLink(root).click(); await tick(2);
-    h.succeed({ items: [{ id: 'c', name: 'Child', urn: 'hrn:agent:example.com:c' }], hasMore: false, endCursor: null, failed: false }); await tick(5);
+    h.succeed({ items: [{ id: 'c', name: 'Child', urn: 'ama:agent:example.com:c' }], hasMore: false, endCursor: null, failed: false }); await tick(5);
     expect(alert(root)).toBe(a);
     expect(a!.textContent?.trim()).toBe('');
     expect(status(root)).toBe(s);
@@ -335,7 +335,7 @@ describe('section-owned retry (#1503)', () => {
     ['null payload', null],
     ['items not an array', { items: 'nope', hasMore: false, endCursor: null, failed: true }],
     ['item without a urn', { items: [{ id: 'c', name: 'Child' }], hasMore: false, endCursor: null, failed: true }],
-    ['item with a non-string id', { items: [{ id: 7, name: 'Child', urn: 'hrn:agent:example.com:c' }], hasMore: false, endCursor: null, failed: true }],
+    ['item with a non-string id', { items: [{ id: 7, name: 'Child', urn: 'ama:agent:example.com:c' }], hasMore: false, endCursor: null, failed: true }],
     ['hasMore not a boolean', { items: [], hasMore: 'yes', endCursor: null, failed: true }],
     ['endCursor neither string nor null', { items: [], hasMore: false, endCursor: 3, failed: true }],
     ['failed flag absent', { items: [], hasMore: false, endCursor: null }],
@@ -351,7 +351,7 @@ describe('section-owned retry (#1503)', () => {
 
   it('swaps the section view on success: alert clears, Retry withdraws, continuation is offered', async () => {
     const target = await show({ ...empty, failed: true }, 'previous');
-    fetchMock.mockResolvedValueOnce(ok({ items: [{ id: 'c', name: 'Child', urn: 'hrn:agent:example.com:c' }], hasMore: true, endCursor: 'opaque+/=', failed: false }));
+    fetchMock.mockResolvedValueOnce(ok({ items: [{ id: 'c', name: 'Child', urn: 'ama:agent:example.com:c' }], hasMore: true, endCursor: 'opaque+/=', failed: false }));
     retryLink(target).click(); await tick(5);
     expect(alertEl(target).textContent?.trim()).toBe('');
     expect(target.querySelector('a[href="/app/agents/c"]')?.textContent).toBe('Child');
@@ -364,7 +364,7 @@ describe('section-owned retry (#1503)', () => {
     const props = reactiveProps({ result: { ...empty, failed: true } as typeof empty });
     const m = mountComponent(AgentExtendedBy, { agentId: 'base', requestedAfter: null, get result() { return props.result; } } as never);
     mounted.push(m); await tick(5);
-    fetchMock.mockResolvedValueOnce(ok({ items: [{ id: 'c', name: 'Child', urn: 'hrn:agent:example.com:c' }], hasMore: false, endCursor: null, failed: false }));
+    fetchMock.mockResolvedValueOnce(ok({ items: [{ id: 'c', name: 'Child', urn: 'ama:agent:example.com:c' }], hasMore: false, endCursor: null, failed: false }));
     m.target.querySelector<HTMLAnchorElement>('nav a')!.click(); await tick(5);
     expect(m.target.querySelector('a[href="/app/agents/c"]')).not.toBeNull();
     // The user navigates (Next) and THAT read fails: the loader's page wins.
@@ -402,13 +402,13 @@ describe('section-owned retry (#1503)', () => {
     m.target.querySelector<HTMLAnchorElement>('nav a')!.click(); await tick(2);
     // A "First page" navigation lands while the re-read is still pending.
     props.requestedAfter = null;
-    props.result = { items: [{ id: 'first', name: 'First row', urn: 'hrn:agent:example.com:first' }], hasMore: false, endCursor: null, failed: false };
+    props.result = { items: [{ id: 'first', name: 'First row', urn: 'ama:agent:example.com:first' }], hasMore: false, endCursor: null, failed: false };
     await tick(2);
     // Whatever the reader focused on the new page keeps focus: the discarded
     // re-read must not steal it back when it finally settles (#1560 review).
     const other = document.createElement('input'); document.body.append(other); other.focus();
     try {
-      finish({ items: [{ id: 'stale', name: 'Stale row', urn: 'hrn:agent:example.com:stale' }], hasMore: false, endCursor: null, failed: false }); await tick(5);
+      finish({ items: [{ id: 'stale', name: 'Stale row', urn: 'ama:agent:example.com:stale' }], hasMore: false, endCursor: null, failed: false }); await tick(5);
       expect(m.target.querySelector('a[href="/app/agents/first"]')?.textContent).toBe('First row');
       expect(m.target.querySelector('a[href="/app/agents/stale"]')).toBeNull();
       expect(document.activeElement).toBe(other);
@@ -463,7 +463,7 @@ describe('section-owned retry (#1503)', () => {
 
   it('treats a non-2xx answer as a failure even when its body is a well-formed page', async () => {
     const target = await show({ ...empty, failed: true });
-    fetchMock.mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({ items: [{ id: 'ghost', name: 'Ghost', urn: 'hrn:agent:example.com:ghost' }], hasMore: false, endCursor: null, failed: false }) } as Response);
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({ items: [{ id: 'ghost', name: 'Ghost', urn: 'ama:agent:example.com:ghost' }], hasMore: false, endCursor: null, failed: false }) } as Response);
     target.querySelector<HTMLAnchorElement>('nav a')!.click(); await tick(5);
     expect(target.querySelector('a[href="/app/agents/ghost"]')).toBeNull();
     expect(alertEl(target).textContent).toBe(FAILED);
@@ -478,7 +478,7 @@ describe('section-owned retry (#1503)', () => {
     m.target.querySelector<HTMLAnchorElement>('nav a')!.click(); await tick(2);
     // Same-cursor loader refresh (object identity change only): still this page.
     props.result = { ...empty, failed: true }; await tick(2);
-    finish({ items: [{ id: 'same', name: 'Same page row', urn: 'hrn:agent:example.com:same' }], hasMore: false, endCursor: null, failed: false }); await tick(5);
+    finish({ items: [{ id: 'same', name: 'Same page row', urn: 'ama:agent:example.com:same' }], hasMore: false, endCursor: null, failed: false }); await tick(5);
     expect(m.target.querySelector('a[href="/app/agents/same"]')?.textContent).toBe('Same page row');
   });
 });

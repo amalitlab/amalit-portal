@@ -5,29 +5,29 @@ import Urn from './Urn.svelte';
 
 // Regression for issue #239: the badge once hardcoded the literal `urn:`
 // scheme in its template, so the visible pill showed `urn:` while the
-// copy payload (parseDisplayUrn.fullUrn) emitted canonical `hrn:`. These
+// copy payload (parseDisplayUrn.fullUrn) emitted canonical `ama:`. These
 // tests render the component server-side (no DOM needed) and assert the
 // rendered markup carries the canonical scheme — and never the legacy one
 // as a standalone scheme pill.
 
 describe('Urn.svelte — canonical scheme rendering (#239)', () => {
-  it('renders the canonical hrn: scheme pill, not legacy urn:', () => {
+  it('renders the canonical ama: scheme pill, not legacy urn:', () => {
     const { body } = render(Urn, {
       props: { value: 'micromentor.org:platform-specs:mat', type: 'node' },
     });
-    // The scheme pill is `hrn:` followed by a separate `<type>:` pill.
-    expect(body).toContain('hrn:');
+    // The scheme pill is `ama:` followed by a separate `<type>:` pill.
+    expect(body).toContain('ama:');
     expect(body).toContain('node:');
     expect(body).toContain('micromentor.org:platform-specs:mat');
     // No standalone `urn:` scheme pill (the regressed markup was `>urn:<`).
     expect(body).not.toMatch(/>\s*urn:\s*</);
   });
 
-  it('emits hrn: and the v2 mem type when the input value carries the legacy urn: scheme', () => {
+  it('emits ama: and the v2 mem type when the input value carries the legacy urn: scheme', () => {
     const { body } = render(Urn, {
       props: { value: 'urn:memory:micromentor.org:platform-specs', type: 'memory' },
     });
-    expect(body).toContain('hrn:');
+    expect(body).toContain('ama:');
     expect(body).toContain('mem:');
     expect(body).not.toContain('memory:');
     // The bare value has its scheme/type stripped by the display parser.
@@ -41,14 +41,14 @@ describe('Urn.svelte — canonical scheme rendering (#239)', () => {
     });
     expect(body).toContain('acme.com:kb:findings:flaky-ci');
     expect(body).not.toMatch(/>\s*urn:\s*</);
-    expect(body).not.toMatch(/>\s*hrn:\s*</);
+    expect(body).not.toMatch(/>\s*ama:\s*</);
   });
 
   it('renders apprun as a registered display type, not unknown (#699)', () => {
     const { body } = render(Urn, {
-      props: { value: 'hrn:apprun:hadronmemory.com:chatbot:run_123', type: 'apprun' },
+      props: { value: 'ama:apprun:hadronmemory.com:chatbot:run_123', type: 'apprun' },
     });
-    expect(body).toContain('hrn:');
+    expect(body).toContain('ama:');
     expect(body).toContain('apprun:');
     expect(body).toContain('hadronmemory.com:chatbot:run_123');
     expect(body).not.toContain('unknown:');
@@ -56,9 +56,9 @@ describe('Urn.svelte — canonical scheme rendering (#239)', () => {
 
   it('renders v2 memory URNs with the mem type', () => {
     const { body } = render(Urn, {
-      props: { value: 'hrn:mem:micromentor.org:platform-specs', type: 'mem' },
+      props: { value: 'ama:mem:micromentor.org:platform-specs', type: 'mem' },
     });
-    expect(body).toContain('hrn:');
+    expect(body).toContain('ama:');
     expect(body).toContain('mem:');
     expect(body).toContain('micromentor.org:platform-specs');
     expect(body).not.toContain('unknown:');
@@ -77,7 +77,7 @@ describe('Urn.svelte — canonical scheme rendering (#239)', () => {
 
   it('renders spec v2 flat separators instead of spec v1 hierarchy separators', () => {
     const { body } = render(Urn, {
-      props: { value: 'hrn:node:acme.com::kb::findings:flaky-ci', type: 'node' },
+      props: { value: 'ama:node:acme.com::kb::findings:flaky-ci', type: 'node' },
     });
     expect(body).toContain('acme.com:kb:findings:flaky-ci');
     expect(body).not.toContain('acme.com::kb::findings:flaky-ci');
@@ -85,10 +85,10 @@ describe('Urn.svelte — canonical scheme rendering (#239)', () => {
 
   it('preserves v2 node-data fragments in the displayed and copied URN', () => {
     const { body } = render(Urn, {
-      props: { value: 'hrn:node:acme.com:kb:findings:flaky-ci#data', type: 'node' },
+      props: { value: 'ama:node:acme.com:kb:findings:flaky-ci#data', type: 'node' },
     });
     expect(body).toContain('acme.com:kb:findings:flaky-ci#data');
-    expect(body).toContain('title="hrn:node:acme.com:kb:findings:flaky-ci#data"');
+    expect(body).toContain('title="ama:node:acme.com:kb:findings:flaky-ci#data"');
   });
 });
 
@@ -117,7 +117,7 @@ describe('Urn.svelte — copy buttons (#310)', () => {
 // links would silently make `asset` and `edge` chips point at an error page,
 // and one that never links looks identical to a working link in a screenshot.
 describe('Urn.svelte — linked chip (#826)', () => {
-  const WORKER = 'hrn:worker:hadronmemory.com:hadron-dev-team:gil';
+  const WORKER = 'ama:worker:hadronmemory.com:hadron-dev-team:gil';
 
   it('renders the chip as a plain code element by default', () => {
     const { body } = render(Urn, { props: { value: WORKER, type: 'worker' } });
@@ -145,7 +145,7 @@ describe('Urn.svelte — linked chip (#826)', () => {
   });
 
   // The href carries the FULL canonical URN, not the bare value shown in the
-  // chip — the resolver is given `hrn:worker:…`, and a bare value would 404.
+  // chip — the resolver is given `ama:worker:…`, and a bare value would 404.
   it('links the canonical URN even when the input omits the scheme', () => {
     const { body } = render(Urn, {
       props: { value: 'hadronmemory.com:hadron-dev-team:gil', type: 'worker', linked: true },
@@ -155,27 +155,27 @@ describe('Urn.svelte — linked chip (#826)', () => {
 
   it('keeps a malformed public org URN inside the resolver segment (#1846)', () => {
     const { body } = render(Urn, {
-      props: { value: 'hrn:org:../../../settings/tokens', type: 'org', linked: true },
+      props: { value: 'ama:org:../../../settings/tokens', type: 'org', linked: true },
     });
-    expect(body).toContain('href="/app/u/hrn:org:..%2F..%2F..%2Fsettings%2Ftokens"');
-    expect(body).not.toContain('href="/app/u/hrn:org:../../../settings/tokens"');
+    expect(body).toContain('href="/app/u/ama:org:..%2F..%2F..%2Fsettings%2Ftokens"');
+    expect(body).not.toContain('href="/app/u/ama:org:../../../settings/tokens"');
   });
 
   it('keeps a node data deep link as a browser fragment', () => {
-    const value = 'hrn:node:acme.com:kb:findings:flaky-ci#data';
+    const value = 'ama:node:acme.com:kb:findings:flaky-ci#data';
     const { body } = render(Urn, { props: { value, type: 'node', linked: true } });
     expect(body).toContain(`href="/app/u/${value}"`);
     expect(body).not.toContain('%23data');
   });
 });
 
-// #1360 / #2654 — an event code URN (hrn:eventcode:<root>:<agent-slug>:<code>,
+// #1360 / #2654 — an event code URN (ama:eventcode:<root>:<agent-slug>:<code>,
 // hadron-server#3669) is labelled by the library's display type, not the
 // `unknown` fallback, and links to /app/u/. The retired `hrn:action:` spelling
 // is not labelled as one.
 describe('Urn.svelte — event code URN chip (#2654)', () => {
   const REST = 'hadronmemory.com:hadron-dev-team:gate-an-issue';
-  const EVENT_CODE = `hrn:eventcode:${REST}`;
+  const EVENT_CODE = `ama:eventcode:${REST}`;
 
   it('labels the chip `eventcode` and shows the bare root:agent:code', () => {
     const { body } = render(Urn, { props: { value: EVENT_CODE } });
@@ -199,11 +199,11 @@ describe('Urn.svelte — event code URN chip (#2654)', () => {
 
 describe('Urn — a labelled chip names its copy buttons (@codex on #917)', () => {
   it('says WHAT it copies when given a label, and keeps the plain names without one', () => {
-    const labelled = render(Urn, { props: { value: 'hrn:node:acme.com:ops:x', label: 'message' } }).body;
+    const labelled = render(Urn, { props: { value: 'ama:node:acme.com:ops:x', label: 'message' } }).body;
     expect(labelled).toContain('aria-label="Copy message URN"');
     expect(labelled).toContain('aria-label="Copy message URL"');
     expect(labelled).not.toContain('aria-label="Copy URN"');
-    const plain = render(Urn, { props: { value: 'hrn:node:acme.com:ops:x' } }).body;
+    const plain = render(Urn, { props: { value: 'ama:node:acme.com:ops:x' } }).body;
     expect(plain).toContain('aria-label="Copy URN"');
     expect(plain).toContain('aria-label="Copy URL"');
   });
@@ -211,7 +211,7 @@ describe('Urn — a labelled chip names its copy buttons (@codex on #917)', () =
 
 describe('Urn.svelte — safe inside a <form> (portal#945)', () => {
   it('every button it renders is type="button", so a copy never submits the form around it', () => {
-    const body = render(Urn, { props: { value: 'hrn:node:acme.com:ops:x' } }).body;
+    const body = render(Urn, { props: { value: 'ama:node:acme.com:ops:x' } }).body;
     const buttons = body.match(/<button\b[^>]*>/g) ?? [];
     expect(buttons.length).toBeGreaterThanOrEqual(2);
     for (const b of buttons) expect(b).toContain('type="button"');
@@ -226,17 +226,31 @@ describe('Urn.svelte — safe inside a <form> (portal#945)', () => {
 describe('Urn.svelte — compact chips server-render without a reveal toggle (#1604)', () => {
   it('a linked compact chip renders as a link with no aria-expanded', () => {
     const { body } = render(Urn, {
-      props: { value: 'hrn:mem:hadronmemory.com:hadron-dev-team', type: 'memory', compact: true, linked: true },
+      props: { value: 'ama:mem:hadronmemory.com:hadron-dev-team', type: 'memory', compact: true, linked: true },
     });
-    expect(body).toMatch(/<a\b[^>]*href="\/app\/u\/hrn:mem:hadronmemory\.com:hadron-dev-team"/);
+    expect(body).toMatch(/<a\b[^>]*href="\/app\/u\/ama:mem:hadronmemory\.com:hadron-dev-team"/);
     expect(body).not.toContain('aria-expanded');
   });
 
   it('an unlinked compact chip renders as plain code with no aria-expanded', () => {
     const { body } = render(Urn, {
-      props: { value: 'hrn:mem:hadronmemory.com:hadron-dev-team', type: 'memory', compact: true },
+      props: { value: 'ama:mem:hadronmemory.com:hadron-dev-team', type: 'memory', compact: true },
     });
     expect(body).toMatch(/<code\b/);
     expect(body).not.toContain('aria-expanded');
+  });
+});
+
+// portal#3577: a value spelled in any of the three schemes renders as the one canonical chip.
+describe.each(['ama', 'hrn', 'urn'])('Urn.svelte — a %s: value (portal#3577)', (scheme) => {
+  it('renders a node URN with the canonical title and a resolver link', () => {
+    const { body } = render(Urn, { props: { value: `${scheme}:node:acme.com:docs:intro`, linked: true } });
+    expect(body).toContain('title="ama:node:acme.com:docs:intro"');
+    expect(body).toContain('href="/app/u/ama:node:acme.com:docs:intro"');
+  });
+
+  it('reads the legacy memory type word as mem', () => {
+    const { body } = render(Urn, { props: { value: `${scheme}:memory:acme.com:docs`, type: 'mem' } });
+    expect(body).toContain('title="ama:mem:acme.com:docs"');
   });
 });

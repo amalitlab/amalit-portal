@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sameUrn } from '$lib/urn/scheme';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import type { Infer, SuperValidated } from 'sveltekit-superforms';
   import type { agentBaseSchema, agentIndexRefsSchema } from '../../routes/app/agents/[id]/inheritance-schema';
@@ -45,7 +46,7 @@
     discardSeed = false;
   });
   const draftRef = $derived(pick?.urn ?? (discardSeed ? '' : base.data.baseRef));
-  const resolvedDraft = $derived(draftRef ? (candidates ?? []).find((c) => c.urn === draftRef || c.id === draftRef) ?? null : null);
+  const resolvedDraft = $derived(draftRef ? (candidates ?? []).find((c) => sameUrn(c.urn, draftRef) || c.id === draftRef) ?? null : null);
   const displayAgent = $derived(pick ?? resolvedDraft ?? (draftRef ? null : currentBase?.agent ?? null));
   // #1271 fix head (Uma P2): a draft naming anything other than the current
   // base is UNSAVED and must say so, with a way back. The same comparison

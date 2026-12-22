@@ -25,13 +25,13 @@ it('switches fields by action name and never presents an inherited object key as
 });
 it('uses the real SelectNode callback id in the named form field, retaining the URN only for display', async () => {
   setStubPage('http://localhost/app/apps/app-example/grants', { appId: 'app-example' });
-  const choice = { id: 'stored-node-id', name: 'Chosen node', loc: 'chosen', urn: 'hrn:node:example.test:mem:chosen' };
+  const choice = { id: 'stored-node-id', name: 'Chosen node', loc: 'chosen', urn: 'ama:node:example.test:mem:chosen' };
   vi.stubGlobal('fetch', vi.fn(async (url: string) => {
     expect(url).toContain('/nodes/choices?');
     return { ok: true, json: async () => ({ kind: "ok", value: { items: [choice], hasMore: false, nextOffset: 1 } }) };
   }));
   mounted = mountComponent(Page, { data: { ...grantsFixture(),
-    memories: { kind: 'ok', value: [{ id: 'memory', name: 'Memory', urn: 'hrn:mem:example.test:mem' }] },
+    memories: { kind: 'ok', value: [{ id: 'memory', name: 'Memory', urn: 'ama:mem:example.test:mem' }] },
     actionDefinitions: [{ name: 'fifth', parameters: [{ name: 'differentNode', type: 'node-ref', refusesWildcard: true }] }],
   } } as never);
   flushSync();

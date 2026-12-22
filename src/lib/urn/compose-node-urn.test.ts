@@ -10,36 +10,36 @@ describe('composeNodeUrn', () => {
   describe('emits grammar v2 (flat, single colon)', () => {
     it('composes a v1 single-colon memory URN into a flat v2 node URN', () => {
       expect(composeNodeUrn('urn:memory:micromentor.org:mmdata', 'review:sort-imports')).toBe(
-        'hrn:node:micromentor.org:mmdata:review:sort-imports',
+        'ama:node:micromentor.org:mmdata:review:sort-imports',
       );
     });
 
     it('flattens a v1 `::` memory URN (2 atoms) to v2', () => {
-      expect(composeNodeUrn('hrn:memory:hadronmemory.com::dev', 'auth:tokens')).toBe(
-        'hrn:node:hadronmemory.com:dev:auth:tokens',
+      expect(composeNodeUrn('ama:memory:hadronmemory.com::dev', 'auth:tokens')).toBe(
+        'ama:node:hadronmemory.com:dev:auth:tokens',
       );
     });
 
     it('composes from a bare slug-path with no scheme prefix', () => {
       expect(composeNodeUrn('micromentor.org:mmdata', 'review:sort-imports')).toBe(
-        'hrn:node:micromentor.org:mmdata:review:sort-imports',
+        'ama:node:micromentor.org:mmdata:review:sort-imports',
       );
     });
 
-    it('accepts the grammar-v2 hrn:mem: memory URN the server now emits (#697)', () => {
-      expect(composeNodeUrn('hrn:mem:acme.com:mmdata', 'review:sort-imports')).toBe(
-        'hrn:node:acme.com:mmdata:review:sort-imports',
+    it('accepts the grammar-v2 ama:mem: memory URN the server now emits (#697)', () => {
+      expect(composeNodeUrn('ama:mem:acme.com:mmdata', 'review:sort-imports')).toBe(
+        'ama:node:acme.com:mmdata:review:sort-imports',
       );
     });
 
     it("appends a multi-atom loc verbatim — v2 treats the loc as opaque", () => {
       expect(composeNodeUrn('urn:memory:hadronmemory.com:dev', 'a:b:c:d:e')).toBe(
-        'hrn:node:hadronmemory.com:dev:a:b:c:d:e',
+        'ama:node:hadronmemory.com:dev:a:b:c:d:e',
       );
     });
 
     it('preserves a single-segment loc', () => {
-      expect(composeNodeUrn('urn:memory:org:mem', 'top')).toBe('hrn:node:org:mem:top');
+      expect(composeNodeUrn('urn:memory:org:mem', 'top')).toBe('ama:node:org:mem:top');
     });
   });
 
@@ -56,14 +56,14 @@ describe('composeNodeUrn', () => {
           'urn:memory:micromentor.org::coding-app::coding-agent::system',
           'review:sort-imports',
         ),
-      ).toBe('hrn:node:micromentor.org::coding-app::coding-agent::system::review:sort-imports');
+      ).toBe('ama:node:micromentor.org::coding-app::coding-agent::system::review:sort-imports');
     });
 
     it('normalizes a single-colon chain to `::` rather than flattening it', () => {
       // Same chain, legacy single-colon spelling. It is still a chain, so it
       // must not be mistaken for a v2 flat URN.
       expect(composeNodeUrn('micromentor.org:coding-app:coding-agent:system', 'pong:notify')).toBe(
-        'hrn:node:micromentor.org::coding-app::coding-agent::system::pong:notify',
+        'ama:node:micromentor.org::coding-app::coding-agent::system::pong:notify',
       );
     });
 
@@ -76,7 +76,7 @@ describe('composeNodeUrn', () => {
   describe('PK-as-value pass-through (defect lives at caller, not composer)', () => {
     it('accepts a UUIDv7 as value without complaint', () => {
       const uuid = '0190ee19-8b3a-7d4f-b8e1-2f9c8b5d4a3e';
-      expect(composeNodeUrn('urn:memory:org:mem', uuid)).toBe(`hrn:node:org:mem:${uuid}`);
+      expect(composeNodeUrn('urn:memory:org:mem', uuid)).toBe(`ama:node:org:mem:${uuid}`);
     });
   });
 

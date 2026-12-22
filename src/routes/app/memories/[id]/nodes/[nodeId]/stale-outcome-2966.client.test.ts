@@ -32,17 +32,17 @@ vi.mock('$lib/server/guards', () => ({ requireNonConsumer: vi.fn().mockResolvedV
 const NODE_ROUTE_ID = '/app/memories/[id]/nodes/[nodeId]';
 const A = { id: 'leaf-pk', loc: 'foo', name: 'Foo' };
 const B = { id: 'other-pk', loc: 'bar', name: 'Bar' };
-const URN_A = 'hrn:node:acme.com:mem-a:foo';
+const URN_A = 'ama:node:acme.com:mem-a:foo';
 const nodeOf = (n: typeof A) => ({
   id: n.id, memoryId: 'mem-A', loc: n.loc, name: n.name, revision: 4,
   nodeType: 'info', alias: null, description: null, content: 'body', abstract: null,
   tokens: null, tags: [], seq: null, data: null, properties: null, ownerRepo: null,
   isRunnable: true, createdAt: '2026-10-01T00:00:00Z', updatedAt: '2026-10-01T00:00:00Z',
   outgoingEdges: [], incomingEdges: [],
-  memory: { id: 'mem-A', urn: 'hrn:mem:acme.com:mem-a', name: 'Mem A', appId: null },
+  memory: { id: 'mem-A', urn: 'ama:mem:acme.com:mem-a', name: 'Mem A', appId: null },
 });
 const PARENT = {
-  graph: { id: 'mem-A', urn: 'hrn:mem:acme.com:mem-a', name: 'Mem A', class: 'knowledge', isEncrypted: false },
+  graph: { id: 'mem-A', urn: 'ama:mem:acme.com:mem-a', name: 'Mem A', class: 'knowledge', isEncrypted: false },
   graphNodes: [A, B].map((n) => ({ id: n.id, memoryId: 'mem-A', loc: n.loc, name: n.name, nodeType: 'info', tags: [] })),
   isConsumerMode: false,
   activeOrgId: 'org-1',

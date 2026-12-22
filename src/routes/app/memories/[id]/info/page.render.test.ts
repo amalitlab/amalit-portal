@@ -54,35 +54,35 @@ it('portal#1524: the node count is hidden, never shown as 0, while the node list
 describe('memory Info owner attribution (#1846 slice A)', () => {
   it('shows a member organization name and linked URN', () => {
     const body = render(Page as never, { props: { data: data({ organizationId: 'org-1' }, {
-      org: { id: 'org-1', name: 'Acme', urn: 'hrn:org:acme.com', members: [] },
-      ownerAttribution: { id: 'org-1', name: 'Acme', urn: 'hrn:org:acme.com', source: 'member' },
+      org: { id: 'org-1', name: 'Acme', urn: 'ama:org:acme.com', members: [] },
+      ownerAttribution: { id: 'org-1', name: 'Acme', urn: 'ama:org:acme.com', source: 'member' },
     }) } as never }).body;
     expect(body).toContain('Acme');
-    expect(body).toContain('hrn:org:acme.com');
-    expect(body).toContain('href="/app/u/hrn:org:acme.com"');
+    expect(body).toContain('ama:org:acme.com');
+    expect(body).toContain('href="/app/u/ama:org:acme.com"');
     expect(body).toContain('aria-label="Copy organization URL"');
   });
 
   it('links a discoverable non-member name and URN to the sanitized profile (#1846 slice B)', () => {
     const body = render(Page as never, { props: { data: data({ organizationId: 'org-1' }, {
-      ownerAttribution: { id: 'org-1', name: 'Acme <script>', urn: 'hrn:org:acme.com', source: 'public' },
+      ownerAttribution: { id: 'org-1', name: 'Acme <script>', urn: 'ama:org:acme.com', source: 'public' },
     }) } as never }).body;
     expect(body).toContain('Acme &lt;script');
     expect(body).not.toContain('Acme <script>');
-    expect(body).toContain('hrn:org:acme.com');
-    expect(body).toContain('href="/app/u/hrn:org:acme.com"');
+    expect(body).toContain('ama:org:acme.com');
+    expect(body).toContain('href="/app/u/ama:org:acme.com"');
     expect(body).toContain('aria-label="Copy organization URN"');
     expect(body).toContain('aria-label="Copy organization URL"');
   });
 
   it('shows only the plain canonical URN for an undiscoverable non-member', () => {
     const body = render(Page as never, { props: { data: data({ organizationId: 'org-1' }, {
-      ownerAttribution: { urn: 'hrn:org:acme.com', source: 'memory-urn' },
+      ownerAttribution: { urn: 'ama:org:acme.com', source: 'memory-urn' },
     }) } as never }).body;
-    expect(body).toContain('hrn:org:acme.com');
-    expect(body).toMatch(/>hrn:<\/span>/);
+    expect(body).toContain('ama:org:acme.com');
+    expect(body).toMatch(/>ama:<\/span>/);
     expect(body).toMatch(/>org:<\/span>/);
-    expect(body).not.toContain('href="/app/u/hrn:org:acme.com"');
+    expect(body).not.toContain('href="/app/u/ama:org:acme.com"');
     expect(body).not.toContain('aria-label="Copy organization URL"');
     expect(body).not.toContain('Private name');
   });
@@ -95,11 +95,11 @@ describe('memory Info owner attribution (#1846 slice A)', () => {
     expect(personal).toContain('Only you');
 
     const system = render(Page as never, { props: { data: data({
-      class: 'system', organizationId: 'org-1', agent: { id: 'agent-1', name: 'System Agent', urn: 'hrn:agent:acme.com:system' },
+      class: 'system', organizationId: 'org-1', agent: { id: 'agent-1', name: 'System Agent', urn: 'ama:agent:acme.com:system' },
     }) } as never }).body;
     expect(system).toContain('href="/app/agents/agent-1"');
     expect(system).toContain('System Agent');
-    expect(system).toContain('hrn:agent:acme.com:system');
+    expect(system).toContain('ama:agent:acme.com:system');
   });
 
   it('shows a dash, not Only you, when company attribution is unavailable for an org-anchored personal memory', () => {
@@ -117,12 +117,12 @@ describe('memory Info owner attribution (#1846 slice A)', () => {
       { class: 'personal', organizationId: 'org-1', userId: 'owner' },
       {
         user: { id: 'owner' }, personalAccess: 'owner-only',
-        ownerAttribution: { id: 'org-1', name: 'Acme', urn: 'hrn:org:acme.com', source: 'member' },
+        ownerAttribution: { id: 'org-1', name: 'Acme', urn: 'ama:org:acme.com', source: 'member' },
       },
     ) } as never }).body;
     const ownerRow = body.match(/Owner<\/span>[\s\S]*?(?=<div class="flex items-center justify-between)/)?.[0] ?? '';
     expect(ownerRow).toContain('Acme');
-    expect(ownerRow).toContain('hrn:org:acme.com');
+    expect(ownerRow).toContain('ama:org:acme.com');
     expect(ownerRow).not.toContain('Only you');
     // Access remains principal-scoped even though the Owner row names the org.
     expect(body).toContain('Only you');

@@ -17,7 +17,7 @@ vi.mock('$app/forms', () => ({ enhance: () => ({}) }));
 import TaskPage from './[taskId]/+page.svelte';
 import NewTaskPage from './new/+page.svelte';
 
-const app = { id: 'app-1', name: 'Team', urn: 'hrn:app:acme.com:team', organizationId: null };
+const app = { id: 'app-1', name: 'Team', urn: 'ama:app:acme.com:team', organizationId: null };
 const holger = { id: 'u1', kind: 'USER' as const, name: 'Holger', urn: null };
 
 const detail = (references: unknown) => ({
@@ -59,7 +59,7 @@ describe('task references on the task page (portal#1575)', () => {
   it('renders three references in order: kind label, label when present, and the right link', () => {
     const html = page([
       { kind: 'ISSUE', target: 'https://github.com/o/r/issues/1', label: 'The bug' },
-      { kind: 'NODE', target: 'hrn:node:acme.com:team:findings:x', label: null },
+      { kind: 'NODE', target: 'ama:node:acme.com:team:findings:x', label: null },
       { kind: 'URL', target: 'https://example.com/notes', label: 'Notes' },
     ]);
     const r = rows(html);
@@ -67,7 +67,7 @@ describe('task references on the task page (portal#1575)', () => {
     expect(text(r[0]!)).toMatch(/Issue[\s\S]*The bug[\s\S]*https:\/\/github\.com\/o\/r\/issues\/1/);
     expect(r[0]).toContain('href="https://github.com/o/r/issues/1"');
     expect(text(r[1]!)).toContain('Node');
-    expect(r[1]).toContain('href="/app/u/hrn:node:acme.com:team:findings:x"');
+    expect(r[1]).toContain('href="/app/u/ama:node:acme.com:team:findings:x"');
     expect(text(r[2]!)).toMatch(/Link[\s\S]*Notes[\s\S]*https:\/\/example\.com\/notes/);
     expect(r[2]).toContain('href="https://example.com/notes"');
     // Under the source, in the facts.
@@ -78,7 +78,7 @@ describe('task references on the task page (portal#1575)', () => {
   it('an external link carries rel="noopener noreferrer"; an in-portal link carries no rel and no target', () => {
     const html = page([
       { kind: 'URL', target: 'https://example.com/notes', label: null },
-      { kind: 'TASK', target: 'hrn:agenttask:acme.com:team:AT1.2', label: null },
+      { kind: 'TASK', target: 'ama:agenttask:acme.com:team:AT1.2', label: null },
     ]);
     const [external, internal] = rows(html);
     expect(external).toMatch(/<a\b[^>]*\brel="noopener noreferrer"/);
@@ -107,12 +107,12 @@ describe('task references on the task page (portal#1575)', () => {
     const linkTarget = 'https://example.com/a\u2800b';
     const html = page([
       { kind: 'URL', target: linkTarget, label: 'x\u3164y' },
-      { kind: 'TASK', target: 'hrn:agenttask:acme.com:other:AT1.2\uFE0F', label: null },
+      { kind: 'TASK', target: 'ama:agenttask:acme.com:other:AT1.2\uFE0F', label: null },
     ]);
     const shown = text(section(html));
     expect(shown).toContain('x[U+3164]y');
     expect(shown).toContain('https://example.com/a[U+2800]b');
-    expect(shown).toContain('hrn:agenttask:acme.com:other:AT1.2[U+FE0F]');
+    expect(shown).toContain('ama:agenttask:acme.com:other:AT1.2[U+FE0F]');
     expect(shown).not.toMatch(/[\u3164\u2800\uFE0F]/);
     expect(hrefs(html)).toEqual([linkTarget]);
   });
@@ -139,14 +139,14 @@ describe('task references on the task page (portal#1575)', () => {
   });
 
   it('a same-App TASK reference links to its task page by handle', () => {
-    const html = page([{ kind: 'TASK', target: 'hrn:agenttask:acme.com:team:AT1.2', label: 'follows' }]);
+    const html = page([{ kind: 'TASK', target: 'ama:agenttask:acme.com:team:AT1.2', label: 'follows' }]);
     expect(hrefs(html)).toEqual(['/app/apps/app-1/tasks/AT1.2']);
-    expect(text(section(html))).toMatch(/Task[\s\S]*follows[\s\S]*hrn:agenttask:acme\.com:team:AT1\.2/);
+    expect(text(section(html))).toMatch(/Task[\s\S]*follows[\s\S]*ama:agenttask:acme\.com:team:AT1\.2/);
   });
 
   it.each([
-    ['another App’s', 'hrn:agenttask:acme.com:other:AT1.2'],
-    ['an unparseable', 'hrn:agenttask:acme.com:team:not-a-handle'],
+    ['another App’s', 'ama:agenttask:acme.com:other:AT1.2'],
+    ['an unparseable', 'ama:agenttask:acme.com:team:not-a-handle'],
   ])('%s TASK reference renders as text with no link', (_name, target) => {
     const html = page([{ kind: 'TASK', target, label: null }]);
     expect(section(html)).not.toMatch(/<a\b/);
@@ -155,18 +155,18 @@ describe('task references on the task page (portal#1575)', () => {
 
   it('no TASK reference ever links to /app/u', () => {
     const html = page([
-      { kind: 'TASK', target: 'hrn:agenttask:acme.com:team:AT1.2', label: null },
-      { kind: 'TASK', target: 'hrn:agenttask:acme.com:other:AT3', label: null },
-      { kind: 'NODE', target: 'hrn:agenttask:acme.com:team:AT4', label: null },
+      { kind: 'TASK', target: 'ama:agenttask:acme.com:team:AT1.2', label: null },
+      { kind: 'TASK', target: 'ama:agenttask:acme.com:other:AT3', label: null },
+      { kind: 'NODE', target: 'ama:agenttask:acme.com:team:AT4', label: null },
     ]);
-    expect(section(html)).not.toContain('/app/u/hrn:agenttask');
+    expect(section(html)).not.toContain('/app/u/ama:agenttask');
   });
 });
 
 describe('the new-task form keeps its references through a refusal (acceptance 7)', () => {
   it('a refused create renders the posted list back, in order, with the server’s message', () => {
     const list = [
-      { kind: 'NODE', target: 'hrn:node:acme.com:team:x', label: 'spec' },
+      { kind: 'NODE', target: 'ama:node:acme.com:team:x', label: 'spec' },
       { kind: 'URL', target: 'https://example.com/\u202Ex', label: null },
     ];
     const message = 'references[1].target: a URL target must be an absolute http(s) URL';
@@ -178,7 +178,7 @@ describe('the new-task form keeps its references through a refusal (acceptance 7
     } as never).body;
     const listHtml = /<ol[^>]*data-testid="new-reference-list"[\s\S]*?<\/ol>/.exec(html)![0];
     const shown = text(listHtml);
-    expect(shown.indexOf('hrn:node:acme.com:team:x')).toBeLessThan(shown.indexOf('https://example.com/[U+202E]x'));
+    expect(shown.indexOf('ama:node:acme.com:team:x')).toBeLessThan(shown.indexOf('https://example.com/[U+202E]x'));
     expect(shown).toContain('spec');
     expect(html).toContain(message);
     const posted = /name="references" value="([^"]*)"/.exec(html)![1]!.replace(/&quot;/g, '"').replace(/&amp;/g, '&');

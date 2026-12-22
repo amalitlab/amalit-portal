@@ -12,10 +12,10 @@ import Page from './+page.svelte';
 const cleanup: Array<() => void> = [];
 afterEach(() => { while (cleanup.length) cleanup.pop()!(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-const app = (id: string, name: string) => ({ id, name, urn: `hrn:app:hadronmemory.com:${id}` });
+const app = (id: string, name: string) => ({ id, name, urn: `ama:app:hadronmemory.com:${id}` });
 function mountPage(over: Record<string, unknown> = {}) {
   const data = {
-    agent: { id: 'agent-1', name: 'Tester Agent', urn: 'hrn:agent:hadronmemory.com:a', organizationId: 'o1', systemMemoryId: null },
+    agent: { id: 'agent-1', name: 'Tester Agent', urn: 'ama:agent:hadronmemory.com:a', organizationId: 'o1', systemMemoryId: null },
     org: null,
     llmProviderConfigured: true,
     llm: { status: 'configured', name: 'default', ownerType: 'AGENT', provider: 'anthropic', model: 'm' },
@@ -37,7 +37,7 @@ describe('portal#2683 Tester App choice', () => {
     const { target } = mountPage({ apps: [app('a1', 'Alpha')] });
     const region = target.querySelector('[data-testid="tester-app"]')!;
     expect(region.textContent).toContain('Alpha');
-    expect(urnShown(region, 'hrn:app:hadronmemory.com:a1')).toBe(true);
+    expect(urnShown(region, 'ama:app:hadronmemory.com:a1')).toBe(true);
     expect(region.querySelector('select')).toBeNull();
     expect(probe(target)).not.toBeNull();
   });
@@ -53,7 +53,7 @@ describe('portal#2683 Tester App choice', () => {
     select.dispatchEvent(new Event('change', { bubbles: true }));
     flushSync();
     expect(probe(target)).not.toBeNull();
-    expect(urnShown(target.querySelector('[data-testid="tester-app"]')!, 'hrn:app:hadronmemory.com:a2')).toBe(true);
+    expect(urnShown(target.querySelector('[data-testid="tester-app"]')!, 'ama:app:hadronmemory.com:a2')).toBe(true);
   });
 
   it('no App: says the Agent must be installed in an App, with no run controls', () => {

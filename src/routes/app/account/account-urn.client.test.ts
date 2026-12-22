@@ -32,8 +32,8 @@ const atHandle = (t: HTMLElement) => [...t.querySelectorAll('p, span')].filter((
 
 describe('Account page — the user URN (#998)', () => {
   it('shows the URN through the Urn component under the name', () => {
-    const t = show({ ...base, urn: 'hrn:user:ada' });
-    const urn = t.querySelector('[title="hrn:user:ada"]');
+    const t = show({ ...base, urn: 'ama:user:ada' });
+    const urn = t.querySelector('[title="ama:user:ada"]');
     expect(urn).not.toBeNull();
     // Copyable like every other URN: the component's own copy control.
     expect(t.querySelector('button[aria-label]')).not.toBeNull();
@@ -43,7 +43,7 @@ describe('Account page — the user URN (#998)', () => {
   });
 
   it('no longer shows the bare @handle under the name; the Handle row keeps it', () => {
-    const t = show({ ...base, urn: 'hrn:user:ada' });
+    const t = show({ ...base, urn: 'ama:user:ada' });
     const hits = atHandle(t);
     expect(hits).toHaveLength(1);
     expect(hits[0].parentElement!.textContent).toContain('Handle');
@@ -51,6 +51,6 @@ describe('Account page — the user URN (#998)', () => {
 
   it('renders no chip at all for a user without a URN (a handle-less user has none)', () => {
     const t = show({ ...base, handle: null, urn: null });
-    expect(t.querySelector('[title^="hrn:"]')).toBeNull();
+    expect(t.querySelector('[title^="ama:"]')).toBeNull();
   });
 });

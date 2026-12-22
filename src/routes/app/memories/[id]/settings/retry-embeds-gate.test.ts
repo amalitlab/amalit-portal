@@ -106,7 +106,7 @@ async function renderSettings(opts: {
 
 describe('#969 transfer control and preview', () => {
   const transfer = {
-    memoryId: 'mem-1', oldUrn: 'hrn:mem:acme.com:docs', newUrn: 'hrn:mem:other.org:docs',
+    memoryId: 'mem-1', oldUrn: 'ama:mem:acme.com:docs', newUrn: 'ama:mem:other.org:docs',
     fromOwner: 'org-1', toOwner: 'org-2', currentClass: 'knowledge', targetClass: 'knowledge',
     dependents: [{ kind: 'Nodes', count: 2, handling: 'CARRY' }],
     blockers: [{ code: 'MEMORY_TRANSFER_DEPENDENTS', message: 'Remove a share first.' }],
@@ -158,7 +158,7 @@ describe('#969 transfer control and preview', () => {
       savedVectorIndexEnabled: false, orgRole: 'ADMIN', graphOverrides: { userId: null }, ownerUserId: null,
       actionData: { _kind: 'previewTransfer', transferSelection: selection, transferPreview: transfer },
     });
-    expect(html).toContain('hrn:mem:other.org:docs');
+    expect(html).toContain('ama:mem:other.org:docs');
     expect(html).toContain('Carry');
     expect(html).toContain('Remove a share first.');
     expect(html).not.toContain('?/applyTransfer');
@@ -170,7 +170,7 @@ describe('#969 transfer control and preview', () => {
       actionData: { _kind: 'previewTransfer', transferSelection: selection, transferPreview: { ...transfer, blockers: [], canApply: true } },
     });
     expect(html).toContain('?/applyTransfer');
-    expect(html).toContain('hrn:mem:other.org:docs');
+    expect(html).toContain('ama:mem:other.org:docs');
   });
 });
 

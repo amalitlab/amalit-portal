@@ -11,7 +11,7 @@ import AppMembersPanel from '../../../routes/app/apps/[appId]/AppMembersPanel.sv
 import { addAppMemberSchema, ensureAppMemberSchema, removeAppMemberSchema } from '../../../routes/app/apps/[appId]/schema';
 
 /** 100+ characters with no break point the browser could wrap at. */
-export const LONG_AGENT_URN = `hrn:agent:example.com:${'a-very-long-agent-slug-that-cannot-wrap-'.repeat(3)}end`;
+export const LONG_AGENT_URN = `ama:agent:example.com:${'a-very-long-agent-slug-that-cannot-wrap-'.repeat(3)}end`;
 
 /**
  * The two places the panel names its Agent by URN, both inside the add form: the "Roles come from"
@@ -23,7 +23,7 @@ export async function mountMembersPanel(target: HTMLElement, variant: MembersPan
   // Typed, not cast: a prop or App field the panel starts to need shows up in `pnpm check`
   // (svelte-check covers this file) instead of being hidden by a cast.
   const app: App = {
-    id: 'a1', name: 'Digest', urn: 'hrn:app:example.com:digest', organizationId: 'o1', agentId: 'ag1',
+    id: 'a1', name: 'Digest', urn: 'ama:app:example.com:digest', organizationId: 'o1', agentId: 'ag1',
     appType: 'AGENT', description: null, agentTools: [], expiresAt: null,
     createUserPermission: 'DENY', identifyUserMethod: 'USER_ID', sessionTimeoutSeconds: 3600, anonymousTtlDays: 30,
     agent: { id: 'ag1', urn: LONG_AGENT_URN, name: 'One', description: null, installationPolicy: { memberRoles: [], maxMembers: 'unlimited' } },
@@ -70,10 +70,10 @@ export const MEMBER_LINES = {
 export async function mountMemberRow(target: HTMLElement, pending: boolean, line: keyof typeof MEMBER_LINES) {
   const { roles, ...identity } = MEMBER_LINES[line];
   const app: App = {
-    id: 'a1', name: 'Digest', urn: 'hrn:app:example.com:digest', organizationId: 'o1', agentId: 'ag1',
+    id: 'a1', name: 'Digest', urn: 'ama:app:example.com:digest', organizationId: 'o1', agentId: 'ag1',
     appType: 'AGENT', description: null, agentTools: [], expiresAt: null,
     createUserPermission: 'DENY', identifyUserMethod: 'USER_ID', sessionTimeoutSeconds: 3600, anonymousTtlDays: 30,
-    agent: { id: 'ag1', urn: 'hrn:agent:example.com:one', name: 'One', description: null, installationPolicy: { memberRoles: ['member', 'admin'], maxMembers: 'unlimited' } },
+    agent: { id: 'ag1', urn: 'ama:agent:example.com:one', name: 'One', description: null, installationPolicy: { memberRoles: ['member', 'admin'], maxMembers: 'unlimited' } },
     agents: [], availableMemberRoles: [...roles],
     surfaces: [], memberCount: 1, trainingMode: false, createdAt: '2026-01-01T00:00:00Z', updatedAt: null,
   };

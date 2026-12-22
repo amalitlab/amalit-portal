@@ -14,7 +14,7 @@ type Base = { id: string | null; agent: { id: string; name: string; urn: string 
 async function show(base: Base) {
   const data = {
     ...await pageData('child', null),
-    systemMemoryIdentity: { id: 'sm1', urn: 'hrn:mem:example.com:child-system' },
+    systemMemoryIdentity: { id: 'sm1', urn: 'ama:mem:example.com:child-system' },
     inheritance: { base, tasks: { items: [], error: null }, processes: { items: [], error: null } },
   };
   mounted = mountComponent(Page as never, { data, form: null } as never) as Mounted<Record<string, unknown>>;
@@ -27,7 +27,7 @@ const card = (root: HTMLElement) =>
 const itemOf = (root: HTMLElement, text: string) =>
   [...card(root).children].find(c => c.textContent?.includes(text)) as HTMLElement | undefined;
 
-const linked: Base = { id: 'base', agent: { id: 'base', name: 'Engineer', urn: 'hrn:agent:example.com:engineer' }, error: null };
+const linked: Base = { id: 'base', agent: { id: 'base', name: 'Engineer', urn: 'ama:agent:example.com:engineer' }, error: null };
 
 describe('Base Agent inside the Agent card', () => {
   it('is an item of the card, before the system memory item, with no separate section', async () => {
@@ -37,7 +37,7 @@ describe('Base Agent inside the Agent card', () => {
     const memory = itemOf(root, 'Agent system memory')!;
     expect(base).toBeDefined();
     expect(base.querySelector('a[href="/app/agents/base"]')?.textContent).toBe('Engineer');
-    expect(base.querySelector('a[href="/app/u/hrn:agent:example.com:engineer"]')).not.toBeNull();
+    expect(base.querySelector('a[href="/app/u/ama:agent:example.com:engineer"]')).not.toBeNull();
     // directly above the system memory item
     expect(base.nextElementSibling).toBe(memory);
   });

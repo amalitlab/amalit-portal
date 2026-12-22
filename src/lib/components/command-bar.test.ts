@@ -10,8 +10,8 @@ import {
 
 // A resolve stub that knows one org + one memory; everything else is "no access".
 const resolve = vi.fn(async (urn: string): Promise<UrnResolution | null> => {
-  if (urn === 'hrn:org:acme') return { kind: 'org', id: 'org-1', memoryId: null, organizationId: 'org-1' };
-  if (urn === 'hrn:memory:acme::docs') return { kind: 'memory', id: 'mem-1', memoryId: 'mem-1', organizationId: 'org-1' };
+  if (urn === 'ama:org:acme') return { kind: 'org', id: 'org-1', memoryId: null, organizationId: 'org-1' };
+  if (urn === 'ama:memory:acme::docs') return { kind: 'memory', id: 'mem-1', memoryId: 'mem-1', organizationId: 'org-1' };
   return null;
 });
 
@@ -22,8 +22,8 @@ const cmd = (id: string): CommandSpec => {
 };
 
 describe('buildCommandRoute open of a served task URN (#1914)', () => {
-  it('hands a qualified hrn:agenttask URN to the resolver route, not "Not a valid URN."', async () => {
-    const urn = 'hrn:agenttask:hadronmemory.com:hadron-dev-team:at3.405';
+  it('hands a qualified ama:agenttask URN to the resolver route, not "Not a valid URN."', async () => {
+    const urn = 'ama:agenttask:hadronmemory.com:hadron-dev-team:at3.405';
     expect(await buildCommandRoute('open', urn, resolve)).toEqual({ ok: true, path: `/app/u/${urn}` });
   });
 
@@ -50,19 +50,19 @@ describe('buildCommandRoute', () => {
 
   it('open → the /app/u resolver route with the canonical URN (no resolve call)', async () => {
     resolve.mockClear();
-    expect(await buildCommandRoute('open', '  hrn:node:acme::docs::intro  ', resolve)).toEqual({
+    expect(await buildCommandRoute('open', '  ama:node:acme::docs::intro  ', resolve)).toEqual({
       ok: true,
-      path: '/app/u/hrn:node:acme::docs::intro',
+      path: '/app/u/ama:node:acme::docs::intro',
     });
     expect(resolve).not.toHaveBeenCalled();
   });
 
   // #567 — open qualifies non-canonical input before navigating.
-  it('open with a schemeless type prefix → hrn: added, no resolve call', async () => {
+  it('open with a schemeless type prefix → ama: added, no resolve call', async () => {
     resolve.mockClear();
     expect(await buildCommandRoute('open', 'node:acme::docs::intro', resolve)).toEqual({
       ok: true,
-      path: '/app/u/hrn:node:acme::docs::intro',
+      path: '/app/u/ama:node:acme::docs::intro',
     });
     expect(resolve).not.toHaveBeenCalled();
   });
@@ -70,21 +70,21 @@ describe('buildCommandRoute', () => {
   it('open with a bare 2-segment path → probes candidates, first resolving kind wins', async () => {
     expect(await buildCommandRoute('open', 'acme::docs', resolve)).toEqual({
       ok: true,
-      path: '/app/u/hrn:memory:acme::docs',
+      path: '/app/u/ama:memory:acme::docs',
     });
   });
 
   it('open with a bare 1-segment path → org resolves first', async () => {
     expect(await buildCommandRoute('open', 'acme', resolve)).toEqual({
       ok: true,
-      path: '/app/u/hrn:org:acme',
+      path: '/app/u/ama:org:acme',
     });
   });
 
   it('open with a bare path no candidate resolves → navigates to the best guess (node)', async () => {
     expect(await buildCommandRoute('open', 'ghost.com::docs::intro:setup', resolve)).toEqual({
       ok: true,
-      path: '/app/u/hrn:node:ghost.com::docs::intro:setup',
+      path: '/app/u/ama:node:ghost.com::docs::intro:setup',
     });
   });
 
@@ -104,36 +104,36 @@ describe('buildCommandRoute', () => {
     const outage = vi.fn(async (): Promise<UrnResolution | null> => {
       throw new Error('resolve failed (500)');
     });
-    expect(await buildCommandRoute('open', 'hrn:node:acme::docs::intro', outage)).toEqual({
+    expect(await buildCommandRoute('open', 'ama:node:acme::docs::intro', outage)).toEqual({
       ok: true,
-      path: '/app/u/hrn:node:acme::docs::intro',
+      path: '/app/u/ama:node:acme::docs::intro',
     });
     expect(outage).not.toHaveBeenCalled();
   });
 
   it('create org → org-new with the slug prefilled, no parent resolution', async () => {
-    expect(await buildCommandRoute('create', 'hrn:org:acme', resolve)).toEqual({
+    expect(await buildCommandRoute('create', 'ama:org:acme', resolve)).toEqual({
       ok: true,
       path: '/app/orgs/new?urn=acme',
     });
   });
 
   it('create memory → resolves the owning org, lands on memory-new with slug', async () => {
-    expect(await buildCommandRoute('create', 'hrn:memory:acme::docs', resolve)).toEqual({
+    expect(await buildCommandRoute('create', 'ama:memory:acme::docs', resolve)).toEqual({
       ok: true,
       path: '/app/orgs/org-1/memories/new?slug=docs',
     });
   });
 
   it('create node → resolves the memory (path minus last segment), loc = last segment', async () => {
-    expect(await buildCommandRoute('create', 'hrn:node:acme::docs::intro:welcome', resolve)).toEqual({
+    expect(await buildCommandRoute('create', 'ama:node:acme::docs::intro:welcome', resolve)).toEqual({
       ok: true,
       path: '/app/memories/mem-1/nodes/new?loc=intro%3Awelcome',
     });
   });
 
   it('create with an unresolvable parent org → inline error, no navigation', async () => {
-    expect((await buildCommandRoute('create', 'hrn:memory:ghost::docs', resolve)).ok).toBe(false);
+    expect((await buildCommandRoute('create', 'ama:memory:ghost::docs', resolve)).ok).toBe(false);
   });
 
   it('create with a malformed URN → inline parse error', async () => {
@@ -196,11 +196,11 @@ describe('parseCommand — selecting phase (dropdown)', () => {
 
 describe('parseCommand — arg phase', () => {
   it('"open <urn>" → arg phase with the URN preserved', () => {
-    expect(parseCommand('open hrn:node:acme::docs::intro')).toMatchObject({
+    expect(parseCommand('open ama:node:acme::docs::intro')).toMatchObject({
       phase: 'arg',
-      arg: 'hrn:node:acme::docs::intro',
+      arg: 'ama:node:acme::docs::intro',
     });
-    expect(parseCommand('open hrn:node:acme::docs::intro').command?.id).toBe('open');
+    expect(parseCommand('open ama:node:acme::docs::intro').command?.id).toBe('open');
   });
 
   it('preserves inner spaces in the argument (search phrase)', () => {
@@ -208,7 +208,7 @@ describe('parseCommand — arg phase', () => {
   });
 
   it('collapses the separator whitespace but keeps the arg', () => {
-    expect(parseCommand('create   hrn:org:acme')).toMatchObject({ phase: 'arg', arg: 'hrn:org:acme' });
+    expect(parseCommand('create   ama:org:acme')).toMatchObject({ phase: 'arg', arg: 'ama:org:acme' });
   });
 
   it('invite takes an email argument', () => {
@@ -295,15 +295,15 @@ describe('resolveCommandAction', () => {
   });
 
   it('open / search / create delegate to buildCommandRoute', async () => {
-    expect(await resolveCommandAction(cmd('open'), 'hrn:node:acme::docs::intro', ctx)).toEqual({
+    expect(await resolveCommandAction(cmd('open'), 'ama:node:acme::docs::intro', ctx)).toEqual({
       type: 'navigate',
-      path: '/app/u/hrn:node:acme::docs::intro',
+      path: '/app/u/ama:node:acme::docs::intro',
     });
     expect(await resolveCommandAction(cmd('search'), 'hello world', ctx)).toEqual({
       type: 'navigate',
       path: '/app/search?q=hello%20world',
     });
-    expect(await resolveCommandAction(cmd('create'), 'hrn:org:acme', ctx)).toEqual({
+    expect(await resolveCommandAction(cmd('create'), 'ama:org:acme', ctx)).toEqual({
       type: 'navigate',
       path: '/app/orgs/new?urn=acme',
     });
@@ -320,7 +320,7 @@ describe('resolveCommandAction', () => {
 // answering "Not a valid URN.", which is `buildOpenRoute`'s empty-candidate
 // branch. These assert the ROUTE, not the qualifier.
 describe('buildCommandRoute — open a worker URN (#815)', () => {
-  const ALEX = 'hrn:worker:micromentor.org:mm-eng-team:alex';
+  const ALEX = 'ama:worker:micromentor.org:mm-eng-team:alex';
 
   it('routes a valid worker URN to the resolver page instead of refusing it', async () => {
     // Single candidate, so no resolve probe is needed — the bar navigates and
@@ -348,7 +348,7 @@ describe('buildCommandRoute — open a worker URN (#815)', () => {
     // The fix asks a parser that can express `worker`; it does not stop
     // validating. An explicit-but-wrong type must still be refused rather than
     // second-guessed.
-    expect(await buildCommandRoute('open', 'hrn:worker:acme.com', resolve)).toMatchObject({
+    expect(await buildCommandRoute('open', 'ama:worker:acme.com', resolve)).toMatchObject({
       ok: false,
     });
   });

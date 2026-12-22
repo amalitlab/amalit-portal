@@ -12,7 +12,7 @@ const mounted: Mounted<any>[] = [];
 afterEach(() => { while (mounted.length) mounted.pop()!.unmount(); });
 const alarm = (i: number, over: Record<string, unknown> = {}) => ({
   id: `a${i}`, type: 'stall.no-progress', severity: 'ALARM', taskId: 't1', createdAt: '2026-12-12T08:00:00Z',
-  subjectWorker: { id: 'w1', kind: 'WORKER', name: 'Dara', urn: 'hrn:worker:acme.com:team:dara' },
+  subjectWorker: { id: 'w1', kind: 'WORKER', name: 'Dara', urn: 'ama:worker:acme.com:team:dara' },
   acknowledgedAt: null, acknowledgedBy: null, wakes: [], ...over,
 });
 async function mount(read: unknown, onretry = vi.fn()) {
@@ -34,7 +34,7 @@ describe('alarms in effect block', () => {
     expect(text(m)).toContain('No progress');
     expect(text(m)).toContain('Not started');
     expect(text(m)).toContain('Dara');
-    expect(text(m)).toContain('hrn:worker:acme.com:team:dara'); // the worker, with its URN beside it
+    expect(text(m)).toContain('ama:worker:acme.com:team:dara'); // the worker, with its URN beside it
     expect(text(m)).toMatch(/Raised/);
     expect(m.target.querySelectorAll('li')).toHaveLength(2);
   });

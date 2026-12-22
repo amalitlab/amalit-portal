@@ -7,10 +7,10 @@ import NodeList from './NodeList.svelte';
 import type { NodeColumnRow } from '$lib/node-columns';
 
 const node = (id: string, name: string) =>
-  ({ id, memoryId: 'm1', memory: { id: 'm1', urn: 'hrn:mem:acme.com:mem', name: 'mem' }, nodeType: 'info', loc: name.toLowerCase(), name, description: null, tags: [] }) as any;
+  ({ id, memoryId: 'm1', memory: { id: 'm1', urn: 'ama:mem:acme.com:mem', name: 'mem' }, nodeType: 'info', loc: name.toLowerCase(), name, description: null, tags: [] }) as any;
 
-const worker = { id: 'w1', name: 'Gil', urn: 'hrn:worker:hadronmemory.com:hadron-dev-team:gil' };
-const agent = { id: 'a1', name: 'Portal Engineer', urn: 'hrn:agent:hadronmemory.com:portal-engineer' };
+const worker = { id: 'w1', name: 'Gil', urn: 'ama:worker:hadronmemory.com:hadron-dev-team:gil' };
+const agent = { id: 'a1', name: 'Portal Engineer', urn: 'ama:agent:hadronmemory.com:portal-engineer' };
 const cols: Record<string, NodeColumnRow> = {
   n1: { id: 'n1', role: 'spec', updatedAt: '2026-10-20T10:00:00Z', revision: 7, approval: 'APPROVED', signature: 'CURRENT', agent, worker },
 };
@@ -75,7 +75,7 @@ describe('NodeList extra columns (#1174)', () => {
 });
 
 it('renders the server-reported human with URN beside worker/agent, escaped and opt-in', () => {
-  const user = { handle: '<img src=x onerror=alert(1)>', urn: 'hrn:user:acme.com:rae' };
+  const user = { handle: '<img src=x onerror=alert(1)>', urn: 'ama:user:acme.com:rae' };
   const columns = { n1: { ...cols.n1, user } };
   const { body } = render(NodeList, { props: { nodes: [node('n1', 'Alpha')], showColumns: true, columnData: columns } });
   expect(body).toContain('data-testid="changed-by-user"');

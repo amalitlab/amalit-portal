@@ -35,7 +35,7 @@ const gated = async (q: string, v?: unknown) => {
 };
 vi.mock('$lib/server/api', () => ({ gqlClient: () => ({ request: gated, rawRequest }) }));
 
-const app = { id: 'app-1', name: 'Team', urn: 'hrn:app:acme.com:team', organizationId: null };
+const app = { id: 'app-1', name: 'Team', urn: 'ama:app:acme.com:team', organizationId: null };
 const gqlError = (code: string, message: string) => ({ response: { errors: [{ message, extensions: { code } }] } });
 
 beforeEach(() => {
@@ -393,7 +393,7 @@ describe('create action (tasks/new)', () => {
 // ---------------------------------------------------------------------------
 
 const PRIVATE = 'PRIVATE-SENTINEL prisma stack at /srv/app';
-const URN = 'hrn:node:hadronmemory.com:hadron-dev-team-roles:tasks:find-a-source';
+const URN = 'ama:node:hadronmemory.com:hadron-dev-team-roles:tasks:find-a-source';
 const warning = (path: string, code = 'task.assign.assignee-busy', extra: Record<string, unknown> = {}) => ({
   path, code, text: `text for ${code}`, ...extra,
 });
@@ -539,7 +539,7 @@ describe('task page actions: handle routes', () => {
     request.mockResolvedValue({});
     await (await taskActions()).park(at('AT3.405'));
     expect(request).toHaveBeenLastCalledWith(PARK_AGENT_TASK_MUTATION, { taskRef: 'canon-1' });
-    expect(resolver).toHaveBeenLastCalledWith(AGENT_TASK_REF_QUERY, { ref: 'hrn:agenttask:acme.com:team:at3.405' });
+    expect(resolver).toHaveBeenLastCalledWith(AGENT_TASK_REF_QUERY, { ref: 'ama:agenttask:acme.com:team:at3.405' });
   });
 
   it('a planning write from a handle URL sends the canonical id as its taskRef', async () => {
@@ -553,7 +553,7 @@ describe('task page actions: handle routes', () => {
   it('another App’s qualified handle writes nothing and resolves nothing', async () => {
     request.mockResolvedValue({});
     resolver.mockClear();
-    await expect((await taskActions()).cancel(at('hrn:agenttask:acme.com:other:AT3.405'))).rejects.toMatchObject({ status: 404 });
+    await expect((await taskActions()).cancel(at('ama:agenttask:acme.com:other:AT3.405'))).rejects.toMatchObject({ status: 404 });
     expect(resolver).not.toHaveBeenCalled();
     expect(request).not.toHaveBeenCalled();
   });

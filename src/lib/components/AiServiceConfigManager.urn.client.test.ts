@@ -14,7 +14,7 @@ const config = (id: string, name: string, urn: string | null): AiServiceConfig =
 });
 describe('visible AI config URNs are searchable (#1907)', () => {
   it.each(['ORGANIZATION', 'APP'] as const)('matches only a chip actually rendered for %s', async ownerType => {
-    const urn = 'hrn:aiconf:acme.com:org:default';
+    const urn = 'ama:aiconf:acme.com:org:default';
     mounted = mountComponent(AiServiceConfigManager as never, { ...managerCallbacks(), ownerType, ownerId: 'o1', currentUserId: 'u1', configs: [config('c1', 'default', urn), config('c2', 'other', null)] } as never) as Mounted<Record<string, unknown>>;
     await tick();
     expect(mounted.target.querySelectorAll('tbody tr')).toHaveLength(2);
@@ -51,7 +51,7 @@ describe('AI config name sorting with URNs (#2004)', () => {
     // Reachable discriminator: a trailing hyphen cannot be a URN atom, so
     // zeta- has no URN. Among URN-bearing rows the common prefix + name
     // means name and URN order cannot oppose one another.
-    const urn = 'hrn:aiconf:acme.com:org:alpha';
+    const urn = 'ama:aiconf:acme.com:org:alpha';
     mounted = mountComponent(AiServiceConfigManager as never, {
       ...managerCallbacks(), ownerType: 'ORGANIZATION', ownerId: 'o1', currentUserId: 'u1',
       configs: [config('zeta', 'zeta-', null), config('alpha', 'alpha', urn)],
@@ -62,8 +62,8 @@ describe('AI config name sorting with URNs (#2004)', () => {
     const names = () => rows().map(row => row.querySelector('td')?.querySelector('span')?.textContent);
     // Two rows fit on the current page; deliberately start in reverse order.
     expect(names()).toEqual(['zeta-', 'alpha']);
-    expect(rows()[0].querySelector('[title^="hrn:aiconf:"]')).toBeNull();
-    expect(rows()[1].querySelector('[title^="hrn:aiconf:"]')?.getAttribute('title')).toBe(urn);
+    expect(rows()[0].querySelector('[title^="ama:aiconf:"]')).toBeNull();
+    expect(rows()[1].querySelector('[title^="ama:aiconf:"]')?.getAttribute('title')).toBe(urn);
     const header = [...target.querySelectorAll('th')].find(th => th.textContent?.includes('Name'));
     expect(header).toBeTruthy();
     const sort = header!;

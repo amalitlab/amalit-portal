@@ -12,6 +12,7 @@
  * names its App) and, where both sides know it, the org. The attempt must be THIS context's own latest one,
  * so a marker another tab or an earlier load left says nothing (Xavier #51470, George's P2s on 7290cfe4).
  */
+import { sameUrn } from '$lib/urn/scheme';
 const KEY = 'portal:apply-tickers:refresh-failed';
 export const REFRESH_MARKER_KEY = KEY;
 /** After this the marker says nothing: a later, unrelated failure must not inherit it. */
@@ -122,7 +123,7 @@ export function takeRefreshMarker(ctx: RefreshMarkerContext, now: number = Date.
       sessionStorage.removeItem(KEY);
       return false;
     }
-    if (ctx.worker !== m.worker && ctx.worker !== m.workerId && ctx.worker !== m.workerUrn) return false;
+    if (ctx.worker !== m.worker && ctx.worker !== m.workerId && !sameUrn(ctx.worker, m.workerUrn)) return false;
     sessionStorage.removeItem(KEY);
     latestAttempt = null;
     return true;

@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { mountComponent } from '$lib/test/mountComponent';
 import MoveLocationInput from './MoveLocationInput.svelte';
 
-const MEM = 'hrn:mem:acme.com:flows';
+const MEM = 'ama:mem:acme.com:flows';
 
-function mountField(target = 'hrn:node:acme.com:flows:a:b') {
+function mountField(target = 'ama:node:acme.com:flows:a:b') {
   return mountComponent(MoveLocationInput, { memoryUrn: MEM, target, inputClass: '' });
 }
 
@@ -21,7 +21,7 @@ describe('MoveLocationInput (#1164, #1192 review)', () => {
     const input = target.querySelector<HTMLInputElement>('input[type=text]')!;
     expect(input.value).toBe('a:b');
     expect(target.querySelector<HTMLInputElement>('input[type=hidden][name=target]')!.value).toBe(
-      'hrn:node:acme.com:flows:a:b',
+      'ama:node:acme.com:flows:a:b',
     );
     unmount();
   });
@@ -38,7 +38,7 @@ describe('MoveLocationInput (#1164, #1192 review)', () => {
     type(input, 'c');
     expect(target.querySelector('input[type=text]')).toBe(input);
     expect(target.querySelector<HTMLInputElement>('input[type=hidden][name=target]')!.value).toBe(
-      'hrn:node:acme.com:flows:c',
+      'ama:node:acme.com:flows:c',
     );
     unmount();
   });
@@ -46,7 +46,7 @@ describe('MoveLocationInput (#1164, #1192 review)', () => {
   it('says why a refused move was refused, in the node the input points at (#1192 QA)', () => {
     const { target, unmount } = mountComponent(MoveLocationInput, {
       memoryUrn: MEM,
-      target: 'hrn:node:acme.com:flows:a',
+      target: 'ama:node:acme.com:flows:a',
       inputClass: '',
       invalid: true,
       error: 'A node already occupies loc a.',
@@ -65,11 +65,11 @@ describe('MoveLocationInput (#1164, #1192 review)', () => {
   });
 
   it('submits a pasted full URN from another memory as written and says so (#3298)', () => {
-    const pasted = 'hrn:node:micromentor.org:eng-shared:findings:x';
+    const pasted = 'ama:node:micromentor.org:eng-shared:findings:x';
     let foreign = 0;
     const { target, unmount } = mountComponent(MoveLocationInput, {
       memoryUrn: MEM,
-      target: 'hrn:node:acme.com:flows:a',
+      target: 'ama:node:acme.com:flows:a',
       inputClass: '',
       onForeignTarget: () => foreign++,
     });
@@ -84,14 +84,14 @@ describe('MoveLocationInput (#1164, #1192 review)', () => {
     let foreign = 0;
     const { target, unmount } = mountComponent(MoveLocationInput, {
       memoryUrn: MEM,
-      target: 'hrn:node:acme.com:flows:a',
+      target: 'ama:node:acme.com:flows:a',
       inputClass: '',
       onForeignTarget: () => foreign++,
     });
     const input = target.querySelector<HTMLInputElement>('input[type=text]')!;
-    type(input, 'hrn:node:acme.com:flows:c:d');
+    type(input, 'ama:node:acme.com:flows:c:d');
     expect(target.querySelector<HTMLInputElement>('input[type=hidden][name=target]')!.value).toBe(
-      'hrn:node:acme.com:flows:c:d',
+      'ama:node:acme.com:flows:c:d',
     );
     expect(foreign).toBe(0);
     unmount();
@@ -101,7 +101,7 @@ describe('MoveLocationInput (#1164, #1192 review)', () => {
     let foreign = 0;
     const { target, unmount } = mountComponent(MoveLocationInput, {
       memoryUrn: MEM,
-      target: 'hrn:node:acme.com:flows:a',
+      target: 'ama:node:acme.com:flows:a',
       inputClass: '',
       onForeignTarget: () => foreign++,
     });
@@ -110,13 +110,13 @@ describe('MoveLocationInput (#1164, #1192 review)', () => {
     unmount();
   });
 
-  it.each(['hrn:mem:acme.com:other', 'hrn:node:acme.com', 'a::'])(
+  it.each(['ama:mem:acme.com:other', 'ama:node:acme.com', 'a::'])(
     'keeps the refused value %j in Location as an editable draft, with no field switch (#3299)',
     (value) => {
       let foreign = 0;
       const { target, unmount } = mountComponent(MoveLocationInput, {
         memoryUrn: MEM,
-        target: 'hrn:node:acme.com:flows:a',
+        target: 'ama:node:acme.com:flows:a',
         inputClass: '',
         onForeignTarget: () => foreign++,
       });

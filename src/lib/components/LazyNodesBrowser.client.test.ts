@@ -47,7 +47,7 @@ const PAST_DEBOUNCE = SEARCH_DEBOUNCE_MS + 40;
 const REGEX_ALERT = '[role="alert"][id^="nodes-regex-alert-"]';
 const node = (i: number, extra: Record<string, unknown> = {}) => ({
   id: `n${i}`, loc: `a:n${String(i).padStart(4, '0')}`, name: `Node ${i}`, description: null, nodeType: 'info', tags: [], memoryId: MEM,
-  memory: { id: MEM, urn: 'hrn:mem:acme.com:m', name: 'M' }, ...extra,
+  memory: { id: MEM, urn: 'ama:mem:acme.com:m', name: 'M' }, ...extra,
 });
 const range = (from: number, n: number) => Array.from({ length: n }, (_, i) => node(from + i));
 
@@ -187,7 +187,7 @@ describe('Table (default)', () => {
 
   it('links each row to its OWN memory, including an inherited base-memory row', async () => {
     // The server sends memory:null on every inherited node; the row's memoryId is its address.
-    const base = node(1, { memoryId: 'mem-base', memory: null, urn: 'hrn:node:acme.com:base:a:n0001' });
+    const base = node(1, { memoryId: 'mem-base', memory: null, urn: 'ama:node:acme.com:base:a:n0001' });
     replies['page?offset=0'] = [{ rows: [node(0), base], hasMore: false }];
     const m = await mount();
     const hrefs = [...m.target.querySelectorAll('a')].map((a) => a.getAttribute('href'));
@@ -196,7 +196,7 @@ describe('Table (default)', () => {
     expect(hrefs).not.toContain(`/app/memories/${MEM}/nodes/n1`);
     // Only the inherited row carries the marker, and its URN is the node's own.
     expect(m.target.querySelectorAll('[data-testid="node-inherited"]')).toHaveLength(1);
-    expect([...m.target.querySelectorAll('[title]')].some((e) => e.getAttribute('title') === 'hrn:node:acme.com:base:a:n0001')).toBe(true);
+    expect([...m.target.querySelectorAll('[title]')].some((e) => e.getAttribute('title') === 'ama:node:acme.com:base:a:n0001')).toBe(true);
   });
 
   it('the Table itself has no local filter box (hideSearch holds; the tab\'s own box is the server search) and labels the empty-loc root node', async () => {
@@ -717,7 +717,7 @@ describe('filters and sort (#2693 step 1)', () => {
   });
 
   it('the scope control reads comments from the server: default content only, the request carries scope, comment rows show as comments, and Clear returns to the plain list', async () => {
-    const comment = { id: 'c1', isTopLevel: true, state: 'OPEN', anchorRevision: 2, deleted: false, author: { kind: 'USER', user: { id: 'u', handle: 'h', name: 'Hana', urn: null }, agent: null, worker: null, app: null }, target: { id: 't', name: 'Target node', nodeType: 'info', revSeq: 3, urn: 'hrn:node:acme.com:m:t' } };
+    const comment = { id: 'c1', isTopLevel: true, state: 'OPEN', anchorRevision: 2, deleted: false, author: { kind: 'USER', user: { id: 'u', handle: 'h', name: 'Hana', urn: null }, agent: null, worker: null, app: null }, target: { id: 't', name: 'Target node', nodeType: 'info', revSeq: 3, urn: 'ama:node:acme.com:m:t' } };
     replies['page?offset=0'] = [found(range(0, 1)), found(range(0, 1))];
     replies['page?offset=0&scope=comments'] = [found([node(9, { name: 'A comment', nodeType: 'comment', comment })])];
     const m = await mount();
@@ -1409,7 +1409,7 @@ describe('regex mode and the scope-aware empty states (#2706 PR 2)', () => {
   });
 
   it('scope=all reads content and comment rows together, each as what it is', async () => {
-    const comment = { id: 'c1', isTopLevel: true, state: 'OPEN', anchorRevision: 2, deleted: false, author: { kind: 'USER', user: { id: 'u', handle: 'h', name: 'Hana', urn: null }, agent: null, worker: null, app: null }, target: { id: 't', name: 'Target node', nodeType: 'info', revSeq: 3, urn: 'hrn:node:acme.com:m:t' } };
+    const comment = { id: 'c1', isTopLevel: true, state: 'OPEN', anchorRevision: 2, deleted: false, author: { kind: 'USER', user: { id: 'u', handle: 'h', name: 'Hana', urn: null }, agent: null, worker: null, app: null }, target: { id: 't', name: 'Target node', nodeType: 'info', revSeq: 3, urn: 'ama:node:acme.com:m:t' } };
     replies['page?offset=0'] = [found(range(0, 1))];
     replies['page?offset=0&scope=all'] = [found([node(5, { name: 'Plain content' }), node(6, { name: 'c', nodeType: 'comment', comment })])];
     const m = await mount();

@@ -99,7 +99,7 @@ try {
    }
    assert.ok(tableOverflow <= 0, `${label}: ${state} table needs ${tableOverflow}px of horizontal scrolling`);
    if (state === 'preview') {
-    const urn = 'hrn:mem:acme.example:fixture-memory-with-a-long-slug-0';
+    const urn = 'ama:mem:acme.example:fixture-memory-with-a-long-slug-0';
     await tableScroller.getByRole('button', { name: 'Copy URN', exact: true }).first().click();
     await clipboardText(urn);
     await tableScroller.getByRole('button', { name: 'Copy URL', exact: true }).first().click();

@@ -14,7 +14,7 @@ import { setStubPage } from '$lib/test/stubs/app-stores';
 const mounted: Mounted<any>[] = [];
 afterEach(() => { while (mounted.length) mounted.pop()!.unmount(); vi.restoreAllMocks(); });
 
-const SOURCE = 'hrn:agent:example.com:source-agent';
+const SOURCE = 'ama:agent:example.com:source-agent';
 const link = (root: HTMLElement, urn = SOURCE) => root.querySelector(`a[href="/app/u/${urn}"]`);
 const originLines = (root: HTMLElement) => [...root.querySelectorAll('[data-testid="clone-origin"]')];
 
@@ -38,14 +38,14 @@ describe('clone origin on the Agent detail page (#1335)', () => {
       const { m } = await mountWith({ clonedFromAgentRef: value });
       expect(originLines(m.target)).toHaveLength(0);
       expect(m.target.textContent).not.toMatch(/cloned from/i);
-      expect(m.target.querySelector('a[href^="/app/u/hrn:agent:example.com"]')).toBeNull();
+      expect(m.target.querySelector('a[href^="/app/u/ama:agent:example.com"]')).toBeNull();
       mounted.pop()!.unmount();
     }
   });
 
   it('follows a changed emitted URN (a renamed source) and never keeps the old href', async () => {
     const { m, props } = await mountWith({ clonedFromAgentRef: SOURCE });
-    const renamed = 'hrn:agent:example.com:renamed-agent';
+    const renamed = 'ama:agent:example.com:renamed-agent';
     props.data = await pageData('clone', null, { clonedFromAgentRef: renamed });
     flushSync(); await tick(5);
     expect(link(m.target, renamed)).not.toBeNull();

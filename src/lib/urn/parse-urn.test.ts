@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import corpus from '@hadron-memory/urn-lib-js/fixtures/corpus.json';
+import corpus from '@amalit/urn-lib-js/fixtures/corpus.json';
 import * as urn from './parse-urn';
 import {
   parseDisplayUrn as parseUrn,
@@ -20,14 +20,14 @@ describe('parseDisplayUrn (spec 010)', () => {
       const r = parseUrn('urn:org:micromentor.org');
       expect(r.type).toBe('org');
       expect(r.bareValue).toBe('micromentor.org');
-      expect(r.fullUrn).toBe('hrn:org:micromentor.org');
+      expect(r.fullUrn).toBe('ama:org:micromentor.org');
     });
 
     it('detects memory', () => {
       const r = parseUrn('urn:memory:micromentor.org:mmdata');
       expect(r.type).toBe('memory');
       expect(r.bareValue).toBe('micromentor.org:mmdata');
-      expect(r.fullUrn).toBe('hrn:memory:micromentor.org:mmdata');
+      expect(r.fullUrn).toBe('ama:memory:micromentor.org:mmdata');
     });
 
     it('detects agent', () => {
@@ -46,14 +46,14 @@ describe('parseDisplayUrn (spec 010)', () => {
       const r = parseUrn('urn:node:micromentor.org:mmdata:review:sort-imports');
       expect(r.type).toBe('node');
       expect(r.bareValue).toBe('micromentor.org:mmdata:review:sort-imports');
-      expect(r.fullUrn).toBe('hrn:node:micromentor.org:mmdata:review:sort-imports');
+      expect(r.fullUrn).toBe('ama:node:micromentor.org:mmdata:review:sort-imports');
     });
 
     it('detects apprun so run URNs do not render as unknown (#699)', () => {
-      const r = parseUrn('hrn:apprun:hadronmemory.com:chatbot:run_123');
+      const r = parseUrn('ama:apprun:hadronmemory.com:chatbot:run_123');
       expect(r.type).toBe('apprun');
       expect(r.bareValue).toBe('hadronmemory.com:chatbot:run_123');
-      expect(r.fullUrn).toBe('hrn:apprun:hadronmemory.com:chatbot:run_123');
+      expect(r.fullUrn).toBe('ama:apprun:hadronmemory.com:chatbot:run_123');
     });
   });
 
@@ -78,21 +78,21 @@ describe('parseDisplayUrn (spec 010)', () => {
       const r = parseUrn('abc-123');
       expect(r.type).toBe('unknown');
       expect(r.bareValue).toBe('abc-123');
-      expect(r.fullUrn).toBe('hrn:unknown:abc-123');
+      expect(r.fullUrn).toBe('ama:unknown:abc-123');
     });
 
     it('typeProp wins over unknown fallback', () => {
       const r = parseUrn('abc-123', 'node');
       expect(r.type).toBe('node');
       expect(r.bareValue).toBe('abc-123');
-      expect(r.fullUrn).toBe('hrn:node:abc-123');
+      expect(r.fullUrn).toBe('ama:node:abc-123');
     });
 
     it('typeProp supports apprun for bare run ids', () => {
       const r = parseUrn('run_123', 'apprun');
       expect(r.type).toBe('apprun');
       expect(r.bareValue).toBe('run_123');
-      expect(r.fullUrn).toBe('hrn:apprun:run_123');
+      expect(r.fullUrn).toBe('ama:apprun:run_123');
     });
 
     it('embedded prefix wins over typeProp (preserves pre-010 component behavior)', () => {
@@ -109,11 +109,11 @@ describe('parseDisplayUrn (spec 010)', () => {
       const r = parseUrn('urn:something:foo');
       expect(r.type).toBe('unknown');
       expect(r.bareValue).toBe('urn:something:foo');
-      expect(r.fullUrn).toBe('hrn:unknown:urn:something:foo');
+      expect(r.fullUrn).toBe('ama:unknown:urn:something:foo');
     });
   });
 
-  describe('US2/US3 invariant — fullUrn always has canonical hrn:<type>: prefix', () => {
+  describe('US2/US3 invariant — fullUrn always has canonical ama:<type>: prefix', () => {
     const cases: string[] = [
       'urn:agent:org:agent',
       'urn:memory:org:mem',
@@ -121,9 +121,9 @@ describe('parseDisplayUrn (spec 010)', () => {
       'bare-value-with-no-prefix',
     ];
     for (const value of cases) {
-      it(`fullUrn for '${value}' starts with 'hrn:'`, () => {
+      it(`fullUrn for '${value}' starts with 'ama:'`, () => {
         const r = parseUrn(value);
-        expect(r.fullUrn.startsWith('hrn:')).toBe(true);
+        expect(r.fullUrn.startsWith('ama:')).toBe(true);
       });
     }
   });
@@ -194,27 +194,27 @@ describe('urn-lib-js shared conformance corpus', () => {
 });
 
 describe('parseCanonicalUrn — scheme prefix (issue #239)', () => {
-  it('emits canonical hrn: for an hrn: input (no rewrite)', () => {
-    const r = parseCanonicalUrn('hrn:agent:hadronmemory.com::coding-agent');
-    expect(r.parserCanonical).toBe('hrn:agent:hadronmemory.com::coding-agent');
+  it('emits canonical ama: for an ama: input (no rewrite)', () => {
+    const r = parseCanonicalUrn('ama:agent:hadronmemory.com::coding-agent');
+    expect(r.parserCanonical).toBe('ama:agent:hadronmemory.com::coding-agent');
     expect(r.parserRewrites).toEqual([]);
   });
 
-  it('rewrites a legacy urn: input to canonical hrn: and flags legacy-urn-scheme', () => {
+  it('rewrites a legacy urn: input to canonical ama: and flags legacy-urn-scheme', () => {
     const r = parseCanonicalUrn('urn:agent:hadronmemory.com::coding-agent');
-    expect(r.parserCanonical).toBe('hrn:agent:hadronmemory.com::coding-agent');
+    expect(r.parserCanonical).toBe('ama:agent:hadronmemory.com::coding-agent');
     expect(r.parserRewrites).toContain('legacy-urn-scheme');
   });
 
-  it('parseDisplayUrn emits canonical hrn: in fullUrn for a legacy urn: input', () => {
-    expect(parseUrn('urn:memory:acme.com:dev').fullUrn).toBe('hrn:memory:acme.com:dev');
+  it('parseDisplayUrn emits canonical ama: in fullUrn for a legacy urn: input', () => {
+    expect(parseUrn('urn:memory:acme.com:dev').fullUrn).toBe('ama:memory:acme.com:dev');
   });
 });
 
 describe('parseCanonicalUrn — case sensitivity (D9)', () => {
   it('preserves slug case in parserCanonical', () => {
     expect(parseCanonicalUrn('urn:agent:Hadronmemory.com::Coding-Agent').parserCanonical).toBe(
-      'hrn:agent:Hadronmemory.com::Coding-Agent',
+      'ama:agent:Hadronmemory.com::Coding-Agent',
     );
   });
 
@@ -229,7 +229,7 @@ describe('toParserCanonical / isParserCanonical', () => {
   it('toParserCanonical rewrites non-canonical to canonical', () => {
     expect(
       toParserCanonical('urn:agent:micromentor.org::app:coding-app::agent:hadronmemory.com:coding-agent'),
-    ).toBe('hrn:agent:micromentor.org::coding-app::hadronmemory.com:coding-agent');
+    ).toBe('ama:agent:micromentor.org::coding-app::hadronmemory.com:coding-agent');
   });
 
   it('toParserCanonical is idempotent', () => {
@@ -238,8 +238,8 @@ describe('toParserCanonical / isParserCanonical', () => {
   });
 
   it('isParserCanonical returns true for canonical inputs', () => {
-    // Canonical form carries the hrn: scheme (issue #239).
-    expect(isParserCanonical('hrn:agent:hadronmemory.com::coding-agent')).toBe(true);
+    // Canonical form carries the ama: scheme (issue #239).
+    expect(isParserCanonical('ama:agent:hadronmemory.com::coding-agent')).toBe(true);
   });
 
   it('isParserCanonical returns false for inputs needing rewrites', () => {
@@ -324,10 +324,10 @@ describe('parseCanonicalUrn — node-leaf locs are NOT mangled by cat 4 strip', 
   // Cross-repo regression test for hadron-server's Codex-#3 fix.
   it('preserves a node leaf that begins with a type-marker word', () => {
     const r = parseCanonicalUrn(
-      'hrn:node:micromentor.org::coding-app::coding-agent::system::app:settings',
+      'ama:node:micromentor.org::coding-app::coding-agent::system::app:settings',
     );
     expect(r.parserCanonical).toBe(
-      'hrn:node:micromentor.org::coding-app::coding-agent::system::app:settings',
+      'ama:node:micromentor.org::coding-app::coding-agent::system::app:settings',
     );
     expect(r.parserRewrites).toEqual([]);
   });
@@ -335,19 +335,19 @@ describe('parseCanonicalUrn — node-leaf locs are NOT mangled by cat 4 strip', 
 
 describe('buildResolverUrl (#310)', () => {
   it('appends the URN raw — colons are left unescaped for a readable link', () => {
-    expect(buildResolverUrl('https://us.amalit.ai', 'hrn:node:acme.com::kb::findings:x')).toBe(
-      'https://us.amalit.ai/app/u/hrn:node:acme.com::kb::findings:x',
+    expect(buildResolverUrl('https://us.amalit.ai', 'ama:node:acme.com::kb::findings:x')).toBe(
+      'https://us.amalit.ai/app/u/ama:node:acme.com::kb::findings:x',
     );
   });
 
   it('tolerates a trailing slash on the base URL', () => {
-    expect(buildResolverUrl('https://us.amalit.ai/', 'hrn:org:acme.com')).toBe(
-      'https://us.amalit.ai/app/u/hrn:org:acme.com',
+    expect(buildResolverUrl('https://us.amalit.ai/', 'ama:org:acme.com')).toBe(
+      'https://us.amalit.ai/app/u/ama:org:acme.com',
     );
   });
 
   it('round-trips through the resolver route: normalizeUrn(segment) === urn', () => {
-    const urn = 'hrn:node:micromentor.org::mmdata::preflight';
+    const urn = 'ama:node:micromentor.org::mmdata::preflight';
     const url = buildResolverUrl('https://us.amalit.ai', urn);
     const segment = url.slice(url.lastIndexOf('/app/u/') + '/app/u/'.length);
     // The raw segment is already a valid single path param; SvelteKit hands it
@@ -356,16 +356,16 @@ describe('buildResolverUrl (#310)', () => {
   });
 
   it('keeps a malformed org URN inside the resolver segment (#1846)', () => {
-    const url = buildResolverUrl('https://us.amalit.ai', 'hrn:org:../../../settings/tokens');
-    expect(url).toBe('https://us.amalit.ai/app/u/hrn:org:..%2F..%2F..%2Fsettings%2Ftokens');
+    const url = buildResolverUrl('https://us.amalit.ai', 'ama:org:../../../settings/tokens');
+    expect(url).toBe('https://us.amalit.ai/app/u/ama:org:..%2F..%2F..%2Fsettings%2Ftokens');
     const path = new URL(url).pathname;
     expect(path.startsWith('/app/u/')).toBe(true);
     expect(path.slice('/app/u/'.length)).not.toContain('/');
   });
 
   it.each([
-    'hrn:node:acme.com:kb:findings:flaky-ci#data',
-    'hrn:apprun:acme.com:chatbot:run-1#data',
+    'ama:node:acme.com:kb:findings:flaky-ci#data',
+    'ama:apprun:acme.com:chatbot:run-1#data',
   ])('preserves the valid data deep-link fragment through resolver redirects: %s', (urn) => {
     const url = buildResolverUrl('https://us.amalit.ai', urn);
     expect(url).toBe(`https://us.amalit.ai/app/u/${urn}`);
@@ -374,8 +374,8 @@ describe('buildResolverUrl (#310)', () => {
   });
 
   it('still encodes a non-contract fragment as path data', () => {
-    expect(buildResolverUrl('', 'hrn:node:acme.com:kb:findings:x#other')).toBe(
-      '/app/u/hrn:node:acme.com:kb:findings:x%23other',
+    expect(buildResolverUrl('', 'ama:node:acme.com:kb:findings:x#other')).toBe(
+      '/app/u/ama:node:acme.com:kb:findings:x%23other',
     );
   });
 });

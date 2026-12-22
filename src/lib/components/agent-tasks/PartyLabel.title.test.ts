@@ -9,7 +9,7 @@ import PartyLabel from './PartyLabel.svelte';
 import type { AgentTaskParty } from '$lib/agent-tasks/types';
 
 const long = 'Alexandria Montgomery-Featherstonehaugh the Third';
-const urn = 'hrn:worker:hadronmemory.com:hadron-dev-team:ada';
+const urn = 'ama:worker:hadronmemory.com:hadron-dev-team:ada';
 const html = (party: AgentTaskParty) => render(PartyLabel, { props: { party } }).body;
 
 /** The opening tag of the first element with this class, so attribute order never matters. */

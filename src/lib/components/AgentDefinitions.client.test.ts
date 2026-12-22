@@ -9,7 +9,7 @@ import { loadAgentInheritance } from '$lib/server/agent-inheritance';
 import type { DefinitionEntry } from '$lib/agent-inheritance';
 const mounts: Mounted<Record<string, unknown>>[] = [];
 afterEach(() => { while (mounts.length) mounts.pop()!.unmount(); });
-const entry = (name: string, inherited = false): DefinitionEntry => ({ node: { id: name, memoryId: 'memory', loc: 'tasks:ship', name, urn: `hrn:node:example.com:base:${name}`, inheritedFrom: inherited ? { agentId: 'base', agentUrn: 'hrn:agent:example.com:base' } : null }, trigger: 'when ready', kind: 'INVOLVED' });
+const entry = (name: string, inherited = false): DefinitionEntry => ({ node: { id: name, memoryId: 'memory', loc: 'tasks:ship', name, urn: `ama:node:example.com:base:${name}`, inheritedFrom: inherited ? { agentId: 'base', agentUrn: 'ama:agent:example.com:base' } : null }, trigger: 'when ready', kind: 'INVOLVED' });
 async function mount(props: Record<string, unknown>) {
   const m = mountComponent(AgentDefinitions as never, props as never) as Mounted<Record<string, unknown>>;
   mounts.push(m); await tick(); return m.target;
@@ -22,8 +22,8 @@ describe('Agent definition grids', () => {
     expect(rows[0].textContent).toContain('zeta');
     expect(rows[0].textContent).toContain('when ready');
     expect(rows[0].textContent).toContain('Involved');
-    expect(rows[0].querySelector('a[href="/app/u/hrn:agent:example.com:base"]')).not.toBeNull();
-    expect(rows[0].querySelector('a[href="/app/u/hrn:node:example.com:base:zeta"]')).not.toBeNull();
+    expect(rows[0].querySelector('a[href="/app/u/ama:agent:example.com:base"]')).not.toBeNull();
+    expect(rows[0].querySelector('a[href="/app/u/ama:node:example.com:base:zeta"]')).not.toBeNull();
     expect(rows[0].querySelector('a')?.getAttribute('href')).toBe('/app/agents/child/definitions/tasks%3Aship');
     expect(rows[1].querySelector('a')?.getAttribute('href')).toBe('/app/memories/memory/nodes/alpha');
   });

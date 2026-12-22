@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { CANONICAL_SCHEME } from '$lib/urn/parse-urn';
   import { BRAND } from '$lib/brand';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import PasskeyConfirmationNotice from '$lib/components/PasskeyConfirmationNotice.svelte';
@@ -90,7 +91,7 @@
   }
   // User URN is `hrn:user:<handle>`; only users with a handle have one.
   function memberUrn(m: OrgMember): string {
-    return m.user.handle ? `hrn:user:${m.user.handle}` : '';
+    return m.user.handle ? `${CANONICAL_SCHEME}:user:${m.user.handle}` : '';
   }
 
   let globalFilter = $state('');

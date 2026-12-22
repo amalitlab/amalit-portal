@@ -2,7 +2,7 @@
  * Portal URN helpers.
  *
  * The canonical parser/registry surface is supplied by
- * `@hadron-memory/urn-lib-js`; keep this module as the portal compatibility
+ * `@amalit/urn-lib-js`; keep this module as the portal compatibility
  * shim so existing imports keep working. Display parsing also comes from the
  * package now; only portal route/link helpers remain local.
  */
@@ -93,7 +93,7 @@ export {
   composeNodeRevUrnV2,
   composeDataFragmentV2,
   parseNodeRevUrnV2,
-} from '@hadron-memory/urn-lib-js';
+} from '@amalit/urn-lib-js';
 
 export type {
   CanonicalUrnType,
@@ -109,14 +109,14 @@ export type {
   V2UrnType,
   ParsedUrnV2,
   ParsedNodeRevUrnV2,
-} from '@hadron-memory/urn-lib-js';
-export type { ParsedUrn as ParsedCanonicalUrn } from '@hadron-memory/urn-lib-js';
+} from '@amalit/urn-lib-js';
+export type { ParsedUrn as ParsedCanonicalUrn } from '@amalit/urn-lib-js';
 export type {
   DisplayUrnType as UrnType,
   DisplayParsedUrnType as ParsedUrnType,
   ParsedDisplayUrn as DisplayParsedUrn,
   ParsedDisplayUrn as ParsedUrn,
-} from '@hadron-memory/urn-lib-js';
+} from '@amalit/urn-lib-js';
 
 // ============================================================================
 // URN resolver normalization — #262
@@ -156,7 +156,7 @@ export function normalizeUrn(raw: string): string {
  */
 export function buildResolverUrl(baseUrl: string, urn: string): string {
   const base = baseUrl.replace(/\/+$/, '');
-  const hasDataFragment = /^(?:hrn|urn):(?:node|apprun):.*#data$/.test(urn);
+  const hasDataFragment = /^(?:ama|hrn|urn):(?:node|apprun):.*#data$/.test(urn);
   const pathUrn = hasDataFragment ? urn.slice(0, -'#data'.length) : urn;
   const fragment = hasDataFragment ? '#data' : '';
   return `${base}/app/u/${encodeUrnPathSegment(pathUrn)}${fragment}`;

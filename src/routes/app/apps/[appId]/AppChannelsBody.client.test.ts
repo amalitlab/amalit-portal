@@ -27,11 +27,11 @@ afterEach(() => {
   while (mounted.length) mounted.pop()!.unmount();
 });
 
-const SHARED = { id: 'mem-shared', urn: 'hrn:mem:acme.com:team-shared', name: 'Team — shared chats' };
+const SHARED = { id: 'mem-shared', urn: 'ama:mem:acme.com:team-shared', name: 'Team — shared chats' };
 function channel(over: Record<string, unknown> = {}) {
   return {
     id: 'ch-team', name: 'Team chat', description: null, kind: 'CHAT', loc: 'chats:team',
-    chatRootUrn: 'hrn:node:acme.com:team-shared:chats:team', chatRootNodeId: 'root-1',
+    chatRootUrn: 'ama:node:acme.com:team-shared:chats:team', chatRootNodeId: 'root-1',
     lastSeq: 12, lastMessageAt: null, createdAt: '2026-09-01T00:00:00Z', memoryId: 'mem-shared', memory: SHARED, ...over,
   };
 }
@@ -42,7 +42,7 @@ async function mountPage(channels: unknown[], extra: Record<string, unknown> = {
     addAttendanceForm: await superValidate(zod4(addAttendanceSchema), { errors: false }),
     editAttendanceForm: await superValidate(zod4(editAttendanceSchema), { errors: false }),
     removeAttendanceForm: await superValidate(zod4(removeAttendanceSchema), { errors: false }),
-    app: { id: 'app-1', name: 'Team', urn: 'hrn:app:acme.com:team', organizationId: 'org-1', defaultChannel: { id: 'ch-team' }, sharedMemory: SHARED },
+    app: { id: 'app-1', name: 'Team', urn: 'ama:app:acme.com:team', organizationId: 'org-1', defaultChannel: { id: 'ch-team' }, sharedMemory: SHARED },
     channels, total: channels.length, defaultChannelId: 'ch-team', canWrite: { 'mem-shared': true },
     createForm: await superValidate(zod4(createChannelSchema), { errors: false }),
     renameForm: await superValidate(zod4(renameChannelSchema), { errors: false }),
@@ -60,7 +60,7 @@ async function html(channels: unknown[]) {
 
 describe('Channels page', () => {
   it('a Channel with a flat address shows it as a URN chip', async () => {
-    expect(await html([channel()])).toContain('hrn:node:acme.com:team-shared:chats:team');
+    expect(await html([channel()])).toContain('ama:node:acme.com:team-shared:chats:team');
   });
 
   it('renders a Channel whose host memory record is concealed (#2509): no crash, link by memoryId, host withheld', async () => {
@@ -94,7 +94,7 @@ describe('Channels page', () => {
   it('search finds a Channel by the description shown under its name', async () => {
     const { target } = await mountPage([
       channel(),
-      channel({ id: 'ch-rel', name: 'Release', loc: 'chats:release', chatRootUrn: 'hrn:node:acme.com:team-shared:chats:release', description: 'Ship-day coordination' }),
+      channel({ id: 'ch-rel', name: 'Release', loc: 'chats:release', chatRootUrn: 'ama:node:acme.com:team-shared:chats:release', description: 'Ship-day coordination' }),
     ]);
     const search = target.querySelector<HTMLInputElement>('input[aria-label="Search channels…"]')!;
     search.value = 'ship-day';
@@ -107,25 +107,25 @@ describe('Channels page', () => {
 
   it('the attendee picker offers active Workers only, and shows the chosen one’s URN', async () => {
     const attendees = [
-      { id: 'w-ada', name: 'Ada', urn: 'hrn:worker:acme.com:team:ada', kind: 'worker', role: 'coordinator', retired: false },
-      { id: 'w-old', name: 'Olaf', urn: 'hrn:worker:acme.com:team:olaf', kind: 'worker', role: null, retired: true },
+      { id: 'w-ada', name: 'Ada', urn: 'ama:worker:acme.com:team:ada', kind: 'worker', role: 'coordinator', retired: false },
+      { id: 'w-old', name: 'Olaf', urn: 'ama:worker:acme.com:team:olaf', kind: 'worker', role: null, retired: true },
     ];
     const { target } = await mountPage([channel()], { attendees });
     const picker = target.querySelector<HTMLSelectElement>('select[name="attendee"]')!;
     expect([...picker.options].map((o) => o.value)).toEqual(['', 'w-ada']);
-    expect(target.innerHTML).not.toContain('hrn:worker:acme.com:team:ada');
+    expect(target.innerHTML).not.toContain('ama:worker:acme.com:team:ada');
     picker.value = 'w-ada';
     picker.dispatchEvent(new Event('change', { bubbles: true }));
     await tick(3);
-    expect(picker.parentElement!.innerHTML).toContain('hrn:worker:acme.com:team:ada');
+    expect(picker.parentElement!.innerHTML).toContain('ama:worker:acme.com:team:ada');
   });
 
   it('a register row naming a retired Worker keeps its name', async () => {
-    const attendees = [{ id: 'w-old', name: 'Olaf', urn: 'hrn:worker:acme.com:team:olaf', kind: 'worker', role: null, retired: true }];
+    const attendees = [{ id: 'w-old', name: 'Olaf', urn: 'ama:worker:acme.com:team:olaf', kind: 'worker', role: null, retired: true }];
     const appRows = [{
       id: 're-1', ownerType: 'APP', ownerId: 'app-1', appId: 'app-1', organizationId: null, channelId: 'ch-team',
       channel: { id: 'ch-team', name: 'Team chat', loc: 'chats:team', chatRootUrn: null }, attendeeWorkerId: 'w-old', attendeeAgentId: null,
-      attendeeUrn: 'hrn:worker:acme.com:team:olaf', role: 'BOTH', mentionOnly: false, installDefault: false, description: null, createdAt: '',
+      attendeeUrn: 'ama:worker:acme.com:team:olaf', role: 'BOTH', mentionOnly: false, installDefault: false, description: null, createdAt: '',
     }];
     const { target } = await mountPage([channel()], { attendees, appRows });
     expect(target.textContent).toContain('Olaf');
@@ -158,7 +158,7 @@ describe('Channels page', () => {
   });
 
   it('Delete → confirm actually submits: the form’s own ref is set, not just a hidden input (Chip, #2186)', async () => {
-    const { target } = await mountPage([channel(), channel({ id: 'ch-x', name: 'Other', loc: 'chats:x', chatRootUrn: 'hrn:node:acme.com:team-shared:chats:x' })]);
+    const { target } = await mountPage([channel(), channel({ id: 'ch-x', name: 'Other', loc: 'chats:x', chatRootUrn: 'ama:node:acme.com:team-shared:chats:x' })]);
     const del = rowMenuItems(target, 'Delete');
     del[1].click();
     await tick(3);
@@ -168,7 +168,7 @@ describe('Channels page', () => {
   });
 
   it('the delete confirmation does not claim the address stays reserved: the server allows reusing it (#985)', async () => {
-    const { target } = await mountPage([channel(), channel({ id: 'ch-x', name: 'Other', loc: 'chats:x', chatRootUrn: 'hrn:node:acme.com:team-shared:chats:x' })]);
+    const { target } = await mountPage([channel(), channel({ id: 'ch-x', name: 'Other', loc: 'chats:x', chatRootUrn: 'ama:node:acme.com:team-shared:chats:x' })]);
     rowMenuItems(target, 'Delete')[1].click();
     await tick(3);
     const text = target.querySelector('form[action="?/deleteChannel"]')!.textContent!;
@@ -190,10 +190,10 @@ describe('Channels page', () => {
   });
 
   it('search matches the memory URN and the default’s “Team chat” badge, as shown', async () => {
-    const OTHER = { id: 'mem-o', urn: 'hrn:mem:acme.com:other', name: 'Other' };
+    const OTHER = { id: 'mem-o', urn: 'ama:mem:acme.com:other', name: 'Other' };
     const { target } = await mountPage([
       channel({ name: 'Renamed default' }),
-      channel({ id: 'ch-x', name: 'Elsewhere', loc: 'chats:x', chatRootUrn: 'hrn:node:acme.com:other:chats:x', memory: OTHER }),
+      channel({ id: 'ch-x', name: 'Elsewhere', loc: 'chats:x', chatRootUrn: 'ama:node:acme.com:other:chats:x', memory: OTHER }),
     ]);
     const search = target.querySelector<HTMLInputElement>('input[aria-label="Search channels…"]')!;
     const rowsFor = async (q: string) => {
@@ -202,7 +202,7 @@ describe('Channels page', () => {
       await tick(3);
       return target.querySelector('table')!.textContent!;
     };
-    let text = await rowsFor('hrn:mem:acme.com:other');
+    let text = await rowsFor('ama:mem:acme.com:other');
     expect(text).toContain('Elsewhere');
     expect(text).not.toContain('Renamed default');
     text = await rowsFor('team chat');
@@ -213,22 +213,22 @@ describe('Channels page', () => {
   it('the create panel names its target memory with its URN', async () => {
     const { target } = await mountPage([channel()]);
     const panel = [...target.querySelectorAll('h3')].find((h) => h.textContent?.includes('New channel'))!.parentElement!;
-    expect(panel.innerHTML).toContain('hrn:mem:acme.com:team-shared');
+    expect(panel.innerHTML).toContain('ama:mem:acme.com:team-shared');
   });
 
   it('a POST-only row counts nothing as new; search finds rows by the attendee URN shown', async () => {
     const r = (id: string, role: string, attendeeUrn: string | null, attendeeWorkerId: string | null) => ({
       id, ownerType: 'APP', ownerId: 'app-1', appId: 'app-1', organizationId: null, channelId: 'ch-team',
-      channel: { id: 'ch-team', name: 'Team chat', loc: 'chats:team', chatRootUrn: 'hrn:node:acme.com:team-shared:chats:team' },
+      channel: { id: 'ch-team', name: 'Team chat', loc: 'chats:team', chatRootUrn: 'ama:node:acme.com:team-shared:chats:team' },
       attendeeWorkerId, attendeeAgentId: null, attendeeUrn, role, mentionOnly: true, installDefault: false, description: null, createdAt: '',
     });
     const attendees = [
-      { id: 'w-ada', name: 'Ada', urn: 'hrn:worker:acme.com:team:ada', kind: 'worker', role: null, retired: false },
-      { id: 'w-bo', name: 'Bo', urn: 'hrn:worker:acme.com:team:bo', kind: 'worker', role: null, retired: false },
+      { id: 'w-ada', name: 'Ada', urn: 'ama:worker:acme.com:team:ada', kind: 'worker', role: null, retired: false },
+      { id: 'w-bo', name: 'Bo', urn: 'ama:worker:acme.com:team:bo', kind: 'worker', role: null, retired: false },
     ];
     const { target } = await mountPage([channel()], {
       attendees,
-      appRows: [r('re-ada', 'POST', 'hrn:worker:acme.com:team:ada', 'w-ada'), r('re-bo', 'WATCH', 'hrn:worker:acme.com:team:bo', 'w-bo')],
+      appRows: [r('re-ada', 'POST', 'ama:worker:acme.com:team:ada', 'w-ada'), r('re-bo', 'WATCH', 'ama:worker:acme.com:team:bo', 'w-bo')],
     });
     const regTable = [...target.querySelectorAll('table')].find((tb) => tb.textContent?.includes('Takes part as'))!;
     const adaRow = [...regTable.querySelectorAll('tr')].find((tr) => tr.textContent?.includes('Ada'))!;
@@ -237,7 +237,7 @@ describe('Channels page', () => {
 
     // The register table's own search box (the Channels table's is "Search channels…").
     const search = target.querySelector<HTMLInputElement>('input[aria-label="Search…"]')!;
-    search.value = 'hrn:worker:acme.com:team:bo';
+    search.value = 'ama:worker:acme.com:team:bo';
     search.dispatchEvent(new Event('input', { bubbles: true }));
     await tick(3);
     expect(regTable.textContent).toContain('Bo');
@@ -250,19 +250,19 @@ describe('Channels page', () => {
     pick.value = 'ch-team';
     pick.dispatchEvent(new Event('change', { bubbles: true }));
     await tick(3);
-    expect(pick.parentElement!.innerHTML).toContain('hrn:node:acme.com:team-shared:chats:team');
+    expect(pick.parentElement!.innerHTML).toContain('ama:node:acme.com:team-shared:chats:team');
   });
 
   it('"Show for" shows the chosen attendee’s URN', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ rows: [] }) }) as unknown as Response));
     try {
-      const attendees = [{ id: 'ag-1', name: 'Coordinator', urn: 'hrn:agent:acme.com:coordinator', kind: 'agent', retired: false }];
+      const attendees = [{ id: 'ag-1', name: 'Coordinator', urn: 'ama:agent:acme.com:coordinator', kind: 'agent', retired: false }];
       const { target } = await mountPage([channel()], { attendees });
       const pick = [...target.querySelectorAll<HTMLSelectElement>('select')].find((s) => s.options[0]?.textContent?.includes('Pick a worker or agent'))!;
       pick.value = 'ag-1';
       pick.dispatchEvent(new Event('change', { bubbles: true }));
       await tick(5);
-      expect(pick.parentElement!.innerHTML).toContain('hrn:agent:acme.com:coordinator');
+      expect(pick.parentElement!.innerHTML).toContain('ama:agent:acme.com:coordinator');
     } finally {
       vi.unstubAllGlobals();
     }
@@ -272,7 +272,7 @@ describe('Channels page', () => {
     const { target } = await mountPage([channel()], { canWrite: { 'mem-shared': false } });
     const panel = [...target.querySelectorAll('h3')].find((h) => h.textContent?.includes('New channel'))!.parentElement!;
     expect(panel.textContent).toContain('needs write access');
-    expect(panel.innerHTML).toContain('hrn:mem:acme.com:team-shared');
+    expect(panel.innerHTML).toContain('ama:mem:acme.com:team-shared');
   });
 
   it('Last message is formatted with a pinned locale', async () => {
@@ -315,8 +315,8 @@ describe('Channels page', () => {
 
   it('effective search matches the Channel URN shown under the name', async () => {
     const rows = [
-      { id: 'e1', channel: 'team', channelUrn: 'hrn:node:acme.com:a:chats:team', mode: 'Watch', counts: 'All messages', because: 'Their own row', readUpTo: 'x', note: '' },
-      { id: 'e2', channel: 'team', channelUrn: 'hrn:node:acme.com:b:chats:team', mode: 'Post', counts: 'Nothing (post only)', because: 'Their own row', readUpTo: 'y', note: '' },
+      { id: 'e1', channel: 'team', channelUrn: 'ama:node:acme.com:a:chats:team', mode: 'Watch', counts: 'All messages', because: 'Their own row', readUpTo: 'x', note: '' },
+      { id: 'e2', channel: 'team', channelUrn: 'ama:node:acme.com:b:chats:team', mode: 'Post', counts: 'Nothing (post only)', because: 'Their own row', readUpTo: 'y', note: '' },
     ];
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ rows, loadedAt: '2026-09-26T00:00:00Z' }) }) as unknown as Response));
     try {
@@ -330,7 +330,7 @@ describe('Channels page', () => {
       let grid: HTMLElement = effTable;
       while (!grid.querySelector('input[aria-label]')) grid = grid.parentElement!;
       const search = grid.querySelector<HTMLInputElement>('input[aria-label]')!;
-      search.value = 'hrn:node:acme.com:b';
+      search.value = 'ama:node:acme.com:b';
       search.dispatchEvent(new Event('input', { bubbles: true }));
       await tick(3);
       expect(effTable.textContent).toContain('Nothing (post only)');
@@ -341,7 +341,7 @@ describe('Channels page', () => {
   });
 
   it('with no readable shared memory, the create panel says unavailable, never "has none"', async () => {
-    const { target } = await mountPage([channel()], { app: { id: 'app-1', name: 'Team', urn: 'hrn:app:acme.com:team', organizationId: 'org-1', defaultChannel: null, sharedMemory: null } });
+    const { target } = await mountPage([channel()], { app: { id: 'app-1', name: 'Team', urn: 'ama:app:acme.com:team', organizationId: 'org-1', defaultChannel: null, sharedMemory: null } });
     const panel = [...target.querySelectorAll('h3')].find((h) => h.textContent?.includes('New channel'))!.parentElement!;
     expect(panel.textContent).toContain('isn’t available to you');
     expect(panel.textContent).not.toMatch(/has no shared memory/);
@@ -492,7 +492,7 @@ describe('Channels page', () => {
     const failed = await superValidate({ _kind: 'renameChannel', ref: 'ch-team', name: 'Taken' }, zod4(renameChannelSchema));
     failed.message = { type: 'error', text: 'That name is refused for Team chat.' };
     const { target } = await mountPage(
-      [channel(), channel({ id: 'ch-x', name: 'Other', loc: 'chats:x', chatRootUrn: 'hrn:node:acme.com:team-shared:chats:x' })],
+      [channel(), channel({ id: 'ch-x', name: 'Other', loc: 'chats:x', chatRootUrn: 'ama:node:acme.com:team-shared:chats:x' })],
       {},
       { form: failed },
     );
@@ -509,7 +509,7 @@ describe('Channels page', () => {
       return { ok: true, json: async () => ({ rows: [{ id: 'e1', channel: 'team', channelUrn: null, mode: 'Watch', counts: 'All messages', because: 'Their own row', readUpTo: 'x', note: '' }], loadedAt: 'x' }) } as unknown as Response;
     }));
     try {
-      const ada = { id: 'w-ada', name: 'Ada', urn: 'hrn:worker:acme.com:team:ada', kind: 'worker', role: null, retired: false };
+      const ada = { id: 'w-ada', name: 'Ada', urn: 'ama:worker:acme.com:team:ada', kind: 'worker', role: null, retired: false };
       const first = await mountPage([channel()], { attendees: [ada] });
       const props = reactiveProps({ ...(first.props as Record<string, unknown>) });
       first.unmount();
@@ -527,7 +527,7 @@ describe('Channels page', () => {
       expect(n).toBe(1); // not re-resolved
       expect(pick().value).toBe('');
       expect(m.target.textContent).not.toContain('Their own row');
-      expect(pick().parentElement!.innerHTML).not.toContain('hrn:worker:acme.com:team:ada');
+      expect(pick().parentElement!.innerHTML).not.toContain('ama:worker:acme.com:team:ada');
     } finally {
       vi.unstubAllGlobals();
     }
@@ -552,7 +552,7 @@ describe('Channels page', () => {
     const failed = await superValidate({ _kind: 'deleteChannel', ref: 'ch-team' }, zod4(deleteChannelSchema));
     failed.message = { type: 'error', text: 'Refused for the team chat.' };
     const { target } = await mountPage(
-      [channel(), channel({ id: 'ch-x', name: 'Other', loc: 'chats:x', chatRootUrn: 'hrn:node:acme.com:team-shared:chats:x' })],
+      [channel(), channel({ id: 'ch-x', name: 'Other', loc: 'chats:x', chatRootUrn: 'ama:node:acme.com:team-shared:chats:x' })],
       {},
       { form: failed },
     );

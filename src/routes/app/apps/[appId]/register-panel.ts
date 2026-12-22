@@ -8,6 +8,7 @@
  * chosen no query is sent, because "choose an Agent" is not an empty index. The two reads classify their own failures,
  * so a refusal of the App is a state of the section, never the App page's 404 (the App read gates every tab).
  */
+import { hasUrnScheme, sameUrn } from '$lib/urn/scheme';
 import type { GraphQLClient } from 'graphql-request';
 import { loadActionRegisterIndex, loadAppAgentOptions, type AgentOption, type AgentOptionsRead, type IndexRead } from '$lib/server/action-register';
 import { parseLimit, parseOffset } from '$lib/action-register/present';
@@ -26,7 +27,7 @@ export async function loadRegisterPanel(want: boolean, client: GraphQLClient, ap
   const index: IndexRead | null = found?.kind === 'app-not-found' ? { kind: 'failed' } : found;
 
   const chosen: AgentOption | null = agentRef
-    ? (options.kind === 'ok' ? options.agents.find((a) => a.id === agentRef || a.urn === agentRef) : undefined) ?? { id: agentRef, name: agentRef, urn: agentRef.startsWith('hrn:') ? agentRef : '' }
+    ? (options.kind === 'ok' ? options.agents.find((a) => a.id === agentRef || sameUrn(a.urn, agentRef)) : undefined) ?? { id: agentRef, name: agentRef, urn: hasUrnScheme(agentRef) ? agentRef : '' }
     : null;
 
   return { options, agentRef, chosen, index, limit, offset };

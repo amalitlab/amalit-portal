@@ -10,14 +10,14 @@ import type { NodeChoice } from '../../node-choices';
 
 // portal#1496's widest-stress constant, in the picker's own shape: a
 // 200-character unbroken node URN is the widest thing a row renders.
-const URN_PREFIX = 'hrn:node:hadronmemory.com:hadron-dev-team:';
+const URN_PREFIX = 'ama:node:hadronmemory.com:hadron-dev-team:';
 const LONG_URN = URN_PREFIX + 'f'.repeat(200 - URN_PREFIX.length);
 
 const memories = [
-  { id: 'm1', name: 'Product Team with a fairly long memory name', urn: 'hrn:mem:hadronmemory.com:hadron-dev-team' },
+  { id: 'm1', name: 'Product Team with a fairly long memory name', urn: 'ama:mem:hadronmemory.com:hadron-dev-team' },
   // #1604: m1 has no org (the folded line must render nothing); m2 has one.
-  { id: 'm2', name: 'Portal engineering findings', urn: 'hrn:mem:hadronmemory.com:hadron-portal', orgName: 'Hadron Memory' },
-  { id: 'm3', name: 'Server incidents and operations', urn: 'hrn:mem:hadronmemory.com:hadron-server' },
+  { id: 'm2', name: 'Portal engineering findings', urn: 'ama:mem:hadronmemory.com:hadron-portal', orgName: 'Hadron Memory' },
+  { id: 'm3', name: 'Server incidents and operations', urn: 'ama:mem:hadronmemory.com:hadron-server' },
 ];
 
 const node = (i: number, over: Partial<NodeChoice> = {}): NodeChoice => ({

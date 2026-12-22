@@ -1,5 +1,6 @@
 import { FEDERATION_NOT_SUPPORTED, federationNotSupportedCopy } from '$lib/federation-refusal';
 import { t } from '$lib/i18n/t';
+import { hasUrnScheme } from '$lib/urn/scheme';
 export type Read<T> =
   | { state: 'loading' }
   | { state: 'failed' }
@@ -36,7 +37,7 @@ export const customisationKey = (
  * the comparison never shows a different node than the one a save would touch
  * (#1368). Deliberately the write's own test, not a stricter loc grammar.
  */
-export const isQualifiedRef = (loc: string) => loc.trim().startsWith('hrn:');
+export const isQualifiedRef = (loc: string) => hasUrnScheme(loc.trim());
 /**
  * The label of the editor's reload control. The button and every sentence that
  * points at it read this one key, so the copy cannot name a control that was

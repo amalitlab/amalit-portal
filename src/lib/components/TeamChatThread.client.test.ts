@@ -14,7 +14,7 @@ import { postTeamChatMessageSchema } from '$lib/forms/team-chat-message-schema';
 import type { TeamChatMessage } from '$lib/types';
 import TeamChatThread from './TeamChatThread.svelte';
 
-const DARA = 'hrn:worker:acme.com:team:dara';
+const DARA = 'ama:worker:acme.com:team:dara';
 const mounted: Array<Mounted<Record<string, unknown>>> = [];
 afterEach(() => {
   while (mounted.length) mounted.pop()!.unmount();
@@ -202,8 +202,8 @@ describe('TeamChatThread — bounded refresh (#1536)', () => {
 });
 
 describe('TeamChatThread — the message\'s own URN (#855, server#1209)', () => {
-  const MSG1 = 'hrn:node:acme.com:team-shared:chats:team:messages:0001-k3x9';
-  const MSG2 = 'hrn:node:acme.com:team-shared:chats:team:messages:0002-p7qa';
+  const MSG1 = 'ama:node:acme.com:team-shared:chats:team:messages:0001-k3x9';
+  const MSG2 = 'ama:node:acme.com:team-shared:chats:team:messages:0002-p7qa';
   const withUrns = () => [
     message(1, { authorWorkerId: 'w1', authorName: 'Dara', urn: MSG1, mentions: ['gil'] }),
     message(2, { authorUserId: 'u1', authorName: 'holger', urn: MSG2 }),

@@ -59,7 +59,7 @@ type Client = Pick<GraphQLClient, 'request'>;
  */
 function memoryKey(urn: string): string {
   return urn
-    .replace(/^(?:hrn|urn):(?:memory|mem):/i, '')
+    .replace(/^(?:ama|hrn|urn):(?:memory|mem):/i, '')
     .split('::')
     .join(':')
     .toLowerCase();

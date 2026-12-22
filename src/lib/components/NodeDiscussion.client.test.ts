@@ -16,8 +16,8 @@ const ENDPOINT = '/app/memories/mem-1/nodes/node-1/comments';
 function comment(id: string, over: Partial<Comment> = {}): Comment {
   return {
     id,
-    urn: `hrn:node:acme.com:specs:comments:${id}`,
-    target: { id: 'node-1', urn: 'hrn:node:acme.com:specs:a', name: 'A', nodeType: 'info', revSeq: 3 },
+    urn: `ama:node:acme.com:specs:comments:${id}`,
+    target: { id: 'node-1', urn: 'ama:node:acme.com:specs:a', name: 'A', nodeType: 'info', revSeq: 3 },
     threadRootId: null,
     isTopLevel: true,
     anchorRevision: 3,
@@ -396,7 +396,7 @@ describe('NodeDiscussion (portal#1014)', () => {
 
   it('a worker is the author, with its URN; the user who bound it shows only as provenance (cor:dmo:110:03)', () => {
     const byWorker = comment('c1', {
-      author: { kind: 'WORKER', worker: { id: 'w1', name: 'Dara', handle: null, urn: 'hrn:worker:acme.com:team:dara' }, user: null, agent: null, app: null },
+      author: { kind: 'WORKER', worker: { id: 'w1', name: 'Dara', handle: null, urn: 'ama:worker:acme.com:team:dara' }, user: null, agent: null, app: null },
       provenanceUser: { id: 'u9', name: null, handle: 'binder', urn: null },
     });
     const m = mountComponent(NodeDiscussion, { endpoint: ENDPOINT, shownRevision: 3, initial: discussion([thread(byWorker)]) });
@@ -404,7 +404,7 @@ describe('NodeDiscussion (portal#1014)', () => {
     const header = headerEl.textContent ?? '';
     expect(header.trim().startsWith('Dara')).toBe(true);
     // The compact URN chip carries the full URN to copy.
-    expect(headerEl.querySelector('[title="hrn:worker:acme.com:team:dara"]')).not.toBeNull();
+    expect(headerEl.querySelector('[title="ama:worker:acme.com:team:dara"]')).not.toBeNull();
     expect(header).toContain('(session bound by @binder)');
     m.unmount();
   });

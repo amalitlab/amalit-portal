@@ -11,6 +11,7 @@ import { loadTicker } from '$lib/server/tickers';
 import { withQuery } from '$lib/safeRedirect';
 import { normalizeUrn } from '$lib/urn/parse-urn';
 import { encodeUrnPathSegment } from '$lib/urn/encode-urn-segment';
+import { hasUrnType } from '$lib/urn/scheme';
 import type { PageServerLoad } from './$types';
 
 /**
@@ -73,7 +74,7 @@ const KNOWN_KINDS = new Set<UrnResolution['kind']>([
  * Select just the id: this route redirects and must not invoke profile lists.
  */
 async function publicOrganizationPath(urn: string, token: string | null | undefined): Promise<string | null> {
-  if (!/^(?:hrn|urn):org:/i.test(urn)) return null;
+  if (!/^(?:ama|hrn|urn):org:/i.test(urn)) return null;
   const { publicOrganization } = await gqlClient(token).request<{
     publicOrganization: { id: string } | null;
   }>(PUBLIC_ORGANIZATION_ROUTE_QUERY, { ref: urn });
@@ -82,7 +83,7 @@ async function publicOrganizationPath(urn: string, token: string | null | undefi
 
 export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
   const urn = normalizeUrn(params.urn);
-  if (/^(?:hrn|urn):appevent:/i.test(urn)) {
+  if (/^(?:ama|hrn|urn):appevent:/i.test(urn)) {
     const target = await appEventPath(urn, locals.token, url.search);
     await parent();
     redirect(307, target);
@@ -107,7 +108,7 @@ export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
     // App (#1209), which is the same ordinary not-found here. So a ticker link
     // resolves here, with the same no-oracle 404 and the same temporary
     // redirect as every other kind.
-    if (urn.startsWith('hrn:ticker:')) {
+    if (hasUrnType(urn, 'ticker')) {
       const ticker = await loadTicker(gqlClient(locals.token), urn);
       if (!ticker?.app) throw error(404, notFoundMessage(urn));
       // #1738 (Refs #1394): wait for the app layout's active-org cookie write before redirecting.
@@ -255,7 +256,7 @@ export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
  * so both call sites share this one pattern rather than each carrying a copy
  * that can drift.
  */
-const URN_SCHEME_PREFIX = /^(hrn|urn):[a-z][a-z-]*:/i;
+const URN_SCHEME_PREFIX = /^(ama|hrn|urn):[a-z][a-z-]*:/i;
 
 function shapeHint(urn: string): string | null {
   if (!URN_SCHEME_PREFIX.test(urn)) {
