@@ -12,3 +12,8 @@ export function describedWords(grant: { action: string; values: unknown }): stri
   const act = (v as Record<string, unknown>).act;
   return typeof act === 'string' && act.length > 0 ? act : null;
 }
+
+/** Whether the grant is a described one, whatever its values hold: unreadable words are still a described grant, never a node-ref one. */
+export function isDescribed(grant: { action: string }): boolean {
+  return grant.action === DESCRIBED_ACTION;
+}

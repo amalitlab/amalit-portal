@@ -14,7 +14,7 @@
   import DataTable from '$lib/components/table/DataTable.svelte';
   import Urn from '$lib/components/Urn.svelte';
   import DescribedWords from '$lib/grants/DescribedWords.svelte';
-  import { describedWords } from '$lib/grants/described';
+  import { describedWords, isDescribed } from '$lib/grants/described';
   import { t } from '$lib/i18n/t';
   import type { PageData } from './$types';
   import type { MyGrant } from './+page.server';
@@ -104,6 +104,11 @@
   <p class="text-sm text-zinc-600 dark:text-zinc-400">
     {t('grants.mine.intro', 'Permissions you have been given in Apps, and whether each is in effect now.')}
   </p>
+  {#if grants.some(isDescribed)}
+    <p class="text-sm text-zinc-600 dark:text-zinc-400" data-testid="described-grants-note">
+      {t('grants.mine.described-note', 'A grant described in words is shown by its exact words. Whoever holds it, not {brand}, decides whether an act fits them, and it adds no permission the server enforces.')}
+    </p>
+  {/if}
 
   {#if data.unavailable}
     <p class="text-sm text-zinc-600 dark:text-zinc-400" data-testid="my-grants-unavailable">
@@ -134,8 +139,8 @@
         {:else if cell.column.id in fmt}
           <!-- A date wraps at its spaces only (blind review, #2515): `anywhere` would split a time mid-digit in a narrowed column. -->
           <span class="block min-w-0 max-w-full">{cellText(cell.getValue(), fmt[cell.column.id])}</span>
-        {:else if cell.column.id === 'values' && describedWords(g) !== null}
-          <span class="block min-w-0 max-w-full [overflow-wrap:anywhere]"><DescribedWords words={describedWords(g)!} explain={false} /></span>
+        {:else if cell.column.id === 'values' && isDescribed(g)}
+          <div class="min-w-0 max-w-full [overflow-wrap:anywhere]"><DescribedWords words={describedWords(g)} caption={false} explain={false} clamp /></div>
         {:else if cell.column.id === 'uses'}
           <span class="block min-w-0 max-w-full">{g.useCount}{#if g.maxUses != null}<span class="block text-xs text-zinc-600 dark:text-zinc-400">{t('grants.mine.uses-left', '{left} left', { left: Math.max(g.maxUses - g.useCount, 0) })}</span>{/if}</span>
         {:else if cell.column.id === 'action'}

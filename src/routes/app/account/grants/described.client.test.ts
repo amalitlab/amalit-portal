@@ -27,7 +27,10 @@ describe('a described grant on My grants', () => {
     const c = cell(t, 'Values');
     expect(c.querySelector('[data-testid="described-words"]')!.textContent).toBe(HOSTILE);
     expect(c.querySelector('img, b')).toBeNull();
-    expect(c.textContent).toContain('Described in words');
+    // The caption is not repeated in every row; the page says once that these grants are described and not enforced.
+    expect(c.textContent).not.toContain('Described in words');
+    expect(t.querySelector('[data-testid="described-grants-note"]')!.textContent).toMatch(/not Amalit, decides whether an act fits them.*adds no permission the server enforces/);
+    expect(c.querySelector('[data-testid="described-words"]')!.className).toContain('max-h-32');
     expect(cell(t, 'Expires').textContent).toContain('2027');
   });
 
@@ -38,10 +41,23 @@ describe('a described grant on My grants', () => {
   });
 });
 
+describe('a described grant whose words cannot be read', () => {
+  it('says so in the cell instead of showing JSON', () => {
+    const t = mount({ action: 'act.described', values: { act: 5 } });
+    expect(cell(t, 'Values').querySelector('[data-testid="described-words-unavailable"]')).not.toBeNull();
+    expect(cell(t, 'Values').textContent).not.toContain('act:');
+  });
+});
+
 describe('a node-ref grant on My grants is unchanged', () => {
   it('shows key: value text and no described wording', () => {
     const t = mount({});
     expect(cell(t, 'Values').textContent?.trim()).toBe('entryNode: n1');
     expect(t.querySelector('[data-testid="described-words"]')).toBeNull();
+    expect(t.querySelector('[data-testid="described-grants-note"]')).toBeNull();
+  });
+
+  it('shows the uses left for a node-ref grant with a use limit too (the one change that is not about described grants)', () => {
+    expect(cell(mount({ maxUses: 4, useCount: 1 }), 'Uses').textContent).toMatch(/1.*3 left/);
   });
 });
