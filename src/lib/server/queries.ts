@@ -5459,6 +5459,29 @@ export const AGENT_OWNED_APPS_QUERY = /* GraphQL */ `
   }
 `;
 
+// portal#3417: the install state of this Agent in each App of the Apps tab, in documents of their own, one beside each
+// list read. `agentInstallation` is not in AGENT_APP_LITE_FIELDS: a server without the field refuses the whole document that
+// names it, and that fragment also feeds the Agent tester and the Bundled agents tab. Kept apart, an older server or any
+// failure costs only the state, never the list.
+export const AGENT_APPS_INSTALL_STATE_QUERY = /* GraphQL */ `
+  query AgentAppsInstallState($agentRef: ID!, $limit: Int, $offset: Int) {
+    apps(filter: { agentRef: $agentRef }, limit: $limit, offset: $offset) {
+      items { id agentInstallation(agentRef: $agentRef) { usable reason } }
+      total
+    }
+  }
+`;
+
+// The org-less companion, as AGENT_OWNED_APPS_QUERY is to AGENT_APPS_QUERY (#782).
+export const AGENT_OWNED_APPS_INSTALL_STATE_QUERY = /* GraphQL */ `
+  query AgentOwnedAppsInstallState($agentRef: ID!, $limit: Int, $offset: Int) {
+    apps(filter: { ownedByMe: true, agentRef: $agentRef }, limit: $limit, offset: $offset) {
+      items { id agentInstallation(agentRef: $agentRef) { usable reason } }
+      total
+    }
+  }
+`;
+
 // App queries/mutations are defined earlier in this file (above the
 // Memory section) — APP_QUERY, CREATE_APP_MUTATION, UPDATE_APP_MUTATION,
 // DELETE_APP_MUTATION, INSTALL_AGENT_INTO_APP_MUTATION,

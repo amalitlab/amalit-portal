@@ -1,4 +1,4 @@
-# Exported from hadron-server bf30ed0e08fc655e48675fa7acb974f168b40eba (origin/main, 2026-12-21T08:47:54Z) by pnpm gql:schema — do not edit.
+# Exported from hadron-server e15bc4898e885c2d6aa670b160083aacf415e22a (e15bc4898e, 2026-12-21T23:14:23Z) by pnpm gql:schema — do not edit.
 """
 issue #323: one reason a subject has (or would have) access to a resource.
 """
@@ -736,6 +736,37 @@ type AgentImport {
   parentAgentId: ID!
   position: Int!
   required: Boolean!
+}
+
+"""
+#3464 — whether an Agent is usable in an App, and the reason when it is not.
+"""
+type AgentInstallationStatus {
+  """
+  Null when usable. Which values a caller reads is on App.agentInstallation.
+  """
+  reason: AgentInstallationUnusableReason
+
+  """
+  True when the install is installed, licensed and live: exactly when reason is null.
+  """
+  usable: Boolean!
+}
+
+"""
+#3464 — why an install is not usable, first that holds: APP_UNINSTALLED, OWNER_NOT_ELIGIBLE (hrn:node:hadronmemory.com:specs:cor:dmo:050:22: a personal
+App whose owner is no longer eligible for an organization Agent, by its visibility or the owner's membership),
+LICENSE_MISSING, LICENSE_REVOKED, LICENSE_EXPIRED, LICENSE_NOT_YET_ACTIVE. LICENSE_UNAVAILABLE stands for every licence
+cause, and for OWNER_NOT_ELIGIBLE, to a caller who may not read the fine reasons. A deleted organization's App has no value.
+"""
+enum AgentInstallationUnusableReason {
+  APP_UNINSTALLED
+  LICENSE_EXPIRED
+  LICENSE_MISSING
+  LICENSE_NOT_YET_ACTIVE
+  LICENSE_REVOKED
+  LICENSE_UNAVAILABLE
+  OWNER_NOT_ELIGIBLE
 }
 
 """
@@ -2940,6 +2971,19 @@ type App {
   agentId: ID
 
   """
+  #3464 (Holger's ruling A, Q1): whether this Agent is usable in this App and, when it is not, why. Agent.apps and
+  apps(filter: {agentRef}) list every install, usable or not; this answers per install. Null when the caller is outside
+  the audience of those lists, when the Agent is unknown, unreadable or not installed in this App, and for a deleted
+  organization's App: all the same null, so the field is no existence oracle. Where an Agent read was lost, null as well:
+  the Agent read gate is not loosened to serve a reason. usable is reason == null. The fine reasons are told only to
+  an organization ADMIN (a platform ADMIN or OWNER included) or, for a user-owned App, its owner or a current owner-role
+  member; every other caller reads LICENSE_UNAVAILABLE for a licence cause (an App key, an impersonated session and a
+  worker-bound session included). It carries no date, grantor or id. A deleted organization's App, which a platform
+  admin's list may still show, also reads null.
+  """
+  agentInstallation(agentRef: ID!): AgentInstallationStatus
+
+  """
   Ruling DY-3: whether startAgentSession stamps a hard expiry by default.
   False means this App's agent sessions have no hard expiry unless the call
   passes sessionTimeoutSeconds (still capped by the App's ceiling).
@@ -3108,7 +3152,6 @@ type App {
   #3125 S1: the revision setAppProperties checks expectedRevision against. 0 until the first changing write; each changing write adds 1. Null for a caller who may not read properties.
   """
   propertiesRevision: Int
-  role: AppMembershipRole! @deprecated(reason: "Deprecated (#4464): App.role is a constant READER and the role input is accepted and ignored; the field and the input will be removed no earlier than 2026-12-21.")
 
   """
   #4490 (hrn:node:hadronmemory.com:specs:cor:api:140:02, no existence oracle): whether the caller could join this App
@@ -3154,9 +3197,13 @@ type App {
 
   """
   #6618 (hrn:node:hadronmemory.com:specs:cor:agt:050:34): the App's own dark-team window in seconds, the stored value
-  updateApp(teamDarkWindowSeconds:) sets: from 600 to 86400, 1800 when never set. Separate from the per-worker
-  dark-alarm window. Withheld from a plain member of the App (null, not "unset"; hrn:node:hadronmemory.com:specs:cor:dmo:050:02),
-  who reads the same window as TeamHealth.windowSeconds. Every other reader of the App, and the App's own key, read the value.
+  updateApp(teamDarkWindowSeconds:) sets; that mutation owns the bounds and the default. Separate from the per-worker
+  dark-alarm window. null means withheld, not "unset". Three readers get null (the rule is MEMBER_WITHHELD_APP_COLUMNS,
+  hrn:node:hadronmemory.com:specs:cor:dmo:050:02): a plain member of a user-owned App, that is, a user who reads it without
+  owning it or holding an owner role in it; a platform admin who manages a user-owned App by that role alone, including the
+  one who just set the window through updateApp; and a user who reads an organization's App without reading the
+  organization and holds no owner role in the App (an outside plain member). A plain member reads the same window as
+  TeamHealth.windowSeconds. Every other reader of the App, and the App's own key, read the stored value.
   """
   teamDarkWindowSeconds: Int
 
@@ -6289,7 +6336,7 @@ input CreateGrantInput {
   startsAt: DateTime
 
   """
-  Exactly the action's declared parameters, each a string or a list of at most 100 distinct strings per parameter (an id, never a URN; hrn:node:hadronmemory.com:specs:cor:acl:140:01). Any other key or shape is refused. Never put a secret here.
+  Exactly the action's declared parameters, each a string or a list of at most 100 distinct strings per parameter (an id, never a URN; hrn:node:hadronmemory.com:specs:cor:acl:140:01). Any other key or shape is refused. For act.described (#6406, hrn:node:hadronmemory.com:specs:cor:acl:140:02) the one value, act, is the words of the act: one string of 1 to 2,000 Unicode code points, not blank and not only *, with no control character but a line feed and no invisible or direction-changing character; refused, never repaired, and stored, shown and signed exactly as written. Such a grant must state expiresAt or maxUses, or it is refused (GRANT_TERMS_INVALID); Amalit does not enforce it, and it unlocks nothing the server enforces. Never put a secret here.
   """
   values: JSON!
 }
@@ -7193,7 +7240,7 @@ input EdgeInput {
   targetLoc: String!
 
   """
-  #721 (hrn:node:hadronmemory.com:specs:cor:dmo:060:03): the edge's type, a free string. Omit it for relation; next is reserved for flow routing, which nothing routes on yet. Trimmed; an empty string is BAD_USER_INPUT.
+  #721 (hrn:node:hadronmemory.com:specs:cor:dmo:060:03): the edge's type, a free string. Omit it for relation; next is reserved for flow routing, which nothing routes on yet. Trimmed; an empty string, or one over 64 characters (#6933), is BAD_USER_INPUT.
   """
   type: String
 }
@@ -7618,7 +7665,7 @@ type Grant {
   useCount: Int!
 
   """
-  #6518 (hrn:node:hadronmemory.com:specs:cor:acl:140:03, QHA answer A) — the grant's recorded uses and their notes, newest first, paged (default 20, at most 200). USE events only. Read by the grant's holder, on its own grants (grant, grants, myGrants), and by whoever manages the App and may read its content (appGrants) (hrn:node:hadronmemory.com:specs:cor:acl:140:05). A note is the App's content (#1734, hrn:node:hadronmemory.com:specs:cor:dmo:050:12): a platform admin who manages a person's App by the platform role alone lists its grants but no uses. Any other surface that hands back the grant, such as revokeGrant to an issuer who does not manage the App, lists no uses.
+  #6518 (hrn:node:hadronmemory.com:specs:cor:acl:140:03) — the grant's recorded uses and their notes, newest first, paged (default 20, at most 200). USE events only. Read by the grant's holder, on its own grants (grant, grants, myGrants), and by whoever manages the App and may read its content (appGrants) (hrn:node:hadronmemory.com:specs:cor:acl:140:05). A note is the App's content (#1734, hrn:node:hadronmemory.com:specs:cor:dmo:050:12): a platform admin who manages a person's App by the platform role alone lists its grants but no uses. Any other surface that hands back the grant, such as revokeGrant to an issuer who does not manage the App, lists no uses.
   """
   uses(limit: Int, offset: Int): GrantUsesPage!
 
@@ -8067,12 +8114,12 @@ type GrantUse {
   detail: String
 
   """
-  #6518 (QHL answer A): when whoever manages the App blanked the note; null when it never was.
+  #6518: when whoever manages the App blanked the note; null when it never was.
   """
   detailBlankedAt: DateTime
 
   """
-  #6518 (QHL answer A): who blanked the note, as a user id. Only the App's manager reads it; every other reader answers null, and it reads null once that account is erased.
+  #6518: who blanked the note, as a user id. Only the App's manager reads it; every other reader answers null. It names the account that blanked, even after that account is merged into another (event history is sealed); it reads null only once that account is erased.
   """
   detailBlankedByUserId: ID
 
@@ -8782,6 +8829,11 @@ type InstallGrantRequestsReport {
 enum InstallGrantSkipReason {
   """The action it names is not (or no longer) registered."""
   ACTION_NOT_REGISTERED
+
+  """
+  #6406 (hrn:node:hadronmemory.com:specs:cor:acl:140:02): it asks for an act described in words (act.described). An agent ships no request for one; a person who manages the App, or a worker, asks for it.
+  """
+  DESCRIBED_ACT
 
   """
   The grant writer refused it for another reason (for example a holder the action does not admit).
@@ -10351,7 +10403,9 @@ type Mutation {
   NOT_FOUND for an unknown slug, an id supplied as the slug, or a revoked-by-removal
   invitation; UNAUTHENTICATED when signed out; BAD_USER_INPUT for an expired invitation or
   one whose issuer lost the authority to invite; CONFLICT when the invitation has reached
-  its maximum uses or the caller already accepted it. A refusal changes nothing.
+  its maximum uses or the caller already accepted it; FORBIDDEN when the caller issued the invitation
+  and holds the platform ADMIN or OWNER role as their only claim on the organization (no live ADMIN or OWNER
+  membership), which never lets them in or raises their role (hrn:node:hadronmemory.com:specs:cor:acl:010:01). A refusal changes nothing.
   """
   acceptInvitation(slug: String!): Boolean!
 
@@ -10467,7 +10521,7 @@ type Mutation {
   addMemoryToAgent(agentRef: ID!, memoryRef: ID!, retrieval: Boolean, role: String): Agent!
 
   """
-  orgRef and userRef accept what their argument descriptions list: an id, a slug or URN, and for a user also an email or handle. A user who is already a live member is refused with CONFLICT.
+  orgRef and userRef accept what their argument descriptions list: an id, a slug or URN, and for a user also an email or handle. A user who is already a live member is refused with CONFLICT. A caller whose only claim on the organization is the platform ADMIN or OWNER role may add others but not themselves: adding themselves is refused FORBIDDEN, whatever the role (hrn:node:hadronmemory.com:specs:cor:acl:010:01).
   
   Passkey confirmation (#6560, hrn:node:hadronmemory.com:specs:cor:aut:040): where passkey signing and registration
   are both on, adding a member with role OWNER is never done in the call. A person acting as themselves is refused PASSKEY_CONFIRMATION_REQUIRED
@@ -10705,7 +10759,7 @@ type Mutation {
   beginMergeUsersConsent(source: String!, target: String!): UserMergeConsentRequest!
 
   """
-  #6518 (hrn:node:hadronmemory.com:specs:cor:acl:140:03, "The Note On A Recorded Use"; QHB and QHM answer A) — blank the note on one recorded use, for a secret written into it by mistake. Only a person acting as themselves who manages the grant's App and may read its content (a platform admin by the platform role alone may not on a person's App, #1734; not the holder, the requester, the issuer, a worker session, a run, an App key or an impersonated session), for a grant in any state, also while the App is uninstalled (not deleted), as revokeGrant's manager arm. The note becomes null and the same use records when and by whom (Grant.uses: detailBlankedAt, and detailBlankedByUserId for managers); the use, its time and the grant's use count stay as they were, and it still counts against the grant's limit. It is the one change ever made to a grant's use history.
+  #6518 (hrn:node:hadronmemory.com:specs:cor:acl:140:03, "The Note On A Recorded Use") — blank the note on one recorded use, for a secret written into it by mistake. Only a person acting as themselves who manages the grant's App and may read its content (a platform admin by the platform role alone may not on a person's App, #1734; not the holder, the requester, the issuer, a worker session, a run, an App key or an impersonated session), for a grant in any state, also while the App is uninstalled (not deleted), as revokeGrant's manager arm. The note becomes null and the same use records when and by whom (Grant.uses: detailBlankedAt, and detailBlankedByUserId for managers); the use, its time and the grant's use count stay as they were, and it still counts against the grant's limit. It is the one change ever made to a grant's use history.
   
   Blanking does not reach database backups already taken: a secret that was in a note must still be rotated. Returns the grant as its manager reads it. Refusals, writing nothing: GRANT_NOT_MANAGER for every caller who may not blank and for an unknown event, another App's event or an event that is not a use (one answer for all, as revokeGrant gives); then, for the manager only, GRANT_USE_HAS_NO_NOTE (the use was recorded without a note). A use already blanked is returned as it is: the first blanking stands, with no second stamp.
   """
@@ -11181,7 +11235,7 @@ type Mutation {
   """
   #1705 — create an agent task (hrn:node:hadronmemory.com:specs:cor:agt:050:06 root, :07 child). Writes
   task.created, and task.assigned when an assignee is named. A worker acts
-  through its session (X-Hadron-Session); a person acts as themselves.
+  through its session (X-Amalit-Session); a person acts as themselves.
   A root task's creator may name its owner at creation — any participating
   worker or person (#1757, hrn:node:hadronmemory.com:specs:cor:agt:050:01, ruled 2026-10-11).
   Typed refusals: TASK_NOT_FOUND (a parent the caller cannot read, or in
@@ -11371,7 +11425,6 @@ type Mutation {
     App-layer action-policy link (hrn:node:hadronmemory.com:specs:cor:acl:040:02, #510). Null or omitted = no restriction.
     """
     policy: JSON
-    role: AppMembershipRole @deprecated(reason: "Deprecated (#4464): App.role is a constant READER and the role input is accepted and ignored; the field and the input will be removed no earlier than 2026-12-21.")
     sessionTimeoutSeconds: Int
     surfaces: [String!]
     trainingMode: Boolean
@@ -11474,7 +11527,6 @@ type Mutation {
     App-layer action-policy link (hrn:node:hadronmemory.com:specs:cor:acl:040:02, #510). Null or omitted = no restriction.
     """
     policy: JSON
-    role: AppMembershipRole @deprecated(reason: "Deprecated (#4464): App.role is a constant READER and the role input is accepted and ignored; the field and the input will be removed no earlier than 2026-12-21.")
     sessionTimeoutSeconds: Int
     surfaces: [String!]
     trainingMode: Boolean
@@ -12611,10 +12663,10 @@ type Mutation {
   material is ever in the error.
   
   The secret travels beside the operation, never in it (hrn:node:hadronmemory.com:specs:cor:sec:040:04, #1796).
-  The strict owner sends exactly one of dataKey or passphrase in an x-hadron-memory-keys entry
+  The strict owner sends exactly one of dataKey or passphrase in an x-amalit-memory-keys entry
   naming this memory; on a first encryption that entry establishes the verifier, and it counts only
   when encryptMemory is the operation's sole root field. The owning App sends its key in
-  x-hadron-operation-key, for completion only.
+  x-amalit-operation-key, for completion only.
   
   Accepts the entity's ID or URN.
   """
@@ -13057,7 +13109,7 @@ type Mutation {
 
   """
   Link this App's live plaintext anonymous memory to a real user.
-  Providing x-hadron-operation-key in the request header claims private
+  Providing x-amalit-operation-key in the request header claims private
   ownership and encrypts live nodes; remaining fields and history complete
   in bounded passes. Only one key-consuming operation may use the header
   per request; a second is BAD_UNLOCK_INPUT. After a committed claim,
@@ -13276,11 +13328,18 @@ type Mutation {
   licence refusal is MissingGrantError, and only a PUBLIC Agent of
   another org with no grant is answered with "Subscribe to it first".
   
+  A parent Agent with no organization (a user-owned Agent) cannot import
+  (#7667; built as, not ruled: the licence model is organization-to-organization):
+  refused with AGENT_IMPORT_USER_PARENT_UNSUPPORTED, after the read and
+  definition gates, and nothing is written. It is not FORBIDDEN: nobody may.
+  
   Accepts the entity's ID or URN for both Agent ids.
   """
   publishAgentImport(importedAgentRef: ID!, parentAgentRef: ID!, position: Int!, required: Boolean = true): AgentImport!
 
-  """Publish an import and report visible install grant requests (#5525)."""
+  """
+  Publish an import and report visible install grant requests (#5525). Refuses exactly as publishAgentImport does, including AGENT_IMPORT_USER_PARENT_UNSUPPORTED for a user-owned parent (#7667).
+  """
   publishAgentImportWithGrantReport(importedAgentRef: ID!, parentAgentRef: ID!, position: Int!, required: Boolean = true): PublishAgentImportWithGrantReportPayload!
 
   """
@@ -13365,7 +13424,7 @@ type Mutation {
   recordAppAction(appRef: ID!, code: String!, payload: JSON, taskRef: ID): RecordAppActionResult!
 
   """
-  #6405 (hrn:node:hadronmemory.com:specs:cor:acl:140:03, the use-recording door, Proposed; QFR A) — record that you are about to use a grant for an act the server cannot see (an action whose level is HARNESS_INSTRUCTION, such as prod.read). Call it BEFORE you act; the harness honours the grant, this call keeps its count. Only a bound worker session in its own App may call it, and only for a grant that reaches it: the worker holds it, or its role agent does where the action's reach allows. values names EVERY parameter of the grant's action, each as one string, exactly as you are about to act (for prod.read: target and query-shape); the server judges them against the signed terms in the same transaction that spends the use, so a grant for target=logs does not cover target=database. detail is your own words about the act: 1 to 500 characters, never a secret, with no control, invisible or direction-changing character, except tab, line breaks, the zero-width joiner and non-joiner, and the text and emoji variation selectors. In one transaction the grant row is locked, one use is added and one USE event is written; two racing calls on a one-use grant record once, and the other reads GRANT_SPENT.
+  #6405 (hrn:node:hadronmemory.com:specs:cor:acl:140:03, the use-recording door, Proposed; QFR A) — record that you are about to use a grant for an act the server cannot see (an action whose level is HARNESS_INSTRUCTION, such as prod.read). Call it BEFORE you act; the harness honours the grant, this call keeps its count. Only a bound worker session in its own App may call it, and only for a grant that reaches it: the worker holds it, or its role agent does where the action's reach allows. values names EVERY parameter of the grant's action, each as one string, exactly as you are about to act (for prod.read: target and query-shape); the server judges them against the signed terms in the same transaction that spends the use, so a grant for target=logs does not cover target=database. For act.described (#6406) the one value, act, is the signed words exactly as the grant shows them (one other character is GRANT_NOT_COVERING), and detail says what you are about to do and to what: the server compares only the words, and the worker judges whether they cover the act. detail is your own words about the act: 1 to 500 characters, never a secret, with no control, invisible or direction-changing character, except tab, line breaks, the zero-width joiner and non-joiner, and the text and emoji variation selectors. In one transaction the grant row is locked, one use is added and one USE event is written; two racing calls on a one-use grant record once, and the other reads GRANT_SPENT.
   
   A record is your own account made before you act; it is not proof the act happened and not an execution log. Refusals, in this order, each writing nothing: BAD_USER_INPUT (values or detail malformed in shape); GRANT_NOT_FOUND (unknown, another App's, not held by or not reaching you, a person's, or called by anything but a worker session: one answer for all, so the call is no existence oracle); GRANT_NOT_RECORDABLE (a SERVER- or CREDENTIAL-enforced grant: only its own door spends it); GRANT_PENDING; GRANT_SPENT; GRANT_EXPIRED; GRANT_REVOKED; GRANT_WITHDRAWN; GRANT_HOLDER_GONE; GRANT_NOT_STARTED (signed, start time not yet come); then, for a grant that is live, BAD_USER_INPUT (values that do not name exactly the action's parameters, which the holder signed, so naming them discloses nothing) and GRANT_NOT_COVERING (a value outside the signed terms). The session is judged once more just before the use is spent, so one that ended or expired while the call waited answers GRANT_NOT_FOUND there, after the others.
   """
@@ -13546,7 +13605,10 @@ type Mutation {
   the matcher (hrn:node:hadronmemory.com:specs:cor:agt:050:02). The optional reason text is trimmed and limited to
   2,000 characters; it stays on the task. The event carries only the code. Worker owner, creator and root owner
   recipients are woken once except the rejecting worker; people read the event and task. Unknown tasks, other assignees and ended tasks are
-  refused with TASK_NOT_FOUND, TASK_NOT_ASSIGNEE and TASK_ENDED respectively.
+  refused with TASK_NOT_FOUND, TASK_NOT_ASSIGNEE and TASK_ENDED respectively. A task whose chain of parent tasks
+  loops back to itself, is more than 32 levels deep, or names a parent that no longer exists is refused with
+  TASK_ANCESTRY_INVALID; nothing changes on that refusal. The parent links then need repair by an App admin before the
+  task can be rejected.
   """
   rejectAgentTask(reason: AgentTaskHandBackInput!, taskRef: ID!): AgentTask!
 
@@ -13756,9 +13818,12 @@ type Mutation {
   """
   #1449 — renumber a spec: move it and its subtree from fromLoc to toLoc
   without creating ordinary node aliases, then rewrite every node
-  URN in the corpus that cites the moved specs, each as a normal edit. Bare
-  text citations (labels, names) are reported in textCitations, not
-  rewritten. dryRun returns the plan and writes nothing. The move is atomic;
+  URN in the corpus that cites the moved specs, each as a normal edit.
+  #1618 — the target of a bare wikilink ([[loc]] or [[loc|label]], outside
+  code spans and fences) into the moved subtree is rewritten too, keeping the
+  bare form and the label (hrn:node:hadronmemory.com:specs:cor:spc:020:05).
+  Other bare text citations (labels, names) are reported in textCitations,
+  not rewritten. dryRun returns the plan and writes nothing. The move is atomic;
   each rewrite is a separate guarded edit, and one that fails is reported
   FAILED without undoing the move.
   """
@@ -14613,7 +14678,7 @@ type Mutation {
   Multi-user-agent session lifecycle (renamed to avoid collision with
   the developer/guided startSession and endSession mutations).
   Supply a base64-encoded 32-byte key beside the operation through the
-  x-hadron-operation-key header when identifyUserMethod is SECRET.
+  x-amalit-operation-key header when identifyUserMethod is SECRET.
   The key is verified for an existing encrypted memory and held only
   after the new session commits; USER_ID mode rejects key supply.
   Only one key-consuming operation may use the header in a request;
@@ -15091,7 +15156,6 @@ type Mutation {
     """
     policy: JSON
     ref: ID!
-    role: AppMembershipRole @deprecated(reason: "Deprecated (#4464): App.role is a constant READER and the role input is accepted and ignored; the field and the input will be removed no earlier than 2026-12-21.")
 
     """
     Ruling DY-5: the dormancy threshold in days (a positive integer). See App.sessionDormancyDays.
@@ -15108,6 +15172,11 @@ type Mutation {
     """
     teamDarkWindowSeconds: Int
     trainingMode: Boolean
+
+    """
+    A new slug for the App's URN, on an organization's App. A person's App cannot be renamed: a value that names the
+    slug it already has is ignored (#7792), and any other is refused with BAD_USER_INPUT.
+    """
     urn: String
   ): App!
 
@@ -15406,7 +15475,7 @@ type Mutation {
   updateOrgGithubApp(appId: String!, orgRef: ID!, privateKey: String!): Organization!
 
   """
-  orgRef and userRef accept what their argument descriptions list: an id, a slug or URN, and for a user also an email or handle. Refused with NOT_FOUND when the user is not a live member, and with CONFLICT when it would demote the organization's last live owner.
+  orgRef and userRef accept what their argument descriptions list: an id, a slug or URN, and for a user also an email or handle. Refused with NOT_FOUND when the user is not a live member, and with CONFLICT when it would demote the organization's last live owner. A caller whose only claim on the organization is the platform ADMIN or OWNER role may re-role others but not themselves: any change of their own role, lowering included, is refused FORBIDDEN (hrn:node:hadronmemory.com:specs:cor:acl:010:01). An organization ADMIN who is also a platform admin may change their own role, but cannot raise it to OWNER through the platform role.
   
   Passkey confirmation (#6560, hrn:node:hadronmemory.com:specs:cor:aut:040): where passkey signing and registration
   are both on, making a member who is not an owner an OWNER is never done in the call. A person acting as themselves is refused PASSKEY_CONFIRMATION_REQUIRED
@@ -16008,7 +16077,7 @@ type Node {
   signingRequestsPage(after: String, first: Int = 20, offset: Int, state: SigningRequestState): SigningRequestsPage!
 
   """
-  #5109 (server half of hadron-cli#3127) — spec content lint, computed on read from this node's stored text and never stored: a Rule spec with no Why We Need This Rule section, or an empty one, is an ERROR; a sentence above the divider line that restricts something and gives no reason (no because, so that, since or why in its paragraph, and no link to a ruling or a Why section) is a WARNING that names the sentence. A node that is not a spec, and a retired one, have no findings; an empty list is a real answer. Null means the node's text was not loaded for this read. Read under the node's own read gate; at most 200 findings.
+  #5109 (server half of hadron-cli#3127) — spec content lint, computed on read from this node's stored text and never stored: a Rule spec with no Why We Need This Rule section, or an empty one, is an ERROR; a body that ends inside an unterminated raw-HTML construct or an open code fence is an ERROR; a body too long to check for that, or reached after the request had spent its time on other specs, is a WARNING that says it was not checked; a sentence above the divider line that restricts something and gives no reason (no because, so that, since or why in its paragraph, and no link to a ruling or a Why section) is a WARNING that names the sentence. A node that is not a spec has no findings; a retired spec has only the body-end findings, never the Why or sentence ones; an empty list is a real answer. Null means the node's text was not loaded for this read. Read under the node's own read gate; at most 200 findings.
   """
   specLint: [SpecLintFinding!]
 
@@ -16326,7 +16395,7 @@ input NodeEdgeInput {
   targetRef: String!
 
   """
-  #721 (hrn:node:hadronmemory.com:specs:cor:dmo:060:03): the edge's type, a free string. Omit it for relation; next is reserved for flow routing, which nothing routes on yet. Trimmed; an empty string is BAD_USER_INPUT.
+  #721 (hrn:node:hadronmemory.com:specs:cor:dmo:060:03): the edge's type, a free string. Omit it for relation; next is reserved for flow routing, which nothing routes on yet. Trimmed; an empty string, or one over 64 characters (#6933), is BAD_USER_INPUT.
   """
   type: String
 }
@@ -24673,7 +24742,7 @@ type SpecLintFinding {
   citation: String!
 
   """
-  1-based line of the sentence's paragraph or of the Why heading; null when there is none.
+  1-based line of the sentence's paragraph, of the Why heading, or of the unterminated construct (when the body holds that line once; an open code fence has none); null when there is none.
   """
   line: Int
   message: String!
@@ -24688,6 +24757,16 @@ type SpecLintFinding {
 
 """#5109 — which spec lint check a finding comes from."""
 enum SpecLintRule {
+  """
+  #7388 — the end of the spec body was not checked, so BODY_END_UNTERMINATED is unknown for it: the body is too long, or the request had already spent its time on other specs (read alone, the spec is checked). A WARNING.
+  """
+  BODY_END_NOT_CHECKED
+
+  """
+  #7388 (hrn:node:hadronmemory.com:specs:cor:spc:030:02) — the spec body ends inside an unterminated raw-HTML construct or an open code fence, which would swallow the next part of the assembled document. An ERROR.
+  """
+  BODY_END_UNTERMINATED
+
   """
   A sentence restricts something and gives no reason in its paragraph or through a link to a ruling or a Why section.
   """
@@ -26847,17 +26926,17 @@ type User {
   name: String
 
   """
-  Live organization memberships, visible only to the person and platform admins. Empty under impersonation, App keys, runs and worker sessions. Unpaged, ordered by membership creation.
+  Live organization memberships, visible only to the person and platform admins. Empty for anyone else, and under impersonation, App keys, runs and worker sessions; `organizationMembershipsWithheld` tells such an empty list from a person with no organizations. Unpaged, ordered by membership creation.
   """
   organizationMemberships: [UserOrganizationMembership!]!
 
   """
   True when `organizationMemberships` was withheld from the caller, so an empty list there means "hidden", not "no
-  organizations" (#7504, hrn:node:hadronmemory.com:specs:cor:dmo:040:03). True for an App key, an App run, a worker session, an admin acting as the
-  person, and another person's profile read by anyone who is not a platform admin. False for the person reading their
-  own record and for a platform admin, also when the list is empty. It says only that the WHOLE list was withheld:
-  an organization that was deleted or a membership that has ended is left out of a list that was shown, and this
-  stays false then. The list and this flag come from one decision.
+  organizations". True for an App key, an App run, a worker session, an admin acting as the person, and another
+  person's profile read by anyone who is not a platform admin. False for the person reading their own record and for a
+  platform admin, also when the list is empty. It says only that the WHOLE list was withheld: an organization that was
+  deleted or a membership that has ended is left out of a list that was shown, and this stays false then. The list and
+  this flag come from one decision.
   """
   organizationMembershipsWithheld: Boolean!
 
@@ -27048,7 +27127,7 @@ enum WakeKind {
 
 type WakeReason {
   """
-  The tick's role-task guidance, gated for the reader on every read; null for other reasons (hrn:node:hadronmemory.com:specs:cor:agt:080:23).
+  The tick's role-task guidance, gated for the reader on every read; null for other reasons. A host key is also told a MAPPED task of a worker on its own host, without gaining read on it (hrn:node:hadronmemory.com:specs:cor:agt:080:23).
   """
   action: TickAction
   kind: WakeKind!

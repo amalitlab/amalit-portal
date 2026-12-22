@@ -8,6 +8,8 @@ import { loadAgentOrg } from '$lib/server/agent-org';
 import { memberRolesFormId, UNSCOPED_MEMBER_ROLES_FORM_ID } from './member-roles-form-id';
 import { loadAgentExtensions, loadSystemMemory } from '$lib/server/agent-profile';
 import { agentBaseSchema, agentIndexRefsSchema } from './inheritance-schema';
+import { classifyInstall, type InstallAnswer, type InstallState } from './install-state';
+import type { GraphQLClient } from 'graphql-request';
 import { parseOpenTaskLimit } from './open-task-limit';
 import { loadChatTurnLimitMaximums, saveChatTurnLimits } from '$lib/server/chat-turn-limits';
 import { parseWaitingTaskWeight } from './waiting-task-weight';
@@ -44,6 +46,8 @@ import {
   ORG_SYSTEM_MEMORIES_QUERY,
   AGENT_APPS_QUERY,
   AGENT_OWNED_APPS_QUERY,
+  AGENT_APPS_INSTALL_STATE_QUERY,
+  AGENT_OWNED_APPS_INSTALL_STATE_QUERY,
   UPDATE_AGENT_MUTATION,
   COMPILE_AGENT_BOOT_PROMPT_MUTATION,
   APPROVE_NODE_MUTATION,
@@ -106,6 +110,20 @@ type DeleteAgentForm = Infer<typeof deleteAgentSchema, 'zod4'>;
 // #1275: ok = the server's value; absent = this server has no such field;
 // failed = the read failed for another reason.
 type ResetContextState = { kind: 'ok'; value: boolean } | { kind: 'absent' } | { kind: 'failed' };
+
+/**
+ * portal#3417: one install-state read, App id to state. Null when the read failed for any reason, a server without the
+ * field (a refused document) included: the rows then say the state could not be checked. It is never an empty map,
+ * which would read as every App being hidden.
+ */
+async function fetchInstallState(client: GraphQLClient, document: string, agentId: string): Promise<Map<string, InstallState> | null> {
+  try {
+    const items = await fetchAllItems<{ id: string; agentInstallation: InstallAnswer | null }>(client, document, 'apps', { agentRef: agentId });
+    return new Map(items.map((a) => [a.id, classifyInstall(a.agentInstallation ?? null)]));
+  } catch {
+    return null;
+  }
+}
 
 function urnSlug(urn: string): string {
   const idx = urn.lastIndexOf(':');
@@ -181,7 +199,7 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
     userId: locals.user?.id,
   }));
 
-  const [org, sysMemResult, configsResult, orgAppsResult, ownedAppsResult, personalMemsResult, registerDefaultsResult, resetContext, inheritance, inheritanceManagement, baseCandidates, bootPointer, canManageAgent, chatTurnLimitMaximums] = await Promise.all([
+  const [org, sysMemResult, configsResult, orgAppsResult, ownedAppsResult, orgInstallState, ownedInstallState, personalMemsResult, registerDefaultsResult, resetContext, inheritance, inheritanceManagement, baseCandidates, bootPointer, canManageAgent, chatTurnLimitMaximums] = await Promise.all([
     orgPromise,
     // Org system memories feed the system-memory picker — org-only; a user-owned
     // agent has no org, so skip the query.
@@ -205,6 +223,10 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
     // without this a personal team App showed neither in the Apps tab nor in
     // Bundled agents, though createTeamPersona supports one (#714 review).
     fetchAllItems<AgentAppLite>(client, AGENT_OWNED_APPS_QUERY, 'apps', { agentId: agent.id }).catch(appsReadFailed),
+    // portal#3417: the install state of each of those Apps, in a read of its own beside each list read. Any failure,
+    // including a server without the field, is null: the rows stay and say the state could not be checked.
+    fetchInstallState(client, AGENT_APPS_INSTALL_STATE_QUERY, agent.id),
+    fetchInstallState(client, AGENT_OWNED_APPS_INSTALL_STATE_QUERY, agent.id),
     // #642: the caller's OWN personal memories, offered as "Add memory" options
     // for a personal agent. Gated on `!agent.organizationId && visibility !== 'PUBLIC'`
     // (org-less, not merely org-unknown: #1339), which
@@ -271,8 +293,20 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
     .filter((a) =>
       (a.appAgents ?? []).some((r) => r.agent?.id === agentId) ||
       (a.agents ?? []).some((x) => x.id === agentId));
+  // portal#3417: an App is answered for by the read that sits beside the list it came from. A read that failed answers
+  // for nothing (unchecked); a read that succeeded without a row for the App leaves it hidden, as a null does.
+  const orgAppIds = new Set((orgAppsResult ?? []).map((a) => a.id));
+  const ownedAppIds = new Set((ownedAppsResult ?? []).map((a) => a.id));
+  const installStateOf = (appId: string): InstallState => {
+    const reads = [
+      ...(orgAppIds.has(appId) ? [orgInstallState] : []),
+      ...(ownedAppIds.has(appId) ? [ownedInstallState] : []),
+    ].filter((r): r is Map<string, InstallState> => r !== null);
+    if (reads.length === 0) return { kind: 'unchecked' };
+    return reads.map((r) => r.get(appId)).find((s) => s !== undefined) ?? { kind: 'hidden' };
+  };
   const installedApps = appsWithThisAgent
-    .map((a) => ({ id: a.id, name: a.name, urn: a.urn, orgId: a.organizationId }))
+    .map((a) => ({ id: a.id, name: a.name, urn: a.urn, orgId: a.organizationId, install: installStateOf(a.id) }))
     .sort((a, b) => a.name.localeCompare(b.name));
 
   // #713 "Bundled agents": the agents this one carries with it. Two sources,

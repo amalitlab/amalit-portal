@@ -18,7 +18,7 @@ if (gate.mode === 'fail') {
 }
 
 /** Run the real entrypoint with one control preloaded. */
-function run(control: string) {
+function run(control: string, { passes = false } = {}) {
   const r = spawnSync(
     'node',
     ['--import', './scripts/lib/install-grant-report-control.mjs', 'scripts/test-install-grant-report-layout.mjs'],
@@ -27,12 +27,28 @@ function run(control: string) {
   expect(r.error, 'entrypoint must complete, not time out or fail to spawn').toBeUndefined();
   const output = `${r.stdout}\n${r.stderr}`;
   expect(output).toContain(`CONTROL ACTIVE: ${control}`);
-  expect(r.status).not.toBe(0);
+  if (passes) expect(r.status, output).toBe(0);
+  else expect(r.status).not.toBe(0);
   return output;
 }
 
 describe.skipIf(gate.mode !== 'run')('install grant report layout failure controls (#3114)', { timeout: 180_000 }, () => {
-  it('names a Vite full reload under a leg, not the page.evaluate error it causes', () => {
+  // portal#3582: a reload while the fixture opens is survived: the open runs again and the check passes.
+  it('survives a Vite full reload while the fixture opens', () => {
+    const output = run('vite-reload-open', { passes: true });
+    expect(output).toContain('Grant report layout passes at 390px and 1280px, light and dark');
+    expect(output).toContain('opening the fixture again');
+    expect(output).not.toContain('ViteReloadError');
+  });
+
+  it('survives a navigation while the fixture opens that Vite never reported', () => {
+    const output = run('navigate-open', { passes: true });
+    expect(output).toContain('Grant report layout passes at 390px and 1280px, light and dark');
+    expect(output).not.toContain('ViteReloadError');
+    expect(output).toContain('opening the fixture again');
+  });
+
+  it('names a Vite full reload under an assertion, after the open, not the page.evaluate error it causes', () => {
     const output = run('vite-reload');
     expect(output).toContain('ViteReloadError: 390px light: Vite sent 1 full reload(s) under the mounted fixture');
     expect(output).not.toMatch(/^page\.evaluate: /m);

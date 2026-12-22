@@ -236,6 +236,7 @@
   import { castableAgentOptions, castGroups } from './cast-agents';
   import type { InstallMarks } from '$lib/app-install-marks';
   import { aiConfigCanManage } from '$lib/ai-config-manage';
+  import { SETUP_BUNDLE_DIR, yamlDoubleQuoted } from '$lib/setup-bundle';
 
   type AddAgentForm = Infer<typeof addAgentSchema, 'zod4'>;
   type AppSettingsForm = Infer<typeof appSettingsSchema, 'zod4'>;
@@ -2916,8 +2917,8 @@
           author: { name: 'Baragaun' },
         }],
       };
-      zip.file('.amalit/plugin/.claude-plugin/marketplace.json', JSON.stringify(marketplaceManifest, null, 2));
-      zip.file('.amalit/plugin/plugins/hadron/.claude-plugin/plugin.json', JSON.stringify(pluginManifest, null, 2));
+      zip.file(`${SETUP_BUNDLE_DIR}/plugin/.claude-plugin/marketplace.json`, JSON.stringify(marketplaceManifest, null, 2));
+      zip.file(`${SETUP_BUNDLE_DIR}/plugin/plugins/hadron/.claude-plugin/plugin.json`, JSON.stringify(pluginManifest, null, 2));
       zip.file('.mcp.json', JSON.stringify(mcpConfig, null, 2));
       // #774 — the two skill bodies live in `.md` assets rather than inline
       // template literals. They were the repo's second instance of the #751
@@ -2939,10 +2940,10 @@
       // out of the replacement (#817). Same one safe door as every other
       // substitution in this repo.
       zip.file(
-        '.amalit/plugin/plugins/hadron/skills/get-started/SKILL.md',
+        `${SETUP_BUNDLE_DIR}/plugin/plugins/hadron/skills/get-started/SKILL.md`,
         fill(skillGetStarted, { appName: app.name }),
       );
-      zip.file('.amalit/plugin/plugins/hadron/skills/search/SKILL.md', skillSearch);
+      zip.file(`${SETUP_BUNDLE_DIR}/plugin/plugins/hadron/skills/search/SKILL.md`, skillSearch);
     }
 
     if (tools.includes('CLAUDE_CODE'))
@@ -2962,13 +2963,13 @@
     if (tools.includes('ANTIGRAVITY'))
       zip.file('global-configs/antigravity-mcp_config.json', JSON.stringify(antigravityMcpConfig(url, apiKey), null, 2));
 
-    zip.file('.amalit/INSTRUCTIONS.md', INSTRUCTIONS_MD);
+    zip.file(`${SETUP_BUNDLE_DIR}/INSTRUCTIONS.md`, INSTRUCTIONS_MD);
 
     const user = data.user;
     const configYml = [
-      '# .amalit/config.yml',
+      `# ${SETUP_BUNDLE_DIR}/config.yml`,
       '#',
-      '# Project-level configuration for Hadron. This file lives in the .amalit/',
+      `# Project-level configuration for Hadron. This file lives in the ${SETUP_BUNDLE_DIR}/`,
       '# directory at the project root and persists across sessions.',
       '',
       '# The default Hadron memory URN for this project.',
@@ -2977,12 +2978,12 @@
       '',
       '# Engineer identity. Used for attribution, script selection, and lookups.',
       'user:',
-      `  user_id: ${user?.id ?? ''}`,
-      `  username: ${user?.name ?? ''}`,
-      `  email: "${user?.email ?? ''}"`,
-      `  github_username: "${user?.githubUsername ?? ''}"`,
+      `  user_id: ${yamlDoubleQuoted(user?.id ?? '')}`,
+      `  username: ${yamlDoubleQuoted(user?.name ?? '')}`,
+      `  email: ${yamlDoubleQuoted(user?.email ?? '')}`,
+      `  github_username: ${yamlDoubleQuoted(user?.githubUsername ?? '')}`,
     ].join('\n');
-    zip.file('.amalit/config.yml', configYml);
+    zip.file(`${SETUP_BUNDLE_DIR}/config.yml`, configYml);
 
     const hasGlobalTools = tools.includes('WINDSURF') || tools.includes('ANTIGRAVITY');
     const readmeLines = [
@@ -3002,11 +3003,11 @@
       '',
       '### Hadron config',
       '',
-      '1. Copy `.amalit/` into your project root',
-      '2. Edit `.amalit/config.yml` — fill in your `default_memory`, user details, etc.',
-      '3. `.amalit/INSTRUCTIONS.md` is read by AI agents — no edits needed',
+      `1. Copy \`${SETUP_BUNDLE_DIR}/\` into your project root`,
+      `2. Edit \`${SETUP_BUNDLE_DIR}/config.yml\` — fill in your \`default_memory\`, user details, etc.`,
+      `3. \`${SETUP_BUNDLE_DIR}/INSTRUCTIONS.md\` is read by AI agents — no edits needed`,
       '',
-      '**Upgrading from `.hadron`:** if your project already has a `.hadron` folder, rename it to `.amalit` and add the new files to it, instead of copying a second folder next to it. The amalit CLI reads `.amalit` first, and still reads `.hadron` when there is no `.amalit` folder.',
+      `**Upgrading from \`.hadron\`:** if your project already has a \`.hadron\` folder, rename it to \`${SETUP_BUNDLE_DIR}\` and add the new files to it, instead of copying a second folder next to it. The amalit CLI reads \`${SETUP_BUNDLE_DIR}\` first, and still reads \`.hadron\` when there is no \`${SETUP_BUNDLE_DIR}\` folder.`,
       '',
       '### AI tool configs',
       '',
