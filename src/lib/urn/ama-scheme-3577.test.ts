@@ -120,3 +120,13 @@ describe('code that compares two URNs compares their scheme too (the library kee
     expect(canonicalUrnScheme('hrn:mem:a')).toBe('ama:mem:a');
   });
 });
+
+describe('sameUrn on input that is not a URN (portal#3577)', () => {
+  it('is plain string equality, and never throws', () => {
+    expect(sameUrn('abc', 'abc')).toBe(true);
+    expect(sameUrn('', '')).toBe(true);
+    expect(sameUrn('abc', 'ama:agent:x')).toBe(false);
+    expect(sameUrn('abc', '')).toBe(false);
+    expect(sameUrn(undefined, 'abc')).toBe(false);
+  });
+});

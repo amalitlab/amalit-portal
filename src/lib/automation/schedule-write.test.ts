@@ -96,3 +96,14 @@ describe('previewScheduleInput (hadron-server#3457)', () => {
     expect(() => previewScheduleInput({ appRef: 'a', entryNodeUrn: 'u', zone: ' ', timing: { kind: 'daily', time: '09:00' } })).toThrow(RangeError);
   });
 });
+
+describe('updateScheduleInput: the entry node is unchanged under another scheme spelling (portal#3577)', () => {
+  it.each(['ama', 'hrn', 'urn'])('sends no entryNodeUrn when the form names the same node as %s:', (scheme) => {
+    const form = { name: 'Morning digest', entryNodeUrn: `${scheme}:node:acme.example:ops:digest`, timing: null };
+    expect(updateScheduleInput(stored(), form)).toEqual({});
+  });
+  it('sends it when the node is another one', () => {
+    const form = { name: 'Morning digest', entryNodeUrn: 'ama:node:acme.example:ops:other', timing: null };
+    expect(updateScheduleInput(stored(), form)).toEqual({ entryNodeUrn: 'ama:node:acme.example:ops:other' });
+  });
+});

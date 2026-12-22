@@ -97,3 +97,10 @@ describe('#1654 item 6: the answer says which request it is for', () => {
     expect(await run()).toMatchObject({ key: '|20|0' });
   });
 });
+
+describe('portal#3577: the chosen App is found whichever scheme its URN is spelled in', () => {
+  it.each(['ama', 'hrn', 'urn'])('app=%s:app:… picks the App', async (scheme) => {
+    answer([a1, a2]);
+    expect(await run(`app=${scheme}:app:acme.com:other`)).toMatchObject({ app: a2 });
+  });
+});
