@@ -18,7 +18,7 @@
   import { makeGlobalFilterFn } from '$lib/table/global-filter';
   import type { PortalColumnDef } from '$lib/table/features';
   import { fmtRunTime, parseApiDate } from '$lib/flow/runs';
-  import { cadenceText, quietHoursSummary, subscriptionSearchText, tickerStateLabel } from '$lib/tickers/format';
+  import { actorLabel, cadenceText, quietHoursSummary, subscriptionSearchText, tickerStateLabel } from '$lib/tickers/format';
   import { wakeStatus } from '$lib/tickers/wake';
   import type { AppTickerSettings, TickerRead, WakeSubscription, WorkerWakeSettings } from '$lib/tickers/types';
   import { t } from '$lib/i18n/t';
@@ -73,7 +73,7 @@
           tickerText: [sub.ticker.name, sub.ticker.urn ?? '', sub.ticker.enabled ? '' : tickerStateLabel(false)].filter(Boolean).join(' '),
           cadence: sub.ticker.cadenceSeconds,
           quiet: quietHoursSummary(sub.ticker.quietHours),
-          byText: subscriptionSearchText({ name: sub.createdBy?.name, viaGrant: sub.viaGrant }),
+          byText: subscriptionSearchText({ name: sub.createdBy ? actorLabel(sub.createdBy) : undefined, viaGrant: sub.viaGrant }),
           sinceMs: parseApiDate(sub.createdAt)?.getTime() ?? 0,
         }))
       : [],
@@ -209,7 +209,7 @@
               <span class="block max-w-full truncate" title={row.quiet}>{row.quiet}</span>
             {:else if cell.column.id === 'by'}
               <span class="flex min-w-0 flex-wrap items-center gap-1">
-                <span class="truncate">{row.sub.createdBy?.name ?? '—'}</span>
+                <span class="truncate">{row.sub.createdBy ? actorLabel(row.sub.createdBy) : '—'}</span>
                 {#if row.sub.viaGrant}
                   <span class="rounded bg-amber-50 px-1.5 py-0.5 text-xs text-amber-800 dark:bg-amber-950 dark:text-amber-300">{t('app.ticker.via-grant', 'via grant')}</span>
                 {/if}

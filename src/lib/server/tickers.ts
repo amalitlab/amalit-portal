@@ -31,7 +31,7 @@ const TICKER_FIELDS = /* GraphQL */ `
     id name slug urn enabled cadenceSeconds anchorAt nextTickAt lastTickAt
     quietHours relevance reasons alarmReasons createdAt updatedAt
     channels { id name }
-    owner { id name urn }
+    owner { id name handle urn }
   }
 `;
 
@@ -91,7 +91,7 @@ export const TICKER_SUBSCRIBERS_QUERY = /* GraphQL */ `
         hasNextPage endCursor
         items {
           id createdAt viaGrant
-          createdBy { id name urn }
+          createdBy { id name handle urn }
           worker { id name urn retiredAt }
         }
       }
@@ -105,7 +105,7 @@ export const WORKER_WAKE_SETTINGS_QUERY = /* GraphQL */ `
       mentions pausedUntil dormant effectiveCadenceSeconds
       subscriptions {
         id createdAt viaGrant
-        createdBy { id name urn }
+        createdBy { id name handle urn }
         ticker { id name urn enabled cadenceSeconds quietHours }
       }
     }
