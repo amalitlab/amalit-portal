@@ -28,6 +28,8 @@ import {
   GRAPH_NODES_QUERY,
   AGENT_APPS_QUERY,
   AGENT_OWNED_APPS_QUERY,
+  AGENT_APPS_INSTALL_STATE_QUERY,
+  AGENT_OWNED_APPS_INSTALL_STATE_QUERY,
   DELETE_AGENT_MUTATION,
   REMOVE_MEMORY_FROM_AGENT_MUTATION,
   UPDATE_AGENT_MEMORY_ROLE_MUTATION,
@@ -127,6 +129,9 @@ function routeMock(opts: {
   nodes?: { data?: unknown; error?: unknown };
   apps?: { data?: unknown; error?: unknown };
   ownedApps?: { data?: unknown; error?: unknown };
+  // portal#3417: the install-state reads, one beside each list read. Unset: every listed App answers usable.
+  installState?: { data?: unknown[]; error?: unknown };
+  ownedInstallState?: { data?: unknown[]; error?: unknown };
   registerDefaults?: { data?: unknown; error?: unknown };
   resetContext?: { data?: unknown; error?: unknown };
   orgAgents?: { data?: unknown; error?: unknown };
@@ -188,6 +193,14 @@ function routeMock(opts: {
       if (opts.ownedApps?.error !== undefined) throw opts.ownedApps.error;
       const apps = (opts.ownedApps?.data as unknown[]) ?? [];
       return { apps: { items: apps, total: apps.length } };
+    }
+    // portal#3417: each install-state read is its own document, so a refusal costs only the state.
+    if (query === AGENT_APPS_INSTALL_STATE_QUERY || query === AGENT_OWNED_APPS_INSTALL_STATE_QUERY) {
+      const mine = query === AGENT_APPS_INSTALL_STATE_QUERY ? opts.installState : opts.ownedInstallState;
+      if (mine?.error !== undefined) throw mine.error;
+      const listed = ((query === AGENT_APPS_INSTALL_STATE_QUERY ? opts.apps?.data : opts.ownedApps?.data) as Array<{ id: string }> | undefined) ?? [];
+      const items = mine?.data ?? listed.map((a) => ({ id: a.id, agentInstallation: { usable: true, reason: null } }));
+      return { apps: { items, total: items.length } };
     }
     // #942: routed explicitly — the loader catches its failure into a null
     // sentinel, so an unmocked query would pass as "could not load".
@@ -1582,5 +1595,105 @@ describe('/app/agents/[id] — the Agent-shaping controls follow managing in you
     await loadAs(agentInA, [orgWithMembers([row('someone-else', 'OWNER')])]);
     expect(poolReads()).toBe(1); // the base candidates only
     expect(mockRequest.mock.calls.some(([q]) => q === SELF_AGENT_MANAGE_QUERY)).toBe(false);
+  });
+});
+
+// ── portal#3417: install state on the Apps tab ─────────────────────────────
+
+describe('/app/agents/[id] loader — install state on the Apps tab (portal#3417)', () => {
+  const app = (id: string, name = id) => ({
+    id, name, urn: `hrn:app:x:${id}`, organizationId: 'org-a',
+    appAgents: [{ agent: { id: 'agent-aaa' } }], agents: [{ id: 'agent-aaa' }],
+  });
+  const answer = (id: string, agentInstallation: unknown) => ({ id, agentInstallation });
+  const orgA2 = { id: 'org-a', name: 'Org A', members: [], agents: [] };
+
+  type Row = { id: string; install: unknown };
+  async function load(opts: {
+    apps?: unknown[]; ownedApps?: unknown[];
+    installState?: { data?: unknown[]; error?: unknown }; ownedInstallState?: { data?: unknown[]; error?: unknown };
+  }) {
+    routeMock({
+      agent: { data: { agent: { id: 'agent-aaa', organizationId: 'org-a', urn: 'hrn:agent:x:a', name: 'A', memoryItems: [], imports: [], visibility: 'ORGANIZATION' } } },
+      myOrgs: { data: { organizations: [orgA2] } },
+      apps: { data: opts.apps ?? [] },
+      ownedApps: { data: opts.ownedApps ?? [] },
+      installState: opts.installState,
+      ownedInstallState: opts.ownedInstallState,
+    });
+    const r = (await (await importLoad())(ev({ agentId: 'agent-aaa' }))) as unknown as { installedApps: Row[]; installedAppsError: boolean };
+    return r;
+  }
+  const byId = (r: { installedApps: Row[] }) => Object.fromEntries(r.installedApps.map((a) => [a.id, a.install]));
+
+  it('reads the install state in documents of their own, one beside each list read, and not in the shared ones', async () => {
+    await load({ apps: [app('app-1')], ownedApps: [app('app-2')] });
+    const asked = (doc: string) => mockRequest.mock.calls.filter(([q]) => q === doc).map(([, v]) => v);
+    expect(asked(AGENT_APPS_INSTALL_STATE_QUERY)).toEqual([expect.objectContaining({ agentId: 'agent-aaa' })]);
+    expect(asked(AGENT_OWNED_APPS_INSTALL_STATE_QUERY)).toEqual([expect.objectContaining({ agentId: 'agent-aaa' })]);
+    expect(AGENT_APPS_INSTALL_STATE_QUERY).toContain('filter: { agentRef: $agentId }');
+    expect(AGENT_OWNED_APPS_INSTALL_STATE_QUERY).toContain('filter: { ownedByMe: true, agentRef: $agentId }');
+    for (const doc of [AGENT_APPS_INSTALL_STATE_QUERY, AGENT_OWNED_APPS_INSTALL_STATE_QUERY]) expect(doc).toContain('agentInstallation(agentRef: $agentId)');
+    // The shared documents also feed the tester and Bundled agents; an older server refuses a document naming the field whole.
+    for (const doc of [AGENT_APPS_QUERY, AGENT_OWNED_APPS_QUERY]) expect(doc).not.toContain('agentInstallation');
+  });
+
+  it('a usable answer is usable, an unusable one carries its reason, on either list', async () => {
+    const r = await load({
+      apps: [app('app-1'), app('app-2')], ownedApps: [app('app-3')],
+      installState: { data: [answer('app-1', { usable: true, reason: null }), answer('app-2', { usable: false, reason: 'LICENSE_REVOKED' })] },
+      ownedInstallState: { data: [answer('app-3', { usable: false, reason: 'LICENSE_UNAVAILABLE' })] },
+    });
+    expect(byId(r)).toEqual({
+      'app-1': { kind: 'usable' },
+      'app-2': { kind: 'unusable', reason: 'LICENSE_REVOKED' },
+      'app-3': { kind: 'unusable', reason: 'LICENSE_UNAVAILABLE' },
+    });
+  });
+
+  it('a null answer, and an App with no answer row, are hidden: neither usable nor unusable', async () => {
+    const r = await load({
+      apps: [app('app-1'), app('app-2')],
+      installState: { data: [answer('app-1', null)] },
+    });
+    expect(byId(r)).toEqual({ 'app-1': { kind: 'hidden' }, 'app-2': { kind: 'hidden' } });
+  });
+
+  it('a failed state read keeps every row and marks each unchecked, never usable', async () => {
+    const r = await load({
+      apps: [app('app-1')], ownedApps: [app('app-2')],
+      installState: { error: new Error('boom') }, ownedInstallState: { error: new Error('boom') },
+    });
+    expect(r.installedApps.map((a) => a.id)).toEqual(['app-1', 'app-2']);
+    expect(byId(r)).toEqual({ 'app-1': { kind: 'unchecked' }, 'app-2': { kind: 'unchecked' } });
+    expect(r.installedAppsError).toBe(false);
+  });
+
+  it('a server without the field (validation refused) is unchecked and the list still shows', async () => {
+    const refused = gqlError('GRAPHQL_VALIDATION_FAILED', 'Cannot query field "agentInstallation" on type "App".');
+    const r = await load({ apps: [app('app-1')], installState: { error: refused }, ownedInstallState: { error: refused } });
+    expect(byId(r)).toEqual({ 'app-1': { kind: 'unchecked' } });
+  });
+
+  it('one failed read marks only the Apps that read would have answered for', async () => {
+    const r = await load({
+      apps: [app('app-1')], ownedApps: [app('app-2')],
+      installState: { data: [answer('app-1', { usable: true, reason: null })] }, ownedInstallState: { error: new Error('boom') },
+    });
+    expect(byId(r)).toEqual({ 'app-1': { kind: 'usable' }, 'app-2': { kind: 'unchecked' } });
+  });
+
+  it('an App on both lists takes the read that succeeded', async () => {
+    const r = await load({
+      apps: [app('app-1')], ownedApps: [app('app-1')],
+      installState: { error: new Error('boom') }, ownedInstallState: { data: [answer('app-1', { usable: false, reason: 'APP_UNINSTALLED' })] },
+    });
+    expect(byId(r)).toEqual({ 'app-1': { kind: 'unusable', reason: 'APP_UNINSTALLED' } });
+  });
+
+  it('an unknown reason reaches the page without its raw code', async () => {
+    const r = await load({ apps: [app('app-1')], installState: { data: [answer('app-1', { usable: false, reason: 'LICENSE_ON_FIRE' })] } });
+    expect(byId(r)).toEqual({ 'app-1': { kind: 'unusable', reason: null } });
+    expect(JSON.stringify(r.installedApps)).not.toContain('ON_FIRE');
   });
 });
