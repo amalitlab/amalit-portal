@@ -27,6 +27,8 @@
   const unopenable = () => t('grants.mine.app.unopenable', "An App you can't open");
   const unloaded = () => t('grants.mine.app.unavailable', 'App details could not be loaded');
   const appLabel = (g: MyGrant) => g.app?.name ?? (g.appStatus === 'unavailable' ? unloaded() : unopenable());
+  // portal#3605: what tells one described block from the next to a screen reader: the App, and when the grant was requested.
+  const rowLabel = (g: MyGrant) => t('grants.mine.described.row', '{app}, requested {date}', { app: appLabel(g), date: shortDate(new Date(g.createdAt).getTime()) });
   const shortDate = (v: number) => new Date(v).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
     const ms = (iso: string | null) => {
     const v = iso ? new Date(iso).getTime() : NaN;
@@ -140,7 +142,7 @@
           <!-- A date wraps at its spaces only (blind review, #2515): `anywhere` would split a time mid-digit in a narrowed column. -->
           <span class="block min-w-0 max-w-full">{cellText(cell.getValue(), fmt[cell.column.id])}</span>
         {:else if cell.column.id === 'values' && isDescribed(g)}
-          <div class="min-w-0 max-w-full [overflow-wrap:anywhere]"><DescribedWords words={describedWords(g)} caption={false} explain={false} clamp /></div>
+          <div class="min-w-0 max-w-full [overflow-wrap:anywhere]"><DescribedWords words={describedWords(g)} caption={false} explain={false} clamp rowLabel={rowLabel(g)} /></div>
         {:else if cell.column.id === 'uses'}
           <span class="block min-w-0 max-w-full">{g.useCount}{#if g.maxUses != null}<span class="block text-xs text-zinc-600 dark:text-zinc-400">{t('grants.mine.uses-left', '{left} left', { left: Math.max(g.maxUses - g.useCount, 0) })}</span>{/if}</span>
         {:else if cell.column.id === 'action'}
