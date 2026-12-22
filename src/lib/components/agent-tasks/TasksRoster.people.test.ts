@@ -1,11 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { render } from 'svelte/server';
 import TasksRoster from './TasksRoster.svelte';
-import type { TeamRosterPerson } from '$lib/agent-tasks/types';
+import type { TeamRosterEntry, TeamRosterPerson } from '$lib/agent-tasks/types';
 
 const person: TeamRosterPerson = {
   userId: 'u1', handle: 'ada', name: 'Ada Lovelace', formerMember: false, openTaskCount: 1, tasksTruncated: false,
   tasks: [{ id: 't1', handle: 'AT0.1.1', title: 'Fix the widget', status: 'STARTED', blocked: false, ageSeconds: 3_600, since: '2026-12-22T10:00:00Z' }],
+};
+const worker: TeamRosterEntry = {
+  worker: { id: 'w1', kind: 'WORKER', name: 'Dara Workerson', urn: 'hrn:worker:acme.com:team:dara' },
+  role: 'engineer', state: 'AVAILABLE', family: 'claude', freeFamilies: ['claude'], launchableFamilies: [], unavailableFamilies: [],
+  unavailableReason: null, unavailableUntil: null, bound: true, liveSession: true, lastActiveAt: null, lastAssignedAt: null,
+  reportsTo: null, reportsToRetired: false, startedTasks: [], pendingTasks: [], waitingOn: [], waitingSince: null, unreactedChildTask: null, alarms: [],
 };
 const page = (value: Record<string, unknown>) =>
   render(TasksRoster, { props: { roster: { kind: 'ok', value: { asOf: '2026-12-22T11:00:00Z', workers: [], ...value } }, refs: {}, basePath: '/app/apps/a1' } }).body;
@@ -27,5 +33,23 @@ describe('the Roster view mounts the People section', () => {
     expect(shown).toContain('>People<');
     expect(page({ people: [], peopleTotal: null, peopleTruncated: false })).not.toContain('>People<');
     expect(page({})).not.toContain('>People<');
+  });
+});
+
+/** portal#3602 item 3: with a worker on the roster, the People section sits under the worker grid and the worker row is unchanged. */
+describe('the People section sits under the worker grid', () => {
+  it('renders the worker row, then People, then the person', () => {
+    const body = page({ workers: [worker], people: [person], peopleTotal: 1, peopleTruncated: false });
+    const at = (n: string) => body.indexOf(n);
+    expect(at('Dara Workerson')).toBeGreaterThan(-1);
+    expect(at('hrn:worker:acme.com:team:dara')).toBeGreaterThan(-1);
+    expect(at('Dara Workerson')).toBeLessThan(at('>People<'));
+    expect(at('>People<')).toBeLessThan(at('Ada Lovelace'));
+  });
+
+  it('keeps the worker row when the server sent no people', () => {
+    const body = page({ workers: [worker] });
+    expect(body).toContain('Dara Workerson');
+    expect(body).not.toContain('>People<');
   });
 });

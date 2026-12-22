@@ -91,6 +91,32 @@ describe('the People section of the team report', () => {
     expect(body).toContain('max-sm:hidden'); // the Open tasks, Oldest and Tasks cells
   });
 
+  // portal#3602 item 1: the phone summary carries the tasks, not only the count line.
+  it('lists the person\'s tasks inside the phone summary as well as in the Tasks column', () => {
+    const body = html({ people: [person()], peopleTotal: 1, peopleTruncated: false });
+    const summary = body.slice(body.indexOf('data-people-phone-summary'));
+    expect(summary).toContain('Fix the widget');
+    expect(body.split('Fix the widget').length - 1).toBe(2); // the phone summary and the Tasks column
+  });
+
+  // portal#3602 item 2: exactly the three cells folded into the Person cell are hidden on a phone, and the Person cell is not.
+  it('hides the Open tasks, Oldest and Tasks cells below sm, and never the Person cell', () => {
+    const body = html({ people: [person()], peopleTotal: 1, peopleTruncated: false });
+    const cells = [...body.matchAll(/<td\b[^>]*class="([^"]*)"/g)].map((m) => m[1]);
+    expect(cells).toHaveLength(4); // Person, Open tasks, Oldest, Tasks
+    expect(cells.filter((c) => c.includes('max-sm:hidden'))).toHaveLength(3);
+    expect(cells[0]).not.toContain('max-sm:hidden');
+    const heads = [...body.matchAll(/<th\b[^>]*class="([^"]*)"/g)].map((m) => m[1]);
+    expect(heads.filter((c) => c.includes('max-sm:hidden'))).toHaveLength(3);
+  });
+
+  // portal#3602 item 4: the URN chip of a person with a handle, and the raw user id still never shown.
+  it('shows the hrn:user URN of a person with a handle, never the user id', () => {
+    const body = html({ people: [person({ userId: 'user-id-3602-distinct', handle: 'ada', name: 'Ada Lovelace' })], peopleTotal: 1, peopleTruncated: false });
+    expect(body).toContain('hrn:user:ada');
+    expect(body).not.toContain('user-id-3602-distinct');
+  });
+
   it('a task with no handle links by id', () => {
     const body = html({ people: [person({ tasks: [task({ handle: null, id: 'abc' })] })], peopleTotal: 1, peopleTruncated: false });
     expect(body).toContain('href="/app/apps/a1/tasks/abc"');
