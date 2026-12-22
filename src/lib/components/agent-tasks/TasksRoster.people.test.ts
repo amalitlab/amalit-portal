@@ -36,20 +36,28 @@ describe('the Roster view mounts the People section', () => {
   });
 });
 
-/** portal#3602 item 3: with a worker on the roster, the People section sits under the worker grid and the worker row is unchanged. */
+/** portal#3602 item 3: with a worker on the roster, the People section sits under the worker grid and leaves its row alone. */
 describe('the People section sits under the worker grid', () => {
-  it('renders the worker row, then People, then the person', () => {
+  const strip = (html: string) => html.replace(/<!--.*?-->/g, '');
+
+  it('renders the worker grid, then the People section, then the person', () => {
     const body = page({ workers: [worker], people: [person], peopleTotal: 1, peopleTruncated: false });
-    const at = (n: string) => body.indexOf(n);
-    expect(at('Dara Workerson')).toBeGreaterThan(-1);
-    expect(at('hrn:worker:acme.com:team:dara')).toBeGreaterThan(-1);
-    expect(at('Dara Workerson')).toBeLessThan(at('>People<'));
-    expect(at('>People<')).toBeLessThan(at('Ada Lovelace'));
+    const section = body.indexOf('<section');
+    expect(section).toBeGreaterThan(-1);
+    const grid = body.slice(0, section); // everything above the People section is the worker grid
+    expect(grid).toContain('Dara Workerson');
+    expect(grid).toContain('hrn:worker:acme.com:team:dara');
+    expect(grid.indexOf('<tbody')).toBeLessThan(grid.indexOf('Dara Workerson')); // the worker is a body row
+    expect(grid).not.toContain('Ada Lovelace');
+    expect(body.slice(section)).toContain('>People<');
+    expect(body.slice(section)).toContain('Ada Lovelace');
+    expect(body.slice(section)).not.toContain('Dara Workerson');
   });
 
-  it('keeps the worker row when the server sent no people', () => {
-    const body = page({ workers: [worker] });
-    expect(body).toContain('Dara Workerson');
-    expect(body).not.toContain('>People<');
+  it('leaves the worker grid byte-for-byte the same with and without people', () => {
+    const withPeople = strip(page({ workers: [worker], people: [person], peopleTotal: 1, peopleTruncated: false }));
+    const without = strip(page({ workers: [worker] }));
+    expect(without).not.toContain('>People<');
+    expect(withPeople.slice(0, withPeople.indexOf('<section'))).toBe(without);
   });
 });

@@ -14,6 +14,21 @@ const html = (roster: Record<string, unknown>) =>
 /** Svelte's hydration markers are comments; "nothing rendered" is no element and no text. */
 const visible = (roster: Record<string, unknown>) => html(roster).replace(/<!--.*?-->/g, '').trim();
 
+/** The markup of the <div> carrying `marker`, to its own closing tag (balanced), and nothing after it. */
+function elementAround(body: string, marker: string): string {
+  const at = body.indexOf(marker);
+  expect(at).toBeGreaterThan(-1);
+  const start = body.lastIndexOf('<div', at);
+  const tag = /<(\/?)div\b/g;
+  tag.lastIndex = start;
+  let depth = 0;
+  for (let m = tag.exec(body); m; m = tag.exec(body)) {
+    depth += m[1] ? -1 : 1;
+    if (depth === 0) return body.slice(start, body.indexOf('>', m.index) + 1);
+  }
+  throw new Error('unbalanced markup around ' + marker);
+}
+
 describe('the People section of the team report', () => {
   it('shows each person once: name, then the URN, with their open tasks and the age of each', () => {
     const body = html({ people: [person()], peopleTotal: 1, peopleTruncated: false });
@@ -94,8 +109,9 @@ describe('the People section of the team report', () => {
   // portal#3602 item 1: the phone summary carries the tasks, not only the count line.
   it('lists the person\'s tasks inside the phone summary as well as in the Tasks column', () => {
     const body = html({ people: [person()], peopleTotal: 1, peopleTruncated: false });
-    const summary = body.slice(body.indexOf('data-people-phone-summary'));
+    const summary = elementAround(body, 'data-people-phone-summary');
     expect(summary).toContain('Fix the widget');
+    expect(summary).toContain('AT0.1.1');
     expect(body.split('Fix the widget').length - 1).toBe(2); // the phone summary and the Tasks column
   });
 
@@ -107,7 +123,9 @@ describe('the People section of the team report', () => {
     expect(cells.filter((c) => c.includes('max-sm:hidden'))).toHaveLength(3);
     expect(cells[0]).not.toContain('max-sm:hidden');
     const heads = [...body.matchAll(/<th\b[^>]*class="([^"]*)"/g)].map((m) => m[1]);
+    expect(heads).toHaveLength(4);
     expect(heads.filter((c) => c.includes('max-sm:hidden'))).toHaveLength(3);
+    expect(heads[0]).not.toContain('max-sm:hidden'); // the Person header stays
   });
 
   // portal#3602 item 4: the URN chip of a person with a handle, and the raw user id still never shown.
