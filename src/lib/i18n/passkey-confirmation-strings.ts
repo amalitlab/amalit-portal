@@ -6,24 +6,19 @@ import { t } from './t';
 import type { PasskeyAct, PasskeyUnavailableReason } from '$lib/passkey-confirmation';
 
 /**
- * A whole sentence per reason, never a fragment spliced into another sentence (word order differs between languages).
- * IMPERSONATION and APP_KEY have none: the general body already says what to do, and null means "say nothing more".
- * A reason added to the server's list before the portal has words for it gets null, never a failure.
+ * The body of the refusal for a caller that can never confirm: the reason first, then what to do, in sentences that are
+ * whole in themselves (nothing spliced into another sentence, as word order differs between languages). An automated
+ * run or a worker session cannot sign in as a person, so each says who has to do the act. IMPERSONATION, APP_KEY, a reason
+ * the portal has no words for and no reason at all get the general body.
  */
-function unavailableReasonSentence(reason: PasskeyUnavailableReason): string | null {
+function unavailableBody(reason: PasskeyUnavailableReason | null): string {
   switch (reason) {
     case 'RUN':
-      return t('passkey-confirmation.unavailable.reason.run', 'This is an automated run.');
+      return t('passkey-confirmation.unavailable.body.run', 'An automated run cannot confirm with a passkey, and nothing was changed. A person has to do this.');
     case 'WORKER_SESSION':
-      return t('passkey-confirmation.unavailable.reason.worker-session', 'This is a worker session.');
-    case 'IMPERSONATION':
-    case 'APP_KEY':
-      return null;
-    default: {
-      const unhandled: never = reason;
-      void unhandled;
-      return null;
-    }
+      return t('passkey-confirmation.unavailable.body.worker-session', 'A worker session cannot confirm with a passkey, and nothing was changed. Ask the person who holds it to do this.');
+    default:
+      return t('passkey-confirmation.unavailable.body', 'This session cannot confirm with a passkey, and nothing was changed. Sign in as yourself and try again.');
   }
 }
 
@@ -48,11 +43,9 @@ export const passkeyConfirmationStrings = {
   // A request IS waiting, but its link failed the check, so none is shown. Asking again adds another waiting request.
   pendingNoLink: (): string => t('passkey-confirmation.pending.no-link', 'A confirmation is waiting, but its link could not be checked, so it is not shown here. Asking again adds another waiting confirmation.'),
   unavailableHeading: (): string => t('passkey-confirmation.unavailable.heading', 'Needs you, signed in as yourself'),
-  unavailable: (): string => t('passkey-confirmation.unavailable.body', 'This session cannot confirm with a passkey, and nothing was changed. Sign in as yourself and try again.'),
-  // The server names one reason, chosen by an order it set; a sentence for it, or null when the general body is enough.
-  unavailableReason: (reason: PasskeyUnavailableReason): string | null => unavailableReasonSentence(reason),
+  unavailable: (reason: PasskeyUnavailableReason | null = null): string => unavailableBody(reason),
   noRequestHeading: (): string => t('passkey-confirmation.no-request.heading', 'No confirmation to open'),
-  noRequest: (): string => t('passkey-confirmation.no-request.body', 'The server asked for a passkey confirmation but gave none to open here, so nothing was changed. Starting the act again may not help; if this keeps happening, report it.'),
+  noRequest: (): string => t('passkey-confirmation.no-request.body', 'The server asked for a passkey confirmation but gave none to open here, so nothing was changed. Try once more; if it happens again, contact support.'),
   open: (): string => t('passkey-confirmation.open', 'Open the confirmation page'),
   opensNewTab: (): string => t('passkey-confirmation.opens-new-tab', '(opens on the server in a new tab)'),
   registrationHeading: (): string => t('passkey-confirmation.registration.heading', 'Register a passkey first'),

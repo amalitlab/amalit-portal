@@ -37,7 +37,7 @@ describe('pending', () => {
     const { root, text } = await show({ kind: 'pending', ceremonyUrl: null }, 'api-key');
     expect(text).toContain('Waiting for your passkey');
     expect(text).toContain('A confirmation is waiting');
-    expect(text).not.toContain(s.unavailable());
+    expect(text).not.toContain(s.unavailable(null));
     expect(root.querySelector('a')).toBeNull();
   });
 
@@ -45,14 +45,14 @@ describe('pending', () => {
     const { root, text } = await show({ kind: 'no-request' }, 'api-key');
     expect(text).toContain(s.noRequest());
     expect(text).not.toContain(s.pendingHeading());
-    expect(text).not.toContain(s.unavailable());
+    expect(text).not.toContain(s.unavailable(null));
     expect(root.querySelector('a')).toBeNull();
     expect(root.querySelector('button')).toBeNull();
     expect(root.firstElementChild!.getAttribute('role')).toBe('alert');
   });
 
-  it('the no-request copy does not promise that trying again helps', () => {
-    expect(s.noRequest()).not.toMatch(/^.*\btry again\b/i);
+  it('the no-request copy says nothing was changed, allows one more try, and says where to go if it repeats', () => {
+    expect(s.noRequest()).toBe('The server asked for a passkey confirmation but gave none to open here, so nothing was changed. Try once more; if it happens again, contact support.');
   });
 
   it.each([
@@ -63,7 +63,7 @@ describe('pending', () => {
     const texts = new Map<string, string>();
     texts.set('pending', s.pendingNoLink());
     texts.set('no-request', s.noRequest());
-    texts.set('unavailable', s.unavailable());
+    texts.set('unavailable', s.unavailable('RUN'));
     const { text } = await show(confirmation as PasskeyConfirmation, 'api-key');
     const mine = texts.get(confirmation.kind === 'pending' ? 'pending' : confirmation.kind)!;
     expect(text).toContain(mine);
@@ -75,10 +75,10 @@ describe('pending', () => {
 // of the copy that says a confirmation is waiting. The words are read from the strings module, not retyped here (portal#3553).
 describe('unavailable (portal#3503)', () => {
   const cases = PASSKEY_UNAVAILABLE_REASONS.flatMap((reason) => ACTS.map((act) => [reason, act] as const));
-  it.each(cases)('%s, %s: refuses with the general body and offers no ceremony', async (reason, act) => {
+  it.each(cases)('%s, %s: refuses, says what to do, and offers no ceremony', async (reason, act) => {
     const { root, text } = await show({ kind: 'unavailable', reason }, act);
     expect(text).toContain(s.unavailableHeading());
-    expect(text).toContain(s.unavailable());
+    expect(text).toContain(s.unavailable(reason));
     expect(text).not.toContain(s.pendingHeading());
     expect(text).not.toContain(s.open());
     expect(root.querySelector('a')).toBeNull();
@@ -88,24 +88,24 @@ describe('unavailable (portal#3503)', () => {
     expect(root.firstElementChild!.getAttribute('data-kind')).toBe('unavailable');
   });
 
-  it.each(PASSKEY_UNAVAILABLE_REASONS)('%s: adds its own whole sentence when it has one, and nothing spliced into another sentence', async (reason) => {
+  it.each(PASSKEY_UNAVAILABLE_REASONS)('%s: the notice body is exactly the strings module\'s body for it, heading first', async (reason) => {
     const { text } = await show({ kind: 'unavailable', reason }, 'api-key');
-    const sentence = s.unavailableReason(reason);
-    if (sentence) expect(text).toContain(`${s.unavailable()} ${sentence}`);
-    else expect(text).toBe(`${s.unavailableHeading()} ${s.unavailable()}`);
+    expect(text).toBe(`${s.unavailableHeading()} ${s.unavailable(reason)}`);
   });
 
-  it('IMPERSONATION and APP_KEY read as the general body only, and RUN and WORKER_SESSION differ from it', () => {
-    expect(s.unavailableReason('IMPERSONATION')).toBeNull();
-    expect(s.unavailableReason('APP_KEY')).toBeNull();
-    expect(s.unavailableReason('RUN')).not.toBeNull();
-    expect(s.unavailableReason('WORKER_SESSION')).not.toBeNull();
-    expect(s.unavailableReason('RUN')).not.toBe(s.unavailableReason('WORKER_SESSION'));
+  // The one place the words are pinned as written (portal#3553, UX seat): the reason comes first, and an automated run or a
+  // worker session is not told to sign in, since it cannot. Everything else above reads its words from the strings module.
+  it('RUN and WORKER_SESSION say who has to do the act and do not tell them to sign in; the others keep the general body', () => {
+    expect(s.unavailable('RUN')).toBe('An automated run cannot confirm with a passkey, and nothing was changed. A person has to do this.');
+    expect(s.unavailable('WORKER_SESSION')).toBe('A worker session cannot confirm with a passkey, and nothing was changed. Ask the person who holds it to do this.');
+    for (const reason of ['IMPERSONATION', 'APP_KEY', null] as const) {
+      expect(s.unavailable(reason)).toBe('This session cannot confirm with a passkey, and nothing was changed. Sign in as yourself and try again.');
+    }
   });
 
   it('an unknown or missing reason: the same general refusal, still no ceremony', async () => {
     const { root, text } = await show({ kind: 'unavailable', reason: null }, 'owner-grant');
-    expect(text).toBe(`${s.unavailableHeading()} ${s.unavailable()}`);
+    expect(text).toBe(`${s.unavailableHeading()} ${s.unavailable(null)}`);
     expect(text).not.toContain('undefined');
     expect(text).not.toContain('null');
     expect(root.querySelector('a')).toBeNull();
@@ -127,13 +127,15 @@ describe('registration and limit', () => {
     expect(a.target).toBe('_blank');
   });
 
-  it('cooling-off: says nothing was changed and when to try again, in UTC; with no time it still says so', async () => {
+  it('cooling-off with an end: says nothing was changed and when to try again, in UTC', async () => {
     const withEnd = await show({ kind: 'cooling-off', windowEndsAt: '2026-12-20T12:00:00.000Z' }, 'api-key');
     expect(withEnd.text).toContain('Your passkey is new');
     expect(withEnd.text).toContain('Nothing was changed. Try again after 2026-12-20 12:00 UTC.');
     expect(withEnd.text).toContain('2026-12-20 12:00 UTC');
     expect(withEnd.root.querySelector('a')).toBeNull();
-    mounted!.unmount();
+  });
+
+  it('cooling-off with no end: still says the passkey is new, and shows no time', async () => {
     const noEnd = await show({ kind: 'cooling-off', windowEndsAt: null }, 'api-key');
     expect(noEnd.text).toContain('Your passkey is new');
     expect(noEnd.text).not.toContain('UTC');
