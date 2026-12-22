@@ -1437,7 +1437,7 @@ describe('/app/agents/[id] loader — portal#3158 pin 8', () => {
     // portal#3194: the whole request list, page setup included, with repeats. Order is not a contract.
     const documents = mockRequest.mock.calls.map(([q]) => q as string);
     expect(documents.map(operationName).sort()).toEqual([
-      'Agent', 'AgentApps', 'AgentBase', 'AgentBootPointer', 'AgentExtensions', 'AgentOwnedApps', 'AgentProcessList',
+      'Agent', 'AgentApps', 'AgentAppsInstallState', 'AgentBase', 'AgentBootPointer', 'AgentExtensions', 'AgentOwnedApps', 'AgentOwnedAppsInstallState', 'AgentProcessList',
       'AgentRegisterDefaults', 'AgentResetContext', 'AgentSystemMemoryIdentity', 'AgentTaskList', 'AgentTickerTemplates',
       'AiServiceConfigs', 'BootCompiled', 'BootSource', 'BootSourceApproval', 'MyAgents', 'PersonalMemoriesLite',
     ]);
@@ -1629,11 +1629,11 @@ describe('/app/agents/[id] loader — install state on the Apps tab (portal#3417
   it('reads the install state in documents of their own, one beside each list read, and not in the shared ones', async () => {
     await load({ apps: [app('app-1')], ownedApps: [app('app-2')] });
     const asked = (doc: string) => mockRequest.mock.calls.filter(([q]) => q === doc).map(([, v]) => v);
-    expect(asked(AGENT_APPS_INSTALL_STATE_QUERY)).toEqual([expect.objectContaining({ agentId: 'agent-aaa' })]);
-    expect(asked(AGENT_OWNED_APPS_INSTALL_STATE_QUERY)).toEqual([expect.objectContaining({ agentId: 'agent-aaa' })]);
-    expect(AGENT_APPS_INSTALL_STATE_QUERY).toContain('filter: { agentRef: $agentId }');
-    expect(AGENT_OWNED_APPS_INSTALL_STATE_QUERY).toContain('filter: { ownedByMe: true, agentRef: $agentId }');
-    for (const doc of [AGENT_APPS_INSTALL_STATE_QUERY, AGENT_OWNED_APPS_INSTALL_STATE_QUERY]) expect(doc).toContain('agentInstallation(agentRef: $agentId)');
+    expect(asked(AGENT_APPS_INSTALL_STATE_QUERY)).toEqual([expect.objectContaining({ agentRef: 'agent-aaa' })]);
+    expect(asked(AGENT_OWNED_APPS_INSTALL_STATE_QUERY)).toEqual([expect.objectContaining({ agentRef: 'agent-aaa' })]);
+    expect(AGENT_APPS_INSTALL_STATE_QUERY).toContain('filter: { agentRef: $agentRef }');
+    expect(AGENT_OWNED_APPS_INSTALL_STATE_QUERY).toContain('filter: { ownedByMe: true, agentRef: $agentRef }');
+    for (const doc of [AGENT_APPS_INSTALL_STATE_QUERY, AGENT_OWNED_APPS_INSTALL_STATE_QUERY]) expect(doc).toContain('agentInstallation(agentRef: $agentRef)');
     // The shared documents also feed the tester and Bundled agents; an older server refuses a document naming the field whole.
     for (const doc of [AGENT_APPS_QUERY, AGENT_OWNED_APPS_QUERY]) expect(doc).not.toContain('agentInstallation');
   });
