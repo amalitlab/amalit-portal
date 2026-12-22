@@ -62,6 +62,19 @@ describe('watchViteReloads', () => {
     expect(reloads.explain(mark, 'leg', error)).toBe(error);
   });
 
+  // portal#3591: a navigation under an assertion, with no reload counted, is named instead of surfacing as a raw evaluate error.
+  it('names a navigation under an assertion even when no full reload was counted', () => {
+    const { server } = fakeServer();
+    const reloads = watchViteReloads(server);
+    const mark = reloads.mark();
+    const failure = new Error('page.evaluate: Execution context was destroyed, most likely because of a navigation.');
+    const error = reloads.explain(mark, 'leg', failure);
+    expect(error).toBeInstanceOf(ViteReloadError);
+    expect(error.message).toContain('leg: the page navigated under the mounted fixture');
+    expect(error.cause).toBe(failure);
+    expect(reloads.explain(mark, 'leg', error)).toBe(error);
+  });
+
   it('does not blame a later leg for an earlier reload', () => {
     const { server, hot } = fakeServer();
     const reloads = watchViteReloads(server);
@@ -70,14 +83,17 @@ describe('watchViteReloads', () => {
   });
 
   // portal#3582: a reload while the fixture is still being opened is survived; one under an assertion is not.
-  describe('opening', () => {
+  describe('openFixture', () => {
     const reload = (hot: { send: (...a: unknown[]) => void }) => hot.send({ type: 'full-reload', path: '*' });
+    const NAVIGATED = 'page.evaluate: Execution context was destroyed, most likely because of a navigation.';
+    // Every open below that fails on purpose stops failing past the attempts bound: without the give-up check the guard
+    // would loop for ever, and this way a missing check fails the test (a value where an error was expected) and does not hang it.
 
     it('runs the open once and returns its value when Vite sent no reload', async () => {
       const { server } = fakeServer();
       const reloads = watchViteReloads(server);
       let calls = 0;
-      const value = await reloads.opening(async () => (calls += 1, 'page'), { label: 'open' });
+      const value = await reloads.openFixture(async () => (calls += 1, 'page'), { label: 'open' });
       expect(value).toBe('page');
       expect(calls).toBe(1);
     });
@@ -87,7 +103,7 @@ describe('watchViteReloads', () => {
       const reloads = watchViteReloads(server);
       const failure = new Error('a real failure');
       let calls = 0;
-      await expect(reloads.opening(async () => { calls += 1; throw failure; }, { label: 'open' })).rejects.toBe(failure);
+      await expect(reloads.openFixture(async () => { calls += 1; throw failure; }, { label: 'open' })).rejects.toBe(failure);
       expect(calls).toBe(1);
     });
 
@@ -96,7 +112,7 @@ describe('watchViteReloads', () => {
       const reloads = watchViteReloads(server);
       const mark = reloads.mark();
       let calls = 0;
-      const value = await reloads.opening(async () => {
+      const value = await reloads.openFixture(async () => {
         calls += 1;
         if (calls === 1) { reload(hot); throw new Error('Execution context was destroyed, most likely because of navigation'); }
         return 'page';
@@ -111,7 +127,7 @@ describe('watchViteReloads', () => {
       const reloads = watchViteReloads(server);
       const discarded: string[] = [];
       let calls = 0;
-      const value = await reloads.opening(async () => { calls += 1; if (calls === 1) reload(hot); return `page ${calls}`; }, {
+      const value = await reloads.openFixture(async () => { calls += 1; if (calls === 1) reload(hot); return `page ${calls}`; }, {
         label: 'open',
         discard: async (page: string) => { discarded.push(page); },
       });
@@ -123,7 +139,7 @@ describe('watchViteReloads', () => {
       const { server, hot } = fakeServer();
       const reloads = watchViteReloads(server);
       const mark = reloads.mark();
-      await reloads.opening(async () => 'page', { label: 'open' });
+      await reloads.openFixture(async () => 'page', { label: 'open' });
       reload(hot);
       expect(reloads.explain(mark, 'leg')).toBeInstanceOf(ViteReloadError);
     });
@@ -135,7 +151,7 @@ describe('watchViteReloads', () => {
       const reloads = watchViteReloads(server);
       const mark = reloads.mark();
       let calls = 0;
-      const value = await reloads.opening(async () => {
+      const value = await reloads.openFixture(async () => {
         calls += 1;
         if (calls === 1) throw new Error('page.evaluate: Execution context was destroyed, most likely because of a navigation.');
         return 'page';
@@ -149,8 +165,8 @@ describe('watchViteReloads', () => {
       const { server } = fakeServer();
       const reloads = watchViteReloads(server);
       let calls = 0;
-      const failure = new Error('page.evaluate: Execution context was destroyed, most likely because of a navigation.');
-      const error = await reloads.opening(async () => { calls += 1; throw failure; }, { label: '390px dark', attempts: 2 }).catch((e: unknown) => e);
+      const failure = new Error(NAVIGATED);
+      const error = await reloads.openFixture(async () => { calls += 1; if (calls > 2) return 'page'; throw failure; }, { label: '390px dark', attempts: 2 }).catch((e: unknown) => e);
       expect(error).toBeInstanceOf(ViteReloadError);
       expect((error as Error).message).toContain('390px dark');
       expect((error as Error).message).toContain('2 attempts');
@@ -163,7 +179,7 @@ describe('watchViteReloads', () => {
       const reloads = watchViteReloads(server);
       let calls = 0;
       const failure = new Error('page.evaluate: ReferenceError: x is not defined');
-      await expect(reloads.opening(async () => { calls += 1; throw failure; }, { label: 'open' })).rejects.toBe(failure);
+      await expect(reloads.openFixture(async () => { calls += 1; throw failure; }, { label: 'open' })).rejects.toBe(failure);
       expect(calls).toBe(1);
     });
 
@@ -171,7 +187,7 @@ describe('watchViteReloads', () => {
       const { server, hot } = fakeServer();
       const reloads = watchViteReloads(server);
       let calls = 0;
-      const value = await reloads.opening(async () => {
+      const value = await reloads.openFixture(async () => {
         calls += 1;
         if (calls === 1) { reload(hot); throw new Error('something that is not a navigation'); }
         return 'page';
@@ -185,7 +201,7 @@ describe('watchViteReloads', () => {
       const reloads = watchViteReloads(server);
       const mark = reloads.mark();
       let calls = 0;
-      const value = await reloads.opening(async () => {
+      const value = await reloads.openFixture(async () => {
         calls += 1;
         if (calls === 1) { reload(hot); return 'page 1'; }
         if (calls === 2) throw new Error('Execution context was destroyed, most likely because of a navigation.');
@@ -201,7 +217,7 @@ describe('watchViteReloads', () => {
       const { server, hot } = fakeServer();
       const reloads = watchViteReloads(server);
       let calls = 0;
-      const value = await reloads.opening(async () => { calls += 1; if (calls === 1) reload(hot); return `page ${calls}`; }, {
+      const value = await reloads.openFixture(async () => { calls += 1; if (calls === 1) reload(hot); return `page ${calls}`; }, {
         label: 'open',
         discard: () => { throw new Error('close failed'); },
       });
@@ -213,23 +229,77 @@ describe('watchViteReloads', () => {
       const reloads = watchViteReloads(server);
       const discarded: string[] = [];
       let calls = 0;
-      await reloads.opening(async () => { calls += 1; reload(hot); return `page ${calls}`; }, {
+      await reloads.openFixture(async () => { calls += 1; if (calls <= 2) reload(hot); return `page ${calls}`; }, {
         label: 'open', attempts: 2, discard: async (page: string) => { discarded.push(page); },
       }).catch(() => {});
       expect(discarded).toEqual(['page 1', 'page 2']);
     });
 
+    // Without the give-up check the loop never ends. A runaway open stops misbehaving past the bound so the check's
+    // absence fails these tests (calls > attempts) rather than hanging them.
+    it('stops at the attempts bound, and no later (a reload every time)', async () => {
+      const { server, hot } = fakeServer();
+      const reloads = watchViteReloads(server);
+      let calls = 0;
+      const outcome = await reloads.openFixture(async () => { calls += 1; if (calls <= 3) reload(hot); return `page ${calls}`; }, { label: 'open', attempts: 3 }).catch((e: unknown) => e);
+      expect(outcome).toBeInstanceOf(ViteReloadError);
+      expect(calls).toBe(3);
+    });
+
+    it('stops at the attempts bound, and no later (a navigation every time)', async () => {
+      const { server } = fakeServer();
+      const reloads = watchViteReloads(server);
+      let calls = 0;
+      const outcome = await reloads.openFixture(async () => {
+        calls += 1;
+        if (calls <= 2) throw new Error('page.evaluate: Execution context was destroyed, most likely because of a navigation.');
+        return 'page';
+      }, { label: 'open', attempts: 2 }).catch((e: unknown) => e);
+      expect(outcome).toBeInstanceOf(ViteReloadError);
+      expect(calls).toBe(2);
+    });
+
+    it('words the give-up for a navigation with no reload without blaming dependency re-optimisation', async () => {
+      const { server } = fakeServer();
+      const reloads = watchViteReloads(server);
+      let calls = 0;
+      const error = await reloads.openFixture(async () => { calls += 1; if (calls <= 2) throw new Error(NAVIGATED); return 'page'; }, { label: 'leg', attempts: 2 }).catch((e: unknown) => e);
+      expect((error as Error).message).toContain('Vite sent no full reload');
+      expect((error as Error).message).not.toContain('optimizeDeps');
+    });
+
+    it('keeps the re-optimisation advice when a reload was counted on an earlier attempt and later ones only navigated', async () => {
+      const { server, hot } = fakeServer();
+      const reloads = watchViteReloads(server);
+      let calls = 0;
+      const error = await reloads.openFixture(async () => {
+        calls += 1;
+        if (calls === 1) { reload(hot); return 'page'; }
+        if (calls === 2) throw new Error(NAVIGATED);
+        return 'page';
+      }, { label: 'leg', attempts: 2 }).catch((e: unknown) => e);
+      expect((error as Error).message).toContain('optimizeDeps.include');
+    });
+
+    it('words the give-up for counted reloads with the re-optimisation advice', async () => {
+      const { server, hot } = fakeServer();
+      const reloads = watchViteReloads(server);
+      let calls = 0;
+      const error = await reloads.openFixture(async () => { calls += 1; if (calls <= 2) reload(hot); return 'page'; }, { label: 'leg', attempts: 2 }).catch((e: unknown) => e);
+      expect((error as Error).message).toContain('optimizeDeps.include');
+    });
+
     it('refuses attempts that is not a whole number of 1 or more', async () => {
       const { server } = fakeServer();
       const reloads = watchViteReloads(server);
-      await expect(reloads.opening(async () => 'page', { label: 'open', attempts: 0 })).rejects.toThrow(RangeError);
+      await expect(reloads.openFixture(async () => 'page', { label: 'open', attempts: 0 })).rejects.toThrow(RangeError);
     });
 
     it('gives up with the reload named when every attempt is reloaded', async () => {
       const { server, hot } = fakeServer();
       const reloads = watchViteReloads(server);
       let calls = 0;
-      const error = await reloads.opening(async () => { calls += 1; reload(hot); return 'page'; }, { label: '390px light', attempts: 3 }).catch((e: unknown) => e);
+      const error = await reloads.openFixture(async () => { calls += 1; if (calls <= 3) reload(hot); return 'page'; }, { label: '390px light', attempts: 3 }).catch((e: unknown) => e);
       expect(error).toBeInstanceOf(ViteReloadError);
       expect((error as Error).message).toContain('390px light');
       expect((error as Error).message).toContain('3 attempts');

@@ -8,7 +8,7 @@
 // `framenavigated` count cannot see that. The server's own `full-reload` message can.
 
 /** What Playwright says when a navigation destroys the context an `evaluate` was running in. */
-const NAVIGATION_FAILURE = /Execution context was destroyed|because of a navigation/i;
+export const NAVIGATION_FAILURE = /Execution context was destroyed|because of a navigation/i;
 
 export class ViteReloadError extends Error {
   name = 'ViteReloadError';
@@ -17,7 +17,7 @@ export class ViteReloadError extends Error {
 /**
  * Record every full reload `server` sends to its client environment.
  * Call it before `server.listen()`, then `mark()` before a leg and `explain(mark, label, failure)`
- * after it, on success and on failure. Open the leg's fixture through `opening()` so a reload that
+ * after it, on success and on failure. Open the leg's fixture through `openFixture()` so a reload that
  * lands while the page is still being set up (portal#3582) is survived instead of failing the leg.
  *
  * @param {import('vite').ViteDevServer} server
@@ -26,7 +26,7 @@ export function watchViteReloads(server) {
   const hot = server.environments.client.hot;
   const send = hot.send;
   let reloads = 0;
-  // Reloads that `opening` saw break an open and then repeated it: not the leg's to answer for.
+  // Reloads that `openFixture` saw break an open and then repeated it: not the leg's to answer for.
   let absorbed = 0;
   hot.send = function (...args) {
     if (args[0]?.type === 'full-reload') reloads += 1;
@@ -52,8 +52,9 @@ export function watchViteReloads(server) {
      * @param {{ label?: string, attempts?: number, discard?: (value: T) => unknown }} [options]
      * @returns {Promise<T>}
      */
-    async opening(open, { label = 'open', attempts = 3, discard = (value) => /** @type {any} */ (value)?.close?.() } = {}) {
+    async openFixture(open, { label = 'open', attempts = 3, discard = (value) => /** @type {any} */ (value)?.close?.() } = {}) {
       if (!Number.isInteger(attempts) || attempts < 1) throw new RangeError(`${label}: attempts must be a whole number, 1 or more; got ${attempts}`);
+      let reloadsSeen = false;
       for (let attempt = 1; ; attempt += 1) {
         const before = reloads;
         let value;
@@ -66,6 +67,7 @@ export function watchViteReloads(server) {
           failure = error;
         }
         const count = reloads - before;
+        if (count > 0) reloadsSeen = true;
         // CI's failures on main (portal#3582) show a page that navigated with no full-reload counted here: a
         // destroyed context under the open is that navigation itself, whatever Vite did or did not send.
         const navigated = failed && NAVIGATION_FAILURE.test(String(/** @type {any} */ (failure)?.message));
@@ -75,10 +77,12 @@ export function watchViteReloads(server) {
         }
         if (!failed) await Promise.resolve().then(() => discard(value)).catch(() => {});
         if (attempt >= attempts) {
+          const advice = reloadsSeen
+            ? 'The usual cause is a dependency re-optimisation that never settles: find the "[vite] new dependencies optimized: …" ' +
+              "line above and add that dependency to the script's optimizeDeps.include."
+            : 'Vite sent no full reload, so the page navigated by itself: look for app or fixture code that navigates while it mounts.';
           throw new ViteReloadError(
-            `${label}: the page reloaded or navigated during each of ${attempts} attempts to open the fixture. ` +
-              'The usual cause is a dependency re-optimisation that never settles: find the "[vite] new dependencies optimized: …" ' +
-              "line above and add that dependency to the script's optimizeDeps.include.",
+            `${label}: the page reloaded or navigated during each of ${attempts} attempts to open the fixture. ${advice}`,
             failed ? { cause: failure } : undefined,
           );
         }
@@ -94,7 +98,16 @@ export function watchViteReloads(server) {
      */
     explain(mark, label, failure) {
       const count = reloads - absorbed - mark;
-      if (count === 0 || failure instanceof ViteReloadError) return failure;
+      if (failure instanceof ViteReloadError) return failure;
+      if (count === 0) {
+        // portal#3591: a page that navigated under an assertion with no full reload counted still ends the leg's proof.
+        if (!NAVIGATION_FAILURE.test(String(/** @type {any} */ (failure)?.message))) return failure;
+        return new ViteReloadError(
+          `${label}: the page navigated under the mounted fixture, though Vite sent no full reload, so this leg proves nothing. ` +
+            'Look for app or fixture code that navigates while the leg runs.',
+          { cause: failure },
+        );
+      }
       return new ViteReloadError(
         `${label}: Vite sent ${count} full reload(s) under the mounted fixture, so this leg proves nothing. ` +
           'The usual cause is a late dependency re-optimisation: find the "[vite] new dependencies optimized: …" ' +

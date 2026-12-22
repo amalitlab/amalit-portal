@@ -85,28 +85,37 @@ try {
   for (const scheme of ['light', 'dark']) {
     for (const width of WIDTHS) {
       const label = `${width}px ${scheme}`;
-      const page = await browser.newPage({ viewport: { width, height: 900 } });
-      const pageErrors = [];
+      let pageErrors = [];
+      let page;
+      let navigations = 0;
       const reloadMark = reloads.mark();
       try {
-        let navigations = 0;
-        page.on('framenavigated', (f) => { if (f === page.mainFrame()) navigations += 1; });
-        page.on('pageerror', (e) => { pageErrors.push(String(e)); });
-        await page.route('**/__subscriptions_fixture', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Subscriptions fixture</title>' }));
-        await page.goto(new URL('/__subscriptions_fixture', origin).href);
-        await page.evaluate(({ css, dark }) => {
-          // The page sits in the /app content column: 16px gutters on a phone.
-          document.body.innerHTML = `<style>${css}</style><main id="host" style="margin: 0 16px;"></main>`;
-          document.documentElement.classList.toggle('dark', dark);
-          document.documentElement.style.background = document.body.style.background = dark ? '#09090b' : '#fafafa';
-          document.body.style.color = dark ? '#fafafa' : '#18181b';
-        }, { css, dark: scheme === 'dark' });
-        await page.evaluate(async () => {
-          const { mountSubscriptionsAddForm } = await import('/src/lib/test/fixtures/subscriptions-add-form-harness.ts');
-          window.unmountPage = await mountSubscriptionsAddForm(document.getElementById('host'));
-        });
-        await page.waitForSelector('#host form[action="?/subscribe"]');
-        await page.evaluate(async () => { await document.fonts.ready; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); });
+        // portal#3591: a Vite re-optimisation can reload the page while it opens; `openFixture` drops that page and opens again.
+        page = await reloads.openFixture(async () => {
+          const opened = await browser.newPage({ viewport: { width, height: 900 } });
+          navigations = 0;
+          pageErrors = [];
+          try {
+            opened.on('framenavigated', (f) => { if (f === opened.mainFrame()) navigations += 1; });
+            opened.on('pageerror', (e) => { pageErrors.push(String(e)); });
+            await opened.route('**/__subscriptions_fixture', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Subscriptions fixture</title>' }));
+            await opened.goto(new URL('/__subscriptions_fixture', origin).href);
+            await opened.evaluate(({ css, dark }) => {
+              // The page sits in the /app content column: 16px gutters on a phone.
+              document.body.innerHTML = `<style>${css}</style><main id="host" style="margin: 0 16px;"></main>`;
+              document.documentElement.classList.toggle('dark', dark);
+              document.documentElement.style.background = document.body.style.background = dark ? '#09090b' : '#fafafa';
+              document.body.style.color = dark ? '#fafafa' : '#18181b';
+            }, { css, dark: scheme === 'dark' });
+            await opened.evaluate(async () => {
+              const { mountSubscriptionsAddForm } = await import('/src/lib/test/fixtures/subscriptions-add-form-harness.ts');
+              window.unmountPage = await mountSubscriptionsAddForm(document.getElementById('host'));
+            });
+            await opened.waitForSelector('#host form[action="?/subscribe"]');
+            await opened.evaluate(async () => { await document.fonts.ready; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); });
+          } catch (e) { await opened.close().catch(() => {}); throw e; }
+          return opened;
+        }, { label });
         assert.equal(navigations, 1, `${label}: the page reloaded ${navigations - 1} time(s) under the mount`);
 
         const got = await page.evaluate(measure, ORG_URN);
@@ -150,7 +159,7 @@ try {
         if (pageErrors.length) console.error(`${label}: page errors before the failure:\n${pageErrors.join('\n')}`);
         throw reloads.explain(reloadMark, label, e);
       } finally {
-        await page.close().catch(() => {});
+        await page?.close().catch(() => {});
       }
     }
   }

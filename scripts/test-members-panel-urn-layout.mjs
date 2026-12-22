@@ -125,32 +125,41 @@ try {
   for (const scheme of ['light', 'dark']) {
     for (const variant of VARIANTS) {
       const label = `${WIDTH}px ${scheme} ${variant}`;
-      const page = await browser.newPage({ viewport: { width: WIDTH, height: 900 } });
       // Collected, not thrown: a throw inside an emitter callback is an uncaught exception that kills the
       // process with a stack that says nothing about which leg failed. The list is asserted below.
-      const pageErrors = [];
+      let pageErrors = [];
+      let page;
+      let navigations = 0;
       const reloadMark = reloads.mark();
       // Closed on a failure too: the browser close below would reap it, but a failing leg should not
       // leave its page open while the error unwinds.
       try {
-        let navigations = 0;
-        page.on('framenavigated', (f) => { if (f === page.mainFrame()) navigations += 1; });
-        page.on('pageerror', (e) => { pageErrors.push(String(e)); });
-        await page.route('**/__members_fixture', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Members panel fixture</title>' }));
-        await page.goto(new URL('/__members_fixture', origin).href);
-        await page.evaluate(({ css, dark }) => {
-          document.body.innerHTML = `<style>${css}</style><main id="host" style="margin: 0 16px;"></main>`;
-          document.documentElement.classList.toggle('dark', dark);
-          document.documentElement.style.background = document.body.style.background = dark ? '#09090b' : '#fafafa';
-          document.body.style.color = dark ? '#fafafa' : '#18181b';
-        }, { css, dark: scheme === 'dark' });
-        await page.evaluate(async (v) => {
-          const { mountMembersPanel } = await import('/src/lib/test/fixtures/members-panel-urn-layout-harness.ts');
-          // The harness returns its unmount; kept so the leg can tear the panel down and check that too.
-          window.unmountPanel = await mountMembersPanel(document.getElementById('host'), v);
-        }, variant);
-        await page.waitForSelector('#host a[href="/app/agents/ag1"]');
-        await page.evaluate(async () => { await document.fonts.ready; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); });
+        // portal#3591: a Vite re-optimisation can reload the page while it opens; `openFixture` drops that page and opens again.
+        page = await reloads.openFixture(async () => {
+          const opened = await browser.newPage({ viewport: { width: WIDTH, height: 900 } });
+          navigations = 0;
+          pageErrors = [];
+          try {
+            opened.on('framenavigated', (f) => { if (f === opened.mainFrame()) navigations += 1; });
+            opened.on('pageerror', (e) => { pageErrors.push(String(e)); });
+            await opened.route('**/__members_fixture', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Members panel fixture</title>' }));
+            await opened.goto(new URL('/__members_fixture', origin).href);
+            await opened.evaluate(({ css, dark }) => {
+              document.body.innerHTML = `<style>${css}</style><main id="host" style="margin: 0 16px;"></main>`;
+              document.documentElement.classList.toggle('dark', dark);
+              document.documentElement.style.background = document.body.style.background = dark ? '#09090b' : '#fafafa';
+              document.body.style.color = dark ? '#fafafa' : '#18181b';
+            }, { css, dark: scheme === 'dark' });
+            await opened.evaluate(async (v) => {
+              const { mountMembersPanel } = await import('/src/lib/test/fixtures/members-panel-urn-layout-harness.ts');
+              // The harness returns its unmount; kept so the leg can tear the panel down and check that too.
+              window.unmountPanel = await mountMembersPanel(document.getElementById('host'), v);
+            }, variant);
+            await opened.waitForSelector('#host a[href="/app/agents/ag1"]');
+            await opened.evaluate(async () => { await document.fonts.ready; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); });
+          } catch (e) { await opened.close().catch(() => {}); throw e; }
+          return opened;
+        }, { label });
         // A reload under the mounted panel (Vite re-optimising a late dependency) makes every
         // measurement after it meaningless: refuse it rather than pass on a half-mounted page.
         assert.equal(navigations, 1, `${label}: the page reloaded ${navigations - 1} time(s) under the mount`);
@@ -209,7 +218,7 @@ try {
         throw reloads.explain(reloadMark, label, e);
       } finally {
         // Must not mask the error above if the page is already gone.
-        await page.close().catch(() => {});
+        await page?.close().catch(() => {});
       }
     }
   }

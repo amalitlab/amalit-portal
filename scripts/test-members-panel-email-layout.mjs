@@ -106,24 +106,32 @@ try {
     for (const scheme of ['light', 'dark']) {
       for (const [kind, pending] of Object.keys(LINES).flatMap((k) => [[k, false], [k, true]])) {
         const label = `${width}px ${scheme} ${kind} ${pending ? 'pending' : 'idle'}`;
-        const page = await browser.newPage({ viewport: { width, height: 500 } });
-        const pageErrors = [];
+        let pageErrors = [];
+        let page;
         const reloadMark = reloads.mark();
         try {
-          page.on('pageerror', (e) => pageErrors.push(String(e)));
-          await page.route('**/__members_fixture', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Members panel fixture</title>' }));
-          await page.goto(new URL('/__members_fixture', origin).href);
-          await page.evaluate(({ css, dark }) => {
-            document.body.innerHTML = `<style>${css}</style><main id="host" style="margin: 0 16px;"></main>`;
-            document.documentElement.classList.toggle('dark', dark);
-            document.documentElement.style.background = document.body.style.background = dark ? '#09090b' : '#fafafa';
-            document.body.style.color = dark ? '#fafafa' : '#18181b';
-          }, { css, dark: scheme === 'dark' });
-          await page.evaluate(async ([p, k]) => {
-            const { mountMemberRow } = await import('/src/lib/test/fixtures/members-panel-urn-layout-harness.ts');
-            await mountMemberRow(document.getElementById('host'), p, k);
-          }, [pending, kind]);
-          await page.evaluate(async () => { await document.fonts.ready; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); });
+          // portal#3591: a Vite re-optimisation can reload the page while it opens; `openFixture` drops that page and opens again.
+          page = await reloads.openFixture(async () => {
+            const opened = await browser.newPage({ viewport: { width, height: 500 } });
+            pageErrors = [];
+            try {
+              opened.on('pageerror', (e) => pageErrors.push(String(e)));
+              await opened.route('**/__members_fixture', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Members panel fixture</title>' }));
+              await opened.goto(new URL('/__members_fixture', origin).href);
+              await opened.evaluate(({ css, dark }) => {
+                document.body.innerHTML = `<style>${css}</style><main id="host" style="margin: 0 16px;"></main>`;
+                document.documentElement.classList.toggle('dark', dark);
+                document.documentElement.style.background = document.body.style.background = dark ? '#09090b' : '#fafafa';
+                document.body.style.color = dark ? '#fafafa' : '#18181b';
+              }, { css, dark: scheme === 'dark' });
+              await opened.evaluate(async ([p, k]) => {
+                const { mountMemberRow } = await import('/src/lib/test/fixtures/members-panel-urn-layout-harness.ts');
+                await mountMemberRow(document.getElementById('host'), p, k);
+              }, [pending, kind]);
+              await opened.evaluate(async () => { await document.fonts.ready; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); });
+            } catch (e) { await opened.close().catch(() => {}); throw e; }
+            return opened;
+          }, { label });
           const got = await page.evaluate(measure, LINES[kind]);
           if (shots) await page.screenshot({ path: join(shots, `members-${kind}-${width}-${scheme}-${pending ? 'pending' : 'idle'}.png`) });
           console.log(`${label}: ${JSON.stringify(got)}`);
@@ -155,7 +163,7 @@ try {
           // portal#2818: with a reload under the leg, the failure is its symptom: throw the named cause.
           throw reloads.explain(reloadMark, label, e);
         } finally {
-          await page.close().catch(() => {});
+          await page?.close().catch(() => {});
         }
       }
     }
