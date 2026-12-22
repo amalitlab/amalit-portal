@@ -4153,7 +4153,7 @@
                     <pre class="overflow-x-auto whitespace-pre-wrap p-3 font-mono text-xs text-zinc-700 dark:text-zinc-300">{draftPreview.frontmatter}</pre>
                   </div>
                 {/if}
-                <div class="prose prose-sm prose-zinc mt-3 max-w-none dark:prose-invert">{@html draftPreview.html}</div>
+                <div class="authored-html prose prose-sm prose-zinc mt-3 max-w-none dark:prose-invert">{@html draftPreview.html}</div>
               {/if}
             </div>
           {:else}
@@ -4212,7 +4212,7 @@
             <pre class="overflow-x-auto whitespace-pre-wrap p-3 font-mono text-xs text-zinc-700 dark:text-zinc-300">{contentFrontmatter}</pre>
           </div>
         {/if}
-        <div class="prose prose-sm prose-zinc mt-3 max-w-none dark:prose-invert">{@html renderedHtml}</div>
+        <div class="authored-html prose prose-sm prose-zinc mt-3 max-w-none dark:prose-invert">{@html renderedHtml}</div>
       {:else}
         <div class="mt-3 rounded-lg border border-dashed border-zinc-300 bg-zinc-50 p-6 text-center dark:border-zinc-700 dark:bg-zinc-900/50">
           <p class="text-sm text-zinc-500 dark:text-zinc-400">{createNodeStrings.contentEmptyTitle()}</p>
@@ -4302,7 +4302,7 @@
           {/if}
         </div>
       {:else if hasAbstract}
-        <div class="prose prose-sm prose-zinc mt-3 max-w-none dark:prose-invert">{@html renderedAbstractHtml}</div>
+        <div class="authored-html prose prose-sm prose-zinc mt-3 max-w-none dark:prose-invert">{@html renderedAbstractHtml}</div>
       {:else}
         <div class="mt-3 rounded-lg border border-dashed border-zinc-300 bg-zinc-50 p-6 text-center dark:border-zinc-700 dark:bg-zinc-900/50">
           <p class="text-sm text-zinc-500 dark:text-zinc-400">

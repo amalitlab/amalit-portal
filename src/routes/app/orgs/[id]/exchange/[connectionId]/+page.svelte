@@ -2,7 +2,7 @@
   import { BRAND } from '$lib/brand';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import { onMount, untrack } from 'svelte';
-  import DOMPurify from 'dompurify';
+  import { sanitizeEmailHtml } from '$lib/markdown/authored-html';
   import { superForm, type Infer, type SuperValidated } from 'sveltekit-superforms';
   import { zod4Client } from 'sveltekit-superforms/adapters';
   import { t } from '$lib/i18n/t';
@@ -105,20 +105,16 @@
     moveForm.update((current) => ({ ...current, messageId, folderId }), { taint: false });
   }
 
-  // Exchange message bodies are attacker-controlled HTML (any sender), so they
-  // must be DOMPurify-sanitized before `{@html}` to prevent stored XSS (Portal
-  // Invariant P4). DOMPurify needs a DOM, so gate on `isMounted` (set in
-  // onMount) rather than `browser`: that keeps the hydration render identical to
-  // SSR — both empty — and only swaps in sanitized HTML after mount, so a message
-  // ever rendered expanded during SSR can't trigger a hydration mismatch.
+  // Exchange message bodies are written by any outside sender, so they go through `sanitizeEmailHtml`, the
+  // email profile of the shared helper, before `{@html}` (Portal Invariant P4). It needs a DOM, so the sink
+  // waits on `isMounted` (set in onMount) rather than `browser`: that keeps the hydration render identical to
+  // SSR, both empty, and only swaps in the sanitized HTML after mount, so a message ever rendered expanded
+  // during SSR can't trigger a hydration mismatch.
   let isMounted = $state(false);
   onMount(() => {
     isMounted = true;
   });
 
-  function sanitizeEmailHtml(html: string): string {
-    return isMounted ? DOMPurify.sanitize(html) : '';
-  }
 
   function formatDate(dateStr: string) {
     const d = new Date(dateStr);
@@ -216,9 +212,9 @@
           {#if isExpanded}
             <div class="border-t border-zinc-100 px-10 py-4 dark:border-zinc-800">
               <!-- Full body -->
-              <div class="prose prose-sm dark:prose-invert max-w-none text-sm text-zinc-700 dark:text-zinc-300">
+              <div class="authored-html prose prose-sm dark:prose-invert max-w-none text-sm text-zinc-700 dark:text-zinc-300">
                 {#if msg.body}
-                  {@html sanitizeEmailHtml(msg.body)}
+                  {#if isMounted}{@html sanitizeEmailHtml(msg.body)}{/if}
                 {:else}
                   <p class="text-zinc-500">{msg.bodyPreview}</p>
                 {/if}

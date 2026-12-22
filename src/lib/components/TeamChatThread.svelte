@@ -4,7 +4,7 @@
   import { superForm, type Infer, type SuperValidated } from 'sveltekit-superforms';
   import { zod4Client } from 'sveltekit-superforms/adapters';
   import { renderChatMarkdown } from '$lib/markdown/chat-markdown';
-  import DOMPurify from 'dompurify';
+  import { sanitizeChatHtml } from '$lib/markdown/authored-html';
   import { scopedActionError } from '$lib/forms/scoped-message';
   import { postFailureOnError, postFailureText, unconfirmedPostText, type MessageSink } from '$lib/forms/post-failure';
   import { failedSubmission } from '$lib/forms/submitted-form';
@@ -753,7 +753,7 @@
     // author-controlled markdown during SSR or the pre-hydration render
     // (hrn:node:hadronmemory.com:hadron-portal:review:sanitize-html-with-dompurify).
     if (!isBrowser || !text) return '';
-    return DOMPurify.sanitize(renderChatMarkdown(text));
+    return sanitizeChatHtml(renderChatMarkdown(text));
   }
 
   function scrollToBottom() {
@@ -1421,7 +1421,7 @@
                 class="relative overflow-hidden {expanded[msg.nodeId] ? '' : 'max-h-80'}"
                 onfocusin={(e) => onClampedFocusIn(msg.nodeId, e.currentTarget, e.target)}
               >
-                <div class="prose prose-sm prose-zinc max-w-none dark:prose-invert [&>*]:my-1 [&>p]:my-1 [&>ul]:my-1 [&>ol]:my-1 [&>blockquote]:my-2">
+                <div class="authored-html prose prose-sm prose-zinc max-w-none dark:prose-invert [&>*]:my-1 [&>p]:my-1 [&>ul]:my-1 [&>ol]:my-1 [&>blockquote]:my-2">
                   {@html renderMarkdown(msg.body)}
                 </div>
                 {#if !expanded[msg.nodeId] && overflowing[msg.nodeId]}

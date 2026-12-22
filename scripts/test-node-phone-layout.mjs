@@ -71,6 +71,8 @@ try {
   const measure = () => page.evaluate(() => ({
     width: document.documentElement.clientWidth,
     scrollWidth: document.documentElement.scrollWidth,
+    // The prose box's own overflow: authored boxes contain their paint, so a wrap defect inside one no longer widens the page.
+    proseOverflow: (() => { const p = document.querySelector('.prose'); return p ? p.scrollWidth - p.clientWidth : 0; })(),
     headerWidth: document.querySelector('h1').getBoundingClientRect().width,
     inlineWrap: getComputedStyle(document.querySelector('p code')).overflowWrap,
     blockWrap: getComputedStyle(document.querySelector('pre code')).overflowWrap,
@@ -116,9 +118,10 @@ try {
       // overflowing; that part of the old pin is not replaced.)
       await page.evaluate(() => { document.querySelector('h1').parentElement.parentElement.style.minWidth = ''; });
       const override = await page.addStyleTag({ content: '.prose :not(pre) > code { overflow-wrap: normal; }' });
-      assert.ok((await measure()).scrollWidth > width, 'inline-code mutant must overflow');
+      assert.ok((await measure()).proseOverflow > 0, 'inline-code mutant must overflow its box');
       await override.evaluate((el) => el.remove());
       assert.equal((await measure()).scrollWidth, width);
+      assert.equal((await measure()).proseOverflow, 0, 'the prose box does not overflow');
       if (width === 390 && longBadges) {
         const renderedBadges = await page.locator('[data-layout-badge]').all();
         assert.equal(renderedBadges.length, 2, 'exercise role and object-type badges');

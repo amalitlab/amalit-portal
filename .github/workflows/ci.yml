@@ -276,6 +276,9 @@ jobs:
       - name: Install grant report layout
         run: pnpm test:install-grant-report-layout
 
+      - name: Authored text stays inside its box
+        run: pnpm test:authored-text-layout
+
       # portal#3582: a Vite re-optimisation reload while a layout fixture opens is survived (real Vite, real Chromium).
       - name: Check the reload guard survives a reload while a fixture opens
         run: pnpm test:vite-reload-survival
