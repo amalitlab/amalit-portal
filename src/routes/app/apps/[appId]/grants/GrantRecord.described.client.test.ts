@@ -31,9 +31,9 @@ describe('a described grant on the App grants page', () => {
     expect(t.textContent).toContain('Described in words');
   });
 
-  it('says the holder, not Hadron, judges, and implies no enforcement or added permission', () => {
+  it('says the holder, not Amalit, judges, and implies no enforcement or added permission', () => {
     const text = mount(described).textContent!;
-    expect(text).toMatch(/holder, not Hadron, judges whether an act fits/);
+    expect(text).toMatch(/holder, not Amalit, judges whether an act fits/);
     expect(text).toMatch(/adds no permission the server enforces/);
     expect(text).not.toMatch(/blocks|prevents|enforces the words|only allows/i);
   });
@@ -64,7 +64,7 @@ describe('a node-ref grant is unchanged', () => {
     const t = mount(fixtureGrant);
     expect(words(t)).toHaveLength(0);
     expect(t.textContent).not.toContain('Described in words');
-    expect(t.textContent).not.toContain('holder, not Hadron');
+    expect(t.textContent).not.toContain('holder, not Amalit');
     expect(t.textContent).toContain('{"entryNode":"node-example"}');
     open(t);
     expect(t.textContent).toContain('"entryNode": "node-example"');

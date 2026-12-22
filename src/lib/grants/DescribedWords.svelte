@@ -10,7 +10,7 @@
   <blockquote data-testid="described-words" class="m-0 whitespace-pre-wrap break-words border-l-2 border-zinc-300 pl-3 text-zinc-900 dark:border-zinc-600 dark:text-white">{words}</blockquote>
   {#if explain}
     <p class="text-xs text-zinc-600 dark:text-zinc-400">
-      {t('grants.described.note', 'The holder, not Hadron, judges whether an act fits these words. The grant adds no permission the server enforces.')}
+      {t('grants.described.note', 'The holder, not Amalit, judges whether an act fits these words. The grant adds no permission the server enforces.')}
     </p>
   {/if}
 </figure>
