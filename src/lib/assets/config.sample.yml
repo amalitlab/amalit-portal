@@ -1,6 +1,6 @@
-# .hadron/config.yml
+# .amalit/config.yml
 #
-# Project-level configuration for Hadron. This file lives in the .hadron/
+# Project-level configuration for Hadron. This file lives in the .amalit/
 # directory at the project root and persists across sessions.
 #
 # Copy this file to config.yml and fill in your values.
