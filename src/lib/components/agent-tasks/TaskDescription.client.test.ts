@@ -37,7 +37,7 @@ describe('TaskDescription (portal#3572)', () => {
     expect(el.textContent).toContain('cover');
   });
   it('opens links in a new tab without opener, and keeps web, mail and portal links only', async () => {
-    const el = await show('[a](https://example.com/x) [b](mailto:a@b.co) [c](/app/u/hrn%3Anode%3Aacme.com%3Akb%3Ax) [d](//evil.example/y)');
+    const el = await show('[a](https://example.com/x) [b](mailto:a@b.co) [c](/app/u/hrn%3Anode%3Aacme.com%3Akb%3Ax) [d](//evil.example/y) [e](/\\evil.example/z)');
     const links = [...el.querySelectorAll('a')];
     for (const a of links.filter((l) => l.hasAttribute('href'))) {
       expect(a.getAttribute('target')).toBe('_blank');
@@ -47,6 +47,7 @@ describe('TaskDescription (portal#3572)', () => {
     expect(el.querySelector('a[href="mailto:a@b.co"]')).not.toBeNull();
     expect(el.querySelector('a[href^="/app/u/"]')).not.toBeNull();
     expect(el.querySelector('a[href^="//"]')).toBeNull();
+    expect(el.querySelector('a[href^="/\\\\"]')).toBeNull();
   });
   it('keeps single line breaks and links bare URLs in plain text', async () => {
     const el = await show('line one\nsee https://example.com/a\nline three');

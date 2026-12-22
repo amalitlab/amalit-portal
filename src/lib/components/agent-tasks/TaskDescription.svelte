@@ -19,7 +19,7 @@
     'p', 'pre', 'strong', 'table', 'tbody', 'td', 'th', 'thead', 'tr', 'ul',
   ];
   const ALLOWED_ATTR = ['href', 'title', 'colspan', 'rowspan'];
-  const ALLOWED_URI_REGEXP = /^(?:https?:|mailto:|\/(?!\/)|#)/i;
+  const ALLOWED_URI_REGEXP = /^(?:https?:|mailto:|\/(?![\/\\])|#)/i;
   const openLinksInANewTab = (node: Element) => {
     if (node.nodeName.toLowerCase() !== 'a' || !node.hasAttribute('href')) return;
     node.setAttribute('target', '_blank');

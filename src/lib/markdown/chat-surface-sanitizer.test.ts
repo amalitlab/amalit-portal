@@ -130,17 +130,54 @@ export function unsanitizedUses(source: string): string[] {
   });
   if (rendererNames.size === 0 && problems.length === 0) return ['no renderChatMarkdown import found'];
 
+  // Every `const NAME = <init>` in the file, so a config key's identifier value can be resolved.
+  const constInits = new Map<string, Node>();
+  walk(ast, (n, parent) => {
+    if (n.type === 'VariableDeclarator' && parent?.type === 'VariableDeclaration' && parent.kind === 'const') {
+      const id = n.id as Node;
+      if (id.type === 'Identifier' && n.init) constInits.set((id as unknown as { name: string }).name, n.init as Node);
+    }
+  });
+  const resolveConst = (v: Node | undefined): Node | null => {
+    if (!v) return null;
+    if (v.type !== 'Identifier') return v;
+    return constInits.get((v as unknown as { name: string }).name) ?? null;
+  };
+  const stringList = (v: Node | null): string[] | null => {
+    if (!v || v.type !== 'ArrayExpression') return null;
+    const out: string[] = [];
+    for (const el of v.elements as Array<Node | null>) {
+      if (!el || el.type !== 'Literal' || typeof (el as { value?: unknown }).value !== 'string') return null;
+      out.push((el as unknown as { value: string }).value);
+    }
+    return out;
+  };
+  const FORBIDDEN_TAGS = ['script', 'style', 'img', 'svg', 'math', 'form', 'input', 'button', 'select', 'textarea', 'iframe', 'object', 'embed', 'link', 'meta', 'base', 'noscript', 'template', 'video', 'audio', 'source', 'picture'];
+  const FORBIDDEN_ATTRS = ['style', 'class', 'id', 'name', 'src', 'srcset', 'action', 'formaction', 'form', 'target', 'data'];
+  // A sanitize config may only NARROW the default (#3572): each key's value is resolved to a const in this
+  // file and checked, so a permissive allowlist is refused, not just a config with the wrong keys.
   const isNarrowingConfig = (cfg: Node | undefined): boolean => {
     if (!cfg || cfg.type !== 'ObjectExpression') return false;
-    const keys = (cfg.properties as Node[]).map((p) =>
-      p.type === 'Property' && !p.computed ? ((p.key as { name?: string; value?: string }).name ?? (p.key as { value?: string }).value) : undefined,
-    );
-    if (keys.some((k) => k === undefined)) return false; // a spread or computed key can carry anything
-    return (
-      keys.includes('ALLOWED_TAGS') &&
-      keys.includes('ALLOWED_ATTR') &&
-      keys.every((k) => ['ALLOWED_TAGS', 'ALLOWED_ATTR', 'ALLOWED_URI_REGEXP'].includes(k as string))
-    );
+    const entries = new Map<string, Node>();
+    for (const p of cfg.properties as Node[]) {
+      if (p.type !== 'Property' || p.computed) return false; // a spread or computed key can carry anything
+      const key = (p.key as { name?: string; value?: string }).name ?? (p.key as { value?: string }).value;
+      if (key === undefined) return false;
+      entries.set(key, p.value as Node);
+    }
+    if (![...entries.keys()].every((k) => ['ALLOWED_TAGS', 'ALLOWED_ATTR', 'ALLOWED_URI_REGEXP'].includes(k))) return false;
+    const tags = stringList(resolveConst(entries.get('ALLOWED_TAGS')));
+    const attrs = stringList(resolveConst(entries.get('ALLOWED_ATTR')));
+    if (!tags || !attrs) return false;
+    if (tags.some((t) => FORBIDDEN_TAGS.includes(t.toLowerCase()))) return false;
+    if (attrs.some((a) => FORBIDDEN_ATTRS.includes(a.toLowerCase()) || /^on/i.test(a))) return false;
+    if (entries.has('ALLOWED_URI_REGEXP')) {
+      const re = resolveConst(entries.get('ALLOWED_URI_REGEXP')) as { type: string; regex?: { pattern: string } } | null;
+      // anchored at the start, and no unescaped wildcard
+      if (!re || re.type !== 'Literal' || !re.regex || !re.regex.pattern.startsWith('^')) return false;
+      if (re.regex.pattern.replace(/\\./g, '').includes('.')) return false;
+    }
+    return true;
   };
   const isSanitizeCallWith = (parent: Node | null, arg: Node): boolean => {
     if (!parent || parent.type !== 'CallExpression' || !purify) return false;
