@@ -4,10 +4,9 @@
  * for a person acting as themselves, and neither for a worker session, App key, run or impersonation.
  * PASSKEY_REGISTRATION_REQUIRED: no passkey. ACT_CONFIRMATION_LIMIT: a 6th open request.
  */
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { env } from '$env/dynamic/public';
-import { beforeEach } from 'vitest';
-import { passkeyConfirmation } from './passkey-confirmation';
+import { PASSKEY_UNAVAILABLE_REASONS, passkeyConfirmation } from './passkey-confirmation';
 
 beforeEach(() => {
   env.PUBLIC_SERVER_URL = 'http://localhost:4000';
@@ -93,7 +92,7 @@ describe('passkeyConfirmation', () => {
 
   // portal#3503, hadron-server#7419 (QRC = A, hrn:node:hadronmemory.com:specs:cor:aut:040): a caller that can never confirm gets this code with one
   // `extensions.reason`, and no request and no link. Branch on the code; the reason only picks the words.
-  it.each(['IMPERSONATION', 'RUN', 'WORKER_SESSION', 'APP_KEY'])('PASSKEY_CONFIRMATION_UNAVAILABLE with reason %s: unavailable, carrying that reason', (reason) => {
+  it.each(PASSKEY_UNAVAILABLE_REASONS)('PASSKEY_CONFIRMATION_UNAVAILABLE with reason %s: unavailable, carrying that reason', (reason) => {
     expect(passkeyConfirmation(err({ code: 'PASSKEY_CONFIRMATION_UNAVAILABLE', reason }))).toEqual({ kind: 'unavailable', reason });
   });
 
@@ -112,11 +111,13 @@ describe('passkeyConfirmation', () => {
     expect(passkeyConfirmation({ response: { errors: [{ message: 'x', extensions: { code: 'PASSKEY_CONFIRMATION_UNAVAILABLE' } }] }, request: {} })).toEqual({ kind: 'unavailable', reason: null });
   });
 
+  it('REQUIRED with an empty request id is no request, whatever link comes with it (portal#3553)', () => {
+    expect(passkeyConfirmation(err({ code: 'PASSKEY_CONFIRMATION_REQUIRED', requestId: '', ceremonyUrl: LINK }))).toEqual({ kind: 'no-request' });
+  });
+
   it('UNAVAILABLE never carries a link, even when the answer holds a request id and a valid ceremony link', () => {
     const answer = passkeyConfirmation(err({ code: 'PASSKEY_CONFIRMATION_UNAVAILABLE', reason: 'RUN', requestId: ID, ceremonyUrl: LINK }));
     expect(answer).toEqual({ kind: 'unavailable', reason: 'RUN' });
-    expect(JSON.stringify(answer)).not.toContain('confirmations');
-    expect(JSON.stringify(answer)).not.toContain(ID);
   });
 
   it.each([
