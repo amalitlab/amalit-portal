@@ -17,7 +17,7 @@ import type { ApplyResult } from '../../../lib/tickers/apply';
 export const applyReceipt: ApplyResult = {
   key: 'w-1', ok: true,
   created: [{
-    tickerId: 't1', tickerName: 'code-review', tickerUrn: 'hrn:node:hadronmemory.com:example:t1',
+    tickerId: 't1', tickerName: 'code-review', tickerUrn: 'ama:node:hadronmemory.com:example:t1',
     templateId: 'tpl1', templateName: 'Reviews', effectiveCadenceSeconds: 900,
   }],
   alreadyPresent: [{ id: 't2', name: 'deploys' }],

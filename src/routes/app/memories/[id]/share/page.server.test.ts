@@ -305,6 +305,12 @@ describe('#3342 end time — updateShareEnd', () => {
     expect(clearVars).toHaveProperty('role', 'reader');
   });
 
+  it.each(['ama', 'urn'])('finds the share by a grantee URN spelled in the %s scheme (portal#3577)', async (scheme) => {
+    await call({ endsAt: FUTURE, granteeRef: `${scheme}:user:ada` });
+    const [, vars] = mockRequest.mock.calls[1]! as [unknown, Record<string, unknown>];
+    expect(vars).toHaveProperty('role', 'writer');
+  });
+
   it('finds the share by the grantee’s URN too, and refuses when the memory has no shares list (#3459)', async () => {
     await call({ endsAt: FUTURE, granteeRef: 'hrn:user:ada' });
     const [, vars] = mockRequest.mock.calls[1]! as [unknown, Record<string, unknown>];

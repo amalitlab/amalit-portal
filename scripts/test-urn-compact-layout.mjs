@@ -77,11 +77,11 @@ const cases = sites.map((site, index) => ({
   ...site,
   index,
   expectTruncated: true,
-  value: `hrn:${site.type === 'memory' ? 'mem' : site.type ?? 'node'}:example.com:hadron-portal:compact-site-${index}:averylongsegmentthatcannotwrapatspacesorhyphens`,
+  value: `ama:${site.type === 'memory' ? 'mem' : site.type ?? 'node'}:example.com:hadron-portal:compact-site-${index}:averylongsegmentthatcannotwrapatspacesorhyphens`,
 }));
 // A short unlinked value is a boundary the call-site census cannot supply: its
 // reveal must still reach 44px wide on a coarse pointer (#1686 review).
-cases.push({ index: cases.length, source: 'synthetic short URN', value: 'hrn:mem:x:y', type: 'mem', size: 10, linked: false, copyUrl: true, labelled: false, expectTruncated: false });
+cases.push({ index: cases.length, source: 'synthetic short URN', value: 'ama:mem:x:y', type: 'mem', size: 10, linked: false, copyUrl: true, labelled: false, expectTruncated: false });
 console.log(`compact Urn census: ${sites.length} configurations from ${callSiteCount} call sites in ${new Set(sites.map((s) => s.source)).size} files; plus one short-URN boundary`);
 
 const RELOADED = /Execution context was destroyed|navigation/i;

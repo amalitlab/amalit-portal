@@ -12,7 +12,7 @@ const base: TeamMetrics = {
   startedOwned: {
     all: count(5), ownersTruncated: false,
     byOwner: [{
-      owner: { id: 'w1', kind: 'WORKER', name: 'Gil', urn: 'hrn:worker:hadronmemory.com:hadron-dev-team:gil' },
+      owner: { id: 'w1', kind: 'WORKER', name: 'Gil', urn: 'ama:worker:hadronmemory.com:hadron-dev-team:gil' },
       tasks: count(5), projectsTruncated: false,
       byProject: [
         { project: { handle: 'AT0.1', noProject: false, taskId: 't1', title: 'Metrics' }, tasks: count(3) },
@@ -32,7 +32,7 @@ describe('TeamMetricsPanel states', () => {
     const h = html(ok());
     for (const l of ['Active', 'Idle', 'Overdue', 'Not operating']) expect(h).toContain(l);
     expect(h).toContain('Gil');
-    expect(h).toContain('hrn:worker:hadronmemory.com:hadron-dev-team:gil');
+    expect(h).toContain('ama:worker:hadronmemory.com:hadron-dev-team:gil');
     expect(h).toContain('metrics-window');
     expect(h).toContain('not including');
   });
@@ -100,7 +100,7 @@ describe('TeamMetricsPanel states', () => {
   it('an owner shows once: one row, its URN and total once, however many projects', () => {
     const h = html(ok());
     expect(h.match(/metrics-owner-row/g)?.length).toBe(1);
-    expect(h.match(/hrn:worker:hadronmemory\.com:hadron-dev-team:gil/g)?.length).toBe(1);
+    expect(h.match(/ama:worker:hadronmemory\.com:hadron-dev-team:gil/g)?.length).toBe(1);
   });
 
   it('times are UTC with a fixed locale, so the server and the browser agree', () => {

@@ -1,25 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import { isFullNodeUrn, locOfSameMemoryTarget, moveTargetProblem, resolveMoveLocationInput } from './move-destination';
 
-const MEM = 'hrn:mem:acme.com:flows';
-const CHAIN = 'hrn:memory:micromentor.org::coding-app::coding-agent::system';
+const MEM = 'ama:mem:acme.com:flows';
+const CHAIN = 'ama:memory:micromentor.org::coding-app::coding-agent::system';
 
 describe('move destination, Location mode (#1164)', () => {
   it('reads the loc of a target in the current memory', () => {
-    expect(locOfSameMemoryTarget(MEM, 'hrn:node:acme.com:flows:a:b')).toBe('a:b');
+    expect(locOfSameMemoryTarget(MEM, 'ama:node:acme.com:flows:a:b')).toBe('a:b');
   });
 
   it('returns null for a target in another memory, so the full URN stays authoritative', () => {
-    expect(locOfSameMemoryTarget(MEM, 'hrn:node:acme.com:other:a')).toBeNull();
+    expect(locOfSameMemoryTarget(MEM, 'ama:node:acme.com:other:a')).toBeNull();
   });
 
   it('does not treat a memory whose slug merely starts with ours as the same memory', () => {
-    expect(locOfSameMemoryTarget(MEM, 'hrn:node:acme.com:flows-two:a')).toBeNull();
+    expect(locOfSameMemoryTarget(MEM, 'ama:node:acme.com:flows-two:a')).toBeNull();
   });
 
   it('composes a typed Location back into the current memory, round-tripping', () => {
     const target = resolveMoveLocationInput(MEM, ' a:b ');
-    expect(target).toBe('hrn:node:acme.com:flows:a:b');
+    expect(target).toBe('ama:node:acme.com:flows:a:b');
     expect(locOfSameMemoryTarget(MEM, target)).toBe('a:b');
   });
 
@@ -51,9 +51,9 @@ describe('Move dialog wiring (#1164)', () => {
 
 // #3298 — a full node URN typed into Location is the destination as written.
 // The value below is the one that was pasted in the report: it used to come out
-// as hrn:node:<this memory>:hrn:node:micromentor.org:eng-shared:… .
-const HUGO = 'hrn:mem:hadronmemory.com:hadron-dev-team-hugo';
-const PASTED = 'hrn:node:micromentor.org:eng-shared:findings:some-finding';
+// as ama:node:<this memory>:ama:node:micromentor.org:eng-shared:… .
+const HUGO = 'ama:mem:hadronmemory.com:hadron-dev-team-hugo';
+const PASTED = 'ama:node:micromentor.org:eng-shared:findings:some-finding';
 
 describe('a full node URN typed into Location (#3298)', () => {
   it('takes the pasted URN from another memory as written, composing nothing in front', () => {
@@ -62,7 +62,7 @@ describe('a full node URN typed into Location (#3298)', () => {
   });
 
   it('takes a full URN in the same memory as written, so it reads back as that loc (a rename)', () => {
-    const own = 'hrn:node:hadronmemory.com:hadron-dev-team-hugo:a:b';
+    const own = 'ama:node:hadronmemory.com:hadron-dev-team-hugo:a:b';
     expect(resolveMoveLocationInput(HUGO, own)).toBe(own);
     expect(locOfSameMemoryTarget(HUGO, resolveMoveLocationInput(HUGO, own))).toBe('a:b');
   });
@@ -73,34 +73,34 @@ describe('a full node URN typed into Location (#3298)', () => {
 
   it('trims the pasted value and keeps a bare loc composing into the memory', () => {
     expect(resolveMoveLocationInput(HUGO, `  ${PASTED}\n`)).toBe(PASTED);
-    expect(resolveMoveLocationInput(HUGO, 'a:b')).toBe('hrn:node:hadronmemory.com:hadron-dev-team-hugo:a:b');
+    expect(resolveMoveLocationInput(HUGO, 'a:b')).toBe('ama:node:hadronmemory.com:hadron-dev-team-hugo:a:b');
   });
 
   it('does not compose a prefix in front of a URN that is not a node URN either', () => {
-    expect(resolveMoveLocationInput(HUGO, 'hrn:mem:micromentor.org:eng-shared')).toBe('hrn:mem:micromentor.org:eng-shared');
+    expect(resolveMoveLocationInput(HUGO, 'ama:mem:micromentor.org:eng-shared')).toBe('ama:mem:micromentor.org:eng-shared');
   });
 });
 
 describe('the one full-URN detector (#3298)', () => {
   it.each([
-    ['hrn:node:a.com:m:x', true],
+    ['ama:node:a.com:m:x', true],
     ['urn:node:a.com:m:x', true],
     ['a.com::m::x', true],
     ['flows:classify', false],
     ['a', false],
-    ['hrn:mem:a.com:m', false],
-    ['hrn:agent:a.com:b', false],
-    ['hrn:memory:a.com::app::agent::m', false],
+    ['ama:mem:a.com:m', false],
+    ['ama:agent:a.com:b', false],
+    ['ama:memory:a.com::app::agent::m', false],
   ])('%s is a full node URN: %s', (value, expected) => {
     expect(isFullNodeUrn(value)).toBe(expected);
   });
 });
 
 describe('a URN that is not a node URN (#3298)', () => {
-  it.each(['hrn:mem:a.com:m', 'hrn:memory:a.com::app::agent::m', 'hrn:agent:a.com:b', 'urn:org:a.com'])(
+  it.each(['ama:mem:a.com:m', 'ama:memory:a.com::app::agent::m', 'ama:agent:a.com:b', 'urn:org:a.com'])(
     'refuses %s with a message that names the expected form',
     (value) => {
-      expect(moveTargetProblem(value)).toMatch(/hrn:node:/);
+      expect(moveTargetProblem(value)).toMatch(/ama:node:/);
       expect(moveTargetProblem(value)).toMatch(/node URN/i);
     },
   );
@@ -114,7 +114,7 @@ describe('a URN that is not a node URN (#3298)', () => {
 // node URN is neither a destination nor a loc. It is refused, never composed
 // under this memory's prefix (the #3298 defect again, by another door).
 describe('a URN-shaped string that is not a valid node URN (#3299)', () => {
-  it.each(['a::', 'hrn:node:', 'hrn:node:junk', '::x', 'HRN:NODE:acme.com:flows:c'])(
+  it.each(['a::', 'ama:node:', 'ama:node:junk', '::x', 'HRN:NODE:acme.com:flows:c'])(
     'refuses %j and composes nothing in front of it',
     (value) => {
       expect(moveTargetProblem(value)).toMatch(/node URN/i);

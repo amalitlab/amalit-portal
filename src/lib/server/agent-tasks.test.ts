@@ -345,13 +345,13 @@ describe('hydrateTaskRefs', () => {
 });
 
 describe('canonicalTaskId (the identity a write uses)', () => {
-  const app = { id: 'app-1', name: 'Team', urn: 'hrn:app:acme.com:team', organizationId: null };
+  const app = { id: 'app-1', name: 'Team', urn: 'ama:app:acme.com:team', organizationId: null };
   const answer = (found: unknown) => request.mockImplementation(async (q: string) => (q === AGENT_TASK_REF_QUERY ? { agentTask: found } : { app }));
 
   it('a handle is qualified with the route App and resolves to the server’s canonical id', async () => {
     answer({ id: 'canon-1', appId: 'app-1' });
     expect(await canonicalTaskId(client, 'app-1', 'AT3.405')).toBe('canon-1');
-    expect(request).toHaveBeenLastCalledWith(AGENT_TASK_REF_QUERY, { ref: 'hrn:agenttask:acme.com:team:at3.405' });
+    expect(request).toHaveBeenLastCalledWith(AGENT_TASK_REF_QUERY, { ref: 'ama:agenttask:acme.com:team:at3.405' });
   });
   it('a raw id is forwarded unchanged', async () => {
     answer({ id: 'abc', appId: 'app-1' });
@@ -366,7 +366,7 @@ describe('canonicalTaskId (the identity a write uses)', () => {
   // distinctness is pinned here too.
   it('another App’s qualified handle is a 404 with NO task read', async () => {
     answer({ id: 'x', appId: 'app-2' });
-    await expect(canonicalTaskId(client, 'app-1', 'hrn:agenttask:acme.com:other:AT3')).rejects.toMatchObject({ status: 404, body: { message: 'Task not found' } });
+    await expect(canonicalTaskId(client, 'app-1', 'ama:agenttask:acme.com:other:AT3')).rejects.toMatchObject({ status: 404, body: { message: 'Task not found' } });
     expect(request.mock.calls.map((c) => c[0])).not.toContain(AGENT_TASK_REF_QUERY);
   });
   it('a task of another App, or none, is the same 404', async () => {

@@ -21,7 +21,7 @@
  *
  * ## Two populations
  *
- *   - v2 (almost everything): `hrn:node:<root>:<memory>:<loc>`.
+ *   - v2 (almost everything): `ama:node:<root>:<memory>:<loc>`.
  *   - A v1 OWNERSHIP CHAIN: `composeNodeUrn` emits these unchanged, because a
  *     chain has no string-derivable v2 form — v2's fixed arity would read atom
  *     1 as the memory slug and fold the rest into the loc. See
@@ -44,13 +44,13 @@
  * and is a real example rather than a template — which is what makes it usable
  * for the case it exists to serve.
  */
-export const MOVE_HINT_GRAMMAR_V2 = 'hrn:node:<root>:<memory>:<loc>';
+export const MOVE_HINT_GRAMMAR_V2 = 'ama:node:<root>:<memory>:<loc>';
 
 /** The v1 hierarchy separator. */
 const CHAIN_SEP = '::';
 
-/** `hrn:node:` — or the legacy `urn:` scheme `parse-urn` also normalizes. */
-const NODE_URN_PREFIX = /^(hrn|urn):node:/i;
+/** A node URN in any of the three schemes the library reads: `ama:node:`, `hrn:node:`, `urn:node:`. */
+const NODE_URN_PREFIX = /^(ama|hrn|urn):node:/i;
 
 /**
  * Is this URN addressed through a v1 ownership chain?

@@ -39,7 +39,7 @@ const node = {
   outgoingEdges: [],
   role: null,
   isRunnable: null,
-  memory: { id: 'mem-1', urn: 'hrn:mem:acme.com:mem-a' },
+  memory: { id: 'mem-1', urn: 'ama:mem:acme.com:mem-a' },
 };
 
 function stub(moveError?: unknown) {
@@ -68,19 +68,19 @@ const moves = () => mockRequest.mock.calls.filter(([q]) => q === MOVE_NODE_MUTAT
 describe('updateMeta location field takes a full node URN (#1876)', () => {
   it('moves cross-memory to the pasted memory and loc, as-is', async () => {
     stub();
-    await saveLoc('hrn:node:acme.com:mem-b:rules:original');
-    expect(moves()).toEqual([{ sourceRef: 'pk', targetUrn: 'hrn:node:acme.com:mem-b:rules:original' }]);
+    await saveLoc('ama:node:acme.com:mem-b:rules:original');
+    expect(moves()).toEqual([{ sourceRef: 'pk', targetUrn: 'ama:node:acme.com:mem-b:rules:original' }]);
   });
 
   it('renames in place for a same-memory full URN', async () => {
     stub();
-    await saveLoc('hrn:node:acme.com:mem-a:rules:original');
-    expect(moves()).toEqual([{ sourceRef: 'pk', targetUrn: 'hrn:node:acme.com:mem-a:rules:original' }]);
+    await saveLoc('ama:node:acme.com:mem-a:rules:original');
+    expect(moves()).toEqual([{ sourceRef: 'pk', targetUrn: 'ama:node:acme.com:mem-a:rules:original' }]);
   });
 
   it('is a no-op when the URN names the node where it already is', async () => {
     stub();
-    const result = (await saveLoc('hrn:node:acme.com:mem-a:rules:copy')) as { status?: number };
+    const result = (await saveLoc('ama:node:acme.com:mem-a:rules:copy')) as { status?: number };
     expect(moves()).toEqual([]);
     expect(result.status).toBeUndefined();
     expect(mockRequest.mock.calls.some(([q]) => q === UPDATE_NODE_MUTATION)).toBe(true);
@@ -88,7 +88,7 @@ describe('updateMeta location field takes a full node URN (#1876)', () => {
 
   it.each([
     'urn:node:acme.com:mem-a:rules:copy',
-    'hrn:node:acme.com:mem-a:rules:copy ',
+    'ama:node:acme.com:mem-a:rules:copy ',
   ])('treats the own address spelled %j as no change', async (own) => {
     stub();
     await saveLoc(own);
@@ -97,7 +97,7 @@ describe('updateMeta location field takes a full node URN (#1876)', () => {
 
   it('does not let a loosely prefixed non-URN skip loc cleaning', async () => {
     const { nodeUpdateMetaSchema, isFullyQualifiedNodeUrnInput } = await import('./schema');
-    expect(isFullyQualifiedNodeUrnInput('hrn:node:junk')).toBe(false);
+    expect(isFullyQualifiedNodeUrnInput('ama:node:junk')).toBe(false);
     expect(isFullyQualifiedNodeUrnInput('rules:copy')).toBe(false);
     const out = nodeUpdateMetaSchema.safeParse({ name: 'n', loc: 'loc:rules:x' });
     expect(out.success && out.data.loc).toBe('rules:x');
@@ -117,7 +117,7 @@ describe('updateMeta location field takes a full node URN (#1876)', () => {
     expect(moves()).toEqual([{ sourceRef: 'pk', targetUrn: chain }]);
   });
 
-  it.each(['hrn:mem:acme.com:archive', 'hrn:memory:acme.com::app::agent::m', 'hrn:agent:acme.com:b', 'a::', 'hrn:node:', 'hrn:node:junk'])(
+  it.each(['ama:mem:acme.com:archive', 'ama:memory:acme.com::app::agent::m', 'ama:agent:acme.com:b', 'a::', 'ama:node:', 'ama:node:junk'])(
     'refuses %s as the location: no save, no move, a field error (#3298)',
     async (value) => {
       stub();
@@ -132,12 +132,12 @@ describe('updateMeta location field takes a full node URN (#1876)', () => {
   it('keeps composing a bare loc into the node\'s own memory', async () => {
     stub();
     await saveLoc('rules:renamed');
-    expect(moves()).toEqual([{ sourceRef: 'pk', targetUrn: 'hrn:node:acme.com:mem-a:rules:renamed' }]);
+    expect(moves()).toEqual([{ sourceRef: 'pk', targetUrn: 'ama:node:acme.com:mem-a:rules:renamed' }]);
   });
 
   it('a failed cross-memory move still reports the edits as saved', async () => {
     stub(Object.assign(new Error('x'), { response: { errors: [{ message: 'no', extensions: { code: 'NODE_ALREADY_EXISTS' } }] } }));
-    const result = (await saveLoc('hrn:node:acme.com:mem-b:rules:original')) as { status?: number; data?: { metaSaved?: boolean } };
+    const result = (await saveLoc('ama:node:acme.com:mem-b:rules:original')) as { status?: number; data?: { metaSaved?: boolean } };
     expect(result.status).toBe(409);
     expect(result.data?.metaSaved).toBe(true);
   });
@@ -154,7 +154,7 @@ describe('updateMeta location field takes a full node URN (#1876)', () => {
     expect(result.status).toBe(500);
     expect(result.data?.metaSaved).toBe(true);
     expect(result.data?.form?.message?.text).toContain('Saved, but the node was not moved:');
-    expect(moves()).toEqual([{sourceRef:'pk',targetUrn:'hrn:node:acme.com:mem-a:rules:copy-2'}]);
+    expect(moves()).toEqual([{sourceRef:'pk',targetUrn:'ama:node:acme.com:mem-a:rules:copy-2'}]);
   });
 
 });

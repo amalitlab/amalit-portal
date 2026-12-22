@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const request = vi.fn();
 vi.mock('$lib/server/api', () => ({ gqlClient: () => ({ request }) }));
 
-const URN = 'hrn:appevent:acme.com:team:ev5';
+const URN = 'ama:appevent:acme.com:team:ev5';
 async function run(urn = URN) {
   const { load } = await import('./+page.server');
   try {
@@ -15,7 +15,7 @@ async function run(urn = URN) {
 }
 const found = { resolveUrn: { kind: 'appevent', id: 'ev5', memoryId: null, organizationId: 'o1' } };
 
-describe('/app/u/hrn:appevent (portal#1949)', () => {
+describe('/app/u/ama:appevent (portal#1949)', () => {
   beforeEach(() => {
     request.mockReset();
   });
@@ -25,7 +25,7 @@ describe('/app/u/hrn:appevent (portal#1949)', () => {
     const r = await run();
     expect(r.status).toBe(307);
     expect(r.location).toBe(`/app/apps/app1?${new URLSearchParams({ tab: 'events', event: URN })}`);
-    expect(request.mock.calls[1][1]).toMatchObject({ appRef: 'hrn:app:acme.com:team' });
+    expect(request.mock.calls[1][1]).toMatchObject({ appRef: 'ama:app:acme.com:team' });
   });
 
   it('gives one and the same 404 for an unresolved, unreadable or empty answer', async () => {
@@ -34,7 +34,7 @@ describe('/app/u/hrn:appevent (portal#1949)', () => {
     request.mockResolvedValueOnce(found).mockResolvedValueOnce({ agentTeamEventsPage: { events: [] } });
     const empty = await run();
     request.mockResolvedValueOnce({ resolveUrn: null });
-    const malformed = await run('hrn:appevent:acme.com');
+    const malformed = await run('ama:appevent:acme.com');
     expect(unresolved.status).toBe(404);
     expect(empty).toEqual(unresolved);
     expect(malformed).toEqual(unresolved);

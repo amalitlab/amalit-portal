@@ -1,5 +1,6 @@
 import { composeNodeUrn } from './compose-node-urn';
 import { formatUrn, hasSchemePrefix, parseUrn, splitNodeUrn } from './parse-urn';
+import { canonicalUrnScheme } from './scheme';
 
 /**
  * #1164 — the Move dialog's Location mode. The destination `target` URN stays
@@ -18,7 +19,9 @@ function memoryPrefix(memoryUrn: string): string {
 export function locOfSameMemoryTarget(memoryUrn: string, target: string): string | null {
   if (!memoryUrn) return null;
   const prefix = memoryPrefix(memoryUrn);
-  return target.startsWith(prefix) ? target.slice(prefix.length) : null;
+  // A target typed or stored under another scheme word is the same node (portal#3577): compare the canonical spelling.
+  const canonical = canonicalUrnScheme(target);
+  return canonical.startsWith(prefix) ? canonical.slice(prefix.length) : null;
 }
 
 /**
@@ -26,7 +29,7 @@ export function locOfSameMemoryTarget(memoryUrn: string, target: string): string
  * It is neither a node URN nor a loc, so it must never be composed into one.
  */
 export function isNonNodeUrn(raw: string): boolean {
-  return /^(?:hrn|urn):(?!node:)[a-z][a-z-]*:/i.test(raw.trim());
+  return /^(?:ama|hrn|urn):(?!node:)[a-z][a-z-]*:/i.test(raw.trim());
 }
 
 /**
@@ -61,7 +64,7 @@ export function isFullNodeUrn(raw: string): boolean {
  */
 function isUrnShaped(raw: string): boolean {
   const value = raw.trim();
-  return value.includes('::') || /^(?:hrn|urn):/i.test(value);
+  return value.includes('::') || /^(?:ama|hrn|urn):/i.test(value);
 }
 
 /** Why a typed destination is refused before it is sent, or null when it is not. */
@@ -69,8 +72,8 @@ export function moveTargetProblem(raw: string): string | null {
   const value = raw.trim();
   if (!value || isFullNodeUrn(value) || !isUrnShaped(value)) return null;
   return isNonNodeUrn(value)
-    ? 'That is not a node URN. Enter a node URN (hrn:node:<root>:<memory>:<loc>) or a loc in this memory.'
-    : 'That is not a valid node URN. Enter a node URN (hrn:node:<root>:<memory>:<loc>, lowercase) or a loc in this memory.';
+    ? 'That is not a node URN. Enter a node URN (ama:node:<root>:<memory>:<loc>) or a loc in this memory.'
+    : 'That is not a valid node URN. Enter a node URN (ama:node:<root>:<memory>:<loc>, lowercase) or a loc in this memory.';
 }
 
 /**

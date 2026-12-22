@@ -1,4 +1,5 @@
 import { error, fail, isHttpError } from '@sveltejs/kit';
+import { sameUrn } from '$lib/urn/scheme';
 import type { Infer } from 'sveltekit-superforms/adapters';
 import { message, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
@@ -164,7 +165,7 @@ export const actions: Actions = {
     if (!form.valid) return fail(400, { form });
     try {
       const memory = await loadShareMemory(locals.token, params.id);
-      const current = (memory.shares ?? []).find((s) => s.grantee.id === form.data.granteeRef || s.grantee.urn === form.data.granteeRef);
+      const current = (memory.shares ?? []).find((s) => s.grantee.id === form.data.granteeRef || sameUrn(s.grantee.urn, form.data.granteeRef));
       if (!current) {
         // Gone since the page was loaded (revoked elsewhere): nothing is written, and no role is guessed.
         return message(form, { type: 'error', text: t('memory-share.end.gone', 'That person no longer has a share on this memory. Reload the page.') }, { status: 404 });

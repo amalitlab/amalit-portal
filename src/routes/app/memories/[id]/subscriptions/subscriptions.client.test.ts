@@ -12,8 +12,8 @@ let mounted: Mounted<Record<string, unknown>> | null = null;
 afterEach(() => { mounted?.unmount(); mounted = null; });
 
 const targets = [
-  { id: 'org-2', name: 'Beta', urn: 'hrn:org:beta.com' },
-  { id: 'org-3', name: 'Gamma', urn: 'hrn:org:gamma.com' },
+  { id: 'org-2', name: 'Beta', urn: 'ama:org:beta.com' },
+  { id: 'org-3', name: 'Gamma', urn: 'ama:org:gamma.com' },
 ];
 
 async function open(opts: { targets?: typeof targets; form?: unknown } = {}) {
@@ -54,7 +54,7 @@ describe('#2220 subscribe form', () => {
     pickerRow(dialog, /Beta/).click();
     await tick();
     expect(root.querySelector<HTMLInputElement>('form[action="?/subscribe"] input[name=orgId]')!.value).toBe('org-2');
-    expect(root.querySelector('[title="hrn:org:beta.com"]')).not.toBeNull();
+    expect(root.querySelector('[title="ama:org:beta.com"]')).not.toBeNull();
     expect(button(root, /Change/)).toBeDefined();
   });
 

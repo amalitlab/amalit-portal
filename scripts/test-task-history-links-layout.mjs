@@ -62,7 +62,7 @@ const anchors = (page) => page.evaluate(() => {
     // TaskHistory renders, each anchored to its whole shape (`${basePath}/runs/<id>`, `${basePath}/tasks/<ref>`),
     // not a substring: an unrelated path that merely contains `/runs/` must not count as a run. Any other
     // same-origin anchor is 'other', never silently exempted from the coarse 44px check as a chip.
-    if (/^\/app\/u\/hrn:[^/]+$/.test(a.pathname)) return 'chip';
+    if (/^\/app\/u\/ama:[^/]+$/.test(a.pathname)) return 'chip';
     if (/^\/app\/apps\/[^/]+\/runs\/[^/]+$/.test(a.pathname)) return 'run';
     if (/^\/app\/apps\/[^/]+\/tasks\/[^/]+$/.test(a.pathname)) return 'task';
     return 'other';
@@ -86,7 +86,7 @@ const anchors = (page) => page.evaluate(() => {
  * their coarse targets are the chip's own gate (#1686), verified here in place. */
 const chipControls = (page) => page.evaluate(() => {
   const history = document.querySelector('[data-testid="task-history"]');
-  const chip = history.querySelector('a[href*="/app/u/hrn:"]');
+  const chip = history.querySelector('a[href*="/app/u/ama:"]');
   const root = chip?.parentElement;
   if (!root) return [];
   return [...root.querySelectorAll('button')].map((b) => {

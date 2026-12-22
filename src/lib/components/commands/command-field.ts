@@ -8,6 +8,8 @@
  * they stay unit-testable without a DOM (see the svelte-component-test-gap
  * convention).
  */
+import { CANONICAL_SCHEME } from '$lib/urn/parse-urn';
+import { hasUrnType, stripUrnScheme } from '$lib/urn/scheme';
 
 /** A field's value, by kind: text/urn/user/select → string; multiselect →
  *  string[]; checkbox → boolean. */
@@ -61,8 +63,8 @@ export function defaultValue(field: CommandField): CommandFieldValue {
 export function normalizeUserRef(raw: string): string {
   const s = raw.trim();
   if (!s) return s;
-  if (s.startsWith('@')) return `hrn:user:${s.slice(1)}`;
-  if (s.startsWith('urn:user:')) return `hrn:${s.slice('urn:'.length)}`;
+  if (s.startsWith('@')) return `${CANONICAL_SCHEME}:user:${s.slice(1)}`;
+  if (hasUrnType(s, 'user') && !s.startsWith(`${CANONICAL_SCHEME}:`)) return `${CANONICAL_SCHEME}:${stripUrnScheme(s)}`;
   return s;
 }
 

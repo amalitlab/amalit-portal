@@ -26,9 +26,9 @@ importers:
       '@ai-sdk/xai':
         specifier: ^3.0.74
         version: 3.0.74(zod@4.4.3)
-      '@hadron-memory/urn-lib-js':
-        specifier: 0.0.26
-        version: 0.0.26
+      '@amalit/urn-lib-js':
+        specifier: 0.1.0
+        version: 0.1.0
       '@tailwindcss/typography':
         specifier: ^0.5.19
         version: 0.5.19(tailwindcss@4.2.1)
@@ -212,6 +212,9 @@ packages:
     engines: {node: '>=18'}
     peerDependencies:
       zod: ^3.25.76 || ^4.1.8
+
+  '@amalit/urn-lib-js@0.1.0':
+    resolution: {integrity: sha512-0SCobPBRzTpr13mZiwx5PwwREz+ddGsTYJ9O2MAp7PptytPCFoZo70TNP+Hw7Ttb8Shd8pB0xOTpESUPW6wKGA==}
 
   '@ark/schema@0.56.2':
     resolution: {integrity: sha512-Qx4D2JFbBWpntiHZaTv7bGG4H/M2rigiknezKg/WVyDSaLdE4YCcWAOoFB7pjjDqHbbV2OqRfntm1nnXvwMexg==}
@@ -467,9 +470,6 @@ packages:
     resolution: {integrity: sha512-mB9oAsNCm9aM3/SOv4YtBMqZbYj10R7dkq8byBqxGY/ncFwhf2oQzMV+LCRlWoDSEBJ3COiR1yeDvMtsoOsuFQ==}
     peerDependencies:
       graphql: ^0.8.0 || ^0.9.0 || ^0.10.0 || ^0.11.0 || ^0.12.0 || ^0.13.0 || ^14.0.0 || ^15.0.0 || ^16.0.0 || ^17.0.0
-
-  '@hadron-memory/urn-lib-js@0.0.26':
-    resolution: {integrity: sha512-v44p2a68ZfrFO1E9sxLoJWPqyWI8D/oiJiAVIsHrOTJxM8oF1nYgXpvMaXiALr/EudqNNqv0fpy5iRm9jwHZlQ==}
 
   '@hapi/hoek@9.3.0':
     resolution: {integrity: sha512-/c6rf4UJlmHlC9b5BaNvzAcFv7HZ2QHaV0D4/HNlBdvFnvQq8RI4kYdhyPCl7Xj+oWvTWQ8ujhqS53LIgAe6KQ==}
@@ -1951,6 +1951,8 @@ snapshots:
       '@ai-sdk/provider-utils': 4.0.21(zod@4.4.3)
       zod: 4.4.3
 
+  '@amalit/urn-lib-js@0.1.0': {}
+
   '@ark/schema@0.56.2':
     dependencies:
       '@ark/util': 0.56.2
@@ -2123,8 +2125,6 @@ snapshots:
   '@graphql-typed-document-node/core@3.2.0(graphql@16.13.1)':
     dependencies:
       graphql: 16.13.1
-
-  '@hadron-memory/urn-lib-js@0.0.26': {}
 
   '@hapi/hoek@9.3.0':
     optional: true

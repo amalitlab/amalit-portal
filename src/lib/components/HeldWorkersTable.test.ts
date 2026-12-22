@@ -13,8 +13,8 @@ import HeldWorkersTable, { heldWorkerRoleLabel, heldWorkerSearchExtras, heldWork
 import { makeGlobalFilterFn } from '$lib/table/global-filter';
 
 const w = (over: Partial<HeldWorker> = {}): HeldWorker => ({
-  id: 'w1', name: 'Dara', urn: 'hrn:worker:acme.com:team:dara', role: 'server-engineer',
-  appId: 'app-1', appUrn: 'hrn:app:acme.com:team', heldAt: '2026-09-20T10:00:00Z',
+  id: 'w1', name: 'Dara', urn: 'ama:worker:acme.com:team:dara', role: 'server-engineer',
+  appId: 'app-1', appUrn: 'ama:app:acme.com:team', heldAt: '2026-09-20T10:00:00Z',
   hasLiveSession: true, lastActiveAt: '2026-09-25T10:00:00Z', ...over,
 });
 
@@ -60,8 +60,8 @@ describe('HeldWorkersTable — rendered', () => {
   });
 
   it('shows the App and worker URNs as linked chips, and a dash, never an empty chip, when absent', () => {
-    expect(body).toContain('/app/u/hrn:app:acme.com:team');
-    expect(body).toContain('/app/u/hrn:worker:acme.com:team:dara');
+    expect(body).toContain('/app/u/ama:app:acme.com:team');
+    expect(body).toContain('/app/u/ama:worker:acme.com:team:dara');
     expect(body).toContain('No role');
   });
 
@@ -108,8 +108,8 @@ describe('HeldWorkersTable — names are App-qualified in this cross-App list (@
     const body = render(HeldWorkersTable, {
       props: {
         workers: [
-          w({ id: 'a', name: 'Iris', appUrn: 'hrn:app:acme.com:eng-team' }),
-          w({ id: 'b', name: 'Iris', appUrn: 'hrn:app:acme.com:sales-team' }),
+          w({ id: 'a', name: 'Iris', appUrn: 'ama:app:acme.com:eng-team' }),
+          w({ id: 'b', name: 'Iris', appUrn: 'ama:app:acme.com:sales-team' }),
         ],
       },
     }).body;

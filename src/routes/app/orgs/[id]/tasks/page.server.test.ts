@@ -77,7 +77,7 @@ const node = (id: string, loc: string) => ({
   name: `Task ${id}`,
   description: null,
   nodeType: 'task',
-  memory: { id: 'mem-1', urn: 'hrn:mem:acme.com:ops', name: 'Ops' },
+  memory: { id: 'mem-1', urn: 'ama:mem:acme.com:ops', name: 'Ops' },
 });
 
 describe('org tasks load()', () => {
@@ -133,13 +133,13 @@ describe('org tasks load()', () => {
     const sysTask = {
       ...node('sys-n1', 'tasks:coordinate'),
       memoryId: 'sys-1',
-      memory: { id: 'sys-1', urn: 'hrn:mem:acme.com:coordinator-system', name: 'coordinator-system' },
+      memory: { id: 'sys-1', urn: 'ama:mem:acme.com:coordinator-system', name: 'coordinator-system' },
     };
     route({ memories: [{ id: 'mem-1' }], system: [{ id: 'sys-1', appId: null }], nodes: [node('n1', 'tasks:one'), sysTask] });
     const load = await importLoad();
     const result = (await load(ev())) as { tasks: Array<{ id: string; memoryId: string; urn: string }> };
     const row = result.tasks.find((t) => t.id === 'sys-n1');
-    expect(row).toMatchObject({ memoryId: 'sys-1', urn: 'hrn:node:acme.com:coordinator-system:tasks:coordinate' });
+    expect(row).toMatchObject({ memoryId: 'sys-1', urn: 'ama:node:acme.com:coordinator-system:tasks:coordinate' });
     expect(result.tasks).toHaveLength(2);
   });
 
@@ -183,10 +183,10 @@ describe('org tasks load()', () => {
   });
 
   it('#3365: a system memory the caller cannot read is not scoped, and that is not a failed check', async () => {
-    route({ memories: [{ id: 'mem-1' }], system: [{ id: 'sys-1', appId: null, urn: 'hrn:mem:acme.com:sys-1' }], canRead: false });
+    route({ memories: [{ id: 'mem-1' }], system: [{ id: 'sys-1', appId: null, urn: 'ama:mem:acme.com:sys-1' }], canRead: false });
     const load = await importLoad();
     const result = (await load(ev())) as { scopeIncomplete: boolean };
-    expect(mockRequest).toHaveBeenCalledWith(SELF_CAN_READ_QUERY, { user: 'user-1', resource: 'hrn:mem:acme.com:sys-1' });
+    expect(mockRequest).toHaveBeenCalledWith(SELF_CAN_READ_QUERY, { user: 'user-1', resource: 'ama:mem:acme.com:sys-1' });
     expect(mockRequest.mock.calls.find(([q]) => q === RUNNABLE_NODES_QUERY)?.[1]).toMatchObject({ memoryIds: ['mem-1'] });
     expect(result.scopeIncomplete).toBe(false);
   });
@@ -220,7 +220,7 @@ describe('org tasks load()', () => {
     const load = await importLoad();
     const result = (await load(ev())) as { tasks: Array<{ id: string; urn: string }> };
     expect(result.tasks.map((t) => t.id)).toEqual(['n1']);
-    expect(result.tasks[0].urn).toContain('hrn:node:');
+    expect(result.tasks[0].urn).toContain('ama:node:');
   });
 });
 
@@ -383,12 +383,12 @@ describe('setExport action — #879', () => {
   it('#3365: refuses a node in a system memory the caller cannot read as not-found, writing nothing', async () => {
     const writes = routeAction({
       node: storedTask({ memoryId: 'sys-1' }),
-      system: [{ id: 'sys-1', appId: null, urn: 'hrn:mem:acme.com:sys-1' }],
+      system: [{ id: 'sys-1', appId: null, urn: 'ama:mem:acme.com:sys-1' }],
       canRead: false,
     });
     const actions = await importActions();
     const out = await actions.setExport(actionEv({ nodeId: 'n1', enable: 'true' }));
-    expect(mockRequest).toHaveBeenCalledWith(SELF_CAN_READ_QUERY, { user: 'user-1', resource: 'hrn:mem:acme.com:sys-1' });
+    expect(mockRequest).toHaveBeenCalledWith(SELF_CAN_READ_QUERY, { user: 'user-1', resource: 'ama:mem:acme.com:sys-1' });
     expect(out).toMatchObject({ status: 404, data: { exportFailed: { nodeId: 'n1', code: 'not-found' } } });
     expect(writes).toHaveLength(0);
   });

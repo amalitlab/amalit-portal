@@ -48,7 +48,7 @@ const ROSTER_LONG_NAME = 'BartholomewTheLongNamedWorker';
 const LONG_ROLE = 'a-very-long-role-token-with-no-spaces-in-it-at-all-0123456789';
 const LONG_STATE = 'A_STATE_THE_SERVER_ADDED_AFTER_THIS_PORTAL_SHIPPED';
 const time = '2026-11-01T02:04:36Z';
-const worker = (name: string) => ({ id: `w-${name}`, kind: 'WORKER' as const, name, urn: `hrn:worker:example.test:fixture:${name.toLowerCase()}` });
+const worker = (name: string) => ({ id: `w-${name}`, kind: 'WORKER' as const, name, urn: `ama:worker:example.test:fixture:${name.toLowerCase()}` });
 const choice = (i: number) => ({ id: `t${i}`, appId: 'fixture', title: LONG_TITLE, handle: LONG_HANDLE, status: 'PENDING' });
 
 export function mountAgentTaskCell(target: HTMLElement, row: AgentTaskCellRow) {
@@ -86,7 +86,7 @@ export function mountAgentTaskCell(target: HTMLElement, row: AgentTaskCellRow) {
     const head = 'c'.repeat(40);
     const slots = ['local', 'blind'].map((slot, i) => ({ slot, currentTaskId: `seat-${i}`, state: 'FINISHED', verdict: 'APPROVE', head, counts: true }));
     const seats = slots.map((_, i) => ({ id: `seat-${i}`, handle: LONG_HANDLE, title: 'seat', assignee: worker(LONG_NAME) }));
-    const instance = mount(TaskReview, { target, props: { review: { kind: 'ok', value: { readiness: { ready: true, head, slots }, seat: null } }, rows: seats, references: [], app: { id: 'fixture', urn: 'hrn:app:example.test:fixture' }, basePath: '/app/apps/fixture', build: null } as never });
+    const instance = mount(TaskReview, { target, props: { review: { kind: 'ok', value: { readiness: { ready: true, head, slots }, seat: null } }, rows: seats, references: [], app: { id: 'fixture', urn: 'ama:app:example.test:fixture' }, basePath: '/app/apps/fixture', build: null } as never });
     return () => unmount(instance);
   }
   if (row === 'app-tasks:composition-workers' || row === 'app-tasks:composition-lanes') {
@@ -113,7 +113,7 @@ export function mountAgentTaskCell(target: HTMLElement, row: AgentTaskCellRow) {
       startBy: null, finishBy: null, overdue: false, createdAt: time, updatedAt: null, tags: [],
     });
     const initial = {
-      app: { id: 'fixture', name: 'Team', urn: 'hrn:app:example.test:fixture', organizationId: null },
+      app: { id: 'fixture', name: 'Team', urn: 'ama:app:example.test:fixture', organizationId: null },
       view: 'board', filter: 'all', text: '', boardLimit: 200, loadedAt: time, impersonating: null,
       board: { kind: 'ok', value: { capped: false, tasks: [task(1), task(2)] } },
     };

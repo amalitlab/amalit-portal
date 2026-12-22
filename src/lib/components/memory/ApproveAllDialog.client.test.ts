@@ -10,8 +10,8 @@ import { reactiveProps } from '$lib/test/reactiveProps.svelte';
 import { emptyRegions, regionHolding } from '$lib/test/liveRegionPin';
 import ApproveAllDialog from './ApproveAllDialog.svelte';
 
-const A = { id: 'mem-a', urn: 'hrn:mem:acme.com:specs-a' };
-const B = { id: 'mem-b', urn: 'hrn:mem:acme.com:specs-b' };
+const A = { id: 'mem-a', urn: 'ama:mem:acme.com:specs-a' };
+const B = { id: 'mem-b', urn: 'ama:mem:acme.com:specs-b' };
 const RESULT = { approvedCount: 2, alreadyApprovedCount: 1, skippedPlaceholders: ['cor:x:010'], openFeedback: [] as Array<{ urn: string; openThreads: number }> };
 
 const mounted: Array<Mounted<Record<string, unknown>>> = [];
@@ -49,7 +49,7 @@ async function settle() {
 
 describe('ApproveAllDialog (#992)', () => {
   it('portal#1014: nodes with open discussions are listed with the result, as a warning', async () => {
-    const urn = 'hrn:node:acme.com:specs-a:cor:x:020';
+    const urn = 'ama:node:acme.com:specs-a:cor:x:020';
     fetchMock.mockResolvedValue(ok({ result: { ...RESULT, openFeedback: [{ urn, openThreads: 3 }] } }));
     const { target } = mountDialog();
     (q(target, 'approve-all-submit') as HTMLButtonElement).click();
@@ -82,7 +82,7 @@ describe('ApproveAllDialog (#992)', () => {
     expect(fetchMock).toHaveBeenCalledWith('/app/memories/mem-a/approve-all', { method: 'POST' });
     expect(q(target, 'approve-all-result')!.textContent).toContain('Approved 2 nodes. 1 were already approved.');
     const hrefs = [...target.querySelectorAll('a')].map((el) => el.getAttribute('href'));
-    expect(hrefs.some((h) => h?.includes('hrn:node:acme.com:specs-a:cor:x:010'))).toBe(true);
+    expect(hrefs.some((h) => h?.includes('ama:node:acme.com:specs-a:cor:x:010'))).toBe(true);
     // A list of nodes is a DataTable, not a <ul> (@codex on #994).
     expect(target.querySelector('table')).not.toBeNull();
     expect(target.querySelector('[aria-label="Search the placeholders Approve all skipped"]')).not.toBeNull();

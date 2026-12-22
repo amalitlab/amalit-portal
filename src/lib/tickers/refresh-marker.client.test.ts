@@ -141,3 +141,9 @@ describe('refresh marker', () => {
     });
   });
 });
+
+// portal#3577: a worker URN written under one scheme is the worker another page names under another.
+it.each(['ama', 'hrn', 'urn'])('is taken for a worker named by its URN in the %s scheme', (scheme) => {
+  setRefreshMarker({ ...full, workerUrn: 'ama:worker:acme.com:team:gaby' }, 1000);
+  expect(takeRefreshMarker({ viewer: 'u-1', worker: `${scheme}:worker:acme.com:team:gaby` }, 1500)).toBe(true);
+});

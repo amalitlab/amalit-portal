@@ -99,7 +99,7 @@
   // uppercase name, so the check stays here.
   const nameNow = $derived((typedName ?? retypedName).trim());
   const previewUrn = $derived.by(() => {
-    const m = /^hrn:app:([^:]+):([^:]+)$/.exec(appUrn);
+    const m = /^(?:ama|hrn|urn):app:([^:]+):([^:]+)$/.exec(appUrn);
     if (!m || !/^[a-z0-9][a-z0-9-]{0,63}$/.test(nameNow)) return '';
     try {
       return composeAppSecretUrnV2(m[1], m[2], nameNow);

@@ -6,7 +6,7 @@ import { submitEnhanced, submitEnhancedDeferred, submitEnhancedWithResult, submi
 import { navigationCalls, navigationHooks, resetNavigationCalls } from '$lib/test/stubs/app-navigation';
 import Dialog from './WorkerDeleteDialog.svelte';
 import { announcedStatusRegion, firstPopulatedStatusText, idleStatusRegions } from '$lib/test/firstPopulatedStatusText';
-const worker = (id = 'one') => ({ id, name: id, urn: `hrn:worker:acme.com:app:${id}` });
+const worker = (id = 'one') => ({ id, name: id, urn: `ama:worker:acme.com:app:${id}` });
 let mounted: ReturnType<typeof mountComponent> | undefined;
 let oldShow: PropertyDescriptor | undefined, oldClose: PropertyDescriptor | undefined;
 beforeAll(() => {
@@ -30,7 +30,7 @@ const result = (ok: boolean, workerRef = 'one') => ({ type: ok ? 'success' as co
 it('identifies the worker and requires an unchecked explicit external-artifact attestation', async () => {
   open(); await tick();
   expect(document.body.textContent).toContain('database checks cannot establish absence of externally signed artifacts');
-  expect(document.body.textContent?.replace(/\s+/g, '')).toContain('hrn:worker:acme.com:app:one');
+  expect(document.body.textContent?.replace(/\s+/g, '')).toContain('ama:worker:acme.com:app:one');
   expect(document.querySelector<HTMLInputElement>('input[type=checkbox]')!.checked).toBe(false);
   expect((await submitEnhanced(form())).cancelled).toBe(true);
   await check();

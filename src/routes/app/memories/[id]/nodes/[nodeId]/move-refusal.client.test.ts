@@ -50,11 +50,11 @@ const NODE = {
   objectType: null, ownerRepo: null, role: null,
   isRunnable: false, createdAt: '2026-10-01T00:00:00Z', updatedAt: '2026-10-01T00:00:00Z',
   outgoingEdges: [], incomingEdges: [],
-  memory: { id: 'mem-A', urn: 'hrn:mem:acme.com:mem-a' },
+  memory: { id: 'mem-A', urn: 'ama:mem:acme.com:mem-a' },
 };
 const PARENT = {
   canWriteMemory: true,
-  graph: { id: 'mem-A', urn: 'hrn:mem:acme.com:mem-a', name: 'Mem A', class: 'org', isEncrypted: false, schema: null },
+  graph: { id: 'mem-A', urn: 'ama:mem:acme.com:mem-a', name: 'Mem A', class: 'org', isEncrypted: false, schema: null },
   graphNodes: [{ id: 'leaf-pk', memoryId: 'mem-A', loc: 'foo', name: 'Foo', nodeType: 'info', tags: [] }],
   isConsumerMode: false,
   activeOrgId: 'org-1',
@@ -179,7 +179,7 @@ describe('a refused move after a committed Save stays visible (#1989)', () => {
     expect(r.data.metaSaved).toBe(true);
     const errors = (r.data.form as { errors: { loc?: string[] } }).errors;
     expect(errors.loc?.[0]).toBe(
-      'Saved, but the node was not moved: A node already occupies loc taken. It is still at hrn:node:acme.com:mem-a:foo.',
+      'Saved, but the node was not moved: A node already occupies loc taken. It is still at ama:node:acme.com:mem-a:foo.',
     );
   });
 
@@ -204,7 +204,7 @@ describe('a refused move after a committed Save stays visible (#1989)', () => {
     expect(locInput()?.value).toBe('taken');
     const alert = metaAlert(m.target);
     expect(alert?.textContent).toContain('Saved, but the node was not moved');
-    expect(alert?.textContent).toContain('It is still at hrn:node:acme.com:mem-a:foo.');
+    expect(alert?.textContent).toContain('It is still at ama:node:acme.com:mem-a:foo.');
     expect(m.target.querySelector('[data-testid="node-loc-move-warning"]')).not.toBe(null);
     // No follow-up write: the page issued no second move on its own.
     expect(mockRequest.mock.calls.filter(([q]) => q === MOVE_NODE_MUTATION)).toHaveLength(1);

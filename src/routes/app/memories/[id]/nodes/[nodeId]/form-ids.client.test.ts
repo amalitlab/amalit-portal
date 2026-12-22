@@ -38,7 +38,7 @@ const NODE = {
   outgoingEdges: [], incomingEdges: [],
 };
 const PARENT = {
-  graph: { id: 'mem-A', urn: 'hrn:mem:acme.com:mem-a', name: 'Mem A', class: 'org', isEncrypted: false },
+  graph: { id: 'mem-A', urn: 'ama:mem:acme.com:mem-a', name: 'Mem A', class: 'org', isEncrypted: false },
   graphNodes: [{ id: 'leaf-pk', memoryId: 'mem-A', loc: 'foo', name: 'Foo', nodeType: 'info', tags: [] }],
   isConsumerMode: false,
   activeOrgId: 'org-1',
@@ -165,7 +165,7 @@ it('#1902 offers Refresh only after renaming and fills the draft without a write
   await typeMeta(target, 'editName', 'Foo'); expect(refreshButton(target)).toBeNull();
 });
 it('#1902 keeps the saved parent, skips sibling collisions, then Save uses the existing move', async () => {
-  const saved = { ...NODE, loc: 'p:old', name: 'Old', memory: { id: 'mem-A', urn: 'hrn:mem:acme.com:mem-a' } };
+  const saved = { ...NODE, loc: 'p:old', name: 'Old', memory: { id: 'mem-A', urn: 'ama:mem:acme.com:mem-a' } };
   const { target } = await mountPage(saved); await openMetaEditor(target);
   await typeMeta(target, 'editName', 'Foo');
   expect(refreshButton(target)).not.toBeNull();
@@ -176,7 +176,7 @@ it('#1902 keeps the saved parent, skips sibling collisions, then Save uses the e
   const fd = new FormData(form);
   await actions.updateMeta({ request: { formData: async () => fd }, params: { id: 'mem-A', nodeId: saved.id }, locals: { token: 'tok' } } as never);
   expect(mockRequest.mock.calls.filter(([q]) => q === MOVE_NODE_MUTATION).map(([, vars]) => vars))
-    .toEqual([{ sourceRef: saved.id, targetUrn: 'hrn:node:acme.com:mem-a:p:foo-2' }]);
+    .toEqual([{ sourceRef: saved.id, targetUrn: 'ama:node:acme.com:mem-a:p:foo-2' }]);
 });
 it('#1902 warns only for a changed location, including a manually edited one', async () => {
   const { target } = await mountPage(); await openMetaEditor(target);

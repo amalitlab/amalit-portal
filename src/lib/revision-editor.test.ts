@@ -6,13 +6,13 @@ import { NODE_REVISIONS_QUERY, NODE_REVISION_QUERY } from '$lib/server/queries';
 import { revisionEditorView } from './revision-editor';
 import RevisionEditedBy from './components/RevisionEditedBy.svelte';
 
-const worker = { id: 'w1', name: 'Gil', urn: 'hrn:worker:hadronmemory.com:hadron-dev-team:gil' };
-const agent = { id: 'a1', name: 'Portal Engineer', urn: 'hrn:agent:hadronmemory.com:portal-engineer' };
+const worker = { id: 'w1', name: 'Gil', urn: 'ama:worker:hadronmemory.com:hadron-dev-team:gil' };
+const agent = { id: 'a1', name: 'Portal Engineer', urn: 'ama:agent:hadronmemory.com:portal-engineer' };
 
 describe('#1171 revision editor view', () => {
   it('keeps the user and adds the worker and agent behind the edit', () => {
     const v = revisionEditorView({
-      editedByUser: { handle: 'holger', urn: 'hrn:user:holger' },
+      editedByUser: { handle: 'holger', urn: 'ama:user:holger' },
       editedByInfo: null,
       editedByWorker: worker,
       editedByAgent: agent,
@@ -31,11 +31,11 @@ describe('#1171 revision editor view', () => {
 
   it('the filter text includes every name and URN the cell shows', () => {
     const text = revisionEditorView({
-      editedByUser: { handle: 'holger', urn: 'hrn:user:holger' },
+      editedByUser: { handle: 'holger', urn: 'ama:user:holger' },
       editedByWorker: worker,
       editedByAgent: agent,
     }).searchText;
-    for (const s of ['holger', 'hrn:user:holger', 'Gil', worker.urn, 'Portal Engineer', agent.urn]) {
+    for (const s of ['holger', 'ama:user:holger', 'Gil', worker.urn, 'Portal Engineer', agent.urn]) {
       expect(text).toContain(s);
     }
   });
@@ -54,9 +54,9 @@ describe('#1171 History cell', () => {
 
   it('links the user handle to their profile when the URN is known (#534)', () => {
     const { body } = render(RevisionEditedBy, {
-      props: { view: revisionEditorView({ editedByUser: { handle: 'holger', urn: 'hrn:user:hadronmemory.com:holger' }, editedByInfo: null, editedByWorker: null, editedByAgent: null }) },
+      props: { view: revisionEditorView({ editedByUser: { handle: 'holger', urn: 'ama:user:hadronmemory.com:holger' }, editedByInfo: null, editedByWorker: null, editedByAgent: null }) },
     });
-    expect(body).toContain('href="/app/u/hrn:user:hadronmemory.com:holger"');
+    expect(body).toContain('href="/app/u/ama:user:hadronmemory.com:holger"');
   });
 
   it('shows no actor row when neither is present', () => {

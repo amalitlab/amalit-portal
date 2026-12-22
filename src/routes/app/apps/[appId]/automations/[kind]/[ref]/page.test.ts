@@ -11,13 +11,13 @@ vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }), applyAction: v
 vi.mock('$app/environment', () => ({ browser: false, dev: false, building: false, version: 'test' }));
 import Page from './+page.svelte';
 
-const app = { id: 'app-1', name: 'Team', urn: 'hrn:app:acme.com:team', organizationId: null };
+const app = { id: 'app-1', name: 'Team', urn: 'ama:app:acme.com:team', organizationId: null };
 const summary = (over: Record<string, unknown> = {}) => ({
   name: 'Nightly digest', schedule: 'Runs on the schedule "0 6 * * *" (UTC). The schedule can change without a new approval.',
   reads: ['Everything this App can read; there is no user attached, so nothing personal.'],
   writes: ['Digest: creates a new record node "runs:<run id>" beside the entry node for each run.'],
   tools: ['hadron_find_nodes'], limits: ['Set by the platform when a run starts.'], cannotDo: ['Never reads a private memory.'],
-  flows: [{ name: 'Digest', urn: 'hrn:node:acme.com:team:flows:digest', tools: ['hadron_find_nodes'], writes: [] }], ...over,
+  flows: [{ name: 'Digest', urn: 'ama:node:acme.com:team:flows:digest', tools: ['hadron_find_nodes'], writes: [] }], ...over,
 });
 const approval = (over: Record<string, unknown> = {}) => ({ state: 'UNADOPTED', hash: 'hash-abc123', depth: { entryId: 'n1' }, summary: summary(), ...over });
 function page(over: Record<string, unknown> = {}, form: unknown = null) {
@@ -108,7 +108,7 @@ describe('approval page', () => {
 
 // portal#1650: the automation's team snapshot grant.
 describe('team roster and tasks', () => {
-  const person = { name: 'Ana', urn: 'hrn:user:ana' };
+  const person = { name: 'Ana', urn: 'ama:user:ana' };
   const live = { id: 'g1', createdAt: '2026-11-01T10:00:00.000Z', revokedAt: null, givenBy: person, endedBy: null };
   const ready = (over: Record<string, unknown> = {}) => ({ teamGrant: { status: 'ready', live: null, ended: null, ...over } });
   const HEADING = 'Team roster and tasks';
@@ -160,7 +160,7 @@ describe('team roster and tasks', () => {
   it('given: who and when, their URN, and Stop with what stopping means', () => {
     const html = page(ready({ live }));
     expect(html).toContain('Given by Ana on Nov 1, 2026');
-    expect(html).toContain('hrn:user:ana');
+    expect(html).toContain('ama:user:ana');
     expect(html).toMatch(/<form[^>]*action="\?\/stop"/);
     expect(html).not.toContain('?/give');
     expect(html).toContain('You can give it again, which makes a new grant.');
@@ -177,7 +177,7 @@ describe('team roster and tasks', () => {
   it('a giver the viewer may not read says so, with no chip', () => {
     const html = page(ready({ live: { ...live, givenBy: null } }));
     expect(html).toContain('Given by a person not visible to you on Nov 1, 2026');
-    expect(html).not.toContain('hrn:user:');
+    expect(html).not.toContain('ama:user:');
   });
 
   it('ended grants stay behind "Show ended", which keeps this page', () => {

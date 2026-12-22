@@ -22,11 +22,11 @@ const VIEWER = 'u1';
 function worker(id: string, heldByUserId: string | null) {
   return {
     hasLiveSession: false,
-    id, appId: 'app-1', agentId: 'agent-1', name: `Worker ${id}`, slug: id, urn: `hrn:worker:a.com:team:${id}`,
+    id, appId: 'app-1', agentId: 'agent-1', name: `Worker ${id}`, slug: id, urn: `ama:worker:a.com:team:${id}`,
     role: 'engineer', prompt: 'P', memoryId: null, retiredAt: null,
     heldByUserId, heldAt: heldByUserId ? '2026-10-21T00:00:00Z' : null, createdAt: '1789430400000',
-    agent: { id: 'agent-1', name: 'Engineer', urn: 'hrn:agent:a.com:engineer', },
-    app: { id: 'app-1', name: 'Team', urn: 'hrn:app:a.com:team', organizationId: 'org-1' },
+    agent: { id: 'agent-1', name: 'Engineer', urn: 'ama:agent:a.com:engineer', },
+    app: { id: 'app-1', name: 'Team', urn: 'ama:app:a.com:team', organizationId: 'org-1' },
   };
 }
 
@@ -106,11 +106,11 @@ describe('Worker Boot briefing: boot-prompt pointer (portal#1142 S8)', () => {
     input(root)!.value = 'draft-kept';
     input(root)!.dispatchEvent(new Event('input', { bubbles: true }));
     flushSync();
-    props.data = { ...(await dataFor(worker('w-a', 'someone-else'), true)), bootPointer: { ok: true, ref: 'hrn:node:a.com:install:boot', deleted: false } };
+    props.data = { ...(await dataFor(worker('w-a', 'someone-else'), true)), bootPointer: { ok: true, ref: 'ama:node:a.com:install:boot', deleted: false } };
     flushSync();
     await tick(2);
     expect(input(root)!.value).toBe('draft-kept');
-    expect(root.querySelector('[title="hrn:node:a.com:install:boot"]')).not.toBeNull();
+    expect(root.querySelector('[title="ama:node:a.com:install:boot"]')).not.toBeNull();
   });
 
   it('a result for another worker is never shown', async () => {

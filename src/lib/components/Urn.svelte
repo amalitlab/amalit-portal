@@ -11,6 +11,7 @@
     type UrnType,
     type V2UrnType,
   } from '$lib/urn/parse-urn';
+  import { hasUrnScheme } from '$lib/urn/scheme';
   import { t } from '$lib/i18n/t';
   import { copyText } from '$lib/clipboard';
 
@@ -148,7 +149,7 @@
       return displayFromV2(parseUrnV2(input));
     } catch {
       const type = v2TypeHint(typeHint);
-      if (!type || input.startsWith('hrn:') || input.startsWith('urn:')) return null;
+      if (!type || hasUrnScheme(input)) return null;
 
       try {
         return displayFromV2(parseUrnV2(`${CANONICAL_SCHEME}:${type}:${input.replaceAll('::', ':')}`));
@@ -161,7 +162,7 @@
   function displayFromLegacy(input: string, typeHint: UrnTypeHint | undefined) {
     const parsed = parseDisplayUrn(input, displayTypeHint(typeHint));
     const displayType = parsed.type === 'memory' ? 'mem' : parsed.type;
-    const fullUrn = parsed.fullUrn.replaceAll('::', ':').replace(/^hrn:memory:/, 'hrn:mem:');
+    const fullUrn = parsed.fullUrn.replaceAll('::', ':').replace(/^(?:ama|hrn|urn):memory:/, `${CANONICAL_SCHEME}:mem:`);
     const prefix = `${CANONICAL_SCHEME}:${displayType}:`;
 
     return {

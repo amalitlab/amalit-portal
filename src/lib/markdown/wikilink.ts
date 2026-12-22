@@ -71,11 +71,11 @@ const WIKILINK_GLOBAL = new RegExp(WIKILINK.source, 'g');
  * types have no node page to land on. The URN may not contain whitespace or
  * parentheses, which keeps the match inside its own `(…)`.
  */
-const URN_LINK = /\[([^[\]\n]*)\]\(((?:hrn|urn):node:[^()\s]+)\)/i;
+const URN_LINK = /\[([^[\]\n]*)\]\(((?:ama|hrn|urn):node:[^()\s]+)\)/i;
 const URN_LINK_GLOBAL = new RegExp(URN_LINK.source, 'gi');
 
 /** Strip an explicit node-URN prefix — `[[hrn:node:org::mem::loc]]` is legal. */
-const NODE_URN_PREFIX = /^(?:hrn|urn):node:/i;
+const NODE_URN_PREFIX = /^(?:ama|hrn|urn):node:/i;
 
 /**
  * Split a wikilink target into `{ memoryUrn, loc }`, in either URN grammar.

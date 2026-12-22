@@ -64,7 +64,7 @@ try {
   const { default: Urn } = await server.ssrLoadModule('/src/lib/components/Urn.svelte');
   const { render } = await server.ssrLoadModule('svelte/server');
   const urn = render(Urn, { props: {
-    value: 'hrn:node:synthetic:layout:tasks:phone-layout-regression-node-with-a-long-loc', type: 'node',
+    value: 'ama:node:synthetic:layout:tasks:phone-layout-regression-node-with-a-long-loc', type: 'node',
   } }).body;
   browser = await chromium.launch({ headless: true });
   const page = await browser.newPage();

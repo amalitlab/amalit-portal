@@ -59,8 +59,8 @@ const share = (over: Record<string, unknown> = {}) => ({
   updatedAt: null,
   endsAt: null as string | null,
   ended: false,
-  grantee: { id: 'u-2', urn: 'hrn:user:ada', handle: 'ada', name: 'Ada Lovelace', email: 'ada@x.test', avatarUrl: null },
-  grantor: { id: 'owner-1', urn: 'hrn:user:holger', handle: 'holger', name: 'Holger' },
+  grantee: { id: 'u-2', urn: 'ama:user:ada', handle: 'ada', name: 'Ada Lovelace', email: 'ada@x.test', avatarUrl: null },
+  grantor: { id: 'owner-1', urn: 'ama:user:holger', handle: 'holger', name: 'Holger' },
   ...over,
 });
 
@@ -85,7 +85,7 @@ async function renderShare(opts: {
     superValidate(zod4(updateShareEndSchema), { errors: false }),
   ]);
   const shareMemory = {
-    id: 'mem-1', name: 'Notes', urn: 'hrn:mem:acme.com:notes',
+    id: 'mem-1', name: 'Notes', urn: 'ama:mem:acme.com:notes',
     class: opts.memoryClass === undefined ? 'personal' : opts.memoryClass, userId: 'owner-1',
     shareable: opts.shareable ?? true,
     canSeeShares: opts.canSeeShares === undefined
@@ -125,7 +125,7 @@ describe('#668 Sharing tab — the three states are distinguishable', () => {
     const html = await renderShare({ shares: [share()], user: STRANGER });
     expect(html).toContain(NOT_VISIBLE);
     expect(html).not.toContain('Ada Lovelace');
-    expect(html).not.toContain('hrn:user:ada');
+    expect(html).not.toContain('ama:user:ada');
   });
 
   it('a platform admin who is not the owner gets the not-visible note, never "nobody has access" (#2824)', async () => {
@@ -223,7 +223,7 @@ describe('#668 Sharing tab — the rows', () => {
     expect(html).toContain('Ada Lovelace');
     // hrn:node:hadronmemory.com:hadron-portal:review:render-urn — a named entity carries the URN a reader can paste
     // into the CLI.
-    expect(html).toContain('hrn:user:ada');
+    expect(html).toContain('ama:user:ada');
     // Every mutation is keyed on the grantee id, never the handle shown in the
     // cell (hrn:node:hadronmemory.com:hadron-portal:review:name-field-is-not-identity).
     expect(html).toContain('name="granteeRef" value="u-2"');
@@ -239,7 +239,7 @@ describe('#668 Sharing tab — the rows', () => {
     // @copilot on #839: the grantor is a referenced entity on this view as much
     // as the grantee. hrn:node:hadronmemory.com:hadron-portal:review:render-urn.
     const html = await renderShare({ shares: [share()] });
-    expect(html).toContain('hrn:user:holger');
+    expect(html).toContain('ama:user:holger');
   });
 
   it('renders a null grantor URN as absent', async () => {
@@ -247,7 +247,7 @@ describe('#668 Sharing tab — the rows', () => {
       shares: [share({ grantor: { id: 'g-9', urn: null, handle: null, name: 'Nameless' } })],
     });
     expect(html).toContain('Nameless');
-    expect(html).not.toContain('hrn:user:null');
+    expect(html).not.toContain('ama:user:null');
   });
 
   it('keeps the actions column un-hideable', async () => {
@@ -284,8 +284,8 @@ describe('#668 Sharing tab — the rows', () => {
       shares: [share({ grantee: { id: 'u-3', urn: null, handle: 'bob', name: 'Bob', email: null, avatarUrl: null } })],
     });
     expect(html).toContain('Bob');
-    expect(html).not.toContain('hrn:user:null');
-    expect(html).not.toContain('>hrn:user:<');
+    expect(html).not.toContain('ama:user:null');
+    expect(html).not.toContain('>ama:user:<');
   });
 });
 

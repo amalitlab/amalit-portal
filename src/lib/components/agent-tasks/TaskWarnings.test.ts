@@ -8,7 +8,7 @@ import { render } from 'svelte/server';
 import TaskWarnings from './TaskWarnings.svelte';
 import type { TaskWarning } from '$lib/agent-tasks/warnings';
 
-const URN = 'hrn:node:hadronmemory.com:hadron-dev-team-roles:tasks:find-a-source';
+const URN = 'ama:node:hadronmemory.com:hadron-dev-team-roles:tasks:find-a-source';
 const html = (warnings: TaskWarning[], more = 0) => render(TaskWarnings as never, { props: { warnings, more } } as never).body;
 
 describe('TaskWarnings', () => {

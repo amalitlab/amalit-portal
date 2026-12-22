@@ -23,6 +23,7 @@
  * `<memory.urn>:assets:<asset.id>`. The resolver is the contract; the docstring
  * lags it. Both parse here.)
  */
+import { CANONICAL_SCHEME } from '$lib/urn/parse-urn';
 
 /**
  * Leading `<scheme>:<type>:` for any type that can front an asset URN. `mem` and
@@ -30,7 +31,7 @@
  * stored `hrn:mem:holger:jens` would survive the strip and compose into a
  * doubled `hrn:mem:hrn:mem:holger:jens`.
  */
-const URN_PREFIX = /^(?:hrn|urn):(?:asset|mem|memory):/;
+const URN_PREFIX = /^(?:ama|hrn|urn):(?:asset|mem|memory):/;
 
 /** The segment that separates the memory part from the asset id. */
 const SEPARATOR = ':assets:';
@@ -116,5 +117,5 @@ export function memoryUrnFromAssetUrn(assetUrn: string | null | undefined): stri
   // memory and must stay null.
   if (atoms.length < 2) return null;
 
-  return `hrn:mem:${atoms.join(':')}`;
+  return `${CANONICAL_SCHEME}:mem:${atoms.join(':')}`;
 }

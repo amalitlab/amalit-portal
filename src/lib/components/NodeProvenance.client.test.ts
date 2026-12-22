@@ -8,8 +8,8 @@ import NodeAuthorshipText from './NodeAuthorshipText.svelte';
 import NodeValidationBadge from './NodeValidationBadge.svelte';
 import { authorshipView, validationView, type NodeProvenance } from '$lib/node-provenance';
 
-const TASK = 'hrn:node:acme.com:ops:tasks:write-spec';
-const VALIDATOR = 'hrn:node:acme.com:ops:tasks:check-spec';
+const TASK = 'ama:node:acme.com:ops:tasks:write-spec';
+const VALIDATOR = 'ama:node:acme.com:ops:tasks:check-spec';
 const AT = '2026-09-27T10:00:00.000Z';
 
 const mounted: Array<Mounted<Record<string, unknown>>> = [];
@@ -70,7 +70,7 @@ describe('NodeProvenanceRows', () => {
     const line = q(target, 'authorship-task-unavailable')!;
     expect(line.textContent).toBe("Written with a task that isn't available to you");
     expect(target.querySelector('a')).toBeNull();
-    expect(target.textContent).not.toContain('hrn:');
+    expect(target.textContent).not.toContain('ama:');
   });
 
   it('a person renders the handle and, when the server gives one, their URN chip', async () => {
@@ -78,11 +78,11 @@ describe('NodeProvenanceRows', () => {
       ok: true,
       value: prov({ authorship: { kind: 'HUMAN', taskRef: null, taskRevision: null, human: { handle: 'dara', urn }, authoredAt: AT } }),
     });
-    let { target } = mount(NodeProvenanceRows, { result: human('hrn:user:dara'), revision: 5 });
+    let { target } = mount(NodeProvenanceRows, { result: human('ama:user:dara'), revision: 5 });
     await tick();
     const line = q(target, 'authorship-human')!;
     expect(line.textContent).toContain('Edited by @dara');
-    expect(line.querySelector('a')!.getAttribute('href')).toBe('/app/u/hrn:user:dara');
+    expect(line.querySelector('a')!.getAttribute('href')).toBe('/app/u/ama:user:dara');
     ({ target } = mount(NodeProvenanceRows, { result: human(null), revision: 5 }));
     await tick();
     expect(q(target, 'authorship-human')!.querySelector('a, code')).toBeNull(); // absent, never an empty chip

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { CANONICAL_SCHEME } from '$lib/urn/parse-urn';
   import { BRAND } from '$lib/brand';
   import { cellText } from '$lib/empty-cell';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
@@ -1572,7 +1573,7 @@
               {/each}
             </datalist>
             <datalist id="transfer-users">
-              {#if suggestOwnAccount && data.user?.handle}<option value={`hrn:user:${data.user.handle}`}>{t('memory-transfer.my-account', 'My account')}</option>{/if}
+              {#if suggestOwnAccount && data.user?.handle}<option value={`${CANONICAL_SCHEME}:user:${data.user.handle}`}>{t('memory-transfer.my-account', 'My account')}</option>{/if}
             </datalist>
             <p class="mt-1 text-xs text-zinc-500">{restrictedAdmin ? t('memory-transfer.destination-hint-admin', 'Enter the URN or ID of another person or of an organization you don\'t belong to.') : t('memory-transfer.destination-hint', 'Organization suggestions are shown above; you can enter another URN or ID. User transfers require your own account unless you are a platform administrator.')}</p>
           </div>

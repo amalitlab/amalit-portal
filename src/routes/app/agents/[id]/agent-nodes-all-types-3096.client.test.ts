@@ -27,7 +27,7 @@ const oldSchema = buildASTSchema(visit(parse(sdl), {
   InputValueDefinition: (field) => (field.name.value === 'allNodeTypes' ? null : undefined),
 }));
 
-const mem = (id: string, name: string) => ({ id, urn: `hrn:mem:x:${id}`, name, organizationId: null, visibility: 'PRIVATE' });
+const mem = (id: string, name: string) => ({ id, urn: `ama:mem:x:${id}`, name, organizationId: null, visibility: 'PRIVATE' });
 const memory = mem('mem-1', 'One');
 const row = (id: string, memoryId: string, nodeType: string) => ({
   id, memoryId, loc: `docs:${id}`, name: `Row ${id}`, tags: [], seq: 0, nodeType, description: null, isRunnable: false, outgoingEdges: [],
@@ -65,7 +65,7 @@ function server(doc: string, vars: { memoryIds?: string[]; limit?: number; offse
       if (f.name.value === 'node' && f.selectionSet?.selections.some((x) => x.kind === 'Field' && x.name.value === 'urn')) selectsUrn = true;
     },
   });
-  const answer = (n: (typeof stored)[number]) => (selectsUrn ? { ...n, urn: `hrn:node:x:${n.memoryId}:${n.loc}` } : n);
+  const answer = (n: (typeof stored)[number]) => (selectsUrn ? { ...n, urn: `ama:node:x:${n.memoryId}:${n.loc}` } : n);
   return Promise.resolve({
     findNodes: { hits: match.slice(offset, offset + (vars.limit ?? 100)).map((node) => ({ node: answer(node), score: null, vector: null })), total: match.length, passages: [], reason: null, degraded: null },
   });
@@ -136,9 +136,9 @@ describe('agent Nodes tab lists every node type (#3096)', () => {
   it('shows each row under its own memory\'s URN, the system memory included', async () => {
     const root = await openNodesTab();
     const chip = (id: string) => rows(root).find((r) => r.includes(`Row ${id}`))!.replace(/\s/g, '');
-    expect(chip('system')).toContain('hrn:node:x:mem-sys:docs:system');
+    expect(chip('system')).toContain('ama:node:x:mem-sys:docs:system');
     expect(chip('system')).not.toContain('mem-1:docs:system');
-    expect(chip('info')).toContain('hrn:node:x:mem-1:docs:info');
+    expect(chip('info')).toContain('ama:node:x:mem-1:docs:info');
   });
 
   it('keeps them in the tree as well as the table', async () => {

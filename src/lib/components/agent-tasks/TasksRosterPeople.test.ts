@@ -33,7 +33,7 @@ describe('the People section of the team report', () => {
   it('shows each person once: name, then the URN, with their open tasks and the age of each', () => {
     const body = html({ people: [person()], peopleTotal: 1, peopleTruncated: false });
     expect(body).toContain('Ada Lovelace');
-    expect(body).toContain('hrn:user:ada');
+    expect(body).toContain('ama:user:ada');
     expect(body).toContain('Fix the widget');
     expect(body).toContain('AT0.1.1');
     expect(body).toContain('1d 2h'); // 93600 s

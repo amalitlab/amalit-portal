@@ -117,7 +117,7 @@ describe('rendered memory rule management', () => {
 });
 
 describe('#1764 less-visible task warning on rule save', () => {
-  const urn = 'hrn:node:acme.com:tasks:review-author';
+  const urn = 'ama:node:acme.com:tasks:review-author';
   const warn = { code: 'TASK_LESS_VISIBLE', role: 'review', field: 'authorTask', taskUrn: urn, taskState: 'OK' };
   const saved = (warnings: unknown[]) => ({ ok: true, json: async () => ({ saved: true, warnings }) });
   const reloaded = { ok: true, json: async () => ({ value: { ...book, rules: [{ ...rule, revision: 8 }] } }) };
@@ -314,7 +314,7 @@ describe('#1764 less-visible task warning on rule save', () => {
 
 describe('portal#1761 grid search', () => {
   it('filters rulebook rows and restores them when cleared', () => {
-    const m = mount({ rules: [{ ...rule, authorTask: 'hrn:node:acme.com:private:secret-reference' }, { ...rule, id: 'r2', role: 'publish', enabled: false, writers: 'ADMIN', authorTask: null, authorTaskState: 'NONE' }] });
+    const m = mount({ rules: [{ ...rule, authorTask: 'ama:node:acme.com:private:secret-reference' }, { ...rule, id: 'r2', role: 'publish', enabled: false, writers: 'ADMIN', authorTask: null, authorTaskState: 'NONE' }] });
     expect(m.target.querySelectorAll('tbody tr')).toHaveLength(2);
     search(m.target, 'review');
     expect(m.target.querySelectorAll('tbody tr')).toHaveLength(1);

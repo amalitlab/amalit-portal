@@ -17,14 +17,14 @@ async function listProps(memories:unknown,extra:Record<string,unknown>={}){
 }
 it('a success identifies and links the created memory, and keeps the form open to show it',async()=>{
  const initial=await superValidate({},zod4(createAppMemorySchema),{id:'createAppMemory:a',errors:false});
- const created={id:'new-id',urn:'hrn:mem:acme.com:new-notes',name:'New notes'};
+ const created={id:'new-id',urn:'ama:mem:acme.com:new-notes',name:'New notes'};
  const posted={...initial,posted:true,message:{type:'success' as const,text:'Memory created.',created}};
  const m=mountComponent(AppMemoryCreate as never,{initial,hasAgent:true,result:{form:posted}} as never);
  try{await tick();const result=m.target.querySelector('[role=status]')!;
  expect(m.target.querySelector('[data-testid=app-memory-create]')).not.toBeNull();
  expect(result.textContent).toContain('New notes');
  expect(result.querySelector('a')?.getAttribute('href')).toBe('/app/memories/new-id');
- expect(result.querySelector('[title="hrn:mem:acme.com:new-notes"]')).not.toBeNull();
+ expect(result.querySelector('[title="ama:mem:acme.com:new-notes"]')).not.toBeNull();
  }finally{m.unmount();}
 });
 
@@ -33,7 +33,7 @@ it('a success identifies and links the created memory, and keeps the form open t
 // App holds. The Inactive badge keeps meaning "would this link count".
 it('says attaching gives no read beside the attached-memory list',async()=>{
  const rows=[
-  {id:'m1',urn:'hrn:mem:acme.com:m1',name:'First',class:'knowledge',appId:null,link:{active:true}},
+  {id:'m1',urn:'ama:mem:acme.com:m1',name:'First',class:'knowledge',appId:null,link:{active:true}},
  ];
  const m=mountComponent(AppMemories as never,await listProps(rows));
  try{await tick(2);
@@ -56,7 +56,7 @@ it('says attaching gives no read beside the attached-memory list',async()=>{
 // success result the server would send, and watches the SAME mounted form.
 it('an enhanced submit that succeeds keeps the same form in place and shows the created memory',async()=>{
  const initial=await superValidate({},zod4(createAppMemorySchema),{id:'createAppMemory:a',errors:false});
- const created={id:'new-id',urn:'hrn:mem:acme.com:new-notes',name:'New notes'};
+ const created={id:'new-id',urn:'ama:mem:acme.com:new-notes',name:'New notes'};
  const m=mountComponent(AppMemoryCreate as never,{initial,hasAgent:true,result:null} as never);
  try{await tick();
  const section=m.target.querySelector('[data-testid=app-memory-create]')!;
@@ -75,7 +75,7 @@ it('an enhanced submit that succeeds keeps the same form in place and shows the 
  expect(result).toBe(region);
  expect(result!.textContent).toContain('New notes');
  expect(result!.querySelector('a')?.getAttribute('href')).toBe('/app/memories/new-id');
- expect(result!.querySelector('[title="hrn:mem:acme.com:new-notes"]')).not.toBeNull();
+ expect(result!.querySelector('[title="ama:mem:acme.com:new-notes"]')).not.toBeNull();
  // the control: the form this result landed in is still the one the reader opened
  expect(m.target.querySelector('[data-testid=app-memory-create]')).toBe(section);
  }finally{m.unmount();resetKitAppliedResults();}
@@ -106,7 +106,7 @@ it('a submission that failed validation keeps the form open on its error',async(
 
 // The list shows each memory's class beside its name; a description is no longer a column.
 it('shows Name and Class columns, with each memory\'s class, and no Description',async()=>{
- const memories=[{id:'m1',urn:'hrn:mem:acme.com:m1',name:'First',class:'app',appId:'a'},{id:'m2',urn:'hrn:mem:acme.com:m2',name:'Second',class:'personal',appId:'a'}];
+ const memories=[{id:'m1',urn:'ama:mem:acme.com:m1',name:'First',class:'app',appId:'a'},{id:'m2',urn:'ama:mem:acme.com:m2',name:'Second',class:'personal',appId:'a'}];
  const m=mountComponent(AppMemories as never,await listProps(memories));
  try{await tick();
  const headers=[...m.target.querySelectorAll('th')].map(h=>h.textContent?.trim());
@@ -129,8 +129,8 @@ it('shows Name and Class columns, with each memory\'s class, and no Description'
 it('restores a saved view that names the retired Description column',async()=>{
  const initial=await superValidate({},zod4(createAppMemorySchema),{id:'createAppMemory:a',errors:false});
  const memories=[
-  {id:'m1',urn:'hrn:mem:acme.com:m1',name:'First',class:'app',appId:'a'},
-  {id:'m2',urn:'hrn:mem:acme.com:m2',name:'Second',class:'app',appId:'a'},
+  {id:'m1',urn:'ama:mem:acme.com:m1',name:'First',class:'app',appId:'a'},
+  {id:'m2',urn:'ama:mem:acme.com:m2',name:'Second',class:'app',appId:'a'},
  ];
  const staleView={sorting:[],columnFilters:[],globalFilter:'First',
   columnVisibility:{description:false},columnOrder:['description','name','urn'],columnSizing:{description:360,name:220},
@@ -181,7 +181,7 @@ it('restores a saved view that names the retired Description column',async()=>{
 // render tree — no testid or console.error hook needed.
 it('renders the storage-error family text when saving a view fails',async()=>{
  const initial=await superValidate({},zod4(createAppMemorySchema),{id:'createAppMemory:a',errors:false});
- const memories=[{id:'m1',urn:'hrn:mem:acme.com:m1',name:'First',class:'app',appId:'a'}];
+ const memories=[{id:'m1',urn:'ama:mem:acme.com:m1',name:'First',class:'app',appId:'a'}];
  const setItem=vi.spyOn(Storage.prototype,'setItem').mockImplementation(()=>{throw new Error('QuotaExceededError');});
  const prompt=vi.spyOn(window,'prompt').mockReturnValue('My view');
  let m:ReturnType<typeof mountComponent>|undefined;
@@ -258,11 +258,11 @@ it('a different refusal leaves the no-Agent note in place beside it',async()=>{
 // Adding an EXISTING memory: Add memory → Choose an existing memory → the user's own memories in the shared
 // picker → the attach form posts that memory through the App's primary Agent.
 describe('adding an existing memory', () => {
- const rows=[{id:'m1',urn:'hrn:mem:acme.com:m1',name:'First',class:'app',appId:'a'}];
+ const rows=[{id:'m1',urn:'ama:mem:acme.com:m1',name:'First',class:'app',appId:'a'}];
  const press=async(root:Element,label:string)=>{[...root.querySelectorAll('button')].find(b=>b.textContent?.trim()===label)!.click();await tick(3);};
  const fetchReply=(body:unknown,ok=true)=>vi.spyOn(globalThis,'fetch').mockResolvedValue({ok,json:async()=>body} as Response);
  it('opens the picker with the user\'s memories and posts the chosen one, sending no Agent',async()=>{
-  const get=fetchReply({kind:'ok',total:1,memories:[{id:'mine',urn:'hrn:mem:acme.com:mine',name:'My notes',visibility:'ORGANIZATION'}]});
+  const get=fetchReply({kind:'ok',total:1,memories:[{id:'mine',urn:'ama:mem:acme.com:mine',name:'My notes',visibility:'ORGANIZATION'}]});
   // the values the POST would carry, read when the submit happens, not after
   const posted:Record<string,string>[]=[];
   const submit=vi.spyOn(HTMLFormElement.prototype,'requestSubmit').mockImplementation(function(this:HTMLFormElement){posted.push(Object.fromEntries(new FormData(this) as never));});
@@ -299,7 +299,7 @@ describe('adding an existing memory', () => {
  });
  // portal#2635: an attach is a link, and the server ignores the Agent (agentRef is optional and ignored).
  it('offers the attach choice and opens the picker while the App has no Agent; only creating needs one',async()=>{
-  const get=fetchReply({kind:'ok',total:1,memories:[{id:'mine',urn:'hrn:mem:acme.com:mine',name:'My notes',visibility:null}]});
+  const get=fetchReply({kind:'ok',total:1,memories:[{id:'mine',urn:'ama:mem:acme.com:mine',name:'My notes',visibility:null}]});
   const m=mountComponent(AppMemories as never,await listProps(rows,{hasAgent:false}));
   try{await tick();
   await press(m.target,'Add memory');
@@ -315,7 +315,7 @@ describe('adding an existing memory', () => {
  });
  it('searches on the server as the user types, debounced, and pages on the server',async()=>{
   vi.useFakeTimers({shouldAdvanceTime:true});
-  const mem=(n:string)=>({id:n,urn:`hrn:mem:acme.com:${n}`,name:n,visibility:null});
+  const mem=(n:string)=>({id:n,urn:`ama:mem:acme.com:${n}`,name:n,visibility:null});
   const get=vi.spyOn(globalThis,'fetch').mockImplementation((async(url:string)=>{
    const q=new URL(url,'http://x').searchParams;
    const body=q.get('q')==='zed'?{kind:'ok',total:1,memories:[mem('zed-notes')]}
@@ -344,7 +344,7 @@ describe('adding an existing memory', () => {
  });
  it('never renders an earlier search\'s answer that resolves after a later one, and offers no pick while rows are stale',async()=>{
   vi.useFakeTimers({shouldAdvanceTime:true});
-  const mem=(n:string)=>({id:n,urn:`hrn:mem:acme.com:${n}`,name:n,visibility:null});
+  const mem=(n:string)=>({id:n,urn:`ama:mem:acme.com:${n}`,name:n,visibility:null});
   const pending:Record<string,(r:Response)=>void>={};
   const get=vi.spyOn(globalThis,'fetch').mockImplementation(((url:string)=>{
    const q=new URL(url,'http://x').searchParams.get('q')??'';
@@ -376,7 +376,7 @@ describe('adding an existing memory', () => {
  it('offers Try again on a failed read and reads the same page again',async()=>{
   const get=vi.spyOn(globalThis,'fetch')
    .mockResolvedValueOnce({ok:true,status:200,json:async()=>({kind:'failed',code:'FAILED'})} as Response)
-   .mockResolvedValue({ok:true,status:200,json:async()=>({kind:'ok',total:1,memories:[{id:'x',urn:'hrn:mem:acme.com:x',name:'Recovered',visibility:null}]})} as Response);
+   .mockResolvedValue({ok:true,status:200,json:async()=>({kind:'ok',total:1,memories:[{id:'x',urn:'ama:mem:acme.com:x',name:'Recovered',visibility:null}]})} as Response);
   const m=mountComponent(AppMemories as never,await listProps(rows));
   try{await tick();
   await press(m.target,'Add memory');
@@ -420,7 +420,7 @@ describe('adding an existing memory', () => {
 
 // portal#2674: detach a linked memory; an attachment that does not count right now is shown as what it is.
 describe('detaching a linked memory',()=>{
- const row=(id:string,link?:{active:boolean})=>({id,urn:`hrn:mem:acme.com:${id}`,name:id.toUpperCase(),class:'knowledge',appId:link?null:'a',...(link?{link}:{})});
+ const row=(id:string,link?:{active:boolean})=>({id,urn:`ama:mem:acme.com:${id}`,name:id.toUpperCase(),class:'knowledge',appId:link?null:'a',...(link?{link}:{})});
  const rows=[row('own'),row('on',{active:true}),row('off',{active:false})];
  const button=(root:ParentNode,label:string)=>[...root.querySelectorAll('button')].find(b=>b.textContent?.trim()===label) as HTMLButtonElement|undefined;
  it('offers Detach on each linked memory and on no other row',async()=>{
@@ -455,7 +455,7 @@ describe('detaching a linked memory',()=>{
   m.target.querySelector<HTMLButtonElement>('[data-testid=app-memory-detach][aria-label="Detach ON"]')!.click();await tick(3);
   const dialog=document.body.querySelector('[data-testid=app-memory-detach-dialog]')!;
   expect(dialog.textContent).toContain('ON');
-  expect(dialog.querySelector('[title="hrn:mem:acme.com:on"]')).not.toBeNull();
+  expect(dialog.querySelector('[title="ama:mem:acme.com:on"]')).not.toBeNull();
   expect(dialog.textContent).toContain('removes the attachment only');
   expect(posted).toEqual([]);
   button(dialog,'Cancel')!.click();await tick(3);
@@ -511,7 +511,7 @@ describe('detaching a linked memory',()=>{
 
 // portal#2680 blind P2: the outcome region shows the form submitted LAST, never an older message from another form.
 describe('the outcome region follows the latest submission',()=>{
- const link={id:'on',urn:'hrn:mem:acme.com:on',name:'ON',class:'knowledge',appId:null,link:{active:true}};
+ const link={id:'on',urn:'ama:mem:acme.com:on',name:'ON',class:'knowledge',appId:null,link:{active:true}};
  it('shows a detach refusal after an own-memory success, and a later attach result after a detach one',async()=>{
   const attachForm=await superValidate({memoryId:'x'},zod4(attachAppMemorySchema),{id:'attachAppMemory:a',errors:false});
   const detachForm=await superValidate({memoryId:'on'},zod4(detachAppMemorySchema),{id:'detachAppMemory:a',errors:false});

@@ -14,7 +14,7 @@ const record = (over: Record<string, unknown> = {}) => ({
   id: 'rec-1', kind: 'BIND', ordinal: 1, pointerLevel: 'APP_AGENT',
   servedAt: '2026-11-04T10:00:00.000Z', servedRevSeq: 7, provenanceRevSeq: 7, pruned: false,
   compiledContentHash: 'hash-abc', variables: { worker: 'wk' },
-  node: { urn: 'hrn:node:x:y:boot', name: 'Boot prompt' },
+  node: { urn: 'ama:node:x:y:boot', name: 'Boot prompt' },
   provenance: { items: [{ revSeq: 3, hash: 'ph-1', pruned: false }, { revSeq: 2, hash: 'ph-2', pruned: true }], total: 2, offset: 0 },
   lint: { items: [], total: 0, nextCursor: null },
   ...over,
@@ -75,7 +75,7 @@ describe('what a record shows', () => {
     expect(t).toContain('Values when served');
     expect(t).toContain('"worker": "wk"');
     expect(t).toContain('Boot prompt');
-    expect((m.target.querySelector('[data-testid="served-node"]')?.textContent ?? '').replace(/\s/g, '')).toContain('hrn:node:x:y:boot'); // chip text is spaced
+    expect((m.target.querySelector('[data-testid="served-node"]')?.textContent ?? '').replace(/\s/g, '')).toContain('ama:node:x:y:boot'); // chip text is spaced
     expect(t).toContain('Current warnings');
     expect(t).toMatch(/not when it was served/);
   });
@@ -91,7 +91,7 @@ describe('what a record shows', () => {
     const m = show(() => ok(page([record({ node: null })])));
     await settle();
     expect(m.target.querySelector('[data-testid="served-node"]')).toBeNull();
-    expect(m.target.querySelector('[data-testid="served-provenance"]')!.textContent).not.toMatch(/hrn:/);
+    expect(m.target.querySelector('[data-testid="served-provenance"]')!.textContent).not.toMatch(/ama:/);
     expect(m.target.querySelector('[data-testid="served-provenance"] [data-urn], [data-testid="served-provenance"] button')).toBeNull();
   });
 

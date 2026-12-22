@@ -11,7 +11,7 @@ beforeEach(() => {
   mockRequest.mockResolvedValue({
     effectiveAccess: {
       user: { id: 'user-1', handle: 'holger', name: null, email: null },
-      resourceUrn: 'hrn:memory:hadronmemory.com::demo',
+      resourceUrn: 'ama:memory:hadronmemory.com::demo',
       resourceKind: 'memory',
       role: 'OWNER',
       canRead: true,
@@ -60,7 +60,7 @@ describe('access check command action', () => {
     const result = await run({
       _kind: 'accessCheck',
       user: '@holger',
-      resource: 'hrn:memory:hadronmemory.com::demo',
+      resource: 'ama:memory:hadronmemory.com::demo',
     });
 
     expect(result).toMatchObject({ result: { resourceKind: 'memory' } });
@@ -69,8 +69,8 @@ describe('access check command action', () => {
       message: { type: 'success', text: 'Access check complete.' },
     });
     expect(mockRequest).toHaveBeenCalledWith(EFFECTIVE_ACCESS_QUERY, {
-      user: 'hrn:user:holger',
-      resource: 'hrn:memory:hadronmemory.com::demo',
+      user: 'ama:user:holger',
+      resource: 'ama:memory:hadronmemory.com::demo',
     });
   });
 
@@ -87,7 +87,7 @@ describe('access check command action', () => {
     const result = await run({
       _kind: 'mergeNode',
       user: '@holger',
-      resource: 'hrn:memory:hadronmemory.com::demo',
+      resource: 'ama:memory:hadronmemory.com::demo',
     });
 
     expect(result).toMatchObject({ status: 400 });
@@ -103,7 +103,7 @@ describe('access check command action', () => {
     const result = await run({
       _kind: 'accessCheck',
       user: '@holger',
-      resource: 'hrn:memory:hadronmemory.com::demo',
+      resource: 'ama:memory:hadronmemory.com::demo',
     });
 
     expect(result).toMatchObject({ status: 403 });
@@ -117,7 +117,7 @@ describe('access check command action', () => {
 describe('a reference to another server (portal#2967 site 5)', () => {
   it('answers 400 with the shared copy, never the server prose or the unqualified copy', async () => {
     mockRequest.mockRejectedValueOnce({ response: { errors: [{ message: 'server prose about @instance', extensions: { code: 'FEDERATION_NOT_SUPPORTED' } }] } });
-    const result = await run({ _kind: 'accessCheck', user: '@holger', resource: 'hrn:memory:hadronmemory.com:demo@other.example' });
+    const result = await run({ _kind: 'accessCheck', user: '@holger', resource: 'ama:memory:hadronmemory.com:demo@other.example' });
     expect(result).toMatchObject({ status: 400 });
     expect(superFormFrom(result)?.message).toEqual({ type: 'error', text: 'References to another Amalit server are not supported yet.' });
   });

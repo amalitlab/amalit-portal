@@ -31,7 +31,7 @@ const LONG_DESCRIPTION = LONG64 + 'D'.repeat(40);
 // portal#2512: the bundled-agents Role and Bundled-via cells hold an unbroken 64-char value.
 const LONG_ROLE = 'LongFixtureRoleWithFortyUnbrokenCharacters' + 'R'.repeat(22); // 64
 const LONG_VIA = 'LongFixtureViaAppNameWithFortyUnbrokenCharacters' + 'V'.repeat(16); // 64
-const LONG_URN = 'hrn:agent:example.test:fixture:' + 'u'.repeat(28);
+const LONG_URN = 'ama:agent:example.test:fixture:' + 'u'.repeat(28);
 export const PAGE_FIXTURE_VALUES = { LONG64, LONG_FIELD, LONG_LOC, LONG_TARGET_LOC, ID32, LONG_ACTOR, LONG_INFO, LONG_DESCRIPTION, LONG_ROLE, LONG_VIA, LONG_URN, LONG_EDGE_NAME };
 
 /**
@@ -75,12 +75,12 @@ export async function mountOverflowFixture(target: HTMLElement, kind: string) {
     ]);
     const shares = [{
       role: 'reader' as const, createdAt: '1789430400000', updatedAt: null, endsAt: null, ended: false,
-      grantee: { id: 'u-grantee', urn: 'hrn:user:example.test:fixture:grantee', handle: 'grantee', name: 'Grantee', email: null, avatarUrl: null },
-      grantor: { id: 'u-grantor', urn: 'hrn:user:example.test:fixture:grantor', handle: 'grantor', name: 'Grantor', email: null },
+      grantee: { id: 'u-grantee', urn: 'ama:user:example.test:fixture:grantee', handle: 'grantee', name: 'Grantee', email: null, avatarUrl: null },
+      grantor: { id: 'u-grantor', urn: 'ama:user:example.test:fixture:grantor', handle: 'grantor', name: 'Grantor', email: null },
     }];
     const { default: Page } = await import('../../../routes/app/memories/[id]/share/+page.svelte');
     const data = {
-      shareMemory: { id: 'mem-fixture', name: 'Fixture memory', urn: 'hrn:mem:example.test:fixture-memory', class: 'personal', userId: 'u-owner', shareable: true, canSeeShares: true, shares },
+      shareMemory: { id: 'mem-fixture', name: 'Fixture memory', urn: 'ama:mem:example.test:fixture-memory', class: 'personal', userId: 'u-owner', shareable: true, canSeeShares: true, shares },
       shares, user: { id: 'u-owner', handle: 'owner', roles: [] }, createForm, roleForm, revokeForm, endForm,
     };
     const instance = mount(Page as never, { target, props: { data, form: null } as never });
@@ -96,9 +96,9 @@ export async function mountOverflowFixture(target: HTMLElement, kind: string) {
       kind === 'agents-mine'
         ? { agents: [{ id: 'agent-fixture', name: LONG64, urn: LONG_URN, description: '', memoryItems: [], systemMemoryId: null, visibility: 'PERSONAL' as const }], loadFailed: false }
         : kind === 'memories-mine'
-          ? { memories: [{ id: 'mem-fixture', name: LONG64, urn: 'hrn:mem:example.test:fixture-memory', class: 'knowledge' }], loadFailed: false, sharedMemories: [], sharedLoadFailed: false, impersonating: null }
+          ? { memories: [{ id: 'mem-fixture', name: LONG64, urn: 'ama:mem:example.test:fixture-memory', class: 'knowledge' }], loadFailed: false, sharedMemories: [], sharedLoadFailed: false, impersonating: null }
           // portal#2508: the "shared with me" tab. The caller clicks the real tab after mount.
-          : { memories: [], loadFailed: false, sharedMemories: [{ id: 'shared-fixture', name: LONG64, urn: 'hrn:mem:example.test:fixture-shared-memory', class: 'knowledge', myShare: { role: 'reader', grantor: { handle: 'grantor', name: null } } }], sharedLoadFailed: false, impersonating: null };
+          : { memories: [], loadFailed: false, sharedMemories: [{ id: 'shared-fixture', name: LONG64, urn: 'ama:mem:example.test:fixture-shared-memory', class: 'knowledge', myShare: { role: 'reader', grantor: { handle: 'grantor', name: null } } }], sharedLoadFailed: false, impersonating: null };
     const instance = mount(Page as never, { target, props: { data, form: null } as never });
     return () => unmount(instance);
   }
@@ -109,10 +109,10 @@ export async function mountOverflowFixture(target: HTMLElement, kind: string) {
     const base = await pageData('fixture-agent', { mentionOnly: false });
     const data = {
       ...base,
-      navOrgs: [{ id: 'o-fixture', name: 'FixtureOrg' + 'O'.repeat(30), urn: 'hrn:org:example.test:fixture-org' }],
+      navOrgs: [{ id: 'o-fixture', name: 'FixtureOrg' + 'O'.repeat(30), urn: 'ama:org:example.test:fixture-org' }],
       installedApps: [
-        { id: 'app-fixture', name: LONG64, urn: 'hrn:app:example.test:fixture:app-fixture', orgId: 'o-fixture' },
-        { id: 'app-personal', name: 'Personal App', urn: 'hrn:app:example.test:fixture:app-personal', orgId: null },
+        { id: 'app-fixture', name: LONG64, urn: 'ama:app:example.test:fixture:app-fixture', orgId: 'o-fixture' },
+        { id: 'app-personal', name: 'Personal App', urn: 'ama:app:example.test:fixture:app-personal', orgId: null },
       ],
       bundledAgents: [{ id: 'bundled-fixture', name: LONG64, urn: LONG_URN, personaRole: LONG_ROLE, via: LONG_VIA, description: LONG_DESCRIPTION }],
       bundleCandidates: [],
@@ -138,7 +138,7 @@ export async function mountOverflowFixture(target: HTMLElement, kind: string) {
   if (kind === 'alarms') {
     setStubPage('http://localhost/app/apps/fixture/tasks?view=alarms&alarmBefore=fixture-page-boundary', { appId: 'fixture' });
     const instance = mount(TasksAlarms, { target, props: {
-      alarms: { kind: 'ok', value: { nextBefore: null, alarms: [{ id: 'fixture-alarm', type: 'stall.no-progress', severity: 'ALARM', taskId: 'fixture-task', createdAt: date, subjectWorker: { kind: 'WORKER', id: 'fixture-worker', name: 'LongWorkerNameWithFortyUnbrokenCharactersAB', urn: 'hrn:worker:example.test:fixture:worker' }, acknowledgedAt: null, acknowledgedBy: null, wakes: [] }] } },
+      alarms: { kind: 'ok', value: { nextBefore: null, alarms: [{ id: 'fixture-alarm', type: 'stall.no-progress', severity: 'ALARM', taskId: 'fixture-task', createdAt: date, subjectWorker: { kind: 'WORKER', id: 'fixture-worker', name: 'LongWorkerNameWithFortyUnbrokenCharactersAB', urn: 'ama:worker:example.test:fixture:worker' }, acknowledgedAt: null, acknowledgedBy: null, wakes: [] }] } },
       filter: 'in-effect', refs: { 'fixture-task': { id: 'fixture-task', handle: 'AT0.1234.5678.9012', title: 'LongTaskTitleWithFortyUnbrokenCharactersABC' } }, basePath: '/app/apps/fixture',
     } });
     return () => unmount(instance);
@@ -172,7 +172,7 @@ export async function mountOverflowFixture(target: HTMLElement, kind: string) {
   }
   const instance = mount(AppRunsTable, { target, props: { appRef: 'fixture', initial: {
     page: 1, total: 1, statuses: [], sort: 'createdAt', dir: 'desc', failed: false, explicitState: true,
-    runs: [{ id: 'fixture-run', appId: 'fixture', organizationId: 'fixture-org', agentId: null, userId: null, triggerKind: 'MANUAL', triggerId: null, entryNodeUrn: 'hrn:node:example.test:fixture:forty-character-unbroken-loc-ABCDEFGHIJKLMN', eventData: null, policy: null, budgetTokens: null, budgetActions: null, status: 'COMPLETED', curNodeUrn: null, parentRunId: null, failure: { code: 'AUTOMATION_UNADOPTED' }, timeoutMs: null, attempts: 1, startedAt: date, finishedAt: '2026-11-01T02:04:39Z', createdAt: date, createdBy: null }],
+    runs: [{ id: 'fixture-run', appId: 'fixture', organizationId: 'fixture-org', agentId: null, userId: null, triggerKind: 'MANUAL', triggerId: null, entryNodeUrn: 'ama:node:example.test:fixture:forty-character-unbroken-loc-ABCDEFGHIJKLMN', eventData: null, policy: null, budgetTokens: null, budgetActions: null, status: 'COMPLETED', curNodeUrn: null, parentRunId: null, failure: { code: 'AUTOMATION_UNADOPTED' }, timeoutMs: null, attempts: 1, startedAt: date, finishedAt: '2026-11-01T02:04:39Z', createdAt: date, createdBy: null }],
   } } });
   return () => unmount(instance);
 }

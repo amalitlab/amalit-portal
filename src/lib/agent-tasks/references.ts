@@ -1,5 +1,6 @@
 import { t } from '$lib/i18n/t';
 import { composeUrnV2, parseUrnV2 } from '$lib/urn/parse-urn';
+import { hasUrnType, sameUrn } from '$lib/urn/scheme';
 import { sameAppTaskHandle, taskHref } from './handle';
 import { sourceKind } from './status';
 
@@ -78,7 +79,7 @@ const FORMAT_CHAR = /\p{Cf}/u;
 
 /** A node URN, exactly: `hrn:node:…` that parses as one and spells itself (the NODE field's shape check). */
 export function isNodeUrn(value: string): boolean {
-  if (!value.startsWith('hrn:node:') || /\s/.test(value) || FORMAT_CHAR.test(value)) return false;
+  if (!hasUrnType(value, 'node') || /\s/.test(value) || FORMAT_CHAR.test(value)) return false;
   return canonicalUrnType(value) === 'node';
 }
 
@@ -89,7 +90,7 @@ function canonicalUrnType(value: string): string | null {
     // The same recomposition Urn.svelte draws and links.
     const urn = composeUrnV2(p.type, p.root, ...p.segments);
     const back = p.fragment ? `${urn}#${p.fragment}` : urn;
-    return back === value ? p.type : null;
+    return sameUrn(back, value) ? p.type : null;
   } catch {
     return null;
   }

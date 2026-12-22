@@ -8,6 +8,7 @@ import { customisationRefusalLead } from '$lib/install-customisation';
 import { extractGqlErrorCode, extractGqlErrorExtensions } from './gqlError';
 import { APPROVE_NODE_MUTATION, CREATE_NODE_MUTATION, INSTALL_MEMORY_QUERY } from './queries';
 import { readCompiled } from './boot-source';
+import { sameUrn } from '$lib/urn/scheme';
 type Client = Pick<GraphQLClient, 'request'>;
 export const INSTALL_COMPILE = /* GraphQL */ `mutation CompileAppInstall($appRef: String!, $agentRef: String!) { compileAppAgentBootPrompt(appRef: $appRef, agentRef: $agentRef) { revNo node { id urn revision approvalStatus { state } } } }`;
 export const WORKER_COMPILE = /* GraphQL */ `mutation CompileWorkerInstall($workerRef: ID!, $setPointer: Boolean!) { compileWorkerBootPrompt(workerRef: $workerRef, setPointer: $setPointer) { revNo node { id urn revision approvalStatus { state } } } }`;
@@ -80,7 +81,7 @@ export async function readInstallPrompt(client: Client, owner: CompileOwner, wit
       }
     } catch { compiledReadFailed = true; }
   }
-  return { key, serve: await served, source, canStart, compiled, compiledReadFailed, pointerMatches: compiled ? pointer === compiled.id || pointer === compiled.urn : null };
+  return { key, serve: await served, source, canStart, compiled, compiledReadFailed, pointerMatches: compiled ? pointer === compiled.id || sameUrn(pointer, compiled.urn) : null };
 }
 export type InstallIntent = { intent: 'compile' | 'approve' | 'start'; nodeId?: string; revision?: number };
 export async function writeInstallPrompt(client: Client, owner: CompileOwner, input: InstallIntent) {
@@ -130,7 +131,7 @@ export async function writeInstallPrompt(client: Client, owner: CompileOwner, in
   let pointer = '';
   if (owner.level === 'worker') {
     pointer = ` ${t('boot.install.pointer-unchanged', 'The worker’s pointer wasn’t changed.')}`;
-    try { const current = await installIdentity(client, owner); if (current.pointer !== result.node.id && current.pointer !== result.node.urn) pointer += ` ${t('boot.install.not-pointed', 'This worker isn’t pointed at it yet.')}`; } catch { /* no inference on failed read */ }
+    try { const current = await installIdentity(client, owner); if (current.pointer !== result.node.id && !sameUrn(current.pointer, result.node.urn)) pointer += ` ${t('boot.install.not-pointed', 'This worker isn’t pointed at it yet.')}`; } catch { /* no inference on failed read */ }
   }
   // Approval describes the returned compiled revision, never the independently read serve target.
   // A concurrent newer revision or unavailable state must not be called unapproved.

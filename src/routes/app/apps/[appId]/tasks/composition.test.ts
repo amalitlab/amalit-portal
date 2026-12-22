@@ -12,8 +12,8 @@ vi.mock('$app/environment', () => ({ browser: false, dev: false, building: false
 import Page from './+page.svelte';
 import { parseTaskView } from '$lib/agent-tasks/views';
 
-const app = { id: 'app-1', name: 'Team', urn: 'hrn:app:acme.com:team', organizationId: null };
-const party = (id: string, name: string) => ({ id, kind: 'WORKER' as const, name, urn: `hrn:worker:acme.com:team:${id}` });
+const app = { id: 'app-1', name: 'Team', urn: 'ama:app:acme.com:team', organizationId: null };
+const party = (id: string, name: string) => ({ id, kind: 'WORKER' as const, name, urn: `ama:worker:acme.com:team:${id}` });
 const member = (id: string, name: string, over: Record<string, unknown> = {}) => ({
   worker: party(id, name), role: 'engineer', family: 'claude', bound: true, liveSession: true, state: 'AVAILABLE', ...over,
 });
@@ -75,16 +75,16 @@ describe('lanes', () => {
 
   it('names each coordinator with a canonical URN, flags a retired one, and shows null as Unassigned', () => {
     const html = page(ok(lanes));
-    expect(html).toContain('hrn:worker:acme.com:team:z');
-    expect(html).toContain('hrn:worker:acme.com:team:c');
-    expect(html).toContain('hrn:worker:acme.com:team:w1');
+    expect(html).toContain('ama:worker:acme.com:team:z');
+    expect(html).toContain('ama:worker:acme.com:team:c');
+    expect(html).toContain('ama:worker:acme.com:team:w1');
     expect(html).toContain('(retired)');
     // Cleo is the only retired coordinator: marked on her lane row and on her one worker's Reports to, nowhere else.
     expect(html.match(/\(retired\)/g)).toHaveLength(2);
     expect(html).toMatch(/data-lane="c"[\s\S]*?\(retired\)/);
     expect(html).not.toMatch(/data-lane="z"[^>]*>(?:(?!data-lane=)[\s\S])*?\(retired\)/);
     expect(html).toContain('Unassigned');
-    expect(html).not.toMatch(/hrn:worker:acme.com:team:null|hrn:worker:acme.com:team:undefined/);
+    expect(html).not.toMatch(/ama:worker:acme.com:team:null|ama:worker:acme.com:team:undefined/);
   });
 
   it('shows null role and null family as their own buckets, not a guessed default', () => {

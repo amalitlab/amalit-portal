@@ -24,7 +24,7 @@ afterEach(() => {
   window.history.replaceState({}, '', '/');
 });
 
-const agent = { id: 'ag1', urn: 'hrn:agent:acme.com:scribe', name: 'Scribe', personaRole: 'writer' };
+const agent = { id: 'ag1', urn: 'ama:agent:acme.com:scribe', name: 'Scribe', personaRole: 'writer' };
 
 async function mountProfile(over: { app?: Record<string, unknown>; data?: Record<string, unknown>; tab?: string | null } = {}) {
   const tab = over.tab === undefined ? 'profile' : over.tab;
@@ -39,10 +39,10 @@ async function mountProfile(over: { app?: Record<string, unknown>; data?: Record
       organizationId: 'o1', description: 'Where the team works.', createdAt: '2026-01-02T03:04:05.000Z',
       updatedAt: '2026-02-03T04:05:06.000Z', expiresAt: '2027-03-04T05:06:07.000Z', memberCount: 4,
       agentId: 'ag1', agent: { ...agent, installationPolicy: { memberRoles: [], maxMembers: 'unlimited' } },
-      installedAgentUrn: 'hrn:agent:acme.com:team::scribe', agents: [agent, { ...agent, id: 'ag2', urn: 'hrn:agent:acme.com:critic', name: 'Critic' }],
+      installedAgentUrn: 'ama:agent:acme.com:team::scribe', agents: [agent, { ...agent, id: 'ag2', urn: 'ama:agent:acme.com:critic', name: 'Critic' }],
       ...over.app,
     },
-    org: { id: 'o1', name: 'Acme', urn: 'hrn:org:acme.com' },
+    org: { id: 'o1', name: 'Acme', urn: 'ama:org:acme.com' },
     initialTab: tab, canManageApp: true,
     ...over.data,
   };
@@ -70,16 +70,16 @@ describe('App Profile tab (#2241)', () => {
     expect(text).toContain('Team');
     // The Urn chip splits the URN into segments; its title carries the whole value.
     const urns = [...p.querySelectorAll('[title]')].map((el) => el.getAttribute('title'));
-    expect(urns).toContain('hrn:app:acme.com:team');
+    expect(urns).toContain('ama:app:acme.com:team');
     expect(text).toContain('Where the team works.');
     // portal#2249: the Type row shows the label (the Settings option text), not the raw enum.
     expect(text).toContain('💻 Workstation');
     expect(text).toContain('Acme');
     expect(text).toContain('Scribe');
     // The Agent's own URN (the link target), not the install-chain URN, which is a different entity.
-    expect(urns).toContain('hrn:agent:acme.com:scribe');
+    expect(urns).toContain('ama:agent:acme.com:scribe');
     // The owner organization shows its URN too, not just a linked name.
-    expect(urns).toContain('hrn:org:acme.com');
+    expect(urns).toContain('ama:org:acme.com');
     expect(p.querySelector('a[href="/app/orgs/o1"]')).not.toBeNull();
     expect(p.querySelector('a[href="/app/agents/ag1"]')).not.toBeNull();
     // member count 4, linked agents 2, each next to its label
@@ -91,7 +91,7 @@ describe('App Profile tab (#2241)', () => {
     const p = panel(await mountProfile({ data: { org: null } }))!;
     expect(p.querySelector('a[href^="/app/orgs/"]')).toBeNull();
     const urns = [...p.querySelectorAll('[title]')].map((el) => el.getAttribute('title'));
-    expect(urns).not.toContain('hrn:org:acme.com');
+    expect(urns).not.toContain('ama:org:acme.com');
   });
 
   it('shows "—" for a missing description and expiry', async () => {

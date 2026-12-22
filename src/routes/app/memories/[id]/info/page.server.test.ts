@@ -19,10 +19,10 @@ import { load, type MemoryOwnerAttribution } from './+page.server';
 const member = {
   id: 'org-1',
   name: 'Member Org',
-  urn: 'hrn:org:member.test',
+  urn: 'ama:org:member.test',
   members: [{ id: 'membership', role: 'ADMIN', user: { id: 'u1' } }],
 };
-const publicOrg = { id: 'org-1', name: 'Public Org', urn: 'hrn:org:public.test' };
+const publicOrg = { id: 'org-1', name: 'Public Org', urn: 'ama:org:public.test' };
 
 beforeEach(() => {
   mockRequest.mockReset();
@@ -42,7 +42,7 @@ function ev(opts: {
     parent: async () => ({
       graph: {
         id: 'mem-1',
-        urn: opts.memoryUrn === undefined ? 'hrn:mem:acme.com:docs' : opts.memoryUrn,
+        urn: opts.memoryUrn === undefined ? 'ama:mem:acme.com:docs' : opts.memoryUrn,
         name: 'Docs',
         class: opts.memoryClass ?? 'org',
         agent: opts.agent ?? null,
@@ -67,7 +67,7 @@ describe('memory Info owner attribution (#1846 slice A)', () => {
   it('uses the member identity without another organization lookup', async () => {
     const data = await infoData(ev({ org: member }));
     expect(data.ownerAttribution).toEqual({
-      id: 'org-1', name: 'Member Org', urn: 'hrn:org:member.test', source: 'member',
+      id: 'org-1', name: 'Member Org', urn: 'ama:org:member.test', source: 'member',
     });
     expect(data.ownerAttribution).not.toBe(member);
     expect(data.ownerAttribution).not.toHaveProperty('members');
@@ -78,14 +78,14 @@ describe('memory Info owner attribution (#1846 slice A)', () => {
   it('keeps member attribution for a legacy memory URN', async () => {
     const data = await infoData(ev({ org: member, memoryUrn: 'acme.com::docs' }));
     expect(data.ownerAttribution).toEqual({
-      id: 'org-1', name: 'Member Org', urn: 'hrn:org:member.test', source: 'member',
+      id: 'org-1', name: 'Member Org', urn: 'ama:org:member.test', source: 'member',
     });
     expect(mockRequest).not.toHaveBeenCalled();
   });
 
   it('uses the known organization id for public attribution when a legacy URN has no v2 fallback', async () => {
     mockRequest.mockResolvedValue({ publicOrganization: publicOrg });
-    const data = await infoData(ev({ memoryUrn: 'hrn:memory:acme.com::docs' }));
+    const data = await infoData(ev({ memoryUrn: 'ama:memory:acme.com::docs' }));
     expect(data.ownerAttribution).toEqual({ ...publicOrg, source: 'public' });
     expect(mockRequest).toHaveBeenCalledExactlyOnceWith(MEMORY_OWNER_PUBLIC_ORG_QUERY, { ref: 'org-1' });
   });
@@ -98,7 +98,7 @@ describe('memory Info owner attribution (#1846 slice A)', () => {
   });
 
   it('preserves disclosed member attribution when member hydration fails', async () => {
-    const organization = { id: 'org-1', name: 'Member Org', urn: 'hrn:org:member.test' };
+    const organization = { id: 'org-1', name: 'Member Org', urn: 'ama:org:member.test' };
     const data = await infoData(ev({ organization, orgReadFailed: true }));
     expect(data.ownerAttribution).toEqual({ ...organization, source: 'member' });
     expect(MEMORY_FIELDS).toContain('organization { id name }');
@@ -125,15 +125,15 @@ describe('memory Info owner attribution (#1846 slice A)', () => {
       if (publicThrows) mockRequest.mockImplementation(async () => { throw new Error('denied'); });
       else mockRequest.mockResolvedValue({ publicOrganization: null });
       const data = await infoData(ev());
-      expect(data.ownerAttribution).toEqual({ urn: 'hrn:org:acme.com', source: 'memory-urn' });
+      expect(data.ownerAttribution).toEqual({ urn: 'ama:org:acme.com', source: 'memory-urn' });
       expect(data.ownerAttribution).not.toHaveProperty('name');
     },
   );
 
   it('fails closed to no attribution for malformed or missing memory identity', async () => {
     mockRequest.mockResolvedValue({ publicOrganization: null });
-    expect((await infoData(ev({ memoryUrn: 'hrn:node:acme.com:docs:tasks:one' }))).ownerAttribution).toBeNull();
-    expect((await infoData(ev({ memoryUrn: 'hrn:mem:acme.com:docs:extra' }))).ownerAttribution).toBeNull();
+    expect((await infoData(ev({ memoryUrn: 'ama:node:acme.com:docs:tasks:one' }))).ownerAttribution).toBeNull();
+    expect((await infoData(ev({ memoryUrn: 'ama:mem:acme.com:docs:extra' }))).ownerAttribution).toBeNull();
     expect((await infoData(ev({ memoryUrn: 'urn:mem:acme.com:docs:extra' }))).ownerAttribution).toBeNull();
     expect((await infoData(ev({ memoryUrn: 'not-a-memory-urn' }))).ownerAttribution).toBeNull();
     expect((await infoData(ev({ memoryUrn: null }))).ownerAttribution).toBeNull();
@@ -161,7 +161,7 @@ describe('memory Info owner attribution (#1846 slice A)', () => {
 
   it('returns no attribution for an org-anchored personal memory with a legacy URN when public attribution is unavailable', async () => {
     mockRequest.mockResolvedValue({ publicOrganization: null });
-    const data = await infoData(ev({ memoryClass: 'personal', memoryUrn: 'hrn:memory:acme.com::docs' }));
+    const data = await infoData(ev({ memoryClass: 'personal', memoryUrn: 'ama:memory:acme.com::docs' }));
     expect(data.ownerAttribution).toBeNull();
     expect(mockRequest).toHaveBeenCalledExactlyOnceWith(MEMORY_OWNER_PUBLIC_ORG_QUERY, { ref: 'org-1' });
   });
@@ -187,7 +187,7 @@ describe('personal memory access (#1848)', () => {
   function pev(userId: string | null, viewer: string | null) {
     return {
       parent: async () => ({
-        graph: { id: 'mem-1', urn: 'hrn:mem:u:p', name: 'P', class: 'personal', agent: null, organizationId: null, userId },
+        graph: { id: 'mem-1', urn: 'ama:mem:u:p', name: 'P', class: 'personal', agent: null, organizationId: null, userId },
         org: null,
         orgReadFailed: false,
       }),

@@ -4,12 +4,12 @@
 import { mount } from 'svelte';
 import QuestionsPage from '../../../routes/app/apps/[appId]/questions/+page.svelte';
 
-const app = { id: 'app-1', name: 'Product Team with a fairly long App name', urn: 'hrn:app:hadronmemory.com:hadron-dev-team', organizationId: null };
+const app = { id: 'app-1', name: 'Product Team with a fairly long App name', urn: 'ama:app:hadronmemory.com:hadron-dev-team', organizationId: null };
 const person = (id: string, name: string) => ({ id, name, handle: name.toLowerCase() });
-const worker = { id: 'w1', name: 'Beryl', urn: 'hrn:worker:hadronmemory.com:hadron-dev-team:beryl' };
-const longWorker = { id: 'w2', name: 'A worker with a very long display name', urn: 'hrn:worker:hadronmemory.com:hadron-dev-team:a-worker-with-an-unbroken-and-very-long-slug-that-keeps-going-and-going' };
+const worker = { id: 'w1', name: 'Beryl', urn: 'ama:worker:hadronmemory.com:hadron-dev-team:beryl' };
+const longWorker = { id: 'w2', name: 'A worker with a very long display name', urn: 'ama:worker:hadronmemory.com:hadron-dev-team:a-worker-with-an-unbroken-and-very-long-slug-that-keeps-going-and-going' };
 const row = (n: number, over: Record<string, unknown> = {}) => ({
-  id: `q${n}`, urn: `hrn:node:hadronmemory.com:hadron-dev-team:questions:q-${n}`, portalUrl: `https://us.amalit.ai/app/u/q-${n}`,
+  id: `q${n}`, urn: `ama:node:hadronmemory.com:hadron-dev-team:questions:q-${n}`, portalUrl: `https://us.amalit.ai/app/u/q-${n}`,
   code: `Q-${n}`, title: 'Should the release wait for the migration to finish on every region before we announce it?', state: 'OPEN', answered: false,
   priority: 'HIGH', tier: 'DEFAULT', askedAt: '2026-11-20T10:00:00Z', answeredAt: null, revSeq: 1, answer: null,
   effectiveAssignee: person('u2', 'Bob'), askedBy: { user: null, worker, app: null }, ...over,
@@ -18,12 +18,12 @@ const ok = (items: unknown[], total = items.length) => ({ kind: 'ok', value: { t
 const nav = (count: number, total: number) => ({ offset: 0, count, total, previousHref: null, nextHref: count < total ? '/app/apps/app-1/questions?offset=50' : null });
 const people = { people: [person('u1', 'Ada'), person('u2', 'Bob')], withheld: false, failed: false };
 const LOG = {
-  id: 'l1', urn: 'hrn:node:hadronmemory.com:hadron-dev-team:questions', name: 'Questions', memoryId: 'm1', prefix: 'Q', portalUrl: 'https://us.amalit.ai/app/u/q',
+  id: 'l1', urn: 'ama:node:hadronmemory.com:hadron-dev-team:questions', name: 'Questions', memoryId: 'm1', prefix: 'Q', portalUrl: 'https://us.amalit.ai/app/u/q',
   defaultDeciders: [person('u1', 'Ada'), person('u2', 'A person with a very long display name that keeps going'), person('u3', 'Cleo')], eligibleDeciders: [], revSeq: 1,
 };
 const memories = [
-  { id: 'm1', name: 'Team notes and runbooks with a rather long memory name', urn: 'hrn:mem:hadronmemory.com:team-notes-and-runbooks-with-a-rather-long-memory-name' },
-  { id: 'm2', name: 'Runbooks', urn: 'hrn:mem:hadronmemory.com:runbooks' },
+  { id: 'm1', name: 'Team notes and runbooks with a rather long memory name', urn: 'ama:mem:hadronmemory.com:team-notes-and-runbooks-with-a-rather-long-memory-name' },
+  { id: 'm2', name: 'Runbooks', urn: 'ama:mem:hadronmemory.com:runbooks' },
 ];
 const setup = { memories, deciders: { people: [person('u1', 'Ada'), person('u2', 'A person with a very long display name that keeps going'), person('u3', 'Cleo')], fixed: false }, viewer: person('u1', 'Ada') };
 const filter = { status: 'pending', assignee: { kind: 'me' }, sort: 'priority', priority: [], offset: 0 };

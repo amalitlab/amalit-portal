@@ -11,7 +11,7 @@ import { memorySubscriptionSchema, memoryUnsubscribeSchema } from '../../../rout
 type PageProps = ComponentProps<typeof Page>;
 
 /** The URN the chip must read; the runner looks for it by this exact text. */
-export const ORG_URN = 'hrn:org:sample.org';
+export const ORG_URN = 'ama:org:sample.org';
 export const ORG_NAME = 'Sample Labs';
 
 export async function mountSubscriptionsAddForm(target: HTMLElement) {

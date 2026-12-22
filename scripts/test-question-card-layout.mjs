@@ -50,7 +50,7 @@ const RETRACTED_B_BY_QUINN = { kind: 'ANSWER', key: 'B', text: null, reason: nul
 const RETRACTION_BY_QUINN = { kind: 'RETRACTION', key: null, text: null, reason: 'answered the wrong question', at: '2026-11-20T16:05:00Z', via: 'PORTAL', by: person('quinn') };
 // What loadQuestion returns for the same viewer, minus what each scenario varies.
 const base = {
-  id: 'q-1', urn: 'hrn:node:example.com:m:schedule:q-1', portalUrl: null,
+  id: 'q-1', urn: 'ama:node:example.com:m:schedule:q-1', portalUrl: null,
   code: 'SCHEDULE-7', title: 'What cadence owns the expired-session sweep?',
   background: 'Expired sessions are swept by a cron job today. The sweep moves to the relay with the question log, and it needs a cadence.',
   whyNow: 'The cron job retires when the relay ships; the sweep must not pause with it.',
@@ -60,7 +60,7 @@ const base = {
   askedAt: '2026-11-20T15:00:00Z', answeredAt: null, options: OPTIONS,
   recommendation: { key: 'B', reason: 'B is the cheapest to operate and the relay already emits the event it needs.', by: { user: null, worker: person('rowan'), app: null } },
   noRecommendationReason: null, answer: null, answers: [],
-  blocks: [], sources: [], specsTouched: [{ ref: null, node: 'hrn:node:example.com:specs:cor:schedule:010:02', spec: null }], specsMustChange: [],
+  blocks: [], sources: [], specsTouched: [{ ref: null, node: 'ama:node:example.com:specs:cor:schedule:010:02', spec: null }], specsMustChange: [],
   viewerId: 'id-priya', impersonating: false, deciders: DECIDERS, assignee: null, effectiveAssignee: null,
   askedBy: { user: null, worker: person('rowan'), app: null }, withdrawn: null,
 };

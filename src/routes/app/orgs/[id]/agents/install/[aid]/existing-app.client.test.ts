@@ -16,9 +16,9 @@ afterEach(() => { mounted?.unmount(); mounted = null; resetNavigationCalls(); re
 const find = (root: HTMLElement, label: string) => [...root.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === label)!;
 async function open(failed = false) {
   const data = {
-    org: { id: 'org-1', name: 'Acme', urn: 'hrn:org:acme.com' },
-    agent: { id: 'agent-1', name: 'Helper', urn: 'hrn:agent:acme.com:helper' },
-    existingApps: failed ? [] : [{ id: 'app-1', name: 'Team app', urn: 'hrn:app:acme.com:team' }, { id: 'app-2', name: 'Other app', urn: 'hrn:app:acme.com:other' }],
+    org: { id: 'org-1', name: 'Acme', urn: 'ama:org:acme.com' },
+    agent: { id: 'agent-1', name: 'Helper', urn: 'ama:agent:acme.com:helper' },
+    existingApps: failed ? [] : [{ id: 'app-1', name: 'Team app', urn: 'ama:app:acme.com:team' }, { id: 'app-2', name: 'Other app', urn: 'ama:app:acme.com:other' }],
     existingAppsFailed: failed,
     formSeeds: { installForm: await superValidate({ name: 'Helper', urn: 'helper', appType: 'WORKSTATION' }, zod4(installAgentSchema), { errors: false }), existingAppForm: await superValidate({ appId: '' }, zod4(installExistingAppSchema), { id: 'installExistingApp', errors: false }) },
   };
@@ -37,7 +37,7 @@ describe('#1003 existing App selection', () => {
     find(root, 'Select').click(); await tick();
     const form = root.querySelector<HTMLFormElement>('form[action="?/installExisting"]')!;
     expect(form.querySelector<HTMLInputElement>('input[name="appId"]')?.value).toBe('app-1');
-    expect(form.querySelector('[title="hrn:app:acme.com:team"]')).not.toBeNull();
+    expect(form.querySelector('[title="ama:app:acme.com:team"]')).not.toBeNull();
     expect(form.querySelector<HTMLButtonElement>('button[type="submit"]')?.disabled).toBe(false);
     expect(root.querySelector('[role="dialog"]')).toBeNull();
     find(root, 'New app').click(); await tick();
@@ -58,7 +58,7 @@ describe('#1003 existing App selection', () => {
     find(root, 'Choose an App').click(); await tick();
     find(root, 'Select').click(); await tick();
     const oldData = props.data as Record<string, unknown>;
-    props.data = { ...oldData, agent: { id: 'agent-2', name: 'Other', urn: 'hrn:agent:acme.com:other' } };
+    props.data = { ...oldData, agent: { id: 'agent-2', name: 'Other', urn: 'ama:agent:acme.com:other' } };
     for (let i = 0; i < 3; i++) await tick();
     expect(root.querySelector<HTMLInputElement>('form[action="?/installExisting"] input[name="appId"]')?.value).toBe('');
     expect(find(root, 'New app').getAttribute('aria-pressed')).toBe('true');
@@ -279,7 +279,7 @@ it('retains the submitted App id if the picker roster disappears before submit',
   const data = props.data as Record<string, unknown>;
   props.data = { ...data, existingApps: [] }; await tick(3);
   const pending = await submitEnhancedDeferred(root.querySelector<HTMLFormElement>('form[action="?/installExisting"]')!);
-  props.data = { ...data, agent: { id: 'agent-2', name: 'Other', urn: 'hrn:agent:acme.com:other' } }; await tick(3);
+  props.data = { ...data, agent: { id: 'agent-2', name: 'Other', urn: 'ama:agent:acme.com:other' } }; await tick(3);
   const base = (props.data as { formSeeds: { existingAppForm: Record<string, unknown> } }).formSeeds.existingAppForm;
   await pending.finish({ type: 'success', status: 200, data: { form: { ...base, message: { type: 'success', text: 'Agent installed.', grantAppId: 'app-1' } } } }); await tick(3);
   expect(root.textContent).toContain('Helper was installed in app-1');
@@ -422,7 +422,7 @@ it('keeps an old agent’s delayed result out of the new agent form', async () =
   root.querySelector<HTMLButtonElement>('[aria-label="Select Team app"]')!.click(); await tick();
   const pending = await submitEnhancedDeferred(root.querySelector<HTMLFormElement>('form[action="?/installExisting"]')!);
   const oldData = props.data as Record<string, unknown>;
-  props.data = { ...oldData, agent: { id: 'agent-2', name: 'Other', urn: 'hrn:agent:acme.com:other' } }; await tick(3);
+  props.data = { ...oldData, agent: { id: 'agent-2', name: 'Other', urn: 'ama:agent:acme.com:other' } }; await tick(3);
   const base = (oldData as { formSeeds: { existingAppForm: Record<string, unknown> } }).formSeeds.existingAppForm;
   await pending.finish({ type: 'success', status: 200, data: { form: { ...base, data: { _kind: 'installExistingApp', appId: 'app-1' }, message: { type: 'success', text: 'Installed old agent.', grantAppId: 'app-1', grantRequests: { written: [{ requestNodeId: 'old-agent-request', grantId: 'grant-old' }], alreadyPending: [], skipped: [] } } } } }); await tick(3);
   expect(root.querySelector('h1')?.textContent).toContain('Other');

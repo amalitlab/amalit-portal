@@ -85,9 +85,9 @@
   let cloning = $state(false);
   let cloneError = $state<string | null>(null);
 
-  const bareOrg = (urn: string) => urn.replace(/^hrn:[a-z]+:/, '');
+  const bareOrg = (urn: string) => urn.replace(/^(?:ama|hrn|urn):[a-z]+:/, '');
   function memParts(urn: string): { org: string; slug: string } {
-    const bare = urn.replace(/^hrn:memory:/, '');
+    const bare = urn.replace(/^(?:ama|hrn|urn):mem(?:ory)?:/, '');
     const i = bare.indexOf('::');
     if (i >= 0) return { org: bare.slice(0, i), slug: bare.slice(i + 2) };
     // Legacy single-`:` URN (hrn:memory:org:slug) — org is the second-to-last
