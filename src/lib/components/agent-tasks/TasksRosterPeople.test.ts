@@ -14,6 +14,21 @@ const html = (roster: Record<string, unknown>) =>
 /** Svelte's hydration markers are comments; "nothing rendered" is no element and no text. */
 const visible = (roster: Record<string, unknown>) => html(roster).replace(/<!--.*?-->/g, '').trim();
 
+/** The markup of the <div> carrying `marker`, to its own closing tag (balanced), and nothing after it. */
+function elementAround(body: string, marker: string): string {
+  const at = body.indexOf(marker);
+  expect(at).toBeGreaterThan(-1);
+  const start = body.lastIndexOf('<div', at);
+  const tag = /<(\/?)div\b/g;
+  tag.lastIndex = start;
+  let depth = 0;
+  for (let m = tag.exec(body); m; m = tag.exec(body)) {
+    depth += m[1] ? -1 : 1;
+    if (depth === 0) return body.slice(start, body.indexOf('>', m.index) + 1);
+  }
+  throw new Error('unbalanced markup around ' + marker);
+}
+
 describe('the People section of the team report', () => {
   it('shows each person once: name, then the URN, with their open tasks and the age of each', () => {
     const body = html({ people: [person()], peopleTotal: 1, peopleTruncated: false });
@@ -89,6 +104,35 @@ describe('the People section of the team report', () => {
     expect(body).toContain('data-people-phone-summary');
     expect(body).toContain('1 open · oldest 1d 2h');
     expect(body).toContain('max-sm:hidden'); // the Open tasks, Oldest and Tasks cells
+  });
+
+  // portal#3602 item 1: the phone summary carries the tasks, not only the count line.
+  it('lists the person\'s tasks inside the phone summary as well as in the Tasks column', () => {
+    const body = html({ people: [person()], peopleTotal: 1, peopleTruncated: false });
+    const summary = elementAround(body, 'data-people-phone-summary');
+    expect(summary).toContain('Fix the widget');
+    expect(summary).toContain('AT0.1.1');
+    expect(body.split('Fix the widget').length - 1).toBe(2); // the phone summary and the Tasks column
+  });
+
+  // portal#3602 item 2: exactly the three cells folded into the Person cell are hidden on a phone, and the Person cell is not.
+  it('hides the Open tasks, Oldest and Tasks cells below sm, and never the Person cell', () => {
+    const body = html({ people: [person()], peopleTotal: 1, peopleTruncated: false });
+    const cells = [...body.matchAll(/<td\b[^>]*class="([^"]*)"/g)].map((m) => m[1]);
+    expect(cells).toHaveLength(4); // Person, Open tasks, Oldest, Tasks
+    expect(cells.filter((c) => c.includes('max-sm:hidden'))).toHaveLength(3);
+    expect(cells[0]).not.toContain('max-sm:hidden');
+    const heads = [...body.matchAll(/<th\b[^>]*class="([^"]*)"/g)].map((m) => m[1]);
+    expect(heads).toHaveLength(4);
+    expect(heads.filter((c) => c.includes('max-sm:hidden'))).toHaveLength(3);
+    expect(heads[0]).not.toContain('max-sm:hidden'); // the Person header stays
+  });
+
+  // portal#3602 item 4: the URN chip of a person with a handle, and the raw user id still never shown.
+  it('shows the ama:user URN of a person with a handle, never the user id', () => {
+    const body = html({ people: [person({ userId: 'user-id-3602-distinct', handle: 'ada', name: 'Ada Lovelace' })], peopleTotal: 1, peopleTruncated: false });
+    expect(body).toContain('ama:user:ada');
+    expect(body).not.toContain('user-id-3602-distinct');
   });
 
   it('a task with no handle links by id', () => {
