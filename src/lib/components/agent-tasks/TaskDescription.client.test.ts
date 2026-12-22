@@ -36,8 +36,14 @@ describe('TaskDescription (portal#3572)', () => {
     for (const a of el.querySelectorAll('a')) expect(a.getAttribute('href') ?? '').not.toMatch(/^(javascript|data):/i);
     expect(el.textContent).toContain('cover');
   });
+  it('refuses a backslash after the slash, which browsers read as //', async () => {
+    // raw HTML: markdown would percent-encode the backslash before the sanitizer saw it
+    const el = await show('<a href="/\\evil.example/z">x</a> <a href="/\\\\evil.example/z">y</a> <a href="/ok">z</a>');
+    expect(el.querySelectorAll('a[href]').length).toBe(1);
+    expect(el.querySelector('a[href="/ok"]')).not.toBeNull();
+  });
   it('opens links in a new tab without opener, and keeps web, mail and portal links only', async () => {
-    const el = await show('[a](https://example.com/x) [b](mailto:a@b.co) [c](/app/u/hrn%3Anode%3Aacme.com%3Akb%3Ax) [d](//evil.example/y) [e](/\\evil.example/z)');
+    const el = await show('[a](https://example.com/x) [b](mailto:a@b.co) [c](/app/u/hrn%3Anode%3Aacme.com%3Akb%3Ax) [d](//evil.example/y)');
     const links = [...el.querySelectorAll('a')];
     for (const a of links.filter((l) => l.hasAttribute('href'))) {
       expect(a.getAttribute('target')).toBe('_blank');
@@ -47,7 +53,6 @@ describe('TaskDescription (portal#3572)', () => {
     expect(el.querySelector('a[href="mailto:a@b.co"]')).not.toBeNull();
     expect(el.querySelector('a[href^="/app/u/"]')).not.toBeNull();
     expect(el.querySelector('a[href^="//"]')).toBeNull();
-    expect(el.querySelector('a[href^="/\\\\"]')).toBeNull();
   });
   it('keeps single line breaks and links bare URLs in plain text', async () => {
     const el = await show('line one\nsee https://example.com/a\nline three');
