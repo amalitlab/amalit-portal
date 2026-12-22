@@ -39,6 +39,7 @@ import {
   UPDATE_AGENT_MUTATION,
   UPDATE_AGENT_REGISTER_DEFAULTS_MUTATION,
   APP_ORG_AGENT_GRANTS_QUERY,
+  APP_ORG_AGENTS_QUERY,
   PUBLISH_AGENT_IMPORT_WITH_REPORT_MUTATION,
 } from '$lib/server/queries';
 import { BOOT_SELECTIONS, SERVING_OR_SIGNING, namesIn, operationName, selectedFields } from './boot-read-pins';
@@ -135,6 +136,8 @@ function routeMock(opts: {
   registerDefaults?: { data?: unknown; error?: unknown };
   resetContext?: { data?: unknown; error?: unknown };
   orgAgents?: { data?: unknown; error?: unknown };
+  // portal#3382: the org's OWNED agents, a read of their own beside the grants. Unset: the `agents` of `orgAgents`.
+  ownedOrgAgents?: { data?: unknown; error?: unknown };
   extensions?: { data?: unknown; error?: unknown };
   systemIdentity?: { data?: unknown; error?: unknown };
 }) {
@@ -215,6 +218,12 @@ function routeMock(opts: {
     }
     // #1173: the Bundled tab's candidates, a request of its own (a refusal
     // costs the add control, never the page).
+    if (query === APP_ORG_AGENTS_QUERY) {
+      if (opts.ownedOrgAgents?.error !== undefined) throw opts.ownedOrgAgents.error;
+      if (opts.ownedOrgAgents?.data !== undefined) return opts.ownedOrgAgents.data;
+      const org = (opts.orgAgents?.data as { organization?: { id?: string; agents?: unknown[] } } | undefined)?.organization;
+      return { organization: { id: org?.id ?? 'org-a', agents: org?.agents ?? [] } };
+    }
     if (query === APP_ORG_AGENT_GRANTS_QUERY) {
       if (opts.orgAgents?.error !== undefined) throw opts.orgAgents.error;
       return opts.orgAgents?.data ?? { organization: { id: 'org-a', agentOrgGrants: [] } };
@@ -1298,14 +1307,14 @@ describe('/app/agents/[id] — add a bundled agent (#1173)', () => {
     };
   }
 
-  it('offers only the agents the org is licensed for, minus itself and what it already bundles', async () => {
+  it('offers the org\'s own agents and the ones it is licensed for, minus itself and what it already bundles (portal#3382)', async () => {
     const r = await loadCandidates(
       {
         data: {
           organization: {
             id: 'org-a',
-            // Owned agents are NOT offered: the server refuses them (an org
-            // cannot grant itself an agent), so they would be dead choices.
+            // portal#3382: owned agents ARE offered (publishing an import
+            // provisions the org's own grant, hadron-server#6970), once each.
             agents: [self, helper, already],
             agentOrgGrants: [
               { isActive: true, agent: subscribed },
@@ -1320,7 +1329,7 @@ describe('/app/agents/[id] — add a bundled agent (#1173)', () => {
       },
       { imports: [{ parentAgentId: 'agent-aaa', importedAgentId: 'agent-cal', position: 4, required: true, importedAgent: already }] },
     );
-    expect(r.bundleCandidates.map((a) => a.id)).toEqual(['agent-sub']);
+    expect(r.bundleCandidates.map((a) => a.id)).toEqual(['agent-helper', 'agent-sub']);
     expect(r.bundleCandidatesError).toBe(false);
     expect(r.nextImportPosition).toBe(5);
   });
@@ -1331,6 +1340,25 @@ describe('/app/agents/[id] — add a bundled agent (#1173)', () => {
       { imports: [{ parentAgentId: 'agent-aaa', importedAgentId: 'agent-helper', position: 1, required: false, importedAgent: null }] },
     );
     expect(r.bundleCandidates).toEqual([]);
+  });
+
+  it('an owned agent that is also licensed is offered once (portal#3382)', async () => {
+    const r = await loadCandidates({ data: { organization: { id: 'org-a', agents: [helper], agentOrgGrants: [{ isActive: true, agent: helper }] } } });
+    expect(r.bundleCandidates.map((a) => a.id)).toEqual(['agent-helper']);
+  });
+
+  it('a failing read of the owned agents is reported, never read as "none are owned" (portal#3382)', async () => {
+    routeMock({
+      agent: { data: { agent: agentInA } },
+      myOrgs: { data: { organizations: [{ ...orgA, members: [{ id: 'm-viewer', role: 'ADMIN', user: { id: 'viewer' } }] }] } },
+      orgAgents: { data: { organization: { id: 'org-a', agentOrgGrants: [{ isActive: true, agent: subscribed }] } } },
+      ownedOrgAgents: { error: new Error('boom') },
+    });
+    const event = ev({ agentId: 'agent-aaa' });
+    Object.assign(event.locals, { user: { id: 'viewer' } });
+    const r = (await (await importLoad())(event)) as { bundleCandidates: unknown[]; bundleCandidatesError: boolean };
+    expect(r.bundleCandidates).toEqual([]);
+    expect(r.bundleCandidatesError).toBe(true);
   });
 
   it('a refusing candidates request costs the add control, not the page', async () => {
