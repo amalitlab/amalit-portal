@@ -167,6 +167,64 @@ describe('watchViteReloads', () => {
       expect(calls).toBe(1);
     });
 
+    it('opens again when a reload and an unrelated error come together, on the reload alone', async () => {
+      const { server, hot } = fakeServer();
+      const reloads = watchViteReloads(server);
+      let calls = 0;
+      const value = await reloads.opening(async () => {
+        calls += 1;
+        if (calls === 1) { reload(hot); throw new Error('something that is not a navigation'); }
+        return 'page';
+      }, { label: 'open' });
+      expect(value).toBe('page');
+      expect(calls).toBe(2);
+    });
+
+    it('keeps the leg clean across a counted reload, then a navigation, then a good open', async () => {
+      const { server, hot } = fakeServer();
+      const reloads = watchViteReloads(server);
+      const mark = reloads.mark();
+      let calls = 0;
+      const value = await reloads.opening(async () => {
+        calls += 1;
+        if (calls === 1) { reload(hot); return 'page 1'; }
+        if (calls === 2) throw new Error('Execution context was destroyed, most likely because of a navigation.');
+        return 'page 3';
+      }, { label: 'open', discard: async () => {} });
+      expect(value).toBe('page 3');
+      expect(reloads.explain(mark, 'leg')).toBeUndefined();
+      reload(hot);
+      expect(reloads.explain(mark, 'leg')).toBeInstanceOf(ViteReloadError);
+    });
+
+    it('survives a discard that throws, even synchronously', async () => {
+      const { server, hot } = fakeServer();
+      const reloads = watchViteReloads(server);
+      let calls = 0;
+      const value = await reloads.opening(async () => { calls += 1; if (calls === 1) reload(hot); return `page ${calls}`; }, {
+        label: 'open',
+        discard: () => { throw new Error('close failed'); },
+      });
+      expect(value).toBe('page 2');
+    });
+
+    it('discards every reloaded page it created, the last one included, when it gives up', async () => {
+      const { server, hot } = fakeServer();
+      const reloads = watchViteReloads(server);
+      const discarded: string[] = [];
+      let calls = 0;
+      await reloads.opening(async () => { calls += 1; reload(hot); return `page ${calls}`; }, {
+        label: 'open', attempts: 2, discard: async (page: string) => { discarded.push(page); },
+      }).catch(() => {});
+      expect(discarded).toEqual(['page 1', 'page 2']);
+    });
+
+    it('refuses attempts that is not a whole number of 1 or more', async () => {
+      const { server } = fakeServer();
+      const reloads = watchViteReloads(server);
+      await expect(reloads.opening(async () => 'page', { label: 'open', attempts: 0 })).rejects.toThrow(RangeError);
+    });
+
     it('gives up with the reload named when every attempt is reloaded', async () => {
       const { server, hot } = fakeServer();
       const reloads = watchViteReloads(server);

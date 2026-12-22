@@ -43,12 +43,17 @@ export function watchViteReloads(server) {
      * `explain`, and a failure with no reload beside it is thrown as it came, from a single run.
      * `open` must close what it created when it throws.
      *
+     * Precondition: no other page of the leg is live while `open` runs. Vite sends a full reload to every
+     * connected client, so a page opened earlier and still being asserted on would be reloaded too, and this
+     * step would not blame the leg for it. Close the earlier page first (the install-grant report does).
+     *
      * @template T
      * @param {() => Promise<T>} open
      * @param {{ label?: string, attempts?: number, discard?: (value: T) => unknown }} [options]
      * @returns {Promise<T>}
      */
     async opening(open, { label = 'open', attempts = 3, discard = (value) => /** @type {any} */ (value)?.close?.() } = {}) {
+      if (!Number.isInteger(attempts) || attempts < 1) throw new RangeError(`${label}: attempts must be a whole number, 1 or more; got ${attempts}`);
       for (let attempt = 1; ; attempt += 1) {
         const before = reloads;
         let value;
@@ -68,7 +73,7 @@ export function watchViteReloads(server) {
           if (failed) throw failure;
           return value;
         }
-        if (!failed) await Promise.resolve(discard(value)).catch(() => {});
+        if (!failed) await Promise.resolve().then(() => discard(value)).catch(() => {});
         if (attempt >= attempts) {
           throw new ViteReloadError(
             `${label}: the page reloaded or navigated during each of ${attempts} attempts to open the fixture. ` +
@@ -78,6 +83,8 @@ export function watchViteReloads(server) {
           );
         }
         absorbed += count;
+        // A retry that says nothing cannot be counted: how often it fires is what tells a flaky cache from a fixed one.
+        console.warn(`${label}: attempt ${attempt} of ${attempts} was reloaded or navigated (${count} full reload(s) counted); opening the fixture again${failed ? `: ${String(/** @type {any} */ (failure)?.message).split('\n')[0]}` : ''}`);
       }
     },
     /**

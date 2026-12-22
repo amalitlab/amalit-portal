@@ -37,12 +37,15 @@ describe.skipIf(gate.mode !== 'run')('install grant report layout failure contro
   it('survives a Vite full reload while the fixture opens', () => {
     const output = run('vite-reload-open', { passes: true });
     expect(output).toContain('Grant report layout passes at 390px and 1280px, light and dark');
+    expect(output).toContain('opening the fixture again');
     expect(output).not.toContain('ViteReloadError');
   });
 
   it('survives a navigation while the fixture opens that Vite never reported', () => {
     const output = run('navigate-open', { passes: true });
     expect(output).toContain('Grant report layout passes at 390px and 1280px, light and dark');
+    expect(output).not.toContain('ViteReloadError');
+    expect(output).toContain('opening the fixture again');
   });
 
   it('names a Vite full reload under an assertion, after the open, not the page.evaluate error it causes', () => {

@@ -30,9 +30,12 @@ chromium.launch = async function (...args) {
     const evaluate = page.evaluate.bind(page);
     page.evaluate = async (fn, arg) => {
       const result = await evaluate(fn, arg);
-      // Every control but `vite-reload` fires on the evaluate that mounts the fixture; `vite-reload` on the first one after it.
-      const mounts = String(fn).includes('mountReport');
-      if (fired || mounts !== (control !== 'vite-reload')) return result;
+      // `vite-reload` fires on the first evaluate after the mount (an assertion); every other control on the mount itself.
+      // The controls fire once the mount evaluate has returned, so they exercise the retry, not a reload that lands
+      // inside that very evaluate: `test-vite-reload-survival.mjs` covers that on a real page.
+      const fireOn = control === 'vite-reload' ? 'assertion' : 'mount';
+      const isMount = String(fn).includes('mountReport');
+      if (fired || (isMount ? 'mount' : 'assertion') !== fireOn) return result;
       fired = true;
       console.log(`CONTROL ACTIVE: ${control}`);
       if (control === 'page-overflow') await page.addStyleTag({ content: 'body { min-width: 3000px }' });

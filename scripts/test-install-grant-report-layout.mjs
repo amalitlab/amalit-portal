@@ -29,7 +29,7 @@ try {
           await page.evaluate(async (s) => { const { mountReport } = await import('/src/lib/test/fixtures/install-grant-report-harness.ts'); mountReport(document.querySelector('#app'), s); }, scenario);
         } catch (e) { await page.close().catch(() => {}); throw e; }
         return page;
-      }, { label: `${where} open ${scenario}` });
+      }, { label: `${where} open '${scenario}'` });
       const noPageOverflow = (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
       // The scroller the table owns: the nearest ancestor of a row that can scroll.
       const innerScroll = (page, text) => page.evaluate((needle) => {

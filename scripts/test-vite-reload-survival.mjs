@@ -16,15 +16,20 @@ try {
   browser = await chromium.launch({ headless: true });
   const fixture = '<!doctype html><title>reload</title><script type="module" src="/@vite/client"></script><body><main id="app">ready</main></body>';
   const reload = () => server.environments.client.hot.send({ type: 'full-reload', path: '*' });
-  // Opens a page, and (when `reloadOnce` says so) sends the reload while the page's `evaluate` is running.
-  const make = async (reloadOnce) => {
+  // Opens a page, and (when `shouldReload()` says so) sends the reload while the page's `evaluate` is running.
+  const make = async (shouldReload) => {
     const page = await browser.newPage();
+    // Vite's client must be connected, or `hot.send` reaches nobody and the page never reloads (a false control failure).
+    const connected = new Promise((resolve) => page.on('console', (m) => { if (m.text().includes('[vite] connected')) resolve(); }));
     try {
       await page.route('**/__reload_fixture', (route) => route.fulfill({ contentType: 'text/html', body: fixture }));
       await page.goto(new URL('/__reload_fixture', origin).href);
       await page.waitForFunction(() => document.readyState === 'complete');
-      const running = page.evaluate(() => new Promise((resolve) => setTimeout(() => resolve('mounted'), 1500)));
-      if (reloadOnce()) reload();
+      await connected;
+      // The evaluate flags the page when it starts; the reload is sent only once it is running.
+      const running = page.evaluate(() => new Promise((resolve) => { window.__evaluating = true; setTimeout(() => resolve('mounted'), 1500); }));
+      await page.waitForFunction(() => window.__evaluating === true);
+      if (shouldReload()) reload();
       await running;
     } catch (e) { await page.close().catch(() => {}); throw e; }
     return page;
