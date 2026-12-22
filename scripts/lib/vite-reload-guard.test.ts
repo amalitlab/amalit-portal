@@ -128,6 +128,45 @@ describe('watchViteReloads', () => {
       expect(reloads.explain(mark, 'leg')).toBeInstanceOf(ViteReloadError);
     });
 
+    // CI on main failed three times on 12-21 with this error and no reload counted: the page navigated and Vite's
+    // `hot.send` never saw a full-reload. A destroyed context under the open is the navigation itself.
+    it('opens again after the page navigated under the open, though no reload was counted', async () => {
+      const { server } = fakeServer();
+      const reloads = watchViteReloads(server);
+      const mark = reloads.mark();
+      let calls = 0;
+      const value = await reloads.opening(async () => {
+        calls += 1;
+        if (calls === 1) throw new Error('page.evaluate: Execution context was destroyed, most likely because of a navigation.');
+        return 'page';
+      }, { label: 'open' });
+      expect(value).toBe('page');
+      expect(calls).toBe(2);
+      expect(reloads.explain(mark, 'leg')).toBeUndefined();
+    });
+
+    it('gives up with the navigation named when every attempt navigates', async () => {
+      const { server } = fakeServer();
+      const reloads = watchViteReloads(server);
+      let calls = 0;
+      const failure = new Error('page.evaluate: Execution context was destroyed, most likely because of a navigation.');
+      const error = await reloads.opening(async () => { calls += 1; throw failure; }, { label: '390px dark', attempts: 2 }).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(ViteReloadError);
+      expect((error as Error).message).toContain('390px dark');
+      expect((error as Error).message).toContain('2 attempts');
+      expect((error as Error).cause).toBe(failure);
+      expect(calls).toBe(2);
+    });
+
+    it('does not mistake other failures for a navigation', async () => {
+      const { server } = fakeServer();
+      const reloads = watchViteReloads(server);
+      let calls = 0;
+      const failure = new Error('page.evaluate: ReferenceError: x is not defined');
+      await expect(reloads.opening(async () => { calls += 1; throw failure; }, { label: 'open' })).rejects.toBe(failure);
+      expect(calls).toBe(1);
+    });
+
     it('gives up with the reload named when every attempt is reloaded', async () => {
       const { server, hot } = fakeServer();
       const reloads = watchViteReloads(server);
