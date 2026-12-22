@@ -9,7 +9,7 @@ import { SELF_AGENT_MANAGE_QUERY, AGENT_INDEX_REFS_QUERY } from '$lib/server/age
  * `+page.server.ts`, call it with a hand-rolled event. We do NOT spin
  * up SvelteKit.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { parse, visit, type FieldNode, type SelectionSetNode } from 'graphql';
 import {
   AGENT_QUERY,
@@ -1667,6 +1667,44 @@ describe('/app/agents/[id] loader — install state on the Apps tab (portal#3417
     expect(r.installedApps.map((a) => a.id)).toEqual(['app-1', 'app-2']);
     expect(byId(r)).toEqual({ 'app-1': { kind: 'unchecked' }, 'app-2': { kind: 'unchecked' } });
     expect(r.installedAppsError).toBe(false);
+  });
+
+  it('a failed state read leaves the Bundled agents as they were (acceptance 5)', async () => {
+    const withSibling = {
+      ...app('app-1'),
+      agents: [{ id: 'agent-aaa' }, { id: 'agent-sib', name: 'Sibling', urn: 'hrn:agent:x:sib', description: null, personaRole: null }],
+    };
+    const r = (await load({
+      apps: [withSibling],
+      installState: { error: new Error('boom') }, ownedInstallState: { error: new Error('boom') },
+    })) as unknown as { bundledAgents: { id: string; via: string }[] };
+    expect(r.bundledAgents).toEqual([expect.objectContaining({ id: 'agent-sib', via: 'app-1' })]);
+  });
+
+  describe('an unexpected state read failure is logged, the return value is unchanged (#3588)', () => {
+    let logged: MockInstance<(...args: unknown[]) => void>;
+    beforeEach(() => { logged = vi.spyOn(console, 'error').mockImplementation(() => {}); });
+    afterEach(() => { logged.mockRestore(); });
+    // Other reads of this loader log into the same console when the mock has no answer for them; only the install state's own lines count.
+    const stateLogs = () => logged.mock.calls.filter((c) => String(c[0]).includes('install state read failed'));
+    const loggedText = () => stateLogs().map((c) => c.map(String).join(' ')).join('\n');
+
+    it('logs a timeout or resolver error from each failed read, still unchecked', async () => {
+      const r = await load({
+        apps: [app('app-1')], ownedApps: [app('app-2')],
+        installState: { error: new Error('state read timed out') }, ownedInstallState: { error: gqlError('INTERNAL_SERVER_ERROR', 'resolver blew up') },
+      });
+      expect(byId(r)).toEqual({ 'app-1': { kind: 'unchecked' }, 'app-2': { kind: 'unchecked' } });
+      expect(loggedText()).toContain('state read timed out');
+      expect(loggedText()).toContain('resolver blew up');
+      expect(stateLogs()).toHaveLength(2);
+    });
+
+    it('does not log a server that simply lacks the field', async () => {
+      const refused = gqlError('GRAPHQL_VALIDATION_FAILED', 'Cannot query field "agentInstallation" on type "App".');
+      await load({ apps: [app('app-1')], installState: { error: refused }, ownedInstallState: { error: refused } });
+      expect(stateLogs()).toEqual([]);
+    });
   });
 
   it('a server without the field (validation refused) is unchecked and the list still shows', async () => {

@@ -2,16 +2,20 @@
  * portal#3417: what the Apps tab says about an install is the server's answer and nothing finer.
  * `classifyInstall` turns one App's `agentInstallation` (or its absence) into the four states the tab can show.
  */
+import { readFileSync } from 'node:fs';
+import { buildSchema, type GraphQLEnumType } from 'graphql';
 import { describe, expect, it } from 'vitest';
 import { classifyInstall, KNOWN_UNUSABLE_REASONS } from './install-state';
 
-const REASONS = [
-  'APP_UNINSTALLED', 'LICENSE_UNAVAILABLE', 'OWNER_NOT_ELIGIBLE', 'LICENSE_MISSING',
-  'LICENSE_REVOKED', 'LICENSE_EXPIRED', 'LICENSE_NOT_YET_ACTIVE',
-];
+// Read from the repo root, where vitest runs. A schema re-export that adds a value fails the first case here on purpose:
+// the page needs to word it.
+const REASONS = (buildSchema(readFileSync('schema/schema.graphql', 'utf8')).getType('AgentInstallationUnusableReason') as GraphQLEnumType)
+  .getValues()
+  .map((v) => v.name);
 
 describe('classifyInstall (portal#3417)', () => {
-  it('knows exactly the seven reasons the server enum has', () => {
+  it('knows exactly the reasons the schema enum has', () => {
+    expect(REASONS.length).toBeGreaterThan(0);
     expect([...KNOWN_UNUSABLE_REASONS].sort()).toEqual([...REASONS].sort());
   });
 
