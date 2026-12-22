@@ -48,5 +48,5 @@ export function renderChatMarkdown(source: string, opts: { breaks?: boolean } = 
     { unresolvedTitle: t('markdown.wikilink.unresolved', 'Unresolved reference: no node at {target}') },
     { qualifiedOnly: true, labelMarks: false },
   );
-  return renderer.parse(source, { async: false, breaks: opts.breaks === true }) as string;
+  return renderer.parse(source, { async: false, ...(opts.breaks === true ? { breaks: true } : {}) }) as string;
 }

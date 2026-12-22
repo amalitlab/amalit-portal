@@ -130,6 +130,18 @@ export function unsanitizedUses(source: string): string[] {
   });
   if (rendererNames.size === 0 && problems.length === 0) return ['no renderChatMarkdown import found'];
 
+  const isNarrowingConfig = (cfg: Node | undefined): boolean => {
+    if (!cfg || cfg.type !== 'ObjectExpression') return false;
+    const keys = (cfg.properties as Node[]).map((p) =>
+      p.type === 'Property' && !p.computed ? ((p.key as { name?: string; value?: string }).name ?? (p.key as { value?: string }).value) : undefined,
+    );
+    if (keys.some((k) => k === undefined)) return false; // a spread or computed key can carry anything
+    return (
+      keys.includes('ALLOWED_TAGS') &&
+      keys.includes('ALLOWED_ATTR') &&
+      keys.every((k) => ['ALLOWED_TAGS', 'ALLOWED_ATTR', 'ALLOWED_URI_REGEXP'].includes(k as string))
+    );
+  };
   const isSanitizeCallWith = (parent: Node | null, arg: Node): boolean => {
     if (!parent || parent.type !== 'CallExpression' || !purify) return false;
     const callee = parent.callee as Node;
@@ -139,9 +151,10 @@ export function unsanitizedUses(source: string): string[] {
       (callee.object as Node).type === 'Identifier' &&
       (callee.object as { name: string }).name === purify &&
       (callee.property as { name: string }).name === 'sanitize' &&
-      // exactly one argument: a second one is a config that can weaken the sanitizer
-      (parent.arguments as Node[]).length === 1 &&
-      (parent.arguments as Node[])[0] === arg
+      (parent.arguments as Node[])[0] === arg &&
+      // one argument, or a config that can only NARROW the default: an object literal naming both an
+      // ALLOWED_TAGS and an ALLOWED_ATTR allowlist and nothing that adds to or relaxes the policy (#3572)
+      ((parent.arguments as Node[]).length === 1 || isNarrowingConfig((parent.arguments as Node[])[1]))
     );
   };
 

@@ -21,11 +21,32 @@ describe('TaskDescription (portal#3572)', () => {
     expect(el.querySelector('pre code')?.textContent).toContain('code');
     expect(el.querySelector('a[href="https://example.com/x"]')?.textContent).toBe('docs');
   });
-  it('does not run or show raw HTML and script', async () => {
-    const el = await show('hi <script>window.__pwn = 1</script><img src=x onerror="window.__pwn = 2"> <a href="javascript:alert(1)">x</a>');
-    expect(el.querySelector('script')).toBeNull();
-    expect(el.innerHTML).not.toMatch(/onerror|javascript:/i);
-    expect((window as unknown as { __pwn?: number }).__pwn).toBeUndefined();
+  it('drops script, handlers, style, class, images, forms and non-web links, in the rendered DOM', async () => {
+    const el = await show([
+      'hi <script>window.__pwn = 1</script>',
+      '<img src="https://evil.example/b.png" onerror="window.__pwn = 2">',
+      '<style>body { display: none }</style>',
+      '<div class="fixed inset-0 z-50 bg-white" style="position:fixed;inset:0">cover</div>',
+      '<form method="POST" action="?/delete"><input name="x"><button type="submit">go</button></form>',
+      '<a href="javascript:alert(1)">js</a> <a href="data:text/html,x">data</a> [md](javascript:alert(2))',
+      '![pixel](https://evil.example/p.png)',
+    ].join('\n\n'));
+    expect(el.querySelector('script, img, style, form, input, button, iframe')).toBeNull();
+    expect(el.querySelector('[class], [style], [onerror]')).toBeNull();
+    for (const a of el.querySelectorAll('a')) expect(a.getAttribute('href') ?? '').not.toMatch(/^(javascript|data):/i);
+    expect(el.textContent).toContain('cover');
+  });
+  it('opens links in a new tab without opener, and keeps web, mail and portal links only', async () => {
+    const el = await show('[a](https://example.com/x) [b](mailto:a@b.co) [c](/app/u/hrn%3Anode%3Aacme.com%3Akb%3Ax) [d](//evil.example/y)');
+    const links = [...el.querySelectorAll('a')];
+    for (const a of links.filter((l) => l.hasAttribute('href'))) {
+      expect(a.getAttribute('target')).toBe('_blank');
+      expect(a.getAttribute('rel')).toBe('noopener noreferrer');
+    }
+    expect(el.querySelector('a[href="https://example.com/x"]')).not.toBeNull();
+    expect(el.querySelector('a[href="mailto:a@b.co"]')).not.toBeNull();
+    expect(el.querySelector('a[href^="/app/u/"]')).not.toBeNull();
+    expect(el.querySelector('a[href^="//"]')).toBeNull();
   });
   it('keeps single line breaks and links bare URLs in plain text', async () => {
     const el = await show('line one\nsee https://example.com/a\nline three');
