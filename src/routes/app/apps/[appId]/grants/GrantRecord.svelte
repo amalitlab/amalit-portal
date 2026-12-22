@@ -7,6 +7,8 @@
   import GrantHistory from "./GrantHistory.svelte";
   import GrantStatus from "./GrantStatus.svelte";
   import Urn from "$lib/components/Urn.svelte";
+  import DescribedWords from "$lib/grants/DescribedWords.svelte";
+  import { describedWords, isDescribed } from "$lib/grants/described";
   import { grantError, type Grant, type Holder } from "$lib/grants/types";
   import type { ReadTarget } from "$lib/grants/read-targets";
   let {
@@ -128,6 +130,8 @@
     };
   };
 
+  const described = $derived(isDescribed(shown));
+  const words = $derived(describedWords(shown));
   const facts = $derived([
     [t("grants.created", "Created"), shown.createdAt],
     [t("grants.activated", "Activated"), shown.activatedAt],
@@ -170,6 +174,8 @@
       </div>
       {#if node?.urn}<Urn value={node.urn} linked />{/if}
     </div>
+  {:else if described}
+    <DescribedWords {words} />
   {:else}
     <div class="break-all">
       <span>{t("grants.values", "Values")}: </span><code
@@ -225,8 +231,8 @@
           <dt>{t("grants.requester-reason", "Requester’s reason")}</dt>
           <dd class="whitespace-pre-wrap break-words">{shown.reason}</dd>
           <dt>{t("grants.values", "Values")}</dt>
-          <dd class="whitespace-pre-wrap break-all font-mono">
-            {JSON.stringify(shown.values, null, 2)}
+          <dd class={!described ? "whitespace-pre-wrap break-all font-mono" : "min-w-0"}>
+            {#if described}<DescribedWords {words} caption={false} explain={false} />{:else}{JSON.stringify(shown.values, null, 2)}{/if}
           </dd>
           <dt>{t("grants.uses", "Uses")}</dt>
           <dd>{shown.useCount}</dd>
