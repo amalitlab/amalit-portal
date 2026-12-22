@@ -3032,20 +3032,32 @@ describe('Client tab: a refused key mint (#1068)', () => {
     expect(URL.revokeObjectURL).toBe(originalObjectUrls.revoke);
   });
 
-  // portal#3579 (BLIND F8): a quote in the person's email or GitHub name must not end the YAML string early.
-  it('writes config.yml with the email and GitHub name escaped as YAML strings', async () => {
+  // portal#3579 (BLIND F8, delta P2): every person-chosen value in config.yml is one quoted string, so no value can end its
+  // line or add a key. (No YAML parser is a dependency; the test pins the exact lines and that the file keeps its shape.)
+  it('writes config.yml with the person’s values escaped as YAML strings', async () => {
     const zipped = vi.spyOn(JSZip.prototype, 'file');
     vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
     stubObjectUrls();
-    const target = await mountClient(
-      async () => new Response(JSON.stringify({ rawKey: 'test-key' }), { status: 200, headers: { 'Content-Type': 'application/json' } }),
-      { id: 'u1', name: 'ada', email: 'a"b\\c@x.test', githubUsername: 'x"y' },
-    );
-    downloadButton(target).click();
-    await vi.waitFor(() => expect(zipped.mock.calls.some((c) => String(c[0]) === '.amalit/config.yml')).toBe(true));
-    const yml = String(zipped.mock.calls.find((c) => String(c[0]) === '.amalit/config.yml')![1]);
-    expect(yml).toContain('  email: "a\\"b\\\\c@x.test"');
-    expect(yml).toContain('  github_username: "x\\"y"');
+    const ymlFor = async (user: Record<string, unknown>) => {
+      zipped.mockClear();
+      const target = await mountClient(
+        async () => new Response(JSON.stringify({ rawKey: 'test-key' }), { status: 200, headers: { 'Content-Type': 'application/json' } }),
+        user,
+      );
+      downloadButton(target).click();
+      await vi.waitFor(() => expect(zipped.mock.calls.some((c) => String(c[0]) === '.amalit/config.yml')).toBe(true));
+      return String(zipped.mock.calls.find((c) => String(c[0]) === '.amalit/config.yml')![1]);
+    };
+    const hostile = await ymlFor({ id: 'u"1', name: 'x\nadmin: true # \\', email: 'a"b\\c@x.test', githubUsername: 'x"y' });
+    expect(hostile).toContain('  user_id: "u\\"1"');
+    expect(hostile).toContain('  username: "x\\nadmin: true # \\\\"');
+    expect(hostile).toContain('  email: "a\\"b\\\\c@x.test"');
+    expect(hostile).toContain('  github_username: "x\\"y"');
+    // The hostile name adds no line and no key: the file has the shape it has for plain values.
+    const plain = await ymlFor({ id: 'u1', name: 'ada', email: 'a@x.test', githubUsername: 'ada' });
+    const keys = (text: string) => text.split('\n').filter((l) => /^\s*[a-z_]+:/.test(l)).map((l) => l.trim().split(':')[0]);
+    expect(hostile.split('\n')).toHaveLength(plain.split('\n').length);
+    expect(keys(hostile)).toEqual(keys(plain));
   });
 
   it('shows the server’s refusal copy, not a generic alert', async () => {

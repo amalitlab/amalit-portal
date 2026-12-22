@@ -12,5 +12,7 @@ describe('setup-bundle (#3579)', () => {
     expect(yamlDoubleQuoted('a"b')).toBe('"a\\"b"');
     expect(yamlDoubleQuoted('a\\b')).toBe('"a\\\\b"');
     expect(yamlDoubleQuoted('a\nb\rc')).toBe('"a\\nb\\rc"');
+    // Control characters and the line separators YAML folds or rejects are escaped, not written raw.
+    expect(yamlDoubleQuoted('\u0000\u001b\u007f\u0085\u2028\u2029')).toBe('"\\u0000\\u001b\\u007f\\u0085\\u2028\\u2029"');
   });
 });

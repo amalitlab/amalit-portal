@@ -2977,8 +2977,8 @@
       '',
       '# Engineer identity. Used for attribution, script selection, and lookups.',
       'user:',
-      `  user_id: ${user?.id ?? ''}`,
-      `  username: ${user?.name ?? ''}`,
+      `  user_id: ${yamlDoubleQuoted(user?.id ?? '')}`,
+      `  username: ${yamlDoubleQuoted(user?.name ?? '')}`,
       `  email: ${yamlDoubleQuoted(user?.email ?? '')}`,
       `  github_username: ${yamlDoubleQuoted(user?.githubUsername ?? '')}`,
     ].join('\n');

@@ -7,7 +7,7 @@ import sample from './config.sample.yml?raw';
 
 describe('config.sample.yml (#3579)', () => {
   it('names the .amalit/ folder and no .hadron/ path', () => {
-    expect(sample.split('\n')[0]).toBe('# .amalit/config.yml');
-    expect(sample).not.toContain('.hadron/');
+    expect(sample.split(/\r?\n/)[0]).toBe('# .amalit/config.yml');
+    expect(sample).not.toMatch(/\.hadron\b/);
   });
 });
