@@ -39,7 +39,7 @@ import { fetchOwnedMemoriesLite } from '$lib/server/personal-memories';
 import type { OwnedMemoryLite } from '$lib/server/personal-memories';
 import { extractGqlError, extractGqlErrorCode, extractGqlErrorExtensions, gqlErrorBody, isDefiniteRefusal } from '$lib/server/gqlError';
 import { t } from '$lib/i18n/t';
-import { grantedAgents, type InstallableAgent, type OrgAgentPool } from '$lib/server/installable-agents';
+import { mergeInstallableAgents, type InstallableAgent, type OrgAgentPool } from '$lib/server/installable-agents';
 import { withTimeout, OPTIONAL_LIST_TIMEOUT_MS } from '$lib/server/with-timeout';
 import {
   AGENT_QUERY,
@@ -67,6 +67,7 @@ import {
   UPDATE_AGENT_REGISTER_DEFAULTS_MUTATION,
   UPDATE_AGENT_MEMBER_ROLES_MUTATION,
   APP_ORG_AGENT_GRANTS_QUERY,
+  APP_ORG_AGENTS_QUERY,
 } from '$lib/server/queries';
 import type { Agent, Memory, AiServiceConfig } from '$lib/types';
 import type { Actions, PageServerLoad } from './$types';
@@ -367,30 +368,50 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
   }
   const bundledAgents = [...bundledById.values()].sort((a, b) => a.name.localeCompare(b.name));
 
-  // #1173: what the Bundled tab can add. ONLY the agents the org subscribes to
-  // (active grants, the App page's #1172 read), minus this agent and anything
-  // it already imports. Not the org's OWNED agents: publishAgentImport needs an
-  // active AgentOrgGrant from the parent's org for the imported agent, and an org
-  // cannot grant itself an agent (SELF_AGENT_ORG_GRANT), so every owned agent is
-  // refused (browser QA, portal#1189). An import the viewer cannot read (importedAgent null)
-  // still counts, by its id, so it is never offered a second time. Asked as a
-  // request of its own: a refusal costs the add control, not the page. An
-  // org-less agent has no org pool, so it gets none.
+  // #1173: what the Bundled tab can add: the agents the org subscribes to (active
+  // grants, the App page's #1172 read) and, since portal#3382, the org's OWN agents
+  // (publishAgentImport provisions the org's own grant on demand, hadron-server#6970),
+  // each once, own first, minus this agent and anything it already imports. The
+  // server stays the judge of one add: an inactive grant, a second level or a cycle
+  // is refused with its sentence (addBundledAgent). An import the viewer cannot read
+  // (importedAgent null) still counts, by its id, so it is never offered a second
+  // time. Asked as requests of their own: a refusal costs the add control, not the
+  // page, and a failed read of EITHER list is reported, never offered as a shorter
+  // picker. An org-less agent has no org pool, so it gets none.
   const importedIds = new Set((agent.imports ?? []).map((i) => i.importedAgentId));
   let bundleCandidates: InstallableAgent[] = [];
   let bundleCandidatesError = false;
   // portal#3448: bundling is refused to a platform admin who does not manage this Agent in their own right.
   const ownRight = await ownRightPromise;
   if (org && ownRight) {
-    const pool = await withTimeout(
-      client
-        .request<{ organization: Pick<OrgAgentPool, 'agentOrgGrants'> | null }>(APP_ORG_AGENT_GRANTS_QUERY, { ref: org.id })
-        .then((r) => (r.organization ? grantedAgents({ agents: [], agentOrgGrants: r.organization.agentOrgGrants }) : null)),
-      OPTIONAL_LIST_TIMEOUT_MS,
-      null,
-    ).catch(() => null);
-    bundleCandidatesError = pool === null;
-    bundleCandidates = (pool ?? []).filter((a) => a.id !== agentId && !importedIds.has(a.id));
+    const [owned, granted] = await Promise.all([
+      withTimeout(
+        client
+          .request<{ organization: Pick<OrgAgentPool, 'agents'> | null }>(APP_ORG_AGENTS_QUERY, { ref: org.id })
+          .then((r) => r.organization?.agents ?? null),
+        OPTIONAL_LIST_TIMEOUT_MS,
+        null,
+      ).catch((e) => {
+        console.warn(`[agent-bundled] owned agents fetch failed for ${agentId}:`, e);
+        return null;
+      }),
+      withTimeout(
+        client
+          .request<{ organization: Pick<OrgAgentPool, 'agentOrgGrants'> | null }>(APP_ORG_AGENT_GRANTS_QUERY, { ref: org.id })
+          .then((r) => r.organization?.agentOrgGrants ?? null),
+        OPTIONAL_LIST_TIMEOUT_MS,
+        null,
+      ).catch((e) => {
+        console.warn(`[agent-bundled] licensed agents fetch failed for ${agentId}:`, e);
+        return null;
+      }),
+    ]);
+    // A list the server did not answer (a refusal, a timeout, no organization, no field) is an error, never "none".
+    bundleCandidatesError = owned === null || granted === null;
+    if (owned !== null && granted !== null) {
+      bundleCandidates = mergeInstallableAgents({ agents: owned, agentOrgGrants: granted })
+        .filter((a) => a.id !== agentId && !importedIds.has(a.id));
+    }
   }
   // The next free slot; the server owns ordering, this only avoids a clash.
   const nextImportPosition = Math.max(0, ...(agent.imports ?? []).map((i) => i.position)) + 1;

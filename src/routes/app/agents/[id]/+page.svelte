@@ -1624,7 +1624,7 @@
       {:else if org && data.managesInOwnRight}
         <!-- portal#3514: only to someone who could bundle; a platform admin by role alone is refused it. -->
         <p class="mb-3 text-sm text-zinc-500">
-          {t('agent.bundled.add.none', 'No agent is available to bundle. Only agents your organization has an active license for can be bundled.')}
+          {t('agent.bundled.add.none', 'No other agent is available to bundle.')}
         </p>
       {/if}
       {#if bundleResult?.bundleError}
