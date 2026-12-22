@@ -21,8 +21,9 @@ try {
     const page = await browser.newPage();
     // Vite's client must be connected, or `hot.send` reaches nobody and the page never reloads (a false control failure).
     // A connection that never arrives fails the script after 15s instead of hanging it (portal#3591).
+    let timer;
     const connected = new Promise((resolve, reject) => {
-      const timer = setTimeout(() => reject(new Error('the page never logged "[vite] connected" within 15s: Vite\'s client did not reach the dev server')), 15000);
+      timer = setTimeout(() => reject(new Error('the page never logged "[vite] connected" within 15s: Vite\'s client did not reach the dev server')), 15000);
       page.on('console', (m) => { if (m.text().includes('[vite] connected')) { clearTimeout(timer); resolve(); } });
     });
     connected.catch(() => {});
@@ -36,7 +37,7 @@ try {
       await page.waitForFunction(() => window.__evaluating === true);
       if (shouldReload()) reload();
       await running;
-    } catch (e) { await page.close().catch(() => {}); throw e; }
+    } catch (e) { await page.close().catch(() => {}); throw e; } finally { clearTimeout(timer); }
     return page;
   };
 
@@ -45,6 +46,7 @@ try {
   assert.ok(control, 'control: a reload under a plain open must break it, and it did not');
   // portal#3591: the guard recognises a navigation by Playwright's English text. Pinned here against the installed Playwright:
   // an upgrade that rewords it fails this line, naming the cause, not a later control.
+  assert.doesNotMatch(String(control.message), /never logged "\[vite\] connected"/, `control: the page never connected to Vite, so the reload never reached it: ${control.message}`);
   assert.match(String(control.message), NAVIGATION_FAILURE, `control: the installed Playwright words a navigation under an evaluate differently; update NAVIGATION_FAILURE in scripts/lib/vite-reload-guard.mjs. Got: ${control.message}`);
 
   // survived: the first attempt is reloaded, the second is not.

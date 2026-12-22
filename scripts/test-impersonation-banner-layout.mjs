@@ -90,7 +90,7 @@ const server = await createServer({
 });
 
 const failures = [];
-const opened = [];
+const openPages = [];
 const reloads = watchViteReloads(server);
 let browser;
 let thrown = null;
@@ -153,7 +153,8 @@ try {
     const leg = `${width}/${dark ? 'dark' : 'light'}/${kind}`;
     let errors = [];
     // portal#3591: a Vite re-optimisation can reload the page while it opens; `openFixture` drops that page and opens again.
-    // The previous leg's page is closed before this one opens, as the guard requires.
+    // The previous leg's page is closed before this one opens: Vite sends a full reload to every connected page, and the guard
+    // would not blame the leg for one that reloaded a page still open from before.
     const page = await reloads.openFixture(async () => {
       const opened = await browser.newPage({ viewport: { width, height: 700 }, hasTouch: width < 600 });
       errors = [];
@@ -179,7 +180,7 @@ try {
       } catch (e) { await opened.close().catch(() => {}); throw e; }
       return opened;
     }, { label: leg });
-    opened.push(page);
+    openPages.push(page);
     if (injectReload && !injected) {
       injected = true;
       server.environments.client.hot.send({ type: 'full-reload' });
@@ -215,12 +216,12 @@ try {
     if (reloaded) throw reloaded;
   }
 } catch (e) { thrown = reloads.explain(runMark, 'impersonation banner', e); } finally {
-  for (const p of opened) if (p.navigations > 1) failures.unshift(`UNSOUND reload: ${p.navigations} navigations`);
+  for (const p of openPages) if (p.navigations > 1) failures.unshift(`UNSOUND reload: ${p.navigations} navigations`);
   await browser?.close();
   await server.close();
 }
 if (mutantName && !mutantApplied) unsound(mutantFailure ?? `mutant ${mutantName} never applied`);
-if (opened.some((p) => p.navigations > 1)) unsound('a page reloaded under a leg (late dependency optimisation); re-run');
+if (openPages.some((p) => p.navigations > 1)) unsound('a page reloaded under a leg (late dependency optimisation); re-run');
 if (thrown instanceof ViteReloadError) unsound(thrown.message);
 // Anything else thrown is not a verdict on the layout: with a mutant it is not a kill either.
 if (thrown) { console.error(thrown); if (mutantName) unsound(`mutant ${mutantName} ended in an exception, not in a failed check`); process.exit(1); }

@@ -177,6 +177,8 @@ try {
       // when() renders absolute UTC today, so nothing is time-relative yet.
       await opened.clock.install({ time: new Date('2026-11-21T12:00:00Z') });
       const ready = opened.waitForFunction(() => window.fixtureReady === true);
+      // If goto throws, nothing awaits `ready` and its rejection would be unhandled; the goto error is the one to surface.
+      ready.catch(() => {});
       await opened.goto(new URL('/__question', server.resolvedUrls.local[0]).href);
       const firstSignal = await Promise.race([ready, crashed]);
       if (firstSignal instanceof Error) throw firstSignal;

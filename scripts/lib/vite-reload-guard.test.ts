@@ -268,6 +268,19 @@ describe('watchViteReloads', () => {
       expect((error as Error).message).not.toContain('optimizeDeps');
     });
 
+    it('keeps the re-optimisation advice when a reload was counted on an earlier attempt and later ones only navigated', async () => {
+      const { server, hot } = fakeServer();
+      const reloads = watchViteReloads(server);
+      let calls = 0;
+      const error = await reloads.openFixture(async () => {
+        calls += 1;
+        if (calls === 1) { reload(hot); return 'page'; }
+        if (calls === 2) throw new Error(NAVIGATED);
+        return 'page';
+      }, { label: 'leg', attempts: 2 }).catch((e: unknown) => e);
+      expect((error as Error).message).toContain('optimizeDeps.include');
+    });
+
     it('words the give-up for counted reloads with the re-optimisation advice', async () => {
       const { server, hot } = fakeServer();
       const reloads = watchViteReloads(server);

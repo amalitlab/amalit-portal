@@ -71,7 +71,7 @@ const server = await createServer({
 });
 
 const failures = [];
-const opened = [];
+const openPages = [];
 const reloads = watchViteReloads(server);
 const reloadMark = reloads.mark();
 let browser;
@@ -109,7 +109,8 @@ try {
     const leg = `${width}/${dark ? 'dark' : 'light'}`;
     let errors = [];
     // portal#3591: a Vite re-optimisation can reload the page while it opens; `openFixture` drops that page and opens again.
-    // The previous leg's page is closed before this one opens, as the guard requires.
+    // The previous leg's page is closed before this one opens: Vite sends a full reload to every connected page, and the guard
+    // would not blame the leg for one that reloaded a page still open from before.
     const page = await reloads.openFixture(async () => {
       const opened = await browser.newPage({ viewport: { width, height: 900 }, hasTouch: width === 390 });
       errors = [];
@@ -139,7 +140,7 @@ try {
       } catch (e) { await opened.close().catch(() => {}); throw e; }
       return opened;
     }, { label: leg });
-    opened.push(page);
+    openPages.push(page);
     if (process.env.SHARES_SHOTS) await page.screenshot({ path: `${process.env.SHARES_SHOTS}/shares-${leg.replace('/', '-')}.png` });
     const m = await page.evaluate(measure);
     const check = (ok, msg) => { if (!ok) failures.push(`${leg}: ${msg}`); };
@@ -157,12 +158,12 @@ try {
     await page.close().catch(() => {});
   }
 } catch (e) { thrown = e; } finally {
-  for (const p of opened) if (p.navigations > 1) failures.unshift(`UNSOUND reload: ${p.navigations} navigations`);
+  for (const p of openPages) if (p.navigations > 1) failures.unshift(`UNSOUND reload: ${p.navigations} navigations`);
   await browser?.close();
   await server.close();
 }
 if (mutantName && !mutantApplied) unsound(mutantFailure ?? `mutant ${mutantName} never applied`);
-if (opened.some((p) => p.navigations > 1)) unsound('a page reloaded under a leg (late dependency optimisation); re-run');
+if (openPages.some((p) => p.navigations > 1)) unsound('a page reloaded under a leg (late dependency optimisation); re-run');
 // A reload under the run is the cause of whatever it threw, and never counts as a killed mutant.
 thrown = reloads.explain(reloadMark, 'memory shares', thrown);
 if (thrown instanceof ViteReloadError) unsound(thrown.message);
