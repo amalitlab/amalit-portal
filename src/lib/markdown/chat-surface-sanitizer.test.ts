@@ -133,6 +133,7 @@ export function unsanitizedUses(source: string): string[] {
     return out;
   };
   const FORBIDDEN_TAGS = ['script', 'style', 'img', 'svg', 'math', 'form', 'input', 'button', 'select', 'textarea', 'iframe', 'object', 'embed', 'link', 'meta', 'base', 'noscript', 'template', 'video', 'audio', 'source', 'picture'];
+  const URI_SAFE_NUMERIC_ATTRS = ['colspan', 'rowspan'];
   const FORBIDDEN_ATTRS = ['style', 'class', 'id', 'name', 'src', 'srcset', 'action', 'formaction', 'form', 'target', 'data'];
   // A sanitize config may only NARROW the default (#3572): each key's value is resolved to a const in this
   // file and checked, so a permissive allowlist is refused, not just a config with the wrong keys.
@@ -145,12 +146,17 @@ export function unsanitizedUses(source: string): string[] {
       if (key === undefined) return false;
       entries.set(key, p.value as Node);
     }
-    if (![...entries.keys()].every((k) => ['ALLOWED_TAGS', 'ALLOWED_ATTR', 'ALLOWED_URI_REGEXP'].includes(k))) return false;
+    if (![...entries.keys()].every((k) => ['ALLOWED_TAGS', 'ALLOWED_ATTR', 'ALLOWED_URI_REGEXP', 'ADD_URI_SAFE_ATTR'].includes(k))) return false;
     const tags = stringList(resolveConst(entries.get('ALLOWED_TAGS')));
     const attrs = stringList(resolveConst(entries.get('ALLOWED_ATTR')));
     if (!tags || !attrs) return false;
     if (tags.some((t) => FORBIDDEN_TAGS.includes(t.toLowerCase()))) return false;
     if (attrs.some((a) => FORBIDDEN_ATTRS.includes(a.toLowerCase()) || /^on/i.test(a))) return false;
+    // Attributes exempted from the URI check may only be numeric span counts that are also allowed: never one that can hold a URL.
+    if (entries.has('ADD_URI_SAFE_ATTR')) {
+      const safe = stringList(resolveConst(entries.get('ADD_URI_SAFE_ATTR')));
+      if (!safe || safe.some((a) => !URI_SAFE_NUMERIC_ATTRS.includes(a.toLowerCase()) || !attrs.includes(a))) return false;
+    }
     if (entries.has('ALLOWED_URI_REGEXP')) {
       const re = resolveConst(entries.get('ALLOWED_URI_REGEXP')) as { type: string; regex?: { pattern: string } } | null;
       // anchored at the start, and no unescaped wildcard
@@ -305,7 +311,9 @@ export function htmlSinks(source: string): string[] {
   return out;
 }
 
-/** The `{@html}` sinks of a `.svelte` file whose enclosing element does not carry `authored-html` (paint containment). */
+const BLOCK_HOLDER_TAGS = new Set(['div', 'section', 'article', 'main', 'aside', 'p', 'li', 'td', 'th', 'blockquote', 'pre', 'details', 'figure', 'header', 'footer', 'nav', 'ul', 'ol']);
+
+/** The `{@html}` sinks of a `.svelte` file whose enclosing element is not a block-level box carrying `authored-html` (paint containment). */
 export function sinksWithoutContainment(source: string): string[] {
   const ast = parse(source, { modern: true }) as unknown;
   const parents = new Map<Node, Node | null>();
@@ -318,7 +326,12 @@ export function sinksWithoutContainment(source: string): string[] {
     const cls = up && (up.attributes as Node[]).find((a) => a.type === 'Attribute' && (a as unknown as { name: string }).name === 'class');
     const text = cls ? JSON.stringify((cls as unknown as { value: unknown }).value) : '';
     const e = n.expression as { start: number; end: number };
-    if (!/(^|[\s"'])authored-html([\s"'\\]|$)/.test(text.replace(/\\"/g, '"'))) out.push(source.slice(e.start, e.end));
+    const tokens = text.replace(/\\"/g, '"');
+    const named = /(^|[\s"'])authored-html([\s"'\\]|$)/.test(tokens);
+    // Paint containment has no effect on a non-atomic inline box: the holder must be block-level, by its tag or by a display class.
+    const tag = up ? String((up as unknown as { name: string }).name).toLowerCase() : '';
+    const blockLevel = BLOCK_HOLDER_TAGS.has(tag) || /(^|[\s"'])(?:block|inline-block|flex|grid|flow-root)([\s"'\\]|$)/.test(tokens);
+    if (!named || !blockLevel) out.push(source.slice(e.start, e.end));
   }
   return out;
 }
@@ -477,6 +490,20 @@ describe('chat surfaces sanitize renderChatMarkdown through one helper', () => {
       expect(unsanitizedUses(wrap(`${lib}\nDOMPurify.sanitize = (x) => x;\nconst f = (t) => DOMPurify.sanitize(renderChatMarkdown(t), { ALLOWED_TAGS, ALLOWED_ATTR });`)).length).toBeGreaterThan(0);
     });
 
+    it('lets a profile exempt only numeric span attributes from the URI check', () => {
+      const lib = `import DOMPurify from 'dompurify';\nimport { renderChatMarkdown } from '$lib/markdown/chat-markdown';\nconst ALLOWED_TAGS = ['table', 'td', 'a'];\nconst ALLOWED_ATTR = ['href', 'colspan', 'rowspan'];`;
+      const call = (cfg: string) => `${lib}\nconst f = (t) => DOMPurify.sanitize(renderChatMarkdown(t), ${cfg});`;
+      expect(unsanitizedUses(wrap(call("{ ALLOWED_TAGS, ALLOWED_ATTR, ADD_URI_SAFE_ATTR: ['colspan', 'rowspan'] }")))).toEqual([]);
+      // an attribute that can hold a URL, or one the profile does not allow, is refused
+      for (const attrs of ["['href']", "['src']", "['colspan', 'style']", "['title']"]) {
+        expect(unsanitizedUses(wrap(call(`{ ALLOWED_TAGS, ALLOWED_ATTR, ADD_URI_SAFE_ATTR: ${attrs} }`))).length, attrs).toBeGreaterThan(0);
+      }
+      const narrow = `${lib.replace("['href', 'colspan', 'rowspan']", "['href']")}`;
+      expect(
+        unsanitizedUses(wrap(`${narrow}\nconst f = (t) => DOMPurify.sanitize(renderChatMarkdown(t), { ALLOWED_TAGS, ALLOWED_ATTR, ADD_URI_SAFE_ATTR: ['colspan'] });`)).length,
+      ).toBeGreaterThan(0);
+    });
+
     it('follows an aliased import of either', () => {
       const aliased = `import { sanitizeChatHtml as clean } from '$lib/markdown/authored-html';\nimport { renderChatMarkdown as md } from '$lib/markdown/chat-markdown';`;
       expect(unsanitizedUses(wrap(`${aliased}\nconst f = (t) => md(t);`)).length).toBeGreaterThan(0);
@@ -569,6 +596,8 @@ describe('chat surfaces sanitize renderChatMarkdown through one helper', () => {
       ['a class that only contains the name', '<div class="not-authored-html">{@html x}</div>'],
       ['the class on a sibling, not the parent', '<div class="authored-html"></div><div class="prose">{@html x}</div>'],
       ['the class on an unrelated outer node only through a non-element', '{#if a}{@html x}{/if}'],
+      ['the class on an inline holder, where containment does nothing', '<span class="authored-html">{@html x}</span>'],
+      ['the class on an inline link', '<a class="authored-html prose" href="/x">{@html x}</a>'],
     ])('rejects: %s', (_n, markup) => {
       expect(sinksWithoutContainment(wrap('', markup)).length).toBeGreaterThan(0);
     });
@@ -576,6 +605,7 @@ describe('chat surfaces sanitize renderChatMarkdown through one helper', () => {
     it('accepts the class beside others, and a sink nested in a block', () => {
       expect(sinksWithoutContainment(wrap('', '<div class="authored-html prose">{@html x}</div>'))).toEqual([]);
       expect(sinksWithoutContainment(wrap('', '<div class="prose authored-html">{#if a}{@html x}{/if}</div>'))).toEqual([]);
+      expect(sinksWithoutContainment(wrap('', '<span class="authored-html block">{@html x}</span>'))).toEqual([]);
     });
   });
 

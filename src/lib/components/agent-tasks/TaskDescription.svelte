@@ -20,6 +20,8 @@
   ];
   const ALLOWED_ATTR = ['href', 'title', 'colspan', 'rowspan'];
   const ALLOWED_URI_REGEXP = /^(?:https?:|mailto:|\/(?![\/\\])|#)/i;
+  // Span counts are numbers, not URLs: without this the URI check above would strip them from every cell.
+  const ADD_URI_SAFE_ATTR = ['colspan', 'rowspan'];
   const openLinksInANewTab = (node: Element) => {
     if (node.nodeName.toLowerCase() !== 'a' || !node.hasAttribute('href')) return;
     node.setAttribute('target', '_blank');
@@ -29,7 +31,7 @@
   function render(source: string): string {
     DOMPurify.addHook('afterSanitizeAttributes', openLinksInANewTab);
     try {
-      return DOMPurify.sanitize(renderChatMarkdown(source, { breaks: true }), { ALLOWED_TAGS, ALLOWED_ATTR, ALLOWED_URI_REGEXP });
+      return DOMPurify.sanitize(renderChatMarkdown(source, { breaks: true }), { ALLOWED_TAGS, ALLOWED_ATTR, ALLOWED_URI_REGEXP, ADD_URI_SAFE_ATTR });
     } finally {
       DOMPurify.removeHook('afterSanitizeAttributes', openLinksInANewTab);
     }
