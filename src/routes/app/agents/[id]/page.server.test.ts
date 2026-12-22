@@ -9,7 +9,7 @@ import { SELF_AGENT_MANAGE_QUERY, AGENT_INDEX_REFS_QUERY } from '$lib/server/age
  * `+page.server.ts`, call it with a hand-rolled event. We do NOT spin
  * up SvelteKit.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { parse, visit, type FieldNode, type SelectionSetNode } from 'graphql';
 import {
   AGENT_QUERY,
@@ -1682,7 +1682,7 @@ describe('/app/agents/[id] loader — install state on the Apps tab (portal#3417
   });
 
   describe('an unexpected state read failure is logged, the return value is unchanged (#3588)', () => {
-    let logged: ReturnType<typeof vi.spyOn>;
+    let logged: MockInstance<(...args: unknown[]) => void>;
     beforeEach(() => { logged = vi.spyOn(console, 'error').mockImplementation(() => {}); });
     afterEach(() => { logged.mockRestore(); });
     // Other reads of this loader log into the same console when the mock has no answer for them; only the install state's own lines count.
