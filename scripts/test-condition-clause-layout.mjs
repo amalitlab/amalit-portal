@@ -72,27 +72,35 @@ try {
   for (const scheme of ['light', 'dark']) {
     for (const [width, hostWidth] of WIDTHS.flatMap((w) => HOSTS[w].map((h) => [w, h]))) {
       const label = `${width}px ${scheme}, host ${hostWidth ?? 'full'}`;
-      const page = await browser.newPage({ viewport: { width, height: 900 } });
-      const pageErrors = [];
+      let page;
+      let pageErrors = [];
       const reloadMark = reloads.mark();
       try {
-        page.on('pageerror', (e) => { pageErrors.push(String(e)); });
-        await page.route('**/__condition_fixture', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Condition fixture</title>' }));
-        const response = await page.goto(new URL('/__condition_fixture', origin).href);
-        assert.equal(response.status(), 200);
-        await page.evaluate(({ css, dark }) => {
-          document.body.innerHTML = `<style>${css}</style><main id="host" style="margin: 0 16px;"></main>`;
-          document.documentElement.classList.toggle('dark', dark);
-          document.documentElement.style.background = document.body.style.background = dark ? '#09090b' : '#fafafa';
-          document.body.style.color = dark ? '#fafafa' : '#18181b';
-        }, { css, dark: scheme === 'dark' });
-        await page.evaluate(async () => {
-          const { mountConditionClauses } = await import('/src/lib/test/fixtures/condition-clause-harness.ts');
-          window.unmountPage = mountConditionClauses(document.getElementById('host'));
-        });
-        if (hostWidth) await page.evaluate((w) => { document.getElementById('host').style.width = `${w}px`; }, hostWidth);
-        await page.waitForSelector('#host button[aria-label="Remove clause"]');
-        await page.evaluate(async () => { await document.fonts.ready; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); });
+        // portal#3591: a Vite re-optimisation can reload the page while it opens; `openFixture` drops that page and opens again.
+        page = await reloads.openFixture(async () => {
+          const opened = await browser.newPage({ viewport: { width, height: 900 } });
+          pageErrors = [];
+          try {
+            opened.on('pageerror', (e) => { pageErrors.push(String(e)); });
+            await opened.route('**/__condition_fixture', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Condition fixture</title>' }));
+            const response = await opened.goto(new URL('/__condition_fixture', origin).href);
+            assert.equal(response.status(), 200);
+            await opened.evaluate(({ css, dark }) => {
+              document.body.innerHTML = `<style>${css}</style><main id="host" style="margin: 0 16px;"></main>`;
+              document.documentElement.classList.toggle('dark', dark);
+              document.documentElement.style.background = document.body.style.background = dark ? '#09090b' : '#fafafa';
+              document.body.style.color = dark ? '#fafafa' : '#18181b';
+            }, { css, dark: scheme === 'dark' });
+            await opened.evaluate(async () => {
+              const { mountConditionClauses } = await import('/src/lib/test/fixtures/condition-clause-harness.ts');
+              window.unmountPage = mountConditionClauses(document.getElementById('host'));
+            });
+            if (hostWidth) await opened.evaluate((w) => { document.getElementById('host').style.width = `${w}px`; }, hostWidth);
+            await opened.waitForSelector('#host button[aria-label="Remove clause"]');
+            await opened.evaluate(async () => { await document.fonts.ready; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); });
+          } catch (e) { await opened.close().catch(() => {}); throw e; }
+          return opened;
+        }, { label });
 
         const got = await page.evaluate(measure);
         assert.deepEqual(got.rows.map((r) => r.kind), ['literal', 'variable', 'literal', 'variable'], `${label}: precondition: the four clauses`);
@@ -118,7 +126,7 @@ try {
         if (pageErrors.length) console.error(`${label}: page errors before the failure:\n${pageErrors.join('\n')}`);
         throw reloads.explain(reloadMark, label, e);
       } finally {
-        await page.close().catch(() => {});
+        await page?.close().catch(() => {});
       }
     }
   }

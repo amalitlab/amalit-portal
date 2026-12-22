@@ -1,5 +1,6 @@
 <script lang="ts">
   import { BRAND } from '$lib/brand';
+  import TaskDescription from '$lib/components/agent-tasks/TaskDescription.svelte';
   import TaskFindings from '$lib/components/agent-tasks/TaskFindings.svelte';
   import TaskHandBack from '$lib/components/agent-tasks/TaskHandBack.svelte';
   import TaskRejection from '$lib/components/agent-tasks/TaskRejection.svelte';
@@ -120,11 +121,6 @@
         .filter((p): p is NonNullable<typeof p> => !!p && p.kind === 'USER' && !!p.name)
         .map((p) => [p.id, p.name as string]),
     ),
-  );
-
-  /** Description is free text from any participant: plain text, line breaks kept, http(s) URLs linked. No {@html}. */
-  const descriptionParts = $derived(
-    (task.description ?? '').split(/(https?:\/\/[^\s<>"']+)/g).map((part, i) => ({ part, link: i % 2 === 1 })),
   );
 </script>
 
@@ -335,7 +331,7 @@
     {#if task.description}
       <div class="mt-5 border-t border-zinc-100 pt-4 dark:border-zinc-800">
         <h2 class="mb-1 text-sm font-semibold text-zinc-900 dark:text-white">{t('app.tasks.description', 'Description')}</h2>
-        <p class="text-sm whitespace-pre-line break-words text-zinc-700 dark:text-zinc-300" data-testid="task-description">{#each descriptionParts as p, i (i)}{#if p.link}<a href={p.part} rel="noopener noreferrer" target="_blank" class="text-indigo-600 hover:underline dark:text-indigo-300">{p.part}</a>{:else}{p.part}{/if}{/each}</p>
+        <TaskDescription text={task.description} />
       </div>
     {/if}
   </section>

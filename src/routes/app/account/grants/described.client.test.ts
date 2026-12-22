@@ -1,0 +1,63 @@
+// portal#3552: My grants shows a described grant's words as text, and the uses left.
+import { afterEach, describe, expect, it } from 'vitest';
+import { mountComponent } from '$lib/test/mountComponent';
+import Page from './+page.svelte';
+
+const HOSTILE = '<img src=x onerror="alert(1)"> "double" \'single\' back\\slash\nsecond line <b>bold</b>';
+const grant = (over: Record<string, unknown>) => ({
+  id: 'g1', appId: 'app-1', action: 'schedule.create', holderKind: 'USER', holderId: 'u1', values: { entryNode: 'n1' },
+  reason: 'because', startsAt: null, expiresAt: '2027-03-01T00:00:00Z', maxUses: null, useCount: 0,
+  createdAt: '2026-01-01T00:00:00Z', activatedAt: null, revokedAt: null, allows: false, app: null, appStatus: 'unopenable', ...over,
+});
+let m: ReturnType<typeof mountComponent> | undefined;
+afterEach(() => { m?.unmount(); m = undefined; });
+const mount = (over: Record<string, unknown>) => {
+  m = mountComponent(Page as never, { data: { unavailable: false, grants: [grant(over)] } } as never);
+  return m!.target;
+};
+const cell = (t: HTMLElement, header: string) => {
+  const i = [...t.querySelectorAll('thead th')].findIndex((th) => th.textContent?.trim().startsWith(header));
+  expect(i, header).toBeGreaterThanOrEqual(0);
+  return t.querySelectorAll('tbody tr:first-child td')[i] as HTMLElement;
+};
+
+describe('a described grant on My grants', () => {
+  it('shows its words as text and says it is described', () => {
+    const t = mount({ action: 'act.described', values: { act: HOSTILE }, maxUses: 3 });
+    const c = cell(t, 'Values');
+    expect(c.querySelector('[data-testid="described-words"]')!.textContent).toBe(HOSTILE);
+    expect(c.querySelector('img, b')).toBeNull();
+    // The caption is not repeated in every row; the page says once that these grants are described and not enforced.
+    expect(c.textContent).not.toContain('Described in words');
+    expect(t.querySelector('[data-testid="described-grants-note"]')!.textContent).toMatch(/not Amalit, decides whether an act fits them.*adds no permission the server enforces/);
+    expect(c.querySelector('[data-testid="described-words"]')!.className).toContain('max-h-32');
+    expect(cell(t, 'Expires').textContent).toContain('2027');
+  });
+
+  it('shows the uses left when the grant has a use limit, and only the count when it has none', () => {
+    expect(cell(mount({ action: 'act.described', values: { act: 'x' }, maxUses: 5, useCount: 2 }), 'Uses').textContent).toMatch(/2.*3 left/);
+    m!.unmount();
+    expect(cell(mount({ maxUses: null, useCount: 2 }), 'Uses').textContent?.trim()).toBe('2');
+  });
+});
+
+describe('a described grant whose words cannot be read', () => {
+  it('says so in the cell instead of showing JSON', () => {
+    const t = mount({ action: 'act.described', values: { act: 5 } });
+    expect(cell(t, 'Values').querySelector('[data-testid="described-words-unavailable"]')).not.toBeNull();
+    expect(cell(t, 'Values').textContent).not.toContain('act:');
+  });
+});
+
+describe('a node-ref grant on My grants is unchanged', () => {
+  it('shows key: value text and no described wording', () => {
+    const t = mount({});
+    expect(cell(t, 'Values').textContent?.trim()).toBe('entryNode: n1');
+    expect(t.querySelector('[data-testid="described-words"]')).toBeNull();
+    expect(t.querySelector('[data-testid="described-grants-note"]')).toBeNull();
+  });
+
+  it('shows the uses left for a node-ref grant with a use limit too (the one change that is not about described grants)', () => {
+    expect(cell(mount({ maxUses: 4, useCount: 1 }), 'Uses').textContent).toMatch(/1.*3 left/);
+  });
+});

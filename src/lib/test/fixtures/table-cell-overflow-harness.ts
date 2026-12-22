@@ -154,7 +154,7 @@ export async function mountOverflowFixture(target: HTMLElement, kind: string) {
         mentions: 'IMMEDIATE', pausedUntil: null, dormant: false, effectiveCadenceSeconds: 600,
         subscriptions: [{
           id: 'fixture-sub', createdAt: '2026-11-21T02:04:36Z',
-          createdBy: { id: 'fixture-worker', name: 'Fixture Worker', urn: null }, viaGrant: false,
+          createdBy: { id: 'fixture-worker', name: 'Fixture Worker', handle: null, urn: null }, viaGrant: false,
           ticker: { id: 'fixture-ticker', name: 'fixture ticker', urn: null, enabled: true, cadenceSeconds: 600, quietHours: null },
         }],
       } },

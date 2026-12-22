@@ -73,11 +73,18 @@ let browser;
 try {
   await server.listen();
   browser = await chromium.launch({ headless: true });
-  const page = await browser.newPage();
-  const errors = [];
-  page.on('pageerror', e => errors.push(String(e)));
-  await page.goto(new URL('/__findings', server.resolvedUrls.local[0]).href);
-  await page.waitForFunction(() => window.fixtureReady);
+  let errors = [];
+  // portal#3591: a Vite re-optimisation can reload the page while it opens; `openFixture` drops that page and opens again.
+  const page = await reloads.openFixture(async () => {
+    const opened = await browser.newPage();
+    errors = [];
+    try {
+      opened.on('pageerror', e => errors.push(String(e)));
+      await opened.goto(new URL('/__findings', server.resolvedUrls.local[0]).href);
+      await opened.waitForFunction(() => window.fixtureReady);
+    } catch (e) { await opened.close().catch(() => {}); throw e; }
+    return opened;
+  }, { label: 'findings dispositions' });
   const shot = async (name, width, dark) => {
     if (!process.env.HADRON_LAYOUT_SHOTS) return;
     await mkdir(process.env.HADRON_LAYOUT_SHOTS, { recursive: true });

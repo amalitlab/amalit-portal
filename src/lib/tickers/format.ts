@@ -197,6 +197,18 @@ export function tickerSearchText(tk: { name: string; urn: string | null; enabled
   ].filter(Boolean).join(' ');
 }
 
+/**
+ * portal#3598: what to call a ticker's owner or a subscription's creator. The server withholds a
+ * person's name from a reader who may not see it, and the handle and URN can be null too, so the
+ * chain is name, then handle, then URN, then a fixed neutral label. Never the word "null".
+ */
+export function actorLabel(actor: { name?: string | null; handle?: string | null; urn?: string | null }): string {
+  for (const v of [actor.name, actor.handle, actor.urn]) {
+    if (typeof v === 'string' && v.trim() !== '') return v.trim();
+  }
+  return t('tickers.actor.unnamed', 'Unnamed');
+}
+
 export function subscriptionSearchText(by: { name: string | null | undefined; viaGrant: boolean }): string {
   return [by.name ?? '', by.viaGrant ? t('app.ticker.via-grant', 'via grant') : ''].filter(Boolean).join(' ');
 }

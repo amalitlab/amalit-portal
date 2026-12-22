@@ -93,7 +93,7 @@
   {/if}
   <div
     bind:this={container}
-    class="prose prose-sm prose-zinc max-w-none break-words dark:prose-invert"
+    class="authored-html prose prose-sm prose-zinc max-w-none break-words dark:prose-invert"
     data-testid="spec-document-rendered"
     hidden={renderFailed}
   >{#if html !== null}{@html html}{/if}</div>

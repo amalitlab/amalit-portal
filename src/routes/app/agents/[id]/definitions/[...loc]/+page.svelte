@@ -32,7 +32,7 @@
   {#if data.node.inheritedFrom}<InheritedFrom origin={data.node.inheritedFrom} />{/if}
   <p class="text-sm text-zinc-500">{t('agent.definitions.read-only', 'Read-only definition for {agent}.', { agent: data.agent.name })}</p>
   {#if ready}
-    <div class="prose prose-zinc max-w-none min-w-0 overflow-x-auto break-words dark:prose-invert">{@html html}</div>
+    <div class="authored-html prose prose-zinc max-w-none min-w-0 overflow-x-auto break-words dark:prose-invert">{@html html}</div>
   {:else}
   <pre class="whitespace-pre-wrap break-words rounded-lg border border-zinc-200 p-4 font-mono text-sm dark:border-zinc-800">{data.node.content ?? t('agent.definitions.no-content', 'No content.')}</pre>
   {/if}

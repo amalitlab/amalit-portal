@@ -90,7 +90,7 @@ const server = await createServer({
 });
 
 const failures = [];
-const opened = [];
+const openPages = [];
 const reloads = watchViteReloads(server);
 let browser;
 let thrown = null;
@@ -151,27 +151,36 @@ try {
   for (const width of [320, 390, 430, 640, 768, 1280]) for (const dark of [false, true]) for (const [kind, { name, ms }] of Object.entries(NAMES)) {
     const legMark = reloads.mark();
     const leg = `${width}/${dark ? 'dark' : 'light'}/${kind}`;
-    const page = await browser.newPage({ viewport: { width, height: 700 }, hasTouch: width < 600 });
-    opened.push(page);
-    const errors = [];
-    page.navigations = 0;
-    page.on('framenavigated', (f) => { if (f === page.mainFrame()) page.navigations += 1; });
-    page.on('pageerror', (e) => errors.push(e.message));
-    await page.route('**/favicon.ico', (r) => r.fulfill({ status: 204 }));
-    await page.route('**/__banner_fixture', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Banner fixture</title>' }));
-    await page.goto(new URL('/__banner_fixture', origin).href);
-    await page.evaluate(({ css, dark }) => {
-      document.head.innerHTML = `<meta name="viewport" content="width=device-width, initial-scale=1"><style>${css}</style>`;
-      document.documentElement.classList.toggle('dark', dark);
-      document.body.className = 'bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100';
-      document.body.innerHTML = '<div id="fixture"></div><main class="p-4">Page content</main>';
-    }, { css, dark });
-    await page.evaluate(async ({ harness, name, ms }) => {
-      const h = await import(/* @vite-ignore */ harness);
-      window.stopBanner = h.mountBanner(document.getElementById('fixture'), name, ms);
-    }, { harness: HARNESS, name, ms });
-    await page.locator('#fixture > div').waitFor();
-    await settle(page);
+    let errors = [];
+    // portal#3591: a Vite re-optimisation can reload the page while it opens; `openFixture` drops that page and opens again.
+    // The previous leg's page is closed before this one opens: Vite sends a full reload to every connected page, and the guard
+    // would not blame the leg for one that reloaded a page still open from before.
+    const page = await reloads.openFixture(async () => {
+      const opened = await browser.newPage({ viewport: { width, height: 700 }, hasTouch: width < 600 });
+      errors = [];
+      opened.navigations = 0;
+      try {
+        opened.on('framenavigated', (f) => { if (f === opened.mainFrame()) opened.navigations += 1; });
+        opened.on('pageerror', (e) => errors.push(e.message));
+        await opened.route('**/favicon.ico', (r) => r.fulfill({ status: 204 }));
+        await opened.route('**/__banner_fixture', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Banner fixture</title>' }));
+        await opened.goto(new URL('/__banner_fixture', origin).href);
+        await opened.evaluate(({ css, dark }) => {
+          document.head.innerHTML = `<meta name="viewport" content="width=device-width, initial-scale=1"><style>${css}</style>`;
+          document.documentElement.classList.toggle('dark', dark);
+          document.body.className = 'bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100';
+          document.body.innerHTML = '<div id="fixture"></div><main class="p-4">Page content</main>';
+        }, { css, dark });
+        await opened.evaluate(async ({ harness, name, ms }) => {
+          const h = await import(/* @vite-ignore */ harness);
+          window.stopBanner = h.mountBanner(document.getElementById('fixture'), name, ms);
+        }, { harness: HARNESS, name, ms });
+        await opened.locator('#fixture > div').waitFor();
+        await settle(opened);
+      } catch (e) { await opened.close().catch(() => {}); throw e; }
+      return opened;
+    }, { label: leg });
+    openPages.push(page);
     if (injectReload && !injected) {
       injected = true;
       server.environments.client.hot.send({ type: 'full-reload' });
@@ -202,16 +211,17 @@ try {
     check(await page.evaluate(() => document.activeElement?.tagName === 'BUTTON'), 'Tab does not reach the Stop button');
     console.log(`${leg}: ${m.height.toFixed(0)}px tall, overflow ${Math.max(m.pageOverflow, 0)}px`);
     await page.evaluate(() => window.stopBanner?.());
+    await page.close().catch(() => {});
     const reloaded = reloads.explain(legMark, leg);
     if (reloaded) throw reloaded;
   }
 } catch (e) { thrown = reloads.explain(runMark, 'impersonation banner', e); } finally {
-  for (const p of opened) if (p.navigations > 1) failures.unshift(`UNSOUND reload: ${p.navigations} navigations`);
+  for (const p of openPages) if (p.navigations > 1) failures.unshift(`UNSOUND reload: ${p.navigations} navigations`);
   await browser?.close();
   await server.close();
 }
 if (mutantName && !mutantApplied) unsound(mutantFailure ?? `mutant ${mutantName} never applied`);
-if (opened.some((p) => p.navigations > 1)) unsound('a page reloaded under a leg (late dependency optimisation); re-run');
+if (openPages.some((p) => p.navigations > 1)) unsound('a page reloaded under a leg (late dependency optimisation); re-run');
 if (thrown instanceof ViteReloadError) unsound(thrown.message);
 // Anything else thrown is not a verdict on the layout: with a mutant it is not a kill either.
 if (thrown) { console.error(thrown); if (mutantName) unsound(`mutant ${mutantName} ended in an exception, not in a failed check`); process.exit(1); }

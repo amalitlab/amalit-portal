@@ -25,7 +25,8 @@ import { encodeUrnPathSegment } from '$lib/urn/encode-urn-segment';
 import { createNodeMarkdownRenderer } from './node-renderer';
 import { extractWikilinks, type WikilinkMap } from './wikilink';
 
-export function renderChatMarkdown(source: string): string {
+/** `breaks`: a single newline is a line break (free text typed as plain lines, e.g. a task description). */
+export function renderChatMarkdown(source: string, opts: { breaks?: boolean } = {}): string {
   const links: WikilinkMap = {};
   for (const ref of extractWikilinks(source)) {
     // Only node-prefixed targets are claimed by the renderer; the rest need no entry.
@@ -47,5 +48,5 @@ export function renderChatMarkdown(source: string): string {
     { unresolvedTitle: t('markdown.wikilink.unresolved', 'Unresolved reference: no node at {target}') },
     { qualifiedOnly: true, labelMarks: false },
   );
-  return renderer.parse(source, { async: false }) as string;
+  return renderer.parse(source, { async: false, ...(opts.breaks === true ? { breaks: true } : {}) }) as string;
 }

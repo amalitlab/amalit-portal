@@ -5,7 +5,7 @@
   import { onDestroy, onMount, tick } from 'svelte';
   import { replaceState } from '$app/navigation';
   import { renderChatMarkdown } from '$lib/markdown/chat-markdown';
-  import DOMPurify from 'dompurify';
+  import { sanitizeChatHtml } from '$lib/markdown/authored-html';
   import type { Chat, ChatMessage } from '$lib/types';
   import AssetUploadButton from '$lib/components/assets/AssetUploadButton.svelte';
   import AssetChip from '$lib/components/assets/AssetChip.svelte';
@@ -24,8 +24,7 @@
   } from '$lib/chat-ai-choice';
 
   function renderMarkdown(text: string): string {
-    const raw = renderChatMarkdown(text);
-    return DOMPurify.sanitize(raw);
+    return sanitizeChatHtml(renderChatMarkdown(text));
   }
 
   // v2 (spec 006-asset-upload-redesign): memoryId replaces agentUrn for
@@ -1387,7 +1386,7 @@
               <div class="min-w-0 max-w-full whitespace-pre-wrap rounded-2xl bg-indigo-600 [overflow-wrap:anywhere] px-3 py-2 text-sm text-white">{msg.content}</div>
             {:else}
               <div class="min-w-0 max-w-full rounded-2xl bg-zinc-100 px-3 py-2 text-sm text-zinc-900 [overflow-wrap:anywhere] dark:bg-zinc-800 dark:text-zinc-100">
-                <div class="prose prose-sm dark:prose-invert max-w-none">
+                <div class="authored-html prose prose-sm dark:prose-invert max-w-none">
                   {@html renderMarkdown(msg.content)}
                 </div>
               </div>

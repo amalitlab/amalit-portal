@@ -111,13 +111,22 @@ export function createNodeMarkdownRenderer(
   return new MarkedClass({ extensions: [wikilinkExtension(wikilinks, strings, { labelMarks: true, ...options })] });
 }
 
-export function renderNodeMarkdown(renderer: Marked, source: string): string {
-  // Preserve authored HTML (including inline styles) while sanitizing every
-  // output path before the node page inserts it with {@html}.
-  return purifier().sanitize(renderer.parse(source, { async: false }) as string, {
+/**
+ * Authored HTML reduced to the formatting-only profile: the note tags and attributes, the shared style,
+ * class and input rules, no stylesheet element. The one definition of "inert enough to show"; the node
+ * page and every chat-style surface (`sanitizeChatHtml`) go through it.
+ */
+export function sanitizeNoteHtml(html: string): string {
+  return purifier().sanitize(html, {
     ALLOWED_TAGS: NOTE_TAGS,
     ALLOWED_ATTR: NOTE_ATTRIBUTES,
     // A stylesheet element can target the whole portal, outside node content.
     FORBID_TAGS: ['style'],
   });
+}
+
+export function renderNodeMarkdown(renderer: Marked, source: string): string {
+  // Preserve authored HTML (including inline styles) while sanitizing every
+  // output path before the node page inserts it with {@html}.
+  return sanitizeNoteHtml(renderer.parse(source, { async: false }) as string);
 }

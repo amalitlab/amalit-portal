@@ -4,10 +4,15 @@
  * Mirrors the server SDL selections in `$lib/server/tickers`.
  */
 
-/** A ticker's owner, or a subscription's creator: a worker (with a URN) or a person (without one). */
+/**
+ * A ticker's owner, or a subscription's creator: a worker (with a URN) or a person (without one).
+ * The server's TickerActorRef makes `name`, `handle` and `urn` all nullable: `name` is null when the
+ * reader may not see a person's name (portal#3598), so a view names the actor through `actorLabel`.
+ */
 export interface ActorRef {
   id: string;
-  name: string;
+  name: string | null;
+  handle: string | null;
   urn: string | null;
 }
 

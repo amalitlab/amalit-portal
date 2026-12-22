@@ -1,32 +1,38 @@
 /**
- * #1512: every surface that feeds `renderChatMarkdown` output to `{@html}` must
- * pass it through `DOMPurify.sanitize` first. `renderChatMarkdown` is NOT
- * sanitized (marked passes raw HTML through), so dropping the sanitizer at a
- * call site is stored XSS, and no behavioural test noticed (Portal Invariant P4,
- * hrn:node:hadronmemory.com:hadron-portal:review:sanitize-html-with-dompurify).
+ * #1512 and portal#3552-class hardening: every surface that feeds `renderChatMarkdown` output to
+ * `{@html}` must pass it through the ONE shared helper, `sanitizeChatHtml`
+ * (src/lib/markdown/authored-html.ts), first. `renderChatMarkdown` is NOT sanitized (marked passes raw
+ * HTML through), so dropping the helper at a call site is stored markup injection, and no behavioural
+ * test noticed (Portal Invariant P4,
+ * hrn:node:hadronmemory.com:hadron-portal:review:sanitize-html-with-dompurify, and
+ * hrn:node:hadronmemory.com:hadron-portal:review:authored-html-is-inert).
  *
- * The surfaces do not converge on one path — each component owns its own
- * `renderMarkdown` — so this parses every file that imports the renderer (the
- * Svelte AST, so comments and whitespace cannot move the verdict, and an aliased
- * import is still followed) and fails unless each use is either a call that is
- * the first argument of the file's own `DOMPurify.sanitize(...)`, or a call
- * assigned to a const whose single use is that argument. Anything else (a call
- * inside a larger expression, the function passed around uncalled, a namespace
- * import) must be reviewed by hand, so the guard refuses it rather than guess.
+ * The default `DOMPurify.sanitize(...)` profile keeps forms, inputs, buttons, styles, positioning and
+ * utility classes, so a surface calling it directly is the defect this guard now refuses: no surface may
+ * import `dompurify` at all, and no `.sanitize(...)` call anywhere in src may use the default profile.
+ *
+ * The surfaces do not converge on one path: each component owns its own `renderMarkdown`. So this parses
+ * every file that imports the renderer (the Svelte AST, so comments and whitespace cannot move the
+ * verdict, and an aliased import is still followed) and fails unless each use is either a call that is
+ * the only argument of the file's own `sanitizeChatHtml(...)`, or a call assigned to a const whose single
+ * use is that argument. Anything else (a call inside a larger expression, the function passed around
+ * uncalled, a namespace import) must be reviewed by hand, so the guard refuses it rather than guess.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { parse } from 'svelte/compiler';
+import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 const SRC = join(__dirname, '..', '..');
 
-/** The seven chat / comment / briefing / agent-chat surfaces of #1493. */
+/** The seven chat / comment / briefing / agent-chat surfaces of #1493. The email page is guarded separately below. */
 const EXPECTED_SURFACES = [
   'lib/components/AgentChat.svelte',
   'lib/components/ChatThread.svelte',
   'lib/components/NodeDiscussion.svelte',
   'lib/components/TeamChatThread.svelte',
+  'lib/components/agent-tasks/TaskDescription.svelte',
   'lib/components/agent-tester/PersonaScript.svelte',
   'routes/app/agents/[id]/test/+page.svelte',
   'routes/app/workers/[id]/+page.svelte',
@@ -40,6 +46,10 @@ const EXPECTED_SURFACES = [
  */
 const RENDERER_PATH = /chat-markdown/;
 const RENDERER_NAME = /renderChatMarkdown/;
+/** The shared sanitizer module and its exports (chat markdown, and the stricter email profile). */
+const HELPER_PATH = /authored-html/;
+const SANITIZER = 'sanitizeChatHtml';
+const EMAIL_SANITIZER = 'sanitizeEmailHtml';
 
 function walkFiles(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
@@ -71,45 +81,12 @@ function walk(root: unknown, visit: (n: Node, parent: Node | null) => void) {
   go(root, null);
 }
 
-/**
- * True when `member` is written to rather than read: an assignment or update
- * target, a `for…of` / `for…in` left side, or a target nested at any depth in
- * an object/array destructuring pattern (including rest and default slots).
- */
-function isWriteTarget(member: Node, parents: Map<Node, Node | null>): boolean {
-  let cur = member;
-  for (;;) {
-    const p = parents.get(cur) ?? null;
-    if (!p) return false;
-    switch (p.type) {
-      case 'AssignmentExpression':
-      case 'ForOfStatement':
-      case 'ForInStatement':
-        return p.left === cur;
-      case 'UpdateExpression':
-        return true;
-      case 'Property':
-        if (p.value !== cur) return false;
-        break;
-      case 'AssignmentPattern':
-        if (p.left !== cur) return false;
-        break;
-      case 'ObjectPattern':
-      case 'ArrayPattern':
-      case 'RestElement':
-        break;
-      default:
-        return false;
-    }
-    cur = p;
-  }
-}
-
 /** Empty when every use of the renderer in `source` is sanitized. */
 export function unsanitizedUses(source: string): string[] {
   const ast = parse(source, { modern: true }) as unknown;
   const problems: string[] = [];
   const rendererNames = new Set<string>();
+  let sanitizer: string | null = null;
   let purify: string | null = null;
 
   walk(ast, (n) => {
@@ -118,6 +95,10 @@ export function unsanitizedUses(source: string): string[] {
     for (const s of n.specifiers as Node[]) {
       const local = (s.local as { name: string }).name;
       if (from === 'dompurify' && s.type === 'ImportDefaultSpecifier') purify = local;
+      if (HELPER_PATH.test(`${from}'`)) {
+        if (s.type === 'ImportSpecifier' && (s.imported as { name: string }).name === SANITIZER) sanitizer = local;
+        else problems.push(`unsupported import of the sanitizer helper (${s.type} ${local})`);
+      }
       if (RENDERER_PATH.test(`${from}'`)) {
         if (s.type === 'ImportSpecifier' && (s.imported as { name: string }).name === 'renderChatMarkdown') {
           rendererNames.add(local);
@@ -129,18 +110,80 @@ export function unsanitizedUses(source: string): string[] {
   });
   if (rendererNames.size === 0 && problems.length === 0) return ['no renderChatMarkdown import found'];
 
+  // Every `const NAME = <init>` in the file, so a config key's identifier value can be resolved.
+  const constInits = new Map<string, Node>();
+  walk(ast, (n, parent) => {
+    if (n.type === 'VariableDeclarator' && parent?.type === 'VariableDeclaration' && parent.kind === 'const') {
+      const id = n.id as Node;
+      if (id.type === 'Identifier' && n.init) constInits.set((id as unknown as { name: string }).name, n.init as Node);
+    }
+  });
+  const resolveConst = (v: Node | undefined): Node | null => {
+    if (!v) return null;
+    if (v.type !== 'Identifier') return v;
+    return constInits.get((v as unknown as { name: string }).name) ?? null;
+  };
+  const stringList = (v: Node | null): string[] | null => {
+    if (!v || v.type !== 'ArrayExpression') return null;
+    const out: string[] = [];
+    for (const el of v.elements as Array<Node | null>) {
+      if (!el || el.type !== 'Literal' || typeof (el as { value?: unknown }).value !== 'string') return null;
+      out.push((el as unknown as { value: string }).value);
+    }
+    return out;
+  };
+  const FORBIDDEN_TAGS = ['script', 'style', 'img', 'svg', 'math', 'form', 'input', 'button', 'select', 'textarea', 'iframe', 'object', 'embed', 'link', 'meta', 'base', 'noscript', 'template', 'video', 'audio', 'source', 'picture'];
+  const URI_SAFE_NUMERIC_ATTRS = ['colspan', 'rowspan'];
+  const FORBIDDEN_ATTRS = ['style', 'class', 'id', 'name', 'src', 'srcset', 'action', 'formaction', 'form', 'target', 'data'];
+  // A sanitize config may only NARROW the default (#3572): each key's value is resolved to a const in this
+  // file and checked, so a permissive allowlist is refused, not just a config with the wrong keys.
+  const isNarrowingConfig = (cfg: Node | undefined): boolean => {
+    if (!cfg || cfg.type !== 'ObjectExpression') return false;
+    const entries = new Map<string, Node>();
+    for (const p of cfg.properties as Node[]) {
+      if (p.type !== 'Property' || p.computed) return false; // a spread or computed key can carry anything
+      const key = (p.key as { name?: string; value?: string }).name ?? (p.key as { value?: string }).value;
+      if (key === undefined) return false;
+      entries.set(key, p.value as Node);
+    }
+    if (![...entries.keys()].every((k) => ['ALLOWED_TAGS', 'ALLOWED_ATTR', 'ALLOWED_URI_REGEXP', 'ADD_URI_SAFE_ATTR'].includes(k))) return false;
+    const tags = stringList(resolveConst(entries.get('ALLOWED_TAGS')));
+    const attrs = stringList(resolveConst(entries.get('ALLOWED_ATTR')));
+    if (!tags || !attrs) return false;
+    if (tags.some((t) => FORBIDDEN_TAGS.includes(t.toLowerCase()))) return false;
+    if (attrs.some((a) => FORBIDDEN_ATTRS.includes(a.toLowerCase()) || /^on/i.test(a))) return false;
+    // Attributes exempted from the URI check may only be numeric span counts that are also allowed: never one that can hold a URL.
+    if (entries.has('ADD_URI_SAFE_ATTR')) {
+      const safe = stringList(resolveConst(entries.get('ADD_URI_SAFE_ATTR')));
+      if (!safe || safe.some((a) => !URI_SAFE_NUMERIC_ATTRS.includes(a.toLowerCase()) || !attrs.includes(a))) return false;
+    }
+    if (entries.has('ALLOWED_URI_REGEXP')) {
+      const re = resolveConst(entries.get('ALLOWED_URI_REGEXP')) as { type: string; regex?: { pattern: string } } | null;
+      // anchored at the start, and no unescaped wildcard
+      if (!re || re.type !== 'Literal' || !re.regex || !re.regex.pattern.startsWith('^')) return false;
+      if (re.regex.pattern.replace(/\\./g, '').includes('.')) return false;
+    }
+    return true;
+  };
   const isSanitizeCallWith = (parent: Node | null, arg: Node): boolean => {
-    if (!parent || parent.type !== 'CallExpression' || !purify) return false;
+    if (!parent || parent.type !== 'CallExpression') return false;
     const callee = parent.callee as Node;
     return (
-      callee.type === 'MemberExpression' &&
-      !callee.computed &&
-      (callee.object as Node).type === 'Identifier' &&
-      (callee.object as { name: string }).name === purify &&
-      (callee.property as { name: string }).name === 'sanitize' &&
-      // exactly one argument: a second one is a config that can weaken the sanitizer
-      (parent.arguments as Node[]).length === 1 &&
-      (parent.arguments as Node[])[0] === arg
+      (callee.type === 'Identifier' &&
+        (callee as unknown as { name: string }).name === sanitizer &&
+        // exactly one argument: the helper takes no profile, so a second one is not ours
+        (parent.arguments as Node[]).length === 1 &&
+        (parent.arguments as Node[])[0] === arg) ||
+      // The one other accepted form: a surface with a profile of its own, narrower than the default (#3572).
+      (callee.type === 'MemberExpression' &&
+        !callee.computed &&
+        (callee.object as Node).type === 'Identifier' &&
+        purify !== null &&
+        (callee.object as { name: string }).name === purify &&
+        (callee.property as { name: string }).name === 'sanitize' &&
+        (parent.arguments as Node[])[0] === arg &&
+        (parent.arguments as Node[]).length === 2 &&
+        isNarrowingConfig((parent.arguments as Node[])[1]))
     );
   };
 
@@ -154,18 +197,28 @@ export function unsanitizedUses(source: string): string[] {
   const parents = new Map<Node, Node | null>();
   walk(ast, (n, parent) => parents.set(n, parent));
 
-  // The sanitizer is matched by name, so the name must mean the import everywhere
-  // in the file: every reference has to be `<name>.sanitize` and nothing may
-  // reassign it. A parameter, local or `{#each}` binding called DOMPurify would
-  // otherwise shadow the import with an identity `sanitize`.
-  if (purify) {
-    for (const { id, parent } of named(purify)) {
-      const isMember =
-        parent?.type === 'MemberExpression' && parent.object === id && !parent.computed;
-      const assigned = isMember && isWriteTarget(parent!, parents);
-      if (!isMember || assigned) problems.push(`${purify} is rebound, shadowed or reassigned (not just ${purify}.x)`);
+  // The sanitizer is matched by name, so the name must mean the import everywhere in the file: every
+  // reference has to be the callee of a call. A parameter, local or `{#each}` binding called the same
+  // would otherwise shadow the import with an identity function, and a reassignment would swap it.
+  if (sanitizer) {
+    for (const { id, parent } of named(sanitizer)) {
+      if (!(parent?.type === 'CallExpression' && parent.callee === id)) {
+        problems.push(`${sanitizer} is rebound, shadowed, reassigned or passed around (it may only be called)`);
+      }
     }
   }
+  // A surface that keeps a profile of its own may use the library directly, but the name must mean the import:
+  // every reference is `DOMPurify.<method>(...)`, called, never assigned, stored or passed around.
+  if (purify) {
+    for (const { id, parent } of named(purify)) {
+      const call = parent?.type === 'MemberExpression' && parent.object === id && !parent.computed ? (parents.get(parent) ?? null) : null;
+      const method = parent?.type === 'MemberExpression' ? (parent.property as { name?: string }).name : undefined;
+      if (!(call?.type === 'CallExpression' && call.callee === parent) || !['sanitize', 'addHook', 'removeHook'].includes(method ?? '')) {
+        problems.push(`${purify} is rebound, shadowed, reassigned or passed around (only ${purify}.sanitize, .addHook and .removeHook calls)`);
+      }
+    }
+  }
+  if (!sanitizer && !purify) problems.push(`neither the shared sanitizer ${SANITIZER} nor a narrowed DOMPurify profile is imported`);
 
   for (const name of rendererNames) {
     for (const { id, parent } of named(name)) {
@@ -179,17 +232,17 @@ export function unsanitizedUses(source: string): string[] {
         const holder = (up.id as { name: string }).name;
         const uses = named(holder).filter((r) => r.id !== up.id);
         if (uses.length === 1 && isSanitizeCallWith(uses[0].parent, uses[0].id)) continue;
-        problems.push(`${holder} (a ${name} result) is used other than as DOMPurify.sanitize's argument`);
+        problems.push(`${holder} (a ${name} result) is used other than as the sanitizer's argument`);
         continue;
       }
-      problems.push(`a ${name}(...) call is not passed straight to DOMPurify.sanitize`);
+      problems.push(`a ${name}(...) call is not passed straight to the shared sanitizer`);
     }
   }
   return problems;
 }
 
 const wrap = (script: string, markup = '') => `<script lang="ts">\n${script}\n</script>\n${markup}`;
-const IMPORTS = `import DOMPurify from 'dompurify';\nimport { renderChatMarkdown } from '$lib/markdown/chat-markdown';`;
+const IMPORTS = `import { sanitizeChatHtml } from '$lib/markdown/authored-html';\nimport { renderChatMarkdown } from '$lib/markdown/chat-markdown';`;
 
 /**
  * Problem text when `file` (a src-relative path) may reach the renderer without
@@ -202,7 +255,147 @@ export function unauditedImporter(file: string, text: string): string[] {
   return [`${file} reaches the chat renderer but is not an audited surface`];
 }
 
-describe('chat surfaces sanitize renderChatMarkdown (#1512)', () => {
+/** The name a call's callee ends in, seeing through parentheses and a `(0, X.sanitize)(...)` comma. */
+function calleeName(e: ts.Expression): string | null {
+  let c: ts.Expression = e;
+  for (;;) {
+    if (ts.isParenthesizedExpression(c)) c = c.expression;
+    else if (ts.isBinaryExpression(c) && c.operatorToken.kind === ts.SyntaxKind.CommaToken) c = c.right;
+    else break;
+  }
+  if (ts.isPropertyAccessExpression(c)) return c.name.text;
+  if (ts.isElementAccessExpression(c) && ts.isStringLiteralLike(c.argumentExpression)) return c.argumentExpression.text;
+  return null;
+}
+
+/**
+ * `.sanitize(...)` calls in a TS/JS source that do not name a profile: the second argument must be an object
+ * literal that sets `ALLOWED_TAGS` (so neither `(x)`, `(x, {})` nor `(x, undefined)` is a profile).
+ */
+export function defaultProfileSanitizeCalls(source: string): string[] {
+  const sf = ts.createSourceFile('x.ts', source, ts.ScriptTarget.Latest, true);
+  const out: string[] = [];
+  const names = (o: ts.ObjectLiteralExpression) =>
+    o.properties.map((p) => (p.name && (ts.isIdentifier(p.name) || ts.isStringLiteralLike(p.name)) ? p.name.text : ''));
+  const visit = (n: ts.Node) => {
+    if (ts.isCallExpression(n) && calleeName(n.expression) === 'sanitize') {
+      const profile = n.arguments[1];
+      if (!(profile && ts.isObjectLiteralExpression(profile) && names(profile).includes('ALLOWED_TAGS'))) {
+        out.push(n.getText(sf).slice(0, 80));
+      }
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(sf);
+  return out;
+}
+
+/** The text of a `.svelte` file's script blocks: where `DOMPurify.sanitize(...)` calls live. */
+function scriptText(source: string): string {
+  return [...source.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).join('\n');
+}
+
+/**
+ * Every `{@html}` in the markup of a `.svelte` file, as its expression text. The email page needs its own
+ * proof: its sink is a call of `sanitizeEmailHtml`, imported from the helper, and nothing else.
+ */
+export function htmlSinks(source: string): string[] {
+  const ast = parse(source, { modern: true }) as unknown;
+  const out: string[] = [];
+  walk(ast, (n) => {
+    if (n.type === 'HtmlTag') {
+      const e = n.expression as { start: number; end: number };
+      out.push(source.slice(e.start, e.end));
+    }
+  });
+  return out;
+}
+
+const BLOCK_HOLDER_TAGS = new Set(['div', 'section', 'article', 'main', 'aside', 'p', 'li', 'td', 'th', 'blockquote', 'pre', 'details', 'figure', 'header', 'footer', 'nav', 'ul', 'ol']);
+
+/** The `{@html}` sinks of a `.svelte` file whose enclosing element is not a block-level box carrying `authored-html` (paint containment). */
+export function sinksWithoutContainment(source: string): string[] {
+  const ast = parse(source, { modern: true }) as unknown;
+  const parents = new Map<Node, Node | null>();
+  walk(ast, (n, parent) => parents.set(n, parent));
+  const out: string[] = [];
+  for (const [n] of parents) {
+    if (n.type !== 'HtmlTag') continue;
+    let up = parents.get(n) ?? null;
+    while (up && up.type !== 'RegularElement') up = parents.get(up) ?? null;
+    const cls = up && (up.attributes as Node[]).find((a) => a.type === 'Attribute' && (a as unknown as { name: string }).name === 'class');
+    const text = cls ? JSON.stringify((cls as unknown as { value: unknown }).value) : '';
+    const e = n.expression as { start: number; end: number };
+    const tokens = text.replace(/\\"/g, '"');
+    const named = /(^|[\s"'])authored-html([\s"'\\]|$)/.test(tokens);
+    // Paint containment has no effect on a non-atomic inline box: the holder must be block-level, by its tag or by a display class.
+    const tag = up ? String((up as unknown as { name: string }).name).toLowerCase() : '';
+    const blockLevel = BLOCK_HOLDER_TAGS.has(tag) || /(^|[\s"'])(?:block|inline-block|flex|grid|flow-root)([\s"'\\]|$)/.test(tokens);
+    if (!named || !blockLevel) out.push(source.slice(e.start, e.end));
+  }
+  return out;
+}
+
+/** Empty when every `{@html}` in the file is a one-argument call of `sanitizeEmailHtml` imported from the helper. */
+export function emailPageProblems(source: string): string[] {
+  const ast = parse(source, { modern: true }) as unknown;
+  const problems: string[] = [];
+  let imported = false;
+  walk(ast, (n) => {
+    if (n.type === 'ImportDeclaration') {
+      const from = (n.source as { value: string }).value;
+      if (from === 'dompurify') problems.push('imports dompurify: the email page must use the shared helper');
+      if (HELPER_PATH.test(`${from}'`)) {
+        for (const sp of n.specifiers as Node[]) {
+          if (sp.type === 'ImportSpecifier' && (sp.imported as { name: string }).name === EMAIL_SANITIZER) {
+            imported = (sp.local as { name: string }).name === EMAIL_SANITIZER;
+          }
+        }
+      }
+    }
+  });
+  if (!imported) problems.push(`${EMAIL_SANITIZER} is not imported from the shared helper`);
+  const sinks = htmlSinks(source);
+  if (sinks.length === 0) problems.push('no {@html} sink found: the guard is not looking at the page');
+  for (const e of sinks) {
+    if (!new RegExp(`^${EMAIL_SANITIZER}\\([^,()]+\\)$`).test(e.trim())) problems.push(`{@html ${e}} is not a direct ${EMAIL_SANITIZER} call`);
+  }
+  // The name must mean the import: a local binding of the same name would swap it.
+  walk(ast, (n, parent) => {
+    if (n.type === 'Identifier' && (n as unknown as { name: string }).name === EMAIL_SANITIZER && parent) {
+      const ok = (parent.type === 'CallExpression' && parent.callee === n) || parent.type.startsWith('Import');
+      if (!ok) problems.push(`${EMAIL_SANITIZER} is rebound, shadowed or passed around`);
+    }
+  });
+  return problems;
+}
+
+const EMAIL_PAGE = 'routes/app/orgs/[id]/exchange/[connectionId]/+page.svelte';
+
+/**
+ * Where a `{@html}` sink lives: every one in src, audited by file and count. A new sink fails this test until it is
+ * added on purpose. `feeder` records what the audit found feeding it; it is documentation, not asserted (the eight
+ * helper sites are proved by the guards above, the renderer sites by their own renderer tests).
+ */
+const HTML_SINKS: Record<string, { count: number; feeder: string }> = {
+  'lib/components/AgentChat.svelte': { count: 1, feeder: 'sanitizeChatHtml(renderChatMarkdown(...))' },
+  'lib/components/ChatThread.svelte': { count: 1, feeder: 'sanitizeChatHtml(renderChatMarkdown(...))' },
+  'lib/components/NodeDiscussion.svelte': { count: 1, feeder: 'sanitizeChatHtml(renderChatMarkdown(...))' },
+  'lib/components/TeamChatThread.svelte': { count: 1, feeder: 'sanitizeChatHtml(renderChatMarkdown(...))' },
+  'lib/components/agent-tester/PersonaScript.svelte': { count: 1, feeder: 'sanitizeChatHtml(renderChatMarkdown(...))' },
+  // Markdown-only profile of its own (portal#3572): no styles, classes, ids, images or forms.
+  'lib/components/agent-tasks/TaskDescription.svelte': { count: 1, feeder: 'DOMPurify.sanitize(renderChatMarkdown(...), narrowing config)' },
+  'routes/app/agents/[id]/test/+page.svelte': { count: 1, feeder: 'sanitizeChatHtml(renderChatMarkdown(...))' },
+  'routes/app/workers/[id]/+page.svelte': { count: 1, feeder: 'sanitizeChatHtml(renderChatMarkdown(...))' },
+  [EMAIL_PAGE]: { count: 1, feeder: 'sanitizeEmailHtml(...)' },
+  // The node renderer's inert profile (renderNodeMarkdown): unchanged by this work.
+  'routes/app/agents/[id]/definitions/[...loc]/+page.svelte': { count: 1, feeder: 'renderNodeMarkdown' },
+  'routes/app/memories/[id]/nodes/[nodeId]/+page.svelte': { count: 3, feeder: 'renderNodeMarkdown' },
+  // The spec document renderer's inert profile (renderSpecDocument).
+  'lib/components/spec-document/SpecDocumentView.svelte': { count: 1, feeder: 'renderSpecDocument' },
+};
+
+describe('chat surfaces sanitize renderChatMarkdown through one helper', () => {
   const all = walkFiles(SRC).map((f) => ({
     file: relative(SRC, f).split('\\').join('/'),
     text: readFileSync(f, 'utf8'),
@@ -240,81 +433,203 @@ describe('chat surfaces sanitize renderChatMarkdown (#1512)', () => {
     });
   });
 
-  it.each(EXPECTED_SURFACES)('%s sanitizes every use', (file) => {
+  it.each(EXPECTED_SURFACES)('%s passes every use through sanitizeChatHtml', (file) => {
     expect(unsanitizedUses(readFileSync(join(SRC, file), 'utf8'))).toEqual([]);
   });
 
   describe('the guard itself (mutants)', () => {
     it('accepts the direct and the assigned-then-sanitized forms', () => {
-      expect(unsanitizedUses(wrap(`${IMPORTS}\nconst f = (t) => DOMPurify.sanitize(renderChatMarkdown(t));`))).toEqual([]);
+      expect(unsanitizedUses(wrap(`${IMPORTS}\nconst f = (t) => sanitizeChatHtml(renderChatMarkdown(t));`))).toEqual([]);
       expect(
-        unsanitizedUses(wrap(`${IMPORTS}\nfunction f(t){ const raw = renderChatMarkdown(t);\nreturn DOMPurify.sanitize(raw); }`)),
+        unsanitizedUses(wrap(`${IMPORTS}\nfunction f(t){ const raw = renderChatMarkdown(t);\nreturn sanitizeChatHtml(raw); }`)),
       ).toEqual([]);
     });
 
     it.each([
       ['sanitizer dropped', 'const f = (t) => renderChatMarkdown(t);'],
+      ['the default DOMPurify profile instead of the helper', "const f = (t) => DOMPurify.sanitize(renderChatMarkdown(t));"],
       ['assigned and returned raw', 'function f(t){ const raw = renderChatMarkdown(t); return raw; }'],
-      ['assigned, also used raw', 'function f(t){ const raw = renderChatMarkdown(t); log(raw); return DOMPurify.sanitize(raw); }'],
+      ['assigned, also used raw', 'function f(t){ const raw = renderChatMarkdown(t); log(raw); return sanitizeChatHtml(raw); }'],
       ['space before the paren', 'const f = (t) => renderChatMarkdown (t);'],
       ['newline before the paren', 'const f = (t) => renderChatMarkdown\n(t);'],
-      ['comment spoofs the wrapper', 'function f(t){ const raw = renderChatMarkdown(t); return raw; // DOMPurify.sanitize(raw)\n}'],
-      ['block comment spoofs the wrapper', 'const f = (t) => /* DOMPurify.sanitize( */ renderChatMarkdown(t);'],
-      ['concatenated before sanitizing', 'function f(t){ const raw = renderChatMarkdown(t) + evil; return DOMPurify.sanitize(raw); }'],
-      ['concatenated inside the wrapper', 'const f = (t) => DOMPurify.sanitize(renderChatMarkdown(t) + evil);'],
-      ['sanitized call plus a raw one', 'const f = (t) => DOMPurify.sanitize(renderChatMarkdown(t)) + renderChatMarkdown(t);'],
+      ['comment spoofs the wrapper', 'function f(t){ const raw = renderChatMarkdown(t); return raw; // sanitizeChatHtml(raw)\n}'],
+      ['block comment spoofs the wrapper', 'const f = (t) => /* sanitizeChatHtml( */ renderChatMarkdown(t);'],
+      ['concatenated before sanitizing', 'function f(t){ const raw = renderChatMarkdown(t) + evil; return sanitizeChatHtml(raw); }'],
+      ['concatenated inside the wrapper', 'const f = (t) => sanitizeChatHtml(renderChatMarkdown(t) + evil);'],
+      ['sanitized call plus a raw one', 'const f = (t) => sanitizeChatHtml(renderChatMarkdown(t)) + renderChatMarkdown(t);'],
       ['function passed around uncalled', 'const g = renderChatMarkdown; const f = (t) => g(t);'],
-      ['indirect call hides the callee', 'const f = (t) => DOMPurify.sanitize((0, renderChatMarkdown)(t));'],
-      ['sanitizer given a weakening config', 'const f = (t) => DOMPurify.sanitize(renderChatMarkdown(t), { FORBID_TAGS: [] });'],
-      ['parameter shadows DOMPurify', 'function f(DOMPurify, t) { return DOMPurify.sanitize(renderChatMarkdown(t)); }'],
-      ['nested arrow shadows DOMPurify', 'const f = (t) => ((DOMPurify) => DOMPurify.sanitize(renderChatMarkdown(t)))({ sanitize: (x) => x });'],
-      ['local declaration shadows DOMPurify', 'function f(t) { const DOMPurify = { sanitize: (x) => x }; return DOMPurify.sanitize(renderChatMarkdown(t)); }'],
-      ['sanitize reassigned', 'DOMPurify.sanitize = (x) => x;\nconst f = (t) => DOMPurify.sanitize(renderChatMarkdown(t));'],
-      ['sanitize incremented', 'DOMPurify.sanitize++;\nconst f = (t) => DOMPurify.sanitize(renderChatMarkdown(t));'],
-      ['object destructuring assignment', '({ sanitize: DOMPurify.sanitize } = { sanitize: (x) => x });\nconst f = (t) => DOMPurify.sanitize(renderChatMarkdown(t));'],
-      ['array destructuring assignment', '[DOMPurify.sanitize] = [(x) => x];\nconst f = (t) => DOMPurify.sanitize(renderChatMarkdown(t));'],
-      ['nested destructuring assignment', '({ a: [{ b: DOMPurify.sanitize }] } = { a: [{ b: (x) => x }] });\nconst f = (t) => DOMPurify.sanitize(renderChatMarkdown(t));'],
-      ['destructuring rest target', '[...DOMPurify.sanitize] = [(x) => x];\nconst f = (t) => DOMPurify.sanitize(renderChatMarkdown(t));'],
-      ['destructuring default target', '({ sanitize: DOMPurify.sanitize = (x) => x } = {});\nconst f = (t) => DOMPurify.sanitize(renderChatMarkdown(t));'],
-      ['for...of target', 'for (DOMPurify.sanitize of [(x) => x]) {}\nconst f = (t) => DOMPurify.sanitize(renderChatMarkdown(t));'],
-      ['for...in target', "for (DOMPurify.sanitize in { k: 1 }) {}\nconst f = (t) => DOMPurify.sanitize(renderChatMarkdown(t));"],
-      ['for...of destructuring target', 'for ({ s: DOMPurify.sanitize } of [{ s: (x) => x }]) {}\nconst f = (t) => DOMPurify.sanitize(renderChatMarkdown(t));'],
-      ['the wrapper is not the sanitizer', 'const f = (t) => notPurify.sanitize(renderChatMarkdown(t));'],
+      ['indirect call hides the callee', 'const f = (t) => sanitizeChatHtml((0, renderChatMarkdown)(t));'],
+      ['a second argument', 'const f = (t) => sanitizeChatHtml(renderChatMarkdown(t), { FORBID_TAGS: [] });'],
+      ['parameter shadows the helper', 'function f(sanitizeChatHtml, t) { return sanitizeChatHtml(renderChatMarkdown(t)); }'],
+      ['nested arrow shadows the helper', 'const f = (t) => ((sanitizeChatHtml) => sanitizeChatHtml(renderChatMarkdown(t)))((x) => x);'],
+      ['local declaration shadows the helper', 'function f(t) { const sanitizeChatHtml = (x) => x; return sanitizeChatHtml(renderChatMarkdown(t)); }'],
+      ['helper reassigned', 'sanitizeChatHtml = (x) => x;\nconst f = (t) => sanitizeChatHtml(renderChatMarkdown(t));'],
+      ['helper incremented', 'sanitizeChatHtml++;\nconst f = (t) => sanitizeChatHtml(renderChatMarkdown(t));'],
+      ['helper destructured away', '({ sanitizeChatHtml } = { sanitizeChatHtml: (x) => x });\nconst f = (t) => sanitizeChatHtml(renderChatMarkdown(t));'],
+      ['helper stored and called later', 'const keep = sanitizeChatHtml;\nconst f = (t) => keep(renderChatMarkdown(t));'],
+      ['for...of target', 'for (sanitizeChatHtml of [(x) => x]) {}\nconst f = (t) => sanitizeChatHtml(renderChatMarkdown(t));'],
+      ['the wrapper is not the helper', 'const f = (t) => notTheHelper(renderChatMarkdown(t));'],
     ])('rejects: %s', (_n, body) => {
       expect(unsanitizedUses(wrap(`${IMPORTS}\n${body}`)).length).toBeGreaterThan(0);
     });
 
-    it('still accepts plain reads that merely sit near a pattern', () => {
-      const ok = `${IMPORTS}\nconst o = { sanitize: 1 };\n({ sanitize: o.sanitize } = { sanitize: 2 });\nconst [first] = [DOMPurify.version];\nconst f = (t) => DOMPurify.sanitize(renderChatMarkdown(t));`;
-      expect(unsanitizedUses(wrap(ok))).toEqual([]);
-    });
-
-    it('follows an aliased import', () => {
-      const aliased = `import DOMPurify from 'dompurify';\nimport { renderChatMarkdown as md } from '$lib/markdown/chat-markdown';`;
-      expect(unsanitizedUses(wrap(`${aliased}\nconst f = (t) => md(t);`)).length).toBeGreaterThan(0);
-      expect(unsanitizedUses(wrap(`${aliased}\nconst f = (t) => DOMPurify.sanitize(md(t));`))).toEqual([]);
-    });
-
-    it('follows an aliased sanitizer import and refuses a missing one', () => {
-      const alias = `import P from 'dompurify';\nimport { renderChatMarkdown } from '$lib/markdown/chat-markdown';`;
-      expect(unsanitizedUses(wrap(`${alias}\nconst f = (t) => P.sanitize(renderChatMarkdown(t));`))).toEqual([]);
+    it('rejects a surface with no sanitizer, and one that uses the library with the default profile', () => {
+      const own = `import DOMPurify from 'dompurify';\n${IMPORTS}`;
+      expect(unsanitizedUses(wrap(`${own}\nconst f = (t) => DOMPurify.sanitize(renderChatMarkdown(t));`)).length).toBeGreaterThan(0);
       const none = `import { renderChatMarkdown } from '$lib/markdown/chat-markdown';`;
       expect(unsanitizedUses(wrap(`${none}\nconst f = (t) => renderChatMarkdown(t);`)).length).toBeGreaterThan(0);
     });
 
-    it('refuses a namespace or default import it cannot follow', () => {
-      const ns = `import DOMPurify from 'dompurify';\nimport * as cm from '$lib/markdown/chat-markdown';`;
-      expect(unsanitizedUses(wrap(`${ns}\nconst f = (t) => DOMPurify.sanitize(cm.renderChatMarkdown(t));`)).length).toBeGreaterThan(0);
+    it('accepts a surface whose own profile only narrows the default, and refuses a loose one', () => {
+      const lib = `import DOMPurify from 'dompurify';\nimport { renderChatMarkdown } from '$lib/markdown/chat-markdown';\nconst ALLOWED_TAGS = ['p', 'a'];\nconst ALLOWED_ATTR = ['href'];`;
+      expect(unsanitizedUses(wrap(`${lib}\nconst f = (t) => DOMPurify.sanitize(renderChatMarkdown(t), { ALLOWED_TAGS, ALLOWED_ATTR });`))).toEqual([]);
+      const loose = `${lib}\nconst WIDE = ['p', 'form'];`;
+      expect(unsanitizedUses(wrap(`${loose}\nconst f = (t) => DOMPurify.sanitize(renderChatMarkdown(t), { ALLOWED_TAGS: WIDE, ALLOWED_ATTR });`)).length).toBeGreaterThan(0);
+      expect(unsanitizedUses(wrap(`${lib}\nconst f = (t) => DOMPurify.sanitize(renderChatMarkdown(t), { ADD_TAGS: ['form'] });`)).length).toBeGreaterThan(0);
+      expect(unsanitizedUses(wrap(`${lib}\nDOMPurify.setConfig({ ADD_TAGS: ['form'] });\nconst g = (t) => DOMPurify.sanitize(renderChatMarkdown(t), { ALLOWED_TAGS, ALLOWED_ATTR });`)).length).toBeGreaterThan(0);
+      expect(unsanitizedUses(wrap(`${lib}\nDOMPurify.sanitize = (x) => x;\nconst f = (t) => DOMPurify.sanitize(renderChatMarkdown(t), { ALLOWED_TAGS, ALLOWED_ATTR });`)).length).toBeGreaterThan(0);
     });
 
-    it('rejects an {#each} binding that shadows DOMPurify in the markup', () => {
-      const markup = '{#each items as DOMPurify}{@html DOMPurify.sanitize(renderChatMarkdown(text))}{/each}';
+    it('lets a profile exempt only numeric span attributes from the URI check', () => {
+      const lib = `import DOMPurify from 'dompurify';\nimport { renderChatMarkdown } from '$lib/markdown/chat-markdown';\nconst ALLOWED_TAGS = ['table', 'td', 'a'];\nconst ALLOWED_ATTR = ['href', 'colspan', 'rowspan'];`;
+      const call = (cfg: string) => `${lib}\nconst f = (t) => DOMPurify.sanitize(renderChatMarkdown(t), ${cfg});`;
+      expect(unsanitizedUses(wrap(call("{ ALLOWED_TAGS, ALLOWED_ATTR, ADD_URI_SAFE_ATTR: ['colspan', 'rowspan'] }")))).toEqual([]);
+      // an attribute that can hold a URL, or one the profile does not allow, is refused
+      for (const attrs of ["['href']", "['src']", "['colspan', 'style']", "['title']"]) {
+        expect(unsanitizedUses(wrap(call(`{ ALLOWED_TAGS, ALLOWED_ATTR, ADD_URI_SAFE_ATTR: ${attrs} }`))).length, attrs).toBeGreaterThan(0);
+      }
+      const narrow = `${lib.replace("['href', 'colspan', 'rowspan']", "['href']")}`;
+      expect(
+        unsanitizedUses(wrap(`${narrow}\nconst f = (t) => DOMPurify.sanitize(renderChatMarkdown(t), { ALLOWED_TAGS, ALLOWED_ATTR, ADD_URI_SAFE_ATTR: ['colspan'] });`)).length,
+      ).toBeGreaterThan(0);
+    });
+
+    it('follows an aliased import of either', () => {
+      const aliased = `import { sanitizeChatHtml as clean } from '$lib/markdown/authored-html';\nimport { renderChatMarkdown as md } from '$lib/markdown/chat-markdown';`;
+      expect(unsanitizedUses(wrap(`${aliased}\nconst f = (t) => md(t);`)).length).toBeGreaterThan(0);
+      expect(unsanitizedUses(wrap(`${aliased}\nconst f = (t) => clean(md(t));`))).toEqual([]);
+    });
+
+    it('refuses a namespace or default import it cannot follow', () => {
+      const ns = `import { sanitizeChatHtml } from '$lib/markdown/authored-html';\nimport * as cm from '$lib/markdown/chat-markdown';`;
+      expect(unsanitizedUses(wrap(`${ns}\nconst f = (t) => sanitizeChatHtml(cm.renderChatMarkdown(t));`)).length).toBeGreaterThan(0);
+    });
+
+    it('rejects an {#each} binding that shadows the helper in the markup', () => {
+      const markup = '{#each items as sanitizeChatHtml}{@html sanitizeChatHtml(renderChatMarkdown(text))}{/each}';
       expect(unsanitizedUses(wrap(IMPORTS, markup)).length).toBeGreaterThan(0);
     });
 
     it('sees a call written in the markup', () => {
       expect(unsanitizedUses(wrap(IMPORTS, '{@html renderChatMarkdown(text)}')).length).toBeGreaterThan(0);
-      expect(unsanitizedUses(wrap(IMPORTS, '{@html DOMPurify.sanitize(renderChatMarkdown(text))}'))).toEqual([]);
+      expect(unsanitizedUses(wrap(IMPORTS, '{@html sanitizeChatHtml(renderChatMarkdown(text))}'))).toEqual([]);
+    });
+  });
+
+  describe('no default-profile sanitize call anywhere in src', () => {
+    it('every .sanitize(...) names a profile (the default one keeps forms, styles and positioning)', () => {
+      const problems = all
+        .filter((f) => /dompurify|\.sanitize\(/i.test(f.text))
+        .flatMap((f) => {
+          const code = f.file.endsWith('.svelte') ? scriptText(f.text) : f.text;
+          return defaultProfileSanitizeCalls(code).map((c) => `${f.file}: ${c}`);
+        });
+      expect(problems).toEqual([]);
+    });
+
+    it('rejects a call with no named profile and accepts one that sets ALLOWED_TAGS', () => {
+      expect(defaultProfileSanitizeCalls('const a = DOMPurify.sanitize(x);').length).toBe(1);
+      expect(defaultProfileSanitizeCalls('const a = DOMPurify.sanitize(x, {});').length).toBe(1);
+      expect(defaultProfileSanitizeCalls('const a = DOMPurify.sanitize(x, undefined);').length).toBe(1);
+      expect(defaultProfileSanitizeCalls("const a = DOMPurify['sanitize'](x);").length).toBe(1);
+      expect(defaultProfileSanitizeCalls('const a = (0, DOMPurify.sanitize)(x);').length).toBe(1);
+      expect(defaultProfileSanitizeCalls('const a = (0, DOMPurify.sanitize)(x) + DOMPurify.sanitize(y);').length).toBe(2);
+      expect(defaultProfileSanitizeCalls('const a = p.sanitize(x, { ALLOWED_TAGS: [] });')).toEqual([]);
+    });
+
+    it('no module writes HTML into the page by innerHTML, outerHTML or insertAdjacentHTML (a read is fine)', () => {
+      const writes = all.flatMap((f) =>
+        [...f.text.matchAll(/\.(?:innerHTML|outerHTML)\s*=(?!=)|insertAdjacentHTML\s*\(/g)].map((m) => `${f.file}: ${m[0]}`),
+      );
+      expect(writes).toEqual([]);
+    });
+
+    it('only the helper, the two renderers and the task description (its own narrower profile) import dompurify outside tests', () => {
+      const importers = all.filter((f) => /from ['"]dompurify['"]/.test(f.text)).map((f) => f.file).sort();
+      expect(importers).toEqual([
+        'lib/components/agent-tasks/TaskDescription.svelte',
+        'lib/markdown/authored-html.ts',
+        'lib/markdown/node-renderer.ts',
+        'lib/markdown/spec-document-renderer.ts',
+      ]);
+    });
+  });
+
+  describe('every {@html} sink in src is audited', () => {
+    it('lists exactly the audited sinks, with the count each file holds', () => {
+      const found: Record<string, number> = {};
+      for (const f of all.filter((f) => f.file.endsWith('.svelte') && f.text.includes('{@html'))) {
+        const n = htmlSinks(f.text).length;
+        if (n) found[f.file] = n;
+      }
+      const expected = Object.fromEntries(Object.entries(HTML_SINKS).map(([k, v]) => [k, v.count]));
+      expect(found).toEqual(expected);
+    });
+  });
+
+  describe('every sink sits in an element that contains its paint', () => {
+    it('each {@html} in src has an enclosing element with the authored-html class', () => {
+      const problems = all
+        .filter((f) => f.file.endsWith('.svelte') && f.text.includes('{@html'))
+        .flatMap((f) => sinksWithoutContainment(f.text).map((e) => `${f.file}: {@html ${e}}`));
+      expect(problems).toEqual([]);
+    });
+
+    it('the class is defined once, as paint containment', () => {
+      const css = readFileSync(join(SRC, 'app.css'), 'utf8');
+      expect(css).toMatch(/\.authored-html\s*\{\s*contain:\s*paint;?\s*\}/);
+    });
+
+    it.each([
+      ['no class', '<div>{@html x}</div>'],
+      ['another class', '<div class="prose">{@html x}</div>'],
+      ['a class that only contains the name', '<div class="not-authored-html">{@html x}</div>'],
+      ['the class on a sibling, not the parent', '<div class="authored-html"></div><div class="prose">{@html x}</div>'],
+      ['the class on an unrelated outer node only through a non-element', '{#if a}{@html x}{/if}'],
+      ['the class on an inline holder, where containment does nothing', '<span class="authored-html">{@html x}</span>'],
+      ['the class on an inline link', '<a class="authored-html prose" href="/x">{@html x}</a>'],
+    ])('rejects: %s', (_n, markup) => {
+      expect(sinksWithoutContainment(wrap('', markup)).length).toBeGreaterThan(0);
+    });
+
+    it('accepts the class beside others, and a sink nested in a block', () => {
+      expect(sinksWithoutContainment(wrap('', '<div class="authored-html prose">{@html x}</div>'))).toEqual([]);
+      expect(sinksWithoutContainment(wrap('', '<div class="prose authored-html">{#if a}{@html x}{/if}</div>'))).toEqual([]);
+      expect(sinksWithoutContainment(wrap('', '<span class="authored-html block">{@html x}</span>'))).toEqual([]);
+    });
+  });
+
+  describe('the email page', () => {
+    it('feeds every sink through sanitizeEmailHtml from the shared helper', () => {
+      expect(emailPageProblems(readFileSync(join(SRC, EMAIL_PAGE), 'utf8'))).toEqual([]);
+    });
+
+    const IMPORT = `import { sanitizeEmailHtml } from '$lib/markdown/authored-html';`;
+    it('accepts the guarded shape', () => {
+      expect(emailPageProblems(wrap(IMPORT, '{@html sanitizeEmailHtml(msg.body)}'))).toEqual([]);
+    });
+
+    it.each([
+      ['raw body', `${IMPORT}`, '{@html msg.body}'],
+      ['a different sanitizer', `${IMPORT}\nimport { sanitizeChatHtml } from '$lib/markdown/authored-html';`, '{@html sanitizeChatHtml(msg.body)}'],
+      ['the default dompurify profile', `${IMPORT}\nimport DOMPurify from 'dompurify';`, '{@html sanitizeEmailHtml(msg.body)}{@html DOMPurify.sanitize(msg.body)}'],
+      ['a second argument', IMPORT, '{@html sanitizeEmailHtml(msg.body, { ALLOWED_TAGS: [] })}'],
+      ['the helper not imported', '', '{@html sanitizeEmailHtml(msg.body)}'],
+      ['the name shadowed by a binding', IMPORT, '{#each xs as sanitizeEmailHtml}{@html sanitizeEmailHtml(msg.body)}{/each}'],
+      ['a concatenated body', IMPORT, '{@html sanitizeEmailHtml(msg.body) + extra}'],
+      ['the helper handed to something else', IMPORT, '{@html sanitizeEmailHtml(msg.body)}{@const g = wrap(sanitizeEmailHtml)}'],
+    ])('rejects: %s', (_n, script, markup) => {
+      expect(emailPageProblems(wrap(script, markup)).length).toBeGreaterThan(0);
     });
   });
 });
