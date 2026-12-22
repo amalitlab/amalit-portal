@@ -6,7 +6,12 @@
   /** Free text from any participant, usually markdown written by an agent. */
   let { text }: { text: string } = $props();
 
-  // DOMPurify needs a real DOM: emit nothing under SSR, so the {@html} sink only ever holds sanitized output.
+  // DOMPurify needs a real DOM, so the {@html} sink is reached only after mount and only ever holds sanitized output.
+  // Before that (SSR, hydration, no JavaScript) the description shows as escaped plain text, so a reader has the words
+  // at once and nothing shifts but the markdown's own spacing. This is `$state` set in `onMount`, not `browser` from
+  // `$app/environment`: `browser` is already true while the client hydrates, so its first render would take the
+  // markdown branch where SSR sent the plain text, a hydration mismatch; and `$app/*` has no implementation in the
+  // component tests, which mount this for real.
   let isBrowser = $state(false);
   onMount(() => {
     isBrowser = true;
@@ -22,6 +27,16 @@
   const ALLOWED_URI_REGEXP = /^(?:https?:|mailto:|\/(?![\/\\])|#)/i;
   // Span counts are numbers, not URLs: without this the URI check above would strip them from every cell.
   const ADD_URI_SAFE_ATTR = ['colspan', 'rowspan'];
+  // The page already has its own h1 (the task) and h2 (the sections), so a description's headings start two levels down.
+  const demoteHeadings = (root: ParentNode) => {
+    for (const heading of root.querySelectorAll('h1, h2, h3, h4, h5, h6')) {
+      const level = Math.min(6, Number(heading.tagName.slice(1)) + 2);
+      if (`h${level}` === heading.tagName.toLowerCase()) continue;
+      const demoted = document.createElement(`h${level}`);
+      demoted.append(...heading.childNodes);
+      heading.replaceWith(demoted);
+    }
+  };
   const openLinksInANewTab = (node: Element) => {
     if (node.nodeName.toLowerCase() !== 'a' || !node.hasAttribute('href')) return;
     node.setAttribute('target', '_blank');
@@ -31,7 +46,18 @@
   function render(source: string): string {
     DOMPurify.addHook('afterSanitizeAttributes', openLinksInANewTab);
     try {
-      return DOMPurify.sanitize(renderChatMarkdown(source, { breaks: true }), { ALLOWED_TAGS, ALLOWED_ATTR, ALLOWED_URI_REGEXP, ADD_URI_SAFE_ATTR });
+      // A fragment, not a string, so the headings are renamed on the sanitized nodes and not on a reparse of text.
+      const clean = DOMPurify.sanitize(renderChatMarkdown(source, { breaks: true }), {
+        ALLOWED_TAGS,
+        ALLOWED_ATTR,
+        ALLOWED_URI_REGEXP,
+        ADD_URI_SAFE_ATTR,
+        RETURN_DOM_FRAGMENT: true,
+      });
+      demoteHeadings(clean);
+      const box = document.createElement('div');
+      box.append(clean);
+      return box.innerHTML;
     } finally {
       DOMPurify.removeHook('afterSanitizeAttributes', openLinksInANewTab);
     }
@@ -40,6 +66,6 @@
 </script>
 
 <div
-  class="authored-html prose prose-sm max-w-none break-words text-zinc-700 dark:prose-invert dark:text-zinc-300 prose-a:text-indigo-600 dark:prose-a:text-indigo-300"
+  class="authored-html prose prose-sm max-w-none break-words text-zinc-700 dark:prose-invert dark:text-zinc-300 prose-a:text-indigo-600 dark:prose-a:text-indigo-300 [&_a:not([href])]:text-inherit [&_a:not([href])]:no-underline"
   data-testid="task-description"
->{@html html}</div>
+>{#if isBrowser}{@html html}{:else}<span class="whitespace-pre-wrap">{text}</span>{/if}</div>

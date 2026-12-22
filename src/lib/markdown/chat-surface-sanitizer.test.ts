@@ -112,7 +112,18 @@ export function unsanitizedUses(source: string): string[] {
 
   // Every `const NAME = <init>` in the file, so a config key's identifier value can be resolved.
   const constInits = new Map<string, Node>();
+  // A name bound more than once in the file (a redeclaration, a shadowing local, a parameter, a function of that name)
+  // cannot be resolved by name alone: it resolves to nothing, and the config that uses it is refused.
+  const bindings = new Map<string, number>();
+  const bind = (id: Node | undefined) => {
+    if (id?.type === 'Identifier') bindings.set((id as unknown as { name: string }).name, (bindings.get((id as unknown as { name: string }).name) ?? 0) + 1);
+  };
   walk(ast, (n, parent) => {
+    if (n.type === 'VariableDeclarator') bind(n.id as Node);
+    if (n.type === 'FunctionDeclaration') bind(n.id as Node);
+    if (n.type === 'FunctionDeclaration' || n.type === 'FunctionExpression' || n.type === 'ArrowFunctionExpression') {
+      for (const param of n.params as Node[]) bind(param);
+    }
     if (n.type === 'VariableDeclarator' && parent?.type === 'VariableDeclaration' && parent.kind === 'const') {
       const id = n.id as Node;
       if (id.type === 'Identifier' && n.init) constInits.set((id as unknown as { name: string }).name, n.init as Node);
@@ -121,7 +132,8 @@ export function unsanitizedUses(source: string): string[] {
   const resolveConst = (v: Node | undefined): Node | null => {
     if (!v) return null;
     if (v.type !== 'Identifier') return v;
-    return constInits.get((v as unknown as { name: string }).name) ?? null;
+    const name = (v as unknown as { name: string }).name;
+    return bindings.get(name) === 1 ? (constInits.get(name) ?? null) : null;
   };
   const stringList = (v: Node | null): string[] | null => {
     if (!v || v.type !== 'ArrayExpression') return null;
@@ -133,6 +145,8 @@ export function unsanitizedUses(source: string): string[] {
     return out;
   };
   const FORBIDDEN_TAGS = ['script', 'style', 'img', 'svg', 'math', 'form', 'input', 'button', 'select', 'textarea', 'iframe', 'object', 'embed', 'link', 'meta', 'base', 'noscript', 'template', 'video', 'audio', 'source', 'picture'];
+  const UNSAFE_URI_SAMPLES = ['javascript:alert(1)', 'JaVaScRiPt:alert(1)', ' javascript:alert(1)', 'java\tscript:alert(1)', 'data:text/html,x', 'vbscript:msgbox(1)', 'file:///etc/passwd', '//evil.example/x', '/\\evil.example/x', ''];
+  const SAFE_URI_SAMPLES = ['https://example.com/x', 'http://example.com', 'mailto:a@b.co', '/app/u/x', '#section'];
   const URI_SAFE_NUMERIC_ATTRS = ['colspan', 'rowspan'];
   const FORBIDDEN_ATTRS = ['style', 'class', 'id', 'name', 'src', 'srcset', 'action', 'formaction', 'form', 'target', 'data'];
   // A sanitize config may only NARROW the default (#3572): each key's value is resolved to a const in this
@@ -146,7 +160,7 @@ export function unsanitizedUses(source: string): string[] {
       if (key === undefined) return false;
       entries.set(key, p.value as Node);
     }
-    if (![...entries.keys()].every((k) => ['ALLOWED_TAGS', 'ALLOWED_ATTR', 'ALLOWED_URI_REGEXP', 'ADD_URI_SAFE_ATTR'].includes(k))) return false;
+    if (![...entries.keys()].every((k) => ['ALLOWED_TAGS', 'ALLOWED_ATTR', 'ALLOWED_URI_REGEXP', 'ADD_URI_SAFE_ATTR', 'RETURN_DOM_FRAGMENT'].includes(k))) return false;
     const tags = stringList(resolveConst(entries.get('ALLOWED_TAGS')));
     const attrs = stringList(resolveConst(entries.get('ALLOWED_ATTR')));
     if (!tags || !attrs) return false;
@@ -158,10 +172,20 @@ export function unsanitizedUses(source: string): string[] {
       if (!safe || safe.some((a) => !URI_SAFE_NUMERIC_ATTRS.includes(a.toLowerCase()) || !attrs.includes(a))) return false;
     }
     if (entries.has('ALLOWED_URI_REGEXP')) {
-      const re = resolveConst(entries.get('ALLOWED_URI_REGEXP')) as { type: string; regex?: { pattern: string } } | null;
+      const re = resolveConst(entries.get('ALLOWED_URI_REGEXP')) as { type: string; regex?: { pattern: string; flags?: string } } | null;
       // anchored at the start, and no unescaped wildcard
       if (!re || re.type !== 'Literal' || !re.regex || !re.regex.pattern.startsWith('^')) return false;
       if (re.regex.pattern.replace(/\\./g, '').includes('.')) return false;
+      // and by what it does, not by its shape: no script-bearing scheme passes, and the schemes a description is
+      // for (web, mail, a portal path, a fragment) still do
+      let compiled: RegExp;
+      try {
+        compiled = new RegExp(re.regex.pattern, re.regex.flags);
+      } catch {
+        return false;
+      }
+      if (UNSAFE_URI_SAMPLES.some((u) => compiled.test(u))) return false;
+      if (!SAFE_URI_SAMPLES.every((u) => compiled.test(u))) return false;
     }
     return true;
   };
@@ -502,6 +526,37 @@ describe('chat surfaces sanitize renderChatMarkdown through one helper', () => {
       expect(
         unsanitizedUses(wrap(`${narrow}\nconst f = (t) => DOMPurify.sanitize(renderChatMarkdown(t), { ALLOWED_TAGS, ALLOWED_ATTR, ADD_URI_SAFE_ATTR: ['colspan'] });`)).length,
       ).toBeGreaterThan(0);
+    });
+
+    // portal#3589: the profile a surface may keep is a narrowing of the default; each way of widening it, committed.
+    it.each([
+      ['a widened tag list', "const ALLOWED_TAGS = ['p', 'form']; const ALLOWED_ATTR = ['href'];", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
+      ['a widened attribute list (style)', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href', 'style'];", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
+      ['a widened attribute list (an on* handler)', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href', 'onclick'];", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
+      ['an unresolved tag list', "const ALLOWED_ATTR = ['href'];", '{ ALLOWED_TAGS: someList, ALLOWED_ATTR }'],
+      ['a tag list built at run time', "const ALLOWED_ATTR = ['href'];", "{ ALLOWED_TAGS: ['p'].concat(extra), ALLOWED_ATTR }"],
+      ['a spread', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href'];", '{ ALLOWED_TAGS, ALLOWED_ATTR, ...more }'],
+      ['a computed key', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href'];", "{ ALLOWED_TAGS, ALLOWED_ATTR, ['ADD_' + 'TAGS']: ['form'] }"],
+      ['a URI pattern that lets javascript: through', "const ALLOWED_TAGS = ['a']; const ALLOWED_ATTR = ['href']; const RE = /^javascript:/i;", '{ ALLOWED_TAGS, ALLOWED_ATTR, ALLOWED_URI_REGEXP: RE }'],
+      ['a URI pattern that matches everything', "const ALLOWED_TAGS = ['a']; const ALLOWED_ATTR = ['href']; const RE = /^/;", '{ ALLOWED_TAGS, ALLOWED_ATTR, ALLOWED_URI_REGEXP: RE }'],
+      ['a URI pattern that names javascript: among others', "const ALLOWED_TAGS = ['a']; const ALLOWED_ATTR = ['href']; const RE = /^https:|javascript:/i;", '{ ALLOWED_TAGS, ALLOWED_ATTR, ALLOWED_URI_REGEXP: RE }'],
+      ['a URI pattern that matches any first character', "const ALLOWED_TAGS = ['a']; const ALLOWED_ATTR = ['href']; const RE = /^[\\s\\S]/;", '{ ALLOWED_TAGS, ALLOWED_ATTR, ALLOWED_URI_REGEXP: RE }'],
+      ['a URI pattern that allows no scheme at all', "const ALLOWED_TAGS = ['a']; const ALLOWED_ATTR = ['href']; const RE = /^nothing$/;", '{ ALLOWED_TAGS, ALLOWED_ATTR, ALLOWED_URI_REGEXP: RE }'],
+      ['an exemption from the URI check for href', "const ALLOWED_TAGS = ['a']; const ALLOWED_ATTR = ['href'];", "{ ALLOWED_TAGS, ALLOWED_ATTR, ADD_URI_SAFE_ATTR: ['href'] }"],
+      ['a list name redeclared in an inner scope', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href']; function other() { const ALLOWED_TAGS = ['p', 'form']; return ALLOWED_TAGS; }", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
+      ['a list name that is also a parameter', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href']; const g = (ALLOWED_ATTR) => ALLOWED_ATTR;", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
+    ])('refuses: %s', (_n, decls, cfg) => {
+      const lib = `import DOMPurify from 'dompurify';\nimport { renderChatMarkdown } from '$lib/markdown/chat-markdown';\n${decls}`;
+      expect(unsanitizedUses(wrap(`${lib}\nconst f = (t) => DOMPurify.sanitize(renderChatMarkdown(t), ${cfg});`)).length).toBeGreaterThan(0);
+    });
+
+    it('accepts the task description profile: web, mail, portal and fragment links only, span counts exempt', () => {
+      const lib = `import DOMPurify from 'dompurify';\nimport { renderChatMarkdown } from '$lib/markdown/chat-markdown';\nconst ALLOWED_TAGS = ['a', 'table', 'td'];\nconst ALLOWED_ATTR = ['href', 'colspan'];\nconst RE = /^(?:https?:|mailto:|\\/(?![\\/\\\\])|#)/i;`;
+      expect(
+        unsanitizedUses(
+          wrap(`${lib}\nconst f = (t) => DOMPurify.sanitize(renderChatMarkdown(t), { ALLOWED_TAGS, ALLOWED_ATTR, ALLOWED_URI_REGEXP: RE, ADD_URI_SAFE_ATTR: ['colspan'], RETURN_DOM_FRAGMENT: true });`),
+        ),
+      ).toEqual([]);
     });
 
     it('follows an aliased import of either', () => {

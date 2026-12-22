@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import DOMPurify from 'dompurify';
+import { flushSync } from 'svelte';
 import { mountComponent } from '$lib/test/mountComponent';
 import TaskDescription from './TaskDescription.svelte';
 
@@ -7,7 +9,6 @@ async function show(text: string): Promise<HTMLElement> {
   const m = mountComponent(TaskDescription, { text });
   mounts.push(m.unmount);
   await Promise.resolve();
-  const { flushSync } = await import('svelte');
   flushSync();
   return m.target.querySelector('[data-testid="task-description"]') as HTMLElement;
 }
@@ -16,7 +17,7 @@ afterEach(() => mounts.splice(0).forEach((u) => u()));
 describe('TaskDescription (portal#3572)', () => {
   it('renders heading, list, code block and link as elements', async () => {
     const el = await show('# Title\n\n- one\n- two\n\n```\ncode\n```\n\n[docs](https://example.com/x)');
-    expect(el.querySelector('h1')?.textContent).toBe('Title');
+    expect(el.querySelector('h3')?.textContent).toBe('Title'); // the page's own h1 and h2 come first: see the demotion test
     expect(el.querySelectorAll('li')).toHaveLength(2);
     expect(el.querySelector('pre code')?.textContent).toContain('code');
     expect(el.querySelector('a[href="https://example.com/x"]')?.textContent).toBe('docs');
@@ -66,7 +67,43 @@ describe('TaskDescription (portal#3572)', () => {
     expect(el.querySelectorAll('br').length).toBe(2);
     expect(el.querySelector('a[href="https://example.com/a"]')).not.toBeNull();
   });
+  it('demotes the headings of a description below the page\'s own h1 and h2, to h6 at most', async () => {
+    const el = await show('# one\n\n## two\n\n### three\n\n#### four\n\n##### five\n\n###### six');
+    expect([...el.querySelectorAll('h1, h2, h3, h4, h5, h6')].map((h) => [h.tagName, h.textContent])).toEqual([
+      ['H3', 'one'],
+      ['H4', 'two'],
+      ['H5', 'three'],
+      ['H6', 'four'],
+      ['H6', 'five'],
+      ['H6', 'six'],
+    ]);
+    expect(el.querySelector('h1, h2')).toBeNull();
+  });
+  it('shows a link whose href was refused as plain text, not as a link', async () => {
+    const el = await show('<a href="javascript:alert(1)">js</a> and [ok](https://example.com/x)');
+    const dead = [...el.querySelectorAll('a')].find((a) => a.textContent === 'js') as HTMLAnchorElement;
+    expect(dead.hasAttribute('href')).toBe(false);
+    // not coloured or underlined like the live link beside it: the class marks it for the stylesheet
+    expect(el.className).toContain('[&_a:not([href])]:no-underline');
+    expect(el.className).toContain('[&_a:not([href])]:text-inherit');
+  });
+  it('renders a wikilink as the reference as written, with no title looked up', async () => {
+    const urn = 'hrn:node:acme.com:kb:secret-plan';
+    const el = await show(`see [[${urn}]] and [[${urn}|the plan]]`);
+    const links = [...el.querySelectorAll('a')];
+    expect(links.map((a) => a.textContent)).toEqual([urn, 'the plan']);
+    for (const a of links) expect(a.getAttribute('href')).toContain('/app/u/');
+    expect(el.textContent).not.toMatch(/Unresolved reference/);
+  });
+  it('removes its hook: a later sanitize of the page adds no target to a link', async () => {
+    await show('[a](https://example.com/x)');
+    const later = DOMPurify.sanitize('<a href="https://example.com/y">y</a>');
+    expect(later).not.toContain('target');
+    expect(later).not.toContain('noopener');
+  });
   it('is an empty container for empty text', async () => {
-    expect((await show('')).innerHTML.trim()).toBe('');
+    const el = await show('');
+    expect(el.textContent).toBe('');
+    expect(el.children).toHaveLength(0);
   });
 });
