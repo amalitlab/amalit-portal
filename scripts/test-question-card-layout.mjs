@@ -154,27 +154,35 @@ let browser;
 try {
   await server.listen();
   browser = await chromium.launch({ headless: true });
-  const page = await browser.newPage();
-  // A fixture crash must fail FAST with its own error, not as an opaque ready-timeout: the first
-  // pageerror races the ready signal. The crash promise RESOLVES (a rejecting one that fires
-  // during goto, before the race attaches its handler, would surface as an unhandled rejection
-  // and bypass the finally cleanup). Console errors are held for the final assert alongside
-  // the pageerrors.
-  const errors = [];
-  const crashed = new Promise((resolve) => {
-    page.on('pageerror', (e) => { errors.push(String(e)); resolve(new Error(`the fixture crashed before it was ready: ${e}`)); });
-  });
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(`console.error: ${m.text()}`); });
-  // Start the clock at a fixed instant between the fixture's dates (after the newest entry
-  // 09:30Z on the 21st, before neededBy on the 24th). Fake time ADVANCES from that instant —
-  // requestAnimationFrame keeps working — it does not stand still; the fixed starting point is
-  // what keeps the shots and any timestamp-sensitive rendering deterministic. QuestionCard's
-  // when() renders absolute UTC today, so nothing is time-relative yet.
-  await page.clock.install({ time: new Date('2026-11-21T12:00:00Z') });
-  const ready = page.waitForFunction(() => window.fixtureReady === true);
-  await page.goto(new URL('/__question', server.resolvedUrls.local[0]).href);
-  const firstSignal = await Promise.race([ready, crashed]);
-  if (firstSignal instanceof Error) throw firstSignal;
+  let errors = [];
+  let crashed;
+  // portal#3591: a Vite re-optimisation can reload the page while it opens; `openFixture` drops that page and opens again.
+  const page = await reloads.openFixture(async () => {
+    const opened = await browser.newPage();
+    try {
+      // A fixture crash must fail FAST with its own error, not as an opaque ready-timeout: the first
+      // pageerror races the ready signal. The crash promise RESOLVES (a rejecting one that fires
+      // during goto, before the race attaches its handler, would surface as an unhandled rejection
+      // and bypass the finally cleanup). Console errors are held for the final assert alongside
+      // the pageerrors.
+      errors = [];
+      crashed = new Promise((resolve) => {
+        opened.on('pageerror', (e) => { errors.push(String(e)); resolve(new Error(`the fixture crashed before it was ready: ${e}`)); });
+      });
+      opened.on('console', (m) => { if (m.type() === 'error') errors.push(`console.error: ${m.text()}`); });
+      // Start the clock at a fixed instant between the fixture's dates (after the newest entry
+      // 09:30Z on the 21st, before neededBy on the 24th). Fake time ADVANCES from that instant —
+      // requestAnimationFrame keeps working — it does not stand still; the fixed starting point is
+      // what keeps the shots and any timestamp-sensitive rendering deterministic. QuestionCard's
+      // when() renders absolute UTC today, so nothing is time-relative yet.
+      await opened.clock.install({ time: new Date('2026-11-21T12:00:00Z') });
+      const ready = opened.waitForFunction(() => window.fixtureReady === true);
+      await opened.goto(new URL('/__question', server.resolvedUrls.local[0]).href);
+      const firstSignal = await Promise.race([ready, crashed]);
+      if (firstSignal instanceof Error) throw firstSignal;
+    } catch (e) { await opened.close().catch(() => {}); throw e; }
+    return opened;
+  }, { label: 'question card' });
   const card = page.locator('[data-testid=question-card]');
   const shot = async (state, width, dark) => {
     if (!process.env.HADRON_LAYOUT_SHOTS) return;
