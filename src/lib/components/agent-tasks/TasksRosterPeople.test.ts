@@ -129,9 +129,9 @@ describe('the People section of the team report', () => {
   });
 
   // portal#3602 item 4: the URN chip of a person with a handle, and the raw user id still never shown.
-  it('shows the hrn:user URN of a person with a handle, never the user id', () => {
+  it('shows the ama:user URN of a person with a handle, never the user id', () => {
     const body = html({ people: [person({ userId: 'user-id-3602-distinct', handle: 'ada', name: 'Ada Lovelace' })], peopleTotal: 1, peopleTruncated: false });
-    expect(body).toContain('hrn:user:ada');
+    expect(body).toContain('ama:user:ada');
     expect(body).not.toContain('user-id-3602-distinct');
   });
 

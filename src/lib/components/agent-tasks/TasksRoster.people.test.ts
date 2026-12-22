@@ -46,7 +46,7 @@ describe('the People section sits under the worker grid', () => {
     expect(section).toBeGreaterThan(-1);
     const grid = body.slice(0, section); // everything above the People section is the worker grid
     expect(grid).toContain('Dara Workerson');
-    expect(grid).toContain('hrn:worker:acme.com:team:dara');
+    expect(grid).toContain('ama:worker:acme.com:team:dara'); // the canonical spelling (#3577)
     expect(grid.indexOf('<tbody')).toBeLessThan(grid.indexOf('Dara Workerson')); // the worker is a body row
     expect(grid).not.toContain('Ada Lovelace');
     expect(body.slice(section)).toContain('>People<');
