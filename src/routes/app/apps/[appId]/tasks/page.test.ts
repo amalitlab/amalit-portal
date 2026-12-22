@@ -329,7 +329,7 @@ describe('task page', () => {
 
   it('the description is markdown rendered in the browser only: SSR holds the container and no raw text (#3572)', () => {
     const html = taskPage({ task: detail({ description: '<b>hi</b> see https://example.com/x and javascript:alert(1)' }) });
-    expect(html).toContain('data-testid="task-description"');
+    expect(html).toMatch(/data-testid="task-description"[^>]*>(?:<!--[^>]*-->)*<\/div>/); // an empty container: not even escaped text
     expect(html).not.toContain('<b>hi</b>');
     expect(html).not.toContain('href="javascript:');
   });
