@@ -107,31 +107,39 @@ try {
   if (process.env.SHARES_SHOTS) await mkdir(process.env.SHARES_SHOTS, { recursive: true });
   for (const width of [390, 1280]) for (const dark of [false, true]) {
     const leg = `${width}/${dark ? 'dark' : 'light'}`;
-    const page = await browser.newPage({ viewport: { width, height: 900 }, hasTouch: width === 390 });
+    let errors = [];
+    // portal#3591: a Vite re-optimisation can reload the page while it opens; `openFixture` drops that page and opens again.
+    // The previous leg's page is closed before this one opens, as the guard requires.
+    const page = await reloads.openFixture(async () => {
+      const opened = await browser.newPage({ viewport: { width, height: 900 }, hasTouch: width === 390 });
+      errors = [];
+      opened.navigations = 0;
+      try {
+        opened.on('framenavigated', (f) => { if (f === opened.mainFrame()) opened.navigations += 1; });
+        opened.on('pageerror', (e) => errors.push(e.message));
+        await opened.route('**/favicon.ico', (r) => r.fulfill({ status: 204 }));
+        await opened.route('**/__shares_fixture', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Shares fixture</title>' }));
+        await opened.route('**/api/**', (r) => (['fetch', 'xhr'].includes(r.request().resourceType()) ? r.fulfill({ contentType: 'application/json', body: '{}' }) : r.continue()));
+        await opened.goto(new URL('/__shares_fixture', origin).href);
+        await opened.evaluate(({ css, dark }) => {
+          localStorage.clear();
+          document.head.innerHTML = `<meta name="viewport" content="width=device-width, initial-scale=1"><style>${css}</style>`;
+          document.documentElement.classList.toggle('dark', dark);
+          document.body.className = 'bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100';
+          document.body.innerHTML = '<main><div class="flex gap-4 px-4 py-8 sm:gap-8 sm:px-6">'
+            + '<aside class="sticky top-8 self-start w-48 shrink-0 flex-col hidden sm:flex" style="height: 600px"><nav class="text-sm">Sidebar</nav></aside>'
+            + '<div class="min-w-0 flex-1" id="fixture"></div></div></main>';
+        }, { css, dark });
+        await opened.evaluate(async (harness) => {
+          const h = await import(/* @vite-ignore */ harness);
+          window.stopShares = await h.mountSharesPage(document.getElementById('fixture'));
+        }, HARNESS);
+        await opened.locator('tbody tr').first().waitFor();
+        await settle(opened);
+      } catch (e) { await opened.close().catch(() => {}); throw e; }
+      return opened;
+    }, { label: leg });
     opened.push(page);
-    const errors = [];
-    page.navigations = 0;
-    page.on('framenavigated', (f) => { if (f === page.mainFrame()) page.navigations += 1; });
-    page.on('pageerror', (e) => errors.push(e.message));
-    await page.route('**/favicon.ico', (r) => r.fulfill({ status: 204 }));
-    await page.route('**/__shares_fixture', (r) => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Shares fixture</title>' }));
-    await page.route('**/api/**', (r) => (['fetch', 'xhr'].includes(r.request().resourceType()) ? r.fulfill({ contentType: 'application/json', body: '{}' }) : r.continue()));
-    await page.goto(new URL('/__shares_fixture', origin).href);
-    await page.evaluate(({ css, dark }) => {
-      localStorage.clear();
-      document.head.innerHTML = `<meta name="viewport" content="width=device-width, initial-scale=1"><style>${css}</style>`;
-      document.documentElement.classList.toggle('dark', dark);
-      document.body.className = 'bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100';
-      document.body.innerHTML = '<main><div class="flex gap-4 px-4 py-8 sm:gap-8 sm:px-6">'
-        + '<aside class="sticky top-8 self-start w-48 shrink-0 flex-col hidden sm:flex" style="height: 600px"><nav class="text-sm">Sidebar</nav></aside>'
-        + '<div class="min-w-0 flex-1" id="fixture"></div></div></main>';
-    }, { css, dark });
-    await page.evaluate(async (harness) => {
-      const h = await import(/* @vite-ignore */ harness);
-      window.stopShares = await h.mountSharesPage(document.getElementById('fixture'));
-    }, HARNESS);
-    await page.locator('tbody tr').first().waitFor();
-    await settle(page);
     if (process.env.SHARES_SHOTS) await page.screenshot({ path: `${process.env.SHARES_SHOTS}/shares-${leg.replace('/', '-')}.png` });
     const m = await page.evaluate(measure);
     const check = (ok, msg) => { if (!ok) failures.push(`${leg}: ${msg}`); };
@@ -146,6 +154,7 @@ try {
     check(errors.length === 0, `page errors: ${errors.join('; ')}`);
     console.log(`${leg}: cell ${m.cellWidth.toFixed(0)}px, overshoot ${m.worst.toFixed(1)}px`);
     await page.evaluate(() => window.stopShares?.());
+    await page.close().catch(() => {});
   }
 } catch (e) { thrown = e; } finally {
   for (const p of opened) if (p.navigations > 1) failures.unshift(`UNSOUND reload: ${p.navigations} navigations`);
