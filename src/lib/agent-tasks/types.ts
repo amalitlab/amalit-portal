@@ -185,9 +185,44 @@ export interface TeamRosterEntry {
   alarms: string[];
 }
 
+/** portal#3594 (amalit-server#7905) — one open task of a person on the team report. */
+export interface TeamRosterPersonTask {
+  id: string;
+  handle: string | null;
+  title: string;
+  status: string;
+  blocked: boolean;
+  /** Whole seconds from `since` to the roster's `asOf`; never negative. */
+  ageSeconds: number;
+  /** When the task was assigned to this person; a reassignment starts the count again. */
+  since: string;
+}
+
+/** portal#3594 — a person holding open tasks. No email: the server never sends one. */
+export interface TeamRosterPerson {
+  userId: string;
+  handle: string | null;
+  /** Null when the reader may not see it (the User.name gate). */
+  name: string | null;
+  /** No longer a member of the App's organization; listed while their task is open. */
+  formerMember: boolean;
+  /** Every open task of the person, counted before the cut. */
+  openTaskCount: number;
+  /** Oldest assignment first, at most 20. */
+  tasks: TeamRosterPersonTask[];
+  tasksTruncated: boolean;
+}
+
 export interface TeamRoster {
   asOf: string;
   workers: TeamRosterEntry[];
+  /**
+   * portal#3594: optional on purpose: absent from an answer that predates the field. `[]` with a null
+   * `peopleTotal` is a reader who may not read the App's tasks; `[]` with a total of 0 is nobody.
+   */
+  people?: TeamRosterPerson[];
+  peopleTotal?: number | null;
+  peopleTruncated?: boolean;
 }
 
 /**
