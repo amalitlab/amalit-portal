@@ -42,8 +42,15 @@ describe('the people cut is said, never silent', () => {
     expect(peopleNote(view)).toBe('Showing 1 of 120 people with an open task, the oldest first.');
   });
 
-  it('says nothing when the whole list is shown', () => {
-    expect(peopleNote(rosterPeopleView({ people: [person()], peopleTotal: 1, peopleTruncated: false }))).toBeNull();
+  it('says how many people there are even when nothing was cut, since the table scrolls inside its own frame', () => {
+    expect(peopleNote(rosterPeopleView({ people: [person()], peopleTotal: 1, peopleTruncated: false }))).toBe('1 person has an open task.');
+    expect(peopleNote(rosterPeopleView({ people: [person(), person({ userId: 'u2' })], peopleTotal: 2, peopleTruncated: false }))).toBe(
+      'All 2 people with an open task are listed, the oldest first.',
+    );
+  });
+
+  it('has no people note when there is no list', () => {
+    expect(peopleNote(rosterPeopleView({ people: [], peopleTotal: 0, peopleTruncated: false }))).toBeNull();
   });
 
   it('a person cut to 20 tasks says how many of how many', () => {

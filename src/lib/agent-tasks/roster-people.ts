@@ -24,9 +24,12 @@ export function rosterPeopleView(roster: Pick<TeamRoster, 'people' | 'peopleTota
   return { kind: 'list', people, total: roster.peopleTotal ?? people.length, truncated: roster.peopleTruncated === true };
 }
 
-/** The people cut, in words; null when every person is shown. */
+/** How many people are listed, in words, whether or not the list was cut; null when there is no list. */
 export function peopleNote(view: RosterPeopleView): string | null {
-  if (view.kind !== 'list' || !view.truncated) return null;
+  if (view.kind !== 'list') return null;
+  // QA (portal#3594 F1): the table scrolls inside its own frame, so the count is said above it even when nothing was cut.
+  if (!view.truncated && view.total === 1) return t('app.tasks.roster.people.one', '1 person has an open task.');
+  if (!view.truncated) return t('app.tasks.roster.people.all', 'All {total} people with an open task are listed, the oldest first.', { total: view.total });
   return t('app.tasks.roster.people.truncated', 'Showing {shown} of {total} people with an open task, the oldest first.', {
     shown: view.people.length,
     total: view.total,
