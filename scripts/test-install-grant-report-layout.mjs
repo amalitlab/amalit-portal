@@ -19,14 +19,17 @@ try {
     const where = `${width}px ${theme}`;
     const reloadMark = reloads.mark();
     try {
-      const open = async (scenario) => {
+      // portal#3582: a Vite re-optimisation can reload the page while it opens; `opening` drops that page and opens again.
+      const open = (scenario) => reloads.opening(async () => {
         const page = await browser.newPage({ viewport: { width, height: 844 }, colorScheme: theme });
-        await page.route('**/__report_fixture', (route) => route.fulfill({ contentType: 'text/html', body: `<!doctype html><html class="${theme === 'dark' ? 'dark' : ''}"><title>Grant report</title><body><main id="app"></main></body></html>` }));
-        await page.goto(new URL('/__report_fixture', origin).href);
-        await page.addStyleTag({ content: css });
-        await page.evaluate(async (s) => { const { mountReport } = await import('/src/lib/test/fixtures/install-grant-report-harness.ts'); mountReport(document.querySelector('#app'), s); }, scenario);
+        try {
+          await page.route('**/__report_fixture', (route) => route.fulfill({ contentType: 'text/html', body: `<!doctype html><html class="${theme === 'dark' ? 'dark' : ''}"><title>Grant report</title><body><main id="app"></main></body></html>` }));
+          await page.goto(new URL('/__report_fixture', origin).href);
+          await page.addStyleTag({ content: css });
+          await page.evaluate(async (s) => { const { mountReport } = await import('/src/lib/test/fixtures/install-grant-report-harness.ts'); mountReport(document.querySelector('#app'), s); }, scenario);
+        } catch (e) { await page.close().catch(() => {}); throw e; }
         return page;
-      };
+      }, { label: `${where} open '${scenario}'` });
       const noPageOverflow = (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
       // The scroller the table owns: the nearest ancestor of a row that can scroll.
       const innerScroll = (page, text) => page.evaluate((needle) => {

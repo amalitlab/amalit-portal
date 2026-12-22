@@ -276,6 +276,10 @@ jobs:
       - name: Install grant report layout
         run: pnpm test:install-grant-report-layout
 
+      # portal#3582: a Vite re-optimisation reload while a layout fixture opens is survived (real Vite, real Chromium).
+      - name: Check the reload guard survives a reload while a fixture opens
+        run: pnpm test:vite-reload-survival
+
       # portal#3176: a refused Approve survives a reload whose `__data.json` fails. Only real kit shows the fallback
       # (new document, or error page); the real portal in vite dev against a synthetic GraphQL server.
       - name: Check a refused Approve survives a failed reload

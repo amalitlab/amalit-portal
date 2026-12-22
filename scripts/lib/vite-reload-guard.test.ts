@@ -68,4 +68,172 @@ describe('watchViteReloads', () => {
     hot.send({ type: 'full-reload', path: '*' });
     expect(reloads.explain(reloads.mark(), 'next leg')).toBeUndefined();
   });
+
+  // portal#3582: a reload while the fixture is still being opened is survived; one under an assertion is not.
+  describe('opening', () => {
+    const reload = (hot: { send: (...a: unknown[]) => void }) => hot.send({ type: 'full-reload', path: '*' });
+
+    it('runs the open once and returns its value when Vite sent no reload', async () => {
+      const { server } = fakeServer();
+      const reloads = watchViteReloads(server);
+      let calls = 0;
+      const value = await reloads.opening(async () => (calls += 1, 'page'), { label: 'open' });
+      expect(value).toBe('page');
+      expect(calls).toBe(1);
+    });
+
+    it('throws the open\'s own failure, once, when no reload came with it', async () => {
+      const { server } = fakeServer();
+      const reloads = watchViteReloads(server);
+      const failure = new Error('a real failure');
+      let calls = 0;
+      await expect(reloads.opening(async () => { calls += 1; throw failure; }, { label: 'open' })).rejects.toBe(failure);
+      expect(calls).toBe(1);
+    });
+
+    it('opens again after a reload that broke the open, and the leg is not blamed for it', async () => {
+      const { server, hot } = fakeServer();
+      const reloads = watchViteReloads(server);
+      const mark = reloads.mark();
+      let calls = 0;
+      const value = await reloads.opening(async () => {
+        calls += 1;
+        if (calls === 1) { reload(hot); throw new Error('Execution context was destroyed, most likely because of navigation'); }
+        return 'page';
+      }, { label: 'open' });
+      expect(value).toBe('page');
+      expect(calls).toBe(2);
+      expect(reloads.explain(mark, 'leg')).toBeUndefined();
+    });
+
+    it('discards and reopens an open that finished across a reload, since its page may run old and new chunks', async () => {
+      const { server, hot } = fakeServer();
+      const reloads = watchViteReloads(server);
+      const discarded: string[] = [];
+      let calls = 0;
+      const value = await reloads.opening(async () => { calls += 1; if (calls === 1) reload(hot); return `page ${calls}`; }, {
+        label: 'open',
+        discard: async (page: string) => { discarded.push(page); },
+      });
+      expect(value).toBe('page 2');
+      expect(discarded).toEqual(['page 1']);
+    });
+
+    it('still names a reload that comes after the open, under an assertion', async () => {
+      const { server, hot } = fakeServer();
+      const reloads = watchViteReloads(server);
+      const mark = reloads.mark();
+      await reloads.opening(async () => 'page', { label: 'open' });
+      reload(hot);
+      expect(reloads.explain(mark, 'leg')).toBeInstanceOf(ViteReloadError);
+    });
+
+    // CI on main failed three times on 12-21 with this error and no reload counted: the page navigated and Vite's
+    // `hot.send` never saw a full-reload. A destroyed context under the open is the navigation itself.
+    it('opens again after the page navigated under the open, though no reload was counted', async () => {
+      const { server } = fakeServer();
+      const reloads = watchViteReloads(server);
+      const mark = reloads.mark();
+      let calls = 0;
+      const value = await reloads.opening(async () => {
+        calls += 1;
+        if (calls === 1) throw new Error('page.evaluate: Execution context was destroyed, most likely because of a navigation.');
+        return 'page';
+      }, { label: 'open' });
+      expect(value).toBe('page');
+      expect(calls).toBe(2);
+      expect(reloads.explain(mark, 'leg')).toBeUndefined();
+    });
+
+    it('gives up with the navigation named when every attempt navigates', async () => {
+      const { server } = fakeServer();
+      const reloads = watchViteReloads(server);
+      let calls = 0;
+      const failure = new Error('page.evaluate: Execution context was destroyed, most likely because of a navigation.');
+      const error = await reloads.opening(async () => { calls += 1; throw failure; }, { label: '390px dark', attempts: 2 }).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(ViteReloadError);
+      expect((error as Error).message).toContain('390px dark');
+      expect((error as Error).message).toContain('2 attempts');
+      expect((error as Error).cause).toBe(failure);
+      expect(calls).toBe(2);
+    });
+
+    it('does not mistake other failures for a navigation', async () => {
+      const { server } = fakeServer();
+      const reloads = watchViteReloads(server);
+      let calls = 0;
+      const failure = new Error('page.evaluate: ReferenceError: x is not defined');
+      await expect(reloads.opening(async () => { calls += 1; throw failure; }, { label: 'open' })).rejects.toBe(failure);
+      expect(calls).toBe(1);
+    });
+
+    it('opens again when a reload and an unrelated error come together, on the reload alone', async () => {
+      const { server, hot } = fakeServer();
+      const reloads = watchViteReloads(server);
+      let calls = 0;
+      const value = await reloads.opening(async () => {
+        calls += 1;
+        if (calls === 1) { reload(hot); throw new Error('something that is not a navigation'); }
+        return 'page';
+      }, { label: 'open' });
+      expect(value).toBe('page');
+      expect(calls).toBe(2);
+    });
+
+    it('keeps the leg clean across a counted reload, then a navigation, then a good open', async () => {
+      const { server, hot } = fakeServer();
+      const reloads = watchViteReloads(server);
+      const mark = reloads.mark();
+      let calls = 0;
+      const value = await reloads.opening(async () => {
+        calls += 1;
+        if (calls === 1) { reload(hot); return 'page 1'; }
+        if (calls === 2) throw new Error('Execution context was destroyed, most likely because of a navigation.');
+        return 'page 3';
+      }, { label: 'open', discard: async () => {} });
+      expect(value).toBe('page 3');
+      expect(reloads.explain(mark, 'leg')).toBeUndefined();
+      reload(hot);
+      expect(reloads.explain(mark, 'leg')).toBeInstanceOf(ViteReloadError);
+    });
+
+    it('survives a discard that throws, even synchronously', async () => {
+      const { server, hot } = fakeServer();
+      const reloads = watchViteReloads(server);
+      let calls = 0;
+      const value = await reloads.opening(async () => { calls += 1; if (calls === 1) reload(hot); return `page ${calls}`; }, {
+        label: 'open',
+        discard: () => { throw new Error('close failed'); },
+      });
+      expect(value).toBe('page 2');
+    });
+
+    it('discards every reloaded page it created, the last one included, when it gives up', async () => {
+      const { server, hot } = fakeServer();
+      const reloads = watchViteReloads(server);
+      const discarded: string[] = [];
+      let calls = 0;
+      await reloads.opening(async () => { calls += 1; reload(hot); return `page ${calls}`; }, {
+        label: 'open', attempts: 2, discard: async (page: string) => { discarded.push(page); },
+      }).catch(() => {});
+      expect(discarded).toEqual(['page 1', 'page 2']);
+    });
+
+    it('refuses attempts that is not a whole number of 1 or more', async () => {
+      const { server } = fakeServer();
+      const reloads = watchViteReloads(server);
+      await expect(reloads.opening(async () => 'page', { label: 'open', attempts: 0 })).rejects.toThrow(RangeError);
+    });
+
+    it('gives up with the reload named when every attempt is reloaded', async () => {
+      const { server, hot } = fakeServer();
+      const reloads = watchViteReloads(server);
+      let calls = 0;
+      const error = await reloads.opening(async () => { calls += 1; reload(hot); return 'page'; }, { label: '390px light', attempts: 3 }).catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(ViteReloadError);
+      expect((error as Error).message).toContain('390px light');
+      expect((error as Error).message).toContain('3 attempts');
+      expect(calls).toBe(3);
+    });
+  });
 });

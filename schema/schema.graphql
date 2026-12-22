@@ -1,4 +1,4 @@
-# Exported from hadron-server 9f8f7505f301add1d9f9a4d24001a4240575f8d6 (origin/main, 2026-12-21T22:01:24Z) by pnpm gql:schema — do not edit.
+# Exported from hadron-server e15bc4898e885c2d6aa670b160083aacf415e22a (e15bc4898e, 2026-12-21T23:14:23Z) by pnpm gql:schema — do not edit.
 """
 issue #323: one reason a subject has (or would have) access to a resource.
 """
@@ -15172,6 +15172,11 @@ type Mutation {
     """
     teamDarkWindowSeconds: Int
     trainingMode: Boolean
+
+    """
+    A new slug for the App's URN, on an organization's App. A person's App cannot be renamed: a value that names the
+    slug it already has is ignored (#7792), and any other is refused with BAD_USER_INPUT.
+    """
     urn: String
   ): App!
 
