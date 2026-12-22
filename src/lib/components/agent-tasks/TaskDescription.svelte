@@ -27,7 +27,8 @@
   const ALLOWED_URI_REGEXP = /^(?:https?:|mailto:|\/(?![\/\\])|#)/i;
   // Span counts are numbers, not URLs: without this the URI check above would strip them from every cell.
   const ADD_URI_SAFE_ATTR = ['colspan', 'rowspan'];
-  // The page already has its own h1 (the task) and h2 (the sections), so a description's headings start two levels down.
+  // The page already has its own h1 (the task) and h2 (the sections), so a description's headings start two levels down
+  // (the task page test pins that order). h4 to h6 all end as h6; no attribute is allowed on a heading, so none is copied.
   const demoteHeadings = (root: ParentNode) => {
     for (const heading of root.querySelectorAll('h1, h2, h3, h4, h5, h6')) {
       const level = Math.min(6, Number(heading.tagName.slice(1)) + 2);
@@ -55,6 +56,7 @@
         RETURN_DOM_FRAGMENT: true,
       });
       demoteHeadings(clean);
+      // The string is parsed again by {@html}, as DOMPurify's own string result would be: nothing new is trusted here.
       const box = document.createElement('div');
       box.append(clean);
       return box.innerHTML;
@@ -66,6 +68,6 @@
 </script>
 
 <div
-  class="authored-html prose prose-sm max-w-none break-words text-zinc-700 dark:prose-invert dark:text-zinc-300 prose-a:text-indigo-600 dark:prose-a:text-indigo-300 [&_a:not([href])]:text-inherit [&_a:not([href])]:no-underline"
+  class="authored-html prose prose-sm max-w-none break-words text-zinc-700 dark:prose-invert dark:text-zinc-300 prose-a:text-indigo-600 dark:prose-a:text-indigo-300 prose-h5:font-semibold prose-h6:font-semibold [&_a:not([href])]:text-inherit [&_a:not([href])]:no-underline"
   data-testid="task-description"
 >{#if isBrowser}{@html html}{:else}<span class="whitespace-pre-wrap">{text}</span>{/if}</div>

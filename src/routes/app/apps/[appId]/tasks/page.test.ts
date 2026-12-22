@@ -337,6 +337,14 @@ describe('task page', () => {
     expect(html).not.toContain('href="javascript:');
   });
 
+  it('the description comes after the page\'s own h1 and h2, which is why its headings start at h3 (#3589)', () => {
+    const html = taskPage({ task: detail({ description: 'words' }) });
+    const at = (re: RegExp) => html.search(re);
+    expect(at(/<h1[\s>]/)).toBeGreaterThan(-1);
+    expect(at(/<h1[\s>]/)).toBeLessThan(at(/<h2[^>]*>Description<\/h2>/));
+    expect(at(/<h2[^>]*>Description<\/h2>/)).toBeLessThan(at(/data-testid="task-description"/));
+  });
+
   it('a task with no description renders no description section (#3589)', () => {
     expect(taskPage({ task: detail({ description: '' }) })).not.toContain('data-testid="task-description"');
   });

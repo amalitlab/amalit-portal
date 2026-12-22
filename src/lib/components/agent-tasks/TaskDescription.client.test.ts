@@ -81,8 +81,10 @@ describe('TaskDescription (portal#3572)', () => {
   });
   it('shows a link whose href was refused as plain text, not as a link', async () => {
     const el = await show('<a href="javascript:alert(1)">js</a> and [ok](https://example.com/x)');
-    const dead = [...el.querySelectorAll('a')].find((a) => a.textContent === 'js') as HTMLAnchorElement;
-    expect(dead.hasAttribute('href')).toBe(false);
+    const dead = [...el.querySelectorAll('a')].find((a) => a.textContent === 'js');
+    expect(dead).toBeDefined();
+    expect(dead!.hasAttribute('href')).toBe(false);
+    expect(el.querySelector('a[href="https://example.com/x"]')).not.toBeNull(); // the live link beside it keeps its href
     // not coloured or underlined like the live link beside it: the class marks it for the stylesheet
     expect(el.className).toContain('[&_a:not([href])]:no-underline');
     expect(el.className).toContain('[&_a:not([href])]:text-inherit');
