@@ -19,8 +19,8 @@ try {
     const where = `${width}px ${theme}`;
     const reloadMark = reloads.mark();
     try {
-      // portal#3582: a Vite re-optimisation can reload the page while it opens; `opening` drops that page and opens again.
-      const open = (scenario) => reloads.opening(async () => {
+      // portal#3582: a Vite re-optimisation can reload the page while it opens; `openFixture` drops that page and opens again.
+      const open = (scenario) => reloads.openFixture(async () => {
         const page = await browser.newPage({ viewport: { width, height: 844 }, colorScheme: theme });
         try {
           await page.route('**/__report_fixture', (route) => route.fulfill({ contentType: 'text/html', body: `<!doctype html><html class="${theme === 'dark' ? 'dark' : ''}"><title>Grant report</title><body><main id="app"></main></body></html>` }));
