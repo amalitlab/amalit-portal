@@ -214,7 +214,7 @@ export function unsanitizedUses(source: string): string[] {
       // for (web, mail, a portal path, a fragment) still do
       let compiled: RegExp;
       try {
-        compiled = new RegExp(re.regex.pattern, (re.regex.flags ?? '').replace(/[gy]/g, '')); // g and y make test() stateful
+        compiled = new RegExp(re.regex.pattern, re.regex.flags); // both loops stop at the first hit, so a g or y flag's lastIndex never matters
       } catch {
         return false;
       }
@@ -576,6 +576,9 @@ describe('chat surfaces sanitize renderChatMarkdown through one helper', () => {
       ['a URI pattern that matches everything', "const ALLOWED_TAGS = ['a']; const ALLOWED_ATTR = ['href']; const RE = /^/;", '{ ALLOWED_TAGS, ALLOWED_ATTR, ALLOWED_URI_REGEXP: RE }'],
       ['a URI pattern that names javascript: among others', "const ALLOWED_TAGS = ['a']; const ALLOWED_ATTR = ['href']; const RE = /^https:|javascript:/i;", '{ ALLOWED_TAGS, ALLOWED_ATTR, ALLOWED_URI_REGEXP: RE }'],
       ['a URI pattern that matches any first character', "const ALLOWED_TAGS = ['a']; const ALLOWED_ATTR = ['href']; const RE = /^[\\s\\S]/;", '{ ALLOWED_TAGS, ALLOWED_ATTR, ALLOWED_URI_REGEXP: RE }'],
+      ['a URI pattern that also allows data:image/', "const ALLOWED_TAGS = ['a']; const ALLOWED_ATTR = ['href']; const RE = /^(?:https:|data:image\\/)/i;", '{ ALLOWED_TAGS, ALLOWED_ATTR, ALLOWED_URI_REGEXP: RE }'],
+      ['a URI pattern that also allows blob:', "const ALLOWED_TAGS = ['a']; const ALLOWED_ATTR = ['href']; const RE = /^(?:https:|blob:)/i;", '{ ALLOWED_TAGS, ALLOWED_ATTR, ALLOWED_URI_REGEXP: RE }'],
+      ['a URI pattern that also allows javascript:void(0)', "const ALLOWED_TAGS = ['a']; const ALLOWED_ATTR = ['href']; const RE = /^(?:https:|javascript:void)/i;", '{ ALLOWED_TAGS, ALLOWED_ATTR, ALLOWED_URI_REGEXP: RE }'],
       ['a URI pattern that allows no scheme at all', "const ALLOWED_TAGS = ['a']; const ALLOWED_ATTR = ['href']; const RE = /^nothing$/;", '{ ALLOWED_TAGS, ALLOWED_ATTR, ALLOWED_URI_REGEXP: RE }'],
       ['a plain ADD_TAGS key', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href'];", "{ ALLOWED_TAGS, ALLOWED_ATTR, ADD_TAGS: ['form'] }"],
       ['a plain ADD_ATTR key', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href'];", "{ ALLOWED_TAGS, ALLOWED_ATTR, ADD_ATTR: ['style'] }"],
