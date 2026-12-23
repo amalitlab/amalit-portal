@@ -155,7 +155,6 @@ export function unsanitizedUses(source: string): string[] {
     if (n.type === 'UpdateExpression') touch(n.argument as Node);
     if (n.type === 'CallExpression') for (const a of n.arguments as Node[]) touch(a);
     if (n.type === 'CatchClause') bind(n.param as Node);
-    if (n.type === 'ImportSpecifier' || n.type === 'ImportDefaultSpecifier' || n.type === 'ImportNamespaceSpecifier') bind((n as unknown as { local: Node }).local);
     if (n.type === 'FunctionDeclaration' || n.type === 'FunctionExpression' || n.type === 'ArrowFunctionExpression') {
       for (const param of n.params as Node[]) bind(param);
     }
@@ -583,7 +582,7 @@ describe('chat surfaces sanitize renderChatMarkdown through one helper', () => {
       ['a list changed in place (push)', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href']; ALLOWED_TAGS.push('form');", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
       ['a list changed in place (index write)', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href']; ALLOWED_ATTR[0] = 'style';", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
       ['a list handed to a function', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href']; widen(ALLOWED_TAGS);", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
-      ['a list reassigned', "let ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href']; ALLOWED_TAGS = ['p', 'form'];", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
+      ['a list declared with let', "let ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href'];", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
       ['an exemption from the URI check for href', "const ALLOWED_TAGS = ['a']; const ALLOWED_ATTR = ['href'];", "{ ALLOWED_TAGS, ALLOWED_ATTR, ADD_URI_SAFE_ATTR: ['href'] }"],
       ['a list name redeclared in an inner scope', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href']; function other() { const ALLOWED_TAGS = ['p', 'form']; return ALLOWED_TAGS; }", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
       ['a list name with a default parameter', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href']; const g = (ALLOWED_TAGS = ['p', 'form']) => ALLOWED_TAGS;", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
@@ -592,6 +591,8 @@ describe('chat surfaces sanitize renderChatMarkdown through one helper', () => {
       ['a list name as a rest parameter', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href']; const g = (...ALLOWED_TAGS) => ALLOWED_TAGS;", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
       ['a list name as a catch parameter', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href']; try { x(); } catch (ALLOWED_TAGS) { }", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
       ['a list name that is also a class', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href']; function h() { class ALLOWED_ATTR {} return ALLOWED_ATTR; }", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
+      ['a list name in an array pattern', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href']; function g(cfg) { const [ALLOWED_TAGS] = cfg; return ALLOWED_TAGS; }", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
+      ['a const list assigned again', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href']; ALLOWED_TAGS = ['p', 'form'];", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
       ['a list name that is also a parameter', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href']; const g = (ALLOWED_ATTR) => ALLOWED_ATTR;", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
     ])('refuses: %s', (_n, decls, cfg) => {
       const lib = `import DOMPurify from 'dompurify';\nimport { renderChatMarkdown } from '$lib/markdown/chat-markdown';\n${decls}`;
