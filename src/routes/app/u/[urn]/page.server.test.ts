@@ -539,16 +539,16 @@ describe('/app/u/[urn] — an unresolved URN explains itself by input shape', ()
     throw new Error('Expected load to throw');
   }
 
-  it('names the missing hrn:<type>: prefix on a bare URN', async () => {
+  it('names the missing ama:<type>: prefix on a bare URN', async () => {
     const msg = await messageFor('hadronmemory.com::hadron-portal::review');
-    expect(msg).toContain('has no "hrn:<type>:" prefix');
-    expect(msg).toContain('hrn:node:<org>:<memory>:<loc>');
+    expect(msg).toContain('has no "ama:<type>:" prefix');
+    expect(msg).toContain('ama:node:<org>:<memory>:<loc>');
     // It must NOT claim the spelling is fine — that is the other branch.
     expect(msg).not.toContain('Possible causes:');
   });
 
   // @codex on #764, round 6. The mixed-separator advice was node-shaped
-  // (`hrn:node:<org>:<memory>:<loc>`) on a route serving seven kinds — handed
+  // (`ama:node:<org>:<memory>:<loc>`) on a route serving seven kinds — handed
   // to a reader holding `hrn:user:alice::extra`, whose kind has no hierarchy at
   // all. The same defect was fixed in the fallback a round earlier and left
   // standing in this sibling branch.
@@ -568,7 +568,7 @@ describe('/app/u/[urn] — an unresolved URN explains itself by input shape', ()
       expect(msg, urn).toContain('uses both the ":" and "::" separators');
       expect(msg, urn).toContain('Use one style throughout');
       // Must not illustrate one kind's arity at another kind's reader.
-      expect(msg, urn).not.toContain('hrn:node:<org>:<memory>:<loc>');
+      expect(msg, urn).not.toContain('ama:node:<org>:<memory>:<loc>');
       expect(msg, urn).not.toContain('<memory>');
     }
   });
@@ -687,7 +687,7 @@ describe('/app/u/[urn] — an unresolved URN explains itself by input shape', ()
   it('recognises a hyphenated type word as a prefix', async () => {
     for (const urn of ['hrn:chat-message:acme.com:dev:x', 'hrn:ai-config:acme.com:cfg']) {
       const msg = await messageFor(urn);
-      expect(msg, urn).not.toContain('has no "hrn:<type>:" prefix');
+      expect(msg, urn).not.toContain('has no "ama:<type>:" prefix');
     }
   });
 
@@ -729,7 +729,7 @@ describe('/app/u/[urn] — an unresolved URN explains itself by input shape', ()
       msg = (e as { body?: { message?: string } }).body?.message ?? '';
     }
     expect(msg).toContain('is not a valid Amalit URN.');
-    expect(msg).toContain('has no "hrn:<type>:" prefix');
+    expect(msg).toContain('has no "ama:<type>:" prefix');
     // The server already said it is malformed; "no resource found" would
     // contradict that in the same sentence.
     expect(msg).not.toContain('No resource found');
