@@ -23,8 +23,11 @@ describe('TaskDescription (portal#3572)', () => {
     expect(el.querySelector('a[href="https://example.com/x"]')?.textContent).toBe('docs');
   });
   it('styles the demoted h5 and h6 so ### and ###### do not read as body text (#3610)', async () => {
-    const el = await show('###### small\n\n##### also small');
-    expect(el.querySelector('h6')).not.toBeNull();
+    // the description's headings move down two levels, so `###` becomes an h5 and `######` stays an h6
+    const el = await show('### small\n\n###### smaller');
+    expect(el.querySelector('h5')?.textContent).toBe('small');
+    expect(el.querySelector('h6')?.textContent).toBe('smaller');
+    // jsdom does not apply the stylesheet, so this pins the class strings that carry the rule, not a rendered weight
     // the prose theme styles h1 to h4 only: the container names the weight for the two it leaves bare
     expect(el.className).toContain('prose-h5:font-semibold');
     expect(el.className).toContain('prose-h6:font-semibold');
