@@ -22,7 +22,7 @@ const BARE = new RegExp(`^(${PATH})$`, 'i');
 // Two or more App parts, as the server takes them (it also normalizes an
 // `hrn:app:<root>:<slug>` App part): anything but this App's exact
 // `<root>:<slug>` is then refused by resolveSegment before a lookup (Riana §10 P3, portal#1375).
-const QUALIFIED = new RegExp(`^hrn:agenttask:((?:[^\\s:/]+:)+[^\\s:/]+):(${PATH})$`, 'i');
+const QUALIFIED = new RegExp(`^(?:ama|hrn|urn):agenttask:((?:[^\\s:/]+:)+[^\\s:/]+):(${PATH})$`, 'i');
 
 export interface ParsedHandle {
   /** Canonical, upper case. */

@@ -5,6 +5,7 @@
  * this file only reads the URL's paging, labels a row by what it resolves to,
  * and says what one page may claim about the whole list.
  */
+import { sameUrn } from '$lib/urn/scheme';
 
 export const DEFAULT_LIMIT = 20;
 /** The most rows the server serves for one page (hadron-server#3287): a larger limit is clamped there. */
@@ -73,7 +74,7 @@ export type RowKind = 'sends-here' | 'resolves-elsewhere' | 'mapped' | 'unresolv
 export function rowKind(e: Pick<RegisterEntry, 'state' | 'taskUrn'> & Partial<RegisterEntry>, definitionUrn: string | null): RowKind {
   if (e.state === 'MAPPED') {
     if (definitionUrn === null) return 'mapped';
-    return e.taskUrn === definitionUrn ? 'sends-here' : 'resolves-elsewhere';
+    return sameUrn(e.taskUrn, definitionUrn) ? 'sends-here' : 'resolves-elsewhere';
   }
   if (e.state === 'UNRESOLVED') return 'unresolved';
   if (e.state === 'UNMAPPED') return 'unmapped';

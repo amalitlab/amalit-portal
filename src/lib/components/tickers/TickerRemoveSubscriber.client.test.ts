@@ -18,7 +18,7 @@ import { TICKER_REFRESH_MARKER_KEY } from '$lib/tickers/ticker-refresh-marker';
 import { TICKER_REMOVE_OUTCOME_MARKER_KEY } from '$lib/tickers/ticker-remove-outcome-marker';
 import TickerRemoveSubscriber from './TickerRemoveSubscriber.svelte';
 
-const ROW = { subscription: { id: 's-17' }, worker: { id: 'w-2', name: 'Liam', urn: 'hrn:worker:acme.com:team:liam' } };
+const ROW = { subscription: { id: 's-17' }, worker: { id: 'w-2', name: 'Liam', urn: 'ama:worker:acme.com:team:liam' } };
 
 const mounted: Array<Mounted<Record<string, unknown>>> = [];
 let closed = 0;
@@ -71,12 +71,12 @@ describe('TickerRemoveSubscriber: the panel', () => {
     const { root } = await mountRemove();
     const form = formOf(root);
     expect(form.textContent).toContain('Remove Liam');
-    expect(form.querySelector('[title="hrn:worker:acme.com:team:liam"]')).not.toBeNull();
+    expect(form.querySelector('[title="ama:worker:acme.com:team:liam"]')).not.toBeNull();
   });
 
   it('a nameless worker is named by its URN, never dropped', async () => {
-    const { root } = await mountRemove({ worker: { id: 'w-9', name: null, urn: 'hrn:worker:acme.com:team:nine' } });
-    expect(formOf(root).textContent).toContain('hrn:worker:acme.com:team:nine');
+    const { root } = await mountRemove({ worker: { id: 'w-9', name: null, urn: 'ama:worker:acme.com:team:nine' } });
+    expect(formOf(root).textContent).toContain('ama:worker:acme.com:team:nine');
   });
 
   it('Escape inside the panel closes it (the page refocuses the row’s trigger)', async () => {
@@ -157,7 +157,7 @@ describe('TickerRemoveSubscriber: submits', () => {
     // P3-2 — the row is gone, this sentence is all that’s left) and carries
     // the ticker id, so the page can fence it by entity on its reused route
     // (Gaby P2 — a removal of tk-1 may claim nothing on tk-2).
-    expect(outcomes).toContainEqual({ tickerId: 'tk-1', subscriptionId: 's-17', text: 'Removed Liam', workerUrn: 'hrn:worker:acme.com:team:liam', announcementFailed: false, refreshFailed: false });
+    expect(outcomes).toContainEqual({ tickerId: 'tk-1', subscriptionId: 's-17', text: 'Removed Liam', workerUrn: 'ama:worker:acme.com:team:liam', announcementFailed: false, refreshFailed: false });
     const goto = navigationCalls.find((c) => c.fn === 'goto');
     expect(goto?.args[0]).toBe('/app/apps/app-1/tickers/tk-1');
     expect(sessionStorage.getItem(TICKER_REFRESH_MARKER_KEY)).toBeNull();
@@ -227,7 +227,7 @@ describe('TickerRemoveSubscriber: submits', () => {
     navigationHooks.onGoto = () => Promise.reject(new Error('refresh failed'));
     await submitEnhancedWithResult(formOf(root), UNSUB_SUCCESS);
     await tick(2);
-    expect(outcomes).toContainEqual({ tickerId: 'tk-1', subscriptionId: 's-17', text: 'Removed Liam', workerUrn: 'hrn:worker:acme.com:team:liam', announcementFailed: false, refreshFailed: 'committed' });
+    expect(outcomes).toContainEqual({ tickerId: 'tk-1', subscriptionId: 's-17', text: 'Removed Liam', workerUrn: 'ama:worker:acme.com:team:liam', announcementFailed: false, refreshFailed: 'committed' });
     expect(root.querySelector('[data-testid="ticker-remove-refresh-failed-s-17"]')!.textContent).toBe('Saved; the page couldn’t reload.');
   });
 

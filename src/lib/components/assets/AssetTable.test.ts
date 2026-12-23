@@ -22,7 +22,7 @@ function asset(over: Partial<AssetSummary> = {}): AssetSummary {
   return {
     id: 'asset-1',
     memoryId: 'mem-1',
-    urn: 'hrn:asset:hadronmemory.com:dev:assets:asset-1',
+    urn: 'ama:asset:hadronmemory.com:dev:assets:asset-1',
     filename: 'notes.md',
     mimeType: 'text/markdown',
     sizeBytes: 2048,
@@ -47,13 +47,13 @@ describe('AssetTable memory column', () => {
   it('renders the memory through the <Urn> chip', () => {
     const html = body([asset()]);
     // The chip splits the URN across spans but carries it whole in `title`.
-    expect(html).toContain('title="hrn:mem:hadronmemory.com:dev"');
+    expect(html).toContain('title="ama:mem:hadronmemory.com:dev"');
     // Its type badge, i.e. the chip really rendered rather than plain text.
     expect(html).toContain('>mem:</span>');
   });
 
   it('links the memory chip to the /app/u/<urn> resolver', () => {
-    expect(body([asset()])).toContain('href="/app/u/hrn:mem:hadronmemory.com:dev"');
+    expect(body([asset()])).toContain('href="/app/u/ama:mem:hadronmemory.com:dev"');
   });
 
   it('keeps the copy buttons OUTSIDE the anchor', () => {
@@ -69,7 +69,7 @@ describe('AssetTable memory column', () => {
 
   it('shows the memory URN, not a raw memory id', () => {
     const html = body([asset()]);
-    expect(html).toContain('hrn:mem:hadronmemory.com:dev');
+    expect(html).toContain('ama:mem:hadronmemory.com:dev');
     expect(html).not.toContain('mem-1');
   });
 
@@ -77,13 +77,13 @@ describe('AssetTable memory column', () => {
     // composeUrnV2 has no arity rule for `asset`, so the memory part varies in
     // length; `mentor-co:juno:mike-personal` is seeded. An earlier version required
     // exactly two atoms and rendered no chip at all for those rows.
-    const html = body([asset({ urn: 'hrn:asset:mentor-co:juno:mike-personal:assets:a1' })]);
-    expect(html).toContain('href="/app/u/hrn:mem:mentor-co:juno:mike-personal"');
+    const html = body([asset({ urn: 'ama:asset:mentor-co:juno:mike-personal:assets:a1' })]);
+    expect(html).toContain('href="/app/u/ama:mem:mentor-co:juno:mike-personal"');
   });
 
   it('renders no memory chip for the unknown-memory sentinel', () => {
-    // hrn:asset:unknown:assets:<id> names no memory, so there is nothing to link.
-    const html = body([asset({ urn: 'hrn:asset:unknown:assets:a1', memoryId: 'mem-9' })]);
+    // ama:asset:unknown:assets:<id> names no memory, so there is nothing to link.
+    const html = body([asset({ urn: 'ama:asset:unknown:assets:a1', memoryId: 'mem-9' })]);
     expect(html).not.toContain('href="/app/u/');
     expect(html).toContain('mem-9');
   });
@@ -104,22 +104,22 @@ describe('AssetTable memory column', () => {
 
   it('omits the memory column entirely when showMemory is false', () => {
     const html = render(AssetTable, { props: { assets: [asset()], showMemory: false } }).body;
-    expect(html).not.toContain('title="hrn:mem:hadronmemory.com:dev"');
+    expect(html).not.toContain('title="ama:mem:hadronmemory.com:dev"');
     // The asset chip is still there — only the memory column drops out.
-    expect(html).toContain('hrn:asset:hadronmemory.com:dev:assets:asset-1');
+    expect(html).toContain('ama:asset:hadronmemory.com:dev:assets:asset-1');
   });
 });
 
 describe('AssetTable file column', () => {
   it('shows the asset URN rather than the filename', () => {
     const html = body([asset()]);
-    expect(html).toContain('hrn:asset:hadronmemory.com:dev:assets:asset-1');
+    expect(html).toContain('ama:asset:hadronmemory.com:dev:assets:asset-1');
   });
 
   it('does NOT link the asset chip — resolveUrn has no asset kind', () => {
     // It handles mem/node/org/agent/app/user; an asset link would 404.
     const html = body([asset()]);
-    expect(html).not.toContain('href="/app/u/hrn:asset:');
+    expect(html).not.toContain('href="/app/u/ama:asset:');
   });
 
   it('offers no "Copy URL" on the asset chip, only "Copy URN"', () => {
@@ -136,7 +136,7 @@ describe('AssetTable file column', () => {
     // pins that a server-emitted v2 asset URN round-trips unchanged — the copied
     // value feeds createAssetReferenceNode and the attach flow, so a rewritten
     // one could name another resource. `title` carries exactly what Copy URN uses.
-    const urn = 'hrn:asset:hadronmemory.com:dev:assets:asset-1';
+    const urn = 'ama:asset:hadronmemory.com:dev:assets:asset-1';
     expect(body([asset({ urn })])).toContain(`title="${urn}"`);
   });
 

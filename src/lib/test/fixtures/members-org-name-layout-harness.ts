@@ -19,7 +19,7 @@ export async function mountMembersPage(target: HTMLElement) {
   const options = { errors: false } as const;
   const data = {
     org: {
-      id: 'org-1', name: LONG_ORG_NAME, urn: 'hrn:org:example.com',
+      id: 'org-1', name: LONG_ORG_NAME, urn: 'ama:org:example.com',
       members: [{ id: 'm1', role: 'OWNER', user: { id: 'u1', name: 'Olga', handle: 'olga', email: null, githubUsername: null, avatarUrl: null } }],
     },
     platformAdminOrgId: 'org-1', currentUserId: 'me', isImpersonating: false, isPlatformAdmin: true, users: [],

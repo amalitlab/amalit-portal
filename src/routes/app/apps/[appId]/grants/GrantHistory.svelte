@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { sameUrn } from '$lib/urn/scheme';
   import type { Grant, Holder } from "$lib/grants/types";
   import { grantActorRefs } from "$lib/grants/approval";
   import Urn from "$lib/components/Urn.svelte";
@@ -34,7 +35,7 @@
     <div class="min-w-0">
       <p class="text-xs text-zinc-500 dark:text-zinc-400">{actor.labels.join(" / ")}</p>
       <p>{person?.name ?? actor.id}</p>
-      {#if person?.urn && !(holder?.urn === person.urn && grant.holderKind === actor.kind && grant.holderId === actor.id)}<div
+      {#if person?.urn && !(sameUrn(holder?.urn, person.urn) && grant.holderKind === actor.kind && grant.holderId === actor.id)}<div
         >
           <Urn value={person.urn} linked />
         </div>{/if}

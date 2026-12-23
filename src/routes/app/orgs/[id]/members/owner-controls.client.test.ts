@@ -36,7 +36,7 @@ async function mountMembers(myRole: string | null, isPlatformAdmin = false, plat
   );
   const m = mountComponent(Page as never, {
     data: {
-      org: { id: 'org-1', name: 'Acme', urn: 'hrn:org:acme', members }, platformAdminOrgId,
+      org: { id: 'org-1', name: 'Acme', urn: 'ama:org:acme', members }, platformAdminOrgId,
       currentUserId: 'me', isImpersonating: false, isPlatformAdmin, users: [],
       addForm, updateForm, removeForm, leaveForm, impersonateForm, inviteForm,
     },
@@ -119,7 +119,7 @@ describe('#3355: a non-member platform admin is told which organization this is'
     const t = await mountMembers(null, true, 'org-1');
     const head = t.querySelector('[data-testid="platform-admin-org"]');
     expect(head?.textContent).toContain('Acme');
-    expect(head?.textContent?.replace(/\s/g, '')).toContain('hrn:org:acme');
+    expect(head?.textContent?.replace(/\s/g, '')).toContain('ama:org:acme');
   });
   it('shows no such block to an ordinary member', async () => {
     const t = await mountMembers('ADMIN', false);
@@ -138,7 +138,7 @@ describe('portal#3312 pending OWNER acts', () => {
     const posted = { id: formKind, valid: true, posted: true, errors: {}, constraints: {}, data: { _kind: formKind, name: '', email: '', memberRole: 'OWNER', userId: '', role: 'OWNER' } };
     const m = mountComponent(Page as never, {
       data: {
-        org: { id: 'org-1', name: 'Acme', urn: 'hrn:org:acme', members: [member('me', 'Me', 'OWNER'), ...OTHERS] }, platformAdminOrgId: null,
+        org: { id: 'org-1', name: 'Acme', urn: 'ama:org:acme', members: [member('me', 'Me', 'OWNER'), ...OTHERS] }, platformAdminOrgId: null,
         currentUserId: 'me', isImpersonating: false, isPlatformAdmin: false, users: [],
         addForm, updateForm, removeForm, leaveForm, impersonateForm, inviteForm,
       },

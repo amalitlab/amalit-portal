@@ -41,7 +41,7 @@ const NAME_64 = `LongUnbrokenName${'A'.repeat(48)}`;
 const TOKEN = `a-token-with-no-spaces-${'0123456789'.repeat(7)}`;
 const SLUG = `long-slug-${'s'.repeat(50)}`;
 const time = '2026-11-01T02:04:36Z';
-const URN = (kind: string, tail: string) => `hrn:${kind}:example.test:${SLUG}:${tail}`;
+const URN = (kind: string, tail: string) => `ama:${kind}:example.test:${SLUG}:${tail}`;
 
 const ruleOf = (role: string, i: number) => ({
   id: `r${i}`, role, revision: 1, enabled: true, strictSubRoles: true, writers: 'OWNER' as const, validateBy: 'AGENT' as const, locked: false,

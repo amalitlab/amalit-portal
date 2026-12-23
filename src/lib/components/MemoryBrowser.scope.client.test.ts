@@ -40,7 +40,7 @@ const node = (memoryId: string, name: string, memory: unknown = null) => ({
   id: `${memoryId}-node`,
   memoryId,
   memory,
-  urn: `hrn:node:example.com:${memoryId}:note`,
+  urn: `ama:node:example.com:${memoryId}:note`,
   loc: 'note',
   name,
   nodeType: 'info',
@@ -49,7 +49,7 @@ const node = (memoryId: string, name: string, memory: unknown = null) => ({
   isRunnable: false,
   description: null,
 });
-const scopeRow = (id: string, name: string) => ({ memoryId: id, memoryUrn: `hrn:mem:example.com:${id}`, name });
+const scopeRow = (id: string, name: string) => ({ memoryId: id, memoryUrn: `ama:mem:example.com:${id}`, name });
 const serverPage = { offset: 0, count: 2, total: 2, firstHref: null, previousHref: null, nextHref: null };
 const searchBodies = () =>
   fetchMock.mock.calls
@@ -89,7 +89,7 @@ describe('scope identity in the memory browser (#1043)', () => {
     });
     const mounted = mount(props);
     await tick(5);
-    expect(mounted.target.querySelector('[title="hrn:node:example.com:unknown:note"]')).toBeTruthy();
+    expect(mounted.target.querySelector('[title="ama:node:example.com:unknown:note"]')).toBeTruthy();
 
     const menu = memoriesMenu(mounted.target);
     expect(menu).toBeTruthy();
@@ -116,7 +116,7 @@ describe('scope identity in the memory browser (#1043)', () => {
   // on the node is only a fallback. Both carry the SAME urn but DIFFERENT names,
   // so swapping the precedence changes the label the reader sees.
   it('labels a memory by its scope identity even when the node carries a populated nested Memory name', async () => {
-    const nested = { id: 'role', urn: 'hrn:mem:example.com:role', name: 'Nested record name' };
+    const nested = { id: 'role', urn: 'ama:mem:example.com:role', name: 'Nested record name' };
     mount({
       nodes: [node('role', 'Role node', nested), node('first', 'First node')],
       multiMemory: true,

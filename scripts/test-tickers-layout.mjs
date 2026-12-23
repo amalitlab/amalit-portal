@@ -181,7 +181,7 @@ try {
           const stacked = () => page.evaluate(() => {
             const host = document.querySelector('[data-testid="ticker-remove-outcome-mounted"]');
             const region = host?.querySelector('[data-testid="ticker-remove-outcome"]');
-            const chip = region?.querySelector('[title^="hrn:worker:"]');
+            const chip = region?.querySelector('[title^="ama:worker:"]');
             const ann = region?.querySelector('[data-testid="ticker-remove-outcome-announcement"]');
             const ref = region?.querySelector('[data-testid="ticker-remove-outcome-refresh-failed"]');
             const r = (el) => el ? el.getBoundingClientRect() : null;
@@ -201,7 +201,7 @@ try {
             assert.ok(joined.ref.top < joined.ann.bottom - 1, `${label}: the inline mutant must join the two caveats, or the join pin proves nothing ${JSON.stringify(joined)}`);
             await joinMutant.evaluate((el) => el.remove());
             // Leg 2, a caveat runs into the chip: inline, with the chip squeezed so the text can sit beside it.
-            const chipMutant = await page.addStyleTag({ content: `${INLINE} [data-testid="ticker-remove-outcome-mounted"] [title^="hrn:worker:"] { display: inline-block !important; max-width: 9ch !important; overflow: hidden !important; vertical-align: top !important; }` });
+            const chipMutant = await page.addStyleTag({ content: `${INLINE} [data-testid="ticker-remove-outcome-mounted"] [title^="ama:worker:"] { display: inline-block !important; max-width: 9ch !important; overflow: hidden !important; vertical-align: top !important; }` });
             const squeezed = await stacked();
             assert.ok(squeezed.ann.top < squeezed.chip.bottom - 1, `${label}: the squeezed-chip mutant must run the caveat into the chip, or the chip pin proves nothing ${JSON.stringify(squeezed)}`);
             await chipMutant.evaluate((el) => el.remove());

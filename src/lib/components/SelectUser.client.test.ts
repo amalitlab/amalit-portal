@@ -120,10 +120,10 @@ describe('SelectUser shared organizations (#1169)', () => {
   }
 
   it('lists the shared organizations with their URNs', async () => {
-    await show([withOrgs('a', { items: [{ id: 'o1', name: 'Acme', urn: 'hrn:org:acme.com' }], total: 1 })]);
+    await show([withOrgs('a', { items: [{ id: 'o1', name: 'Acme', urn: 'ama:org:acme.com' }], total: 1 })]);
     const text = document.body.textContent ?? '';
     expect(text).toContain('Acme');
-    expect(text.replace(/\s+/g, '')).toContain('hrn:org:acme.com');
+    expect(text.replace(/\s+/g, '')).toContain('ama:org:acme.com');
   });
 
   it('says so when there are none in common, and distinguishes a withheld answer', async () => {
@@ -134,7 +134,7 @@ describe('SelectUser shared organizations (#1169)', () => {
   });
 
   it('says how many more there are when the page is not the whole list', async () => {
-    await show([withOrgs('a', { items: [{ id: 'o1', name: 'Acme', urn: 'hrn:org:acme.com' }], total: 4 })]);
+    await show([withOrgs('a', { items: [{ id: 'o1', name: 'Acme', urn: 'ama:org:acme.com' }], total: 4 })]);
     expect(document.body.textContent).toContain('and 3 more');
   });
 

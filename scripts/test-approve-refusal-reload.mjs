@@ -7,7 +7,7 @@ import { createServer } from 'vite';
 import { chromium } from 'playwright';
 
 const REFUSAL = 'This node changed after you opened it, so nothing was approved. Review the current revision, then approve it.';
-const MEMORY = { id: 'mem-A', urn: 'hrn:mem:acme.com:mem-a', name: 'Mem A', appId: null, class: 'knowledge', isEncrypted: false };
+const MEMORY = { id: 'mem-A', urn: 'ama:mem:acme.com:mem-a', name: 'Mem A', appId: null, class: 'knowledge', isEncrypted: false };
 const NODE_PATH = '/app/memories/mem-A/nodes/leaf-pk';
 const user = { id: 'u1', githubUsername: null, name: 'Fixture User', avatarUrl: null, email: 'fixture@example.invalid', roles: [], handle: 'fixture' };
 
@@ -23,7 +23,7 @@ const node = () => ({
   outgoingEdges: [], incomingEdges: [], memory: MEMORY,
 });
 const question = () => ({
-  id: 'q-1', urn: 'hrn:node:acme.com:mem-a:q', portalUrl: null, code: 'Q1', title: 'Which one?', background: null, whyNow: null, priority: 'NORMAL',
+  id: 'q-1', urn: 'ama:node:acme.com:mem-a:q', portalUrl: null, code: 'Q1', title: 'Which one?', background: null, whyNow: null, priority: 'NORMAL',
   tier: 'APPROVED', authorizes: false, state: 'ANSWERED_UNCONFIRMED', answered: true, revSeq: 4, viewerIsDecider: true, viewerMayAnswer: true,
   neededBy: null, defaultAction: null, askedAt: '2026-11-18T10:00:00Z', answeredAt: '2026-11-18T11:00:00Z', options: [],
   recommendation: null, noRecommendationReason: null, answer: null, answers: [], blocks: [], sources: [], specsTouched: [], specsMustChange: [],

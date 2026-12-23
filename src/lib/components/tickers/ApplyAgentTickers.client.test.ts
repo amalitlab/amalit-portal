@@ -41,7 +41,7 @@ async function mountApply(props: Record<string, unknown>) {
   return { root: m.target, props: p };
 }
 const created = (over: Record<string, unknown> = {}) => ({
-  tickerId: 'k1', tickerName: 'Heartbeat · gaby', tickerUrn: 'hrn:ticker:a.com:team:heartbeat-gaby', templateId: 't1', templateName: 'Heartbeat', effectiveCadenceSeconds: 600, ...over,
+  tickerId: 'k1', tickerName: 'Heartbeat · gaby', tickerUrn: 'ama:ticker:a.com:team:heartbeat-gaby', templateId: 't1', templateName: 'Heartbeat', effectiveCadenceSeconds: 600, ...over,
 });
 
 describe('ApplyAgentTickers: who sees it', () => {
@@ -71,7 +71,7 @@ describe('ApplyAgentTickers: the receipt', () => {
     expect(receipt.textContent).toContain('Heartbeat · gaby');
     expect(receipt.textContent).toContain('Heartbeat');
     expect(receipt.textContent).toMatch(/10 min|600/);
-    expect(receipt.querySelector('[title="hrn:ticker:a.com:team:heartbeat-gaby"]')).not.toBeNull();
+    expect(receipt.querySelector('[title="ama:ticker:a.com:team:heartbeat-gaby"]')).not.toBeNull();
     expect(receipt.textContent).not.toContain('App’s floor');
     expect(receipt.textContent).not.toMatch(/rais/i);
   });
@@ -506,11 +506,11 @@ describe('ApplyAgentTickers: the refresh marker (Xavier’s ruling A, #51237)', 
 
   it('is kept when the error page is for this worker spelled by its canonical URN', async () => {
     asViewer('u-1');
-    identity = { id: 'w-A', urn: 'hrn:worker:a.com:team:gaby', appId: 'app-1', orgId: 'org-1' };
+    identity = { id: 'w-A', urn: 'ama:worker:a.com:team:gaby', appId: 'app-1', orgId: 'org-1' };
     const nav = await import('$lib/test/stubs/app-navigation');
     const { root } = await mountApply({ workerKey: 'gaby' });
     const { finish } = await submitEnhancedDeferred(root.querySelector('form')!);
-    nav.navigationHooks.onInvalidateAll = () => { mounted.pop()!.unmount(); errorAt = 'hrn:worker:a.com:team:gaby'; };
+    nav.navigationHooks.onInvalidateAll = () => { mounted.pop()!.unmount(); errorAt = 'ama:worker:a.com:team:gaby'; };
     await finish(ok);
     await tick(2);
     expect(marker()).toMatchObject({ worker: 'gaby' });
@@ -518,7 +518,7 @@ describe('ApplyAgentTickers: the refresh marker (Xavier’s ruling A, #51237)', 
 
   it('S9d: keeps the committed-apply marker when a URN producer lands on the canonical-id error page', async () => {
     asViewer('u-1');
-    const urn = 'hrn:worker:example.test:team:worker-a';
+    const urn = 'ama:worker:example.test:team:worker-a';
     identity = { id: 'w-A', urn, appId: 'app-1', orgId: 'org-1' };
     const nav = await import('$lib/test/stubs/app-navigation');
     const { root } = await mountApply({ workerKey: urn });
@@ -673,11 +673,11 @@ describe('ApplyAgentTickers: the refresh marker (Xavier’s ruling A, #51237)', 
     const nav = await import('$lib/test/stubs/app-navigation');
     let seen: Record<string, unknown> | null = null;
     nav.navigationHooks.onInvalidateAll = () => { seen = marker(); };
-    identity = { id: 'w-A', urn: 'hrn:worker:a.com:team:gaby', appId: 'app-1', orgId: 'org-1' };
-    const { root } = await mountApply({ workerKey: 'hrn:worker:a.com:team:gaby' });
+    identity = { id: 'w-A', urn: 'ama:worker:a.com:team:gaby', appId: 'app-1', orgId: 'org-1' };
+    const { root } = await mountApply({ workerKey: 'ama:worker:a.com:team:gaby' });
     const { finish } = await submitEnhancedDeferred(root.querySelector('form')!);
     await finish(ok);
-    expect(seen).toMatchObject({ worker: 'hrn:worker:a.com:team:gaby', workerId: 'w-A', workerUrn: 'hrn:worker:a.com:team:gaby', appId: 'app-1', orgId: 'org-1' });
+    expect(seen).toMatchObject({ worker: 'ama:worker:a.com:team:gaby', workerId: 'w-A', workerUrn: 'ama:worker:a.com:team:gaby', appId: 'app-1', orgId: 'org-1' });
   });
 
   it('fails closed without the App: no marker is written, and the apply and refresh still run', async () => {

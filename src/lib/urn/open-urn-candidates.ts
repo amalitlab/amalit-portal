@@ -112,14 +112,14 @@ export function openUrnCandidates(raw: string): string[] {
   // Already scheme-prefixed (`hrn:`/`urn:`): canonical or nothing.
   const direct = tryCanonical(input);
   if (direct) return [direct];
-  if (/^(?:hrn|urn):/i.test(input)) return [];
+  if (/^(?:ama|hrn|urn):/i.test(input)) return [];
 
   // Type-prefixed but schemeless (`node:acme.com::docs::intro`). The type
   // word is folded to lowercase — the canonical grammar is lowercase-only,
   // but a hand-typed `Node:` clearly names the same kind.
   const typeWord = input.split(':', 1)[0].toLowerCase();
   if (OPENABLE_TYPE_WORDS.has(typeWord)) {
-    const qualified = tryCanonical(`hrn:${typeWord}${input.slice(input.indexOf(':'))}`);
+    const qualified = tryCanonical(`${CANONICAL_SCHEME}:${typeWord}${input.slice(input.indexOf(':'))}`);
     return qualified ? [qualified] : [];
   }
 
@@ -135,6 +135,6 @@ export function openUrnCandidates(raw: string): string[] {
           : ['node', 'memory'];
 
   return kinds
-    .map((kind) => tryCanonical(`hrn:${kind}:${input}`))
+    .map((kind) => tryCanonical(`${CANONICAL_SCHEME}:${kind}:${input}`))
     .filter((urn): urn is string => urn !== null);
 }

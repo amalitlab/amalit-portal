@@ -50,12 +50,12 @@ function renderThreadWith(over: Record<string, unknown> = {}) {
 
 describe('ChatThread — message URN chip', () => {
   it('composes a grammar-v2 node URN from the memory URN and the message loc', () => {
-    const body = renderThread('hrn:mem:acme.com:notes');
+    const body = renderThread('ama:mem:acme.com:notes');
 
-    expect(body).toContain('hrn:node:acme.com:notes:chats:team:messages:');
+    expect(body).toContain('ama:node:acme.com:notes:chats:team:messages:');
     // The v1 `::` concatenation this replaced produced a memory-typed address
     // that never identified the message.
-    expect(body).not.toContain('hrn:mem:acme.com:notes::');
+    expect(body).not.toContain('ama:mem:acme.com:notes::');
   });
 
   it('renders the message without a chip when the memory URN is unknown', () => {
@@ -65,7 +65,7 @@ describe('ChatThread — message URN chip', () => {
     // DOMPurify can't run without a DOM, so the {@html} sink stays unfilled).
     expect(body).toContain('holger');
     expect(body).not.toContain('Go to message node');
-    expect(body).not.toContain('hrn:');
+    expect(body).not.toContain('ama:');
   });
 });
 

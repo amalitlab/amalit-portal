@@ -15,8 +15,8 @@ const cases = [
   { anchor: '/app/elsewhere', exit: 1, why: 'an unknown in-app path' },
   { anchor: '/app/memories/x/runs/y', exit: 1, why: 'a path that merely contains /runs/' },
   { anchor: '/app/memories/x/tasks/y', exit: 1, why: 'a path that merely contains /tasks/' },
-  { anchor: '/app/u/hrn:example/extra', exit: 1, why: 'a chip-looking path with an extra segment' },
-  { anchor: '/app/u/hrn:', exit: 1, why: 'a chip-looking path with an empty URN' },
+  { anchor: '/app/u/ama:example/extra', exit: 1, why: 'a chip-looking path with an extra segment' },
+  { anchor: '/app/u/ama:', exit: 1, why: 'a chip-looking path with an empty URN' },
 ];
 
 for (const c of cases) {

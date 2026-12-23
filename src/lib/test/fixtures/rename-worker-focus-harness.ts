@@ -14,7 +14,7 @@ window.__mountRename = () => {
   const target = document.createElement('div');
   target.className = 'p-4';
   document.body.appendChild(target);
-  const app = mount(RenameWorker as never, { target, props: { worker: { name: 'Dara', urn: 'hrn:worker:acme.com:team:dara' }, workerKey: 'w-1' } as never });
+  const app = mount(RenameWorker as never, { target, props: { worker: { name: 'Dara', urn: 'ama:worker:acme.com:team:dara' }, workerKey: 'w-1' } as never });
   return { unmount: () => { void unmount(app); target.remove(); } };
 };
 

@@ -28,7 +28,7 @@ async function renderSettings(saved: boolean, actionData?: unknown) {
     },
   }).body;
 }
-const failed = (over: Record<string, unknown> = {}) => ({ nodeId: 'id1', nodeLoc: 'docs:a', nodeUrn: 'hrn:node:acme.com:mem:docs:a', detail: 'dimension mismatch', ...over });
+const failed = (over: Record<string, unknown> = {}) => ({ nodeId: 'id1', nodeLoc: 'docs:a', nodeUrn: 'ama:node:acme.com:mem:docs:a', detail: 'dimension mismatch', ...over });
 const health = (over: Record<string, unknown> = {}) => ({ vectorHealth: { failed: [failed()], truncation: null, skipped: null, nodesChecked: 12 }, ...over });
 
 describe('Vector index health panel (#1346)', () => {
@@ -50,7 +50,7 @@ describe('Vector index health panel (#1346)', () => {
     const html = await renderSettings(true, health({ vectorHealth: { failed: [failed(), failed({ nodeId: 'id2', nodeLoc: 'docs:b', nodeUrn: null, detail: 'rejected' })], truncation: null, skipped: null, nodesChecked: 12 } }));
     expect(html.match(/data-testid="vector-health-row"/g)).toHaveLength(2);
     expect(html).toContain('/app/memories/mem-1/nodes/id1');
-    expect(html).toContain('hrn:node:acme.com:mem:docs:a');
+    expect(html).toContain('ama:node:acme.com:mem:docs:a');
     expect(html).toContain('dimension mismatch');
     expect(html).toContain('rejected');
   });

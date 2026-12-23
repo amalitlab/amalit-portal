@@ -30,7 +30,7 @@ vi.mock('$lib/server/guards', () => ({
   requireNonConsumer: vi.fn().mockResolvedValue(undefined),
 }));
 
-let reads = serveMemoryReads([], { id: 'mem-A', urn: 'hrn:mem:acme.com:mem-a' });
+let reads = serveMemoryReads([], { id: 'mem-A', urn: 'ama:mem:acme.com:mem-a' });
 
 beforeEach(() => {
   mockRequest.mockReset();
@@ -64,7 +64,7 @@ function loadEvent(opts: {
 }) {
   reads = serveMemoryReads(opts.parentGraphNodes as SeedNode[], {
     id: opts.gid,
-    urn: opts.memoryUrn ?? 'hrn:mem:acme.com:mem-a',
+    urn: opts.memoryUrn ?? 'ama:mem:acme.com:mem-a',
   });
   return {
     params: { id: opts.gid, nodeId: opts.nodeId },
@@ -80,7 +80,7 @@ function loadEvent(opts: {
       // would quietly replace it with the default and assert nothing.
       graph: 'memoryUrn' in opts
         ? (opts.memoryUrn === null ? null : { urn: opts.memoryUrn })
-        : { urn: 'hrn:mem:acme.com:mem-a' },
+        : { urn: 'ama:mem:acme.com:mem-a' },
       isConsumerMode: false,
       activeOrgId: 'org-1',
     }),
@@ -1216,7 +1216,7 @@ describe('node-detail actions — preserve tags on save (#235)', () => {
         nodeType: 'info', alias: null, description: null, content: null,
         tokens: null, tags: [], seq: null, data: null, ownerRepo: null,
         isRunnable: false, createdAt: '', updatedAt: '',
-        memory: { urn: 'hrn:mem:hadronmemory.com:portal-test' },
+        memory: { urn: 'ama:mem:hadronmemory.com:portal-test' },
         outgoingEdges: [], incomingEdges: [],
         ...over,
       },
@@ -1322,7 +1322,7 @@ describe('node-detail actions — preserve tags on save (#235)', () => {
     // The other edits are already saved by then, and the error says so, and
     // where the node still is (#1989).
     expect(superFormFrom(result)?.errors?.loc?.[0]).toBe(
-      'Saved, but the node was not moved: Target loc is already occupied. It is still at hrn:node:hadronmemory.com:portal-test:source.',
+      'Saved, but the node was not moved: Target loc is already occupied. It is still at ama:node:hadronmemory.com:portal-test:source.',
     );
     expect(mockRequest).toHaveBeenCalledTimes(3);
     // …and it flags the partial save, so the page reloads the node (@codex on #929).
@@ -1815,7 +1815,7 @@ describe('node-detail load — an ancestor crumb shows its name', () => {
     // belongs to once pasted into a CLI call or an MCP tool, which is the whole
     // reason this repo gates bare-loc citations.
     expect(ancestor?.title).toBe(
-      'Form: FBAR (FinCEN Form 114) — hrn:node:acme.com:mem-a:form-fbar',
+      'Form: FBAR (FinCEN Form 114) — ama:node:acme.com:mem-a:form-fbar',
     );
   });
 
@@ -1913,10 +1913,10 @@ describe('node-detail load — an ancestor crumb carries a qualified URN', () =>
     mockRequest.mockResolvedValueOnce({ node: nodeAt('form-fbar:penalties', 'pen-pk') });
     const result = await runLoad(loadEvent({
       gid: MEM, nodeId: 'pen-pk', parentGraphNodes: ancestors,
-      memoryUrn: 'hrn:mem:baragaun.com:holger-personal-taxes',
+      memoryUrn: 'ama:mem:baragaun.com:holger-personal-taxes',
     }));
     expect(result.breadcrumb.find((s) => s.path === 'form-fbar')?.title).toBe(
-      'Form: FBAR — hrn:node:baragaun.com:holger-personal-taxes:form-fbar',
+      'Form: FBAR — ama:node:baragaun.com:holger-personal-taxes:form-fbar',
     );
   });
 
@@ -1940,7 +1940,7 @@ describe('node-detail load — an ancestor crumb carries a qualified URN', () =>
     mockRequest.mockResolvedValueOnce({ node: nodeAt('form-fbar:penalties', 'pen-pk') });
     const result = await runLoad(loadEvent({
       gid: MEM, nodeId: 'pen-pk', parentGraphNodes: ancestors,
-      memoryUrn: 'hrn:node:not-a-memory:at-all',
+      memoryUrn: 'ama:node:not-a-memory:at-all',
     }));
     const seg = result.breadcrumb.find((s) => s.path === 'form-fbar');
     expect(seg?.label).toBe('form-fbar');

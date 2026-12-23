@@ -22,7 +22,7 @@ afterAll(() => {
 let mounted: ReturnType<typeof mountComponent> | undefined;
 afterEach(() => { mounted?.unmount(); mounted = undefined; resetKitAppliedResults(); });
 
-const worker = { name: 'Dara', urn: 'hrn:worker:hadronmemory.com:team:dara' };
+const worker = { name: 'Dara', urn: 'ama:worker:hadronmemory.com:team:dara' };
 const mount = () => { mounted = mountComponent(RenameWorker, { worker, workerKey: 'w-1' }); return mounted.target; };
 const nameInput = () => document.querySelector<HTMLInputElement>('#worker-rename-name')!;
 const type = (v: string) => { const i = nameInput(); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); flushSync(); };
@@ -51,7 +51,7 @@ describe('P2: the confirmation shows the history, and cancel sends nothing', () 
     expect(document.querySelector('[data-testid="rename-count-chat-messages"]')?.textContent).toBe('340');
     expect(document.querySelector('[data-testid="rename-count-work-records"]')?.textContent).toBe('7');
     expect(dialog()!.textContent).toContain('The URN and slug stay as they are. Old chat messages and work records keep the old name.');
-    expect(dialog()!.textContent!.replace(/\s+/g, '')).toContain('hrn:worker:hadronmemory.com:team:dara');
+    expect(dialog()!.textContent!.replace(/\s+/g, '')).toContain('ama:worker:hadronmemory.com:team:dara');
     expect(dialog()!.textContent).not.toMatch(/mention/i);
   });
   it('Cancel closes the dialog without a rename', async () => {

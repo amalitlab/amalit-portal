@@ -16,7 +16,7 @@ import { superValidate } from 'sveltekit-superforms';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { setStubPage } from '$lib/test/stubs/app-stores';
 
-const app = { id: 'fixture-app', name: 'Team', urn: 'hrn:app:example.test:team', organizationId: null };
+const app = { id: 'fixture-app', name: 'Team', urn: 'ama:app:example.test:team', organizationId: null };
 const LONG = 'a'.repeat(63) + '1';
 const at = '2026-11-01T02:04:36Z';
 
@@ -31,9 +31,9 @@ const signal = (i: number) => ({
   endedByUserId: null, endedByHostKey: true,
 });
 const ticker = (i: number) => ({
-  id: `tk-${i}`, name: `${LONG.slice(0, 50)}-${i}`, slug: `tk-${i}`, tickCode: `tick.tk-${i}`, urn: `hrn:ticker:example.test:team:tk-${i}`,
+  id: `tk-${i}`, name: `${LONG.slice(0, 50)}-${i}`, slug: `tk-${i}`, tickCode: `tick.tk-${i}`, urn: `ama:ticker:example.test:team:tk-${i}`,
   enabled: i % 2 === 0, cadenceSeconds: i === 0 ? 15 * 86400 : 600, anchorAt: at, nextTickAt: at, lastTickAt: at, quietHours: null,
-  relevance: 'ALL', channels: [], owner: { id: 'w-1', name: 'Dara', urn: 'hrn:worker:example.test:team:dara' },
+  relevance: 'ALL', channels: [], owner: { id: 'w-1', name: 'Dara', urn: 'ama:worker:example.test:team:dara' },
   createdAt: at, updatedAt: null, reasons: ['READ_TEAM_CHANNEL'], subscribers: { hasNextPage: false, items: [{ id: 's1' }, { id: 's2' }, { id: 's3' }] },
 });
 
@@ -43,9 +43,9 @@ async function mountAppDetail(target: HTMLElement, tab: 'staff' | 'agents' | 'ke
   setStubPage(`http://localhost/app/apps/a1?tab=${tab}`, { appId: 'a1' });
   window.history.replaceState({}, '', `/app/apps/a1?tab=${tab}`);
   const base = await pageData();
-  const agent = (i: number) => ({ id: `ag${i}`, urn: `hrn:agent:example.test:${LONG.slice(0, 40)}${i}`, name: `${LONG}${i}`.slice(0, 64), personaRole: 'writer' });
+  const agent = (i: number) => ({ id: `ag${i}`, urn: `ama:agent:example.test:${LONG.slice(0, 40)}${i}`, name: `${LONG}${i}`.slice(0, 64), personaRole: 'writer' });
   const worker = (i: number) => ({
-    id: `w${i}`, name: `${LONG}${i}`.slice(0, 64), urn: `hrn:worker:example.test:team:w${i}`, role: 'coordinator', retiredAt: null,
+    id: `w${i}`, name: `${LONG}${i}`.slice(0, 64), urn: `ama:worker:example.test:team:w${i}`, role: 'coordinator', retiredAt: null,
     memoryId: `mem-${i}`, agent: { id: 'ag-coord', name: 'Coordinator', systemMemoryId: 'mem-sys' }, family: 'claude', hasLiveSession: true,
     heldByUserId: 'u1', heldAt: at, reportsTo: { kind: 'known', id: 'w0', name: `${LONG}-reports-to`, retired: i === 2 },
   });
@@ -77,7 +77,7 @@ export function mountAppsCellFixture(target: HTMLElement, kind: string): (() => 
     setStubPage('http://localhost/app/apps/fixture-app', { appId: app.id });
     const panel = {
       page: { kind: 'ok', value: { signals: [0, 1, 2].map(signal), pageInfo: { hasNextPage: false, endCursor: null } } },
-      live: { signals: [], complete: true }, manages: 'yes', workers: [{ id: 'w1', name: 'Gaby', urn: 'hrn:worker:example.test:team:gaby' }],
+      live: { signals: [], complete: true }, manages: 'yes', workers: [{ id: 'w1', name: 'Gaby', urn: 'ama:worker:example.test:team:gaby' }],
       people: { 'u-long': `${LONG}-a-person-with-an-unbroken-name` }, after: null, loadedAt: at, impersonating: null,
     };
     const instance = mount(Stops as never, { target, props: { appId: app.id, panel } } as never);
@@ -94,7 +94,7 @@ export function mountAppsCellFixture(target: HTMLElement, kind: string): (() => 
   if (kind === 'apps-mine') {
     setStubPage('http://localhost/app/apps', {});
     const apps = [0, 1, 2].map(i => ({
-      id: `app-${i}`, name: `${LONG}${i}`.slice(0, 64), urn: `hrn:app:example.test:app-${i}`, appType: 'TEAM', description: 'A description that is long enough to need truncating in its own column',
+      id: `app-${i}`, name: `${LONG}${i}`.slice(0, 64), urn: `ama:app:example.test:app-${i}`, appType: 'TEAM', description: 'A description that is long enough to need truncating in its own column',
       agent: { name: `${LONG.slice(0, 40)}-agent` },
     }));
     const instance = mount(Mine as never, { target, props: { data: { apps, loadFailed: false } } } as never);
@@ -119,7 +119,7 @@ export function mountAppsCellFixture(target: HTMLElement, kind: string): (() => 
     setStubPage('http://localhost/app/apps/app-example/grants', { appId: 'app-example' });
     const base = grantsFixture();
     const grants = [0, 1, 2].map(i => ({ ...fixtureGrant, id: `grant-${i}`, holderId: `worker-${i}`, reason: `${LONG}${LONG} reason ${i}`, action: i === 0 ? 'bootprompt.compile.approve' : 'schedule.create', values: { entryNode: `${LONG}-node-${i}` } }));
-    const holders = Object.fromEntries(grants.map(g => [`WORKER:${g.holderId}`, { id: g.holderId, name: `${LONG.slice(0, 55)}-${g.holderId}`, urn: `hrn:worker:example.test:team:${LONG.slice(0, 40)}${g.holderId}` }]));
+    const holders = Object.fromEntries(grants.map(g => [`WORKER:${g.holderId}`, { id: g.holderId, name: `${LONG.slice(0, 55)}-${g.holderId}`, urn: `ama:worker:example.test:team:${LONG.slice(0, 40)}${g.holderId}` }]));
     const data = { ...base, grants: { items: grants, total: grants.length }, holders };
     const instance = mount(Grants as never, { target, props: { data, form: null } } as never);
     return () => unmount(instance);
@@ -131,10 +131,10 @@ export function mountAppsCellFixture(target: HTMLElement, kind: string): (() => 
 // and a memory the viewer can and cannot read, so the name, address and host cells carry their worst case.
 async function mountChannels(target: HTMLElement) {
   setStubPage('http://localhost/app/apps/app-example', { appId: 'app-example' });
-  const shared = { id: 'mem-shared', urn: `hrn:mem:example.test:${LONG.slice(0, 40)}-team-shared`, name: `${LONG} shared chats` };
+  const shared = { id: 'mem-shared', urn: `ama:mem:example.test:${LONG.slice(0, 40)}-team-shared`, name: `${LONG} shared chats` };
   const channel = (i: number) => ({
     id: `ch-${i}`, name: `${LONG.slice(0, 62)}-${i}`, description: `${LONG}${LONG} what this channel is for`, kind: 'CHAT', loc: `chats:c${i}`,
-    chatRootUrn: i === 2 ? null : `hrn:node:example.test:${LONG.slice(0, 40)}-team-shared:chats:${LONG.slice(0, 40)}${i}`, chatRootNodeId: `root-${i}`,
+    chatRootUrn: i === 2 ? null : `ama:node:example.test:${LONG.slice(0, 40)}-team-shared:chats:${LONG.slice(0, 40)}${i}`, chatRootNodeId: `root-${i}`,
     lastSeq: 12, lastMessageAt: null, createdAt: at, memoryId: 'mem-shared', memory: i === 1 ? null : shared,
   });
   const data = {
@@ -142,7 +142,7 @@ async function mountChannels(target: HTMLElement) {
     addAttendanceForm: await superValidate(zod4(addAttendanceSchema), { errors: false }),
     editAttendanceForm: await superValidate(zod4(editAttendanceSchema), { errors: false }),
     removeAttendanceForm: await superValidate(zod4(removeAttendanceSchema), { errors: false }),
-    app: { id: 'app-example', name: 'Team', urn: 'hrn:app:example.test:team', organizationId: 'org-1', defaultChannel: { id: 'ch-0' }, sharedMemory: shared },
+    app: { id: 'app-example', name: 'Team', urn: 'ama:app:example.test:team', organizationId: 'org-1', defaultChannel: { id: 'ch-0' }, sharedMemory: shared },
     channels: [0, 1, 2].map(channel), total: 3, defaultChannelId: 'ch-0', canWrite: { 'mem-shared': true },
     createForm: await superValidate(zod4(createChannelSchema), { errors: false }),
     renameForm: await superValidate(zod4(renameChannelSchema), { errors: false }),

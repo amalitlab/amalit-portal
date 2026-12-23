@@ -60,10 +60,10 @@ export function composeNodeUrn(memoryUrn: string, value: string): string {
   // `hrn:mem:<root>:<slug>` for memory URNs). All strip to the bare slug-path.
   let slugPath: string;
   const memScheme = normalizeScheme(memoryUrn);
-  if (memScheme.startsWith('hrn:memory:')) {
-    slugPath = memScheme.slice('hrn:memory:'.length);
-  } else if (memScheme.startsWith('hrn:mem:')) {
-    slugPath = memScheme.slice('hrn:mem:'.length);
+  if (memScheme.startsWith(`${CANONICAL_SCHEME}:memory:`)) {
+    slugPath = memScheme.slice(`${CANONICAL_SCHEME}:memory:`.length);
+  } else if (memScheme.startsWith(`${CANONICAL_SCHEME}:mem:`)) {
+    slugPath = memScheme.slice(`${CANONICAL_SCHEME}:mem:`.length);
   } else if (hasSchemePrefix(memoryUrn)) {
     // Wrong-type prefix — silent coercion is a security risk (the wrong
     // owner URN could resolve to an unauthorized resource downstream).

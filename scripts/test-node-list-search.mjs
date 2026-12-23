@@ -68,7 +68,7 @@ try {
     const label = `${name}`;
 
     assert.equal((await rows()).length, 2, `${label}: both rows show before searching`);
-    if (query.startsWith('hrn:')) assert.ok(await page.$(`tbody [title="${query}"]`), `${label}: the URN is displayed`);
+    if (query.startsWith('ama:')) assert.ok(await page.$(`tbody [title="${query}"]`), `${label}: the URN is displayed`);
     else assert.ok((await rows())[0].includes(query), `${label}: the row displays "${query}"`);
 
     await search(query, 1);

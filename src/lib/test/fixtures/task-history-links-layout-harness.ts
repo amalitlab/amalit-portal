@@ -8,12 +8,12 @@ import TaskHistory from '../../components/agent-tasks/TaskHistory.svelte';
 
 const LONG_URL = `https://github.com/amalitlab/hadron-server-private/pull/36#issuecomment-${'6781474000'.repeat(6)}`;
 const LONG_TEXT = `not-a-url-${'x'.repeat(96)}`;
-const NODE_URN = 'hrn:node:acme.com:reviews:aurora-verdict-2026-11-05-final';
+const NODE_URN = 'ama:node:acme.com:reviews:aurora-verdict-2026-11-05-final';
 // portal#1922 BLIND P3-4: a node URN long enough that the shared chip must wrap
 // it at 390px — the wrap itself is measured here, not asserted in jsdom. Built
 // from many short atoms: the grammar caps one atom at 64 chars, so one long
 // atom would not parse and would render as text, not a chip.
-const LONG_NODE_URN = `hrn:node:acme.com:reviews:${Array.from({ length: 8 }, () => 'aurora-verdict-2026-11-05').join(':')}:final`;
+const LONG_NODE_URN = `ama:node:acme.com:reviews:${Array.from({ length: 8 }, () => 'aurora-verdict-2026-11-05').join(':')}:final`;
 const SEAT_TASK = '0123456789abcdef0123456789abcdef';
 
 const base = {

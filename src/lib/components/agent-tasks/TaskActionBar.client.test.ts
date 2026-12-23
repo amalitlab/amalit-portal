@@ -14,7 +14,7 @@ import { HAND_BACK_TEXT_MAX, parseHandBack } from '$lib/agent-tasks/hand-back';
 import TaskActionBar from './TaskActionBar.svelte';
 import { firstPopulatedStatusText, announcedStatusRegion, idleStatusRegions } from '$lib/test/firstPopulatedStatusText';
 
-const dara = { id: 'w1', kind: 'WORKER' as const, name: 'Dara', urn: 'hrn:worker:acme.com:team:dara' };
+const dara = { id: 'w1', kind: 'WORKER' as const, name: 'Dara', urn: 'ama:worker:acme.com:team:dara' };
 const holger = { id: 'u1', kind: 'USER' as const, name: 'Holger', urn: null };
 const task = (over: Record<string, unknown> = {}) => ({
   id: 't1', appId: 'app-1', parentTaskId: null, title: 'Ship it', status: 'STARTED', queued: false, waitingOnChildren: false,
@@ -24,7 +24,7 @@ const task = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 const candidates = {
-  workers: [dara, { id: 'w2', kind: 'WORKER' as const, name: 'Kai', urn: 'hrn:worker:acme.com:team:kai' }].map((w) => ({ id: w.id, name: w.name ?? '', role: 'eng', urn: w.urn })),
+  workers: [dara, { id: 'w2', kind: 'WORKER' as const, name: 'Kai', urn: 'ama:worker:acme.com:team:kai' }].map((w) => ({ id: w.id, name: w.name ?? '', role: 'eng', urn: w.urn })),
   people: [{ id: 'u2', handle: 'rae', name: 'Rae' }],
 };
 
@@ -276,7 +276,7 @@ describe('TaskActionBar', () => {
 
   // portal#1214 — the warnings a reassign's response carried.
   describe('warnings', () => {
-    const URN = 'hrn:node:hadronmemory.com:hadron-dev-team-roles:tasks:find-a-source';
+    const URN = 'ama:node:hadronmemory.com:hadron-dev-team-roles:tasks:find-a-source';
     async function reassign(data: Record<string, unknown>) {
       const root = await mountBar();
       button(root, 'Reassign…').click();

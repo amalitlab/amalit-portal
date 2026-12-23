@@ -24,7 +24,7 @@ describe('document page states', () => {
     expect(unknown).toMatch(/too large/);
   });
   it('shows the spec URN beside its name when there is a document', () => {
-    const out = html({ state: 'ok', loc: 'cor:agt:110', name: 'Express checkout', urn: 'hrn:node:o.test:m:cor:agt:110', markdown: '# x' });
-    expect(out).toContain('hrn:node:o.test:m:cor:agt:110');
+    const out = html({ state: 'ok', loc: 'cor:agt:110', name: 'Express checkout', urn: 'ama:node:o.test:m:cor:agt:110', markdown: '# x' });
+    expect(out).toContain('ama:node:o.test:m:cor:agt:110');
   });
 });

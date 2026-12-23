@@ -17,10 +17,10 @@ function view(over: ViewOverrides = {}): RegisterViewRow {
     canRead: true,
     canPost: true,
     disclosure: null,
-    attendeeUrn: 'hrn:worker:acme.com:team:ada',
+    attendeeUrn: 'ama:worker:acme.com:team:ada',
     ...over,
     entry: { id: 're-1', ownerType: 'APP', role: 'BOTH', mentionOnly: false, installDefault: false, ...over.entry },
-    channel: { id: 'ch', name: 'team', loc: 'chats:team', hostMemoryUrn: 'hrn:mem:acme.com:shared', lastSeq: 12, lastMessageAt: null, deleted: false, ...over.channel },
+    channel: { id: 'ch', name: 'team', loc: 'chats:team', hostMemoryUrn: 'ama:mem:acme.com:shared', lastSeq: 12, lastMessageAt: null, deleted: false, ...over.channel },
   };
 }
 
@@ -37,12 +37,12 @@ describe('effectiveRows', () => {
 
   it('carries the Channel’s address, so same-named Channels in different memories are told apart', () => {
     const [a, b] = effectiveRows([
-      view({ channel: { name: 'team', loc: 'chats:team', hostMemoryUrn: 'hrn:mem:acme.com:shared' } }),
-      view({ channel: { name: 'team', loc: 'chats:team', hostMemoryUrn: 'hrn:mem:acme.com:other' } }),
+      view({ channel: { name: 'team', loc: 'chats:team', hostMemoryUrn: 'ama:mem:acme.com:shared' } }),
+      view({ channel: { name: 'team', loc: 'chats:team', hostMemoryUrn: 'ama:mem:acme.com:other' } }),
     ]);
     expect(a.channel).toBe(b.channel);
-    expect(a.channelUrn).toBe('hrn:node:acme.com:shared:chats:team');
-    expect(b.channelUrn).toBe('hrn:node:acme.com:other:chats:team');
+    expect(a.channelUrn).toBe('ama:node:acme.com:shared:chats:team');
+    expect(b.channelUrn).toBe('ama:node:acme.com:other:chats:team');
   });
 
   it('no address when the host memory isn’t visible to the viewer: no chip, not an empty one', () => {

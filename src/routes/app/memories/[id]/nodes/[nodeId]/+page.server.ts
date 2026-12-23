@@ -826,7 +826,7 @@ async function saveNodeText(
  * emits v2 (single colon, hrn:node:hadronmemory.com:specs:cor:urn:010:01).
  */
 function bareNodeAddress(u: string): string {
-  return u.replace(/^(?:hrn|urn):node:/, '').split('::').join(':');
+  return u.replace(/^(?:ama|hrn|urn):node:/, '').split('::').join(':');
 }
 
 /**
@@ -838,7 +838,7 @@ function bareNodeAddress(u: string): string {
  * resolve (#1879 local review).
  */
 function isSameNodeAddress(a: string, b: string): boolean {
-  const strip = (u: string) => u.trim().replace(/^(?:hrn|urn):node:/, '');
+  const strip = (u: string) => u.trim().replace(/^(?:ama|hrn|urn):node:/, '');
   return strip(a) === strip(b);
 }
 

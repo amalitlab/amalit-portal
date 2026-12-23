@@ -3,14 +3,14 @@ import { render } from 'svelte/server';
 import NodeApprovalBadge from './NodeApprovalBadge.svelte';
 import { approvalView } from '$lib/node-approval';
 
-const approval = { revision: 3, approvedAt: '2026-10-01T10:00:00Z', approvedBy: { handle: 'ada', urn: 'hrn:user:hadronmemory.com:ada' }, approvedByInfo: null, hash: '0123456789abcdef0123' };
+const approval = { revision: 3, approvedAt: '2026-10-01T10:00:00Z', approvedBy: { handle: 'ada', urn: 'ama:user:hadronmemory.com:ada' }, approvedByInfo: null, hash: '0123456789abcdef0123' };
 
 describe('NodeApprovalBadge (#992)', () => {
   it('says who approved which revision, with the approver URN and a short hash', () => {
     const { body } = render(NodeApprovalBadge, { props: { view: approvalView({ ok: true, value: { state: 'APPROVED', approval } }), currentRevision: 3 } });
     expect(body).toContain('data-state="APPROVED"');
     expect(body).toContain('Content approved at revision 3 by @ada');
-    expect(body).toContain('hrn:user:hadronmemory.com:ada');
+    expect(body).toContain('ama:user:hadronmemory.com:ada');
     expect(body).toContain('0123456789ab…');
   });
 

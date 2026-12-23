@@ -14,10 +14,10 @@ import PreviewPage from './+page.svelte';
 import ProfilePage from '../+page.svelte';
 import { orgProfileSchema } from '../schema';
 
-const org = { id: 'org-1', name: 'Acme', urn: 'hrn:org:acme.com' };
+const org = { id: 'org-1', name: 'Acme', urn: 'ama:org:acme.com' };
 const row = (n: number, over: Record<string, unknown> = {}) => ({
-  appId: `a${n}`, appUrn: `hrn:app:acme.com:app-${n}`, agentId: `g${n}`, agentName: `Agent ${n}`,
-  workerId: null, workerName: null, agentUrn: null, workerUrn: null, compiledNodeId: `n${n}`, compiledNodeUrn: `hrn:node:acme.com:m:boot-${n}`,
+  appId: `a${n}`, appUrn: `ama:app:acme.com:app-${n}`, agentId: `g${n}`, agentName: `Agent ${n}`,
+  workerId: null, workerName: null, agentUrn: null, workerUrn: null, compiledNodeId: `n${n}`, compiledNodeUrn: `ama:node:acme.com:m:boot-${n}`,
   servedRevSeq: 4, state: 'UNSIGNED_STOPS', changesToRevSeq: null, ...over,
 });
 const ok = (rows: unknown[], over: Record<string, unknown> = {}) => ({
@@ -42,7 +42,7 @@ describe('preview page', () => {
     expect(body).toContain('Falls back to revision 2');
     expect(body).toContain('Wren');
     expect(body).toContain('All chats and uncustomised workers');
-    expect(body).toContain('hrn:app:acme.com:app-1');
+    expect(body).toContain('ama:app:acme.com:app-1');
     expect(body).toMatch(/name="previewToken"[^>]*value="tok-shown"|value="tok-shown"[^>]*name="previewToken"/);
     expect(body).not.toMatch(/name="required"/);
     expect(body).toContain('Switch on');
@@ -69,7 +69,7 @@ describe('preview page', () => {
 
   it('shows what happens beside the App, in the first column, not off-screen (QA F1)', () => {
     const body = preview({ preview: ok([row(1)]) });
-    const firstRow = body.slice(body.indexOf('hrn:app:acme.com:app-1'));
+    const firstRow = body.slice(body.indexOf('ama:app:acme.com:app-1'));
     expect(firstRow.indexOf('Stops: no signed revision')).toBeGreaterThan(-1);
     expect(firstRow.indexOf('Stops: no signed revision')).toBeLessThan(firstRow.indexOf('Agent 1'));
   });
@@ -171,14 +171,14 @@ describe('portal#2067: Agent and Worker URN chips under the names', () => {
   const chips = (body: string) => [...body.matchAll(/title="Copy ([a-z]+) URN"/g)].map((m) => m[1]);
   it('a worker row shows an agent chip and a worker chip, each below its name', () => {
     const body = preview({
-      preview: ok([row(1, { agentName: 'Atlas', agentUrn: 'hrn:agent:acme.com:zz-unrelated', workerId: 'w', workerName: 'Wren', workerUrn: 'hrn:worker:acme.com:app-1:wren-slug' })]),
+      preview: ok([row(1, { agentName: 'Atlas', agentUrn: 'ama:agent:acme.com:zz-unrelated', workerId: 'w', workerName: 'Wren', workerUrn: 'ama:worker:acme.com:app-1:wren-slug' })]),
     });
     expect(chips(body)).toEqual(expect.arrayContaining(['agent', 'worker']));
     expect(body.indexOf('zz-unrelated')).toBeGreaterThan(body.indexOf('Atlas'));
     expect(body.indexOf('wren-slug')).toBeGreaterThan(body.indexOf('Wren'));
   });
   it('an install-level row shows the agent chip and NO worker chip', () => {
-    const body = preview({ preview: ok([row(1, { agentUrn: 'hrn:agent:acme.com:ag-1' })]) });
+    const body = preview({ preview: ok([row(1, { agentUrn: 'ama:agent:acme.com:ag-1' })]) });
     expect(chips(body)).toContain('agent');
     expect(chips(body)).not.toContain('worker');
   });
@@ -197,7 +197,7 @@ describe('portal#2074: the worker chip follows workerUrn, and positions are chec
   // changes, update `cells` and the truncate regex below rather than loosening the assertions.
   const cells = (body: string) => [...body.matchAll(/<td\b[^>]*>([\s\S]*?)<\/td>/g)].map((m) => m[1]);
   const cellWith = (body: string, needle: string) => cells(body).filter((c) => c.includes(needle));
-  const wrow = { agentName: 'Atlas', agentUrn: 'hrn:agent:acme.com:zz-unrelated', workerId: 'w', workerName: 'Wren', workerUrn: 'hrn:worker:acme.com:app-1:wren-slug' };
+  const wrow = { agentName: 'Atlas', agentUrn: 'ama:agent:acme.com:zz-unrelated', workerId: 'w', workerName: 'Wren', workerUrn: 'ama:worker:acme.com:app-1:wren-slug' };
 
   it('each chip sits in the same cell as its name, after it', () => {
     const body = preview({ preview: ok([row(1, wrow)]) });

@@ -18,18 +18,18 @@ afterEach(() => {
   while (mounted.length) mounted.pop()!.unmount();
 });
 
-const MEM = { id: 'mem-org', urn: 'hrn:mem:acme.com:shared', name: 'Acme shared' };
+const MEM = { id: 'mem-org', urn: 'ama:mem:acme.com:shared', name: 'Acme shared' };
 function channel(over: Record<string, unknown> = {}) {
   return {
     id: 'ch-1', name: 'All hands', description: null, kind: 'CHAT', loc: 'chats:all-hands',
-    chatRootUrn: 'hrn:node:acme.com:shared:chats:all-hands', chatRootNodeId: 'root-1',
+    chatRootUrn: 'ama:node:acme.com:shared:chats:all-hands', chatRootNodeId: 'root-1',
     lastSeq: 3, lastMessageAt: null, createdAt: '', memoryId: 'mem-org', memory: MEM, ...over,
   };
 }
 function row(over: Record<string, unknown> = {}) {
   return {
     id: 're-1', ownerType: 'ORGANIZATION', ownerId: 'org-1', appId: null, organizationId: 'org-1', channelId: 'ch-1',
-    channel: { id: 'ch-1', name: 'All hands', loc: 'chats:all-hands', chatRootUrn: 'hrn:node:acme.com:shared:chats:all-hands' },
+    channel: { id: 'ch-1', name: 'All hands', loc: 'chats:all-hands', chatRootUrn: 'ama:node:acme.com:shared:chats:all-hands' },
     attendeeWorkerId: null, attendeeAgentId: null, attendeeUrn: null, role: 'BOTH', mentionOnly: false, installDefault: false,
     description: null, createdAt: '', ...over,
   };
@@ -37,10 +37,10 @@ function row(over: Record<string, unknown> = {}) {
 
 async function pageData(extra: Record<string, unknown> = {}) {
   return {
-    org: { id: 'org-1', name: 'Acme', urn: 'hrn:org:acme.com' },
+    org: { id: 'org-1', name: 'Acme', urn: 'ama:org:acme.com' },
     channels: [channel()],
     orgRows: [row()],
-    attendees: [{ id: 'w-1', name: 'Ada (Team A)', urn: 'hrn:worker:acme.com:a:ada', kind: 'worker', role: null, retired: false, appUrn: 'hrn:app:acme.com:a' }],
+    attendees: [{ id: 'w-1', name: 'Ada (Team A)', urn: 'ama:worker:acme.com:a:ada', kind: 'worker', role: null, retired: false, appUrn: 'ama:app:acme.com:a' }],
     registerLoadFailed: false,
     canManageRegister: true,
     rosterUnreadApps: 0,
@@ -64,8 +64,8 @@ const buttons = (root: HTMLElement, text: string) => rowMenuItems(root, text);
 describe('the organization Channels page', () => {
   it('lists the org’s Channels with their addresses and memories', async () => {
     const root = await mountPage();
-    expect(root.innerHTML).toContain('hrn:node:acme.com:shared:chats:all-hands');
-    expect(root.innerHTML).toContain('hrn:mem:acme.com:shared');
+    expect(root.innerHTML).toContain('ama:node:acme.com:shared:chats:all-hands');
+    expect(root.innerHTML).toContain('ama:mem:acme.com:shared');
   });
 
   it('a contributor can edit and remove the org’s rows, and add with “Everyone in the organization”', async () => {
@@ -104,7 +104,7 @@ describe('the organization Channels page', () => {
     expect(root.querySelector(`a[href="/app/memories/mem-org/nodes/root-1"]`)).not.toBeNull();
     // …and the concealed host renders as withheld prose, never an empty URN chip.
     expect(root.textContent).toContain('Memory not shown');
-    expect(root.innerHTML).not.toContain('hrn:mem:acme.com:shared');
+    expect(root.innerHTML).not.toContain('ama:mem:acme.com:shared');
   });
 
   it('Remove → confirm actually submits (the form store carries the ref)', async () => {
@@ -141,7 +141,7 @@ describe('the organization Channels page', () => {
     expect(m.target.querySelector('form[action="?/editAttendance"]')).not.toBeNull();
 
     // Same component, org B.
-    props.data = await pageData({ org: { id: 'org-2', name: 'Globex', urn: 'hrn:org:globex.com' }, orgRows: [row({ id: 're-b', organizationId: 'org-2', ownerId: 'org-2' })] });
+    props.data = await pageData({ org: { id: 'org-2', name: 'Globex', urn: 'ama:org:globex.com' }, orgRows: [row({ id: 're-b', organizationId: 'org-2', ownerId: 'org-2' })] });
     await tick(5);
     expect(note().value).toBe('');
     expect(m.target.querySelector('form[action="?/editAttendance"]')).toBeNull();
@@ -153,8 +153,8 @@ describe('the organization Channels page', () => {
     who.value = 'w-1';
     who.dispatchEvent(new Event('change', { bubbles: true }));
     await tick(3);
-    expect(who.parentElement!.innerHTML).toContain('hrn:worker:acme.com:a:ada');
-    expect(who.parentElement!.innerHTML).toContain('hrn:app:acme.com:a');
+    expect(who.parentElement!.innerHTML).toContain('ama:worker:acme.com:a:ada');
+    expect(who.parentElement!.innerHTML).toContain('ama:app:acme.com:a');
   });
 
   it('says when the org’s workers and agents couldn’t be read at all, and still shows the rows', async () => {

@@ -9,7 +9,7 @@ import { SELF_AGENT_MANAGE_QUERY, AGENT_INDEX_REFS_QUERY } from '$lib/server/age
  * `+page.server.ts`, call it with a hand-rolled event. We do NOT spin
  * up SvelteKit.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from 'vitest';
 import { parse, visit, type FieldNode, type SelectionSetNode } from 'graphql';
 import {
   AGENT_QUERY,
@@ -39,6 +39,7 @@ import {
   UPDATE_AGENT_MUTATION,
   UPDATE_AGENT_REGISTER_DEFAULTS_MUTATION,
   APP_ORG_AGENT_GRANTS_QUERY,
+  APP_ORG_AGENTS_QUERY,
   PUBLISH_AGENT_IMPORT_WITH_REPORT_MUTATION,
 } from '$lib/server/queries';
 import { BOOT_SELECTIONS, SERVING_OR_SIGNING, namesIn, operationName, selectedFields } from './boot-read-pins';
@@ -135,6 +136,8 @@ function routeMock(opts: {
   registerDefaults?: { data?: unknown; error?: unknown };
   resetContext?: { data?: unknown; error?: unknown };
   orgAgents?: { data?: unknown; error?: unknown };
+  // portal#3382: the org's OWNED agents, a read of their own beside the grants. Unset: the `agents` of `orgAgents`.
+  ownedOrgAgents?: { data?: unknown; error?: unknown };
   extensions?: { data?: unknown; error?: unknown };
   systemIdentity?: { data?: unknown; error?: unknown };
 }) {
@@ -215,6 +218,12 @@ function routeMock(opts: {
     }
     // #1173: the Bundled tab's candidates, a request of its own (a refusal
     // costs the add control, never the page).
+    if (query === APP_ORG_AGENTS_QUERY) {
+      if (opts.ownedOrgAgents?.error !== undefined) throw opts.ownedOrgAgents.error;
+      if (opts.ownedOrgAgents?.data !== undefined) return opts.ownedOrgAgents.data;
+      const org = (opts.orgAgents?.data as { organization?: { id?: string; agents?: unknown[] } } | undefined)?.organization;
+      return { organization: { id: org?.id ?? 'org-a', agents: org?.agents ?? [] } };
+    }
     if (query === APP_ORG_AGENT_GRANTS_QUERY) {
       if (opts.orgAgents?.error !== undefined) throw opts.orgAgents.error;
       return opts.orgAgents?.data ?? { organization: { id: 'org-a', agentOrgGrants: [] } };
@@ -1298,14 +1307,14 @@ describe('/app/agents/[id] — add a bundled agent (#1173)', () => {
     };
   }
 
-  it('offers only the agents the org is licensed for, minus itself and what it already bundles', async () => {
+  it('offers the org\'s own agents and the ones it is licensed for, minus itself and what it already bundles (portal#3382)', async () => {
     const r = await loadCandidates(
       {
         data: {
           organization: {
             id: 'org-a',
-            // Owned agents are NOT offered: the server refuses them (an org
-            // cannot grant itself an agent), so they would be dead choices.
+            // portal#3382: owned agents ARE offered (publishing an import
+            // provisions the org's own grant, hadron-server#6970), once each.
             agents: [self, helper, already],
             agentOrgGrants: [
               { isActive: true, agent: subscribed },
@@ -1320,7 +1329,7 @@ describe('/app/agents/[id] — add a bundled agent (#1173)', () => {
       },
       { imports: [{ parentAgentId: 'agent-aaa', importedAgentId: 'agent-cal', position: 4, required: true, importedAgent: already }] },
     );
-    expect(r.bundleCandidates.map((a) => a.id)).toEqual(['agent-sub']);
+    expect(r.bundleCandidates.map((a) => a.id)).toEqual(['agent-helper', 'agent-sub']);
     expect(r.bundleCandidatesError).toBe(false);
     expect(r.nextImportPosition).toBe(5);
   });
@@ -1331,6 +1340,55 @@ describe('/app/agents/[id] — add a bundled agent (#1173)', () => {
       { imports: [{ parentAgentId: 'agent-aaa', importedAgentId: 'agent-helper', position: 1, required: false, importedAgent: null }] },
     );
     expect(r.bundleCandidates).toEqual([]);
+  });
+
+  it('an owned agent that is also licensed is offered once (portal#3382)', async () => {
+    const r = await loadCandidates({ data: { organization: { id: 'org-a', agents: [helper], agentOrgGrants: [{ isActive: true, agent: helper }] } } });
+    expect(r.bundleCandidates.map((a) => a.id)).toEqual(['agent-helper']);
+  });
+
+  it('a failing read of the owned agents is reported, never read as "none are owned" (portal#3382)', async () => {
+    routeMock({
+      agent: { data: { agent: agentInA } },
+      myOrgs: { data: { organizations: [{ ...orgA, members: [{ id: 'm-viewer', role: 'ADMIN', user: { id: 'viewer' } }] }] } },
+      orgAgents: { data: { organization: { id: 'org-a', agentOrgGrants: [{ isActive: true, agent: subscribed }] } } },
+      ownedOrgAgents: { error: new Error('boom') },
+    });
+    const event = ev({ agentId: 'agent-aaa' });
+    Object.assign(event.locals, { user: { id: 'viewer' } });
+    const r = (await (await importLoad())(event)) as { bundleCandidates: unknown[]; bundleCandidatesError: boolean };
+    expect(r.bundleCandidates).toEqual([]);
+    expect(r.bundleCandidatesError).toBe(true);
+  });
+
+  it.each([
+    ['the licensed read fails', { orgAgents: { error: new Error('boom') } }],
+    ['the licensed read answers no organization', { orgAgents: { data: { organization: null } }, ownedOrgAgents: { data: { organization: { id: 'org-a', agents: [helper] } } } }],
+    ['the owned read answers no organization', { orgAgents: { data: { organization: { id: 'org-a', agentOrgGrants: [] } } }, ownedOrgAgents: { data: { organization: null } } }],
+    ['the owned read answers no agents field', { orgAgents: { data: { organization: { id: 'org-a', agentOrgGrants: [] } } }, ownedOrgAgents: { data: { organization: { id: 'org-a' } } } }],
+    ['the licensed read answers no grants field', { orgAgents: { data: { organization: { id: 'org-a' } } }, ownedOrgAgents: { data: { organization: { id: 'org-a', agents: [helper] } } } }],
+  ])('%s: reported, never a shorter picker (portal#3382)', async (_name, opts) => {
+    routeMock({
+      agent: { data: { agent: agentInA } },
+      myOrgs: { data: { organizations: [{ ...orgA, members: [{ id: 'm-viewer', role: 'ADMIN', user: { id: 'viewer' } }] }] } },
+      ...(opts as object),
+    });
+    const event = ev({ agentId: 'agent-aaa' });
+    Object.assign(event.locals, { user: { id: 'viewer' } });
+    const r = (await (await importLoad())(event)) as { bundleCandidates: unknown[]; bundleCandidatesError: boolean };
+    expect(r.bundleCandidates).toEqual([]);
+    expect(r.bundleCandidatesError).toBe(true);
+  });
+
+  it('a failed read is logged with which read it was (portal#3382)', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      await loadCandidates({ error: new Error('boom') });
+      const said = warn.mock.calls.map((c) => String(c[0]));
+      expect(said.some((m) => m.includes('[agent-bundled] licensed agents fetch failed'))).toBe(true);
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it('a refusing candidates request costs the add control, not the page', async () => {
@@ -1667,6 +1725,44 @@ describe('/app/agents/[id] loader — install state on the Apps tab (portal#3417
     expect(r.installedApps.map((a) => a.id)).toEqual(['app-1', 'app-2']);
     expect(byId(r)).toEqual({ 'app-1': { kind: 'unchecked' }, 'app-2': { kind: 'unchecked' } });
     expect(r.installedAppsError).toBe(false);
+  });
+
+  it('a failed state read leaves the Bundled agents as they were (acceptance 5)', async () => {
+    const withSibling = {
+      ...app('app-1'),
+      agents: [{ id: 'agent-aaa' }, { id: 'agent-sib', name: 'Sibling', urn: 'hrn:agent:x:sib', description: null, personaRole: null }],
+    };
+    const r = (await load({
+      apps: [withSibling],
+      installState: { error: new Error('boom') }, ownedInstallState: { error: new Error('boom') },
+    })) as unknown as { bundledAgents: { id: string; via: string }[] };
+    expect(r.bundledAgents).toEqual([expect.objectContaining({ id: 'agent-sib', via: 'app-1' })]);
+  });
+
+  describe('an unexpected state read failure is logged, the return value is unchanged (#3588)', () => {
+    let logged: MockInstance<(...args: unknown[]) => void>;
+    beforeEach(() => { logged = vi.spyOn(console, 'error').mockImplementation(() => {}); });
+    afterEach(() => { logged.mockRestore(); });
+    // Other reads of this loader log into the same console when the mock has no answer for them; only the install state's own lines count.
+    const stateLogs = () => logged.mock.calls.filter((c) => String(c[0]).includes('install state read failed'));
+    const loggedText = () => stateLogs().map((c) => c.map(String).join(' ')).join('\n');
+
+    it('logs a timeout or resolver error from each failed read, still unchecked', async () => {
+      const r = await load({
+        apps: [app('app-1')], ownedApps: [app('app-2')],
+        installState: { error: new Error('state read timed out') }, ownedInstallState: { error: gqlError('INTERNAL_SERVER_ERROR', 'resolver blew up') },
+      });
+      expect(byId(r)).toEqual({ 'app-1': { kind: 'unchecked' }, 'app-2': { kind: 'unchecked' } });
+      expect(loggedText()).toContain('state read timed out');
+      expect(loggedText()).toContain('resolver blew up');
+      expect(stateLogs()).toHaveLength(2);
+    });
+
+    it('does not log a server that simply lacks the field', async () => {
+      const refused = gqlError('GRAPHQL_VALIDATION_FAILED', 'Cannot query field "agentInstallation" on type "App".');
+      await load({ apps: [app('app-1')], installState: { error: refused }, ownedInstallState: { error: refused } });
+      expect(stateLogs()).toEqual([]);
+    });
   });
 
   it('a server without the field (validation refused) is unchecked and the list still shows', async () => {

@@ -14,8 +14,8 @@ import { TICKER_REFRESH_MARKER_KEY } from '$lib/tickers/ticker-refresh-marker';
 import TickerAddSubscriber from './TickerAddSubscriber.svelte';
 
 const WORKERS = [
-  { id: 'w-1', name: 'Gaby', urn: 'hrn:worker:acme.com:team:gaby' },
-  { id: 'w-2', name: null, urn: 'hrn:worker:acme.com:team:unnamed' },
+  { id: 'w-1', name: 'Gaby', urn: 'ama:worker:acme.com:team:gaby' },
+  { id: 'w-2', name: null, urn: 'ama:worker:acme.com:team:unnamed' },
 ];
 
 const ROSTER = {
@@ -83,14 +83,14 @@ describe('TickerAddSubscriber: the roster’s states', () => {
 
   it('ok: a native select with every worker, named by name, else URN, else id — none dropped', async () => {
     const { root } = await mountAdd({ roster: { kind: 'ok', workers: [
-      { id: 'w-1', name: 'Gaby', urn: 'hrn:worker:acme.com:team:gaby' },
-      { id: 'w-2', name: null, urn: 'hrn:worker:acme.com:team:unnamed' },
+      { id: 'w-1', name: 'Gaby', urn: 'ama:worker:acme.com:team:gaby' },
+      { id: 'w-2', name: null, urn: 'ama:worker:acme.com:team:unnamed' },
       { id: 'w-3', name: null, urn: null },
     ] } });
     const form = await openChooser(root);
     const options = [...form.querySelectorAll('option')].map((o) => o.textContent);
     expect(options).toContain('Gaby');
-    expect(options).toContain('hrn:worker:acme.com:team:unnamed');
+    expect(options).toContain('ama:worker:acme.com:team:unnamed');
     expect(options).toContain('w-3');
     expect(options.filter((o) => o === 'w-3')).toHaveLength(1);
   });
@@ -126,11 +126,11 @@ describe('TickerAddSubscriber: chooser → confirmation', () => {
     const { root } = await mountAdd();
     const form = await openChooser(root);
     const select = form.querySelector<HTMLSelectElement>('select')!;
-    expect(form.querySelector('[title="hrn:worker:acme.com:team:gaby"]')).toBeNull();
+    expect(form.querySelector('[title="ama:worker:acme.com:team:gaby"]')).toBeNull();
     select.value = 'w-1';
     select.dispatchEvent(new Event('change', { bubbles: true }));
     await tick(2);
-    expect(form.querySelector('[title="hrn:worker:acme.com:team:gaby"]')).not.toBeNull();
+    expect(form.querySelector('[title="ama:worker:acme.com:team:gaby"]')).not.toBeNull();
   });
 
   it('the confirmation names the worker, with its Urn, and the form posts exactly that worker id', async () => {
@@ -144,7 +144,7 @@ describe('TickerAddSubscriber: chooser → confirmation', () => {
     await tick(2);
     const confirm = root.querySelector('[data-testid="ticker-add-confirm"]')!;
     expect(confirm.textContent).toContain('Subscribe Gaby');
-    expect(form.querySelector('[title="hrn:worker:acme.com:team:gaby"]')).not.toBeNull();
+    expect(form.querySelector('[title="ama:worker:acme.com:team:gaby"]')).not.toBeNull();
     expect(new FormData(form).get('worker')).toBe('w-1');
     expect(form.getAttribute('action')).toBe('?/subscribe');
   });

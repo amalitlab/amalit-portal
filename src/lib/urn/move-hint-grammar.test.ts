@@ -4,7 +4,7 @@ import { MOVE_HINT_GRAMMAR_V2, isOwnershipChainUrn, moveHintGrammar } from './mo
 
 describe('moveHintGrammar (PR #803 review)', () => {
   it('shows the v2 grammar for an ordinary URN', () => {
-    expect(moveHintGrammar('hrn:node:hadronmemory.com:hadron-portal:review')).toBe(
+    expect(moveHintGrammar('ama:node:hadronmemory.com:hadron-portal:review')).toBe(
       MOVE_HINT_GRAMMAR_V2,
     );
   });
@@ -25,8 +25,8 @@ describe('moveHintGrammar (PR #803 review)', () => {
    */
   describe('a chain echoes its own prefix, at any arity', () => {
     it.each([
-      ['four atoms', 'hrn:node:acme::billing::agent::system::review:sort', 'hrn:node:acme::billing::agent::system::<loc>'],
-      ['three atoms', 'hrn:node:acme::billing::system::review:sort', 'hrn:node:acme::billing::system::<loc>'],
+      ['four atoms', 'ama:node:acme::billing::agent::system::review:sort', 'ama:node:acme::billing::agent::system::<loc>'],
+      ['three atoms', 'ama:node:acme::billing::system::review:sort', 'ama:node:acme::billing::system::<loc>'],
     ])('%s', (_label, value, expected) => {
       expect(moveHintGrammar(value)).toBe(expected);
     });
@@ -36,14 +36,14 @@ describe('moveHintGrammar (PR #803 review)', () => {
       // `review:sort:imports` is one loc, not three chain atoms. Uses a genuine
       // three-atom chain: `acme::sys` would be a TWO-atom memory, which is not
       // a chain at all and flattens to v2 (see below).
-      expect(moveHintGrammar('hrn:node:acme::billing::sys::review:sort:imports')).toBe(
-        'hrn:node:acme::billing::sys::<loc>',
+      expect(moveHintGrammar('ama:node:acme::billing::sys::review:sort:imports')).toBe(
+        'ama:node:acme::billing::sys::<loc>',
       );
     });
 
     it('never emits the hard-coded four-atom template', () => {
-      expect(moveHintGrammar('hrn:node:acme::billing::system::x')).not.toContain('<agent>');
-      expect(moveHintGrammar('hrn:node:acme::billing::system::x')).not.toContain('<app>');
+      expect(moveHintGrammar('ama:node:acme::billing::system::x')).not.toContain('<agent>');
+      expect(moveHintGrammar('ama:node:acme::billing::system::x')).not.toContain('<app>');
     });
   });
 
@@ -56,14 +56,14 @@ describe('moveHintGrammar (PR #803 review)', () => {
    */
   describe('agrees with what composeNodeUrn actually emits', () => {
     it('v2 memory → v2 hint', () => {
-      const composed = composeNodeUrn('hrn:mem:hadronmemory.com:dev', 'auth:tokens');
+      const composed = composeNodeUrn('ama:mem:hadronmemory.com:dev', 'auth:tokens');
       expect(composed).not.toContain('::');
       expect(moveHintGrammar(composed)).toBe(MOVE_HINT_GRAMMAR_V2);
     });
 
     it('chain memory → a hint carrying that chain, not the v2 form', () => {
       const composed = composeNodeUrn(
-        'hrn:memory:micromentor.org::coding-app::coding-agent::system',
+        'ama:memory:micromentor.org::coding-app::coding-agent::system',
         'review:sort-imports',
       );
       expect(composed).toContain('::');
@@ -71,7 +71,7 @@ describe('moveHintGrammar (PR #803 review)', () => {
       // chain, which does not fail — it names a different node.
       expect(moveHintGrammar(composed)).not.toBe(MOVE_HINT_GRAMMAR_V2);
       expect(moveHintGrammar(composed)).toBe(
-        'hrn:node:micromentor.org::coding-app::coding-agent::system::<loc>',
+        'ama:node:micromentor.org::coding-app::coding-agent::system::<loc>',
       );
     });
   });
@@ -82,18 +82,18 @@ describe('moveHintGrammar (PR #803 review)', () => {
    * where the node came FROM while the input held where it is going.
    */
   describe('follows the destination the memory picker wrote', () => {
-    const sourceIsV2 = composeNodeUrn('hrn:mem:hadronmemory.com:dev', 'auth:tokens');
-    const sourceIsChain = composeNodeUrn('hrn:memory:acme::billing::system', 'auth:tokens');
+    const sourceIsV2 = composeNodeUrn('ama:mem:hadronmemory.com:dev', 'auth:tokens');
+    const sourceIsChain = composeNodeUrn('ama:memory:acme::billing::system', 'auth:tokens');
 
     it('v2 node moved INTO a chain memory gets the chain hint', () => {
-      const picked = composeNodeUrn('hrn:memory:acme::billing::system', 'auth:tokens');
+      const picked = composeNodeUrn('ama:memory:acme::billing::system', 'auth:tokens');
       expect(moveHintGrammar(sourceIsV2)).toBe(MOVE_HINT_GRAMMAR_V2); // before the pick
-      expect(moveHintGrammar(picked)).toBe('hrn:node:acme::billing::system::<loc>');
+      expect(moveHintGrammar(picked)).toBe('ama:node:acme::billing::system::<loc>');
       expect(isOwnershipChainUrn(picked)).toBe(true);
     });
 
     it('chain node moved OUT to a v2 memory gets the v2 hint', () => {
-      const picked = composeNodeUrn('hrn:mem:hadronmemory.com:dev', 'auth:tokens');
+      const picked = composeNodeUrn('ama:mem:hadronmemory.com:dev', 'auth:tokens');
       expect(isOwnershipChainUrn(sourceIsChain)).toBe(true); // before the pick
       expect(moveHintGrammar(picked)).toBe(MOVE_HINT_GRAMMAR_V2);
       expect(isOwnershipChainUrn(picked)).toBe(false);
@@ -113,8 +113,8 @@ describe('moveHintGrammar (PR #803 review)', () => {
    */
   describe('a two-atom v1 URN is not a chain (it flattens to v2)', () => {
     it.each([
-      ['memory + loc', 'hrn:node:hadronmemory.com::dev::auth:tokens'],
-      ['memory only', 'hrn:node:hadronmemory.com::dev'],
+      ['memory + loc', 'ama:node:hadronmemory.com::dev::auth:tokens'],
+      ['memory only', 'ama:node:hadronmemory.com::dev'],
     ])('%s is treated as v2, not told to keep its ::', (_label, value) => {
       expect(isOwnershipChainUrn(value)).toBe(false);
       expect(moveHintGrammar(value)).toBe(MOVE_HINT_GRAMMAR_V2);
@@ -122,35 +122,35 @@ describe('moveHintGrammar (PR #803 review)', () => {
 
     it('agrees with composeNodeUrn, which flattens the same input', () => {
       // The composer is the authority; the hint must not contradict it.
-      const flattened = composeNodeUrn('hrn:memory:hadronmemory.com::dev', 'auth:tokens');
-      expect(flattened).toBe('hrn:node:hadronmemory.com:dev:auth:tokens');
+      const flattened = composeNodeUrn('ama:memory:hadronmemory.com::dev', 'auth:tokens');
+      expect(flattened).toBe('ama:node:hadronmemory.com:dev:auth:tokens');
       expect(isOwnershipChainUrn(flattened)).toBe(false);
     });
 
     it('but three or more atoms still is a chain', () => {
-      expect(isOwnershipChainUrn('hrn:node:acme::billing::system::a:b')).toBe(true);
-      expect(isOwnershipChainUrn('hrn:node:acme::billing::agent::system::a:b')).toBe(true);
+      expect(isOwnershipChainUrn('ama:node:acme::billing::system::a:b')).toBe(true);
+      expect(isOwnershipChainUrn('ama:node:acme::billing::agent::system::a:b')).toBe(true);
     });
   });
 
   /**
    * @copilot on PR #803: only a NODE URN may be echoed back. This field takes a
    * node URN, so a chain-shaped MEMORY URN pasted into it must not make the
-   * hint recommend a `hrn:mem:` prefix — the wrong entity class.
+   * hint recommend a `ama:mem:` prefix — the wrong entity class.
    * `composeNodeUrn` throws on exactly this rather than coercing it, because
    * "mem vs node is not recoverable from the string" (hrn:node:hadronmemory.com:specs:cor:urn:010:01).
    */
   describe('only a node URN is echoed back', () => {
     it.each([
-      ['a chain-shaped memory URN', 'hrn:mem:acme::billing::system'],
-      ['the legacy memory type word', 'hrn:memory:acme::billing::system::x'],
-      ['an app URN', 'hrn:app:acme::billing::system::x'],
+      ['a chain-shaped memory URN', 'ama:mem:acme::billing::system'],
+      ['the legacy memory type word', 'ama:memory:acme::billing::system::x'],
+      ['an app URN', 'ama:app:acme::billing::system::x'],
     ])('%s falls back to the v2 grammar', (_label, value) => {
       expect(isOwnershipChainUrn(value)).toBe(false);
       expect(moveHintGrammar(value)).toBe(MOVE_HINT_GRAMMAR_V2);
       // The specific failure being prevented: suggesting a non-node prefix.
-      expect(moveHintGrammar(value)).not.toContain('hrn:mem');
-      expect(moveHintGrammar(value)).not.toContain('hrn:app');
+      expect(moveHintGrammar(value)).not.toContain('ama:mem');
+      expect(moveHintGrammar(value)).not.toContain('ama:app');
     });
 
     it('accepts the legacy urn: scheme and is case-insensitive', () => {
@@ -159,8 +159,8 @@ describe('moveHintGrammar (PR #803 review)', () => {
     });
 
     it('trims, so a pasted value does not carry whitespace into the suggestion', () => {
-      expect(moveHintGrammar('  hrn:node:acme::billing::system::x  ')).toBe(
-        'hrn:node:acme::billing::system::<loc>',
+      expect(moveHintGrammar('  ama:node:acme::billing::system::x  ')).toBe(
+        'ama:node:acme::billing::system::<loc>',
       );
     });
 
@@ -170,7 +170,7 @@ describe('moveHintGrammar (PR #803 review)', () => {
   });
 
   it('isOwnershipChainUrn handles absent input', () => {
-    expect(isOwnershipChainUrn('hrn:node:a:b:c')).toBe(false);
+    expect(isOwnershipChainUrn('ama:node:a:b:c')).toBe(false);
     expect(isOwnershipChainUrn(null)).toBe(false);
     expect(isOwnershipChainUrn(undefined)).toBe(false);
   });

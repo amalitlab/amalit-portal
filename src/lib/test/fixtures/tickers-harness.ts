@@ -11,7 +11,7 @@ import TickerRefreshFailedLine from '../../components/tickers/TickerRefreshFaile
 import TickerRemoveOutcomeLine from '../../components/tickers/TickerRemoveOutcomeLine.svelte';
 import { removedWorkerText } from '../../tickers/controls';
 
-const app = { id: 'app-1', name: 'Product Team with a fairly long App name', urn: 'hrn:app:hadronmemory.com:hadron-dev-team', organizationId: null };
+const app = { id: 'app-1', name: 'Product Team with a fairly long App name', urn: 'ama:app:hadronmemory.com:hadron-dev-team', organizationId: null };
 const settings = { kind: 'ok', value: { minCadenceSeconds: 120, selfSubscribeCadenceSeconds: 600, liveCap: 20, dailyWakeBudget: 4320, dailyWakeBudgetDerived: true } };
 // portal#1141 A: the Delivery section, with its form (the wide case on a phone).
 const delivery = { kind: 'ok', value: { batchWindowSeconds: 120, busyDelaySeconds: 600, stuckWindowSeconds: 900, standbyEnabled: true, standbyEffective: false } };
@@ -25,18 +25,18 @@ const quietHours = {
 };
 const ticker = {
   id: 'tk-1', name: 'engineering-reviews-and-ready-calls-overnight', slug: 'engineering-reviews-and-ready-calls-overnight',
-  urn: 'hrn:ticker:hadronmemory.com:hadron-dev-team:engineering-reviews-and-ready-calls-overnight',
+  urn: 'ama:ticker:hadronmemory.com:hadron-dev-team:engineering-reviews-and-ready-calls-overnight',
   enabled: true, cadenceSeconds: 600, anchorAt: '2026-10-01T00:00:00Z', nextTickAt: '2026-10-16T10:10:00Z', lastTickAt: '2026-10-16T10:00:00Z',
   quietHours, relevance: 'MENTIONS',
   channels: [{ id: 'c1', name: 'team-chat' }, { id: 'c2', name: 'engineering-incidents-and-escalations' }],
-  owner: { id: 'w-dara', name: 'Dara', urn: 'hrn:worker:hadronmemory.com:hadron-dev-team:dara' },
+  owner: { id: 'w-dara', name: 'Dara', urn: 'ama:worker:hadronmemory.com:hadron-dev-team:dara' },
   createdAt: '2026-10-01T00:00:00Z', updatedAt: '2026-10-02T00:00:00Z',
   subscribers: { hasNextPage: true, items: [] },
 };
 const subscriber = {
   id: 's1', createdAt: '2026-10-10T00:00:00Z', viaGrant: true,
   createdBy: { id: 'w-ada', name: 'Ada (coordinator with a long display name)', urn: null },
-  worker: { id: 'w-liam', name: 'Liam', urn: 'hrn:worker:hadronmemory.com:hadron-dev-team:liam', retiredAt: null },
+  worker: { id: 'w-liam', name: 'Liam', urn: 'ama:worker:hadronmemory.com:hadron-dev-team:liam', retiredAt: null },
 };
 
 // portal#1384: a long code and a long loc, unbroken, are what push the Task entry wide.
@@ -53,15 +53,15 @@ const detailTask = {
 // made the same URN the ticker page's own widest label — the subscribers
 // table row, the row's open Remove confirmation, the chooser's selected-worker
 // chip — so its long variant (detail-long-urn) rides on the same constant.
-const LONG_WORKER_URN = `hrn:worker:hadronmemory.com:hadron-dev-team:${'y'.repeat(200 - 'hrn:worker:hadronmemory.com:hadron-dev-team:'.length)}`;
+const LONG_WORKER_URN = `ama:worker:hadronmemory.com:hadron-dev-team:${'y'.repeat(200 - 'ama:worker:hadronmemory.com:hadron-dev-team:'.length)}`;
 
 // portal#1497: the roster read behind the Add-subscriber chooser. The named
 // workers are long on purpose — a nameless one shows its URN, the widest
 // label the select offers — and the subscribed row's worker (Liam) is NOT in
 // it, the stale-row case: the row keeps its Remove whatever the roster said.
 const rosterOk = { kind: 'ok', workers: [
-  { id: 'w-dara', name: 'Dara (coordinator with a fairly long display name)', urn: 'hrn:worker:hadronmemory.com:hadron-dev-team:dara' },
-  { id: 'w-nameless', name: null, urn: 'hrn:worker:hadronmemory.com:hadron-dev-team:very-long-nameless-worker-identifier' },
+  { id: 'w-dara', name: 'Dara (coordinator with a fairly long display name)', urn: 'ama:worker:hadronmemory.com:hadron-dev-team:dara' },
+  { id: 'w-nameless', name: null, urn: 'ama:worker:hadronmemory.com:hadron-dev-team:very-long-nameless-worker-identifier' },
 ] };
 const rosters = {
   'detail': rosterOk,
@@ -83,7 +83,7 @@ const rosters = {
   // The chooser's widest state: the nameless worker whose URN IS the label,
   // at the 200-character extreme.
   'detail-long-urn': { kind: 'ok', workers: [
-    { id: 'w-dara', name: 'Dara (coordinator with a fairly long display name)', urn: 'hrn:worker:hadronmemory.com:hadron-dev-team:dara' },
+    { id: 'w-dara', name: 'Dara (coordinator with a fairly long display name)', urn: 'ama:worker:hadronmemory.com:hadron-dev-team:dara' },
     { id: 'w-longnameless', name: null, urn: LONG_WORKER_URN },
   ] },
 } as const;
@@ -97,7 +97,7 @@ const subscribersByView: Record<string, unknown> = {
 };
 
 const wakeWorker = {
-  'wake': { retiredAt: null, id: 'w-liam', urn: 'hrn:worker:hadronmemory.com:hadron-dev-team:liam' },
+  'wake': { retiredAt: null, id: 'w-liam', urn: 'ama:worker:hadronmemory.com:hadron-dev-team:liam' },
   'wake-long-urn': { retiredAt: null, id: 'w-liam', urn: LONG_WORKER_URN },
 } as Record<string, Record<string, unknown>>;
 

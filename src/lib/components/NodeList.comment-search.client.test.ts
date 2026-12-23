@@ -14,12 +14,12 @@ const cases = [
   ['reply role', 'Reply', commentSearchNode({ isTopLevel: false, state: null })],
   ['deleted badge', 'deleted', commentSearchNode({ deleted: true })],
   ['author label', 'author-quartz', base],
-  ['author URN', 'hrn:worker:example.com:team:author-address', base],
+  ['author URN', 'ama:worker:example.com:team:author-address', base],
   ['user label', 'user-citrine', commentSearchNode({ author: userAgentAuthor })],
   ['agent label', 'agent-malachite', commentSearchNode({ author: userAgentAuthor })],
-  ['agent URN', 'hrn:agent:example.com:agent-address', commentSearchNode({ author: userAgentAuthor })],
+  ['agent URN', 'ama:agent:example.com:agent-address', commentSearchNode({ author: userAgentAuthor })],
   ['target name', 'target-beryl', base],
-  ['target URN', 'hrn:node:example.com:comment-pins:target-address', base],
+  ['target URN', 'ama:node:example.com:comment-pins:target-address', base],
   ['current anchor', 'On revision 7, the current one', base],
   ['older anchor', 'On revision 7; the target is now at 13', commentSearchNode({ target: { ...base.comment!.target, revSeq: 13 } })],
 ] as const;
@@ -34,7 +34,7 @@ describe('#1058 real table search', () => {
     const search = (text: string) => { input.value = text; input.dispatchEvent(new Event('input', { bubbles: true })); flushSync(); };
     const rows = () => [...target.querySelectorAll('tbody tr')].map(r => r.textContent ?? '');
     expect(rows()).toHaveLength(2);
-    if (query.startsWith('hrn:')) expect(target.querySelector(`tbody [title="${query}"]`)).not.toBeNull();
+    if (query.startsWith('ama:')) expect(target.querySelector(`tbody [title="${query}"]`)).not.toBeNull();
     else expect(rows()[0]).toContain(query);
     search(query);
     expect(rows()).toHaveLength(1);

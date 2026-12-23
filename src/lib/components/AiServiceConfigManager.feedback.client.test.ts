@@ -154,21 +154,21 @@ function menuDelete(root: HTMLElement, name = 'default'): void {
 
 describe('AI configuration acknowledgement (#303)', () => {
   it('shows the caller-supplied owner, omits a null owner, and passes it through the section', async () => {
-    const manager = await open({ ownerLabel: 'Acme', ownerUrn: 'hrn:org:acme.com' });
+    const manager = await open({ ownerLabel: 'Acme', ownerUrn: 'ama:org:acme.com' });
     expect(manager.target.textContent).toContain('AI provider configurations');
     expect(manager.target.textContent).toContain('Owned by Acme');
-    expect(manager.target.querySelector('[title="hrn:org:acme.com"]')).not.toBeNull();
+    expect(manager.target.querySelector('[title="ama:org:acme.com"]')).not.toBeNull();
 
     const section = await open({
-      ownerLabel: 'Acme', ownerUrn: 'hrn:org:acme.com',
+      ownerLabel: 'Acme', ownerUrn: 'ama:org:acme.com',
       canManage: true, currentUserId: 'u1',
     }, AiServiceConfigSection);
     expect(section.target.textContent).toContain('Owned by Acme');
-    expect(section.target.querySelector('[title="hrn:org:acme.com"]')).not.toBeNull();
+    expect(section.target.querySelector('[title="ama:org:acme.com"]')).not.toBeNull();
 
     const withoutOwner = await open({ ownerLabel: null });
     expect(withoutOwner.target.textContent).not.toContain('Owned by');
-    expect(withoutOwner.target.querySelector('[title="hrn:org:acme.com"]')).toBeNull();
+    expect(withoutOwner.target.querySelector('[title="ama:org:acme.com"]')).toBeNull();
   });
 
   it('titles an existing editor with the configuration name', async () => {

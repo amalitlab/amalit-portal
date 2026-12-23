@@ -15,7 +15,7 @@ afterEach(() => {
 });
 
 async function mountEdit(overrides: Partial<Memory>) {
-  const graph = settingsGraph({ organizationId: null, userId: OWNER_ID, urn: 'hrn:mem:owner:mine', ...overrides });
+  const graph = settingsGraph({ organizationId: null, userId: OWNER_ID, urn: 'ama:mem:owner:mine', ...overrides });
   const forms = await settingsForms(graph);
   const props = reactiveProps<Record<string, unknown>>({
     data: { graph, user: OWNER, ownerUserId: OWNER_ID, owner: OWNER, org: null, allOrgs: [], canWriteMemory: true, canManageMemory: true, impersonation: null, roleConfigAvailable: true, transferCanDelete: false, ...forms } as never,
@@ -37,7 +37,7 @@ describe('memory settings: the slug of an App personal or private memory', () =>
     expect(slugInput(t)).toBeNull();
     expect(presentFlag(t)?.value).toBe('');
     expect(t.querySelector('#displayName')).not.toBeNull();
-    expect(t.textContent?.replace(/\s+/g, '')).toContain('hrn:mem:owner:mine');
+    expect(t.textContent?.replace(/\s+/g, '')).toContain('ama:mem:owner:mine');
     expect(t.textContent).toContain('keeps its address');
   });
 
@@ -56,7 +56,7 @@ describe('memory settings: the slug of an App personal or private memory', () =>
     ['knowledge', 'app-1'],
     ['group', 'app-1'],
   ] as const)('keeps the slug input for a %s memory with appId %s', async (cls, appId) => {
-    const t = await mountEdit({ class: cls as never, appId, urn: 'hrn:mem:acme.com:docs' });
+    const t = await mountEdit({ class: cls as never, appId, urn: 'ama:mem:acme.com:docs' });
     expect(slugInput(t)).not.toBeNull();
     expect(presentFlag(t)?.value).toBe('true');
     expect(t.textContent).not.toContain('keeps its address');

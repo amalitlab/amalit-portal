@@ -50,13 +50,13 @@ const time = '2026-11-01T02:04:36Z';
 export function mountLibCell(target: HTMLElement, row: LibCellRow) {
   if (isBrowserCellRow(row)) return mountBrowserCell(target, row);
   if (row === 'user:held-workers') {
-    const workers = [0, 1].map((i) => ({ id: `w${i}`, name: `${LONG_NAME}${i}`, urn: `hrn:worker:example.test:fixture:w${i}`, role: LONG_ROLE, appId: 'a1', appUrn: 'hrn:app:example.test:fixture', heldAt: time, hasLiveSession: i === 0, lastActiveAt: time }));
+    const workers = [0, 1].map((i) => ({ id: `w${i}`, name: `${LONG_NAME}${i}`, urn: `ama:worker:example.test:fixture:w${i}`, role: LONG_ROLE, appId: 'a1', appUrn: 'ama:app:example.test:fixture', heldAt: time, hasLiveSession: i === 0, lastActiveAt: time }));
     const instance = mount(HeldWorkersTable, { target, props: { workers } });
     return () => unmount(instance);
   }
   if (row === 'memory:assets' || row === 'memory:assets:delete-confirm') {
     const assets = [0, 1].map((i) => ({
-      id: `asset-${i}`, memoryId: 'mem-1', urn: `hrn:asset:example.test:${LONG_MEMORY}:assets:asset-${i}`,
+      id: `asset-${i}`, memoryId: 'mem-1', urn: `ama:asset:example.test:${LONG_MEMORY}:assets:asset-${i}`,
       filename: `report-${i}${'f'.repeat(60)}.xlsm`, mimeType: LONG_MIME, sizeBytes: 2048,
       uploadedAt: '2026-11-21T14:03:00.000Z', uploadedBy: `user-${i}`,
       scanStatus: 'CLEAN' as const, scanSignature: null, description: LONG_DESCRIPTION, publicUrl: null,
@@ -75,7 +75,7 @@ export function mountLibCell(target: HTMLElement, row: LibCellRow) {
     values: { scope: 'a-long-unbroken-value-0123456789', hosts: ['host-0123456789-0123456789', 'another-host-0123456789'] },
     reason: 'a-reason-token-with-no-spaces-0123456789-0123456789-0123456789', startsAt: time, expiresAt: time, maxUses: null, useCount: i,
     createdAt: time, activatedAt: time, revokedAt: time, allows: true,
-    app: { id: 'a1', name: 'Fixture App', urn: 'hrn:app:example.test:fixture' }, appStatus: 'ok',
+    app: { id: 'a1', name: 'Fixture App', urn: 'ama:app:example.test:fixture' }, appStatus: 'ok',
   }));
   const instance = mount(GrantsPage, { target, props: { data: { grants, user: { id: 'u1' } } } as never });
   return () => unmount(instance);

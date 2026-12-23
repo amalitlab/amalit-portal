@@ -4,7 +4,7 @@ import { render } from 'svelte/server';
 import NodeSignatures from './NodeSignatures.svelte';
 import { signaturesView, type NodeSignatureStatus } from '$lib/node-signatures';
 
-const URN = 'hrn:user:holger';
+const URN = 'ama:user:holger';
 const value = (over: Partial<NodeSignatureStatus> = {}): NodeSignatureStatus => ({
   state: 'CURRENT', integrityProblems: 0,
   signatures: [{ id: 's1', signer: { handle: 'holger', urn: URN }, passkeyLabel: 'YubiKey <5C>', passkeyRevokedAt: null, revision: 5, verifiedAt: '2026-10-14T10:00:00Z', state: 'CURRENT' }],

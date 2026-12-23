@@ -75,7 +75,7 @@ async function loadWith(
   node: Record<string, unknown>,
   thread: Array<Record<string, unknown>> = [],
 ) {
-  const reads = serveMemoryReads([], { id: 'mem-1', urn: memoryUrn ?? 'hrn:mem:acme.com:x' });
+  const reads = serveMemoryReads([], { id: 'mem-1', urn: memoryUrn ?? 'ama:mem:acme.com:x' });
   mockRequest.mockImplementation(async (query: string, vars?: Record<string, unknown>) => {
     const served = reads(query, vars);
     if (served !== undefined) return served;
@@ -94,23 +94,23 @@ async function loadWith(
 }
 
 // #489 part 4 fixture, shared by the describes below (@codex on PR #791).
-const APP = { id: 'app-1', urn: 'hrn:app:acme.com:workstation', name: 'Workstation' };
+const APP = { id: 'app-1', urn: 'ama:app:acme.com:workstation', name: 'Workstation' };
 
 describe('chat page load — fullUrn', () => {
-  // The team chat's badge read `hrn:mem:…:chats:team` — a NODE URN wearing the
+  // The team chat's badge read `ama:mem:…:chats:team` — a NODE URN wearing the
   // MEMORY type word, because the old code concatenated `graph.urn` with the
   // loc. hrn:node:hadronmemory.com:specs:cor:urn:010:01 makes `mem` vs `node` unrecoverable from the string, so
   // that badge addressed a different entity class than the page showing it.
-  it('emits an hrn:node: URN, not the memory URN with the loc appended', async () => {
-    const data = await loadWith('hrn:mem:hadronmemory.com:hadron-dev-team-shared', teamChat());
-    expect(data.fullUrn).toBe('hrn:node:hadronmemory.com:hadron-dev-team-shared:chats:team');
-    expect(data.fullUrn.startsWith('hrn:mem:')).toBe(false);
+  it('emits an ama:node: URN, not the memory URN with the loc appended', async () => {
+    const data = await loadWith('ama:mem:hadronmemory.com:hadron-dev-team-shared', teamChat());
+    expect(data.fullUrn).toBe('ama:node:hadronmemory.com:hadron-dev-team-shared:chats:team');
+    expect(data.fullUrn.startsWith('ama:mem:')).toBe(false);
   });
 
   // #728: v2 is flat, single-colon throughout. The old code joined with `::`,
   // which `parseUrnV2` rejects outright.
   it('emits grammar v2 (no `::` separator)', async () => {
-    const data = await loadWith('hrn:mem:hadronmemory.com:hadron-dev-team-shared', teamChat());
+    const data = await loadWith('ama:mem:hadronmemory.com:hadron-dev-team-shared', teamChat());
     expect(data.fullUrn).not.toContain('::');
   });
 
@@ -118,16 +118,16 @@ describe('chat page load — fullUrn', () => {
   // emitted unchanged — `composeNodeUrn` owns that carve-out, so this pins that
   // the loader routes through it rather than re-deriving the easy case itself.
   it('leaves a v1 ownership chain in v1 form', async () => {
-    const data = await loadWith('hrn:memory:micromentor.org::coding-app::coding-agent::system', teamChat());
+    const data = await loadWith('ama:memory:micromentor.org::coding-app::coding-agent::system', teamChat());
     expect(data.fullUrn).toBe(
-      'hrn:node:micromentor.org::coding-app::coding-agent::system::chats:team',
+      'ama:node:micromentor.org::coding-app::coding-agent::system::chats:team',
     );
   });
 
   // composeNodeUrn is strict at input and throws; the transcript must still
   // render. Falls back to the bare loc rather than 500-ing the page.
   it('falls back to the bare loc when the memory URN has a wrong-type prefix', async () => {
-    const data = await loadWith('hrn:app:hadronmemory.com:hadron-dev-team', teamChat());
+    const data = await loadWith('ama:app:hadronmemory.com:hadron-dev-team', teamChat());
     expect(data.fullUrn).toBe('chats:team');
     expect(data.messages).toEqual([]);
   });
@@ -139,7 +139,7 @@ describe('chat page load — fullUrn', () => {
   // the navigation gap the reference exists to close. (APP is module-scope.)
   it('exposes the App for a team chat, so the reference survives the hop', async () => {
     const data = await loadWith(
-      'hrn:mem:acme.com:notes',
+      'ama:mem:acme.com:notes',
       teamChat({ memory: { id: 'mem-1', appId: APP.id, app: APP } }),
     );
     expect(data.chatApp).toEqual(APP);
@@ -148,7 +148,7 @@ describe('chat page load — fullUrn', () => {
   it('is null for a chat with no App — absent, never an empty chip', async () => {
     // A legacy portal-written chat has no App and is still readable. The header
     // must render nothing rather than a chip with no name behind it.
-    const data = await loadWith('hrn:mem:acme.com:notes', legacyChat());
+    const data = await loadWith('ama:mem:acme.com:notes', legacyChat());
     expect(data.chatApp).toBeNull();
   });
 
@@ -157,7 +157,7 @@ describe('chat page load — fullUrn', () => {
     // different fact from `app: null`, and `undefined` would serialise away
     // rather than travel as an explicit "none". Pins the `?? null`, which a
     // mutation survived on the node-page side until a case reached it.
-    const data = await loadWith('hrn:mem:acme.com:notes', teamChat());
+    const data = await loadWith('ama:mem:acme.com:notes', teamChat());
     expect(data.chatApp).toBeNull();
     expect(data.chatApp).not.toBeUndefined();
   });
@@ -171,7 +171,7 @@ describe('chat page load — team-Channel classification (portal#1525)', () => {
   // agent chats that must keep today's wording.
   it("marks the App's canonical team chat as a team channel", async () => {
     const data = await loadWith(
-      'hrn:mem:acme.com:notes',
+      'ama:mem:acme.com:notes',
       teamChat({ memory: { id: 'mem-1', appId: APP.id, app: APP } }),
     );
     expect(data.isTeamChannel).toBe(true);
@@ -179,7 +179,7 @@ describe('chat page load — team-Channel classification (portal#1525)', () => {
 
   it('a platform chat at another loc is not a team channel', async () => {
     const data = await loadWith(
-      'hrn:mem:acme.com:notes',
+      'ama:mem:acme.com:notes',
       teamChat({ loc: 'chats:design-review', memory: { id: 'mem-1', appId: APP.id, app: APP } }),
     );
     expect(data.isTeamChannel).toBe(false);
@@ -188,12 +188,12 @@ describe('chat page load — team-Channel classification (portal#1525)', () => {
   it('the canonical loc without an App membership is not a team channel', async () => {
     // All three legs of the platform evidence are required; `teamChat()`'s
     // default memory carries appId 'app-1', so this case strips it on purpose.
-    const data = await loadWith('hrn:mem:acme.com:notes', teamChat({ memory: { id: 'mem-1', appId: null } }));
+    const data = await loadWith('ama:mem:acme.com:notes', teamChat({ memory: { id: 'mem-1', appId: null } }));
     expect(data.isTeamChannel).toBe(false);
   });
 
   it('a legacy team-chat-tagged thread is not a team channel', async () => {
-    const data = await loadWith('hrn:mem:acme.com:notes', legacyChat());
+    const data = await loadWith('ama:mem:acme.com:notes', legacyChat());
     expect(data.isTeamChannel).toBe(false);
   });
 });
@@ -215,7 +215,7 @@ describe('chat page load — messages[].seq (portal#1525)', () => {
 
   it('forwards the server seq per message, 0 included and intact', async () => {
     const data = await loadWith(
-      'hrn:mem:acme.com:notes',
+      'ama:mem:acme.com:notes',
       teamChat({ memory: { id: 'mem-1', appId: APP.id, app: APP } }),
       PLATFORM_THREAD,
     );
@@ -230,7 +230,7 @@ describe('chat page load — messages[].seq (portal#1525)', () => {
     // vanish — and the renderer's `msg.seq != null` treats it as "show
     // nothing". A client-invented number would lie about a watermark.
     const data = await loadWith(
-      'hrn:mem:acme.com:notes',
+      'ama:mem:acme.com:notes',
       legacyChat(),
       [{ id: 'm-1', loc: 'team:chat:messages:001-ada', nodeType: 'message', memoryId: 'mem-1' }],
     );

@@ -9,10 +9,10 @@ import { render } from 'svelte/server';
 import ActionRegisterList from './ActionRegisterList.svelte';
 import type { RegisterEntry } from '$lib/action-register/present';
 
-const here = 'hrn:node:acme.com:team:tasks:build';
-const other = 'hrn:node:acme.com:child:tasks:build';
+const here = 'ama:node:acme.com:team:tasks:build';
+const other = 'ama:node:acme.com:child:tasks:build';
 const entries: RegisterEntry[] = [
-  { code: 'build.ready', state: 'MAPPED', taskLoc: 'tasks:build', taskUrn: here, definedBy: 'hrn:agent:acme.com:team' },
+  { code: 'build.ready', state: 'MAPPED', taskLoc: 'tasks:build', taskUrn: here, definedBy: 'ama:agent:acme.com:team' },
   { code: 'build.override', state: 'MAPPED', taskLoc: 'tasks:build', taskUrn: other, definedBy: null },
   { code: 'build.gone', state: 'UNRESOLVED', taskLoc: 'tasks:missing', taskUrn: null },
   { code: 'build.bad', state: 'UNMAPPED', taskLoc: null, taskUrn: null },
@@ -117,7 +117,7 @@ describe('#1654 item 5: Defined by', () => {
   });
   it('a row with a defining Agent is unchanged, and a non-mapped row stays blank', () => {
     expect(rows[0]).not.toContain('register-defined-by-none');
-    expect(rows[0]).toContain('hrn:agent:acme.com:team');
+    expect(rows[0]).toContain('ama:agent:acme.com:team');
     expect(rows[2]).not.toContain('register-defined-by-none');
   });
 });
