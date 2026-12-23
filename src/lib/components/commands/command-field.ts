@@ -52,11 +52,11 @@ export function defaultValue(field: CommandField): CommandFieldValue {
 /**
  * Normalize a user reference typed into a `kind: 'user'` field into a form the
  * server's `effectiveAccess` / `resolveUserRef` accepts: a User id OR a
- * `hrn:user:<handle>` URN.
+ * `ama:user:<handle>` URN.
  *
- * - `@handle`            → `hrn:user:handle`   (the CLI's `@handle` shorthand)
- * - `hrn:user:handle`   → unchanged           (already qualified)
- * - `urn:user:handle`   → `hrn:user:handle`   (legacy scheme → canonical)
+ * - `@handle`            → `ama:user:handle`   (the CLI's `@handle` shorthand)
+ * - `ama:user:handle`   → unchanged           (already qualified)
+ * - `hrn:user:handle`, `urn:user:handle` → `ama:user:handle`   (another scheme → canonical)
  * - anything else        → trimmed, unchanged  (a bare id, or a handle the
  *                          caller qualified some other way)
  */

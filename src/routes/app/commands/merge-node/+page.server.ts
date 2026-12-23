@@ -129,7 +129,7 @@ export const actions: Actions = {
       if (code === 'URN_NOT_QUALIFIED') {
         return message(form, {
           type: 'error',
-          text: t('commands.merge-node.error.unqualified', 'That doesn’t look like a fully-qualified node reference. Use a node id or a hrn:node:… URN (copy it from the node’s page).'),
+          text: t('commands.merge-node.error.unqualified', 'That doesn’t look like a fully-qualified node reference. Use a node id or an ama:node:… URN (copy it from the node’s page).'),
         }, { status: 400 });
       }
       if (code === 'NODE_NOT_FOUND') {

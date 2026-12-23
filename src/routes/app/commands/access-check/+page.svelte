@@ -61,7 +61,7 @@
       kind: 'user',
       required: true,
       placeholder: t('commands.access-check.field.user.placeholder', '@handle or user id'),
-      help: t('commands.access-check.field.user.help', 'The person whose access you want to check. Use @handle, hrn:user:<handle>, or a user id.'),
+      help: t('commands.access-check.field.user.help', 'The person whose access you want to check. Use @handle, ama:user:<handle>, or a user id.'),
     },
     {
       name: 'resource',

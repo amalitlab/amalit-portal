@@ -135,7 +135,7 @@ export const actions: Actions = {
       if (code === 'URN_NOT_QUALIFIED') {
         return message(form, {
           type: 'error',
-          text: t('commands.merge-memory.error.unqualified', 'That doesn’t look like a fully-qualified memory reference. Use a memory id or a hrn:memory:… URN (copy it from the memory’s page).'),
+          text: t('commands.merge-memory.error.unqualified', 'That doesn’t look like a fully-qualified memory reference. Use a memory id or an ama:mem:… URN (copy it from the memory’s page).'),
         }, { status: 400 });
       }
       // mergeMemories doesn't map a missing memory to a clean code (unlike

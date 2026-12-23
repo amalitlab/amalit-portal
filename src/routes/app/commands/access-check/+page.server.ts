@@ -103,7 +103,7 @@ export const actions: Actions = {
             type: 'error',
             text: t(
               'commands.access-check.error.unqualified',
-              "That doesn't look like a fully-qualified reference. Use @handle or a user id for the user, and a hrn:<type>: URN (copied from the resource’s page) for the resource.",
+              "That doesn't look like a fully-qualified reference. Use @handle or a user id for the user, and an ama:<type>: URN (copied from the resource’s page) for the resource.",
             ),
           },
           { status: 400 },

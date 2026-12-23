@@ -264,8 +264,8 @@ function shapeHint(urn: string): string | null {
     // least guessable from "not found": nothing in the string says what KIND of
     // resource it names, so there is no single lookup to perform.
     return (
-      `It has no "hrn:<type>:" prefix, so it does not say what kind of resource it names. ` +
-      `A fully-qualified URN looks like "hrn:node:<org>:<memory>:<loc>" or "hrn:mem:<org>:<memory>".`
+      `It has no "ama:<type>:" prefix, so it does not say what kind of resource it names. ` +
+      `A fully-qualified URN looks like "ama:node:<org>:<memory>:<loc>" or "ama:mem:<org>:<memory>".`
     );
   }
 
