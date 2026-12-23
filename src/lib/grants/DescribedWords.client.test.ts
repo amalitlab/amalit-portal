@@ -14,7 +14,7 @@ let m: ReturnType<typeof mountComponent> | undefined;
  * one element because the block does not exist until the component has mounted; every element reads the same numbers, and the
  * component measures only its own block, so one set is enough. `beforeEach` resets it and `afterEach` restores the prototype.
  */
-const geometry = { scrollHeight: 0, clientHeight: 0, scrollWidth: 0, clientWidth: 0 };
+const geometry = { scrollHeight: 0, clientHeight: 0, scrollWidth: 0, clientWidth: 0, reads: 0 };
 /** The ResizeObservers the component made, and what each was asked. */
 const observers: Array<{ callback: () => void; observed: Element[]; disconnected: number }> = [];
 
@@ -23,8 +23,10 @@ beforeEach(() => {
   geometry.clientHeight = 0;
   geometry.scrollWidth = 0;
   geometry.clientWidth = 0;
+  geometry.reads = 0;
   observers.length = 0;
-  vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(() => geometry.scrollHeight);
+  /** `reads` counts the times the block was measured, so a test can see that nothing measures it after teardown. */
+  vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(() => { geometry.reads += 1; return geometry.scrollHeight; });
   vi.spyOn(Element.prototype, 'clientHeight', 'get').mockImplementation(() => geometry.clientHeight);
   vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockImplementation(() => geometry.scrollWidth);
   vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(() => geometry.clientWidth);
@@ -156,7 +158,7 @@ describe('DescribedWords clamped: reach and re-measuring (portal#3611)', () => {
       delete (document as unknown as Record<string, unknown>).fonts;
     });
 
-    it('is measured again when the fonts have loaded, and not after it is torn down', () => {
+    it('is measured again when the fonts have loaded', () => {
       short();
       const el = words(show({ clamp: true }));
       expect(el.hasAttribute('tabindex')).toBe(false);
@@ -164,11 +166,46 @@ describe('DescribedWords clamped: reach and re-measuring (portal#3611)', () => {
       fonts.dispatchEvent(new Event('loadingdone'));
       flushSync();
       expect(el.getAttribute('tabindex')).toBe('0');
+    });
+
+    it('stops listening to the fonts when it is torn down, and measures nothing after that', () => {
+      const removed = vi.spyOn(fonts, 'removeEventListener');
+      short();
+      show({ clamp: true });
       m!.unmount();
       m = undefined;
-      short();
+      expect(removed).toHaveBeenCalledWith('loadingdone', expect.any(Function));
+      const before = geometry.reads;
       fonts.dispatchEvent(new Event('loadingdone'));
-      expect(el.getAttribute('tabindex')).toBe('0'); // nothing listens any more: the detached block is left alone
+      expect(geometry.reads).toBe(before);
+    });
+
+    it('is measured once the fonts are ready, if they were not at mount', async () => {
+      let ready!: () => void;
+      fonts.ready = new Promise<void>((resolve) => { ready = resolve; });
+      short();
+      const el = words(show({ clamp: true }));
+      expect(el.hasAttribute('tabindex')).toBe(false);
+      overflowing();
+      ready();
+      await Promise.resolve();
+      await Promise.resolve();
+      flushSync();
+      expect(el.getAttribute('tabindex')).toBe('0');
+    });
+
+    it('fonts that become ready after it was torn down are not measured against', async () => {
+      let ready!: () => void;
+      fonts.ready = new Promise<void>((resolve) => { ready = resolve; });
+      short();
+      show({ clamp: true });
+      m!.unmount();
+      m = undefined;
+      const before = geometry.reads;
+      ready();
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(geometry.reads).toBe(before);
     });
 
     it('is measured again also where nothing observes the size', () => {
