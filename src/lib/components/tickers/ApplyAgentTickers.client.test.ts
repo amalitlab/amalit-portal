@@ -504,13 +504,13 @@ describe('ApplyAgentTickers: the refresh marker (Xavier’s ruling A, #51237)', 
     expect(marker()).toBeNull();
   });
 
-  it('is kept when the error page is for this worker spelled by its canonical URN', async () => {
+  it.each(['ama', 'hrn', 'urn'])('is kept when the error page is for this worker spelled by its URN in the %s scheme', async (scheme) => {
     asViewer('u-1');
     identity = { id: 'w-A', urn: 'ama:worker:a.com:team:gaby', appId: 'app-1', orgId: 'org-1' };
     const nav = await import('$lib/test/stubs/app-navigation');
     const { root } = await mountApply({ workerKey: 'gaby' });
     const { finish } = await submitEnhancedDeferred(root.querySelector('form')!);
-    nav.navigationHooks.onInvalidateAll = () => { mounted.pop()!.unmount(); errorAt = 'ama:worker:a.com:team:gaby'; };
+    nav.navigationHooks.onInvalidateAll = () => { mounted.pop()!.unmount(); errorAt = `${scheme}:worker:a.com:team:gaby`; };
     await finish(ok);
     await tick(2);
     expect(marker()).toMatchObject({ worker: 'gaby' });

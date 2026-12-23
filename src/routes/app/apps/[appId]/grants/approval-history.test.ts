@@ -153,3 +153,22 @@ describe('agent requester identity', () => {
     expect(html).not.toContain('private');
   });
 });
+
+// portal#3585: the holder's own card already shows its URN, so the history does not repeat it, whichever scheme either side spells.
+describe.each(["ama", "hrn", "urn"])("the holder's URN in the %s scheme", (scheme) => {
+  const worker = { id: "worker-example", name: "Requester", urn: "ama:worker:example.test:team:requester" };
+  const show = (holderUrn: string) =>
+    render(History, {
+      props: {
+        grant,
+        actors: { "WORKER:worker-example": worker },
+        holder: { id: "worker-example", name: "Requester", urn: holderUrn },
+      },
+    }).body;
+  it("is not repeated under the requesting worker, who is the holder", () => {
+    expect(show(`${scheme}:worker:example.test:team:requester`)).not.toContain('title="ama:worker:example.test:team:requester"');
+  });
+  it("is repeated when the holder is a different worker", () => {
+    expect(show(`${scheme}:worker:example.test:team:other`)).toContain('title="ama:worker:example.test:team:requester"');
+  });
+});
