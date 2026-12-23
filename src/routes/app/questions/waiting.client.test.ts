@@ -153,6 +153,39 @@ describe('answering in place', () => {
     expect(m.target.querySelector('[data-testid=question-error]')!.textContent).toContain('Only one of this question');
     expect(bodyRows(m).length).toBe(1);
   });
+  // portal#3585: the list carries one scheme and the write's answer may spell the same question in another.
+  it.each(['ama', 'hrn', 'urn'])('a refusal for the question spelled in the %s scheme shows on its panel', async (scheme) => {
+    const m = await mount(ok([row({ urn: 'ama:node:acme.com:m:q1' })]));
+    await open(m);
+    m.props.form = { kind: 'answerQuestion', ok: false, ref: `${scheme}:node:acme.com:m:q1`, error: 'Only one of this question’s deciders can do that, acting as themselves.' };
+    await tick(3);
+    expect(m.target.querySelector('[data-testid=question-error]')!.textContent).toContain('Only one of this question');
+    expect(bodyRows(m).length).toBe(1);
+  });
+  it.each(['ama', 'hrn', 'urn'])('a result with no question, for the question spelled in the %s scheme, shows on its panel', async (scheme) => {
+    const m = await mount(ok([row({ urn: 'ama:node:acme.com:m:q1' })]));
+    await open(m);
+    m.props.form = { kind: 'answerQuestion', ok: true, ref: `${scheme}:node:acme.com:m:q1`, message: 'Noted.' };
+    await tick(3);
+    expect(m.target.querySelector('[data-testid=question-status]')!.textContent).toBe('Noted.');
+  });
+  it.each(['ama', 'hrn', 'urn'])('keeps the refusal, spelled in the %s scheme, for a question that has left the list', async (scheme) => {
+    const m = await mount(ok([row({ urn: 'ama:node:acme.com:m:q1' })]));
+    await open(m);
+    const finish = await send(m, ok([]), { kind: 'answerQuestion', ok: false, ref: `${scheme}:node:acme.com:m:q1`, error: 'This question was withdrawn.' });
+    await finish();
+    m.props.data = { waiting: ok([]), impersonating: null };
+    await tick(3);
+    expect(bodyRows(m).length).toBe(1);
+    expect(m.target.querySelector('[data-testid=question-error]')!.textContent).toContain('withdrawn');
+  });
+  it('a refusal for another question does not show on this panel, in any scheme', async () => {
+    const m = await mount(ok([row({ urn: 'ama:node:acme.com:m:q1' })]));
+    await open(m);
+    m.props.form = { kind: 'answerQuestion', ok: false, ref: 'hrn:node:acme.com:m:q9', error: 'Only one of this question’s deciders can do that, acting as themselves.' };
+    await tick(3);
+    expect(m.target.querySelector('[data-testid=question-error]')!.textContent).toBe('');
+  });
   it('an answered row stays on screen, marked answered, with its undo, after a refetch drops it', async () => {
     const m = await mount(ok([row(), row({ id: 'q2', code: 'Q2', title: 'Second' })]));
     await open(m);
@@ -400,6 +433,14 @@ describe('a refusal that arrives while another question is open (portal#3109 ite
     await open(m, 0);
     expect(m.target.querySelector('[data-testid=question-error]')!.textContent).toContain('Only one of its deciders');
     expect(rowText(m, 0)).toContain('Not saved');
+  });
+  // portal#3585: the refusal is kept against the question whichever scheme the action spelled it in.
+  it.each(['ama', 'hrn', 'urn'])('marks the row "Not saved" for a refusal that spelled the question in the %s scheme', async (scheme) => {
+    const m = await mount(ok([row({ urn: 'ama:node:acme.com:m:q1' }), second()]));
+    await open(m, 0);
+    await (await send(m, ok([row({ urn: 'ama:node:acme.com:m:q1' }), second()]), { kind: 'answerQuestion', ok: false, ref: `${scheme}:node:acme.com:m:q1`, error: 'Only one of its deciders can do that.' }))();
+    expect(rowText(m, 0)).toContain('Not saved');
+    expect(rowText(m, 1)).not.toContain('Not saved');
   });
   it('clears the mark and the text when a later write on that question succeeds', async () => {
     const m = await mount(ok([row()]));

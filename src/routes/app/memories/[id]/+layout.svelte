@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { bareOrg, memParts } from '$lib/urn/memory-parts';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import LazyNodesBrowser from '$lib/components/LazyNodesBrowser.svelte';
   import NodeClassSwitch from '$lib/components/NodeClassSwitch.svelte';
@@ -84,20 +85,6 @@
   let orgPickerOpen = $state(false);
   let cloning = $state(false);
   let cloneError = $state<string | null>(null);
-
-  const bareOrg = (urn: string) => urn.replace(/^(?:ama|hrn|urn):[a-z]+:/, '');
-  function memParts(urn: string): { org: string; slug: string } {
-    const bare = urn.replace(/^(?:ama|hrn|urn):mem(?:ory)?:/, '');
-    const i = bare.indexOf('::');
-    if (i >= 0) return { org: bare.slice(0, i), slug: bare.slice(i + 2) };
-    // Legacy single-`:` URN (hrn:memory:org:slug) — org is the second-to-last
-    // segment (mirrors the settings page's legacy parsing). Avoids composing a
-    // malformed `::slug-copy` target the server would reject (PR #528 review).
-    const parts = bare.split(':');
-    return parts.length >= 2
-      ? { org: parts[parts.length - 2] ?? '', slug: parts[parts.length - 1] ?? '' }
-      : { org: '', slug: bare };
-  }
 
   // #992: Approve all (approveMemoryNodes), in its own dialog component.
   let approveAllOpen = $state(false);

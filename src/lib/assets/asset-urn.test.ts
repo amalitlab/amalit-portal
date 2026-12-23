@@ -26,7 +26,7 @@ describe('memoryUrnFromAssetUrn', () => {
   it('accepts an ama:mem:-prefixed asset urn without doubling the prefix', () => {
     // Same fallback, but with a PREFIXED Memory.urn: `${memory.urn}:assets:${id}`
     // then starts `hrn:mem:`. Stripping only `hrn:asset:` left the prefix in the
-    // memory part and composed `ama:mem:ama:mem:holger:jens` (PR #704 review,
+    // memory part and composed `hrn:mem:hrn:mem:holger:jens` (PR #704 review,
     // Copilot — reported against the SDL docstring, real against the fallback).
     expect(memoryUrnFromAssetUrn('ama:mem:holger:jens:assets:abc')).toBe('ama:mem:holger:jens');
     expect(memoryUrnFromAssetUrn('ama:memory:holger:jens:assets:abc')).toBe('ama:mem:holger:jens');

@@ -182,6 +182,26 @@ describe('App scope and source reads', () => {
 });
 
 
+describe('portal#3585: the pointer is the compiled node whichever scheme spells it', () => {
+  const compiledUrn = 'ama:node:acme.com:install:boot:workers:w:compiled';
+  const viewFor = (pointer: string | null) => {
+    const request = vi.fn()
+      .mockResolvedValueOnce({ worker: { ...worker.worker, bootPromptRef: pointer } })
+      .mockResolvedValueOnce({ installMemory: { id: 'm', urn: 'ama:mem:acme.com:install' } })
+      .mockResolvedValueOnce({ node: { id: 's', urn: 'ama:node:acme.com:install:boot:workers:w:source' } })
+      .mockResolvedValueOnce({ node: { id: 'c' } })
+      .mockResolvedValueOnce({ node: { id: 'c', urn: compiledUrn, memoryId: 'm', revision: 1, content: 'x', approvalStatus: null, lintWarnings: null } });
+    return readInstallPrompt({ request } as never, owner, false);
+  };
+  it.each(['ama', 'hrn', 'urn'])('a pointer spelled %s: matches the compiled node', async (scheme) => {
+    expect((await viewFor(`${scheme}:node:acme.com:install:boot:workers:w:compiled`)).pointerMatches).toBe(true);
+  });
+  it('a pointer at another node does not match, in any scheme', async () => {
+    expect((await viewFor('hrn:node:acme.com:install:boot:workers:w:other')).pointerMatches).toBe(false);
+    expect((await viewFor(null)).pointerMatches).toBe(false);
+  });
+});
+
 describe('compiled read availability and approval preflight', () => {
   const app = { level: 'app' as const, app: 'a', agent: 'g' };
   const identity = { app: { id: 'a', appAgents: [{ agent: { id: 'g' }, bootPromptRef: null }] } };

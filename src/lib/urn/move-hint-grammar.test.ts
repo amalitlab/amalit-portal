@@ -9,6 +9,15 @@ describe('moveHintGrammar (PR #803 review)', () => {
     );
   });
 
+  // portal#3585: one rule for the scheme. A flat value gets the canonical ama: grammar whichever scheme was typed; only a chain echoes.
+  it.each(['ama', 'hrn', 'urn'])('a flat value typed in the %s scheme gets the canonical ama: hint', (scheme) => {
+    expect(moveHintGrammar(`${scheme}:node:acme.com:docs:intro`)).toBe(MOVE_HINT_GRAMMAR_V2);
+    expect(MOVE_HINT_GRAMMAR_V2.startsWith('ama:node:')).toBe(true);
+  });
+  it.each(['ama', 'hrn', 'urn'])('a chain typed in the %s scheme gets its own prefix back, scheme included', (scheme) => {
+    expect(moveHintGrammar(`${scheme}:node:acme::billing::system::review:sort`)).toBe(`${scheme}:node:acme::billing::system::<loc>`);
+  });
+
   it('falls back to v2 for an absent or empty value rather than throwing', () => {
     // The field starts empty and the hint renders beside it; a crash here would
     // take the node page down for a cosmetic string.

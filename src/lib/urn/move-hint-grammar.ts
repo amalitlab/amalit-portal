@@ -43,6 +43,17 @@
  * `hrn:node:acme::billing::system::<loc>`. That is arity-proof by construction
  * and is a real example rather than a template — which is what makes it usable
  * for the case it exists to serve.
+ *
+ * ## One rule for the scheme (portal#3585)
+ *
+ * The library writes `ama:` and still reads `hrn:` and `urn:` (portal#3577), so
+ * the scheme in the hint is decided the same way in both cases: **the hint
+ * speaks `ama:` unless it is echoing the value, and it echoes the value only for
+ * a chain.** A flat value gets the canonical `ama:node:<root>:<memory>:<loc>`
+ * whichever scheme was typed. A chain gets its own prefix back, scheme included,
+ * because the echo is what keeps the example arity-proof and a rewrite of the
+ * prefix would be a second thing for the reader to compare. Pinned per scheme in
+ * `move-hint-grammar.test.ts`.
  */
 export const MOVE_HINT_GRAMMAR_V2 = 'ama:node:<root>:<memory>:<loc>';
 

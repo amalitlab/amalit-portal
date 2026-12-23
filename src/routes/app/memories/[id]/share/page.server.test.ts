@@ -308,13 +308,14 @@ describe('#3342 end time — updateShareEnd', () => {
   it.each(['ama', 'urn'])('finds the share by a grantee URN spelled in the %s scheme (portal#3577)', async (scheme) => {
     await call({ endsAt: FUTURE, granteeRef: `${scheme}:user:ada` });
     const [, vars] = mockRequest.mock.calls[1]! as [unknown, Record<string, unknown>];
-    expect(vars).toHaveProperty('role', 'writer');
+    // The write names the grantee the form named, and the role of the share found under that spelling (portal#3585).
+    expect(vars).toMatchObject({ memoryRef: 'mem-canonical', granteeRef: `${scheme}:user:ada`, role: 'writer' });
   });
 
   it('finds the share by the grantee’s URN too, and refuses when the memory has no shares list (#3459)', async () => {
     await call({ endsAt: FUTURE, granteeRef: 'hrn:user:ada' });
     const [, vars] = mockRequest.mock.calls[1]! as [unknown, Record<string, unknown>];
-    expect(vars).toHaveProperty('role', 'writer');
+    expect(vars).toMatchObject({ memoryRef: 'mem-canonical', granteeRef: 'hrn:user:ada', role: 'writer' });
     mockRequest.mockReset();
     mockRequest.mockResolvedValueOnce({ memory: { ...memory(), shares: undefined } });
     const { actions } = await importMod();

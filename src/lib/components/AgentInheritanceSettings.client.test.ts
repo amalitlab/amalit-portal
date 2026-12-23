@@ -108,6 +108,13 @@ it('resolves and keeps a failed draft, scoped to the base form', async () => {
   expect((baseForm(root).textContent ?? '').match(/Peer Agent/g)).toHaveLength(2);
   expect(root.querySelector('#agent-base-error')!.closest('form')?.getAttribute('action')).toBe('?/setBase');
 });
+// portal#3585: the candidates carry `ama:` URNs; a failed draft may come back in any of the three schemes and is still that candidate.
+it.each(['ama', 'hrn', 'urn'])('resolves a failed draft spelled in the %s scheme to its candidate', async (scheme) => {
+  const p = await props();
+  p.actionData = { form: { ...p.baseForm, data: { ...p.baseForm.data, baseRef: `${scheme}:agent:example.com:peer` }, message: { type: 'error', text: 'refused' } } };
+  const root = await mount(p);
+  expect((baseForm(root).textContent ?? '').match(/Peer Agent/g)).toHaveLength(2);
+});
 it('does not carry a pick to another Agent', async () => {
   const p = reactiveProps(await props());
   const root = await mount(p);
