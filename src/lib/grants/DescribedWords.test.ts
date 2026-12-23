@@ -9,7 +9,12 @@ const html = (props: Record<string, unknown>) => render(DescribedWords, { props:
 
 describe('DescribedWords as server-rendered', () => {
   // The page also holds other elements; the stop is the blockquote's own attribute, so that is what is read.
-  const blockquote = (body: string) => body.match(/<blockquote\b[^>]*>/)?.[0] ?? '';
+  // A page with no blockquote would make every "not a tab stop" assertion pass on an empty string, so the match is required.
+  const blockquote = (body: string) => {
+    const tag = body.match(/<blockquote\b[^>]*>/)?.[0];
+    expect(tag, 'the page has a blockquote').toBeDefined();
+    return tag as string;
+  };
 
   it('a clamped block is a tab stop until it has been measured', () => {
     expect(blockquote(html({ clamp: true }))).toContain('tabindex="0"');

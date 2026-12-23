@@ -35,13 +35,12 @@ try {
               document.head.append(style);
               document.documentElement.classList.toggle('dark', theme === 'dark');
               document.body.className = theme === 'dark' ? 'bg-zinc-900' : 'bg-white';
-              const { mount } = await import('/node_modules/.vite/deps/svelte.js').catch(() => import('svelte'));
-              const Comp = (await import('/src/lib/grants/DescribedWords.svelte')).default;
+              const { mountDescribedWords } = await import('/src/lib/test/fixtures/described-words-harness.ts');
               document.body.innerHTML =
-                `<button id="before">Before</button><div id="scroll" style="overflow:auto;width:${args.width}px"><table class="table-fixed w-full"><tbody><tr>` +
+                `<button id="before">Before</button><div id="scroll" style="overflow:auto;margin-top:40px;width:${args.width}px"><table class="table-fixed w-full"><tbody><tr>` +
                 `<td id="cell" class="relative overflow-hidden [overflow-wrap:anywhere] border-r ${args.padding}"><div id="host" class="min-w-0 max-w-full [overflow-wrap:anywhere]"></div></td>` +
                 `</tr></tbody></table></div><button id="after">After</button>`;
-              mount(Comp, { target: document.getElementById('host'), props: { words: args.words, caption: false, explain: false, clamp: true, rowLabel: 'Acme, requested 21 Dec 2026' } });
+              mountDescribedWords(document.getElementById('host'), { words: args.words, rowLabel: 'Acme, requested 21 Dec 2026' });
               await new Promise((r) => setTimeout(r, 250));
             },
             { css, theme, args },
@@ -76,17 +75,29 @@ try {
     const el = document.querySelector('[data-testid="described-words"]');
     return { tabindex: el.getAttribute('tabindex'), focused: document.activeElement === el, scrollH: el.scrollHeight, clientH: el.clientHeight };
   });
+  // The cell clips at its padding box (inside its border), so that is the box the ring must lie in.
   const ringInside = (page) => page.evaluate(() => {
     const el = document.querySelector('[data-testid="described-words"]');
-    const cell = document.getElementById('cell').getBoundingClientRect();
+    const cellEl = document.getElementById('cell');
+    const cell = cellEl.getBoundingClientRect();
+    const pad = { left: cell.left + cellEl.clientLeft, top: cell.top + cellEl.clientTop };
+    pad.right = pad.left + cellEl.clientWidth;
+    pad.bottom = pad.top + cellEl.clientHeight;
     const cs = getComputedStyle(el);
     const r = el.getBoundingClientRect();
     const grow = parseFloat(cs.outlineWidth) + parseFloat(cs.outlineOffset);
     return {
       outline: `${cs.outlineStyle} ${cs.outlineWidth} offset ${cs.outlineOffset}`,
-      inside: r.left - grow >= cell.left && r.top - grow >= cell.top && r.right + grow <= cell.right && r.bottom + grow <= cell.bottom,
+      inside: r.left - grow >= pad.left && r.top - grow >= pad.top && r.right + grow <= pad.right && r.bottom + grow <= pad.bottom,
+      // Two 1x1 points for the pixel probe: on the ring (above the block, between its offset and its width), and plain page.
+      ring: { x: Math.floor(r.left) + 20, y: Math.floor(r.top) - 3 },
+      plain: { x: Math.floor(r.left) + 20, y: Math.floor(r.top) - 14 },
     };
   });
+  /** One pixel of the page as it is painted, as the PNG's bytes: two equal pixels are equal bytes. */
+  const pixel = async (page, { x, y }) => (await page.screenshot({ clip: { x, y, width: 1, height: 1 } })).toString('base64');
+  /** Is the ring painted, as opposed to clipped away: the pixel on it differs from plain page. */
+  const ringPainted = async (page, ring) => (await pixel(page, ring.ring)) !== (await pixel(page, ring.plain));
 
   for (const theme of ['light', 'dark']) {
     // 1. The ring lies inside the padding of a cell that clips. The control: a cell with no padding does cut it, so the check can fail.
@@ -99,6 +110,7 @@ try {
       console.log(`${theme}/ring: ${JSON.stringify(ring)}`);
       assert.match(ring.outline, /^solid 2px offset 2px$/, `${theme}: the ring is one 2px ring offset 2px`);
       assert(ring.inside, `${theme}: the ring is cut off by the cell that clips`);
+      assert(await ringPainted(page, ring), `${theme}: the pixel on the ring is the page's own, so the ring is not painted`);
     });
     await leg(`${theme}/ring/no padding (control)`, theme, { padding: 'px-0 py-0', width: 300, words: LONG }, async (page) => {
       await page.keyboard.press('Tab');
@@ -106,7 +118,12 @@ try {
       const ring = await ringInside(page);
       console.log(`${theme}/ring control: ${JSON.stringify(ring)}`);
       assert(!ring.inside, `${theme}: the control (a cell with no padding) must cut the ring, or the check proves nothing`);
+      assert(!(await ringPainted(page, ring)), `${theme}: the control's ring must be clipped away in Chromium, or the arithmetic above proves nothing`);
     });
+  }
+
+  // The theme has no effect on layout, so the resize and focus legs run once.
+  for (const theme of ['light']) {
 
     // 2. A real column resize: a block that fits is no stop; narrowed so that it wraps past the clamp it becomes one; widened it stops.
     await leg(`${theme}/resize`, theme, { padding: 'px-4 py-2.5', width: 600, words: 'Read the Sentry logs of the project and then the traces\n'.repeat(4) }, async (page) => {
