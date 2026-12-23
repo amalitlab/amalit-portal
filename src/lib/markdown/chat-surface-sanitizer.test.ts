@@ -590,7 +590,7 @@ describe('chat surfaces sanitize renderChatMarkdown through one helper', () => {
       ['a list name in a destructured parameter', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href']; const g = ({ ALLOWED_TAGS }) => ALLOWED_TAGS;", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
       ['a list name in a destructured declaration', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href']; function g(cfg) { const { ALLOWED_TAGS } = cfg; return ALLOWED_TAGS; }", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
       ['a list name as a rest parameter', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href']; const g = (...ALLOWED_TAGS) => ALLOWED_TAGS;", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
-      ['a list name as a catch parameter', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href']; try { x(); } catch (ALLOWED_TAGS) { y(ALLOWED_TAGS); }", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
+      ['a list name as a catch parameter', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href']; try { x(); } catch (ALLOWED_TAGS) { }", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
       ['a list name that is also a class', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href']; function h() { class ALLOWED_ATTR {} return ALLOWED_ATTR; }", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
       ['a list name that is also a parameter', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href']; const g = (ALLOWED_ATTR) => ALLOWED_ATTR;", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
     ])('refuses: %s', (_n, decls, cfg) => {
