@@ -27,6 +27,28 @@
   const unopenable = () => t('grants.mine.app.unopenable', "An App you can't open");
   const unloaded = () => t('grants.mine.app.unavailable', 'App details could not be loaded');
   const appLabel = (g: MyGrant) => g.app?.name ?? (g.appStatus === 'unavailable' ? unloaded() : unopenable());
+  // portal#3605: what tells one described block from the next to a screen reader: the App, and when the grant was requested.
+  // Two grants of one App can be requested in the same minute (an install asks for several at once), so a name that repeats is
+  // numbered in the page order; a grant with no readable request time is named by its App alone.
+  const rowLabelBase = (g: MyGrant) => {
+    const at = ms(g.createdAt);
+    return at === null ? appLabel(g) : t('grants.mine.described.row', '{app}, requested {date}', { app: appLabel(g), date: shortDate(at) });
+  };
+  const rowLabels = $derived.by(() => {
+    const described = grants.filter(isDescribed).map((g) => ({ id: g.id, base: rowLabelBase(g) }));
+    const total = new Map<string, number>();
+    for (const r of described) total.set(r.base, (total.get(r.base) ?? 0) + 1);
+    const seen = new Map<string, number>();
+    return new Map(
+      described.map((r) => {
+        const of = total.get(r.base) ?? 1;
+        if (of < 2) return [r.id, r.base] as const;
+        const n = (seen.get(r.base) ?? 0) + 1;
+        seen.set(r.base, n);
+        return [r.id, t('grants.mine.described.row-nth', '{label} ({n} of {of})', { label: r.base, n, of })] as const;
+      }),
+    );
+  });
   const shortDate = (v: number) => new Date(v).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
     const ms = (iso: string | null) => {
     const v = iso ? new Date(iso).getTime() : NaN;
@@ -140,7 +162,7 @@
           <!-- A date wraps at its spaces only (blind review, #2515): `anywhere` would split a time mid-digit in a narrowed column. -->
           <span class="block min-w-0 max-w-full">{cellText(cell.getValue(), fmt[cell.column.id])}</span>
         {:else if cell.column.id === 'values' && isDescribed(g)}
-          <div class="min-w-0 max-w-full [overflow-wrap:anywhere]"><DescribedWords words={describedWords(g)} caption={false} explain={false} clamp /></div>
+          <div class="min-w-0 max-w-full [overflow-wrap:anywhere]"><DescribedWords words={describedWords(g)} caption={false} explain={false} clamp rowLabel={rowLabels.get(g.id)} /></div>
         {:else if cell.column.id === 'uses'}
           <span class="block min-w-0 max-w-full">{g.useCount}{#if g.maxUses != null}<span class="block text-xs text-zinc-600 dark:text-zinc-400">{t('grants.mine.uses-left', '{left} left', { left: Math.max(g.maxUses - g.useCount, 0) })}</span>{/if}</span>
         {:else if cell.column.id === 'action'}

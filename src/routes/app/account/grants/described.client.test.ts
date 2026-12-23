@@ -41,6 +41,48 @@ describe('a described grant on My grants', () => {
   });
 });
 
+describe('several described grants on My grants', () => {
+  it('each block is named by its own row, so a screen reader hears them apart (portal#3605)', () => {
+    const app = { id: 'app-1', name: 'Acme', urn: 'hrn:app:acme' };
+    const rows = [
+      grant({ id: 'g1', action: 'act.described', values: { act: 'first words' }, app, appStatus: 'ok', createdAt: '2026-12-20T09:00:00Z' }),
+      grant({ id: 'g2', action: 'act.described', values: { act: 'second words' }, app, appStatus: 'ok', createdAt: '2026-12-21T09:00:00Z' }),
+    ];
+    m = mountComponent(Page as never, { data: { unavailable: false, grants: rows } } as never);
+    const names = [...m.target.querySelectorAll('[data-testid="described-words"]')].map((el) => el.getAttribute('aria-label'));
+    expect(names).toHaveLength(2);
+    for (const n of names) expect(n).toMatch(/^Described in words: Acme, requested /);
+    expect(names[0]).not.toBe(names[1]);
+  });
+});
+
+describe('described grants whose row names would otherwise be the same (portal#3605, LOCAL F1 and BLIND F5)', () => {
+  const app = { id: 'app-1', name: 'Acme', urn: 'hrn:app:acme' };
+  const described = (id: string, over: Record<string, unknown> = {}) =>
+    grant({ id, action: 'act.described', values: { act: `words of ${id}` }, app, appStatus: 'ok', createdAt: '2026-12-21T09:00:00Z', ...over });
+  const namesOf = (rows: unknown[]) => {
+    m = mountComponent(Page as never, { data: { unavailable: false, grants: rows } } as never);
+    return [...m.target.querySelectorAll('[data-testid="described-words"]')].map((el) => el.getAttribute('aria-label'));
+  };
+
+  it('two grants of one App requested in the same minute still get different names, numbered in the page order', () => {
+    const names = namesOf([described('g1'), described('g2')]);
+    expect(names[0]).toMatch(/^Described in words: Acme, requested .+ \(1 of 2\)$/);
+    expect(names[1]).toMatch(/^Described in words: Acme, requested .+ \(2 of 2\)$/);
+  });
+
+  it('a name that is already unique is left as it is, and a grant that is not described is not counted', () => {
+    const names = namesOf([described('g1'), described('g2', { createdAt: '2026-12-22T09:00:00Z' }), grant({ id: 'g3', app, appStatus: 'ok', createdAt: '2026-12-21T09:00:00Z' })]);
+    expect(names).toHaveLength(2);
+    for (const n of names) expect(n).not.toMatch(/\d of \d/);
+  });
+
+  it('a grant with no readable request time is named by its App alone, not "Invalid Date"', () => {
+    const names = namesOf([described('g1', { createdAt: 'not a date' })]);
+    expect(names).toEqual(['Described in words: Acme']);
+  });
+});
+
 describe('a described grant whose words cannot be read', () => {
   it('says so in the cell instead of showing JSON', () => {
     const t = mount({ action: 'act.described', values: { act: 5 } });
