@@ -115,12 +115,48 @@ export function unsanitizedUses(source: string): string[] {
   // A name bound more than once in the file (a redeclaration, a shadowing local, a parameter, a function of that name)
   // cannot be resolved by name alone: it resolves to nothing, and the config that uses it is refused.
   const bindings = new Map<string, number>();
-  const bind = (id: Node | undefined) => {
-    if (id?.type === 'Identifier') bindings.set((id as unknown as { name: string }).name, (bindings.get((id as unknown as { name: string }).name) ?? 0) + 1);
+  // A name used as anything but a config value (a method call or index write on it, an assignment to it, an
+  // argument handed to a function) can change the list after its declaration, so what was read at the const is not
+  // what the sanitizer sees: it resolves to nothing too (#3610).
+  const touched = new Set<string>();
+  const touch = (v: Node | undefined) => {
+    if (v?.type === 'Identifier') touched.add((v as unknown as { name: string }).name);
+  };
+  // Every name a pattern binds: a plain name, a default (`a = 1`), a rest (`...a`), an object or array pattern.
+  const bind = (pattern: Node | null | undefined): void => {
+    if (!pattern) return;
+    const p = pattern as unknown as { name?: string; left?: Node; argument?: Node; value?: Node; properties?: Node[]; elements?: Array<Node | null> };
+    switch (pattern.type) {
+      case 'Identifier':
+        bindings.set(p.name!, (bindings.get(p.name!) ?? 0) + 1);
+        break;
+      case 'AssignmentPattern':
+        bind(p.left);
+        break;
+      case 'RestElement':
+        bind(p.argument);
+        break;
+      case 'ObjectPattern':
+        for (const prop of p.properties ?? []) bind(prop.type === 'RestElement' ? prop : (prop as unknown as { value: Node }).value);
+        break;
+      case 'ArrayPattern':
+        for (const el of p.elements ?? []) bind(el);
+        break;
+    }
   };
   walk(ast, (n, parent) => {
     if (n.type === 'VariableDeclarator') bind(n.id as Node);
-    if (n.type === 'FunctionDeclaration') bind(n.id as Node);
+    if (n.type === 'FunctionDeclaration' || n.type === 'FunctionExpression' || n.type === 'ClassDeclaration' || n.type === 'ClassExpression') bind(n.id as Node);
+    if (n.type === 'MemberExpression') touch(n.object as Node);
+    if (n.type === 'AssignmentExpression') {
+      touch(n.left as Node);
+      if ((n.left as Node).type === 'MemberExpression') touch(((n.left as unknown as { object: Node }).object));
+    }
+    if (n.type === 'UpdateExpression') touch(n.argument as Node);
+    if (n.type === 'CallExpression') for (const a of n.arguments as Node[]) touch(a);
+    if (n.type === 'CatchClause') bind(n.param as Node);
+    // an import binds a name too: an inner const of the same name would otherwise be the only binding the guard saw
+    if (n.type === 'ImportSpecifier' || n.type === 'ImportDefaultSpecifier' || n.type === 'ImportNamespaceSpecifier') bind((n as unknown as { local: Node }).local);
     if (n.type === 'FunctionDeclaration' || n.type === 'FunctionExpression' || n.type === 'ArrowFunctionExpression') {
       for (const param of n.params as Node[]) bind(param);
     }
@@ -133,7 +169,7 @@ export function unsanitizedUses(source: string): string[] {
     if (!v) return null;
     if (v.type !== 'Identifier') return v;
     const name = (v as unknown as { name: string }).name;
-    return bindings.get(name) === 1 ? (constInits.get(name) ?? null) : null;
+    return bindings.get(name) === 1 && !touched.has(name) ? (constInits.get(name) ?? null) : null;
   };
   const stringList = (v: Node | null): string[] | null => {
     if (!v || v.type !== 'ArrayExpression') return null;
@@ -145,7 +181,7 @@ export function unsanitizedUses(source: string): string[] {
     return out;
   };
   const FORBIDDEN_TAGS = ['script', 'style', 'img', 'svg', 'math', 'form', 'input', 'button', 'select', 'textarea', 'iframe', 'object', 'embed', 'link', 'meta', 'base', 'noscript', 'template', 'video', 'audio', 'source', 'picture'];
-  const UNSAFE_URI_SAMPLES = ['javascript:alert(1)', 'JaVaScRiPt:alert(1)', ' javascript:alert(1)', 'java\tscript:alert(1)', 'data:text/html,x', 'vbscript:msgbox(1)', 'file:///etc/passwd', '//evil.example/x', '/\\evil.example/x', ''];
+  const UNSAFE_URI_SAMPLES = ['javascript:alert(1)', 'JaVaScRiPt:alert(1)', ' javascript:alert(1)', 'java\tscript:alert(1)', 'data:text/html,x', 'data:image/svg+xml,x', 'blob:https://x/y', 'javascript:void(0)', 'javascript:', 'vbscript:msgbox(1)', 'file:///etc/passwd', '//evil.example/x', '/\\evil.example/x', ''];
   const SAFE_URI_SAMPLES = ['https://example.com/x', 'http://example.com', 'mailto:a@b.co', '/app/u/x', '#section'];
   const URI_SAFE_NUMERIC_ATTRS = ['colspan', 'rowspan'];
   const FORBIDDEN_ATTRS = ['style', 'class', 'id', 'name', 'src', 'srcset', 'action', 'formaction', 'form', 'target', 'data'];
@@ -180,12 +216,13 @@ export function unsanitizedUses(source: string): string[] {
       // for (web, mail, a portal path, a fragment) still do
       let compiled: RegExp;
       try {
-        compiled = new RegExp(re.regex.pattern, re.regex.flags);
+        compiled = new RegExp(re.regex.pattern, re.regex.flags); // both loops stop at the first hit, so a g or y flag's lastIndex never matters
       } catch {
         return false;
       }
       if (UNSAFE_URI_SAMPLES.some((u) => compiled.test(u))) return false;
-      if (!SAFE_URI_SAMPLES.every((u) => compiled.test(u))) return false;
+      // a pattern may be narrower than the default (https only), but it must allow some scheme: the empty set is refused
+      if (!SAFE_URI_SAMPLES.some((u) => compiled.test(u))) return false;
     }
     return true;
   };
@@ -541,13 +578,36 @@ describe('chat surfaces sanitize renderChatMarkdown through one helper', () => {
       ['a URI pattern that matches everything', "const ALLOWED_TAGS = ['a']; const ALLOWED_ATTR = ['href']; const RE = /^/;", '{ ALLOWED_TAGS, ALLOWED_ATTR, ALLOWED_URI_REGEXP: RE }'],
       ['a URI pattern that names javascript: among others', "const ALLOWED_TAGS = ['a']; const ALLOWED_ATTR = ['href']; const RE = /^https:|javascript:/i;", '{ ALLOWED_TAGS, ALLOWED_ATTR, ALLOWED_URI_REGEXP: RE }'],
       ['a URI pattern that matches any first character', "const ALLOWED_TAGS = ['a']; const ALLOWED_ATTR = ['href']; const RE = /^[\\s\\S]/;", '{ ALLOWED_TAGS, ALLOWED_ATTR, ALLOWED_URI_REGEXP: RE }'],
+      ['a URI pattern that also allows data:image/', "const ALLOWED_TAGS = ['a']; const ALLOWED_ATTR = ['href']; const RE = /^(?:https:|data:image\\/)/i;", '{ ALLOWED_TAGS, ALLOWED_ATTR, ALLOWED_URI_REGEXP: RE }'],
+      ['a URI pattern that also allows blob:', "const ALLOWED_TAGS = ['a']; const ALLOWED_ATTR = ['href']; const RE = /^(?:https:|blob:)/i;", '{ ALLOWED_TAGS, ALLOWED_ATTR, ALLOWED_URI_REGEXP: RE }'],
+      ['a URI pattern that also allows javascript:void(0)', "const ALLOWED_TAGS = ['a']; const ALLOWED_ATTR = ['href']; const RE = /^(?:https:|javascript:void)/i;", '{ ALLOWED_TAGS, ALLOWED_ATTR, ALLOWED_URI_REGEXP: RE }'],
       ['a URI pattern that allows no scheme at all', "const ALLOWED_TAGS = ['a']; const ALLOWED_ATTR = ['href']; const RE = /^nothing$/;", '{ ALLOWED_TAGS, ALLOWED_ATTR, ALLOWED_URI_REGEXP: RE }'],
+      ['a plain ADD_TAGS key', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href'];", "{ ALLOWED_TAGS, ALLOWED_ATTR, ADD_TAGS: ['form'] }"],
+      ['a plain ADD_ATTR key', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href'];", "{ ALLOWED_TAGS, ALLOWED_ATTR, ADD_ATTR: ['style'] }"],
+      ['a list changed in place (push)', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href']; ALLOWED_TAGS.push('form');", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
+      ['a list changed in place (index write)', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href']; ALLOWED_ATTR[0] = 'style';", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
+      ['a list handed to a function', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href']; widen(ALLOWED_TAGS);", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
+      ['a list declared with let', "let ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href'];", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
       ['an exemption from the URI check for href', "const ALLOWED_TAGS = ['a']; const ALLOWED_ATTR = ['href'];", "{ ALLOWED_TAGS, ALLOWED_ATTR, ADD_URI_SAFE_ATTR: ['href'] }"],
       ['a list name redeclared in an inner scope', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href']; function other() { const ALLOWED_TAGS = ['p', 'form']; return ALLOWED_TAGS; }", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
+      ['a list name with a default parameter', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href']; const g = (ALLOWED_TAGS = ['p', 'form']) => ALLOWED_TAGS;", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
+      ['a list name in a destructured parameter', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href']; const g = ({ ALLOWED_TAGS }) => ALLOWED_TAGS;", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
+      ['a list name in a destructured declaration', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href']; function g(cfg) { const { ALLOWED_TAGS } = cfg; return ALLOWED_TAGS; }", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
+      ['a list name as a rest parameter', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href']; const g = (...ALLOWED_TAGS) => ALLOWED_TAGS;", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
+      ['a list name as a catch parameter', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href']; try { x(); } catch (ALLOWED_TAGS) { }", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
+      ['a list name that is also a class', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href']; function h() { class ALLOWED_ATTR {} return ALLOWED_ATTR; }", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
+      ['a list name that is imported and also a const in an inner scope', "import { ALLOWED_TAGS } from './lists'; const ALLOWED_ATTR = ['href']; function other() { const ALLOWED_TAGS = ['p']; return ALLOWED_TAGS; }", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
+      ['a list name in an array pattern', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href']; function g(cfg) { const [ALLOWED_TAGS] = cfg; return ALLOWED_TAGS; }", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
+      ['a const list assigned again', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href']; ALLOWED_TAGS = ['p', 'form'];", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
       ['a list name that is also a parameter', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href']; const g = (ALLOWED_ATTR) => ALLOWED_ATTR;", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
     ])('refuses: %s', (_n, decls, cfg) => {
       const lib = `import DOMPurify from 'dompurify';\nimport { renderChatMarkdown } from '$lib/markdown/chat-markdown';\n${decls}`;
       expect(unsanitizedUses(wrap(`${lib}\nconst f = (t) => DOMPurify.sanitize(renderChatMarkdown(t), ${cfg});`)).length).toBeGreaterThan(0);
+    });
+
+    it('accepts a narrower profile: https links only', () => {
+      const lib = `import DOMPurify from 'dompurify';\nimport { renderChatMarkdown } from '$lib/markdown/chat-markdown';\nconst ALLOWED_TAGS = ['a'];\nconst ALLOWED_ATTR = ['href'];\nconst RE = /^https:/i;`;
+      expect(unsanitizedUses(wrap(`${lib}\nconst f = (t) => DOMPurify.sanitize(renderChatMarkdown(t), { ALLOWED_TAGS, ALLOWED_ATTR, ALLOWED_URI_REGEXP: RE });`))).toEqual([]);
     });
 
     it('accepts the task description profile: web, mail, portal and fragment links only, span counts exempt', () => {
