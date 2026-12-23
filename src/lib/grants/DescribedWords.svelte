@@ -11,21 +11,43 @@
     rowLabel,
   }: { words: string | null; caption?: boolean; explain?: boolean; clamp?: boolean; rowLabel?: string } = $props();
 
-  // portal#3605: a clamped block is a tab stop only while there is something to scroll. It starts as one (the server render has
-  // no layout), so the words of a block that overflows are never out of a keyboard user's reach; the page then measures it and
-  // drops the stop of a short block, and measures again whenever its size changes (a resized column, a wrapped line).
+  // portal#3605 / #3611: a clamped block is a tab stop only while there is something to scroll, so that the words of a block that
+  // overflows are never out of a keyboard user's reach (hrn:node:hadronmemory.com:specs:cor:acl:140:02, WCAG 2.1.1).
+  //
+  // `needsStop` means "assume the block must be reachable until it has been measured": it starts true (the server render has no
+  // layout), the page then measures the block and drops the stop of one that fits. It is measured again whenever its size changes
+  // (a resized column, a wrapped line), when the fonts have loaded (a late font can change the content and not the size of the
+  // box, which the observer cannot see), and when the words change.
+  //
+  // Both directions are measured: `overflow-y-auto` makes the x axis auto too, so a line that cannot break would scroll sideways.
+  // Whole pixels are compared. A fraction of a pixel of overflow hides less than a line of text, so no words, and is no reason for a stop.
+  //
+  // A block that has focus keeps its stop (decision, #3611): dropping the tabindex under the focus makes a browser move focus to the
+  // body, and a keyboard user who was scrolling the words loses their place. The stop goes when focus leaves the block. Reach is
+  // not lost either way, because a block that overflows is always a stop.
   let block = $state<HTMLElement | null>(null);
-  let overflows = $state(true);
+  let needsStop = $state(true);
+  let focused = $state(false);
   $effect(() => {
     if (!clamp || !block) return;
     void words;
     const el = block;
-    const measure = () => { overflows = el.scrollHeight > el.clientHeight; };
+    let live = true;
+    const measure = () => {
+      if (!live) return;
+      needsStop = el.scrollHeight > el.clientHeight || el.scrollWidth > el.clientWidth;
+    };
     measure();
-    if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure);
+    observer?.observe(el);
+    const fonts = typeof document === 'undefined' ? undefined : document.fonts;
+    fonts?.addEventListener?.('loadingdone', measure);
+    void fonts?.ready?.then(measure);
+    return () => {
+      live = false;
+      observer?.disconnect();
+      fonts?.removeEventListener?.('loadingdone', measure);
+    };
   });
 </script>
 
@@ -41,7 +63,9 @@
       bind:this={block}
       data-testid="described-words"
       dir="auto"
-      tabindex={clamp && overflows ? 0 : undefined}
+      tabindex={clamp && (needsStop || focused) ? 0 : undefined}
+      onfocus={() => (focused = true)}
+      onblur={() => (focused = false)}
       aria-label={clamp ? (rowLabel ? t('grants.described.label.row', 'Described in words: {row}', { row: rowLabel }) : t('grants.described.label', 'Described in words')) : undefined}
       class="m-0 {clamp ? 'max-h-32 overflow-y-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-500' : ''} whitespace-pre-wrap break-words border-l-2 border-zinc-300 pl-3 text-zinc-900 [unicode-bidi:isolate] dark:border-zinc-600 dark:text-white">{words}</blockquote>
   {/if}

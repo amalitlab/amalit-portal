@@ -279,6 +279,11 @@ jobs:
       - name: Authored text stays inside its box
         run: pnpm test:authored-text-layout
 
+      # portal#3611: the clamped block of described words in a table cell that clips: its focus ring is not cut off, a real resize
+      # makes it a tab stop or not, and focus is not lost when it stops overflowing (real Vite, real Chromium).
+      - name: Described words ring, resize and focus
+        run: pnpm test:described-words-layout
+
       # portal#3582: a Vite re-optimisation reload while a layout fixture opens is survived (real Vite, real Chromium).
       - name: Check the reload guard survives a reload while a fixture opens
         run: pnpm test:vite-reload-survival
