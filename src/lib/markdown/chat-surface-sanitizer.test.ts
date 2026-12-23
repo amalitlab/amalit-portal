@@ -17,6 +17,13 @@
  * the only argument of the file's own `sanitizeChatHtml(...)`, or a call assigned to a const whose single
  * use is that argument. Anything else (a call inside a larger expression, the function passed around
  * uncalled, a namespace import) must be reviewed by hand, so the guard refuses it rather than guess.
+ *
+ * It is a best-effort tripwire, not a proof (#3618). The list names in a sanitize config are resolved by NAME, in
+ * one file, with no scope analysis, so it errs both ways, and each way is pinned below ("known limits"):
+ *  - it fails closed with false positives: a harmless read such as `ALLOWED_TAGS.includes('p')`, or a config handed
+ *    over as a variable instead of written in the call, is refused and has to be rewritten or reviewed by hand;
+ *  - it can be bypassed: a list reached through an alias (`const A = ALLOWED_TAGS`) or returned from a function
+ *    is changed where the name is not seen. Review catches those; do not read a green run as a security proof.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -603,6 +610,47 @@ describe('chat surfaces sanitize renderChatMarkdown through one helper', () => {
     ])('refuses: %s', (_n, decls, cfg) => {
       const lib = `import DOMPurify from 'dompurify';\nimport { renderChatMarkdown } from '$lib/markdown/chat-markdown';\n${decls}`;
       expect(unsanitizedUses(wrap(`${lib}\nconst f = (t) => DOMPurify.sanitize(renderChatMarkdown(t), ${cfg});`)).length).toBeGreaterThan(0);
+    });
+
+    // portal#3618: what the by-name check refuses although it is harmless, what it accepts although it is not, and the
+    // import forms the guard shares one refusal branch for. A change that makes one of these flip is a decision, not a fix.
+    describe('known limits (best-effort)', () => {
+      const lib = `import DOMPurify from 'dompurify';\nimport { renderChatMarkdown } from '$lib/markdown/chat-markdown';\nconst ALLOWED_ATTR = ['href'];`;
+      const run = (extra: string, cfg = '{ ALLOWED_TAGS, ALLOWED_ATTR }') =>
+        unsanitizedUses(wrap(`${lib}\nconst ALLOWED_TAGS = ['p'];\n${extra}\nconst f = (t) => DOMPurify.sanitize(renderChatMarkdown(t), ${cfg});`));
+
+      it('accepts the plain narrowing profile', () => {
+        expect(run('')).toEqual([]);
+      });
+      it('refuses a harmless read of a list by method (a false positive: the name is touched)', () => {
+        expect(run("const has = ALLOWED_TAGS.includes('p');").length).toBeGreaterThan(0);
+      });
+      it('refuses a config passed as a variable (a false positive: only an object written in the call is read)', () => {
+        const refused = unsanitizedUses(wrap(`${lib}\nconst ALLOWED_TAGS = ['p'];\nconst cfg = { ALLOWED_TAGS, ALLOWED_ATTR };\nconst f = (t) => DOMPurify.sanitize(renderChatMarkdown(t), cfg);`));
+        expect(refused.length).toBeGreaterThan(0);
+      });
+      it('accepts a list changed through an alias (a bypass: the alias is touched, the list is not)', () => {
+        expect(run("const alias = ALLOWED_TAGS;\nalias.push('form');")).toEqual([]);
+      });
+      it('accepts a list handed out by a function and changed there (a bypass)', () => {
+        expect(run("const list = () => ALLOWED_TAGS;\nlist().push('form');")).toEqual([]);
+      });
+    });
+
+    describe('the import forms the sanitizer and renderer share one refusal branch for', () => {
+      const helper = `import { sanitizeChatHtml } from '$lib/markdown/authored-html';`;
+      const renderer = `import { renderChatMarkdown } from '$lib/markdown/chat-markdown';`;
+      it('accepts the named imports of both', () => {
+        expect(unsanitizedUses(wrap(`${helper}\n${renderer}\nconst f = (t) => sanitizeChatHtml(renderChatMarkdown(t));`))).toEqual([]);
+      });
+      it.each([
+        ['a default import of the renderer', `${helper}\nimport md from '$lib/markdown/chat-markdown';`],
+        ['a namespace import of the renderer', `${helper}\nimport * as cm from '$lib/markdown/chat-markdown';`],
+        ['a default import of the helper', `import clean from '$lib/markdown/authored-html';\n${renderer}`],
+        ['a namespace import of the helper', `import * as h from '$lib/markdown/authored-html';\n${renderer}`],
+      ])('refuses %s', (_n, imports) => {
+        expect(unsanitizedUses(wrap(`${imports}\nconst f = (t) => t;`)).some((p) => p.startsWith('unsupported import'))).toBe(true);
+      });
     });
 
     it('accepts a narrower profile: https links only', () => {

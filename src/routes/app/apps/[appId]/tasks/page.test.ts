@@ -337,12 +337,19 @@ describe('task page', () => {
     expect(html).not.toContain('href="javascript:');
   });
 
-  it('the description comes after the page\'s own h1 and h2, which is why its headings start at h3 (#3589)', () => {
+  it('the description comes after the page\'s own h1 and its own h2, which is why its headings start at h3 (#3589)', () => {
     const html = taskPage({ task: detail({ description: 'words' }) });
-    const at = (re: RegExp) => html.search(re);
-    expect(at(/<h1[\s>]/)).toBeGreaterThan(-1);
-    expect(at(/<h1[\s>]/)).toBeLessThan(at(/<h2[^>]*>Description<\/h2>/));
-    expect(at(/<h2[^>]*>Description<\/h2>/)).toBeLessThan(at(/data-testid="task-description"/));
+    const box = html.indexOf('data-testid="task-description"');
+    expect(box).toBeGreaterThan(-1);
+    // the heading that titles the section is the nearest heading of any level before the box, and it is an h2: no label is hard-coded here
+    const before = html.slice(0, box);
+    const nearest = [...before.matchAll(/<h([1-6])[\s>]/g)].pop();
+    expect(nearest?.[1]).toBe('2');
+    const h2 = nearest?.index ?? -1;
+    const h1 = html.search(/<h1[\s>]/);
+    expect(h1).toBeGreaterThan(-1);
+    expect(h2).toBeGreaterThan(h1);
+    expect(/^<h2[^>]*>[^<]+<\/h2>/.test(html.slice(h2, box))).toBe(true); // it has a title, whatever the locale says
   });
 
   it('a task with no description renders no description section (#3589)', () => {
