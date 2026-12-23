@@ -8,11 +8,14 @@ import DescribedWords from './DescribedWords.svelte';
 const html = (props: Record<string, unknown>) => render(DescribedWords, { props: { words: 'Read the logs', caption: false, explain: false, ...props } }).body;
 
 describe('DescribedWords as server-rendered', () => {
+  // The page also holds other elements; the stop is the blockquote's own attribute, so that is what is read.
+  const blockquote = (body: string) => body.match(/<blockquote\b[^>]*>/)?.[0] ?? '';
+
   it('a clamped block is a tab stop until it has been measured', () => {
-    expect(html({ clamp: true })).toContain('tabindex="0"');
+    expect(blockquote(html({ clamp: true }))).toContain('tabindex="0"');
   });
 
   it('an unclamped block is not', () => {
-    expect(html({ clamp: false })).not.toContain('tabindex');
+    expect(blockquote(html({ clamp: false }))).not.toContain('tabindex');
   });
 });

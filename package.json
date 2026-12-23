@@ -78,6 +78,7 @@
     "test:agent-chat-transcript-height": "node scripts/test-agent-chat-transcript-height.mjs",
     "test:install-grant-report-layout": "node scripts/test-install-grant-report-layout.mjs",
     "test:authored-text-layout": "node scripts/test-authored-text-layout.mjs",
+    "test:described-words-layout": "node scripts/test-described-words-layout.mjs",
     "test:vite-reload-survival": "node scripts/test-vite-reload-survival.mjs"
   },
   "devDependencies": {

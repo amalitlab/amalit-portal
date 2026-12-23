@@ -9,17 +9,25 @@ import DescribedWords from './DescribedWords.svelte';
 const WORDS = 'Read the Sentry logs of the project\n'.repeat(40);
 let m: ReturnType<typeof mountComponent> | undefined;
 
-/** What the block measures: jsdom has no layout, so the heights are the test's. */
-const geometry = { scrollHeight: 0, clientHeight: 0 };
+/**
+ * What the block measures: jsdom has no layout, so the sizes are the test's. They are stubbed on `Element.prototype` and not on the
+ * one element because the block does not exist until the component has mounted; every element reads the same numbers, and the
+ * component measures only its own block, so one set is enough. `beforeEach` resets it and `afterEach` restores the prototype.
+ */
+const geometry = { scrollHeight: 0, clientHeight: 0, scrollWidth: 0, clientWidth: 0 };
 /** The ResizeObservers the component made, and what each was asked. */
 const observers: Array<{ callback: () => void; observed: Element[]; disconnected: number }> = [];
 
 beforeEach(() => {
   geometry.scrollHeight = 0;
   geometry.clientHeight = 0;
+  geometry.scrollWidth = 0;
+  geometry.clientWidth = 0;
   observers.length = 0;
   vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(() => geometry.scrollHeight);
   vi.spyOn(Element.prototype, 'clientHeight', 'get').mockImplementation(() => geometry.clientHeight);
+  vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockImplementation(() => geometry.scrollWidth);
+  vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(() => geometry.clientWidth);
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -123,6 +131,136 @@ describe('DescribedWords clamped (the My grants cell): a tab stop only when ther
     expect(el.className).not.toContain('max-h-32');
     expect(el.className).not.toContain('overflow-y-auto');
     expect(el.textContent).toBe(WORDS);
+  });
+});
+
+describe('DescribedWords clamped: reach and re-measuring (portal#3611)', () => {
+  // The words of a block that overflows must stay out of nobody's reach (hrn:node:hadronmemory.com:specs:cor:acl:140:02, WCAG 2.1.1),
+  // and a block that has nothing to scroll must not be a stop. Each case below is one way the measure could be wrong.
+
+  it('a block that overflows sideways only is a tab stop too', () => {
+    short();
+    geometry.scrollWidth = 900;
+    geometry.clientWidth = 300;
+    expect(words(show({ clamp: true })).getAttribute('tabindex')).toBe('0');
+  });
+
+  describe('a late font changes the content and not the size of the box', () => {
+    // The ResizeObserver sees the box only. A web font that loads later can make the text taller inside a box of the same size.
+    const fonts = new EventTarget() as EventTarget & { ready: Promise<unknown> };
+    beforeEach(() => {
+      fonts.ready = Promise.resolve();
+      Object.defineProperty(document, 'fonts', { value: fonts, configurable: true });
+    });
+    afterEach(() => {
+      delete (document as unknown as Record<string, unknown>).fonts;
+    });
+
+    it('is measured again when the fonts have loaded, and not after it is torn down', () => {
+      short();
+      const el = words(show({ clamp: true }));
+      expect(el.hasAttribute('tabindex')).toBe(false);
+      overflowing();
+      fonts.dispatchEvent(new Event('loadingdone'));
+      flushSync();
+      expect(el.getAttribute('tabindex')).toBe('0');
+      m!.unmount();
+      m = undefined;
+      short();
+      fonts.dispatchEvent(new Event('loadingdone'));
+      expect(el.getAttribute('tabindex')).toBe('0'); // nothing listens any more: the detached block is left alone
+    });
+
+    it('is measured again also where nothing observes the size', () => {
+      vi.stubGlobal('ResizeObserver', undefined);
+      short();
+      const el = words(show({ clamp: true }));
+      overflowing();
+      fonts.dispatchEvent(new Event('loadingdone'));
+      flushSync();
+      expect(el.getAttribute('tabindex')).toBe('0');
+    });
+  });
+
+  describe('a focused block that stops overflowing (decision: it stays a stop while it has focus)', () => {
+    // Dropping the tabindex under the focus makes a browser move focus to the body, and a keyboard user who was scrolling the words
+    // loses their place. The stop is kept while the block is the active element and goes when focus leaves it: reach is not lost
+    // (a block that overflows is always a stop), and a short block does not stay one.
+    it('keeps its tab stop, and its focus, while it has focus', () => {
+      overflowing();
+      const el = words(show({ clamp: true }));
+      el.focus();
+      expect(document.activeElement).toBe(el);
+      short();
+      resized();
+      expect(el.getAttribute('tabindex')).toBe('0');
+      expect(document.activeElement).toBe(el);
+    });
+
+    it('stops being a stop once focus has left it', () => {
+      overflowing();
+      const el = words(show({ clamp: true }));
+      el.focus();
+      short();
+      resized();
+      el.blur();
+      flushSync();
+      expect(el.hasAttribute('tabindex')).toBe(false);
+    });
+
+    it('a block that still overflows stays a stop after focus leaves it', () => {
+      overflowing();
+      const el = words(show({ clamp: true }));
+      el.focus();
+      el.blur();
+      flushSync();
+      expect(el.getAttribute('tabindex')).toBe('0');
+    });
+  });
+
+  it('new words are measured with a new observer, and the old one is let go', () => {
+    short();
+    const props = reactiveProps({ words: 'one line', caption: false, explain: false, clamp: true } as Record<string, unknown>);
+    m = mountComponent(DescribedWords as never, props as never);
+    flushSync();
+    const el = words(m.target);
+    expect(observers).toHaveLength(1);
+    props.words = WORDS;
+    flushSync();
+    expect(observers).toHaveLength(2);
+    expect(observers[0].disconnected).toBe(1);
+    expect(observers[1].disconnected).toBe(0);
+    expect(observers[1].observed).toEqual([el]);
+    m.unmount();
+    m = undefined;
+    expect(observers[1].disconnected).toBe(1);
+  });
+
+  it('the clamp turned on and off while it is shown: watched while clamped, plain text when not', () => {
+    overflowing();
+    const props = reactiveProps({ words: WORDS, caption: false, explain: false, clamp: false, rowLabel: 'Acme' } as Record<string, unknown>);
+    m = mountComponent(DescribedWords as never, props as never);
+    flushSync();
+    const el = words(m.target);
+    expect(observers).toHaveLength(0);
+    expect(el.hasAttribute('tabindex')).toBe(false);
+    props.clamp = true;
+    flushSync();
+    expect(observers).toHaveLength(1);
+    expect(observers[0].observed).toEqual([el]);
+    expect(el.getAttribute('tabindex')).toBe('0');
+    expect(el.getAttribute('aria-label')).toBe('Described in words: Acme');
+    props.clamp = false;
+    flushSync();
+    expect(observers[0].disconnected).toBe(1);
+    expect(el.hasAttribute('tabindex')).toBe(false);
+    expect(el.hasAttribute('aria-label')).toBe(false);
+  });
+
+  it('a row label on a block that is not clamped names nothing', () => {
+    overflowing();
+    const el = words(show({ clamp: false, rowLabel: 'Acme, requested 21 Dec 2026' }));
+    expect(el.hasAttribute('aria-label')).toBe(false);
   });
 });
 
