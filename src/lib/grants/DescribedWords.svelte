@@ -19,8 +19,10 @@
   // (a resized column, a wrapped line), when the fonts have loaded (a late font can change the content and not the size of the
   // box, which the observer cannot see), and when the words change.
   //
-  // Both directions are measured: `overflow-y-auto` makes the x axis auto too, so a line that cannot break would scroll sideways.
-  // Whole pixels are compared. A fraction of a pixel of overflow hides less than a line of text, so no words, and is no reason for a stop.
+  // Both directions are measured, as defence in depth: `overflow-y-auto` makes the x axis auto too, so a line that cannot break would
+  // scroll sideways. With `break-words` on the block that cannot happen today (any word breaks), so only a unit test exercises it;
+  // it stays so that a change to those classes cannot hide words from a keyboard user. Whole pixels are compared. A fraction of a
+  // pixel of overflow hides less than a line of text, so no words, and is no reason for a stop.
   //
   // A block that has focus keeps its stop (decision, #3611): dropping the tabindex under the focus makes a browser move focus to the
   // body, and a keyboard user who was scrolling the words loses their place. The stop goes when focus leaves the block. Reach is
@@ -29,7 +31,12 @@
   let needsStop = $state(true);
   let focused = $state(false);
   $effect(() => {
-    if (!clamp || !block) return;
+    if (!clamp || !block) {
+      // "Has focus" belongs to the block that had it. A browser does not always fire blur when that block is unclamped or removed, so
+      // it is reset here, and a block that comes back is a stop only if it overflows (portal#3616).
+      focused = false;
+      return;
+    }
     void words;
     const el = block;
     let live = true;

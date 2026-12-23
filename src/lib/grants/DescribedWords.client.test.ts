@@ -25,11 +25,11 @@ beforeEach(() => {
   geometry.clientWidth = 0;
   geometry.reads = 0;
   observers.length = 0;
-  /** `reads` counts the times the block was measured, so a test can see that nothing measures it after teardown. */
+  /** `reads` counts every read of the four sizes, so a test can see that nothing measures the block after teardown, whichever size a measure reads first. */
   vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(() => { geometry.reads += 1; return geometry.scrollHeight; });
-  vi.spyOn(Element.prototype, 'clientHeight', 'get').mockImplementation(() => geometry.clientHeight);
-  vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockImplementation(() => geometry.scrollWidth);
-  vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(() => geometry.clientWidth);
+  vi.spyOn(Element.prototype, 'clientHeight', 'get').mockImplementation(() => { geometry.reads += 1; return geometry.clientHeight; });
+  vi.spyOn(Element.prototype, 'scrollWidth', 'get').mockImplementation(() => { geometry.reads += 1; return geometry.scrollWidth; });
+  vi.spyOn(Element.prototype, 'clientWidth', 'get').mockImplementation(() => { geometry.reads += 1; return geometry.clientWidth; });
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -182,29 +182,29 @@ describe('DescribedWords clamped: reach and re-measuring (portal#3611)', () => {
 
     it('is measured once the fonts are ready, if they were not at mount', async () => {
       let ready!: () => void;
-      fonts.ready = new Promise<void>((resolve) => { ready = resolve; });
+      const promise = new Promise<void>((resolve) => { ready = resolve; });
+      fonts.ready = promise;
       short();
       const el = words(show({ clamp: true }));
       expect(el.hasAttribute('tabindex')).toBe(false);
       overflowing();
       ready();
-      await Promise.resolve();
-      await Promise.resolve();
+      await promise; // the component's own .then was attached first, so it has run by the time this resumes
       flushSync();
       expect(el.getAttribute('tabindex')).toBe('0');
     });
 
     it('fonts that become ready after it was torn down are not measured against', async () => {
       let ready!: () => void;
-      fonts.ready = new Promise<void>((resolve) => { ready = resolve; });
+      const promise = new Promise<void>((resolve) => { ready = resolve; });
+      fonts.ready = promise;
       short();
       show({ clamp: true });
       m!.unmount();
       m = undefined;
       const before = geometry.reads;
       ready();
-      await Promise.resolve();
-      await Promise.resolve();
+      await promise;
       expect(geometry.reads).toBe(before);
     });
 
@@ -252,6 +252,38 @@ describe('DescribedWords clamped: reach and re-measuring (portal#3611)', () => {
       el.blur();
       flushSync();
       expect(el.getAttribute('tabindex')).toBe('0');
+    });
+  });
+
+  describe('a block that was focused and is then unclamped or removed does not stay a stop (portal#3616)', () => {
+    // A browser does not always fire blur when an element is removed or loses its tabindex, so "has focus" must not outlive the block.
+    it('unclamped while focused, then clamped again with nothing to scroll: not a stop', () => {
+      overflowing();
+      const props = reactiveProps({ words: WORDS, caption: false, explain: false, clamp: true } as Record<string, unknown>);
+      m = mountComponent(DescribedWords as never, props as never);
+      flushSync();
+      words(m.target).focus();
+      props.clamp = false;
+      flushSync();
+      short();
+      props.clamp = true;
+      flushSync();
+      expect(words(m.target).hasAttribute('tabindex')).toBe(false);
+    });
+
+    it('words that become unreadable while focused, then readable again and short: not a stop', () => {
+      overflowing();
+      const props = reactiveProps({ words: WORDS, caption: false, explain: false, clamp: true } as Record<string, unknown>);
+      m = mountComponent(DescribedWords as never, props as never);
+      flushSync();
+      words(m.target).focus();
+      props.words = null;
+      flushSync();
+      expect(m.target.querySelector('[data-testid="described-words"]')).toBeNull();
+      short();
+      props.words = 'one line';
+      flushSync();
+      expect(words(m.target).hasAttribute('tabindex')).toBe(false);
     });
   });
 
