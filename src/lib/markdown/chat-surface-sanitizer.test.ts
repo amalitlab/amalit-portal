@@ -115,6 +115,13 @@ export function unsanitizedUses(source: string): string[] {
   // A name bound more than once in the file (a redeclaration, a shadowing local, a parameter, a function of that name)
   // cannot be resolved by name alone: it resolves to nothing, and the config that uses it is refused.
   const bindings = new Map<string, number>();
+  // A name used as anything but a config value (a method call or index write on it, an assignment to it, an
+  // argument handed to a function) can change the list after its declaration, so what was read at the const is not
+  // what the sanitizer sees: it resolves to nothing too (#3610).
+  const touched = new Set<string>();
+  const touch = (v: Node | undefined) => {
+    if (v?.type === 'Identifier') touched.add((v as unknown as { name: string }).name);
+  };
   // Every name a pattern binds: a plain name, a default (`a = 1`), a rest (`...a`), an object or array pattern.
   const bind = (pattern: Node | null | undefined): void => {
     if (!pattern) return;
@@ -140,6 +147,13 @@ export function unsanitizedUses(source: string): string[] {
   walk(ast, (n, parent) => {
     if (n.type === 'VariableDeclarator') bind(n.id as Node);
     if (n.type === 'FunctionDeclaration' || n.type === 'FunctionExpression' || n.type === 'ClassDeclaration' || n.type === 'ClassExpression') bind(n.id as Node);
+    if (n.type === 'MemberExpression') touch(n.object as Node);
+    if (n.type === 'AssignmentExpression') {
+      touch(n.left as Node);
+      if ((n.left as Node).type === 'MemberExpression') touch(((n.left as unknown as { object: Node }).object));
+    }
+    if (n.type === 'UpdateExpression') touch(n.argument as Node);
+    if (n.type === 'CallExpression') for (const a of n.arguments as Node[]) touch(a);
     if (n.type === 'CatchClause') bind(n.param as Node);
     if (n.type === 'ImportSpecifier' || n.type === 'ImportDefaultSpecifier' || n.type === 'ImportNamespaceSpecifier') bind((n as unknown as { local: Node }).local);
     if (n.type === 'FunctionDeclaration' || n.type === 'FunctionExpression' || n.type === 'ArrowFunctionExpression') {
@@ -154,7 +168,7 @@ export function unsanitizedUses(source: string): string[] {
     if (!v) return null;
     if (v.type !== 'Identifier') return v;
     const name = (v as unknown as { name: string }).name;
-    return bindings.get(name) === 1 ? (constInits.get(name) ?? null) : null;
+    return bindings.get(name) === 1 && !touched.has(name) ? (constInits.get(name) ?? null) : null;
   };
   const stringList = (v: Node | null): string[] | null => {
     if (!v || v.type !== 'ArrayExpression') return null;
@@ -566,6 +580,10 @@ describe('chat surfaces sanitize renderChatMarkdown through one helper', () => {
       ['a URI pattern that allows no scheme at all', "const ALLOWED_TAGS = ['a']; const ALLOWED_ATTR = ['href']; const RE = /^nothing$/;", '{ ALLOWED_TAGS, ALLOWED_ATTR, ALLOWED_URI_REGEXP: RE }'],
       ['a plain ADD_TAGS key', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href'];", "{ ALLOWED_TAGS, ALLOWED_ATTR, ADD_TAGS: ['form'] }"],
       ['a plain ADD_ATTR key', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href'];", "{ ALLOWED_TAGS, ALLOWED_ATTR, ADD_ATTR: ['style'] }"],
+      ['a list changed in place (push)', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href']; ALLOWED_TAGS.push('form');", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
+      ['a list changed in place (index write)', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href']; ALLOWED_ATTR[0] = 'style';", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
+      ['a list handed to a function', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href']; widen(ALLOWED_TAGS);", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
+      ['a list reassigned', "let ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href']; ALLOWED_TAGS = ['p', 'form'];", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
       ['an exemption from the URI check for href', "const ALLOWED_TAGS = ['a']; const ALLOWED_ATTR = ['href'];", "{ ALLOWED_TAGS, ALLOWED_ATTR, ADD_URI_SAFE_ATTR: ['href'] }"],
       ['a list name redeclared in an inner scope', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href']; function other() { const ALLOWED_TAGS = ['p', 'form']; return ALLOWED_TAGS; }", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],
       ['a list name with a default parameter', "const ALLOWED_TAGS = ['p']; const ALLOWED_ATTR = ['href']; const g = (ALLOWED_TAGS = ['p', 'form']) => ALLOWED_TAGS;", '{ ALLOWED_TAGS, ALLOWED_ATTR }'],

@@ -22,6 +22,13 @@ describe('TaskDescription (portal#3572)', () => {
     expect(el.querySelector('pre code')?.textContent).toContain('code');
     expect(el.querySelector('a[href="https://example.com/x"]')?.textContent).toBe('docs');
   });
+  it('styles the demoted h5 and h6 so ### and ###### do not read as body text (#3610)', async () => {
+    const el = await show('###### small\n\n##### also small');
+    expect(el.querySelector('h6')).not.toBeNull();
+    // the prose theme styles h1 to h4 only: the container names the weight for the two it leaves bare
+    expect(el.className).toContain('prose-h5:font-semibold');
+    expect(el.className).toContain('prose-h6:font-semibold');
+  });
   it('keeps colspan and rowspan on table cells, and nothing else on them', async () => {
     const el = await show('<table><tbody><tr><td colspan="2" rowspan="3" style="color:red" onclick="x()">a</td></tr></tbody></table>');
     const td = el.querySelector('td') as HTMLElement;
