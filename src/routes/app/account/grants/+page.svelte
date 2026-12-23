@@ -27,9 +27,15 @@
   const unopenable = () => t('grants.mine.app.unopenable', "An App you can't open");
   const unloaded = () => t('grants.mine.app.unavailable', 'App details could not be loaded');
   const appLabel = (g: MyGrant) => g.app?.name ?? (g.appStatus === 'unavailable' ? unloaded() : unopenable());
+  const shortDate = (v: number) => new Date(v).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+  const ms = (iso: string | null) => {
+    const v = iso ? new Date(iso).getTime() : NaN;
+    return Number.isNaN(v) ? null : v;
+  };
   // portal#3605: what tells one described block from the next to a screen reader: the App, and when the grant was requested.
   // Two grants of one App can be requested in the same minute (an install asks for several at once), so a name that repeats is
-  // numbered in the page order; a grant with no readable request time is named by its App alone.
+  // numbered in the order the server returned them (portal#3614: counted over all the user's described grants, so a filter, a
+  // sort or another page never changes a number or an "of"); a grant with no readable request time is named by its App alone.
   const rowLabelBase = (g: MyGrant) => {
     const at = ms(g.createdAt);
     return at === null ? appLabel(g) : t('grants.mine.described.row', '{app}, requested {date}', { app: appLabel(g), date: shortDate(at) });
@@ -49,11 +55,6 @@
       }),
     );
   });
-  const shortDate = (v: number) => new Date(v).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-    const ms = (iso: string | null) => {
-    const v = iso ? new Date(iso).getTime() : NaN;
-    return Number.isNaN(v) ? null : v;
-  };
   const allowsText = (g: MyGrant) => (g.allows ? t('grants.mine.allows.yes', 'Yes') : t('grants.mine.allows.no', 'No'));
   // `values` is a string, a list or an object: show key: value text, never raw JSON.
   const valuesText = (g: MyGrant): string => {
@@ -162,7 +163,7 @@
           <!-- A date wraps at its spaces only (blind review, #2515): `anywhere` would split a time mid-digit in a narrowed column. -->
           <span class="block min-w-0 max-w-full">{cellText(cell.getValue(), fmt[cell.column.id])}</span>
         {:else if cell.column.id === 'values' && isDescribed(g)}
-          <div class="min-w-0 max-w-full [overflow-wrap:anywhere]"><DescribedWords words={describedWords(g)} caption={false} explain={false} clamp rowLabel={rowLabels.get(g.id)} /></div>
+          <div class="min-w-0 max-w-full [overflow-wrap:anywhere]"><DescribedWords words={describedWords(g)} caption={false} explain={false} clamp rowLabel={rowLabels.get(g.id) ?? rowLabelBase(g)} /></div>
         {:else if cell.column.id === 'uses'}
           <span class="block min-w-0 max-w-full">{g.useCount}{#if g.maxUses != null}<span class="block text-xs text-zinc-600 dark:text-zinc-400">{t('grants.mine.uses-left', '{left} left', { left: Math.max(g.maxUses - g.useCount, 0) })}</span>{/if}</span>
         {:else if cell.column.id === 'action'}
