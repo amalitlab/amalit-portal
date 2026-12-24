@@ -9,7 +9,7 @@
  *
  * The cast sends no `instruction`: a person casting is not a held worker, so the
  * claim has nothing to carry (`ActInstructionInput` is for a worker's own act).
- * Were the cast ever to send one, the preview takes it from here too.
+ * If the cast ever sends one, it is added to this builder, and both carry it.
  */
 
 /**
@@ -45,6 +45,8 @@ export function castRequestVariables(
     // hadron-portal#1149 — exactly ONE arm, the other ABSENT (not null, not
     // false): the server reads presence, and both keys is a CONFLICT even when
     // one is null. No team never forwards a head left in the form.
+    // The generated request types mark both arms required (see castReportingArm), so the type says so;
+    // at runtime exactly one key exists, and the tests pin it.
     ...(castReportingArm(data) as { reportsTo: string; noTeam: boolean }),
   };
 }

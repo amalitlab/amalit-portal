@@ -129,6 +129,26 @@ describe('the cast preview (portal#3308)', () => {
     expect(text(m)).not.toContain(WARNING);
   });
 
+  it('stops showing an answer the moment the name typed is no longer the name it was for', async () => {
+    stubFetch((u) => serverFor(u.searchParams.get('name')!));
+    const { m, set } = await mountPreview({ name: 'steve' });
+    await settle();
+    expect(text(m)).toContain('This worker will be called steve');
+    set({ name: 'steve1' });
+    flushSync();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(text(m)).toBe('');
+    await settle();
+    expect(text(m)).toContain('This worker will be called steve1');
+  });
+
+  it('asks for the trimmed name', async () => {
+    const calls = stubFetch((u) => serverFor(u.searchParams.get('name')!));
+    await mountPreview({ name: '  steve  ' });
+    await settle();
+    expect(calls[0]!.searchParams.get('name')).toBe('steve');
+  });
+
   it.each([
     ['no name', { name: '  ' }],
     ['no agent', { agentId: '' }],

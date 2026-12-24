@@ -5,8 +5,8 @@
 // hadron-server#1620, warns when it is all lower or all upper case. The dialog
 // asks HERE as the person types.
 //
-// The preview carries the cast's own team choice and instruction (the server
-// refuses it without the choice), built by the same function as the cast
+// The preview carries the cast's own team choice (the server
+// refuses it without the choice; the cast sends no instruction, so neither does the preview), built by the same function as the cast
 // (`castRequestVariables`). A request the cast would refuse itself (no agent, no
 // name, a head chosen but not picked, no reporting choice) is not asked.
 //
@@ -43,16 +43,19 @@ export const GET: RequestHandler = async ({ params, locals, url }) => {
   if (!parsed.success) return json(FAILED, { headers });
 
   const read = await withTimeout(
-    gqlClient(locals.token)
-      .request<{ castWorkerPreview: { name: string; nameWarning: string | null } | null }>(
-        CAST_WORKER_PREVIEW_QUERY,
-        castRequestVariables(params.appId, parsed.data),
-      )
-      .then((res): CastPreviewRead => {
+    (async (): Promise<CastPreviewRead> => {
+      try {
+        const res = await gqlClient(locals.token).request<{ castWorkerPreview: { name: string; nameWarning: string | null } | null }>(
+          CAST_WORKER_PREVIEW_QUERY,
+          castRequestVariables(params.appId, parsed.data),
+        );
         const p = res.castWorkerPreview;
         return p && typeof p.name === 'string' ? { kind: 'ok', name: p.name, nameWarning: p.nameWarning ?? null } : FAILED;
-      })
-      .catch((): CastPreviewRead => FAILED),
+      } catch {
+        // Building the variables is inside the try too: nothing here may become a 500.
+        return FAILED;
+      }
+    })(),
     OPTIONAL_LIST_TIMEOUT_MS,
     FAILED,
   );

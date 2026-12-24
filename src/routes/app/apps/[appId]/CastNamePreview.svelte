@@ -28,6 +28,8 @@
   /** Typing pauses this long before the server is asked. */
   const DEBOUNCE_MS = 400;
 
+  // `forName` is the name this answer was asked for; it is shown only while that is still the name typed,
+  // so a line about `steve` never stays up over `steve1` while the next answer is on its way.
   type Shown = { forName: string; name: string; warning: string | null } | null;
   let shown = $state<Shown>(null);
 
@@ -45,7 +47,7 @@
       shown = null;
       return;
     }
-    const query = new URLSearchParams({ agentId: agent, name: name ?? '', reporting: choice, reportsTo: head });
+    const query = new URLSearchParams({ agentId: agent, name: typedName, reporting: choice, reportsTo: head });
     const url = `/app/apps/${encodeURIComponent(appId)}/cast-preview?${query}`;
     const typed = typedName;
     const ctl = new AbortController();
@@ -73,7 +75,7 @@
 </script>
 
 <LiveRegion data-testid="cast-name-preview" class="mt-1">
-  {#if shown}
+  {#if shown && shown.forName === typedName}
     <p class="text-sm text-zinc-900 dark:text-white">
       {t('app.staff.cast.preview.name', 'This worker will be called')}
       <span class="font-medium break-all" translate="no">{shown.name}</span>
