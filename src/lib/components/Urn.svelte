@@ -183,9 +183,9 @@
   const displayFullUrn = $derived(withReceivedScheme(value, parsed.fullUrn));
   const bareValue = $derived(parsed.bareValue);
   // The badge names the scheme the chip shows, so it follows the value (#3624), not a constant. `displayFullUrn` always carries a
-  // scheme (the parse emits `ama:`, and `withReceivedScheme` only swaps it for another scheme word), so the fallback is a guard
-  // for an invariant, never a path a value takes.
-  const schemeBadge = $derived(displayFullUrn.slice(0, displayFullUrn.indexOf(':') + 1) || `${CANONICAL_SCHEME}:`);
+  // scheme: the parse emits `ama:`, and `withReceivedScheme` only swaps it for another scheme word. There is deliberately no fallback
+  // for a missing one; a value that broke the invariant would show an empty badge instead of a made-up scheme.
+  const schemeBadge = $derived(displayFullUrn.slice(0, displayFullUrn.indexOf(':') + 1));
 
   // The toggle's name says what it does and keeps the value in it (label in
   // name); aria-expanded carries the state, so the name stays the same.

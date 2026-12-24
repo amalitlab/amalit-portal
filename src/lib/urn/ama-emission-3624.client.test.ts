@@ -113,6 +113,7 @@ describe('withReceivedScheme: the scheme a received URN came with', () => {
   it('puts an uppercase scheme back as received (what the portal does today; not a ruled behaviour, see portal#3627)', () => {
     expect(withReceivedScheme('HRN:node:a.com:m:x', 'ama:node:a.com:m:x')).toBe('HRN:node:a.com:m:x');
     expect(withReceivedScheme('Urn:node:a.com:m:x', 'ama:node:a.com:m:x')).toBe('Urn:node:a.com:m:x');
+    expect(withReceivedScheme('AMA:node:a.com:m:x', 'ama:node:a.com:m:x')).toBe('ama:node:a.com:m:x');
   });
   it('never builds a string the received one was not: a rewritten type word or v1 `::` keeps the canonical form', () => {
     expect(withReceivedScheme('urn:memory:a.com:docs', 'ama:mem:a.com:docs')).toBe('ama:mem:a.com:docs');
@@ -135,6 +136,6 @@ describe('the non-compact chip badge names the scheme shown (QA F1)', () => {
     const m = mountComponent(Urn as never, { value: 'acme.com:docs:intro', type: 'node', compact: false } as never) as Mounted<Record<string, unknown>>;
     mounted.push(m);
     await tick(2);
-    expect(m.target.querySelector('code')!.textContent!.replace(/\s+/g, '')).toMatch(/^ama:node:/);
+    expect(m.target.querySelector('code')!.textContent!.replace(/\s+/g, '')).toBe('ama:node:acme.com:docs:intro');
   });
 });
