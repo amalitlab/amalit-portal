@@ -15,6 +15,7 @@
   import AssetTable from '$lib/components/assets/AssetTable.svelte';
   import AssetUploadButton from '$lib/components/assets/AssetUploadButton.svelte';
   import { t } from '$lib/i18n/t';
+import { withServerSort } from '$lib/table/server-sort';
   import { MEMORY_ASSETS_DEP } from '$lib/assets/deps';
   import { canUploadToMemory } from '$lib/assets/can-upload';
   import type { PageData } from './$types';
@@ -173,7 +174,7 @@
 
     {#if data.truncated}
       <p class="text-sm text-amber-800 dark:text-amber-400">
-        {t('memory-assets.truncated', 'Showing {shown} of {total} files. Search and sorting apply to these {shown}.', { shown: rows.length, total: data.total })}
+        {t('memory-assets.truncated', 'Showing the first {shown} of {total} files in this order. Search applies to these {shown}.', { shown: rows.length, total: data.total })}
       </p>
     {/if}
 
@@ -183,6 +184,8 @@
       currentUserId={data.user?.id ?? null}
       listKey="memory:assets"
       ondeleted={refresh}
+      sort={data.sort}
+      sortHref={(next) => withServerSort(`/app/memories/${g.id}/assets`, next)}
     />
   {/if}
 </div>

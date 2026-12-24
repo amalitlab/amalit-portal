@@ -1,4 +1,6 @@
 import { gqlClient } from '$lib/server/api';
+import { parseServerSort, sortDirection, sortField, type ServerSort } from '$lib/table/server-sort';
+import { ASSET_SORT_COLUMNS } from '$lib/table/server-sort-columns';
 import { ASSETS_QUERY } from '$lib/server/assetQueries';
 import { resolveUploaderNames } from '$lib/server/assetUploaders';
 import { ALL_ASSETS_DEP } from '$lib/assets/deps';
@@ -29,13 +31,14 @@ const PAGE = 200;
 async function fetchWindow(
   client: GraphQLClient,
   args: { filter?: { mine?: boolean }; orgRef?: string },
+  sort: ServerSort | null,
 ): Promise<{ items: AssetSummary[]; total: number }> {
   const items: AssetSummary[] = [];
   let total = 0;
   for (let offset = 0; offset < WINDOW; ) {
     const data = await client.request<{ assets: { items: AssetSummary[]; total: number } }>(
       ASSETS_QUERY,
-      { ...args, limit: Math.min(PAGE, WINDOW - offset), offset },
+      { filter: args.filter, orgRef: args.orgRef, limit: Math.min(PAGE, WINDOW - offset), offset, ...(sort ? { sort: [{ field: sortField(sort, ASSET_SORT_COLUMNS), direction: sortDirection(sort) }] } : {}) },
     );
     const page = data.assets;
     total = page.total;
@@ -59,6 +62,8 @@ export const load: PageServerLoad = async ({ url, locals, parent, depends }) => 
   const { activeOrgId } = (await parent()) as { activeOrgId?: string | null };
 
   const tab = parseAssetTab(url.searchParams.get('tab'));
+  // portal#3340: the server sorts the whole list, then the window is its first rows.
+  const sort = parseServerSort(url.searchParams, ASSET_SORT_COLUMNS);
   const args = assetQueryArgs(tab, activeOrgId);
 
   // `org` with no active org: NOT a query. Falling through to the default scope
@@ -73,12 +78,13 @@ export const load: PageServerLoad = async ({ url, locals, parent, depends }) => 
       failed: false,
       noOrg: true,
       uploaderNames: {},
+      sort,
     };
   }
 
   const client = gqlClient(locals.token);
   try {
-    const page = await fetchWindow(client, args);
+    const page = await fetchWindow(client, args, sort);
     return {
       tab,
       assets: page.items,
@@ -86,6 +92,7 @@ export const load: PageServerLoad = async ({ url, locals, parent, depends }) => 
       truncated: page.items.length < page.total,
       failed: false,
       noOrg: false,
+      sort,
       uploaderNames: await resolveUploaderNames(client, page.items),
     };
   } catch (err) {
@@ -101,6 +108,7 @@ export const load: PageServerLoad = async ({ url, locals, parent, depends }) => 
       truncated: false,
       failed: true,
       noOrg: false,
+      sort,
       uploaderNames: {},
     };
   }

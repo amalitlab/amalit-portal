@@ -31,6 +31,9 @@
   import { memoryUrnFromAssetUrn } from '$lib/assets/asset-urn';
   import { downloadAriaLabel, downloadTitle, scanLabel, scanSignatureText } from '$lib/assets/scan-state';
   import { t } from '$lib/i18n/t';
+  import { createServerSort } from '$lib/table/serverSort.svelte';
+  import type { ServerSort } from '$lib/table/server-sort';
+  import { ASSET_SORT_COLUMNS } from '$lib/table/server-sort-columns';
   import {
     getAssetDownloadUrl,
     deleteAsset,
@@ -52,6 +55,14 @@
     bounded?: boolean;
     /** Called after a successful delete so the parent can drop the row. */
     ondeleted?: (assetId: string) => void;
+    /**
+     * portal#3340: the order the server sent the files in, and this list in another order. File, Type, Size, Scan
+     * and Uploaded sort on the server (so the window is the true first rows); Memory and Uploader are joined here
+     * and sort the window.
+     */
+    sort?: ServerSort | null;
+    /** Without it the grid has no server list behind it and sorts what it holds. */
+    sortHref?: (sort: ServerSort | null) => string;
   }
   let {
     assets,
@@ -61,7 +72,18 @@
     listKey = 'memory:assets',
     bounded = false,
     ondeleted,
+    sort = null,
+    sortHref,
   }: Props = $props();
+
+  const serverSort = createServerSort({
+    // Whether a server list stands behind the grid is a mount-time fact of the surface, like `showMemory`
+    // (hrn:node:hadronmemory.com:hadron-portal:conventions:svelte5-initial-state-untrack).
+    columns: untrack(() => sortHref) ? ASSET_SORT_COLUMNS : {},
+    served: () => sort,
+    fallback: { id: 'uploaded', desc: true },
+    href: (next) => sortHref!(next),
+  });
 
   interface AssetRow {
     id: string;
@@ -245,6 +267,9 @@
       return rows;
     },
     columns,
+    get manualSorting() { return serverSort.manualSorting; },
+    meta: serverSort.meta,
+    onSortingChange: (u) => serverSort.onSortingChange(u),
     enableMultiSort: false,
     enableColumnResizing: true,
     columnResizeMode: 'onChange',
@@ -252,6 +277,7 @@
       get globalFilter() {
         return globalFilter;
       },
+      get sorting() { return serverSort.sorting; },
     },
     onGlobalFilterChange: (u) => {
       globalFilter = typeof u === 'function' ? u(globalFilter) : u;
@@ -272,7 +298,6 @@
     ),
     initialState: {
       pagination: { pageIndex: 0, pageSize: 20 },
-      sorting: [{ id: 'uploaded', desc: true }],
     },
   });
 

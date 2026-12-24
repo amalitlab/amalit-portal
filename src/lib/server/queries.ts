@@ -3270,8 +3270,8 @@ export const WORKER_SESSIONS_QUERY = /* GraphQL */ `
 `;
 
 export const SESSIONS_QUERY = /* GraphQL */ `
-  query Sessions($limit: Int, $offset: Int) {
-    sessions(limit: $limit, offset: $offset) {
+  query Sessions($limit: Int, $offset: Int, $sort: [SessionSortInput!]) {
+    sessions(limit: $limit, offset: $offset, sort: $sort) {
       id
       type
       appId
@@ -3309,8 +3309,8 @@ export const SESSIONS_QUERY = /* GraphQL */ `
 `;
 
 export const USAGE_EVENTS_QUERY = /* GraphQL */ `
-  query UsageEvents($type: String, $memoryRef: ID, $limit: Int, $offset: Int) {
-    usageEvents(type: $type, memoryRef: $memoryRef, limit: $limit, offset: $offset) {
+  query UsageEvents($type: String, $memoryRef: ID, $limit: Int, $offset: Int, $sort: [UsageEventSortInput!]) {
+    usageEvents(type: $type, memoryRef: $memoryRef, limit: $limit, offset: $offset, sort: $sort) {
       id
       type
       nodeLoc
@@ -3736,6 +3736,7 @@ export const TEAM_WORK_ITEMS_QUERY = /* GraphQL */ `
     $workerRef: ID
     $limit: Int
     $offset: Int
+    $sort: [TeamWorkItemSortInput!]
   ) {
     teamWorkItems(
       appRef: $appRef
@@ -3757,6 +3758,7 @@ export const TEAM_WORK_ITEMS_QUERY = /* GraphQL */ `
       workerRef: $workerRef
       limit: $limit
       offset: $offset
+      sort: $sort
     ) {
       items {
         nodeId
@@ -6274,9 +6276,9 @@ export const AGENT_TASKS_APP_QUERY = /* GraphQL */ `
 
 export const AGENT_TASKS_BOARD_QUERY = /* GraphQL */ `
   ${AGENT_TASK_ROW_FIELDS}
-  query AgentTasksBoard($appRef: ID!, $status: [AgentTaskStatus!], $queued: Boolean, $limit: Int, $offset: Int, $text: String, $overdue: Boolean, $tagsAll: [String!], $rootsOnly: Boolean = true, $unresolvedFindings: Boolean, $owner: AgentTaskPartyInput, $assignee: AgentTaskPartyInput) {
+  query AgentTasksBoard($appRef: ID!, $status: [AgentTaskStatus!], $queued: Boolean, $limit: Int, $offset: Int, $text: String, $overdue: Boolean, $tagsAll: [String!], $rootsOnly: Boolean = true, $unresolvedFindings: Boolean, $owner: AgentTaskPartyInput, $assignee: AgentTaskPartyInput, $sort: [AgentTaskSortInput!]) {
     # portal#3092: the paged read. total and hasMore come from one snapshot with the rows, under the same read gate.
-    agentTasksPage(appRef: $appRef, rootsOnly: $rootsOnly, status: $status, queued: $queued, limit: $limit, offset: $offset, text: $text, overdue: $overdue, tagsAll: $tagsAll, unresolvedFindings: $unresolvedFindings, owner: $owner, assignee: $assignee) {
+    agentTasksPage(appRef: $appRef, rootsOnly: $rootsOnly, status: $status, queued: $queued, limit: $limit, offset: $offset, text: $text, overdue: $overdue, tagsAll: $tagsAll, unresolvedFindings: $unresolvedFindings, owner: $owner, assignee: $assignee, sort: $sort) {
       items {
         ...AgentTaskRowFields
         # portal#3092 (hadron-server#6316): the task's own served project (its nearest marked ancestor, or itself), never walked
@@ -6768,8 +6770,8 @@ export const REMOVE_AGENT_TASK_BLOCKER_MUTATION = /* GraphQL */ `
 `;
 
 export const TASK_PICKER_QUERY = /* GraphQL */ `
-  query TaskPicker($appRef: ID!, $offset: Int!) {
-    agentTasks(appRef: $appRef, status: [BACKLOG, PENDING, STARTED], limit: 200, offset: $offset) {
+  query TaskPicker($appRef: ID!, $offset: Int!, $sort: [AgentTaskSortInput!]) {
+    agentTasks(appRef: $appRef, status: [BACKLOG, PENDING, STARTED], limit: 200, offset: $offset, sort: $sort) {
       id appId title handle status
     }
   }
@@ -6777,8 +6779,8 @@ export const TASK_PICKER_QUERY = /* GraphQL */ `
 // portal#1575: the reference picker also lists ended tasks (a reference to a finished or cancelled task is
 // normal; hrn:node:hadronmemory.com:specs:cor:agt:050:01 limits nothing). The status list is fixed here, never taken from the request.
 export const TASK_REFERENCE_PICKER_QUERY = /* GraphQL */ `
-  query TaskReferencePicker($appRef: ID!, $offset: Int!) {
-    agentTasks(appRef: $appRef, status: [BACKLOG, PENDING, STARTED, FINISHED, CANCELLED], limit: 200, offset: $offset) {
+  query TaskReferencePicker($appRef: ID!, $offset: Int!, $sort: [AgentTaskSortInput!]) {
+    agentTasks(appRef: $appRef, status: [BACKLOG, PENDING, STARTED, FINISHED, CANCELLED], limit: 200, offset: $offset, sort: $sort) {
       id appId title handle status
     }
   }

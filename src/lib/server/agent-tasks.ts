@@ -1,4 +1,6 @@
 import { error } from '@sveltejs/kit';
+import { BOARD_DEFAULT_SORT, BOARD_SORT_COLUMNS } from '$lib/agent-tasks/board-sort';
+import { sortDirection, sortField, type ServerSort } from '$lib/table/server-sort';
 import type { GraphQLClient } from 'graphql-request';
 import { resolveSegment } from '$lib/agent-tasks/handle';
 import { extractGqlErrorCode } from '$lib/server/gqlError';
@@ -61,6 +63,7 @@ export async function loadBoard(
   text = '',
   narrow: BoardNarrow = NO_NARROW,
   page = 1,
+  sort: ServerSort = BOARD_DEFAULT_SORT,
 ): Promise<TaskRead<{ tasks: AgentTaskRow[]; total: number; hasMore: boolean; page: number; pageSize: number }> | { kind: 'invalid-search' }> {
   const byFilter = boardFilterArgs(filter);
   const narrowed = narrowArgs(narrow);
@@ -81,6 +84,8 @@ export async function loadBoard(
       ...(narrow.assignee?.startsWith('user:') ? { assignee: { user: narrow.assignee.slice(5) } } : {}),
       limit: BOARD_PAGE_SIZE,
       offset: (page - 1) * BOARD_PAGE_SIZE,
+      // portal#3340: the whole list is sorted, then paged. The default is sent too (the server's own is newest created).
+      ...(sort ? { sort: [{ field: sortField(sort, BOARD_SORT_COLUMNS), direction: sortDirection(sort) }] } : {}),
     });
     const { items, total, hasMore } = r.agentTasksPage;
     return { kind: 'ok', value: { tasks: items, total, hasMore, page, pageSize: BOARD_PAGE_SIZE } };

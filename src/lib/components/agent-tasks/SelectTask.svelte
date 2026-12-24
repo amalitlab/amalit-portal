@@ -10,6 +10,9 @@
   import type { PortalColumnDef } from '$lib/table/features';
   import DataTable from '$lib/components/table/DataTable.svelte';
   import type { TaskChoice, TaskRead } from '$lib/agent-tasks/types';
+  import { createServerSort } from '$lib/table/serverSort.svelte';
+  import type { ServerSort } from '$lib/table/server-sort';
+  import { TASK_PICKER_SORT_COLUMNS } from '$lib/table/server-sort-columns';
   // portal#1575: `includeEnded` lists finished and cancelled tasks too (the reference picker only); every
   // other caller keeps the open-tasks default.
   let { appId, open = $bindable(false), onselect, includeEnded = false }: { appId: string; open?: boolean; onselect: (task: TaskChoice) => void; includeEnded?: boolean } = $props();
@@ -27,6 +30,15 @@
   // exact input at click time, so editing (or clearing) it after a failure turned a failed page read into
   // a lookup, or a failed lookup into a page read. `failed` IS this being set, so clearing one clears the other.
   type PickerRequest = { kind: 'exact'; ref: string } | { kind: 'page'; offset: number };
+  // portal#3340: the picker's Task and Status headers sort the whole list on the server, so Load more continues it in
+  // that order; Handle is computed here and sorts what is loaded. Reset with the list when the dialog reopens.
+  let sort = $state<ServerSort | null>(null);
+  const serverSort = createServerSort({
+    columns: TASK_PICKER_SORT_COLUMNS,
+    served: () => sort,
+    fallback: null,
+    apply: (next) => { sort = next; restart(); },
+  });
   let failedRequest = $state.raw<PickerRequest | null>(null);
   const failed = $derived(failedRequest !== null);
   const columns: PortalColumnDef<TaskChoice>[] = [
@@ -38,19 +50,28 @@
   const shown = $derived(exactDone ? exactItems : items);
   const table = createSvelteTable<TaskChoice>({
     get data() { return shown; }, columns,
-    state: { get globalFilter() { return query; } },
+    get manualSorting() { return serverSort.manualSorting; },
+    onSortingChange: (u) => serverSort.onSortingChange(u),
+    state: { get globalFilter() { return query; }, get sorting() { return serverSort.sorting; } },
     onGlobalFilterChange: (u) => { query = typeof u === 'function' ? u(query) : u; },
     initialState: { pagination: { pageIndex: 0, pageSize: 10 } },
   });
+  /** A new order is a new list: page 1 of it, from the server. */
+  function restart() {
+    generation++;
+    items = []; exactItems = []; offset = 0; hasMore = true; pending = false; failedRequest = null; repeated = false; exactDone = false;
+    void read();
+  }
   async function read(request: PickerRequest = { kind: 'page', offset }) {
     if (pending) return;
     const current = generation;
     const targetApp = appId;
     const exactRef = request.kind === 'exact' ? request.ref : undefined;
+    const askedSort = sort;
     pending = true; failedRequest = null;
     if (exactRef) { exactDone = true; exactItems = []; }
     try {
-      const params = (request.kind === 'exact' ? `exact=${encodeURIComponent(request.ref)}` : `offset=${request.offset}`) + (includeEnded ? '&ended=1' : '');
+      const params = (request.kind === 'exact' ? `exact=${encodeURIComponent(request.ref)}` : `offset=${request.offset}`) + (includeEnded ? '&ended=1' : '') + (request.kind === 'page' && askedSort ? `&sort=${askedSort.id}&dir=${askedSort.desc ? 'desc' : 'asc'}` : '');
       const response = await fetch(`/app/apps/${encodeURIComponent(targetApp)}/tasks/choices?${params}`);
       if (!response.ok) throw new Error('unavailable');
       const result: TaskRead<{ items: TaskChoice[]; hasMore: boolean }> = await response.json();

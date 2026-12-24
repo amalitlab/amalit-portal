@@ -1,4 +1,6 @@
 import { gqlClient } from '$lib/server/api';
+import { parseServerSort, sortDirection, sortField } from '$lib/table/server-sort';
+import { ASSET_SORT_COLUMNS } from '$lib/table/server-sort-columns';
 import { MEMORY_ASSETS_QUERY } from '$lib/server/assetQueries';
 import { resolveUploaderNames } from '$lib/server/assetUploaders';
 import { MEMORY_ASSETS_DEP } from '$lib/assets/deps';
@@ -20,7 +22,9 @@ import type { PageServerLoad } from './$types';
  */
 const WINDOW = 500;
 
-export const load: PageServerLoad = async ({ params, locals, depends }) => {
+export const load: PageServerLoad = async ({ params, locals, depends, url }) => {
+  // portal#3340: the server sorts the whole list, then the window is its first rows.
+  const sort = parseServerSort(url.searchParams, ASSET_SORT_COLUMNS);
   // Lets the page re-run JUST this loader after an upload or a delete.
   depends(MEMORY_ASSETS_DEP);
   const client = gqlClient(locals.token);
@@ -29,14 +33,14 @@ export const load: PageServerLoad = async ({ params, locals, depends }) => {
   try {
     const data = await client.request<{
       memoryAssets: { assets: AssetSummary[]; total: number; hasMore: boolean };
-    }>(MEMORY_ASSETS_QUERY, { memoryRef: params.id, skip: 0, count: WINDOW });
+    }>(MEMORY_ASSETS_QUERY, { memoryRef: params.id, skip: 0, count: WINDOW, ...(sort ? { sort: [{ field: sortField(sort, ASSET_SORT_COLUMNS), direction: sortDirection(sort) }] } : {}) });
     page = data.memoryAssets;
   } catch (err) {
     // Surface the failure instead of swallowing it (hrn:node:hadronmemory.com:hadron-portal:review:no-silent-loader-catch):
     // an empty `assets` alone is indistinguishable from a memory with no files,
     // and that ambiguity has masked real server errors in this repo before.
     console.error('[memory-assets] memoryAssets failed:', err);
-    return { assets: [], total: 0, truncated: false, failed: true, uploaderNames: {} };
+    return { assets: [], total: 0, truncated: false, failed: true, uploaderNames: {}, sort };
   }
 
   return {
@@ -44,6 +48,7 @@ export const load: PageServerLoad = async ({ params, locals, depends }) => {
     total: page.total,
     truncated: page.hasMore,
     failed: false,
+    sort,
     // Shared with the top-level Files section — the cap, the NULL-uploader skip
     // and the per-id failure isolation all have to match, and two copies of that
     // drift (PR #704 review, Copilot).

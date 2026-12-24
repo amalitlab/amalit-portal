@@ -24,6 +24,7 @@ function ev(memId: string) {
   return {
     params: { id: memId },
     locals: { token: 'test-token' },
+    url: new URL(`http://localhost/app/memories/${memId}/usage`),
   } as unknown as Parameters<Awaited<ReturnType<typeof importLoad>>>[0];
 }
 
@@ -40,7 +41,7 @@ describe('memory-detail Usage tab loader (#266)', () => {
 
     const result = await load(ev('mem-xyz'));
 
-    expect(result).toEqual({ events, eventsCapped: false });
+    expect(result).toEqual({ events, eventsCapped: false, sort: null });
     const [, vars] = mockRequest.mock.calls[0]! as [unknown, Record<string, unknown>];
     expect(vars.memoryRef).toBe('mem-xyz');
     expect(vars).not.toHaveProperty('memoryId'); // #2588: the renamed-away argument is never sent

@@ -4,6 +4,8 @@
   import TabRow from '$lib/components/TabRow.svelte';
   import { untrack } from 'svelte';
   import { TASK_SEARCH_MAX, taskBoardHref } from '$lib/agent-tasks/search';
+  import { BOARD_DEFAULT_SORT, BOARD_SORT_COLUMNS, isBoardDefaultSort } from '$lib/agent-tasks/board-sort';
+  import { createServerSort } from '$lib/table/serverSort.svelte';
   import { overdueApplies, unresolvedApplies, type BoardNarrow } from '$lib/agent-tasks/narrow';
   import { BOARD_PAGE_SIZE } from '$lib/agent-tasks/paging';
   import { invalidateAll } from '$app/navigation';
@@ -146,9 +148,22 @@
     { id: 'tags', accessorFn: (r) => r.tagsText, header: t('app.tasks.col.tags', 'Tags'), size: 180 },
     { id: 'id', accessorFn: (r) => r.id, header: t('app.tasks.col.id', 'Id'), size: 260 },
   ];
+  // portal#3340: Status, Task, Start by, Finish by, Updated and Created sort on the server, so page 1 is the true first
+  // page of the whole board; the other columns are computed or joined here and sort the page.
+  const served = $derived(data.sort ?? BOARD_DEFAULT_SORT);
+  const serverSort = createServerSort({
+    columns: BOARD_SORT_COLUMNS,
+    served: () => (isBoardDefaultSort(served) ? null : served),
+    fallback: BOARD_DEFAULT_SORT,
+    href: (next) => taskBoardHref(basePath, data.filter, data.text ?? '', 'board', narrow, 1, next),
+  });
   const table = createSvelteTable<BoardRow>({
     get data() { return rows; },
     columns,
+    get manualSorting() { return serverSort.manualSorting; },
+    meta: serverSort.meta,
+    state: { get sorting() { return serverSort.sorting; } },
+    onSortingChange: (u) => serverSort.onSortingChange(u),
     enableMultiSort: false,
     enableColumnResizing: true,
     columnResizeMode: 'onChange',
@@ -160,7 +175,6 @@
       // portal#3092: the server pager is the only pagination here (the footer is off), so one table page holds
       // every row of a server page, which is never more than 50.
       pagination: { pageIndex: 0, pageSize: 100 },
-      sorting: [{ id: 'updated', desc: true }],
       columnVisibility: { created: false, tags: false, id: false },
     },
   });
@@ -204,17 +218,17 @@
   const paged = $derived(pageNo > 1 || totalTasks > pageSizeShown || (board?.kind === 'ok' && board.value.hasMore === true));
   const rangeFrom = $derived((pageNo - 1) * pageSizeShown + 1);
   const rangeTo = $derived((pageNo - 1) * pageSizeShown + rows.length);
-  const pageHref = (n: number) => taskBoardHref(basePath, data.filter, data.text ?? '', 'board', narrow, n);
+  const pageHref = (n: number) => taskBoardHref(basePath, data.filter, data.text ?? '', 'board', narrow, n, served);
   const overdueOffered = $derived(overdueApplies(data.filter));
   const unresolvedOffered = $derived(unresolvedApplies(data.filter));
 
   function viewHref(v: TaskView): string {
-    return taskBoardHref(basePath, data.filter, data.text ?? '', v, narrow);
+    return taskBoardHref(basePath, data.filter, data.text ?? '', v, narrow, 1, served);
   }
 
   // Overdue can't match Ended or Backlog: the link still carries it so the next page says it was dropped.
   function filterHref(f: BoardFilter): string {
-    return taskBoardHref(basePath, f, data.text ?? '', 'board', narrow);
+    return taskBoardHref(basePath, f, data.text ?? '', 'board', narrow, 1, served);
   }
 
   // A route can be reused on navigation. Reset position for each server slice,
@@ -337,6 +351,11 @@
     <form method="GET" action="{basePath}/tasks" data-sveltekit-reload onsubmit={submitSearch} class="flex min-w-0 flex-wrap items-end gap-2" aria-label={t('app.tasks.search.form', 'Search tasks')}>
       <input type="hidden" name="status" value={data.filter} />
       <input type="hidden" name="view" value="board" />
+      {#if !isBoardDefaultSort(served)}
+        <!-- A search is a new GET: the reader's sort rides along. -->
+        <input type="hidden" name="sort" value={served.id} />
+        <input type="hidden" name="dir" value={served.desc ? 'desc' : 'asc'} />
+      {/if}
       <div class="min-w-0 flex-1 basis-60">
         <label for="task-board-search" class="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('app.tasks.search.scope', 'Search title and description')}</label>
         <input id="task-board-search" name="text" type="search" value={data.text ?? ''}
@@ -469,8 +488,10 @@
               <a href={pageHref(pageNo + 1)} data-sveltekit-reload class="rounded-md border border-zinc-300 px-2.5 py-1 font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800">{t('app.tasks.pager.next', 'Next page')}</a>
             {/if}
           </nav>
-          <!-- The columns sort in the browser; the server has no sort argument and orders newest created first. -->
-          <p class="text-xs text-zinc-500 dark:text-zinc-400">{t('app.tasks.pager.sort-note', 'Sorted within this page')}</p>
+          <!-- Status, Task, Start by, Finish by, Updated and Created sort the whole board on the server. The rest are computed here: the note says when one of them is on. -->
+          {#if !serverSort.manualSorting}
+            <p class="text-xs text-zinc-500 dark:text-zinc-400">{t('app.tasks.pager.sort-note', 'Sorted within this page')}</p>
+          {/if}
         </div>
       {/if}
       <DataTable

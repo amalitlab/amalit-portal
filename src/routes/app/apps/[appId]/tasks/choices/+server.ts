@@ -1,4 +1,6 @@
 import { json, error } from '@sveltejs/kit';
+import { parseServerSort } from '$lib/table/server-sort';
+import { TASK_PICKER_SORT_COLUMNS } from '$lib/table/server-sort-columns';
 import { gqlClient } from '$lib/server/api';
 import { loadTasksApp } from '$lib/server/agent-tasks';
 import { taskChoices } from '$lib/server/task-planning';
@@ -11,5 +13,7 @@ export const GET: RequestHandler = async ({ locals, params, url }) => {
   if (!Number.isSafeInteger(offset) || offset < 0) error(400, 'Invalid offset');
     // portal#1575: `ended=1` is the reference picker's mode (ended tasks too); the server-side list is fixed.
   const includeEnded = url.searchParams.get('ended') === '1';
-  return json(await taskChoices(client, app, offset, url.searchParams.get('exact')?.trim(), { includeEnded }), { headers: { 'cache-control': 'no-store' } });
+  // portal#3340: the picker's header sort goes to the server, so Load more continues the whole list in that order.
+  const sort = parseServerSort(url.searchParams, TASK_PICKER_SORT_COLUMNS);
+  return json(await taskChoices(client, app, offset, url.searchParams.get('exact')?.trim(), { includeEnded, sort }), { headers: { 'cache-control': 'no-store' } });
 };

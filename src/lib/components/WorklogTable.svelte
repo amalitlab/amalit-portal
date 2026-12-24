@@ -61,6 +61,9 @@
   import type { ListPageNavigation } from '$lib/list-page';
   import { makeGlobalFilterFn, searchableText } from '$lib/table/global-filter';
   import { t } from '$lib/i18n/t';
+  import { createServerSort } from '$lib/table/serverSort.svelte';
+  import type { ServerSort } from '$lib/table/server-sort';
+  import { WORKLOG_SORT_COLUMNS, WORKLOG_SORT_PARAMS } from '$lib/table/server-sort-columns';
   import {
     WORK_ITEM_KINDS,
     actionClass,
@@ -96,7 +99,16 @@
     showFilters = true,
     listKey,
     bounded = false,
+    sort = null,
+    sortHref,
   }: {
+    /**
+     * portal#3340: the order the server sent the records in, and this list in another order. When, Action, Kind, Tool
+     * and Model sort on the server (so page 1 is the true first page of the whole worklog); Worker, Artifact and
+     * Worker session are not server fields and sort the page.
+     */
+    sort?: ServerSort | null;
+    sortHref: (sort: ServerSort | null) => string;
     serverPage?: ListPageNavigation;
     items?: TeamWorkItem[];
     /** The SERVER's count for the current filter, which may exceed what was fetched. */
@@ -220,12 +232,17 @@
 
   let globalFilter = $state('');
 
+  const serverSort = createServerSort({ columns: WORKLOG_SORT_COLUMNS, served: () => sort, fallback: { id: 'at', desc: true }, href: (next) => sortHref(next) });
+
   const table = createSvelteTable<TeamWorkItem>({
     get data() {
       return items;
     },
     columns,
     get manualPagination() { return !!serverPage; },
+    get manualSorting() { return serverSort.manualSorting; },
+    meta: serverSort.meta,
+    onSortingChange: (u) => serverSort.onSortingChange(u),
     enableMultiSort: false,
     enableColumnResizing: true,
     columnResizeMode: 'onChange',
@@ -233,6 +250,7 @@
       get globalFilter() {
         return globalFilter;
       },
+      get sorting() { return serverSort.sorting; },
     },
     onGlobalFilterChange: (u) => {
       globalFilter = typeof u === 'function' ? u(globalFilter) : u;
@@ -244,7 +262,6 @@
     globalFilterFn: makeGlobalFilterFn<TeamWorkItem>(fmt, worklogSearchExtras(() => sessionCounts)),
     initialState: {
       pagination: { pageIndex: 0, pageSize: 20 },
-      sorting: [{ id: 'at', desc: true }],
     },
   });
 </script>
@@ -263,6 +280,11 @@
   {#if showFilters}
     <form method="GET" class="flex flex-wrap items-end gap-3">
       <input type="hidden" name="tab" value="worklog" />
+      {#if sort}
+        <!-- A filter is a new GET: the reader's sort rides along. -->
+        <input type="hidden" name={WORKLOG_SORT_PARAMS.sort} value={sort.id} />
+        <input type="hidden" name={WORKLOG_SORT_PARAMS.dir} value={sort.desc ? 'desc' : 'asc'} />
+      {/if}
       <div class="min-w-64 flex-1">
         <label for="worklog-ref" class="block text-xs font-medium text-zinc-600 dark:text-zinc-300">
           {t('app.worklog.filter.ref', 'Artifact')}

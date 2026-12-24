@@ -28,6 +28,8 @@
   import { onMount, tick, untrack } from 'svelte';
   import { afterNavigate } from '$app/navigation';
   import { page } from '$app/stores';
+  import { withServerSort } from '$lib/table/server-sort';
+  import { WORKLOG_SORT_PARAMS } from '$lib/table/server-sort-columns';
   import { get } from 'svelte/store';
   import { t } from '$lib/i18n/t';
   import ServedPrompt from '$lib/components/ServedPrompt.svelte';
@@ -794,6 +796,8 @@
           items={data.worklog}
           total={data.worklogTotal}
           showFilters={false}
+          sort={data.worklogSort ?? null}
+          sortHref={(next) => withServerSort(`${$page.url.pathname}${$page.url.search}`, next, [], WORKLOG_SORT_PARAMS)}
           listKey="workers:worklog"
         />
       {/if}

@@ -130,8 +130,15 @@ describe('paging', () => {
     expect(hrefs(m).some((h) => /(Next|Previous) page/.test(h.text ?? ''))).toBe(false);
     expect(text(m)).not.toContain('Sorted within this page');
   });
-  it('more than one page: one muted line says the sort covers this page only', async () => {
+  // portal#3340: the server sorts the board now, so the line is for the columns only the portal can compute.
+  it('more than one page: no sort note while the order is the server’s', async () => {
     const m = await mount({}, { ...page2, tasks: [row(1)] });
+    expect(text(m)).not.toContain('Sorted within this page');
+  });
+  it('more than one page: one muted line says a portal-computed column sorts this page only', async () => {
+    const m = await mount({}, { ...page2, tasks: [row(1), row(2)] });
+    const priority = [...m.target.querySelectorAll('th')].find((th) => th.textContent?.trim().startsWith('Priority')) as HTMLElement;
+    priority.click(); await tick(4);
     expect(text(m).match(/Sorted within this page/g)).toHaveLength(1);
   });
   it('the form submits no page, so a new filter starts at page 1', async () => {

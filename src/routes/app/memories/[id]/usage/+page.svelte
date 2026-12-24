@@ -11,6 +11,7 @@
   import UsageActivityChart from '$lib/components/UsageActivityChart.svelte';
   import type { UsageEvent } from '$lib/components/table/usageEvent';
   import { t } from '$lib/i18n/t';
+  import { withServerSort } from '$lib/table/server-sort';
   import type { PageData } from './$types';
 
   let { data }: { data: PageData } = $props();
@@ -165,7 +166,7 @@
     {#if data.eventsCapped}
       <div class="mb-3"><CappedNotice shown={data.events.length} what={t('capped.usage-events', 'usage events')} /></div>
     {/if}
-    <UsageEventsTable events={data.events as UsageEvent[]} listKey="memory:{g.id}:usage" />
+    <UsageEventsTable events={data.events as UsageEvent[]} listKey="memory:{g.id}:usage" sort={data.sort} sortHref={(next) => withServerSort(`/app/memories/${g.id}/usage`, next)} />
   {:else}
     <div class="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
       {#if activity?.loadFailed}
