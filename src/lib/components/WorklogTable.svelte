@@ -384,7 +384,7 @@
         {#if serverPage}
           {t('app.worklog.count.page', 'Records on this page')}: {items.length}.
         {:else if truncated}
-          {t('app.worklog.count.truncated', 'Showing the most recent')}
+          {t('app.worklog.count.truncated', 'Showing the first')}
           {items.length} {t('app.worklog.count.of', 'of')} {total}.
         {:else}
           {total}
