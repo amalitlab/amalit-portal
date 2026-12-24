@@ -177,9 +177,11 @@
   const parsed = $derived(parseV2ForDisplay(value, type) ?? displayFromLegacy(value, type));
   const displayType = $derived(parsed.type);
   // portal#3624: a URN the portal received is shown as written. The parse above canonicalizes the scheme to `ama:`;
-  // put back the one the value came with. A bare value (no scheme) is one the portal builds, so it stays `ama:`.
+  // put back the one the value came with when nothing else was normalized. A bare value (no scheme) is one the portal builds, so it stays `ama:`.
   const displayFullUrn = $derived(inSchemeOf(value, parsed.fullUrn));
   const bareValue = $derived(parsed.bareValue);
+  // The badge names the scheme the chip shows, so it follows the value (#3624), not a constant.
+  const schemeBadge = $derived(displayFullUrn.slice(0, displayFullUrn.indexOf(':') + 1));
 
   // The toggle's name says what it does and keeps the value in it (label in
   // name); aria-expanded carries the state, so the name stays the same.
@@ -273,7 +275,7 @@
         <svg aria-hidden="true" data-reveal-cue width="8" height="8" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" class="shrink-0 transition-transform {expanded ? 'rotate-90' : ''}"><polyline points="9 6 15 12 9 18"></polyline></svg>
       {/if}
     {:else}
-      <span class="shrink-0 whitespace-nowrap pl-1.5 pr-0 py-0.5 font-medium {typeBadgeClass}">{CANONICAL_SCHEME}:</span>
+      <span class="shrink-0 whitespace-nowrap pl-1.5 pr-0 py-0.5 font-medium {typeBadgeClass}">{schemeBadge}</span>
       <span class="shrink-0 whitespace-nowrap pl-0 pr-0.5 py-0.5 font-medium {typeBadgeClass}">{displayType}:</span>
       <span class="min-w-0 truncate bg-zinc-200 pl-0.5 pr-1.5 py-0.5 text-zinc-700 dark:bg-zinc-700 dark:text-zinc-200" title={displayFullUrn}>{bareValue}</span>
     {/if}

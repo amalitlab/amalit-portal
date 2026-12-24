@@ -250,8 +250,8 @@ describe.each(['ama', 'hrn', 'urn'])('Urn.svelte — a %s: value (portal#3577)',
     expect(body).toContain(`href="/app/u/${scheme}:node:acme.com:docs:intro"`);
   });
 
-  it('reads the legacy memory type word as mem, keeping the received scheme', () => {
+  it('reads the legacy memory type word as mem; the rewritten body shows in the canonical scheme', () => {
     const { body } = render(Urn, { props: { value: `${scheme}:memory:acme.com:docs`, type: 'mem' } });
-    expect(body).toContain(`title="${scheme}:mem:acme.com:docs"`);
+    expect(body).toContain('title="ama:mem:acme.com:docs"');
   });
 });

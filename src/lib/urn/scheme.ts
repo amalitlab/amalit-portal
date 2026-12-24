@@ -47,12 +47,20 @@ export function sameUrn(a: string | null | undefined, b: string | null | undefin
 }
 
 /**
- * The URN with the scheme word the `received` value was written in (portal#3624: the portal never rewrites a URN it
- * received). `shown` is the parsed, canonical form of `received`; when `received` had no scheme, or already `ama:`,
- * `shown` is returned as is.
+ * The scheme word of a URN, with its colon (`ama:`, `hrn:`, `urn:`), or null when the value has none.
+ */
+export function schemeWordOf(value: string): string | null {
+  return SCHEME_PREFIX.exec(value)?.[0] ?? null;
+}
+
+/**
+ * Show a received URN in the scheme it arrived in (portal#3624: the portal never rewrites a URN it received).
+ * `shown` is the parsed, canonical `ama:` form of `received`. The scheme is put back only when nothing else was
+ * normalized: a legacy type word (`memory`) or a v1 `::` separator was rewritten, and `urn:mem:` or `hrn:node:a::b`
+ * with a changed body would be a string the received one never was. Then the canonical form stands, as it is valid.
  */
 export function inSchemeOf(received: string, shown: string): string {
-  const word = SCHEME_PREFIX.exec(received)?.[0];
-  if (!word || word.toLowerCase() === 'ama:') return shown;
-  return shown.replace(/^ama:/, word);
+  const word = schemeWordOf(received);
+  if (!word || word.toLowerCase() === 'ama:' || !shown.startsWith('ama:')) return shown;
+  return received.slice(word.length) === shown.slice('ama:'.length) ? word + shown.slice('ama:'.length) : shown;
 }

@@ -14,6 +14,7 @@ import { setStubPage } from '$lib/test/stubs/app-stores';
 import { personUrn } from '$lib/agent-tasks/roster-people';
 import { composeNodeUrn } from './compose-node-urn';
 import { inSchemeOf, sameUrn } from './scheme';
+import Urn from '$lib/components/Urn.svelte';
 import TaskSource from '$lib/components/agent-tasks/TaskSource.svelte';
 import AgentInheritanceSettings from '$lib/components/AgentInheritanceSettings.svelte';
 import AccessCheckPage from '../../routes/app/commands/access-check/+page.svelte';
@@ -117,5 +118,22 @@ describe('inSchemeOf: the scheme a received URN came with', () => {
     expect(inSchemeOf('urn:node:a.com:m:x', 'ama:node:a.com:m:x')).toBe('urn:node:a.com:m:x');
     expect(inSchemeOf('ama:node:a.com:m:x', 'ama:node:a.com:m:x')).toBe('ama:node:a.com:m:x');
     expect(inSchemeOf('a.com:m', 'ama:mem:a.com:m')).toBe('ama:mem:a.com:m');
+  });
+  it('never builds a string the received one was not: a rewritten type word or v1 `::` keeps the canonical form', () => {
+    expect(inSchemeOf('urn:memory:a.com:docs', 'ama:mem:a.com:docs')).toBe('ama:mem:a.com:docs');
+    expect(inSchemeOf('hrn:node:a.com::m::x', 'ama:node:a.com:m:x')).toBe('ama:node:a.com:m:x');
+  });
+});
+
+describe('the non-compact chip badge names the scheme shown (QA F1)', () => {
+  const badge = async (value: string) => {
+    const m = mountComponent(Urn as never, { value, compact: false } as never) as Mounted<Record<string, unknown>>;
+    mounted.push(m);
+    await tick(2);
+    return m.target.querySelector('code')!.textContent!.replace(/\s+/g, '');
+  };
+  it('a received hrn: value shows an hrn: badge, an ama: value an ama: badge', async () => {
+    expect(await badge('hrn:agenttask:acme.com:team:AT1')).toMatch(/^hrn:agenttask:/);
+    expect(await badge('ama:agenttask:acme.com:team:AT1')).toMatch(/^ama:agenttask:/);
   });
 });
