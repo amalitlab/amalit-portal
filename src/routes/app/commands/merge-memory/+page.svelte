@@ -63,7 +63,7 @@
       label: t('commands.merge-memory.field.source', 'Source memory'),
       kind: 'urn',
       required: true,
-      placeholder: t('commands.merge-memory.field.source.placeholder', 'hrn:memory:org::slug  or a memory id'),
+      placeholder: t('commands.merge-memory.field.source.placeholder', 'ama:mem:<root>:<slug>  or a memory id'),
       help: t('commands.merge-memory.field.source.help', 'The memory to empty. Its nodes move into the target.'),
     },
     {
@@ -71,7 +71,7 @@
       label: t('commands.merge-memory.field.target', 'Target memory'),
       kind: 'urn',
       required: true,
-      placeholder: t('commands.merge-memory.field.target.placeholder', 'hrn:memory:org::slug  or a memory id'),
+      placeholder: t('commands.merge-memory.field.target.placeholder', 'ama:mem:<root>:<slug>  or a memory id'),
       help: t('commands.merge-memory.field.target.help', 'The surviving memory. Nodes with no loc collision move over unchanged.'),
     },
     {

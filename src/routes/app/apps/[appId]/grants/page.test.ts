@@ -17,7 +17,7 @@ describe("App Grants screen", () => {
   it("shows facts and server allows, without inventing lifecycle labels", () => {
     const html = draw();
     expect(html).toContain("Documentation worker");
-    expect(html).toContain("ama:worker:example.test:team:docs");
+    expect(html).toContain("hrn:worker:example.test:team:docs");
     expect(html).toContain("Allows now: No");
     expect(html).not.toMatch(
       />\s*(Pending|Active|Ended|Withdrawn|Retired|Departed)\s*</,

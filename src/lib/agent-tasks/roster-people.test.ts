@@ -70,8 +70,8 @@ describe('a person as named on the page', () => {
     expect(personName(person({ name: null, handle: null }))).toBe('Unnamed person');
   });
 
-  it('shows the hrn:user URN of a person with a handle, and none for a handle-less one', () => {
-    expect(personUrn(person())).toBe('hrn:user:ada');
+  it('shows the ama:user URN of a person with a handle, and none for a handle-less one', () => {
+    expect(personUrn(person())).toBe('ama:user:ada');
     expect(personUrn(person({ handle: null }))).toBeNull();
   });
 });

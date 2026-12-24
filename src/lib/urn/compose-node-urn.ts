@@ -68,7 +68,7 @@ export function composeNodeUrn(memoryUrn: string, value: string): string {
     // Wrong-type prefix — silent coercion is a security risk (the wrong
     // owner URN could resolve to an unauthorized resource downstream).
     throw new Error(
-      `composeNodeUrn: memoryUrn must start with 'hrn:mem:'/'hrn:memory:' (or legacy 'urn:memory:') or be a bare slug-path; got '${memoryUrn}'`,
+      `composeNodeUrn: memoryUrn must start with 'ama:mem:' (or the accepted 'hrn:mem:'/'hrn:memory:', or legacy 'urn:memory:') or be a bare slug-path; got '${memoryUrn}'`,
     );
   } else {
     slugPath = memoryUrn;

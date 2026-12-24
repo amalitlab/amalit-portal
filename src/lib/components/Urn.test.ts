@@ -241,15 +241,16 @@ describe('Urn.svelte — compact chips server-render without a reveal toggle (#1
   });
 });
 
-// portal#3577: a value spelled in any of the three schemes renders as the one canonical chip.
+// portal#3577/#3624: a value spelled in any of the three schemes is read the same; it is shown in the scheme it was
+// received in (the portal never rewrites a received URN; only one it builds is `ama:`).
 describe.each(['ama', 'hrn', 'urn'])('Urn.svelte — a %s: value (portal#3577)', (scheme) => {
-  it('renders a node URN with the canonical title and a resolver link', () => {
+  it('renders a node URN with its received title and a resolver link', () => {
     const { body } = render(Urn, { props: { value: `${scheme}:node:acme.com:docs:intro`, linked: true } });
-    expect(body).toContain('title="ama:node:acme.com:docs:intro"');
-    expect(body).toContain('href="/app/u/ama:node:acme.com:docs:intro"');
+    expect(body).toContain(`title="${scheme}:node:acme.com:docs:intro"`);
+    expect(body).toContain(`href="/app/u/${scheme}:node:acme.com:docs:intro"`);
   });
 
-  it('reads the legacy memory type word as mem', () => {
+  it('reads the legacy memory type word as mem; the rewritten body shows in the canonical scheme', () => {
     const { body } = render(Urn, { props: { value: `${scheme}:memory:acme.com:docs`, type: 'mem' } });
     expect(body).toContain('title="ama:mem:acme.com:docs"');
   });
