@@ -1,0 +1,112 @@
+/**
+ * portal#3624 (item 1 of #3539): every URN the portal builds or shows uses `ama:`; `hrn:`, `urn:` and `ama:` all stay
+ * accepted on input; a URN the portal received is never rewritten (cor:urn:010:01).
+ *
+ * One row per emission point of the issue. Rows that already existed before this change are named in the PR inventory
+ * (`composeNodeUrn` emission and the resolver route's dual-prefix reads: ama-scheme-3577.test.ts and
+ * ama-resolve-3577.server.test.ts).
+ */
+import { afterEach, describe, expect, it } from 'vitest';
+import { superValidate } from 'sveltekit-superforms';
+import { zod4 } from 'sveltekit-superforms/adapters';
+import { mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
+import { setStubPage } from '$lib/test/stubs/app-stores';
+import { personUrn } from '$lib/agent-tasks/roster-people';
+import { composeNodeUrn } from './compose-node-urn';
+import { sameUrn } from './scheme';
+import TaskSource from '$lib/components/agent-tasks/TaskSource.svelte';
+import AgentInheritanceSettings from '$lib/components/AgentInheritanceSettings.svelte';
+import AccessCheckPage from '../../routes/app/commands/access-check/+page.svelte';
+import MergeMemoryPage from '../../routes/app/commands/merge-memory/+page.svelte';
+import MergeNodePage from '../../routes/app/commands/merge-node/+page.svelte';
+import { accessCheckSchema } from '../../routes/app/commands/access-check/schema';
+import { mergeMemorySchema } from '../../routes/app/commands/merge-memory/schema';
+import { mergeNodeSchema } from '../../routes/app/commands/merge-node/schema';
+import { agentBaseSchema, agentIndexRefsSchema } from '../../routes/app/agents/[id]/inheritance-schema';
+
+const mounted: Array<Mounted<Record<string, unknown>>> = [];
+afterEach(() => {
+  while (mounted.length) mounted.pop()!.unmount();
+});
+
+async function mountPage(Page: unknown, schema: unknown) {
+  setStubPage('https://example.test/app/commands/x', {});
+  const f = await superValidate(zod4(schema as never), { errors: false });
+  const m = mountComponent(Page as never, { data: { form: f, prefill: {} }, form: null } as never) as Mounted<Record<string, unknown>>;
+  mounted.push(m);
+  await tick(2);
+  return m.target;
+}
+
+const placeholders = (root: HTMLElement) =>
+  [...root.querySelectorAll('input, textarea')].map((e) => e.getAttribute('placeholder') ?? '').filter(Boolean);
+
+describe('point 1: roster-people personUrn', () => {
+  it('builds ama:user:<handle>', () => {
+    expect(personUrn({ handle: 'ada' } as never)).toBe('ama:user:ada');
+  });
+});
+
+describe('point 2: AgentInheritanceSettings index-reference placeholders', () => {
+  it('shows ama:node: examples for the tasks and processes index', async () => {
+    const m = mountComponent(AgentInheritanceSettings as never, {
+      management: { canManage: true, refs: { extendsAgentId: null, tasksIndexRef: null, processesIndexRef: null }, tasksNode: null, processesNode: null, error: null },
+      baseForm: await superValidate({ _kind: 'setAgentBase', operation: 'set', baseRef: '' }, zod4(agentBaseSchema), { id: 'agentBase', errors: false }),
+      indexRefsForm: await superValidate({ _kind: 'setAgentIndexRefs', tasksOperation: 'keep', tasksIndexRef: '', processesOperation: 'keep', processesIndexRef: '' }, zod4(agentIndexRefsSchema), { id: 'agentIndexRefs', errors: false }),
+      candidates: [],
+      actionData: null,
+    } as never) as Mounted<Record<string, unknown>>;
+    mounted.push(m);
+    await tick();
+    expect(m.target.querySelector('input[name="tasksIndexRef"]')!.getAttribute('placeholder')).toBe('ama:node:example.com:system:tasks');
+    expect(m.target.querySelector('input[name="processesIndexRef"]')!.getAttribute('placeholder')).toBe('ama:node:example.com:system:processes');
+  });
+});
+
+describe('point 3: command-page placeholders show the v2 flat form, not the v1 `::` shape', () => {
+  it('access-check: a memory URN', async () => {
+    expect(placeholders(await mountPage(AccessCheckPage, accessCheckSchema))).toContain('ama:mem:<root>:<slug>');
+  });
+  it('merge-memory: source and target are memory URNs (or an id)', async () => {
+    const p = placeholders(await mountPage(MergeMemoryPage, mergeMemorySchema));
+    expect(p.filter((x) => x === 'ama:mem:<root>:<slug>  or a memory id')).toHaveLength(2);
+  });
+  it('merge-node: source and target are node URNs (or an id)', async () => {
+    const p = placeholders(await mountPage(MergeNodePage, mergeNodeSchema));
+    expect(p.filter((x) => x === 'ama:node:<root>:<memory>:<loc>  or a node id')).toHaveLength(2);
+  });
+  it('no placeholder on these pages names the v1 `::` grammar or the hrn: prefix', async () => {
+    for (const [Page, schema] of [[AccessCheckPage, accessCheckSchema], [MergeMemoryPage, mergeMemorySchema], [MergeNodePage, mergeNodeSchema]] as const) {
+      for (const p of placeholders(await mountPage(Page, schema))) expect(p).not.toMatch(/hrn:|::/);
+    }
+  });
+});
+
+describe('point 4: composeNodeUrn error message', () => {
+  it('names ama: and keeps hrn: and urn: named (accepted forever)', () => {
+    let msg = '';
+    try { composeNodeUrn('ama:agent:acme.com:docs', 'a'); } catch (e) { msg = (e as Error).message; }
+    expect(msg).toContain("'ama:mem:'");
+    expect(msg).toContain("'hrn:mem:'");
+    expect(msg).toContain("'urn:memory:'");
+  });
+});
+
+describe('point 5: the URN chip takes both prefixes and never rewrites what it received', () => {
+  const show = async (source: string) => {
+    const m = mountComponent(TaskSource as never, { source } as never) as Mounted<Record<string, unknown>>;
+    mounted.push(m);
+    await tick(2);
+    return m.target;
+  };
+  it('a stored hrn: source is shown as hrn:, an ama: one as ama:, and both name the same URN', async () => {
+    const stored = 'hrn:node:acme.com:docs:intro';
+    const built = 'ama:node:acme.com:docs:intro';
+    const a = await show(stored);
+    const b = await show(built);
+    expect(a.textContent).toContain(stored);
+    expect(a.textContent).not.toContain(built);
+    expect(b.textContent).toContain(built);
+    expect(sameUrn(stored, built)).toBe(true);
+  });
+});
