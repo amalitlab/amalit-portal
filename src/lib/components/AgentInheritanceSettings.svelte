@@ -134,7 +134,7 @@
           <label class="block space-y-1"><span class="text-sm">{t('agent.inheritance.tasks-operation', 'Tasks index change')}</span><select name="tasksOperation" value={indexes.data.tasksOperation} class={inputClass}>
             <option value="keep">{t('agent.inheritance.keep', 'Keep')}</option><option value="set">{t('agent.inheritance.set', 'Set')}</option><option value="clear">{t('agent.inheritance.clear', 'Clear')}</option>
           </select></label>
-          <label class="block space-y-1"><span class="text-sm">{t('agent.inheritance.tasks-ref', 'Tasks index reference (used when setting)')}</span><input name="tasksIndexRef" value={indexes.data.tasksIndexRef} placeholder="hrn:node:example.com:system:tasks" class={inputClass} aria-invalid={!!indexes.errors.tasksIndexRef} aria-describedby={indexError ? 'agent-index-error' : undefined} /></label>
+          <label class="block space-y-1"><span class="text-sm">{t('agent.inheritance.tasks-ref', 'Tasks index reference (used when setting)')}</span><input name="tasksIndexRef" value={indexes.data.tasksIndexRef} placeholder="ama:node:example.com:system:tasks" class={inputClass} aria-invalid={!!indexes.errors.tasksIndexRef} aria-describedby={indexError ? 'agent-index-error' : undefined} /></label>
         </fieldset>
         <fieldset class="min-w-0 space-y-2">
           <legend class="mb-2 text-sm font-medium">{t('agent.inheritance.processes-index', 'Processes index')}</legend>
@@ -143,7 +143,7 @@
           <label class="block space-y-1"><span class="text-sm">{t('agent.inheritance.processes-operation', 'Processes index change')}</span><select name="processesOperation" value={indexes.data.processesOperation} class={inputClass}>
             <option value="keep">{t('agent.inheritance.keep', 'Keep')}</option><option value="set">{t('agent.inheritance.set', 'Set')}</option><option value="clear">{t('agent.inheritance.clear', 'Clear')}</option>
           </select></label>
-          <label class="block space-y-1"><span class="text-sm">{t('agent.inheritance.processes-ref', 'Processes index reference (used when setting)')}</span><input name="processesIndexRef" value={indexes.data.processesIndexRef} placeholder="hrn:node:example.com:system:processes" class={inputClass} aria-invalid={!!indexes.errors.processesIndexRef} aria-describedby={indexError ? 'agent-index-error' : undefined} /></label>
+          <label class="block space-y-1"><span class="text-sm">{t('agent.inheritance.processes-ref', 'Processes index reference (used when setting)')}</span><input name="processesIndexRef" value={indexes.data.processesIndexRef} placeholder="ama:node:example.com:system:processes" class={inputClass} aria-invalid={!!indexes.errors.processesIndexRef} aria-describedby={indexError ? 'agent-index-error' : undefined} /></label>
         </fieldset>
       </div>
       {@render indexFeedback()}

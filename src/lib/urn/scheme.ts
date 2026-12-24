@@ -45,3 +45,14 @@ export function canonicalUrnScheme(value: string): string {
 export function sameUrn(a: string | null | undefined, b: string | null | undefined): boolean {
   return typeof a === 'string' && typeof b === 'string' && canonicalUrnScheme(a) === canonicalUrnScheme(b);
 }
+
+/**
+ * The URN with the scheme word the `received` value was written in (portal#3624: the portal never rewrites a URN it
+ * received). `shown` is the parsed, canonical form of `received`; when `received` had no scheme, or already `ama:`,
+ * `shown` is returned as is.
+ */
+export function inSchemeOf(received: string, shown: string): string {
+  const word = SCHEME_PREFIX.exec(received)?.[0];
+  if (!word || word.toLowerCase() === 'ama:') return shown;
+  return shown.replace(/^ama:/, word);
+}

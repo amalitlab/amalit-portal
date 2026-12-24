@@ -64,7 +64,7 @@
       label: t('commands.merge-node.field.source', 'Source node'),
       kind: 'urn',
       required: true,
-      placeholder: t('commands.merge-node.field.source.placeholder', 'hrn:node:org::memory::loc  or a node id'),
+      placeholder: t('commands.merge-node.field.source.placeholder', 'ama:node:<root>:<memory>:<loc>  or a node id'),
       help: t('commands.merge-node.field.source.help', 'The node to fold in. Its selected fields are merged into the target.'),
     },
     {
@@ -72,7 +72,7 @@
       label: t('commands.merge-node.field.target', 'Target node'),
       kind: 'urn',
       required: true,
-      placeholder: t('commands.merge-node.field.target.placeholder', 'hrn:node:org::memory::loc  or a node id'),
+      placeholder: t('commands.merge-node.field.target.placeholder', 'ama:node:<root>:<memory>:<loc>  or a node id'),
       help: t('commands.merge-node.field.target.help', 'The surviving node. Text is concatenated target-first; data/properties keep the target on key collisions.'),
     },
     {

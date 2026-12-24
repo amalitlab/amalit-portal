@@ -68,7 +68,7 @@
       label: t('commands.access-check.field.resource', 'Resource'),
       kind: 'urn',
       required: true,
-      placeholder: t('commands.access-check.field.resource.placeholder', 'hrn:memory:org::slug'),
+      placeholder: t('commands.access-check.field.resource.placeholder', 'ama:mem:<root>:<slug>'),
       help: t('commands.access-check.field.resource.help', 'A fully-qualified resource URN (memory, node, agent, app, org, or user), or an AI-config id.'),
     },
   ];

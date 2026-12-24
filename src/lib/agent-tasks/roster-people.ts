@@ -50,9 +50,9 @@ export function personName(p: TeamRosterPerson): string {
   return p.name || p.handle || t('app.tasks.roster.people.unnamed', 'Unnamed person');
 }
 
-/** `hrn:user:<handle>`; null for a handle-less person, who has no URN (#998). */
+/** `ama:user:<handle>`; null for a handle-less person, who has no URN (#998). */
 export function personUrn(p: TeamRosterPerson): string | null {
-  return p.handle ? `hrn:user:${p.handle}` : null;
+  return p.handle ? `ama:user:${p.handle}` : null;
 }
 
 /** The age of the person's oldest listed task, in seconds; null when none is listed. */

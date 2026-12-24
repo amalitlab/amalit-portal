@@ -11,7 +11,7 @@
     type UrnType,
     type V2UrnType,
   } from '$lib/urn/parse-urn';
-  import { hasUrnScheme } from '$lib/urn/scheme';
+  import { hasUrnScheme, inSchemeOf } from '$lib/urn/scheme';
   import { t } from '$lib/i18n/t';
   import { copyText } from '$lib/clipboard';
 
@@ -176,7 +176,9 @@
 
   const parsed = $derived(parseV2ForDisplay(value, type) ?? displayFromLegacy(value, type));
   const displayType = $derived(parsed.type);
-  const displayFullUrn = $derived(parsed.fullUrn);
+  // portal#3624: a URN the portal received is shown as written. The parse above canonicalizes the scheme to `ama:`;
+  // put back the one the value came with. A bare value (no scheme) is one the portal builds, so it stays `ama:`.
+  const displayFullUrn = $derived(inSchemeOf(value, parsed.fullUrn));
   const bareValue = $derived(parsed.bareValue);
 
   // The toggle's name says what it does and keeps the value in it (label in

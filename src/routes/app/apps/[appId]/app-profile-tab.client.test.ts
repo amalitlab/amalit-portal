@@ -70,7 +70,7 @@ describe('App Profile tab (#2241)', () => {
     expect(text).toContain('Team');
     // The Urn chip splits the URN into segments; its title carries the whole value.
     const urns = [...p.querySelectorAll('[title]')].map((el) => el.getAttribute('title'));
-    expect(urns).toContain('ama:app:acme.com:team');
+    expect(urns).toContain('hrn:app:acme.com:team'); // portal#3624: a received URN is shown as written
     expect(text).toContain('Where the team works.');
     // portal#2249: the Type row shows the label (the Settings option text), not the raw enum.
     expect(text).toContain('💻 Workstation');

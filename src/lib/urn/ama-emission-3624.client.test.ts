@@ -1,6 +1,6 @@
 /**
  * portal#3624 (item 1 of #3539): every URN the portal builds or shows uses `ama:`; `hrn:`, `urn:` and `ama:` all stay
- * accepted on input; a URN the portal received is never rewritten (cor:urn:010:01).
+ * accepted on input; a URN the portal received is never rewritten (`hrn:node:hadronmemory.com:specs:cor:urn:010:01`).
  *
  * One row per emission point of the issue. Rows that already existed before this change are named in the PR inventory
  * (`composeNodeUrn` emission and the resolver route's dual-prefix reads: ama-scheme-3577.test.ts and
@@ -13,7 +13,7 @@ import { mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
 import { setStubPage } from '$lib/test/stubs/app-stores';
 import { personUrn } from '$lib/agent-tasks/roster-people';
 import { composeNodeUrn } from './compose-node-urn';
-import { sameUrn } from './scheme';
+import { inSchemeOf, sameUrn } from './scheme';
 import TaskSource from '$lib/components/agent-tasks/TaskSource.svelte';
 import AgentInheritanceSettings from '$lib/components/AgentInheritanceSettings.svelte';
 import AccessCheckPage from '../../routes/app/commands/access-check/+page.svelte';
@@ -108,5 +108,14 @@ describe('point 5: the URN chip takes both prefixes and never rewrites what it r
     expect(a.textContent).not.toContain(built);
     expect(b.textContent).toContain(built);
     expect(sameUrn(stored, built)).toBe(true);
+  });
+});
+
+describe('inSchemeOf: the scheme a received URN came with', () => {
+  it('puts back hrn: and urn:, leaves ama: and a bare value on ama:', () => {
+    expect(inSchemeOf('hrn:node:a.com:m:x', 'ama:node:a.com:m:x')).toBe('hrn:node:a.com:m:x');
+    expect(inSchemeOf('urn:node:a.com:m:x', 'ama:node:a.com:m:x')).toBe('urn:node:a.com:m:x');
+    expect(inSchemeOf('ama:node:a.com:m:x', 'ama:node:a.com:m:x')).toBe('ama:node:a.com:m:x');
+    expect(inSchemeOf('a.com:m', 'ama:mem:a.com:m')).toBe('ama:mem:a.com:m');
   });
 });
