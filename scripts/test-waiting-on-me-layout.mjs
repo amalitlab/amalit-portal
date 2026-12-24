@@ -45,6 +45,8 @@ try {
       const got = await page.evaluate(() => {
         const scroller = document.querySelector('[data-testid="data-table-scroller"]');
         scroller.scrollLeft = 0;
+        const firstCell = scroller.querySelector('tbody td:first-child');
+        const cellStyle = getComputedStyle(firstCell);
         const pin = scroller.querySelector('tbody td[data-pinned]').getBoundingClientRect();
         const links = [...scroller.querySelectorAll('tbody td:first-child a')];
         return {
@@ -52,14 +54,19 @@ try {
           pinLeft: pin.left,
           titleColumn: scroller.querySelector('thead th').getBoundingClientRect().width,
           // The title cap is measured against the @container wrapper, so the wrapper must be exactly as wide as the scroller.
-          wrapperWidth: scroller.closest('.\\@container').getBoundingClientRect().width,
+          // null when the page lost its wrapper: reported as a failure below, not thrown here.
+          wrapperWidth: scroller.closest('.\\@container')?.getBoundingClientRect().width ?? null,
+          // What a title may use on desktop: the cell less its horizontal padding and its right border (measured, not a number).
+          cellContent: firstCell.getBoundingClientRect().width - parseFloat(cellStyle.paddingLeft) - parseFloat(cellStyle.paddingRight) - parseFloat(cellStyle.borderRightWidth),
+          titleMaxWidth: getComputedStyle(firstCell.querySelector('a').parentElement).maxWidth,
           scrollerWidth: scroller.getBoundingClientRect().width,
           links: links.map((a) => ({ text: a.textContent.slice(0, 24), lines: [...a.getClientRects()].map((r) => r.right), width: a.getBoundingClientRect().width })),
         };
       });
       assert.equal(got.links.length, 3, `${label}: precondition: three title links`);
       assert.equal(got.scrollLeft, 0, `${label}: precondition: the table is unscrolled`);
-      if (Math.abs(got.wrapperWidth - got.scrollerWidth) > 0.5) failures.push(`${label}: the container is ${got.wrapperWidth}px but the scroller ${got.scrollerWidth}px`);
+      if (got.wrapperWidth === null) failures.push(`${label}: the table has no @container wrapper, so the title cap has nothing to measure against`);
+      else if (Math.abs(got.wrapperWidth - got.scrollerWidth) > 0.5) failures.push(`${label}: the container is ${got.wrapperWidth}px but the scroller ${got.scrollerWidth}px`);
       if (width < 640) {
         for (const l of got.links) {
           // Every line box, not only the first: a wrapped link's last line is as wide as any.
@@ -68,8 +75,10 @@ try {
         }
       } else {
         if (Math.abs(got.titleColumn - 340) > 0.5) failures.push(`${label}: the title column is ${got.titleColumn}px, not 340px`);
-        // Desktop: the cap does not apply, so a title uses the whole column (340px less the cell's padding and its right border).
-        if (!got.links.some((l) => l.width > 280)) failures.push(`${label}: no title link uses the desktop column width (widest ${Math.max(...got.links.map((l) => l.width))}px)`);
+        // Desktop: the cap does not apply. At 640px the cap would still exceed the 340px column, so the width alone cannot tell, the computed value can.
+        if (got.titleMaxWidth !== 'none') failures.push(`${label}: the title wrapper has max-width ${got.titleMaxWidth}, not none (the phone cap must not reach ${width}px)`);
+        // A title uses the whole content width of its column, measured from the cell.
+        if (!got.links.some((l) => Math.abs(l.width - got.cellContent) <= 0.5)) failures.push(`${label}: no title link uses the column's content width ${got.cellContent}px (widest ${Math.max(...got.links.map((l) => l.width))}px)`);
       }
       if (process.env.WAITING_SHOTS) await page.screenshot({ path: `${process.env.WAITING_SHOTS}/waiting-${width}-${dark ? 'dark' : 'light'}.png` });
       await page.close();
