@@ -141,6 +141,14 @@ describe('the cast preview (portal#3308)', () => {
     expect(text(m)).toBe('');
   });
 
+  it('treats a form value that is not seeded yet as empty, not as a crash', async () => {
+    const calls = stubFetch(() => serverFor('x'));
+    const { m } = await mountPreview({ name: 'steve', reporting: undefined, reportsTo: undefined, agentId: undefined });
+    await settle();
+    expect(calls).toHaveLength(0);
+    expect(text(m)).toBe('');
+  });
+
   it('is torn down without a crash when the answer lands after unmount', async () => {
     let release!: (a: Answer) => void;
     const slow = new Promise<Answer>((r) => (release = r));

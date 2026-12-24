@@ -33,18 +33,21 @@
 
   // The cast's own rule: an agent, a name, and a complete team choice. Without them the cast
   // would be refused, so the preview is not asked.
-  const askable = $derived(
-    agentId.trim() !== '' && name.trim() !== '' && (reporting === 'none' || (reporting === 'head' && reportsTo.trim() !== '')),
-  );
+  // A value the form has not seeded yet reads as empty, not as a crash.
+  const agent = $derived((agentId ?? '').trim());
+  const typedName = $derived((name ?? '').trim());
+  const choice = $derived(reporting ?? '');
+  const head = $derived((reportsTo ?? '').trim());
+  const askable = $derived(agent !== '' && typedName !== '' && (choice === 'none' || (choice === 'head' && head !== '')));
 
   $effect(() => {
     if (!askable) {
       shown = null;
       return;
     }
-    const query = new URLSearchParams({ agentId, name, reporting, reportsTo });
+    const query = new URLSearchParams({ agentId: agent, name: name ?? '', reporting: choice, reportsTo: head });
     const url = `/app/apps/${encodeURIComponent(appId)}/cast-preview?${query}`;
-    const typed = name.trim();
+    const typed = typedName;
     const ctl = new AbortController();
     let current = true;
     const timer = setTimeout(async () => {
