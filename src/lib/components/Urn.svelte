@@ -11,7 +11,7 @@
     type UrnType,
     type V2UrnType,
   } from '$lib/urn/parse-urn';
-  import { hasUrnScheme, inSchemeOf } from '$lib/urn/scheme';
+  import { hasUrnScheme, withReceivedScheme } from '$lib/urn/scheme';
   import { t } from '$lib/i18n/t';
   import { copyText } from '$lib/clipboard';
 
@@ -177,10 +177,14 @@
   const parsed = $derived(parseV2ForDisplay(value, type) ?? displayFromLegacy(value, type));
   const displayType = $derived(parsed.type);
   // portal#3624: a URN the portal received is shown as written. The parse above canonicalizes the scheme to `ama:`;
-  // put back the one the value came with when nothing else was normalized. A bare value (no scheme) is one the portal builds, so it stays `ama:`.
-  const displayFullUrn = $derived(inSchemeOf(value, parsed.fullUrn));
+  // put back the one the value came with when nothing else was normalized.
+  // A bare value (a slug-path with no scheme) is not a URN in the grammar. It can come from the portal or from the server; the chip
+  // qualifies it under the canonical scheme, so it is shown as `ama:` and never as a received scheme.
+  const displayFullUrn = $derived(withReceivedScheme(value, parsed.fullUrn));
   const bareValue = $derived(parsed.bareValue);
-  // The badge names the scheme the chip shows, so it follows the value (#3624), not a constant.
+  // The badge names the scheme the chip shows, so it follows the value (#3624), not a constant. `displayFullUrn` always carries a
+  // scheme: the parse emits `ama:`, and `withReceivedScheme` only swaps it for another scheme word. There is deliberately no fallback
+  // for a missing one; a value that broke the invariant would show an empty badge instead of a made-up scheme.
   const schemeBadge = $derived(displayFullUrn.slice(0, displayFullUrn.indexOf(':') + 1));
 
   // The toggle's name says what it does and keeps the value in it (label in
