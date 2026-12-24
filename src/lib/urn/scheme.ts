@@ -55,11 +55,14 @@ export function schemeWordOf(value: string): string | null {
 
 /**
  * Show a received URN in the scheme it arrived in (portal#3624: the portal never rewrites a URN it received).
+ * The scheme word is matched case-insensitively (`SCHEME_PREFIX`) and put back as written, so a received `HRN:` is shown
+ * as `HRN:`. That is what the portal does today, pinned in `ama-emission-3624.client.test.ts`; the corpus does not say
+ * whether a scheme prefix is case-insensitive on input, so it is not a rule (portal#3627).
  * `shown` is the parsed, canonical `ama:` form of `received`. The scheme is put back only when nothing else was
  * normalized: a legacy type word (`memory`) or a v1 `::` separator was rewritten, and `urn:mem:` or `hrn:node:a::b`
  * with a changed body would be a string the received one never was. Then the canonical form stands, as it is valid.
  */
-export function inSchemeOf(received: string, shown: string): string {
+export function withReceivedScheme(received: string, shown: string): string {
   const word = schemeWordOf(received);
   if (!word || word.toLowerCase() === 'ama:' || !shown.startsWith('ama:')) return shown;
   return received.slice(word.length) === shown.slice('ama:'.length) ? word + shown.slice('ama:'.length) : shown;
