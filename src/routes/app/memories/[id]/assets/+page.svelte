@@ -172,12 +172,6 @@
     {/if}
     </LiveRegion>
 
-    {#if data.truncated}
-      <p class="text-sm text-amber-800 dark:text-amber-400">
-        {t('memory-assets.truncated', 'Showing the first {shown} of {total} files in this order. Search applies to these {shown}.', { shown: rows.length, total: data.total })}
-      </p>
-    {/if}
-
     <AssetTable
       assets={rows}
       uploaderNames={data.uploaderNames}
@@ -185,6 +179,7 @@
       listKey="memory:assets"
       ondeleted={refresh}
       sort={data.sort}
+      truncation={data.truncated ? { shown: rows.length, total: data.total } : null}
       sortHref={(next) => withServerSort(`/app/memories/${g.id}/assets`, next)}
     />
   {/if}

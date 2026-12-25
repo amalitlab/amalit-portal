@@ -31,7 +31,7 @@
   import { memoryUrnFromAssetUrn } from '$lib/assets/asset-urn';
   import { downloadAriaLabel, downloadTitle, scanLabel, scanSignatureText } from '$lib/assets/scan-state';
   import { t } from '$lib/i18n/t';
-  import { createServerSort } from '$lib/table/serverSort.svelte';
+  import { createServerSort } from '$lib/table/createServerSort.svelte';
   import type { ServerSort } from '$lib/table/server-sort';
   import { ASSET_SORT_COLUMNS } from '$lib/table/server-sort-columns';
   import {
@@ -63,6 +63,11 @@
     sort?: ServerSort | null;
     /** Without it the grid has no server list behind it and sorts what it holds. */
     sortHref?: (sort: ServerSort | null) => string;
+    /**
+     * portal#3633: set when the list holds only the first `shown` of `total` files. The line says so in the order the
+     * server sent, and says "sorted within these rows" while Memory or Uploader (joined here) reorders the window.
+     */
+    truncation?: { shown: number; total: number } | null;
   }
   let {
     assets,
@@ -74,6 +79,7 @@
     ondeleted,
     sort = null,
     sortHref,
+    truncation = null,
   }: Props = $props();
 
   const serverSort = createServerSort({
@@ -271,6 +277,8 @@
     meta: serverSort.meta,
     onSortingChange: (u) => serverSort.onSortingChange(u),
     enableMultiSort: false,
+    // portal#3633: a server column cycled to "none" turns over instead (createServerSort), so the grid never offers one.
+    enableSortingRemoval: false,
     enableColumnResizing: true,
     columnResizeMode: 'onChange',
     state: {
@@ -451,6 +459,16 @@
   </p>
 {/if}
 
+{#if truncation}
+  <p class="text-sm text-amber-800 dark:text-amber-400">
+    {#if serverSort.manualSorting}
+      {t('assets.truncated', 'Showing the first {shown} of {total} files in this order. Search applies to these {shown}.', truncation)}
+    {:else}
+      {t('assets.truncated-window', 'Showing the first {shown} of {total} files. Search applies to these {shown}.', truncation)}
+      {t('app.tasks.pager.sort-note', 'Sorted within this page')}.
+    {/if}
+  </p>
+{/if}
 <DataTable
   {table}
   {listKey}

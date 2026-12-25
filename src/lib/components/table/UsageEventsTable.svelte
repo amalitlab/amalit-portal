@@ -3,13 +3,14 @@
   // src/lib/table/*). Used by the per-memory Usage tab (#266). The `listKey`
   // keeps each list's saved views distinct (e.g. 'memory:<id>:usage').
   import type { PortalColumnDef } from '$lib/table/features';
+  import SortedWithinNote from '$lib/components/table/SortedWithinNote.svelte';
   import { createSvelteTable } from '$lib/table/createSvelteTable.svelte';
   import { makeGlobalFilterFn } from '$lib/table/global-filter';
   import ViewTabs from '$lib/components/table/ViewTabs.svelte';
   import TableFrame from './TableFrame.svelte';
   import ColumnToggle from '$lib/components/table/ColumnToggle.svelte';
   import type { UsageEvent } from '$lib/components/table/usageEvent';
-  import { createServerSort } from '$lib/table/serverSort.svelte';
+  import { createServerSort } from '$lib/table/createServerSort.svelte';
   import type { ServerSort } from '$lib/table/server-sort';
   import { USAGE_SORT_COLUMNS } from '$lib/table/server-sort-columns';
 
@@ -21,7 +22,8 @@
     maxHeight = 'calc(100vh - 23rem)',
     sort = null,
     sortHref,
-  }: { events: UsageEvent[]; listKey: string; maxHeight?: string; sort?: ServerSort | null; sortHref: (sort: ServerSort | null) => string } = $props();
+    capped = false,
+  }: { events: UsageEvent[]; listKey: string; maxHeight?: string; sort?: ServerSort | null; sortHref: (sort: ServerSort | null) => string; capped?: boolean } = $props();
 
   const serverSort = createServerSort({ columns: USAGE_SORT_COLUMNS, served: () => sort, fallback: { id: 'createdAt', desc: true }, href: (next) => sortHref(next) });
 
@@ -67,6 +69,8 @@
     },
     columns,
     enableMultiSort: false,
+    // portal#3633: a server column cycled to "none" turns over instead (createServerSort), so the grid never offers one.
+    enableSortingRemoval: false,
     enableColumnResizing: true,
     columnResizeMode: 'onChange',
     get manualSorting() { return serverSort.manualSorting; },
@@ -105,6 +109,8 @@
   {#if events.length === 0}
     <p class="text-sm text-zinc-500">No usage events found.</p>
   {:else}
+    <!-- portal#3633: a capped read is a window of a longer list: Node and Tokens, computed here, order the window only. -->
+    {#if capped && !serverSort.manualSorting}<SortedWithinNote />{/if}
     <TableFrame active={globalFilter.trim() !== ''}>
       {#snippet controls()}
       <input type="text" placeholder="Search events..." bind:value={globalFilter}

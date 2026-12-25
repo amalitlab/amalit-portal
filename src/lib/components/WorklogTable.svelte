@@ -55,13 +55,14 @@
 
 <script lang="ts">
   import type { PortalColumnDef } from '$lib/table/features';
+  import SortedWithinNote from '$lib/components/table/SortedWithinNote.svelte';
   import { createSvelteTable } from '$lib/table/createSvelteTable.svelte';
   import DataTable from '$lib/components/table/DataTable.svelte';
   import ListPageNav from './ListPageNav.svelte';
   import type { ListPageNavigation } from '$lib/list-page';
   import { makeGlobalFilterFn, searchableText } from '$lib/table/global-filter';
   import { t } from '$lib/i18n/t';
-  import { createServerSort } from '$lib/table/serverSort.svelte';
+  import { createServerSort } from '$lib/table/createServerSort.svelte';
   import type { ServerSort } from '$lib/table/server-sort';
   import { WORKLOG_SORT_COLUMNS, WORKLOG_SORT_PARAMS } from '$lib/table/server-sort-columns';
   import {
@@ -244,6 +245,8 @@
     meta: serverSort.meta,
     onSortingChange: (u) => serverSort.onSortingChange(u),
     enableMultiSort: false,
+    // portal#3633: a server column cycled to "none" turns over instead (createServerSort), so the grid never offers one.
+    enableSortingRemoval: false,
     enableColumnResizing: true,
     columnResizeMode: 'onChange',
     state: {
@@ -393,6 +396,8 @@
             : t('app.worklog.count.many', 'records')}.
         {/if}
       </p>
+      <!-- A paragraph of its own: inside the count's <p> it would nest one in another, which the HTML parser splits. -->
+      {#if serverPage && !serverSort.manualSorting}<SortedWithinNote />{/if}
     {/if}
 
     <DataTable

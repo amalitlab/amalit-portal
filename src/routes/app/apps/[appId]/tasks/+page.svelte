@@ -5,7 +5,7 @@
   import { untrack } from 'svelte';
   import { TASK_SEARCH_MAX, taskBoardHref } from '$lib/agent-tasks/search';
   import { BOARD_DEFAULT_SORT, BOARD_SORT_COLUMNS } from '$lib/agent-tasks/board-sort';
-  import { createServerSort } from '$lib/table/serverSort.svelte';
+  import { createServerSort } from '$lib/table/createServerSort.svelte';
   import { overdueApplies, unresolvedApplies, type BoardNarrow } from '$lib/agent-tasks/narrow';
   import { BOARD_PAGE_SIZE } from '$lib/agent-tasks/paging';
   import { invalidateAll } from '$app/navigation';
@@ -21,6 +21,7 @@
   import TasksComposition from '$lib/components/agent-tasks/TasksComposition.svelte';
   import TasksAlarms from '$lib/components/agent-tasks/TasksAlarms.svelte';
   import { TASK_VIEWS, taskViewLabel, type TaskView } from '$lib/agent-tasks/views';
+  import SortedWithinNote from '$lib/components/table/SortedWithinNote.svelte';
   import { createSvelteTable } from '$lib/table/createSvelteTable.svelte';
   import type { PortalColumnDef } from '$lib/table/features';
   import { fmtRunTime, parseApiDate } from '$lib/flow/runs';
@@ -167,6 +168,8 @@
     state: { get sorting() { return serverSort.sorting; } },
     onSortingChange: (u) => serverSort.onSortingChange(u),
     enableMultiSort: false,
+    // portal#3633: a server column cycled to "none" turns over instead (createServerSort), so the grid never offers one.
+    enableSortingRemoval: false,
     enableColumnResizing: true,
     columnResizeMode: 'onChange',
     // The server owns title/description search; even legacy saved filters must not hide its matches.
@@ -492,7 +495,7 @@
           </nav>
           <!-- Status, Task, Start by, Finish by, Updated and Created sort the whole board on the server. The rest are computed here: the note says when one of them is on. -->
           {#if !serverSort.manualSorting}
-            <p class="text-xs text-zinc-500 dark:text-zinc-400">{t('app.tasks.pager.sort-note', 'Sorted within this page')}</p>
+            <SortedWithinNote />
           {/if}
         </div>
       {/if}

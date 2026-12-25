@@ -127,16 +127,6 @@
       </p>
     </div>
   {:else}
-    {#if data.truncated}
-      <p class="text-sm text-amber-800 dark:text-amber-400">
-        {t(
-          'assets-page.truncated',
-          'Showing the first {shown} of {total} files in this order. Search applies to these {shown}.',
-          { shown: rows.length, total: data.total },
-        )}
-      </p>
-    {/if}
-
     <!-- Keyed on the tab so AssetTable REMOUNTS per slice. Two reasons, both
          load-bearing: `listKey` and `showMemory` are captured at mount (the
          latter through untrack), and reusing one saved-views key across several
@@ -152,6 +142,7 @@
         listKey={`assets:${activeTab}`}
         ondeleted={refresh}
         sort={data.sort}
+        truncation={data.truncated ? { shown: rows.length, total: data.total } : null}
         sortHref={(next) => withServerSort(`/app/assets?tab=${activeTab}`, next)}
       />
     {/key}
