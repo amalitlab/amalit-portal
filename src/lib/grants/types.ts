@@ -48,6 +48,12 @@ export function grantError(code: string | null): string {
       return t("grants.error.values", "Choose a valid node for this action.");
     case "GRANT_TERMS_INVALID":
       return t("grants.error.terms", "Check the reason, dates and use limit.");
+    case "GRANT_LIMIT_REACHED":
+      // portal#3634: the server's text is deliberately unspecific (no count, and not whose queue is full): so is this.
+      return t(
+        "grants.error.limit",
+        "Too many grant requests are waiting to be signed. Withdraw one you no longer need, then try again.",
+      );
     default:
       return t(
         "grants.error.generic",
