@@ -137,6 +137,7 @@
     [t("grants.activated", "Activated"), shown.activatedAt],
     [t("grants.revoked", "Revoked"), shown.revokedAt],
     [t("grants.holder-departed", "Holder departed at"), shown.holderDepartedAt],
+    [t("grants.secret-deleted", "Secret deleted"), shown.secretDeletedAt],
     [t("grants.starts", "Starts"), shown.startsAt],
     [t("grants.expires", "Expires"), shown.expiresAt],
   ]);
@@ -245,7 +246,7 @@
         </dl>
       </div>{/if}
   </div>
-  {#if revokeAction}<form
+  {#if revokeAction && !shown.secretDeletedAt}<form
       method="POST"
       action={revokeAction}
       use:enhance={submit}

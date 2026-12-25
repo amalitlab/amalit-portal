@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import { render } from "svelte/server";
 import Record from "./GrantRecord.svelte";
 import Approval from "./GrantApproval.svelte";
-import { fixtureGrant } from "./grants.fixture";
+import Page from "./+page.svelte";
+import { fixtureGrant, grantsFixture } from "./grants.fixture";
+import { setStubPage, resetStubPage } from "$lib/test/stubs/app-stores";
 
 const now = Date.parse("2026-12-25T12:00:00Z");
 const at = "2026-12-25T10:00:00Z";
@@ -34,5 +36,30 @@ describe("a grant ended by a deleted secret", () => {
   });
   it("detail rows carry a Secret deleted row", () => {
     expect(record(ended)).toMatch(/Secret deleted/);
+  });
+});
+
+describe("the grants page list", () => {
+  const page = (g: object, signing = true) => {
+    setStubPage("http://localhost/app/apps/app-example/grants", { appId: "app-example" });
+    const d = grantsFixture(signing);
+    try {
+      return render(Page, { props: { data: { ...d, grants: { items: [g], total: 1 } }, form: null } as never }).body;
+    } finally {
+      resetStubPage();
+    }
+  };
+  it("shows Secret deleted at <time> for the row and offers neither Sign nor Revoke", () => {
+    const html = page(ended);
+    expect(html).toContain("Secret deleted at");
+    expect(html).toContain(at);
+    expect(html).not.toContain("Waiting for approval");
+    expect(html).not.toMatch(/action="[^"]*\?\/approve/);
+    expect(html).not.toMatch(/>\s*Revoke\s*</);
+  });
+  it("control: the same row without the stamp offers Sign and Revoke", () => {
+    const html = page({ ...fixtureGrant, secretDeletedAt: null });
+    expect(html).toMatch(/action="[^"]*\?\/approve/);
+    expect(html).toMatch(/>\s*Revoke\s*</);
   });
 });

@@ -15,6 +15,11 @@
     {t("grants.holder-departed", "Holder departed at")}
     <time datetime={grant.holderDepartedAt}>{grant.holderDepartedAt}</time>
   </p>
+{:else if grant.secretDeletedAt}
+  <p>
+    {t("grants.secret-deleted-at", "Secret deleted at")}
+    <time datetime={grant.secretDeletedAt}>{grant.secretDeletedAt}</time>
+  </p>
 {:else if grant.activatedAt}
   <p>
     {t("grants.approved-on", "Approved on")}

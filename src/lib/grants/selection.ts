@@ -53,7 +53,7 @@ export function selectionOutcome(refs: string[], items: Grant[], now: number): S
     const g = byId.get(ref);
     if (!g) out.elsewhere++;
     else if (g.activatedAt) out.activated++;
-    else if (g.revokedAt || g.holderDepartedAt || grantExpired(g, now)) out.ended++;
+    else if (g.revokedAt || g.holderDepartedAt || g.secretDeletedAt || grantExpired(g, now)) out.ended++;
     else out.pending++;
   }
   return out;

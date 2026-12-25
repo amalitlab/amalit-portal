@@ -61,7 +61,7 @@ const APP_LOOKUPS_AT_ONCE = 8;
 export type MyGrantApp = { id: string; name: string; urn: string };
 // 'unopenable': the server answered and the App is not readable by this person (null).
 // 'unavailable': the lookup itself failed, which says nothing about access.
-export type MyGrant = Omit<Grant, 'holderDepartedAt'> & { app: MyGrantApp | null; appStatus: 'ok' | 'unopenable' | 'unavailable' };
+export type MyGrant = Omit<Grant, 'holderDepartedAt' | 'secretDeletedAt'> & { app: MyGrantApp | null; appStatus: 'ok' | 'unopenable' | 'unavailable' };
 
 export const load: PageServerLoad = async ({ locals }) => {
   if (!locals.token || locals.impersonation) return { unavailable: true, grants: [] as MyGrant[] };
