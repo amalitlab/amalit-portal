@@ -1,0 +1,38 @@
+/** portal#3641: what a person sees, and is offered, for a grant ended by a deleted secret. */
+import { describe, expect, it } from "vitest";
+import { render } from "svelte/server";
+import Record from "./GrantRecord.svelte";
+import Approval from "./GrantApproval.svelte";
+import { fixtureGrant } from "./grants.fixture";
+
+const now = Date.parse("2026-12-25T12:00:00Z");
+const at = "2026-12-25T10:00:00Z";
+const ended = { ...fixtureGrant, secretDeletedAt: at };
+const record = (g: object) =>
+  render(Record, { props: { grant: g, approvalStatus: true, now, revokeAction: "?/revoke" } as never }).body;
+const approval = (g: object) =>
+  render(Approval, { props: { grant: g, enabled: true, now, offset: 0, onbegin: () => {} } as never }).body;
+
+describe("a grant ended by a deleted secret", () => {
+  it("says so, with the time, and not that it waits for approval", () => {
+    const html = record(ended);
+    expect(html).toContain("Secret deleted at");
+    expect(html).toContain(at);
+    expect(html).not.toContain("Waiting for approval");
+  });
+  it("offers no Revoke", () => {
+    expect(record(ended)).not.toContain("Revoke");
+  });
+  it("offers no Sign or Approve", () => {
+    expect(approval(ended)).not.toMatch(/<button/);
+  });
+  it("control: the same grant without the stamp waits for approval, can be revoked and signed", () => {
+    const live = { ...fixtureGrant, secretDeletedAt: null };
+    expect(record(live)).toContain("Waiting for approval");
+    expect(record(live)).toContain("Revoke");
+    expect(approval(live)).toMatch(/<button/);
+  });
+  it("detail rows carry a Secret deleted row", () => {
+    expect(record(ended)).toMatch(/Secret deleted/);
+  });
+});
