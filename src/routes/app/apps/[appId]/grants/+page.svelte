@@ -477,6 +477,19 @@
       ? form.grant
       : null,
   );
+  // portal#3631: the grant that came back is an earlier pending one whose terms differ from the form's.
+  const repeatedWithOtherTerms = $derived(
+    created && form && "repeatedWithOtherTerms" in form ? form.repeatedWithOtherTerms === true : false,
+  );
+  // What the result says, here and in the live region that speaks it: a repeat is not "Grant created.".
+  const resultText = $derived(
+    repeatedWithOtherTerms
+      ? t(
+          "grants.repeat-terms-stand",
+          "A pending grant for the same holder, action and values already exists; its terms stand.",
+        )
+      : t("grants.created-confirmation", "Grant created."),
+  );
   // Keep the acknowledgement, but prefer the same current-page server row
   // after a ceremony read. An off-page receipt remains its original snapshot.
   const returned = $derived(
@@ -548,7 +561,7 @@
   </div>
   <!-- portal#2581: "Grant created." is spoken from this region, which exists before the create; the visible
        confirmation inside the result section is hidden from assistive technology so it is not read twice. Keyed on the grant, so a second create is a new element and is announced again. -->
-  <LiveRegion>{#if !current}<p>{t("grants.loading", "Loading…")}</p>{:else if returned}{#key returned.id}<p class="sr-only">{t("grants.created-confirmation", "Grant created.")}</p>{/key}{/if}</LiveRegion>
+  <LiveRegion>{#if !current}<p>{t("grants.loading", "Loading…")}</p>{:else if returned}{#key form}<p class="sr-only">{resultText}</p>{/key}{/if}</LiveRegion>
   {#if current}
     {#if feedback && !(form && "operation" in form && (form.operation === "create" || form.operation === "askRead"))}<p
         role="alert"
@@ -561,9 +574,7 @@
         aria-label={t("grants.result", "Request result")}
         class="rounded-xl border border-indigo-200 bg-indigo-50 p-4 dark:border-indigo-800 dark:bg-indigo-950"
       >
-        <p aria-hidden="true" class="mb-3">
-          {t("grants.created-confirmation", "Grant created.")}
-        </p>
+        <p aria-hidden="true" class="mb-3">{resultText}</p>
         <GrantRecord
           approvalStatus={data.signing}
           {now}
