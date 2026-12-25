@@ -155,7 +155,7 @@ describe("a create that never reached the server", () => {
     select.dispatchEvent(new Event("change", { bubbles: true }));
     flushSync();
     const form = t.querySelector<HTMLFormElement>('form[action*="/create"]')!;
-    await (await beginEnhanced(form, { update: vi.fn() }))({ type: "error", status: 500, error: new Error("offline") });
+    await (await beginEnhanced(form, { update: vi.fn() }))({ type: "error", status: 500, error: new Error("offline") } as never);
     flushSync();
     expect(t.querySelector('[data-testid="create-error-region"]')).toBe(before);
     expect(before!.textContent).toContain("The grant request could not be completed");
