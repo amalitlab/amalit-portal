@@ -560,8 +560,13 @@
     <div class="mt-1"><Urn value={data.app.urn} linked /></div>
   </div>
   <!-- portal#2581: "Grant created." is spoken from this region, which exists before the create; the visible
-       confirmation inside the result section is hidden from assistive technology so it is not read twice. Keyed on the submission (`form`), not the grant: a repeat create
-       or ask returns the first pending grant with the same id, so keying on the grant would not announce it again (portal#3631). -->
+       confirmation inside the result section is hidden from assistive technology so it is not read twice.
+       The paragraph is keyed on the submission (`form`), not on the grant. Why: on the `create` and `askRead` actions a repeat
+       returns the first pending grant, with the same id (amalit-server `askPendingGrant`,
+       src/modules/platform/lib/grants/create.ts, #8390; spec hrn:node:hadronmemory.com:specs:cor:acl:140:01), so a key on the
+       grant id would not change and the repeat would not be announced (portal#3631). Keyed on `form`, each submission mounts a
+       new element: repeat.client.test.ts pins that. That a screen reader then speaks the new element is expected of a
+       live region, not something this repo tests. -->
   <LiveRegion>{#if !current}<p>{t("grants.loading", "Loading…")}</p>{:else if returned}{#key form}<p class="sr-only">{resultText}</p>{/key}{/if}</LiveRegion>
   {#if current}
     {#if feedback && !(form && "operation" in form && (form.operation === "create" || form.operation === "askRead"))}<p
