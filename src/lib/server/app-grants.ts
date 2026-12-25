@@ -43,6 +43,7 @@ const GRANT_FIELDS = /* GraphQL */ `
     activatedAt
     revokedAt
     holderDepartedAt
+    secretDeletedAt
     allows
   }
 `;

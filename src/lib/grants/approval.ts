@@ -5,7 +5,9 @@ export function grantPending(g: Grant): boolean {
   return (
     g.activatedAt === null &&
     g.revokedAt === null &&
-    g.holderDepartedAt === null
+    g.holderDepartedAt === null &&
+    // amalit-server#8528: a deleted secret ends the grant with no other stamp. Strict, so a row that lacks the field is not signable.
+    g.secretDeletedAt === null
   );
 }
 export function grantExpired(g: Grant, now: number): boolean {

@@ -247,3 +247,17 @@ it('accepts an omitted agent requester and preserves a valid agent requester', (
   withAgent.grants.items = withAgent.grants.items.map(g => ({ ...g, requestedByAgentId: 'agent-1' }));
   expect(parseGrantList(withAgent, scope)?.grants.items[0].requestedByAgentId).toBe('agent-1');
 });
+
+describe("secretDeletedAt is part of every row (#3641)", () => {
+  it("accepts null and a timestamp, and refuses a row that lacks the key", () => {
+    const ok = body() as any;
+    ok.grants.items = [{ ...ok.grants.items[0], secretDeletedAt: null }];
+    expect(parseGrantList(ok, scope)).not.toBeNull();
+    ok.grants.items = [{ ...ok.grants.items[0], secretDeletedAt: "2026-12-25T10:00:00Z" }];
+    expect(parseGrantList(ok, scope)).not.toBeNull();
+    const missing = body() as any;
+    const { secretDeletedAt: _d, ...row } = { ...missing.grants.items[0], secretDeletedAt: null };
+    missing.grants.items = [row];
+    expect(parseGrantList(missing, scope)).toBeNull();
+  });
+});

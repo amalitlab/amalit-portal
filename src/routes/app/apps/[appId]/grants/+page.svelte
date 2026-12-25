@@ -187,7 +187,7 @@
       }
       if (awaitingCeremony) {
         const g = fresh.grants.items.find((g) => g.id === awaitingCeremony!.id);
-        if (g && (g.activatedAt || g.revokedAt || g.holderDepartedAt))
+        if (g && (g.activatedAt || g.revokedAt || g.holderDepartedAt || g.secretDeletedAt))
           awaitingCeremony = null;
       }
     } else refreshFailed = true;

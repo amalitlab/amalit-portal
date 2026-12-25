@@ -59,7 +59,7 @@ describe("App manager single-grant approval", () => {
     expect(f!.textContent).toContain("Approve");
     expect(root.textContent).toMatch(/new tab/);
   });
-  it.each(["revokedAt", "holderDepartedAt", "activatedAt"])(
+  it.each(["revokedAt", "holderDepartedAt", "activatedAt", "secretDeletedAt"])(
     "offers no Approve when %s is set even if allows is false",
     (key) => {
       const root = setup({
@@ -252,6 +252,34 @@ describe("App manager single-grant approval", () => {
     ).not.toContain("It needs a signature");
     expect(fetch).toHaveBeenCalledTimes(1);
     expect(root.querySelector('form[action*="/approve"]')).toBeNull();
+  });
+  it("stops waiting for the ceremony when the fresh read shows the grant ended by a deleted secret (#3641)", async () => {
+    const d = grantsFixture();
+    vi.mocked(fetch).mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          appId: d.app.id,
+          viewerId: d.viewerId,
+          offset: 0,
+          grants: { items: [{ ...fixtureGrant, secretDeletedAt: "2026-11-12T12:00:01Z" }], total: 1 },
+          holders: d.holders,
+          nodes: { "node-example": null },
+          actionDefinitions: d.actionDefinitions,
+          actionDefinitionsFailed: false,
+        }),
+      ),
+    );
+    const root = setup();
+    root
+      .querySelector<HTMLFormElement>('form[action*="/approve"]')!
+      .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
+    window.dispatchEvent(new Event("focus"));
+    await vi.waitFor(() => expect(root.textContent).toContain("Secret deleted at"));
+    expect(fetch).toHaveBeenCalledTimes(1);
+    // Returning to the tab again must not read again: the wait ended with the first fresh read.
+    window.dispatchEvent(new Event("focus"));
+    await tick(8);
+    expect(fetch).toHaveBeenCalledTimes(1);
   });
   it("does not claim Create or approval success if the return read fails", async () => {
     vi.mocked(fetch).mockResolvedValue(

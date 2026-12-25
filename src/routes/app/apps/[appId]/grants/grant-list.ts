@@ -92,6 +92,7 @@ export function parseGrantList(
         "activatedAt",
         "revokedAt",
         "holderDepartedAt",
+        "secretDeletedAt",
       ].every((k) => nullableText(g[k])) ||
       !nullableInt(g.maxUses) ||
       !Number.isSafeInteger(g.useCount) ||

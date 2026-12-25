@@ -19,6 +19,7 @@ export const fixtureGrant: Grant = {
   activatedAt: null,
   revokedAt: null,
   holderDepartedAt: null,
+  secretDeletedAt: null,
   allows: false,
 };
 export const grantsFixture = (signing = true) => ({

@@ -130,6 +130,9 @@
     };
   };
 
+  // portal#3641: a grant ended by a deleted secret offers no Revoke. Its form is rendered only to word a revoke that was sent
+  // before the page knew ("No change. Secret deleted at ..."), so no empty form is left for the others.
+  const revokeOffered = $derived(!shown.secretDeletedAt);
   const described = $derived(isDescribed(shown));
   const words = $derived(describedWords(shown));
   const facts = $derived([
@@ -137,6 +140,7 @@
     [t("grants.activated", "Activated"), shown.activatedAt],
     [t("grants.revoked", "Revoked"), shown.revokedAt],
     [t("grants.holder-departed", "Holder departed at"), shown.holderDepartedAt],
+    [t("grants.secret-deleted", "Secret deleted"), shown.secretDeletedAt],
     [t("grants.starts", "Starts"), shown.startsAt],
     [t("grants.expires", "Expires"), shown.expiresAt],
   ]);
@@ -245,14 +249,14 @@
         </dl>
       </div>{/if}
   </div>
-  {#if revokeAction}<form
+  {#if revokeAction && (revokeOffered || returned || actionGrant)}<form
       method="POST"
       action={revokeAction}
       use:enhance={submit}
     >
       <input type="hidden" name="ref" value={shown.id} />
       <LiveRegion>
-      {#if (returned || actionGrant) && (shown.revokedAt || shown.holderDepartedAt)}<p
+      {#if (returned || actionGrant) && (shown.revokedAt || shown.holderDepartedAt || shown.secretDeletedAt)}<p
           class="mb-2 text-sm"
         >
           {#if shown.revokedAt}
@@ -263,6 +267,12 @@
               : t("grants.revoke.done", "Revoked at {time}.", {
                   time: shown.revokedAt,
                 })}
+          {:else if shown.secretDeletedAt}
+            {t(
+              "grants.revoke.secret-deleted",
+              "No change. Secret deleted at {time}.",
+              { time: shown.secretDeletedAt },
+            )}
           {:else}
             {t(
               "grants.revoke.departed",
@@ -278,7 +288,7 @@
           {refusal}
         </p>{/if}
       </LiveRegion>
-      {#if confirming}
+      {#if revokeOffered && confirming}
         <p class="mb-2 text-sm">
           {t(
             "grants.confirm",
@@ -301,7 +311,7 @@
             >{t("grants.revoke", "Revoke")}</button
           >
         </div>
-      {:else}<button
+      {:else if revokeOffered}<button
           type="submit"
           disabled={locked}
           bind:this={revokeButton}
