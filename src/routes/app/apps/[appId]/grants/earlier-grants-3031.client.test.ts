@@ -81,9 +81,10 @@ describe("the section for grants given before signed grants", () => {
     flushSync();
     await (await beginEnhanced(form, { update: vi.fn() }))({ type: "failure", status: 403, data: { error: "Only a manager can do that." } });
     flushSync();
-    expect(t.querySelector('[role="alert"]')?.textContent).toBe("Only a manager can do that.");
+    const line = t.querySelector('[data-testid="earlier-revoke-region"] p');
+    expect(line?.textContent).toBe("Only a manager can do that.");
     expect(t.querySelector('form button[type="submit"]')).not.toBeNull();
-    expect(document.activeElement).toBe(t.querySelector('[role="alert"]'));
+    expect(document.activeElement).toBe(line);
   });
   it("never passes the browser's clock off as the revocation's time", async () => {
     const t = mountWith({ items: [row("1", "TICKER_SUBSCRIBE_WORKERS", "Engineer")], total: 1 });
@@ -111,9 +112,10 @@ describe("the section for grants given before signed grants", () => {
     flushSync();
     await (await beginEnhanced(form, { update: vi.fn() }))({ type: "error", status: 500, error: new Error("x") } as never);
     flushSync();
-    expect(t.querySelector('[role="alert"]')?.textContent).toBe("This could not be revoked. Try again.");
+    const line = t.querySelector('[data-testid="earlier-revoke-region"] p');
+    expect(line?.textContent).toBe("This could not be revoked. Try again.");
     expect(t.querySelector('form button[type="submit"]')).not.toBeNull();
-    expect(document.activeElement).toBe(t.querySelector('[role="alert"]'));
+    expect(document.activeElement).toBe(line);
   });
   it.each([
     ["failure", { type: "failure", status: 403, data: { error: "Only a manager can do that." } }],
@@ -130,7 +132,7 @@ describe("the section for grants given before signed grants", () => {
     elsewhere.focus();
     await answer(outcome as never);
     flushSync();
-    expect(t.querySelector('[role="alert"]')).not.toBeNull();
+    expect(t.querySelector('[data-testid="earlier-revoke-region"] p')).not.toBeNull();
     expect(document.activeElement).toBe(elsewhere);
     elsewhere.remove();
   });
@@ -158,7 +160,7 @@ describe("the section for grants given before signed grants", () => {
     flushSync();
     const t = mounted.target;
     expect(t.textContent).toContain("ticker.subscribe-workers");
-    expect(t.querySelector('[role="alert"]')?.textContent).toContain("may be out of date");
+    expect(t.querySelector('[data-testid="earlier-stale-region"]')?.textContent).toContain("may be out of date");
   });
   it("never shows another App's kept rows after a failed read for a different App", () => {
     mounted = mountComponent(Harness, { earlier: { items: [row("1", "TICKER_SUBSCRIBE_WORKERS", "Engineer")], total: 1 }, revokeAction: "?/revokeEarlier" } as never);

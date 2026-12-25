@@ -282,12 +282,12 @@
           {/if}
         </p>{/if}
       </LiveRegion>
-      {#if refusal}<p
-          role="alert"
-          class="mb-2 text-sm text-red-800 dark:text-red-200"
-        >
+      <!-- portal#3657: the refusal is announced from a region mounted with the form (live-region-persistent-not-conditionally-mounted). -->
+      <LiveRegion data-testid="revoke-refusal-region">
+        {#if refusal}<p class="mb-2 text-sm text-red-800 dark:text-red-200">
           {refusal}
         </p>{/if}
+      </LiveRegion>
       {#if revokeOffered && confirming}
         <p class="mb-2 text-sm">
           {t(

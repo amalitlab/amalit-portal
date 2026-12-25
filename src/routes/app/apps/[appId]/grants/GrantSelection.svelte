@@ -161,7 +161,10 @@
       <p id={`${uid}-help`} class="basis-full text-sm text-zinc-600 dark:text-zinc-400">{t("grants.selection.help", "One touch on the server signing page signs every grant you may approve. Each grant is approved or refused on its own.")}</p>
     </form>
     <LiveRegion>{#if notice}<p>{notice}</p>{/if}</LiveRegion>
-    {#if error}<p role="alert" class="rounded-lg bg-red-50 p-3 text-red-800 dark:bg-red-950 dark:text-red-200">{error}</p>{/if}
+    <!-- portal#3657: the refusal is announced from a region mounted with the form. -->
+    <LiveRegion data-testid="selection-error-region">
+      {#if error}<p class="rounded-lg bg-red-50 p-3 text-red-800 dark:bg-red-950 dark:text-red-200">{error}</p>{/if}
+    </LiveRegion>
     {#if open}
       <div class="space-y-2 border-t border-zinc-200 pt-3 dark:border-zinc-800">
         <form bind:this={stateForm} method="POST" action={`?/readSelection&offset=${offset}`} use:enhance={readState} hidden>

@@ -1,6 +1,7 @@
 <script lang="ts">
   import DataTable from "$lib/components/table/DataTable.svelte";
   import Urn from "$lib/components/Urn.svelte";
+  import LiveRegion from "$lib/components/LiveRegion.svelte";
   import { createSvelteTable } from "$lib/table/createSvelteTable.svelte";
   import type { PortalColumnDef } from "$lib/table/features";
   import { t } from "$lib/i18n/t";
@@ -99,7 +100,10 @@
         {/if}
       {/snippet}
     </DataTable>
-    {#if earlier === null}<p role="alert" class="text-sm">{t("grants.earlier.stale", "These could not be refreshed and may be out of date.")}</p>{/if}
+    <!-- portal#3657: a reload that fails after a revoke is announced from a region mounted with the table. -->
+    <LiveRegion data-testid="earlier-stale-region">
+      {#if earlier === null}<p class="text-sm">{t("grants.earlier.stale", "These could not be refreshed and may be out of date.")}</p>{/if}
+    </LiveRegion>
     {#if shown.total > shown.items.length}<p class="text-sm">{t("grants.earlier.partial", "Showing the newest {shown} of {total}. The older ones are not listed here.", { shown: shown.items.length, total: shown.total })}</p>{/if}
   {/if}
 </section>
