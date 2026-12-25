@@ -1,6 +1,6 @@
 import type { gqlClient } from '$lib/server/api';
 import { AGENT_PAGE_ORG_QUERY } from '$lib/server/queries';
-import { extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlErrorCode } from '$lib/gql-error';
 import type { OrgMember } from '$lib/ai-config-manage';
 
 /** What the Agent page's chrome reads of the Agent's organization (portal#3063). */

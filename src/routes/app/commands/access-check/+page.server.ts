@@ -5,7 +5,7 @@ import { message, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
 import { EFFECTIVE_ACCESS_QUERY } from '$lib/server/queries';
-import { extractGqlError, extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlError, extractGqlErrorCode } from '$lib/gql-error';
 import { normalizeUserRef } from '$lib/components/commands/command-field';
 import { t } from '$lib/i18n/t';
 import type { EffectiveAccess } from '$lib/types';

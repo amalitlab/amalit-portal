@@ -1,4 +1,4 @@
-import { extractGqlError, extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlError, extractGqlErrorCode } from '$lib/gql-error';
 import { IMPERSONATION_READ_ONLY_CODE } from '$lib/impersonation-read-only';
 import {
   APP_KEY_HOST_CONFLICT_FALLBACK,

@@ -5,7 +5,7 @@ import { PROVENANCE_PAGE_SIZE, compileOwnerKey, type CompileOwner, type InstallC
 import { compileRefusalStatus, compileRefusalText } from '$lib/boot-compile';
 import { approvalRefusalStatus, approveRefusalText } from '$lib/node-approval';
 import { customisationRefusalLead } from '$lib/install-customisation';
-import { extractGqlErrorCode, extractGqlErrorExtensions } from './gqlError';
+import { extractGqlErrorCode, extractGqlErrorExtensions } from '$lib/gql-error';
 import { APPROVE_NODE_MUTATION, CREATE_NODE_MUTATION, INSTALL_MEMORY_QUERY } from './queries';
 import { readCompiled } from './boot-source';
 import { sameUrn } from '$lib/urn/scheme';

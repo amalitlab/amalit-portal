@@ -3,7 +3,7 @@
  * (reads the GraphQL error payload); the browser-safe helpers live in
  * $lib/agents/clone. Total: never throws, never leaks an unknown payload.
  */
-import { extractGqlErrorCode, extractGqlErrorExtensions } from '$lib/server/gqlError';
+import { extractGqlErrorCode, extractGqlErrorExtensions } from '$lib/gql-error';
 import { t } from '$lib/i18n/t';
 import type { CloneBlocker } from '$lib/agents/clone';
 import { limitRefusal } from '$lib/server/limit-refusal';

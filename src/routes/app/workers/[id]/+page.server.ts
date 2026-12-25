@@ -6,7 +6,7 @@ import { ClientError } from 'graphql-request';
 import { message, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
-import { extractGqlError, extractGqlErrorCode, isDefiniteRefusal } from '$lib/server/gqlError';
+import { extractGqlError, extractGqlErrorCode, isDefiniteRefusal } from '$lib/gql-error';
 import { t } from '$lib/i18n/t';
 import { APP_CASTABLE_AGENTS_QUERY, CHANGE_WORKER_AGENT_MUTATION, RENAME_WORKER_MUTATION, WORKER_HISTORY_COUNTS_QUERY, DELETE_WORKER_MUTATION, RETIRE_WORKER_MUTATION, SET_WORKER_BOOT_PROMPT_MUTATION, SET_WORKER_LEAVE_ALONE_MUTATION, TEAM_WORK_ITEMS_QUERY, UPDATE_WORKER_SIGNATURE_MUTATION, USER_PROFILE_QUERY, WORKER_APP_QUERY, WORKER_BOOT_POINTER_QUERY, WORKER_QUERY, WORKER_SESSIONS_QUERY } from '$lib/server/queries';
 import { pointerAction, readPointer, selfCanManage } from '$lib/server/boot-prompt-pointer';

@@ -7,7 +7,7 @@ import { gqlClient } from '$lib/server/api';
 import { publicServerBaseUrl } from '$lib/public-server-base-url';
 import { loadOrgDetail } from '$lib/server/org-detail';
 import { fetchAllItems } from '$lib/server/paginate';
-import { extractGqlError, extractGqlErrorCode, isDefiniteRefusal } from '$lib/server/gqlError';
+import { extractGqlError, extractGqlErrorCode, isDefiniteRefusal } from '$lib/gql-error';
 import { postFailureText } from '$lib/forms/post-failure';
 import { requireNonConsumer } from '$lib/server/guards';
 import { t } from '$lib/i18n/t';

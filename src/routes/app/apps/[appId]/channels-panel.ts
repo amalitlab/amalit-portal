@@ -9,7 +9,7 @@ import { ClientError } from 'graphql-request';
 import { superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import type { GraphQLClient } from 'graphql-request';
-import { extractGqlError, extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlError, extractGqlErrorCode } from '$lib/gql-error';
 import { fetchAllItems } from '$lib/server/paginate';
 import { registerForms } from '$lib/server/register-actions';
 import {

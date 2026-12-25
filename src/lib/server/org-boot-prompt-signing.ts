@@ -1,5 +1,5 @@
 import type { GraphQLClient } from 'graphql-request';
-import { extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlErrorCode } from '$lib/gql-error';
 import {
   ORG_BOOT_PROMPT_SIGNING_QUERY,
   ORG_BOOT_PROMPT_SIGNING_PREVIEW_QUERY,

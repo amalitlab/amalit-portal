@@ -1,6 +1,6 @@
 import { ClientError, type GraphQLClient } from 'graphql-request';
 import type { AgentBaseRead, DefinitionEntry, DefinitionRead } from '$lib/agent-inheritance';
-import { extractGqlError, extractGqlErrorCode } from './gqlError';
+import { extractGqlError, extractGqlErrorCode } from '$lib/gql-error';
 import { t } from '$lib/i18n/t';
 
 export const AGENT_BASE_QUERY = /* GraphQL */ `

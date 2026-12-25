@@ -4,7 +4,7 @@
 // endpoints only manage the palette.
 import { json } from '@sveltejs/kit';
 import { gqlClient } from '$lib/server/api';
-import { extractGqlError } from '$lib/server/gqlError';
+import { extractGqlError } from '$lib/gql-error';
 import {
   CREATE_DASHBOARD_WIDGET_PRESET_MUTATION,
   DELETE_DASHBOARD_WIDGET_PRESET_MUTATION,

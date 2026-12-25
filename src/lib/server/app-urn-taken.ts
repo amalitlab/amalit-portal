@@ -1,4 +1,4 @@
-import { extractGqlErrorCode, gqlErrorTextForBranching } from '$lib/server/gqlError';
+import { extractGqlErrorCode, gqlErrorTextForBranching } from '$lib/gql-error';
 
 /**
  * portal#3040: whether a createApp failure says the supplied App URN is taken.

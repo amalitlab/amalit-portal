@@ -9,7 +9,7 @@ import { deploymentCapabilities } from '$lib/server/signing-capability';
 import { accountProfileStrings } from '$lib/i18n/account-profile-strings';
 import { nameTakenStrings } from '$lib/i18n/name-taken-strings';
 import { DELETE_CONFIRMATION_TOKEN, deleteAccountStrings } from '$lib/i18n/delete-account-strings';
-import { extractGqlError, extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlError, extractGqlErrorCode } from '$lib/gql-error';
 import { DELETE_USER_MUTATION, ME_QUERY, UPDATE_MY_PROFILE_MUTATION } from '$lib/server/queries';
 import type { UserSummary } from '$lib/types';
 import type { Actions, PageServerLoad } from './$types';

@@ -1,5 +1,5 @@
 import type { GraphQLClient } from 'graphql-request';
-import { extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlErrorCode } from '$lib/gql-error';
 import { APP_KEY_ISSUE_APP_QUERY, APP_KEY_OWN_RIGHT_QUERY } from '$lib/server/queries';
 import { appKeyRefusal } from '$lib/server/app-key-refusal';
 import { APP_KEY_PLATFORM_ROLE_ONLY } from '$lib/app-key-copy';

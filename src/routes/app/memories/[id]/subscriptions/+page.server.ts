@@ -5,7 +5,7 @@ import { message, superValidate } from 'sveltekit-superforms/server';
 import { gqlClient } from '$lib/server/api';
 import { requireNonConsumer } from '$lib/server/guards';
 import { eligibleCloneTargets } from '$lib/agents/clone';
-import { extractGqlError, extractGqlErrorCode, isDefiniteRefusal } from '$lib/server/gqlError';
+import { extractGqlError, extractGqlErrorCode, isDefiniteRefusal } from '$lib/gql-error';
 import { t } from '$lib/i18n/t';
 import {
   CREATE_MEMORY_SUBSCRIPTION_MUTATION,

@@ -1,5 +1,5 @@
 import type { GraphQLClient } from 'graphql-request';
-import { extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlErrorCode } from '$lib/gql-error';
 import type { StoredSchedule } from '$lib/automation/schedule-write';
 import type { CreateScheduleInput, PreviewScheduleInput, ScheduleUpdateInput } from '$lib/automation/schedule-write';
 import type { ScheduleRefusal } from '$lib/automation/schedule-refusal';

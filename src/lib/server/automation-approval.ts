@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 import type { GraphQLClient } from 'graphql-request';
-import { extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlErrorCode } from '$lib/gql-error';
 import { isAccessRefusal } from '$lib/server/agent-tasks';
 import type { Approval, ApprovalPage, ApprovalRow, ApprovalTriggerKind } from '$lib/automation/approval';
 

@@ -1,4 +1,4 @@
-import { extractGqlError } from '$lib/server/gqlError';
+import { extractGqlError } from '$lib/gql-error';
 import { INSTRUCTION_NODE_TYPE, ROLE_CHATBOT_CONVERSATION, ROLE_CHATBOT_PROMPT, ROLE_CHATBOT_STAGE } from '$lib/definition-nodes';
 import { fail, error } from '@sveltejs/kit';
 import type { Infer } from 'sveltekit-superforms';
@@ -7,7 +7,7 @@ import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
 import { loadAgentOrg } from '$lib/server/agent-org';
 import { readEditorAgent } from '$lib/server/editor-agent';
-import { gqlErrorBody } from '$lib/server/gqlError';
+import { gqlErrorBody } from '$lib/gql-error';
 import { drainFindNodes } from '$lib/server/paginate';
 import { CREATE_EDGE_MUTATION, UPDATE_EDGE_MUTATION, DELETE_EDGE_MUTATION } from '$lib/server/queries';
 import { entryConditionErrorMessage, userFacingErrorMessage } from '$lib/edge-conditions/error-messages';

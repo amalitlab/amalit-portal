@@ -1,7 +1,7 @@
 import { t } from '$lib/i18n/t';
 import { json } from '@sveltejs/kit';
 import { gqlClient } from '$lib/server/api';
-import { extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlErrorCode } from '$lib/gql-error';
 import { NODE_FIND_ALL_TYPES_QUERY, NODE_FIND_QUERY, RECOVERY_NODES_QUERY } from '$lib/server/queries';
 import { lacksAllNodeTypes } from '$lib/server/all-node-types';
 import { FIND_NODES_PAGE_MAX, moreRowsPastPage } from '$lib/server/find-nodes-page';

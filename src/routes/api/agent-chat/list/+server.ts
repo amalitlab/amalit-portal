@@ -1,5 +1,5 @@
 import { gqlClient } from '$lib/server/api';
-import { extractGqlError } from '$lib/server/gqlError';
+import { extractGqlError } from '$lib/gql-error';
 import { loadAgentChats } from '$lib/server/agent-chat-metadata';
 import { TEAM_CHAT_LOC } from '$lib/server/team-chat';
 import type { Chat } from '$lib/types';

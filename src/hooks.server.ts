@@ -1,6 +1,6 @@
 import { ClientError } from 'graphql-request';
 import { nodeAdviceHandle } from '$lib/server/node-advice';
-import { classifyGqlError, gqlErrorBody, internalErrorText } from '$lib/server/gqlError';
+import { classifyGqlError, gqlErrorBody, internalErrorText } from '$lib/gql-error';
 import type { HandleServerError, Handle } from '@sveltejs/kit';
 import { sequence } from '@sveltejs/kit/hooks';
 import { building, dev } from '$app/environment';

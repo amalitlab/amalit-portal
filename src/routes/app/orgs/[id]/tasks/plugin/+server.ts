@@ -1,7 +1,7 @@
 import { json } from '@sveltejs/kit';
 import JSZip from 'jszip';
 import { gqlClient } from '$lib/server/api';
-import { extractGqlError, extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlError, extractGqlErrorCode } from '$lib/gql-error';
 import { pluginVersion } from '$lib/server/plugin-version';
 import { orgTaskMemoryIds } from '$lib/server/org-task-memories';
 import {

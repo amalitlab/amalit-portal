@@ -1,5 +1,5 @@
 import type { GraphQLClient } from 'graphql-request';
-import { extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlErrorCode } from '$lib/gql-error';
 import { WAITING_QUESTIONS_QUERY } from '$lib/server/queries';
 import { answerQuestionAction, retractQuestionAnswerAction } from '$lib/server/questions';
 import type { QuestionCardData, QuestionCardView } from '$lib/questions/types';

@@ -3,7 +3,7 @@ import { BOARD_DEFAULT_SORT, BOARD_SORT_COLUMNS } from '$lib/agent-tasks/board-s
 import { sortDirection, sortField, type ServerSort } from '$lib/table/server-sort';
 import type { GraphQLClient } from 'graphql-request';
 import { resolveSegment } from '$lib/agent-tasks/handle';
-import { extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlErrorCode } from '$lib/gql-error';
 import {
   AGENT_ALARMS_QUERY,
   AGENT_ALARMS_IN_EFFECT_QUERY,

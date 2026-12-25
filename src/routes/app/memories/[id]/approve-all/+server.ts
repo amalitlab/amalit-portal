@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import { gqlClient } from '$lib/server/api';
-import { extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlErrorCode } from '$lib/gql-error';
 import { APPROVE_MEMORY_NODES_MUTATION } from '$lib/server/queries';
 import { approveAllFailure, type ApproveMemoryNodesResult } from '$lib/memory-approval';
 import type { RequestHandler } from './$types';

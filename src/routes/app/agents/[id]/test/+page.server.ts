@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { gqlClient } from '$lib/server/api';
 import { AGENT_APPS_QUERY, AGENT_OWNED_APPS_QUERY, AI_CONFIG_READINESS_QUERY, FIXTURE_NODES_QUERY } from '$lib/server/queries';
-import { extractGqlError, extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlError, extractGqlErrorCode } from '$lib/gql-error';
 import { decodeFixture, summarize, type FixtureSummary } from '$lib/server/agent-tester/fixture-codec';
 import { requireTesterAgent } from '$lib/server/agent-tester/resolve-agent';
 import type { PageServerLoad } from './$types';

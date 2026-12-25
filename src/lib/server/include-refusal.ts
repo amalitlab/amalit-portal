@@ -1,5 +1,5 @@
 import { t } from '$lib/i18n/t';
-import { extractGqlError, extractGqlErrorExtensions } from './gqlError';
+import { extractGqlError, extractGqlErrorExtensions } from '$lib/gql-error';
 
 /**
  * portal#1142 P0a — the include refusals a content write can return. A write

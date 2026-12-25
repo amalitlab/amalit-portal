@@ -6,7 +6,7 @@
  * They validate against the committed SDL snapshot (`pnpm gql:validate`).
  */
 import type { GraphQLClient } from 'graphql-request';
-import { extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlErrorCode } from '$lib/gql-error';
 import { commentFailure, type CommentAction, type CommentPermissions, type CommentSummary, type CommentThread, type Discussion, type DiscussionThread } from '$lib/comments';
 import { limitRefusal } from '$lib/server/limit-refusal';
 

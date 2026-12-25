@@ -3,7 +3,7 @@
  * filter: every row it serves is shown, and a kind is asked of the server, never applied here.
  */
 import type { GraphQLClient } from 'graphql-request';
-import { extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlErrorCode } from '$lib/gql-error';
 import { APP_ACTIVITY_QUERY, RESOLVE_URN_QUERY } from '$lib/server/queries';
 import { composeUrnV2, parseUrnV2 } from '$lib/urn/parse-urn';
 import { ACTIVITY_KINDS, type ActivityEvent, type ActivityKind, type ActivityView } from '$lib/activity/types';

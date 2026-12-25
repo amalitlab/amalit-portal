@@ -2,7 +2,7 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { message, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
-import { extractGqlError } from '$lib/server/gqlError';
+import { extractGqlError } from '$lib/gql-error';
 import { requireNonConsumer } from '$lib/server/guards';
 import { NODE_BY_ID_QUERY } from '$lib/server/queries';
 import { chatAuthorName, chatPostTarget, chatSortKey, chatMessageNodeTypes, isChatNode, isTeamChannelChat, legacyThreadEvidence, loadChatMessages, postChatMessage } from '$lib/server/team-chat';

@@ -1,7 +1,7 @@
 import { federationNotSupportedCopy, isFederationRefusal } from '$lib/federation-refusal';
 import { error } from '@sveltejs/kit';
 import { gqlClient } from '$lib/server/api';
-import { extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlErrorCode } from '$lib/gql-error';
 import { ORG_CHROME_QUERY } from '$lib/server/queries';
 import type { Organization } from '$lib/types';
 import type { LayoutServerLoad } from './$types';

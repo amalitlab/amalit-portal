@@ -5,7 +5,7 @@ import { gqlClient } from '$lib/server/api';
 import { AGENT_TASK_REF_QUERY, EVENT_APP_QUERY, PUBLIC_ORGANIZATION_ROUTE_QUERY, RESOLVE_URN_QUERY } from '$lib/server/queries';
 import { appRefOfEventUrn } from '$lib/server/app-activity';
 import { EVENT_NOT_FOUND } from '$lib/activity/types';
-import { extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlErrorCode } from '$lib/gql-error';
 import { taskHref } from '$lib/agent-tasks/handle';
 import { loadTicker } from '$lib/server/tickers';
 import { withQuery } from '$lib/safeRedirect';

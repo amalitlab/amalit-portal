@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ClientError } from 'graphql-request';
-import { extractGqlError, hasClientErrorResponse } from './gqlError';
+import { extractGqlError, hasClientErrorResponse } from '$lib/gql-error';
 import { appKeyRefusal, APP_KEY_MANAGERS_ONLY } from './app-key-refusal';
 const requestId = 'a4451409-72f6-4f08-b90b-f8db328e8c58';
 const secret = 'SELECT password FROM users at /srv/private.ts; query Secret($token: String!)';

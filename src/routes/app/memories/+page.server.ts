@@ -7,7 +7,7 @@ import { fail } from '@sveltejs/kit';
 import { fetchOwnedMemories, fetchSharedMemories } from '$lib/server/personal-memories';
 import type { SharedMemory } from '$lib/server/personal-memories';
 import { gqlClient } from '$lib/server/api';
-import { extractGqlError } from '$lib/server/gqlError';
+import { extractGqlError } from '$lib/gql-error';
 import { DELETE_MEMORY_SHARE_MUTATION } from '$lib/server/queries';
 import type { Memory } from '$lib/types';
 import type { Actions, PageServerLoad } from './$types';

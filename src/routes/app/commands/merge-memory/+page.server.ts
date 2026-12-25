@@ -5,7 +5,7 @@ import { message, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
 import { MERGE_MEMORIES_MUTATION } from '$lib/server/queries';
-import { extractGqlError, extractGqlErrorCode, extractGqlErrorExtensions } from '$lib/server/gqlError';
+import { extractGqlError, extractGqlErrorCode, extractGqlErrorExtensions } from '$lib/gql-error';
 import { commentMergeRefusal } from '$lib/comments';
 import { t } from '$lib/i18n/t';
 import type { Memory } from '$lib/types';

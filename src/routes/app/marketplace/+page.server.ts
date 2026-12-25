@@ -3,7 +3,7 @@ import type { Infer } from 'sveltekit-superforms';
 import { message, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
-import { extractGqlError } from '$lib/server/gqlError';
+import { extractGqlError } from '$lib/gql-error';
 import { t } from '$lib/i18n/t';
 import { fetchOwnedAgents } from '$lib/server/personal-agents';
 import { ADD_MEMORY_TO_AGENT_MUTATION, MARKETPLACE_QUERY } from '$lib/server/queries';

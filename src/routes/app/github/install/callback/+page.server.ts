@@ -1,4 +1,4 @@
-import { extractGqlError, extractGqlErrorCode, gqlErrorBody } from '$lib/server/gqlError';
+import { extractGqlError, extractGqlErrorCode, gqlErrorBody } from '$lib/gql-error';
 import { redirect, error } from '@sveltejs/kit';
 import { gqlClient } from '$lib/server/api';
 import { LINK_GITHUB_APP_MUTATION } from '$lib/server/queries';

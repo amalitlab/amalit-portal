@@ -1,5 +1,5 @@
 import type { GraphQLClient } from 'graphql-request';
-import { extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlErrorCode } from '$lib/gql-error';
 import { TEAM_METRICS_QUERY } from '$lib/server/queries';
 import type { TeamMetrics, TeamMetricsView } from '$lib/team-metrics/types';
 

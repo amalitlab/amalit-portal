@@ -1,5 +1,5 @@
 import { gqlClient } from '$lib/server/api';
-import { classifyGqlError, extractGqlError, gqlErrorTextForBranching } from '$lib/server/gqlError';
+import { classifyGqlError, extractGqlError, gqlErrorTextForBranching } from '$lib/gql-error';
 import { START_CHAT_MUTATION } from '$lib/server/queries';
 import { aiConfigChoiceVariable, readAiConfigChoice } from '$lib/server/llm/aiConfigChoice.js';
 import { appRefVariable, appRequiredResponse, cleanChatAppRef } from '$lib/server/llm/chatApp.js';

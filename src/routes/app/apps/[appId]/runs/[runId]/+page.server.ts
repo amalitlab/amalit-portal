@@ -2,7 +2,7 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { message, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
-import { classifyGqlError, extractGqlError } from '$lib/server/gqlError';
+import { classifyGqlError, extractGqlError } from '$lib/gql-error';
 import {
   APP_RUN_QUERY,
   APP_RUN_ENVELOPE_QUERY,

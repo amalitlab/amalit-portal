@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import { gqlClient } from '$lib/server/api';
-import { extractGqlError, extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlError, extractGqlErrorCode } from '$lib/gql-error';
 import { CLONE_MEMORY_MUTATION } from '$lib/server/queries';
 import type { RequestHandler } from './$types';
 import { limitRefusal } from '$lib/server/limit-refusal';

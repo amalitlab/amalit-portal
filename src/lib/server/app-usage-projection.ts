@@ -1,5 +1,5 @@
 import type { GraphQLClient } from 'graphql-request';
-import { extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlErrorCode } from '$lib/gql-error';
 import { APP_USAGE_ACCOUNTS_QUERY, ACCOUNT_USAGE_PROJECTION_QUERY } from '$lib/server/queries';
 import { accountKey } from '$lib/usage-projection/identity';
 import type { UsageAccount, UsageProjection, ProjectionRead, UsageView } from '$lib/usage-projection/types';

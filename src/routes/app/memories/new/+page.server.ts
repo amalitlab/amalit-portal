@@ -2,7 +2,7 @@ import { redirect, fail, isRedirect } from '@sveltejs/kit';
 import { message, setError, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
-import { takenMemoryUrnText, extractGqlError } from '$lib/server/gqlError';
+import { takenMemoryUrnText, extractGqlError } from '$lib/gql-error';
 import { CREATE_PERSONAL_MEMORY_MUTATION } from '$lib/server/queries';
 import type { Actions, PageServerLoad } from './$types';
 import { createPersonalMemorySchema } from './schema';

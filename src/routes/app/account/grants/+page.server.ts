@@ -11,7 +11,7 @@
 import { error } from '@sveltejs/kit';
 import { gqlClient } from '$lib/server/api';
 import { t } from '$lib/i18n/t';
-import { extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlErrorCode } from '$lib/gql-error';
 import type { Grant } from '$lib/grants/types';
 import type { PageServerLoad } from './$types';
 

@@ -31,6 +31,7 @@
   import DataTable from '$lib/components/table/DataTable.svelte';
   import RawKeyReveal from '$lib/components/RawKeyReveal.svelte';
   import PasskeyConfirmationNotice from '$lib/components/PasskeyConfirmationNotice.svelte';
+  import LiveRegion from '$lib/components/LiveRegion.svelte';
   import NodeActionsMenu from '$lib/components/NodeActionsMenu.svelte';
   import ApiKeyVisibilityAction from '$lib/components/ApiKeyVisibilityAction.svelte';
   import ApiKeyDeleteDialog from '$lib/components/ApiKeyDeleteDialog.svelte';
@@ -312,6 +313,9 @@
   const createActionError = $derived(
     scopedActionError<CreateUserApiKeyForm>(form, 'createUserApiKey', $createMessage, $createErrors) ?? unconfirmedPostText($createMessage),
   );
+  // portal#3644: a revoke the server refused because the session is read-only. A retry cannot succeed, so the dialog
+  // shows the sentence itself and disables Confirm (Cancel stays); the banner behind it stays quiet while it is open.
+  const revokeReadOnly = $derived($revokeMessage?.readOnly === true);
   const revokeActionError = $derived(
     scopedActionError<RevokeUserApiKeyForm>(
       form,
@@ -473,8 +477,13 @@
   {#if createActionError}
     <div class="max-w-3xl rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-200">{createActionError}</div>
   {/if}
-  {#if revokeActionError}
-    <div class="max-w-3xl rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-200">{revokeActionError}</div>
+  {#if revokeActionError && !(revokeReadOnly && confirmId !== null)}
+    <div
+      data-testid="revoke-action-error"
+      class={revokeReadOnly
+        ? 'max-w-3xl rounded-lg border border-zinc-300 bg-zinc-50 px-4 py-3 text-sm text-zinc-800 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200'
+        : 'max-w-3xl rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-200'}
+    >{revokeActionError}</div>
   {/if}
 
   <!-- One-shot reveal: shown after a successful mint. The key value is in
@@ -488,56 +497,56 @@
 
   <!-- Mint form. portal#3636: not offered while an admin views as this user, where the server refuses every write. -->
   {#if !impersonating}
-  <section class="max-w-3xl">
-    <h2 class="mb-3 text-lg font-semibold text-zinc-900 dark:text-white">{i18n.mintSectionHeading()}</h2>
-    <!-- #229: restructured so the help text sits BELOW the input+button
-         row instead of inside the input wrapper. Previously the help
-         text inflated the input wrapper's height; with `items-end`,
-         the Save button got pushed below the input, looking
-         misaligned. Now: input + button in one items-end flex row,
-         help text below as a sibling. Also narrows the input to
-         `max-w-xs` (~20rem) per the issue's "trim to half size" ask —
-         the help sentence still fits comfortably on the row beneath
-         because it spans the full form width. -->
-    <form method="POST" action={data.includeHidden ? '?/create&includeHidden=true' : '?/create'} use:createEnhance class="space-y-1" novalidate>
-      <input type="hidden" name="_kind" value={$createFormData._kind} />
-      <div class="flex items-end gap-2">
-        <div class="max-w-xs flex-1">
-          <!-- a11y: <label> is the field name (one short word); the
-               longer help sentence renders below the row as
-               descriptive help so screen readers don't announce the
-               whole sentence as the field name. -->
-          <label for="label" class="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300">
-            {i18n.labelInputLabel()}
-          </label>
-          <input
-            id="label"
-            name="label"
-            type="text"
-            placeholder={i18n.labelInputPlaceholder()}
-            bind:value={$createFormData.label}
-            aria-invalid={!!labelError}
-            aria-describedby={labelError ? 'label-error label-help' : 'label-help'}
-            {...$createConstraints.label}
-            class={labelInputClass}
-          />
-          {#if labelError}
-            <p id="label-error" class="mt-1 text-xs text-red-600 dark:text-red-400">{labelError}</p>
-          {/if}
+    <section class="max-w-3xl">
+      <h2 class="mb-3 text-lg font-semibold text-zinc-900 dark:text-white">{i18n.mintSectionHeading()}</h2>
+      <!-- #229: restructured so the help text sits BELOW the input+button
+           row instead of inside the input wrapper. Previously the help
+           text inflated the input wrapper's height; with `items-end`,
+           the Save button got pushed below the input, looking
+           misaligned. Now: input + button in one items-end flex row,
+           help text below as a sibling. Also narrows the input to
+           `max-w-xs` (~20rem) per the issue's "trim to half size" ask —
+           the help sentence still fits comfortably on the row beneath
+           because it spans the full form width. -->
+      <form method="POST" action={data.includeHidden ? '?/create&includeHidden=true' : '?/create'} use:createEnhance class="space-y-1" novalidate>
+        <input type="hidden" name="_kind" value={$createFormData._kind} />
+        <div class="flex items-end gap-2">
+          <div class="max-w-xs flex-1">
+            <!-- a11y: <label> is the field name (one short word); the
+                 longer help sentence renders below the row as
+                 descriptive help so screen readers don't announce the
+                 whole sentence as the field name. -->
+            <label for="label" class="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300">
+              {i18n.labelInputLabel()}
+            </label>
+            <input
+              id="label"
+              name="label"
+              type="text"
+              placeholder={i18n.labelInputPlaceholder()}
+              bind:value={$createFormData.label}
+              aria-invalid={!!labelError}
+              aria-describedby={labelError ? 'label-error label-help' : 'label-help'}
+              {...$createConstraints.label}
+              class={labelInputClass}
+            />
+            {#if labelError}
+              <p id="label-error" class="mt-1 text-xs text-red-600 dark:text-red-400">{labelError}</p>
+            {/if}
+          </div>
+          <button
+            type="submit"
+            disabled={$createSubmitting}
+            class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
+          >
+            {i18n.mintButton()}
+          </button>
         </div>
-        <button
-          type="submit"
-          disabled={$createSubmitting}
-          class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white hover:bg-indigo-700"
-        >
-          {i18n.mintButton()}
-        </button>
-      </div>
-      <p id="label-help" class="text-xs text-zinc-500 dark:text-zinc-400">
-        {i18n.labelInputHelp()}
-      </p>
-    </form>
-  </section>
+        <p id="label-help" class="text-xs text-zinc-500 dark:text-zinc-400">
+          {i18n.labelInputHelp()}
+        </p>
+      </form>
+    </section>
   {/if}
 
   <!-- Key list (TanStack table, same chrome as /app/usage/sessions). -->
@@ -641,6 +650,15 @@
       <p class="mb-4 text-xs text-zinc-500 dark:text-zinc-500">
         {i18n.revokeConfirmKeyPrefix()} <span class="font-mono">…{confirmPreview}</span>
       </p>
+      <!-- portal#2344: the region is mounted with the dialog, empty; only its content comes and goes. -->
+      <LiveRegion data-testid="revoke-read-only-region" class="mb-4">
+        {#if revokeReadOnly && revokeActionError}
+          <div
+            data-testid="revoke-read-only"
+            class="rounded-lg border border-zinc-300 bg-zinc-50 px-4 py-3 text-sm text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+          >{revokeActionError}</div>
+        {/if}
+      </LiveRegion>
       <form
         method="POST"
         action={data.includeHidden ? '?/revoke&includeHidden=true' : '?/revoke'}
@@ -659,8 +677,8 @@
         </button>
         <button
           type="submit"
-          disabled={$revokeSubmitting}
-          class="rounded-md bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
+          disabled={$revokeSubmitting || revokeReadOnly}
+          class="rounded-md bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50"
           data-testid="revoke-confirm-yes"
         >
           {i18n.revokeConfirmYes()}
