@@ -134,11 +134,30 @@ describe("Maximum-uses hint wiring (#2750 item 1)", () => {
 describe("refresh-failure recovery", () => {
   it("puts Refresh beside the message and marks the count possibly out of date", async () => {
     const t = mountWith(emptyProjection());
+    const before = t.querySelector('[data-testid="create-error-region"]');
     await createAs(t, { ok: false });
-    const alert = [...t.querySelectorAll('[role="alert"]')].find((a) =>
-      a.textContent?.includes("could not refresh"),
-    )!;
-    expect(alert.querySelector("a")?.textContent).toBe("Refresh");
+    // portal#3654: the create form's lines live in its persistent region, not in a conditionally mounted role=alert.
+    const region = t.querySelector('[data-testid="create-error-region"]')!;
+    expect(region).toBe(before);
+    expect(region.textContent).toContain("could not refresh");
+    expect(region.querySelector("a")?.textContent).toBe("Refresh");
     expect(t.querySelector('nav[aria-label="Grant pages"]')!.textContent).toContain("may be out of date");
+  });
+});
+
+describe("a create that never reached the server", () => {
+  it("lands its failure sentence inside the region that was already there", async () => {
+    const t = mountWith(emptyProjection());
+    const before = t.querySelector('[data-testid="create-error-region"]');
+    expect(before).not.toBeNull();
+    const select = t.querySelector<HTMLSelectElement>("#grant-holder")!;
+    select.value = "WORKER:worker-example";
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+    flushSync();
+    const form = t.querySelector<HTMLFormElement>('form[action*="/create"]')!;
+    await (await beginEnhanced(form, { update: vi.fn() }))({ type: "error", status: 500, error: new Error("offline") } as never);
+    flushSync();
+    expect(t.querySelector('[data-testid="create-error-region"]')).toBe(before);
+    expect(before!.textContent).toContain("The grant request could not be completed");
   });
 });

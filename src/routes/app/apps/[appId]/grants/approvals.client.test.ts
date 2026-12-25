@@ -258,6 +258,8 @@ describe("App manager single-grant approval", () => {
       new Response("unavailable", { status: 503 }),
     );
     const root = setup();
+    const region = root.querySelector('[data-testid="approval-refresh-region"]');
+    expect(region).not.toBeNull(); // portal#3654: mounted before the failure, so the notice is announced as a change
     root
       .querySelector<HTMLFormElement>('form[action*="/approve"]')!
       .dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }));
@@ -265,6 +267,8 @@ describe("App manager single-grant approval", () => {
     await vi.waitFor(() =>
       expect(root.textContent).toContain("The grants could not refresh."),
     );
+    expect(root.querySelector('[data-testid="approval-refresh-region"]')).toBe(region);
+    expect(region!.textContent).toContain("The grants could not refresh.");
     expect(root.textContent).not.toContain("Grant created");
     expect(root.querySelector('form[action*="/approve"]')).not.toBeNull();
   });
