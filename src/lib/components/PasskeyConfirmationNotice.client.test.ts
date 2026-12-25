@@ -123,8 +123,10 @@ describe('registration and limit', () => {
     const { root, text } = await show({ kind: 'registration' }, 'owner-grant');
     expect(text).toContain('Register a passkey first');
     const a = root.querySelector<HTMLAnchorElement>('[data-testid="passkey-confirmation-register"]')!;
-    expect(a.getAttribute('href')).toMatch(/\/passkeys\/register$/);
+    expect(a.getAttribute('href')).toMatch(/\/passkeys\/register\?return=action$/);
     expect(a.target).toBe('_blank');
+    expect(a.getAttribute('rel')).toContain('noopener');
+    expect(a.textContent).toContain('opens on the server in a new tab');
   });
 
   it('cooling-off with an end: says nothing was changed and when to try again, in UTC', async () => {
