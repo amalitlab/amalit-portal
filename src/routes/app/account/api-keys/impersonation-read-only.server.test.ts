@@ -84,7 +84,11 @@ describe('portal#3636: the other key acts while impersonating', () => {
     request.mockRejectedValueOnce(refusal('IMPERSONATION_READ_ONLY'));
     const result = await actions.revoke(act({ id: 'k1', _kind: 'revokeUserApiKey' }));
     expect(text(result)).toBe(impersonationReadOnlySentence());
-    expect((result as { status: number }).status).toBe(403);
+    // The whole message, not only its text: `readOnly` is what the dialog keys on, and nothing else rides along.
+    expect((result as { status: number; data?: { message?: unknown } }).status).toBe(403);
+    expect(((result as { form?: { message?: unknown } }).form ?? (result as { data?: { form?: { message?: unknown } } }).data?.form)?.message).toStrictEqual({
+      type: 'error', text: impersonationReadOnlySentence(), readOnly: true,
+    });
     expect(request).toHaveBeenCalledTimes(1);
   });
 
