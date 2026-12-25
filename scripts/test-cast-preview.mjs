@@ -90,14 +90,17 @@ async function run({ width, dark }) {
   await page.route('**/roster', (r) => r.fulfill({ contentType: 'application/json', body: JSON.stringify({ kind: 'hidden' }) }));
   const WARNING = 'All lower case. It is stored exactly as typed.';
   const asked = [];
+  let answered = 0;
   let previewMode = 'server';
   await page.route(/cast-preview/, (route) => {
     const q = new URL(route.request().url()).searchParams;
     asked.push(Object.fromEntries(q));
-    if (previewMode === 'fail') return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ kind: 'failed' }) });
+    if (previewMode === 'fail') {
+      return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ kind: 'failed' }) }).then(() => { answered++; });
+    }
     const name = q.get('name').trim();
     const flat = name.toLowerCase() === name || name.toUpperCase() === name;
-    return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ kind: 'ok', name, nameWarning: flat ? WARNING : null }) });
+    return route.fulfill({ contentType: 'application/json', body: JSON.stringify({ kind: 'ok', name, nameWarning: flat ? WARNING : null }) }).then(() => { answered++; });
   });
   let posted = null;
   await page.route(/castWorker/, async (route) => {
@@ -116,6 +119,9 @@ async function run({ width, dark }) {
     ['[data-testid="cast-name-preview"]', re.source], { timeout: 5000 },
   );
 
+  // What sits right under the preview region (the help text), measured before anything is typed.
+  const helpTop = () => page.evaluate(() => document.getElementById('castNamePreview').nextElementSibling.getBoundingClientRect().top);
+  const idleTop = await helpTop();
   // Nothing typed: nothing asked, nothing shown.
   assert.equal((await preview.innerText()).trim(), '', `${label}: no preview before a name is typed`);
   assert.equal(asked.length, 0, `${label}: nothing is asked before a name is typed`);
@@ -126,9 +132,18 @@ async function run({ width, dark }) {
     assert.ok((await preview.innerText()).includes(WARNING), `${label}: ${typed} shows the warning`);
   }
   if (process.env.CAST_PREVIEW_SHOTS) await page.locator('form[action="?/castWorker"]').screenshot({ path: `${process.env.CAST_PREVIEW_SHOTS}/cast-preview-warning-${width}-${dark ? 'dark' : 'light'}.png` });
+  // The Name input is described by the preview region, which exists in the rendered page (portal#3632).
+  const described = await page.evaluate(() => {
+    const ids = (document.querySelector('input[name="name"]').getAttribute('aria-describedby') ?? '').split(/\s+/);
+    return { ids, exists: ids.map((id) => !!document.getElementById(id)) };
+  });
+  assert.ok(described.ids.includes('castNamePreview'), `${label}: the Name input names the preview region`);
+  assert.ok(described.exists.every(Boolean), `${label}: every id the Name input names exists`);
+  // The help text under the field must not move when a preview without a warning appears.
   for (const typed of ['Steve', 'McKay', 'de Vries']) {
     await page.fill('input[name="name"]', typed);
     await shows(new RegExp(`This worker will be called ${typed}`));
+    assert.equal(await helpTop(), idleTop, `${label}: ${typed} shows its preview without moving the help text`);
     assert.ok(!(await preview.innerText()).includes(WARNING), `${label}: ${typed} shows no warning`);
   }
   const last = asked.at(-1);
@@ -139,8 +154,8 @@ async function run({ width, dark }) {
   previewMode = 'fail';
   const before = asked.length;
   await page.fill('input[name="name"]', 'steve');
-  await waitUntil(() => asked.length > before, `${label}: the failed preview was asked`);
-  // The failed answer has landed once a frame has painted after the request; the region must still be empty.
+  await waitUntil(() => asked.length > before && answered >= asked.length, `${label}: the failed preview was asked and answered`);
+  // The answer was delivered; once frames have painted after it the region must still be empty.
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   assert.equal((await preview.innerText()).trim(), '', `${label}: a failed preview shows nothing, not a warning`);
   await page.getByRole('button', { name: 'Cast', exact: true }).click();
