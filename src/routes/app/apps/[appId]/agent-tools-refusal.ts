@@ -1,5 +1,6 @@
 import { extractGqlError, extractGqlErrorCode } from '$lib/server/gqlError';
 import { t } from '$lib/i18n/t';
+import { IMPERSONATION_READ_ONLY_CODE } from '$lib/impersonation-read-only';
 
 /**
  * portal#1106 — what a refused write to the Client tab's plugin list tells
@@ -32,6 +33,6 @@ export const AGENT_TOOLS_IMPERSONATION_READ_ONLY = () =>
 export function agentToolsRefusal(e: unknown, fallback: string): { status: 403 | 500; text: string } {
   const code = extractGqlErrorCode(e);
   if (code === 'FORBIDDEN') return { status: 403, text: AGENT_TOOLS_MANAGERS_ONLY() };
-  if (code === 'IMPERSONATION_READ_ONLY') return { status: 403, text: AGENT_TOOLS_IMPERSONATION_READ_ONLY() };
+  if (code === IMPERSONATION_READ_ONLY_CODE) return { status: 403, text: AGENT_TOOLS_IMPERSONATION_READ_ONLY() };
   return { status: 500, text: extractGqlError(e, fallback, [], { transport: 'fallback' }) };
 }

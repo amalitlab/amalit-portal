@@ -22,7 +22,9 @@ const create = () => {
 const loadEv = (impersonation: unknown) => ({ locals: { token: 't', impersonation }, url: new URL('http://localhost/app/account/api-keys') }) as never;
 const text = (r: unknown) => ((r as { data?: { form?: { message?: { text?: string } } } }).data?.form?.message?.text);
 
-beforeEach(() => request.mockReset());
+beforeEach(() => {
+  request.mockReset();
+});
 
 describe('portal#3551: saving an API key while impersonating', () => {
   it('IMPERSONATION_READ_ONLY shows the read-only sentence, not the generic text, and no key', async () => {
@@ -46,6 +48,13 @@ describe('portal#3551: reading the key list while impersonating', () => {
     const data = (await load(loadEv({ adminId: 'a1' }))) as { loadError?: string; keys: unknown[] };
     expect(data.loadError).toBe(impersonationReadOnlySentence());
     expect(data.keys).toEqual([]);
+  });
+
+  it('marks the read-only answer, so the page offers no reload that cannot succeed', async () => {
+    request.mockRejectedValueOnce(refusal('FORBIDDEN'));
+    expect(((await load(loadEv({ adminId: 'a1' }))) as { loadReadOnly?: boolean }).loadReadOnly).toBe(true);
+    request.mockRejectedValueOnce(refusal('INTERNAL_SERVER_ERROR'));
+    expect(((await load(loadEv({ adminId: 'a1' }))) as { loadReadOnly?: boolean }).loadReadOnly).toBeFalsy();
   });
 
   it('IMPERSONATION_READ_ONLY on the read says the same', async () => {

@@ -17,11 +17,11 @@ const EMPTY_DEFAULT = 'No keys to show';
 let mounted: ReturnType<typeof mountComponent> | undefined;
 afterEach(() => mounted?.unmount());
 
-async function mount(includeHidden: boolean, loadError?: string) {
+async function mount(includeHidden: boolean, loadError?: string, loadReadOnly = false) {
   setStubPage('http://localhost/app/account/api-keys' + (includeHidden ? '?includeHidden=true' : ''));
   const form = await superValidate({}, zod4(createUserApiKeySchema), { errors: false });
   const revokeForm = await superValidate({}, zod4(revokeUserApiKeySchema), { errors: false });
-  const data = { keys: [], includeHidden, form, revokeForm, ...(loadError ? { loadError } : {}) };
+  const data = { keys: [], includeHidden, form, revokeForm, ...(loadError ? { loadError } : {}), ...(loadReadOnly ? { loadReadOnly } : {}) };
   mounted = mountComponent(Page as never, { data, form: null } as never);
   await tick(2);
   return mounted.target.textContent!.replace(/\s+/g, ' ').replaceAll("'", '’');
@@ -42,5 +42,21 @@ describe.each([
     const text = await mount(includeHidden);
     expect(text).toContain(empty);
     expect(text).not.toContain(ERROR);
+  });
+});
+
+describe('portal#3551: a read-only session\'s refused list', () => {
+  const RELOAD = '[data-testid="key-list-reload"]';
+  const SENTENCE = 'You are viewing as another user, and this session is read-only. Nothing was changed.';
+
+  it('shows the sentence and offers no reload, since none can change the answer', async () => {
+    const text = await mount(false, SENTENCE, true);
+    expect(text).toContain(SENTENCE);
+    expect(mounted!.target.querySelector(RELOAD)).toBeNull();
+  });
+
+  it('still offers the reload for a fault that a reload can fix', async () => {
+    await mount(false, ERROR);
+    expect(mounted!.target.querySelector(RELOAD)).not.toBeNull();
   });
 });

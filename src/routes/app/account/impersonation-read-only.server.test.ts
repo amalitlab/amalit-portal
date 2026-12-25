@@ -18,7 +18,9 @@ const ev = () => {
   return { cookies, ev: { locals: { token: 't', user: { id: 'u1' }, impersonation: { adminId: 'a1' } }, request: { formData: async () => fd }, cookies } as never };
 };
 
-beforeEach(() => request.mockReset());
+beforeEach(() => {
+  request.mockReset();
+});
 
 describe('portal#3551: delete account while impersonating', () => {
   it('IMPERSONATION_READ_ONLY shows the read-only sentence, keeps the session and lists no blocking orgs', async () => {

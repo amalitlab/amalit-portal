@@ -1,7 +1,7 @@
 /**
  * portal#3551 — the one sentence an impersonated session's refused act shows, and the one place the server code is spelled.
  *
- * cor:acl:100:02 (hrn:node:hadronmemory.com:specs:cor:acl:100:02): every mutation is refused for an impersonated
+ * hrn:node:hadronmemory.com:specs:cor:acl:100:02: every mutation is refused for an impersonated
  * credential. That refusal is the rule working, not a fault, so the person is told it is a refusal, in words that name
  * neither a key, a role nor the admin, and offer no retry. The words are a client choice (the spec calls the code and message shape
  * tunable), so the code is pinned in ONE module and a rename is one edit.

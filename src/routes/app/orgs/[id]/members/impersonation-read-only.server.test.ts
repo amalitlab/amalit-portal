@@ -30,7 +30,9 @@ const acts = [
   ['create an OWNER invite', 'invite', { _kind: 'inviteOrgMember', email: 'x@example.com', name: 'X', memberRole: 'OWNER' }],
 ] as const;
 
-beforeEach(() => request.mockReset());
+beforeEach(() => {
+  request.mockReset();
+});
 
 describe.each(acts)('portal#3551: %s while impersonating', (_, action, fields) => {
   it('IMPERSONATION_READ_ONLY shows the read-only sentence, not the generic text', async () => {

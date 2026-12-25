@@ -27,6 +27,7 @@
  */
 
 import { passkeyConfirmation } from '$lib/passkey-confirmation';
+import { impersonationReadOnlySentence, isImpersonationReadOnly } from '$lib/impersonation-read-only';
 import { fail } from '@sveltejs/kit';
 import { message, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
@@ -72,13 +73,18 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     // Same posture as other portal loaders: surface a friendly empty
     // state on transient failure rather than crashing the page. The
     // user can retry; nothing destructive happens.
+    // portal#3551: while an admin views as this user, the server refuses the list (a bare "Forbidden") or answers the
+    // read-only refusal. Either is the session's rule, so say that, not a fault or a permission the person lacks.
+    const readOnly = isImpersonationReadOnly(e) || (locals.impersonation != null && extractGqlErrorCode(e) === 'FORBIDDEN');
     return {
       keys: [] as UserApiKey[],
       includeHidden,
       deleteTarget: null,
       form,
       revokeForm,
-      loadError: extractGqlError(e, 'Could not load your API keys.'),
+      loadError: readOnly ? impersonationReadOnlySentence() : extractGqlError(e, 'Could not load your API keys.'),
+      // A reload cannot change a read-only session's answer, so the page offers none.
+      loadReadOnly: readOnly,
     };
   }
 };
@@ -178,6 +184,8 @@ export const actions: Actions = {
       // error and carries no key; the key shows on the server's confirmation page, once.
       const confirmation = passkeyConfirmation(e);
       if (confirmation) return { form, confirmation };
+      // portal#3551: an impersonated session's refusal is the rule working, not a fault.
+      if (isImpersonationReadOnly(e)) return message(form, { type: 'error', text: impersonationReadOnlySentence() }, { status: 403 });
       return message(form, { type: 'error', text: extractGqlError(e, 'Could not mint API key.') }, { status: 500 });
     }
   },
