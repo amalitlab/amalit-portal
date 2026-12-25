@@ -135,10 +135,10 @@ describe("refresh-failure recovery", () => {
   it("puts Refresh beside the message and marks the count possibly out of date", async () => {
     const t = mountWith(emptyProjection());
     await createAs(t, { ok: false });
-    const alert = [...t.querySelectorAll('[role="alert"]')].find((a) =>
-      a.textContent?.includes("could not refresh"),
-    )!;
-    expect(alert.querySelector("a")?.textContent).toBe("Refresh");
+    // portal#3654: the create form's lines live in its persistent region, not in a conditionally mounted role=alert.
+    const region = t.querySelector('[data-testid="create-error-region"]')!;
+    expect(region.textContent).toContain("could not refresh");
+    expect(region.querySelector("a")?.textContent).toBe("Refresh");
     expect(t.querySelector('nav[aria-label="Grant pages"]')!.textContent).toContain("may be out of date");
   });
 });

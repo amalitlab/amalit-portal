@@ -569,12 +569,14 @@
        live region, not something this repo tests. -->
   <LiveRegion>{#if !current}<p>{t("grants.loading", "Loading…")}</p>{:else if returned}{#key form}<p class="sr-only">{resultText}</p>{/key}{/if}</LiveRegion>
   {#if current}
-    {#if feedback && !(form && "operation" in form && (form.operation === "create" || form.operation === "askRead"))}<p
-        role="alert"
-        class="rounded-lg bg-red-50 p-3 text-red-800 dark:bg-red-950 dark:text-red-200"
-      >
-        {feedback}
-      </p>{/if}
+    <!-- portal#3654: the page-level refusal (a revoke or approval) is announced from a region mounted with the page. -->
+    <LiveRegion data-testid="page-error-region">
+      {#if feedback && !(form && "operation" in form && (form.operation === "create" || form.operation === "askRead"))}<p
+          class="rounded-lg bg-red-50 p-3 text-red-800 dark:bg-red-950 dark:text-red-200"
+        >
+          {feedback}
+        </p>{/if}
+    </LiveRegion>
     {#if returned}
       <section
         aria-label={t("grants.result", "Request result")}
@@ -726,17 +728,19 @@
           >{t("grants.next", "Next")}</a
         >{/if}
     </nav>
-    {#if refreshFailed && refreshPurpose === "approval"}<p role="alert">
-        {t(
-          "grants.approval-refresh-failed",
-          "The grants could not refresh. Use Refresh to load the server’s result.",
-        )}
-        <a
-          class="inline-flex min-h-11 items-center text-indigo-600 dark:text-indigo-300"
-          href={href(data.offset)}
-          data-sveltekit-reload>{t("grants.refresh", "Refresh")}</a
-        >
-      </p>{/if}
+    <LiveRegion data-testid="approval-refresh-region">
+      {#if refreshFailed && refreshPurpose === "approval"}<p>
+          {t(
+            "grants.approval-refresh-failed",
+            "The grants could not refresh. Use Refresh to load the server’s result.",
+          )}
+          <a
+            class="inline-flex min-h-11 items-center text-indigo-600 dark:text-indigo-300"
+            href={href(data.offset)}
+            data-sveltekit-reload>{t("grants.refresh", "Refresh")}</a
+          >
+        </p>{/if}
+    </LiveRegion>
     {#if data.signing}
       {#key data.app.id}
         <!-- #2688 — Ask for read access. The App itself holds the grant; the
@@ -1107,18 +1111,27 @@
               <p id="grant-max-hint" class="text-sm text-zinc-600 dark:text-zinc-300">
                 {t("grants.max-hint", "Optional. Leave empty for no limit.")}
               </p>
-              {#if feedback && form && "operation" in form && form.operation === "create"}<p
-                  role="alert"
-                  class="text-sm text-red-800 dark:text-red-200"
-                >
+              <!-- portal#3654: the form's error lines are one region that is mounted with the form; only its content comes and goes, so a
+                   failure is announced as a change inside a live region (hrn:node:hadronmemory.com:hadron-portal:review:live-region-persistent-not-conditionally-mounted). -->
+              <LiveRegion data-testid="create-error-region">
+                {#if feedback && form && "operation" in form && form.operation === "create"}<p class="text-sm text-red-800 dark:text-red-200">
                   {feedback}
                 </p>{/if}
-              {#if localFailure && lastDoor === "create"}<p
-                  role="alert"
-                  class="text-sm text-red-800 dark:text-red-200"
-                >
+                {#if localFailure && lastDoor === "create"}<p class="text-sm text-red-800 dark:text-red-200">
                   {localFailure}
                 </p>{/if}
+                {#if refreshFailed && refreshPurpose === "create" && lastDoor === "create"}<p>
+                    {t(
+                      "grants.refresh-failed",
+                      "Grant created, but the list could not refresh. Use Refresh to load the latest grants.",
+                    )}
+                    <a
+                      class="inline-flex min-h-11 items-center text-indigo-600 dark:text-indigo-300"
+                      href={href(data.offset)}
+                      data-sveltekit-reload>{t("grants.refresh", "Refresh")}</a
+                    >
+                  </p>{/if}
+                </LiveRegion>
               <LiveRegion>{#if reading}<p>
                   {t("grants.refreshing", "Refreshing grants…")}
                 </p>{/if}</LiveRegion>
@@ -1127,17 +1140,6 @@
                     {t("grants.wait-revoke", "Finishing the revoke request…")}
                   </p>{/if}
               </LiveRegion>
-              {#if refreshFailed && refreshPurpose === "create" && lastDoor === "create"}<p role="alert">
-                  {t(
-                    "grants.refresh-failed",
-                    "Grant created, but the list could not refresh. Use Refresh to load the latest grants.",
-                  )}
-                  <a
-                    class="inline-flex min-h-11 items-center text-indigo-600 dark:text-indigo-300"
-                    href={href(data.offset)}
-                    data-sveltekit-reload>{t("grants.refresh", "Refresh")}</a
-                  >
-                </p>{/if}
               <p class="text-sm text-zinc-600 dark:text-zinc-300">
                 {t(
                   "grants.signature-note",

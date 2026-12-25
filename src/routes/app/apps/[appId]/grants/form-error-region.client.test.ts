@@ -49,3 +49,23 @@ it("create: once an error shows, no conditionally mounted role=alert sits beside
   expect(mounted!.target.querySelectorAll(`form[action*="?/create"] [role="alert"]`)).toHaveLength(0);
   expect(region("create")!.textContent).toContain(grantError("GRANT_TERMS_INVALID"));
 });
+
+// The page's own after-submit lines (a revoke or approval refusal, an approval whose list refresh failed) follow the same rule.
+for (const id of ["page-error-region", "approval-refresh-region"]) {
+  it(`${id}: mounted with the page, empty until its outcome`, async () => {
+    await tick(2);
+    const r = mounted!.target.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+    expect(r, `${id} is not in the DOM before its outcome`).not.toBeNull();
+    expect(r!.textContent?.trim()).toBe("");
+    expect(r!.getAttribute("role")).toBe("status");
+  });
+}
+it("page-error-region: a revoke refusal arrives inside the region that was already there", async () => {
+  await tick(2);
+  const before = mounted!.target.querySelector<HTMLElement>('[data-testid="page-error-region"]')!;
+  const error = grantError("GRANT_NOT_FOUND");
+  setForm({ error, operation: "revoke", appId: "app-example" });
+  await tick(2);
+  expect(mounted!.target.querySelector('[data-testid="page-error-region"]')).toBe(before);
+  expect(before.textContent).toContain(error);
+});
