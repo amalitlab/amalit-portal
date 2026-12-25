@@ -16,6 +16,8 @@ export type Grant = {
   activatedAt: string | null;
   revokedAt: string | null;
   holderDepartedAt: string | null;
+  /** amalit-server#8528: when a deleted App secret ended this grant; null if it did not. */
+  secretDeletedAt: string | null;
   allows: boolean;
   requestedByUserId?: string | null;
   requestedByWorkerId?: string | null;
