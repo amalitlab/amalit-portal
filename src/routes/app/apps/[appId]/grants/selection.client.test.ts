@@ -80,7 +80,7 @@ describe("after the server answers (items 2, 3, 4, 5)", () => {
     const root = setup(); tick(boxes(root)[0], true); tick(boxes(root)[1], true);
     await submitEnhancedWithResult(selectionForm(root), { type: "failure", status: 400, data: { operation: "signSelection", error: "A selection can name at most 7 grants." } });
     flushSync();
-    expect(root.querySelector("[role=alert]")!.textContent).toBe("A selection can name at most 7 grants.");
+    expect(root.querySelector('[data-testid="selection-error-region"]')!.textContent).toBe("A selection can name at most 7 grants.");
     expect(boxes(root).filter((b) => b.checked)).toHaveLength(2);
     expect(window.open).not.toHaveBeenCalled();
     expect(fetch).not.toHaveBeenCalled();
@@ -100,7 +100,7 @@ describe("after the server answers (items 2, 3, 4, 5)", () => {
     await opened(root); flushSync();
     await submitEnhancedWithResult(root.querySelector<HTMLFormElement>('form[action*="withdrawSelection"]')!, { type: "failure", status: 400, data: { operation: "withdrawSelection", error: "That selection has ended." } });
     flushSync();
-    expect(root.querySelector("[role=alert]")!.textContent).toBe("That selection has ended.");
+    expect(root.querySelector('[data-testid="selection-error-region"]')!.textContent).toBe("That selection has ended.");
     expect(root.querySelector('form[action*="withdrawSelection"]')).not.toBeNull();
   });
 });

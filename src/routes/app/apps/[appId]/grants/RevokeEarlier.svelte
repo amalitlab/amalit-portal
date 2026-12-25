@@ -74,7 +74,10 @@
           ? t("grants.revoke.done", "Revoked at {time}.", { time: formatPortalDateTime(doneAt) })
           : t("grants.earlier.revoked", "Revoked")}</p>{/if}
   </LiveRegion>
-  {#if refusal}<p bind:this={refusalLine} tabindex="-1" role="alert" class="text-sm text-red-800 dark:text-red-200">{refusal}</p>{/if}
+  <!-- portal#3657: the refusal is announced from a region mounted with the form; focus still goes to the reason inside it. -->
+  <LiveRegion data-testid="earlier-revoke-region">
+    {#if refusal}<p bind:this={refusalLine} tabindex="-1" class="text-sm text-red-800 dark:text-red-200">{refusal}</p>{/if}
+  </LiveRegion>
   {#if done}
     <!-- the row's State column reads Revoked after the reload; nothing more to offer here -->
   {:else if confirming}

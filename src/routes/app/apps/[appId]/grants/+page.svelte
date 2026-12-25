@@ -570,7 +570,7 @@
   <LiveRegion>{#if !current}<p>{t("grants.loading", "Loading…")}</p>{:else if returned}{#key form}<p class="sr-only">{resultText}</p>{/key}{/if}</LiveRegion>
   <!-- portal#3654: the page-level refusal (a revoke or approval) is announced from a region mounted with the page. -->
   <LiveRegion data-testid="page-error-region">
-    {#if feedback && !(form && "operation" in form && (form.operation === "create" || form.operation === "askRead"))}<p
+    {#if current && feedback && !(form && "operation" in form && (form.operation === "create" || form.operation === "askRead"))}<p
         class="rounded-lg bg-red-50 p-3 text-red-800 dark:bg-red-950 dark:text-red-200"
       >
         {feedback}
