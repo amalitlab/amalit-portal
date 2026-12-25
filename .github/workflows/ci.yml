@@ -255,6 +255,10 @@ jobs:
       - name: Check Cast preview
         run: pnpm test:cast-preview
 
+      # portal#3668: the App grants page's "Show grants on this page" filter narrows the table in real Chromium, mounted and hydrated.
+      - name: Check grants page filters
+        run: pnpm test:grants-filters
+
       # portal#3029: the shared ViewToggle's keyboard focus ring lies inside its group, so overflow-hidden cannot clip it.
       - name: Check ViewToggle focus ring
         run: pnpm test:view-toggle-focus
