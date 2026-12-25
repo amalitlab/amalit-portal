@@ -3,7 +3,7 @@ import { safeRedirect } from '$lib/safeRedirect';
 
 /**
  * portal#3645 — a destructive act the server will only take from a sign-in at most ten minutes old
- * (amalit-server#8539, cor:aut:040:09) answers `FRESH_SIGN_IN_REQUIRED`. The act did not happen. The portal sends the
+ * (amalit-server#8539, hrn:node:hadronmemory.com:specs:cor:aut:040:09) answers `FRESH_SIGN_IN_REQUIRED`. The act did not happen. The portal sends the
  * person through a fresh sign-in and back to the step that asks for it, never into the act itself: they confirm again.
  *
  * Shared by every action that hits the window (account deletion today; admin deletion, portal#3646, next).
