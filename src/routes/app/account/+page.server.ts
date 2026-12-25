@@ -10,10 +10,14 @@ import { accountProfileStrings } from '$lib/i18n/account-profile-strings';
 import { nameTakenStrings } from '$lib/i18n/name-taken-strings';
 import { DELETE_CONFIRMATION_TOKEN, deleteAccountStrings } from '$lib/i18n/delete-account-strings';
 import { extractGqlError, extractGqlErrorCode } from '$lib/gql-error';
+import { freshSignInUrl, isFreshSignInRequired } from '$lib/fresh-sign-in';
 import { DELETE_USER_MUTATION, ME_QUERY, UPDATE_MY_PROFILE_MUTATION } from '$lib/server/queries';
 import type { UserSummary } from '$lib/types';
 import type { Actions, PageServerLoad } from './$types';
 import { accountProfileSchema } from './schema';
+
+/** Where a fresh sign-in returns for account deletion: the page, with the confirmation open (portal#3645). */
+const DELETE_REAUTH_RETURN = '/app/account?reauth=delete';
 
 /** An org blocking self-deletion: the caller is its sole owner while other
  *  members remain (deleteUser SOLE_ORG_OWNER failure, #662). */
@@ -58,7 +62,7 @@ function profileFormDefaults(user: UserSummary) {
   };
 }
 
-export const load: PageServerLoad = async ({ locals }) => {
+export const load: PageServerLoad = async ({ locals, url }) => {
   // #1117: snapshot before the await. The root layout, loading in parallel,
   // used to null `locals.user` when its own `me` failed (it no longer does),
   // and reading it after the await built a fallback user with no id.
@@ -97,7 +101,8 @@ export const load: PageServerLoad = async ({ locals }) => {
       ? `${publicServerBaseUrl().replace(/\/+$/, '')}/passkeys/register`
       : null,
   );
-  return { user, form, passkeysUrl };
+  // portal#3645: back from the fresh sign-in the delete action asked for. A fixed boolean, never the query value.
+  return { user, form, passkeysUrl, reauthDelete: url?.searchParams.get('reauth') === 'delete' };
 };
 
 export const actions: Actions = {
@@ -162,6 +167,9 @@ export const actions: Actions = {
       // the page: the deletion happens on the server's confirmation page, and only then is this session gone.
       const deleteConfirmation = passkeyConfirmation(e);
       if (deleteConfirmation) return { deleteConfirmation };
+      // portal#3645: the sign-in is older than the server's window, so nothing was deleted. Sign in again and come back to
+      // the confirmation, which is shown unarmed: the person types DELETE again. The session stays until the new one replaces it.
+      if (isFreshSignInRequired(e)) redirect(303, freshSignInUrl(DELETE_REAUTH_RETURN));
       // portal#3551: an impersonated session's refusal is the rule working, not a fault. The session stays.
       if (isImpersonationReadOnly(e)) {
         return fail(403, { deleteError: impersonationReadOnlySentence(), blockingOrgs: [] as BlockingOrg[] });

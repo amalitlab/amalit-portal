@@ -78,7 +78,9 @@
   // portal#3312: where the server asks for a passkey the account is not deleted in the call; the deletion is finished
   // on the server's page, so this one shows it as pending and offers no second submit.
   const deleteConfirmation = $derived(form && 'deleteConfirmation' in form ? form.deleteConfirmation : null);
-  let confirmDeleteOpen = $state(untrack(() => !!form?.deleteError));
+  // portal#3645: back from a fresh sign-in the confirmation is open, with the reason, and still unarmed.
+  const reauthDelete = $derived(data.reauthDelete === true);
+  let confirmDeleteOpen = $state(untrack(() => !!form?.deleteError || data.reauthDelete === true));
   let deleteConfirmText = $state('');
   const deleteArmed = $derived(deleteConfirmText.trim() === DELETE_CONFIRMATION_TOKEN);
   let deleting = $state(false);
@@ -263,6 +265,12 @@
 
       {#if deleteConfirmation}
         <PasskeyConfirmationNotice confirmation={deleteConfirmation} act="delete-account" testid="delete-account-confirmation" />
+      {/if}
+
+      {#if reauthDelete && !deleteError && !deleteConfirmation}
+        <p data-testid="delete-account-reauth" class="rounded-lg border border-zinc-300 bg-zinc-50 px-4 py-3 text-sm text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
+          {deleteAccountStrings.reauthLine()}
+        </p>
       {/if}
 
       {#if deleteError}

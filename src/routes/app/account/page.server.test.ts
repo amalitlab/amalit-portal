@@ -172,7 +172,7 @@ describe('account deleteAccount action', () => {
     mockRequest.mockRejectedValueOnce(freshRequired);
     const actions = await importActions();
     const { ev, cookies } = deleteActionEv({ fields: { confirm: 'DELETE' } });
-    const err = (await actions.deleteAccount(ev).catch((e) => e)) as { status: number; location: string };
+    const err = (await Promise.resolve(actions.deleteAccount(ev)).catch((e: unknown) => e)) as { status: number; location: string };
     expect(err.status).toBe(303);
     const target = new URL(err.location, 'http://portal.test');
     expect(target.pathname).toBe('/signin');

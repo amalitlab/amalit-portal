@@ -59,6 +59,22 @@ export const deleteAccountStrings = {
   confirmCancel: (): string =>
     t('account.danger-zone.confirm-cancel', 'Cancel'),
 
+  /** Shown on the confirmation when the person is back from the fresh sign-in the server asked for (portal#3645). */
+  reauthLine: (): string =>
+    t(
+      'account.danger-zone.reauth-line',
+      'You signed in again, as deleting an account needs a recent sign-in. Nothing has been deleted yet: ' +
+        `type ${DELETE_CONFIRMATION_TOKEN} to confirm.`,
+    ),
+
+  /** Shown on the sign-in page when the delete-account action asked for a fresh sign-in (portal#3645). */
+  signInReason: (): string =>
+    t(
+      'account.danger-zone.sign-in-reason',
+      'Deleting your account needs a sign-in from the last few minutes. Sign in again and you will come back to ' +
+        'the confirmation. Nothing has been deleted.',
+    ),
+
   /** Action error: the typed confirmation didn't match. */
   errorConfirmMismatch: (): string =>
     t(
