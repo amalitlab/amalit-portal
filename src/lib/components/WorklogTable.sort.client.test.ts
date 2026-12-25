@@ -46,6 +46,9 @@ describe('WorklogTable sort, mounted', () => {
     expect(gotos()).toEqual([]);
     expect(order(m)).toEqual(['Ann', 'Mo', 'Zed']);
     expect(m.target.textContent).toContain('Sorted within this page');
+    // A <p> inside a <p> is split by the HTML parser on a server render, so the page hydrates against other markup.
+    expect(m.target.querySelector('p p')).toBeNull();
+    expect(m.target.querySelector('[data-sorted-within]')!.parentElement!.tagName).not.toBe('P');
   });
 
   it('a worklog that is not paged (the whole list is on screen) has no window to name', () => {

@@ -386,7 +386,6 @@
       <p class="text-xs text-zinc-500 dark:text-zinc-400">
         {#if serverPage}
           {t('app.worklog.count.page', 'Records on this page')}: {items.length}.
-          {#if !serverSort.manualSorting}<SortedWithinNote />{/if}
         {:else if truncated}
           {t('app.worklog.count.truncated', 'Showing the first')}
           {items.length} {t('app.worklog.count.of', 'of')} {total}.
@@ -397,6 +396,8 @@
             : t('app.worklog.count.many', 'records')}.
         {/if}
       </p>
+      <!-- A paragraph of its own: inside the count's <p> it would nest one in another, which the HTML parser splits. -->
+      {#if serverPage && !serverSort.manualSorting}<SortedWithinNote />{/if}
     {/if}
 
     <DataTable
