@@ -69,7 +69,7 @@ const row = (id: string, name: EarlierGrant["name"]): EarlierGrant => ({
 
 describe("an earlier-grant row (RevokeEarlier)", () => {
   it("shows a refusal inside the region that was already in the row's form, focused", async () => {
-    mounted = mountComponent(EarlierGrants, { earlier: { items: [row("1", "WORKERS_STAFF")], total: 1 }, appId: "app-a", revokeAction: "?/revokeEarlier" } as never);
+    mounted = mountComponent(EarlierGrants, { earlier: { items: [row("1", "TICKER_SUBSCRIBE_WORKERS")], total: 1 }, appId: "app-a", revokeAction: "?/revokeEarlier" } as never);
     flushSync();
     const form = mounted.target.querySelector<HTMLFormElement>("form")!;
     const before = expectRegionBefore(form, "earlier-revoke-region");
@@ -84,7 +84,7 @@ describe("an earlier-grant row (RevokeEarlier)", () => {
     expect(mounted.target.querySelectorAll('[role="alert"]')).toHaveLength(0);
   });
   it("says a reload failed inside a region the section already had", () => {
-    mounted = mountComponent(EarlierHarness, { earlier: { items: [row("1", "WORKERS_STAFF")], total: 1 }, revokeAction: "?/revokeEarlier" } as never);
+    mounted = mountComponent(EarlierHarness, { earlier: { items: [row("1", "TICKER_SUBSCRIBE_WORKERS")], total: 1 }, revokeAction: "?/revokeEarlier" } as never);
     flushSync();
     const before = expectRegionBefore(mounted.target, "earlier-stale-region");
     (mounted.instance.setEarlier as (e: null) => void)(null);
