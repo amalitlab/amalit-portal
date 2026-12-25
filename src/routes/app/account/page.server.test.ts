@@ -163,6 +163,37 @@ describe('account deleteAccount action', () => {
     expect(cookies.delete).toHaveBeenCalledWith('hadron_token', { path: '/' });
   });
 
+  // portal#3645: deleteUser answers FRESH_SIGN_IN_REQUIRED for a sign-in older than ten minutes (server#8539).
+  const freshRequired = {
+    response: { errors: [{ message: 'Sign in again to delete your account', extensions: { code: 'FRESH_SIGN_IN_REQUIRED' } }] },
+  };
+
+  it('FRESH_SIGN_IN_REQUIRED: sends the person through a fresh sign-in, back to the confirmation, and deletes nothing', async () => {
+    mockRequest.mockRejectedValueOnce(freshRequired);
+    const actions = await importActions();
+    const { ev, cookies } = deleteActionEv({ fields: { confirm: 'DELETE' } });
+    const err = (await actions.deleteAccount(ev).catch((e) => e)) as { status: number; location: string };
+    expect(err.status).toBe(303);
+    const target = new URL(err.location, 'http://portal.test');
+    expect(target.pathname).toBe('/signin');
+    expect(target.searchParams.get('reason')).toBe('fresh-sign-in');
+    // The return target is a same-origin local path to the confirmation step, never the delete action.
+    const back = target.searchParams.get('redirect')!;
+    expect(back).toBe('/app/account?reauth=delete');
+    expect(back.startsWith('/') && !back.startsWith('//')).toBe(true);
+    // The session is kept (the new sign-in replaces it) and exactly the one call was made: no second try.
+    expect(cookies.delete).not.toHaveBeenCalled();
+    expect(mockRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it('a person with a fresh sign-in is unaffected: the account is deleted as before', async () => {
+    mockRequest.mockResolvedValueOnce({ deleteUser: true });
+    const actions = await importActions();
+    const { ev, cookies } = deleteActionEv({ fields: { confirm: 'DELETE' } });
+    await expect(actions.deleteAccount(ev)).rejects.toMatchObject({ status: 303, location: '/goodbye' });
+    expect(cookies.delete).toHaveBeenCalledWith('hadron_token', { path: '/' });
+  });
+
   it('surfaces the blocking orgs on a SOLE_ORG_OWNER failure and keeps the session', async () => {
     mockRequest.mockRejectedValueOnce({
       response: {
@@ -221,6 +252,20 @@ describe('account deleteAccount action', () => {
     const result = await actions.deleteAccount(ev);
     expect(result).toMatchObject({ status: 500, data: { deleteError: 'Something went wrong on our side.' } });
     expect(cookies.delete).not.toHaveBeenCalled();
+  });
+});
+
+describe('account load — returning from a fresh sign-in (portal#3645)', () => {
+  const me = { me: { id: 'u1', handle: 'ada', urn: 'hrn:user:ada', githubUsername: null, name: 'Ada', avatarUrl: null, email: 'a@x.io', roles: [] } };
+  it.each([
+    ['?reauth=delete', true],
+    ['?reauth=other', false],
+    ['', false],
+  ])('%s -> reauthDelete %s', async (search, expected) => {
+    mockRequest.mockResolvedValueOnce(me);
+    const { load } = await import('./+page.server');
+    const out = (await load({ locals: { token: 't', user: { id: 'u1' } }, url: new URL(`http://localhost/app/account${search}`) } as never)) as { reauthDelete: boolean };
+    expect(out.reauthDelete).toBe(expected);
   });
 });
 

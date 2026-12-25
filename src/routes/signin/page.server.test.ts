@@ -228,3 +228,15 @@ describe('signin load() providers (portal#3457)', () => {
     expect((result as { providers: unknown }).providers).toEqual({ google: true, apple: false, github: false });
   });
 });
+
+describe('signin load — a fresh sign-in the delete-account action asked for (portal#3645)', () => {
+  it.each([
+    ['?reason=fresh-sign-in', true],
+    ['?reason=anything-else', false],
+    ['', false],
+  ])('%s -> freshSignIn %s', async (search, expected) => {
+    const { load } = await importMod();
+    const out = (await load({ url: new URL(`http://localhost/signin${search}`) } as never)) as { freshSignIn: boolean };
+    expect(out.freshSignIn).toBe(expected);
+  });
+});
