@@ -110,6 +110,8 @@ describe("a selection refusal (GrantSelection)", () => {
     flushSync();
     expect(region(root, "selection-error-region")).toBe(before);
     expect(before.textContent).toContain("A selection can name at most 7 grants.");
-    expect(root.querySelectorAll('[data-testid="selection-error-region"] [role="alert"], [data-testid="selection-error-region"][role="alert"]')).toHaveLength(0);
+    // On `before`, not a re-found selector: a selector that matches nothing counts zero and would pass (#3665 A).
+    expect(before.getAttribute("role")).toBe("status");
+    expect(before.querySelectorAll('[role="alert"]')).toHaveLength(0);
   });
 });
