@@ -32,7 +32,7 @@ import { fail } from '@sveltejs/kit';
 import { message, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
-import { extractGqlError, extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlError, extractGqlErrorCode } from '$lib/gql-error';
 import { apiKeysStrings as i18n } from '$lib/i18n/api-keys-strings';
 import { lookupOwn } from '$lib/lookup';
 import {
@@ -54,6 +54,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   // No-JS confirmation step for Delete: the row's <noscript> link asks for it.
   // Honoured only for a key in the list this load returned.
   const confirmDelete = url?.searchParams.get('confirmDelete') ?? null;
+  // portal#3636: an admin viewing as this user is refused every write, so the page does not offer the Create-key form.
+  const impersonating = locals.impersonation != null;
   const form = await superValidate({}, createUserApiKeyFormAdapter, { errors: false });
   const revokeForm = await superValidate({}, revokeUserApiKeyFormAdapter, { errors: false });
   // Auth gate: locals.token is set by the +layout.server.ts auth flow;
@@ -62,13 +64,13 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   // an empty list rather than blow up — the page renders the "no keys"
   // empty state, and the actions below 401 cleanly.
   if (!locals.token) {
-    return { keys: [] as UserApiKey[], includeHidden, deleteTarget: null, form, revokeForm };
+    return { keys: [] as UserApiKey[], includeHidden, deleteTarget: null, form, revokeForm, impersonating };
   }
   try {
     // portal#1615: every page; one refused page is the page's load error.
     const keys = await readUserApiKeys(locals.token, includeHidden);
     const deleteTarget = confirmDelete && keys.some((k) => k.id === confirmDelete) ? confirmDelete : null;
-    return { keys, includeHidden, deleteTarget, form, revokeForm };
+    return { keys, includeHidden, deleteTarget, form, revokeForm, impersonating };
   } catch (e) {
     // Same posture as other portal loaders: surface a friendly empty
     // state on transient failure rather than crashing the page. The
@@ -82,6 +84,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
       deleteTarget: null,
       form,
       revokeForm,
+      impersonating,
       loadError: readOnly ? impersonationReadOnlySentence() : extractGqlError(e, 'Could not load your API keys.'),
       // A reload cannot change a read-only session's answer, so the page offers none.
       loadReadOnly: readOnly,
@@ -122,6 +125,8 @@ export const actions: Actions = {
     } catch (e) {
       // Own-property lookup (#835, #1652 item 7): an inherited name such as
       // `toString` is not a refusal and falls to the uncertain path below.
+      // portal#3636: the rule working, not an uncertain outcome: nothing was changed, so no reload is offered.
+      if (isImpersonationReadOnly(e)) return deletionFailure(403, impersonationReadOnlySentence());
       const refusal = lookupOwn(DELETION_REFUSALS, extractGqlErrorCode(e));
       if (refusal) return deletionFailure(refusal[0], refusal[1]());
       return deletionFailure(502, i18n.deleteUncertain(), true);
@@ -145,6 +150,7 @@ export const actions: Actions = {
       );
       return { visibility: { type: 'success' as const, id, text: i18n.visibilitySuccess(hidden) } };
     } catch (e) {
+      if (isImpersonationReadOnly(e)) return fail(403, { visibility: { type: 'error' as const, id, text: impersonationReadOnlySentence() } });
       // Render only the server's plain refusal, never transport/request diagnostics.
       const errors = (e as { response?: { errors?: { message?: string }[] } } | null)?.response?.errors;
       const code = extractGqlErrorCode(e);
@@ -212,6 +218,7 @@ export const actions: Actions = {
         ...message(form, { type: 'success', text: i18n.revokeSuccess() }),
       };
     } catch (e) {
+      if (isImpersonationReadOnly(e)) return message(form, { type: 'error', text: impersonationReadOnlySentence() }, { status: 403 });
       return message(
         form,
         { type: 'error', text: extractGqlError(e, 'Could not revoke API key.') },

@@ -193,6 +193,7 @@
   }
   const loadError = $derived('loadError' in data ? data.loadError : undefined);
   // portal#3551: a read-only (impersonated) session's refusal offers no reload, since none can change the answer.
+  const impersonating = $derived('impersonating' in data && data.impersonating === true);
   const loadReadOnly = $derived('loadReadOnly' in data && data.loadReadOnly === true);
 
   // portal#1011 P2: Delete. The dialog's target comes from the row menu, or,
@@ -456,7 +457,13 @@
 
   <!-- Surface load errors as a non-blocking inline banner. -->
   {#if loadError}
-    <div class="max-w-3xl rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-200">{loadError}</div>
+    <!-- portal#3636: a read-only session's refusal is the rule working, not a fault, so it is not drawn as one. -->
+    <div
+      data-testid="key-list-load-error"
+      class={loadReadOnly
+        ? 'max-w-3xl rounded-lg border border-zinc-300 bg-zinc-50 px-4 py-3 text-sm text-zinc-800 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200'
+        : 'max-w-3xl rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-200'}
+    >{loadError}</div>
   {/if}
 
   <!-- Action error (mint or revoke failure) — generic banner. `error`
@@ -479,7 +486,8 @@
     <RawKeyReveal {rawKey} ttlMs={RAW_KEY_REVEAL_TTL_MS} ondismiss={dismissReveal} />
   {/if}
 
-  <!-- Mint form. -->
+  <!-- Mint form. portal#3636: not offered while an admin views as this user, where the server refuses every write. -->
+  {#if !impersonating}
   <section class="max-w-3xl">
     <h2 class="mb-3 text-lg font-semibold text-zinc-900 dark:text-white">{i18n.mintSectionHeading()}</h2>
     <!-- #229: restructured so the help text sits BELOW the input+button
@@ -530,6 +538,7 @@
       </p>
     </form>
   </section>
+  {/if}
 
   <!-- Key list (TanStack table, same chrome as /app/usage/sessions). -->
   <section class="space-y-4">

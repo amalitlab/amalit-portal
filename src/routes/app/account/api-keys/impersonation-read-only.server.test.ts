@@ -31,8 +31,8 @@ describe('portal#3551: saving an API key while impersonating', () => {
     request.mockRejectedValueOnce(refusal('IMPERSONATION_READ_ONLY'));
     const result = await actions.create(create());
     expect(text(result)).toBe(impersonationReadOnlySentence());
-    expect(JSON.stringify(result)).not.toContain(GENERIC);
-    expect(JSON.stringify(result)).not.toContain('rawKey');
+    // The result is the refused form and nothing else: no key, no success marker.
+    expect(Object.keys((result as { data: object }).data)).toStrictEqual(['form']);
     expect(request).toHaveBeenCalledTimes(1);
   });
 
@@ -70,5 +70,54 @@ describe('portal#3551: reading the key list while impersonating', () => {
   it('another fault while impersonating keeps the generic text', async () => {
     request.mockRejectedValueOnce(refusal('INTERNAL_SERVER_ERROR'));
     expect(((await load(loadEv({ adminId: 'a1' }))) as { loadError?: string }).loadError).toBe(GENERIC);
+  });
+});
+
+const act = (fields: Record<string, string>) => {
+  const fd = new FormData();
+  for (const [k, v] of Object.entries(fields)) fd.set(k, v);
+  return { locals: { token: 't', impersonation: { adminId: 'a1' } }, request: { formData: async () => fd } } as never;
+};
+
+describe('portal#3636: the other key acts while impersonating', () => {
+  it('revoke shows the read-only sentence, not the generic text', async () => {
+    request.mockRejectedValueOnce(refusal('IMPERSONATION_READ_ONLY'));
+    const result = await actions.revoke(act({ id: 'k1', _kind: 'revokeUserApiKey' }));
+    expect(text(result)).toBe(impersonationReadOnlySentence());
+    expect((result as { status: number }).status).toBe(403);
+    expect(request).toHaveBeenCalledTimes(1);
+  });
+
+  it('revoke keeps its words for another fault', async () => {
+    request.mockRejectedValueOnce(refusal('INTERNAL_SERVER_ERROR'));
+    expect(text(await actions.revoke(act({ id: 'k1', _kind: 'revokeUserApiKey' })))).toBe('Something went wrong on our side.');
+  });
+
+  it('hide shows the read-only sentence for the key, as a refusal', async () => {
+    request.mockRejectedValueOnce(refusal('IMPERSONATION_READ_ONLY'));
+    const result = (await actions.visibility(act({ id: 'k1', hidden: 'true' }))) as { status: number; data: { visibility: { type: string; id: string; text: string } } };
+    expect(result.status).toBe(403);
+    expect(result.data.visibility).toStrictEqual({ type: 'error', id: 'k1', text: impersonationReadOnlySentence() });
+  });
+
+  it('delete shows the read-only sentence and offers no reload', async () => {
+    request.mockRejectedValueOnce(refusal('IMPERSONATION_READ_ONLY'));
+    const result = (await actions.delete(act({ id: 'k1' }))) as { status: number; data: { deletion: object } };
+    expect(result.status).toBe(403);
+    expect(result.data.deletion).toStrictEqual({ type: 'error', text: impersonationReadOnlySentence() });
+  });
+});
+
+describe('portal#3636: the page knows it is impersonating', () => {
+  it('says so while impersonating, on a read that worked and on one that did not', async () => {
+    request.mockResolvedValueOnce({ myUserApiKeys: { nodes: [], pageInfo: { hasNextPage: false } } });
+    expect(((await load(loadEv({ adminId: 'a1' }))) as { impersonating?: boolean }).impersonating).toBe(true);
+    request.mockRejectedValueOnce(refusal('FORBIDDEN'));
+    expect(((await load(loadEv({ adminId: 'a1' }))) as { impersonating?: boolean }).impersonating).toBe(true);
+  });
+
+  it('says not when nobody is impersonating', async () => {
+    request.mockResolvedValueOnce({ myUserApiKeys: { nodes: [], pageInfo: { hasNextPage: false } } });
+    expect(((await load(loadEv(null))) as { impersonating?: boolean }).impersonating).toBe(false);
   });
 });
