@@ -1,7 +1,7 @@
 import type { GraphQLClient } from 'graphql-request';
 import { t } from '$lib/i18n/t';
 import type { WriteRefusal } from '$lib/agent-tasks/actions';
-import { extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlErrorCode } from '$lib/gql-error';
 import { STOP_LEVELS } from '$lib/stop-signals/present';
 import { IMPERSONATION_SENTENCE } from '$lib/server/agent-task-writes';
 import type {

@@ -5,7 +5,7 @@
 // The in-place editor (server #788) saves the layout back via ?/saveLayout.
 import { fail } from '@sveltejs/kit';
 import { gqlClient } from '$lib/server/api';
-import { extractGqlError } from '$lib/server/gqlError';
+import { extractGqlError } from '$lib/gql-error';
 import { DASHBOARD_LAYOUT_QUERY, DASHBOARD_QUERY, SET_DASHBOARD_WIDGETS_MUTATION } from '$lib/server/queries';
 import { WIDGET_TYPE_FROM_SERVER, WIDGET_TYPE_TO_SERVER } from '$lib/dashboard/widgets/types';
 import { lookupOwn } from '$lib/lookup';

@@ -2,7 +2,7 @@ import { redirect, fail, isRedirect, error } from '@sveltejs/kit';
 import { message, setError, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
-import { extractGqlErrorCode, gqlErrorTextForBranching, extractGqlError } from '$lib/server/gqlError';
+import { extractGqlErrorCode, gqlErrorTextForBranching, extractGqlError } from '$lib/gql-error';
 import { requireNonConsumer } from '$lib/server/guards';
 import { CREATE_AGENT_MUTATION, ORG_CHROME_QUERY } from '$lib/server/queries';
 import type { Organization } from '$lib/types';

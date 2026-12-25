@@ -1,5 +1,5 @@
 import { gqlClient } from '$lib/server/api';
-import { extractGqlError } from '$lib/server/gqlError';
+import { extractGqlError } from '$lib/gql-error';
 import { DELETE_CHAT_MUTATION } from '$lib/server/queries';
 import type { RequestHandler } from './$types';
 

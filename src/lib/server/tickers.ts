@@ -1,6 +1,6 @@
 import type { GraphQLClient } from 'graphql-request';
 import { readAllCursorPages, type CursorPageEnvelope } from '$lib/server/paged';
-import { extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlErrorCode } from '$lib/gql-error';
 import type {
   AppTickerSettings,
   SubscriberPage,

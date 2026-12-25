@@ -1,5 +1,5 @@
 import type { GraphQLClient } from 'graphql-request';
-import { extractGqlErrorCode } from './gqlError';
+import { extractGqlErrorCode } from '$lib/gql-error';
 import { AGENT_BOOT_POINTER_QUERY, AGENT_BOOT_START_QUERY, BOOT_COMPILED_QUERY, BOOT_SOURCE_APPROVAL_QUERY, BOOT_SOURCE_LINT_QUERY, BOOT_SOURCE_QUERY } from './queries';
 import { approvalView, bindApprovalToRevision, type ApprovalView, type NodeApprovalRead, type NodeApprovalStatus } from '$lib/node-approval';
 import type { PointerRead } from '$lib/boot-prompt-pointer';

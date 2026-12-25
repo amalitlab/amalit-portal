@@ -1,5 +1,5 @@
 import type { GraphQLClient } from 'graphql-request';
-import { extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlErrorCode } from '$lib/gql-error';
 
 /**
  * portal#2380 — App secrets (hadron-server#3999 S4, built against frozen head 71997f19).

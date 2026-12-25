@@ -14,7 +14,7 @@ import { message, superValidate } from 'sveltekit-superforms/server';
 import { t } from '$lib/i18n/t';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
-import { extractGqlErrorCode, gqlErrorBody } from '$lib/server/gqlError';
+import { extractGqlErrorCode, gqlErrorBody } from '$lib/gql-error';
 import { AGENT_PUBLIC_QUERY } from '$lib/server/queries';
 import { eligibleCloneTargets } from '$lib/agents/clone';
 import { cloneRefusal } from '$lib/server/clone-refusal';

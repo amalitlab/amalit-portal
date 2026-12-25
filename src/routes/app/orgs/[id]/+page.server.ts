@@ -4,7 +4,7 @@ import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
 import { loadOrgDetail } from '$lib/server/org-detail';
 import { loadOrgSigningSwitch, setOrgSigning } from '$lib/server/org-boot-prompt-signing';
-import { extractGqlError, extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlError, extractGqlErrorCode } from '$lib/gql-error';
 import { nameTakenStrings } from '$lib/i18n/name-taken-strings';
 import { UPDATE_ORGANIZATION_MUTATION, ORG_PROFILE_QUERY } from '$lib/server/queries';
 import { parseDisplayUrn } from '$lib/urn/parse-urn';

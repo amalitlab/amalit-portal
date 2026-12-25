@@ -1,4 +1,4 @@
-import { extractGqlError, extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlError, extractGqlErrorCode } from '$lib/gql-error';
 import { t } from '$lib/i18n/t';
 import { IMPERSONATION_READ_ONLY_CODE } from '$lib/impersonation-read-only';
 

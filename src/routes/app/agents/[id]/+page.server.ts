@@ -37,7 +37,7 @@ import { pointerAction, readPointer, selfCanManage } from '$lib/server/boot-prom
 import { fetchAllItems } from '$lib/server/paginate';
 import { fetchOwnedMemoriesLite } from '$lib/server/personal-memories';
 import type { OwnedMemoryLite } from '$lib/server/personal-memories';
-import { extractGqlError, extractGqlErrorCode, extractGqlErrorExtensions, gqlErrorBody, isDefiniteRefusal } from '$lib/server/gqlError';
+import { extractGqlError, extractGqlErrorCode, extractGqlErrorExtensions, gqlErrorBody, isDefiniteRefusal } from '$lib/gql-error';
 import { t } from '$lib/i18n/t';
 import { mergeInstallableAgents, type InstallableAgent, type OrgAgentPool } from '$lib/server/installable-agents';
 import { withTimeout, OPTIONAL_LIST_TIMEOUT_MS } from '$lib/server/with-timeout';

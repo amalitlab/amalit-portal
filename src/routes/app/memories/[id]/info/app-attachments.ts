@@ -3,7 +3,7 @@ import { message, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { detachAppAttachmentSchema } from './schema';
 import { gqlClient } from '$lib/server/api';
-import { extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlErrorCode } from '$lib/gql-error';
 import { t } from '$lib/i18n/t';
 
 // portal#3420 (companion of hadron-server#5276): the memory's own list of the Apps it is attached to, and detach by a

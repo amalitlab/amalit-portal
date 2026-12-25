@@ -2,7 +2,7 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { impersonationLabel } from '$lib/server/impersonation-label';
 import { gqlClient } from '$lib/server/api';
 import { loadTasksApp, loadWriteCandidates } from '$lib/server/agent-tasks';
-import { extractGqlError, extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlError, extractGqlErrorCode } from '$lib/gql-error';
 import { readAppQuestionLogs, readAppQuestions } from '$lib/server/app-questions';
 import { CREATE_QUESTION_LOG_MUTATION } from '$lib/server/queries';
 import { signinRedirectFor } from '$lib/server/session-action-guard';

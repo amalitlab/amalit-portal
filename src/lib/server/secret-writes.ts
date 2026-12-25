@@ -1,5 +1,5 @@
 import type { GraphQLClient } from 'graphql-request';
-import { extractGqlError, extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlError, extractGqlErrorCode } from '$lib/gql-error';
 import { t } from '$lib/i18n/t';
 import { readStagedChange } from '$lib/secrets/staged';
 import { ceremonyOrigin } from '$lib/ceremony-origin';

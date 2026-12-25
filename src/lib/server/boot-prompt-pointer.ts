@@ -2,7 +2,7 @@ import { fail } from '@sveltejs/kit';
 import type { GraphQLClient } from 'graphql-request';
 import { t } from '$lib/i18n/t';
 import { pointerRefusalLead, type AppPointers, type PointerOwner, type PointerRead, type PointerRefusal } from '$lib/boot-prompt-pointer';
-import { extractGqlError, extractGqlErrorCode } from './gqlError';
+import { extractGqlError, extractGqlErrorCode } from '$lib/gql-error';
 import { APP_BOOT_POINTERS_QUERY, SELF_CAN_MANAGE_QUERY } from './queries';
 
 /**

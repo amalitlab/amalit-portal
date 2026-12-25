@@ -1,7 +1,7 @@
 import { json } from '@sveltejs/kit';
 import { gqlClient } from '$lib/server/api';
 import { readSourceLint } from '$lib/server/boot-source';
-import { extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlErrorCode } from '$lib/gql-error';
 import { OPTIONAL_LIST_TIMEOUT_MS, withTimeout } from '$lib/server/with-timeout';
 import type { RequestHandler } from './$types';
 

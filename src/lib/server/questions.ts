@@ -1,6 +1,6 @@
 import { fail, redirect, type ActionFailure } from '@sveltejs/kit';
 import type { GraphQLClient } from 'graphql-request';
-import { extractGqlError, extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlError, extractGqlErrorCode } from '$lib/gql-error';
 import { signinRedirectFor } from '$lib/server/session-action-guard';
 import { parseExpectedRevision } from '$lib/node-revision';
 import { questionRefusal, refusalNeedsReload } from '$lib/questions/refusal';

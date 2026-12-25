@@ -3,7 +3,7 @@ import type { Infer } from 'sveltekit-superforms';
 import { message, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
-import { extractGqlError } from '$lib/server/gqlError';
+import { extractGqlError } from '$lib/gql-error';
 import { includeRefusalOf, includeRefusalText } from '$lib/server/include-refusal';
 import { requireNonConsumer } from '$lib/server/guards';
 import {

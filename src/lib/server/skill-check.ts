@@ -3,7 +3,7 @@
  * See `$lib/skill-check.ts` for why the edit page shows this.
  */
 import type { GraphQLClient } from 'graphql-request';
-import { extractGqlError } from '$lib/server/gqlError';
+import { extractGqlError } from '$lib/gql-error';
 import { SKILL_PLAN_LINT_QUERY } from '$lib/server/queries';
 import { declaredHosts, hostCheck, type LintEntry, type SkillCheck } from '$lib/skill-check';
 

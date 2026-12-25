@@ -18,7 +18,7 @@ import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
 import { fetchAllItems } from '$lib/server/paginate';
 import { isTakenAppUrn } from '$lib/server/app-urn-taken';
-import { classifyGqlError, extractGqlErrorCode, extractGqlError } from '$lib/server/gqlError';
+import { classifyGqlError, extractGqlErrorCode, extractGqlError } from '$lib/gql-error';
 import { CREATE_APP_REFUSALS } from '$lib/server/create-app-refusals';
 import { federationNotSupportedCopy, isFederationRefusal } from '$lib/federation-refusal';
 import {

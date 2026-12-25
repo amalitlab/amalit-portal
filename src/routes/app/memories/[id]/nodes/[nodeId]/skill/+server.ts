@@ -1,7 +1,7 @@
 import { json } from '@sveltejs/kit';
 import JSZip from 'jszip';
 import { gqlClient } from '$lib/server/api';
-import { extractGqlError } from '$lib/server/gqlError';
+import { extractGqlError } from '$lib/gql-error';
 import { MEMORY_REF_ID_QUERY, NODE_MEMORY_REF_QUERY, SKILL_SELECTED_PLAN_QUERY } from '$lib/server/queries';
 import { isBundleHost, planSkillDownload, type JudgedEntry, type SelectionResult } from '$lib/skill-bundle';
 import type { RequestHandler } from './$types';

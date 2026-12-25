@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import { gqlClient } from '$lib/server/api';
-import { extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlErrorCode } from '$lib/gql-error';
 import { AGENT_MEMORY_POOL_AGENT_QUERY, AGENT_MEMORY_POOL_QUERY } from '$lib/server/queries';
 import type { RequestHandler } from './$types';
 

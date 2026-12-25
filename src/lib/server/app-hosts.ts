@@ -1,5 +1,5 @@
 import type { GraphQLClient } from 'graphql-request';
-import { extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlErrorCode } from '$lib/gql-error';
 import { APP_HOST_REGISTRATIONS_QUERY, APP_TERMINAL_HOST_LISTS_QUERY, APP_TERMINAL_HOST_SETUP_QUERY, HOST_SWEEP_RUN_EXISTS_QUERY } from '$lib/server/queries';
 
 /** One row of the host picker. */

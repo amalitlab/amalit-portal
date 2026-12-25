@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import { gqlClient } from '$lib/server/api';
-import { extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlErrorCode } from '$lib/gql-error';
 import {
   CREATE_AI_SERVICE_CONFIG_MUTATION,
   UPDATE_AI_SERVICE_CONFIG_MUTATION,

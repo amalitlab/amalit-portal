@@ -1,5 +1,5 @@
 import type { GraphQLClient } from 'graphql-request';
-import { extractGqlError } from './gqlError';
+import { extractGqlError } from '$lib/gql-error';
 import { fetchOwnedAgents } from './personal-agents';
 import { APP_ORG_AGENTS_QUERY, APP_ORG_AGENT_GRANTS_QUERY } from './queries';
 import { mergeInstallableAgents, type OrgAgentPool } from './installable-agents';

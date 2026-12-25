@@ -1,6 +1,6 @@
 import type { GraphQLClient } from 'graphql-request';
 import { t } from '$lib/i18n/t';
-import { extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlErrorCode } from '$lib/gql-error';
 import { loadManagesHint } from '$lib/server/stop-signals';
 import { impersonationLabel } from '$lib/server/impersonation-label';
 import type { ManagesHint } from '$lib/stop-signals/types';

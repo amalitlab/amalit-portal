@@ -1,6 +1,6 @@
 import { fetchAllItems } from '$lib/server/paginate';
 import { MY_AGENTS_QUERY, ORG_LISTED_AGENTS_QUERY, SELF_CAN_MANAGE_QUERY, TESTER_AGENT_QUERY } from '$lib/server/queries';
-import { extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlErrorCode } from '$lib/gql-error';
 import type { Agent, Organization } from '$lib/types';
 import type { gqlClient } from '$lib/server/api';
 

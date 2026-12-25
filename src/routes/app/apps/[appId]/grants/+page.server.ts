@@ -5,7 +5,7 @@ import { readableMemoryId } from "$lib/grants/read-targets";
 import { error, fail, isHttpError, isRedirect, redirect } from "@sveltejs/kit";
 import { ClientError } from "graphql-request";
 import { gqlClient } from "$lib/server/api";
-import { classifyGqlError, extractGqlErrorCode } from "$lib/server/gqlError";
+import { classifyGqlError, extractGqlErrorCode } from "$lib/gql-error";
 import { deploymentOffersSigning } from "$lib/server/signing-capability";
 import { loadNodeMemories } from "$lib/server/node-memories";
 import {

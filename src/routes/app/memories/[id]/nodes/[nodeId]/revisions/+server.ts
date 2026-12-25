@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import { gqlClient } from '$lib/server/api';
-import { extractGqlError, extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlError, extractGqlErrorCode } from '$lib/gql-error';
 import { includeRefusalOf, includeRefusalText } from '$lib/server/include-refusal';
 import {
   RESTORE_NODE_REVISION_MUTATION,

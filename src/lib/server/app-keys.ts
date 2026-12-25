@@ -1,5 +1,5 @@
 import type { GraphQLClient } from 'graphql-request';
-import { extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlErrorCode } from '$lib/gql-error';
 import { readAllCursorPages, type CursorPageEnvelope } from '$lib/server/paged';
 import { mapWithConcurrency } from '$lib/server/concurrency';
 import { APP_KEYS_QUERY, APP_VIEWER_MANAGES_QUERY } from '$lib/server/queries';

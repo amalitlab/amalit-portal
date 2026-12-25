@@ -1,7 +1,7 @@
 import { readGrantActions } from "./grant-actions";
 import type { GrantActionDefinition } from "$lib/grants/actions";
 import { ClientError, type GraphQLClient } from "graphql-request";
-import { extractGqlErrorCode } from "$lib/server/gqlError";
+import { extractGqlErrorCode } from "$lib/gql-error";
 import { error } from "@sveltejs/kit";
 import { t } from "$lib/i18n/t";
 import {

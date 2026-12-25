@@ -1,5 +1,5 @@
 import { gqlClient } from '$lib/server/api';
-import { extractGqlError } from '$lib/server/gqlError';
+import { extractGqlError } from '$lib/gql-error';
 import { drainFindNodes } from '$lib/server/paginate';
 import { readEditorAgent } from '$lib/server/editor-agent';
 import {

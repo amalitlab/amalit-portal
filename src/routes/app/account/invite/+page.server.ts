@@ -3,7 +3,7 @@ import { fail } from '@sveltejs/kit';
 import { message, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
-import { extractGqlError } from '$lib/server/gqlError';
+import { extractGqlError } from '$lib/gql-error';
 import { INVITE_USER_MUTATION } from '$lib/server/queries';
 import { INVITE_EXPIRES_IN_DAYS, INVITE_MAX_ACTIVATIONS } from '$lib/invite-limits';
 import type { Actions, PageServerLoad } from './$types';

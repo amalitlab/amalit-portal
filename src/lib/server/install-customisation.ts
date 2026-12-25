@@ -12,7 +12,7 @@ import {
   type Read,
 } from '$lib/install-customisation';
 import { parseExpectedRevision } from '$lib/node-revision';
-import { extractGqlError, extractGqlErrorCode } from './gqlError';
+import { extractGqlError, extractGqlErrorCode } from '$lib/gql-error';
 import {
   INSTALL_TARGET_QUERY,
   INSTALL_MEMORY_QUERY,

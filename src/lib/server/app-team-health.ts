@@ -1,5 +1,5 @@
 import type { GraphQLClient } from 'graphql-request';
-import { extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlErrorCode } from '$lib/gql-error';
 import { TEAM_HEALTH_QUERY } from '$lib/server/queries';
 import type { TeamHealth, TeamHealthRead } from '$lib/team-health/present';
 

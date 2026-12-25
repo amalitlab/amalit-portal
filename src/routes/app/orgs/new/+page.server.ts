@@ -1,4 +1,4 @@
-import { extractGqlError, extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlError, extractGqlErrorCode } from '$lib/gql-error';
 import { nameTakenStrings } from '$lib/i18n/name-taken-strings';
 import { redirect, fail, isRedirect } from '@sveltejs/kit';
 import { message, superValidate } from 'sveltekit-superforms/server';

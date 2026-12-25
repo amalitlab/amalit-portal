@@ -2,7 +2,7 @@ import type { GraphQLClient } from 'graphql-request';
 import type { ApprovalTriggerKind } from '$lib/automation/approval';
 import type { TeamGrant, TeamGrantPerson, TeamGrantRow } from '$lib/automation/team-grant';
 import { ownWords } from '$lib/server/automation-approval';
-import { extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlErrorCode } from '$lib/gql-error';
 import { PAGE_LIMIT } from '$lib/server/paginate';
 
 /**

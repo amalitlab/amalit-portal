@@ -1,5 +1,5 @@
 import type { GraphQLClient } from 'graphql-request';
-import { extractGqlErrorCode } from '$lib/server/gqlError';
+import { extractGqlErrorCode } from '$lib/gql-error';
 import { APP_TEAM_ROSTER_QUERY } from '$lib/server/queries';
 import { hydrateTaskRefs } from '$lib/server/agent-tasks';
 import { withTimeout } from '$lib/server/with-timeout';

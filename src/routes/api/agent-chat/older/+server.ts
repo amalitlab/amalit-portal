@@ -1,7 +1,7 @@
 import { AGENT_CHAT_PAGE_SIZE } from '$lib/agent-chat-window';
 import { loadAgentChatPage } from '$lib/server/agent-chat';
 import { gqlClient } from '$lib/server/api';
-import { extractGqlError } from '$lib/server/gqlError';
+import { extractGqlError } from '$lib/gql-error';
 import type { RequestHandler } from './$types';
 
 function json(payload: unknown, status = 200): Response {

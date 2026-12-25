@@ -1,5 +1,5 @@
 import type { GraphQLClient } from 'graphql-request';
-import { extractGqlErrorCode } from './gqlError';
+import { extractGqlErrorCode } from '$lib/gql-error';
 import { isActionDefinition, type GrantActionDefinition } from '$lib/grants/actions';
 
 // Field names pinned to server#3708 merge c5a7abf2b, not the issue's draft API.

@@ -3,7 +3,7 @@ import { ROLE_CHATBOT_CONVERSATION, ROLE_CHATBOT_PROMPT, ROLE_CHATBOT_STAGE } fr
 import { message, setError, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
-import { extractGqlErrorCode, gqlErrorTextForBranching, takenMemoryUrnText, extractGqlError } from '$lib/server/gqlError';
+import { extractGqlErrorCode, gqlErrorTextForBranching, takenMemoryUrnText, extractGqlError } from '$lib/gql-error';
 import { requireNonConsumer } from '$lib/server/guards';
 import {
   CREATE_MEMORY_MUTATION,
