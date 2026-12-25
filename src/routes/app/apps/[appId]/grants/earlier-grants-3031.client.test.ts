@@ -23,7 +23,7 @@ const mountWith = (earlier: unknown, revokeAction: string | null = "?/revokeEarl
   return mounted.target;
 };
 
-describe("the section for grants given before signed grants", () => {
+describe("the section for the App grants that are not signed", () => {
   it("lists a row under its Agent with the Agent's URN, and offers Revoke on a live row only", () => {
     const t = mountWith({ items: [row("1", "TICKER_SUBSCRIBE_WORKERS", "Engineer"), row("2", "TICKER_SUBSCRIBE_WORKERS", "Engineer"), row("3", "TICKER_SUBSCRIBE_WORKERS", "Builder"), row("4", "TICKER_SUBSCRIBE_WORKERS", "Builder", "2026-02-01T00:00:00Z")], total: 4 });
     const text = t.textContent ?? "";
@@ -41,7 +41,9 @@ describe("the section for grants given before signed grants", () => {
     expect(t.textContent).not.toMatch(/\bactive\b|\bpending\b|sign again/i);
     expect(t.textContent).not.toMatch(/allows (?!nothing)/i);
     expect(t.textContent).not.toContain("allows");
-    expect(t.querySelector("h2")?.textContent).toBe("Given before signed grants");
+    expect(t.querySelector("h2")?.textContent).toBe("App grants");
+    // #3666: the search box names the section the same way.
+    expect(t.querySelector('[aria-label="Search App grants"]')).not.toBeNull();
   });
   it("says it could not load them, not that there are none, when the read did not answer", () => {
     const t = mountWith(null);

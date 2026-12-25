@@ -57,7 +57,7 @@
 </script>
 
 <section aria-labelledby="earlier-grants-title" class="space-y-3 rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900">
-  <h2 id="earlier-grants-title" class="text-xl font-semibold">{t("grants.earlier.title", "Given before signed grants")}</h2>
+  <h2 id="earlier-grants-title" class="text-xl font-semibold">{t("grants.earlier.title", "App grants")}</h2>
   <p class="text-sm text-zinc-600 dark:text-zinc-400">
     {t("grants.earlier.intro", "Worker grants that are not signed grants. They are listed under the Agent and can be revoked.")}
   </p>
@@ -71,7 +71,7 @@
       bind:globalFilter
       listKey="app-grants-earlier"
       searchPlaceholder={t("grants.earlier.search", "Search these grants…")}
-      searchAriaLabel={t("grants.earlier.search-label", "Search grants given before signed grants")}
+      searchAriaLabel={t("grants.earlier.search-label", "Search App grants")}
       showFooter={false}
       stickyEndColumn="revoke"
     >
