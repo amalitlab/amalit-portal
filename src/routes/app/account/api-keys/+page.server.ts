@@ -123,10 +123,10 @@ export const actions: Actions = {
     try {
       data = await gqlClient(locals.token).request(DELETE_USER_API_KEY_MUTATION, { id });
     } catch (e) {
-      // Own-property lookup (#835, #1652 item 7): an inherited name such as
-      // `toString` is not a refusal and falls to the uncertain path below.
       // portal#3636: the rule working, not an uncertain outcome: nothing was changed, so no reload is offered.
       if (isImpersonationReadOnly(e)) return deletionFailure(403, impersonationReadOnlySentence());
+      // Own-property lookup (#835, #1652 item 7): an inherited name such as
+      // `toString` is not a refusal and falls to the uncertain path below.
       const refusal = lookupOwn(DELETION_REFUSALS, extractGqlErrorCode(e));
       if (refusal) return deletionFailure(refusal[0], refusal[1]());
       return deletionFailure(502, i18n.deleteUncertain(), true);
@@ -218,7 +218,7 @@ export const actions: Actions = {
         ...message(form, { type: 'success', text: i18n.revokeSuccess() }),
       };
     } catch (e) {
-      if (isImpersonationReadOnly(e)) return message(form, { type: 'error', text: impersonationReadOnlySentence() }, { status: 403 });
+      if (isImpersonationReadOnly(e)) return message(form, { type: 'error', text: impersonationReadOnlySentence(), readOnly: true }, { status: 403 });
       return message(
         form,
         { type: 'error', text: extractGqlError(e, 'Could not revoke API key.') },
