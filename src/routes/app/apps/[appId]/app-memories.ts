@@ -149,8 +149,11 @@ export const DETACH_MEMORY_FROM_APP_MUTATION = /* GraphQL */ `
 /**
  * Remove a link (hrn:node:hadronmemory.com:specs:cor:dmo:060:20): the attachment only, never the memory. The server decides who may
  * (whoever made the link, the memory's strict owner, whoever manages the App, and an administrator or owner of the memory's
- * organization for its knowledge, group and app memories only, hrn:node:hadronmemory.com:specs:cor:dmo:060:22) and answers a
- * link that is already gone with success, so the portal adds no check and speaks only fixed copy.
+ * organization for its knowledge, group and app memories only, hrn:node:hadronmemory.com:specs:cor:dmo:060:22). A link that is
+ * already gone is success only for the memory's owner and the organization's administrator; whoever manages the App has a say
+ * only over a link of that memory in this App, so with none the server refuses (FORBIDDEN when the caller can read the memory,
+ * MEMORY_NOT_FOUND when not: hrn:node:hadronmemory.com:specs:cor:api:140:03, pinned in amalitlab/amalit-server#8660). The portal
+ * adds no check and speaks only fixed copy: it shows that refusal and never maps it to success.
  */
 export async function detachMemory({ request, params, locals }: { request: Request; params: { appId: string }; locals: { token?: string | null } }) {
   const form = await superValidate<Infer<typeof detachAppMemorySchema, 'zod4'>, AttachMemoryMessage>(await request.formData(), zod4(detachAppMemorySchema), { id: `detachAppMemory:${params.appId}` });
