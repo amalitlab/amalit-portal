@@ -18,6 +18,11 @@ describe('Secret deleted column (#3661)', () => {
     m = mountComponent(Page as never, { data: { unavailable: false, grants: [grant('g1', { secretDeletedAt: '2026-12-25T10:00:00Z' }), grant('g2', {})] } } as never);
     flushSync();
     expect(heads(m.target).some((h) => h.startsWith('Secret deleted'))).toBe(false);
+    // The Columns dropdown renders its labels only while open; jsdom never fires the `toggle` event itself.
+    const details = m.target.querySelector('details')!;
+    details.querySelector('summary')!.click();
+    details.dispatchEvent(new Event('toggle'));
+    flushSync();
     const toggle = [...m.target.querySelectorAll('input[type="checkbox"]')].find((i) => i.closest('label')?.textContent?.includes('Secret deleted')) as HTMLInputElement | undefined;
     expect(toggle, 'a toggle for the column').toBeDefined();
     toggle!.click();
