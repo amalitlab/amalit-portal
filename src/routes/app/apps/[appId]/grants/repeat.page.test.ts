@@ -19,6 +19,11 @@ describe("the result of create and askRead", () => {
     expect(html).not.toContain("Grant created.");
     expect(html).toContain(fixtureGrant.createdAt); // the earlier grant is shown below the notice
   });
+  it("speaks the notice from the live region, not 'Grant created.'", () => {
+    const html = draw({ ...returned, operation: "create", existingTermsStand: true });
+    expect(html).toMatch(/class="sr-only">A pending grant for the same holder, action and values already exists; its terms stand\./);
+    expect(html).not.toMatch(/class="sr-only">Grant created\./);
+  });
   it("never calls it identical", () => {
     expect(draw({ ...returned, operation: "create", existingTermsStand: true }).toLowerCase()).not.toContain("identical");
   });

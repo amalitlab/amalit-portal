@@ -1,7 +1,7 @@
 /**
  * portal#3631 (twin of amalit-cli#4461): amalit-server#8430 makes a repeated createGrant return the FIRST pending grant, with
  * its own dates, count and reason. The portal tells a repeat by terms that differ from what was sent, never by createdAt
- * against the client clock (cor:acl:140:01, the gate's binding condition 1).
+ * against the client clock (hrn:node:hadronmemory.com:specs:cor:acl:140:01, the gate's binding condition 1).
  */
 import { describe, expect, it } from "vitest";
 import { existingTermsStand } from "./repeat";
