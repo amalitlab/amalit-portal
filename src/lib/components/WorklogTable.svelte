@@ -55,13 +55,14 @@
 
 <script lang="ts">
   import type { PortalColumnDef } from '$lib/table/features';
+  import SortedWithinNote from '$lib/components/table/SortedWithinNote.svelte';
   import { createSvelteTable } from '$lib/table/createSvelteTable.svelte';
   import DataTable from '$lib/components/table/DataTable.svelte';
   import ListPageNav from './ListPageNav.svelte';
   import type { ListPageNavigation } from '$lib/list-page';
   import { makeGlobalFilterFn, searchableText } from '$lib/table/global-filter';
   import { t } from '$lib/i18n/t';
-  import { createServerSort } from '$lib/table/serverSort.svelte';
+  import { createServerSort } from '$lib/table/createServerSort.svelte';
   import type { ServerSort } from '$lib/table/server-sort';
   import { WORKLOG_SORT_COLUMNS, WORKLOG_SORT_PARAMS } from '$lib/table/server-sort-columns';
   import {
@@ -244,6 +245,8 @@
     meta: serverSort.meta,
     onSortingChange: (u) => serverSort.onSortingChange(u),
     enableMultiSort: false,
+    // portal#3633: a server column cycled to "none" turns over instead (createServerSort), so the grid never offers one.
+    enableSortingRemoval: false,
     enableColumnResizing: true,
     columnResizeMode: 'onChange',
     state: {
@@ -383,6 +386,7 @@
       <p class="text-xs text-zinc-500 dark:text-zinc-400">
         {#if serverPage}
           {t('app.worklog.count.page', 'Records on this page')}: {items.length}.
+          {#if !serverSort.manualSorting}<SortedWithinNote />{/if}
         {:else if truncated}
           {t('app.worklog.count.truncated', 'Showing the first')}
           {items.length} {t('app.worklog.count.of', 'of')} {total}.

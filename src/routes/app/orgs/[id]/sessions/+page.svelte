@@ -6,13 +6,14 @@
   // (src/lib/table/*), shared chrome in DataTable.svelte. listKey is kept as
   // 'usage:sessions' so users' saved views carry over from the old route.
   import type { PortalColumnDef } from '$lib/table/features';
+  import SortedWithinNote from '$lib/components/table/SortedWithinNote.svelte';
   import { createSvelteTable } from '$lib/table/createSvelteTable.svelte';
   import { makeGlobalFilterFn } from '$lib/table/global-filter';
   import DataTable from '$lib/components/table/DataTable.svelte';
   import WorkerBadge from '$lib/components/WorkerBadge.svelte';
   import { orgWideWorkerLabel } from '$lib/workers/worker-label';
   import { t } from '$lib/i18n/t';
-  import { createServerSort } from '$lib/table/serverSort.svelte';
+  import { createServerSort } from '$lib/table/createServerSort.svelte';
   import { withServerSort } from '$lib/table/server-sort';
   import { SESSION_SORT_COLUMNS } from '$lib/table/server-sort-columns';
   import type { PageData } from './$types';
@@ -132,6 +133,8 @@
     meta: serverSort.meta,
     onSortingChange: (u) => serverSort.onSortingChange(u),
     enableMultiSort: false,
+    // portal#3633: a server column cycled to "none" turns over instead (createServerSort), so the grid never offers one.
+    enableSortingRemoval: false,
     enableColumnResizing: true,
     columnResizeMode: 'onChange',
     state: {
@@ -191,6 +194,8 @@
   {#if data.sessions.length === 0}
     <p class="text-sm text-zinc-500">{t('sessions.empty', 'No sessions found.')}</p>
   {:else}
+    <!-- portal#3633: a page of a longer list: a column computed here orders this page only. -->
+    {#if !serverSort.manualSorting && ((data.pageNum ?? 1) > 1 || data.hasMore)}<SortedWithinNote />{/if}
     <DataTable
       {table}
       listKey="usage:sessions"

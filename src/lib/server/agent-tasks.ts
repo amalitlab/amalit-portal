@@ -85,7 +85,8 @@ export async function loadBoard(
       limit: BOARD_PAGE_SIZE,
       offset: (page - 1) * BOARD_PAGE_SIZE,
       // portal#3340: the whole list is sorted, then paged. The default is sent too (the server's own is newest created).
-      ...(sort ? { sort: [{ field: sortField(sort, BOARD_SORT_COLUMNS), direction: sortDirection(sort) }] } : {}),
+      // Written out at the call, like the party inputs, so the input-key gate reads `field` and `direction`.
+      sort: [{ field: sortField(sort, BOARD_SORT_COLUMNS), direction: sortDirection(sort) }],
     });
     const { items, total, hasMore } = r.agentTasksPage;
     return { kind: 'ok', value: { tasks: items, total, hasMore, page, pageSize: BOARD_PAGE_SIZE } };

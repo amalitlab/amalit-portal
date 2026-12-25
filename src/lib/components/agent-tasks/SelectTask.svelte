@@ -10,7 +10,7 @@
   import type { PortalColumnDef } from '$lib/table/features';
   import DataTable from '$lib/components/table/DataTable.svelte';
   import type { TaskChoice, TaskRead } from '$lib/agent-tasks/types';
-  import { createServerSort } from '$lib/table/serverSort.svelte';
+  import { createServerSort } from '$lib/table/createServerSort.svelte';
   import type { ServerSort } from '$lib/table/server-sort';
   import { TASK_PICKER_SORT_COLUMNS } from '$lib/table/server-sort-columns';
   // portal#1575: `includeEnded` lists finished and cancelled tasks too (the reference picker only); every
@@ -26,6 +26,8 @@
   let exactItems = $state<TaskChoice[]>([]);
   let exactDone = $state(false);
   let generation = 0;
+  /** The sort changed while a lookup was on screen: the loaded pages are in the old order. */
+  let listStale = false;
   // portal#1626: the request that FAILED, kept so Retry repeats it exactly. Retry used to re-read the
   // exact input at click time, so editing (or clearing) it after a failure turned a failed page read into
   // a lookup, or a failed lookup into a page read. `failed` IS this being set, so clearing one clears the other.
@@ -37,7 +39,9 @@
     columns: TASK_PICKER_SORT_COLUMNS,
     served: () => sort,
     fallback: null,
-    apply: (next) => { sort = next; restart(); },
+    // portal#3633: an exact lookup on screen is the answer to a question, not a list in an order: a new sort is kept
+    // for the list behind it, which is re-read from the start when the reader goes back to it (`browse`).
+    apply: (next) => { sort = next; if (exactDone) listStale = true; else restart(); },
   });
   let failedRequest = $state.raw<PickerRequest | null>(null);
   const failed = $derived(failedRequest !== null);
@@ -52,6 +56,8 @@
     get data() { return shown; }, columns,
     get manualSorting() { return serverSort.manualSorting; },
     enableMultiSort: false,
+    // portal#3633: a server column cycled to "none" turns over instead (createServerSort), so the grid never offers one.
+    enableSortingRemoval: false,
     onSortingChange: (u) => serverSort.onSortingChange(u),
     state: { get globalFilter() { return query; }, get sorting() { return serverSort.sorting; } },
     onGlobalFilterChange: (u) => { query = typeof u === 'function' ? u(query) : u; },
@@ -60,8 +66,13 @@
   /** A new order is a new list: page 1 of it, from the server. */
   function restart() {
     generation++;
-    items = []; exactItems = []; offset = 0; hasMore = true; pending = false; failedRequest = null; repeated = false; exactDone = false;
+    items = []; exactItems = []; offset = 0; hasMore = true; pending = false; failedRequest = null; repeated = false; exactDone = false; listStale = false;
     void read();
+  }
+  /** Back from a lookup to the loaded list; one in the old order is read again in the new. */
+  function browse() {
+    if (listStale) { restart(); return; }
+    exactDone = false; exactItems = [];
   }
   async function read(request: PickerRequest = { kind: 'page', offset }) {
     if (pending) return;
@@ -99,7 +110,7 @@
     untrack(() => {
       generation++;
       items = []; exactItems = []; offset = 0; hasMore = true; pending = false; failedRequest = null;
-      repeated = false; query = ''; exact = ''; exactDone = false;
+      repeated = false; query = ''; exact = ''; exactDone = false; listStale = false;
       // A dialog that reopens starts from the server's own order.
       sort = null; serverSort.reset();
       if (visible && key) void read();
@@ -119,7 +130,7 @@
       <div class="flex flex-wrap gap-2">
         <label class="min-w-0 grow text-sm">{t('app.tasks.picker.exact', 'Exact handle or id')}<input bind:value={exact} class="block w-full rounded border border-zinc-300 bg-transparent px-2 py-1 dark:border-zinc-600" /></label>
         <button type="button" disabled={pending || !exact.trim()} onclick={() => read({ kind: 'exact', ref: exact.trim() })} class="self-end rounded border px-3 py-1 disabled:opacity-50">{t('app.tasks.picker.lookup', 'Look up')}</button>
-        {#if exactDone}<button type="button" onclick={() => { exactDone = false; exactItems = []; }}>{t('app.tasks.picker.browse', 'Browse loaded tasks')}</button>{/if}
+        {#if exactDone}<button type="button" onclick={browse}>{t('app.tasks.picker.browse', 'Browse loaded tasks')}</button>{/if}
       </div>
       {#if failed}<p role="alert">{t('app.tasks.picker.failed', 'Couldn’t load tasks. Try again.')}</p><button type="button" disabled={pending} onclick={() => read(failedRequest ?? undefined)}>{t('app.tasks.retry', 'Try again')}</button>{/if}
       <LiveRegion>

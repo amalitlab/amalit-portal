@@ -3,7 +3,7 @@
  * a grid with no server list behind it, a saved view restored over the link, and the default order chosen on purpose.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { createServerSort } from './serverSort.svelte';
+import { createServerSort } from './createServerSort.svelte';
 import type { ServerSort } from './server-sort';
 
 const COLUMNS = { title: 'title', updated: 'updatedAt' };
