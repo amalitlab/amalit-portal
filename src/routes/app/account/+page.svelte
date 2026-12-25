@@ -230,8 +230,8 @@
           <p class="text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
             {t('account.passkeys.lede', 'A passkey signs node changes with your fingerprint, face or device PIN. Signing always happens on a page the server hosts, never in this portal.')}
           </p>
-          <!-- A new tab: the passkey page is its own flow with no way back, and
-               the reader should not lose their account settings to it. -->
+          <!-- A new tab, so the reader keeps their account settings open. portal#3662: the link carries
+               `return=account`, so the page's Cancel goes to /app/account (in this same new tab). -->
           <a
             href={url}
             target="_blank"
