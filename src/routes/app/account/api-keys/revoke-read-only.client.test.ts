@@ -47,6 +47,7 @@ async function openRevokeDialog() {
   return document.querySelector<HTMLElement>('[data-testid="revoke-confirm"]')!;
 }
 const yes = () => document.querySelector<HTMLButtonElement>('[data-testid="revoke-confirm-yes"]')!;
+const cancelOf = (d: HTMLElement) => [...d.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Cancel')!;
 const dialog = () => document.querySelector<HTMLElement>('[data-testid="revoke-confirm"]');
 const banner = () => document.querySelector('[data-testid="revoke-action-error"]');
 
@@ -64,10 +65,17 @@ describe('portal#3644: a read-only refusal of a revoke', () => {
     const d = await openRevokeDialog();
     expect(yes().disabled).toBe(false);
     expect(d.querySelector('[data-testid="revoke-read-only"]')).toBeNull();
+    const region0 = d.querySelector('[data-testid="revoke-read-only-region"]');
+    expect(region0, 'the live region is there before any refusal, empty').not.toBeNull();
+    expect(region0?.textContent?.trim()).toBe('');
     await refuse(d, { type: 'error', text: impersonationReadOnlySentence(), readOnly: true });
     const sentence = d.querySelector('[data-testid="revoke-read-only"]');
     expect(sentence?.textContent?.trim()).toBe(impersonationReadOnlySentence());
-    expect(sentence?.getAttribute('role')).toBe('alert');
+    // The sentence arrives inside a region that was mounted with the dialog (portal#2344), so it is announced.
+    const region = d.querySelector('[data-testid="revoke-read-only-region"]');
+    expect(region?.getAttribute('role')).toBe('status');
+    expect(region?.contains(sentence ?? null)).toBe(true);
+    expect(document.activeElement, 'focus moves to Cancel when Confirm turns disabled').toBe(cancelOf(d));
     expect(yes().disabled).toBe(true);
     expect(banner(), 'the sentence is shown once: the banner behind the dialog stays quiet').toBeNull();
     [...d.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Cancel')!.click();
