@@ -24,11 +24,9 @@ const mountWith = (earlier: unknown, revokeAction: string | null = "?/revokeEarl
 };
 
 describe("the section for grants given before signed grants", () => {
-  it("lists a row of each name under its Agent with the Agent's URN, and offers Revoke on a live row only", () => {
-    const t = mountWith({ items: [row("1", "WORKERS_STAFF", "Engineer"), row("2", "APP_MEMBERS", "Engineer"), row("3", "TICKER_SUBSCRIBE_WORKERS", "Builder"), row("4", "WORKERS_STAFF", "Builder", "2026-02-01T00:00:00Z")], total: 4 });
+  it("lists a row under its Agent with the Agent's URN, and offers Revoke on a live row only", () => {
+    const t = mountWith({ items: [row("1", "TICKER_SUBSCRIBE_WORKERS", "Engineer"), row("2", "TICKER_SUBSCRIBE_WORKERS", "Engineer"), row("3", "TICKER_SUBSCRIBE_WORKERS", "Builder"), row("4", "TICKER_SUBSCRIBE_WORKERS", "Builder", "2026-02-01T00:00:00Z")], total: 4 });
     const text = t.textContent ?? "";
-    expect(text).toContain("workers.staff");
-    expect(text).toContain("app.members");
     expect(text).toContain("ticker.subscribe-workers");
     const urns = [...t.querySelectorAll("[title]")].map((e) => e.getAttribute("title") ?? "").join(" ");
     expect(`${text} ${urns}`).toContain("example.test:engineer");
@@ -39,10 +37,10 @@ describe("the section for grants given before signed grants", () => {
     expect(text).not.toMatch(/\bLive\b/);
   });
   it("says nothing of 'active' or 'allows' for a row, and never calls it a Grant to sign", () => {
-    const t = mountWith({ items: [row("1", "WORKERS_STAFF", "Engineer")], total: 1 });
+    const t = mountWith({ items: [row("1", "TICKER_SUBSCRIBE_WORKERS", "Engineer")], total: 1 });
     expect(t.textContent).not.toMatch(/\bactive\b|\bpending\b|sign again/i);
     expect(t.textContent).not.toMatch(/allows (?!nothing)/i);
-    expect(t.textContent).toContain("allows nothing");
+    expect(t.textContent).not.toContain("allows");
     expect(t.querySelector("h2")?.textContent).toBe("Given before signed grants");
   });
   it("says it could not load them, not that there are none, when the read did not answer", () => {
@@ -53,23 +51,23 @@ describe("the section for grants given before signed grants", () => {
   it("says there are none for an empty answer, and names a partial page", () => {
     expect(mountWith({ items: [], total: 0 }).textContent).toContain("No grants were given this way");
     mounted?.unmount();
-    expect(mountWith({ items: [row("1", "WORKERS_STAFF", "Engineer")], total: 250 }).textContent).toContain("Showing the newest 1 of 250. The older ones are not listed here.");
+    expect(mountWith({ items: [row("1", "TICKER_SUBSCRIBE_WORKERS", "Engineer")], total: 250 }).textContent).toContain("Showing the newest 1 of 250. The older ones are not listed here.");
   });
   it("offers no Revoke without an action (an impersonated session)", () => {
-    const t = mountWith({ items: [row("1", "WORKERS_STAFF", "Engineer")], total: 1 }, null);
+    const t = mountWith({ items: [row("1", "TICKER_SUBSCRIBE_WORKERS", "Engineer")], total: 1 }, null);
     expect(t.querySelector("form")).toBeNull();
   });
   it("asks once, then sends the worker and the name the row was given under, and shows the answer", async () => {
-    const t = mountWith({ items: [row("1", "APP_MEMBERS", "Engineer")], total: 1 });
+    const t = mountWith({ items: [row("1", "TICKER_SUBSCRIBE_WORKERS", "Engineer")], total: 1 });
     const form = t.querySelector<HTMLFormElement>("form")!;
     expect(form.getAttribute("action")).toBe("?/revokeEarlier");
     t.querySelector<HTMLButtonElement>("form button")!.click();
     flushSync();
-    expect(t.textContent).toContain("Revoke app.members from worker-1?");
+    expect(t.textContent).toContain("Revoke ticker.subscribe-workers from worker-1?");
     await new Promise((r) => setTimeout(r, 0));
     expect(document.activeElement?.textContent?.trim()).toBe("Cancel");
     expect((form.querySelector('input[name="workerRef"]') as HTMLInputElement).value).toBe("w-1");
-    expect((form.querySelector('input[name="name"]') as HTMLInputElement).value).toBe("APP_MEMBERS");
+    expect((form.querySelector('input[name="name"]') as HTMLInputElement).value).toBe("TICKER_SUBSCRIBE_WORKERS");
     await (await beginEnhanced(form, { update: vi.fn() }))({ type: "success", status: 200, data: { earlier: { revokedAt: "2026-02-01T00:00:00Z" } } });
     flushSync();
     expect(t.textContent).toContain("Revoked at Feb 1, 2026");
@@ -77,7 +75,7 @@ describe("the section for grants given before signed grants", () => {
     expect(navigationCalls.some((c) => c.fn === "invalidateAll")).toBe(true);
   });
   it("shows a refusal and keeps the row revocable", async () => {
-    const t = mountWith({ items: [row("1", "WORKERS_STAFF", "Engineer")], total: 1 });
+    const t = mountWith({ items: [row("1", "TICKER_SUBSCRIBE_WORKERS", "Engineer")], total: 1 });
     const form = t.querySelector<HTMLFormElement>("form")!;
     t.querySelector<HTMLButtonElement>("form button")!.click();
     flushSync();
@@ -88,7 +86,7 @@ describe("the section for grants given before signed grants", () => {
     expect(document.activeElement).toBe(t.querySelector('[role="alert"]'));
   });
   it("never passes the browser's clock off as the revocation's time", async () => {
-    const t = mountWith({ items: [row("1", "WORKERS_STAFF", "Engineer")], total: 1 });
+    const t = mountWith({ items: [row("1", "TICKER_SUBSCRIBE_WORKERS", "Engineer")], total: 1 });
     const form = t.querySelector<HTMLFormElement>("form")!;
     t.querySelector<HTMLButtonElement>("form button")!.click();
     flushSync();
@@ -97,7 +95,7 @@ describe("the section for grants given before signed grants", () => {
     expect(t.querySelector("form p")?.textContent?.trim()).toBe("Revoked");
   });
   it("hands a redirect (an expired session) to the framework, not to a refusal line", async () => {
-    const t = mountWith({ items: [row("1", "WORKERS_STAFF", "Engineer")], total: 1 });
+    const t = mountWith({ items: [row("1", "TICKER_SUBSCRIBE_WORKERS", "Engineer")], total: 1 });
     const form = t.querySelector<HTMLFormElement>("form")!;
     t.querySelector<HTMLButtonElement>("form button")!.click();
     flushSync();
@@ -107,7 +105,7 @@ describe("the section for grants given before signed grants", () => {
     expect(t.querySelector('[role="alert"]')).toBeNull();
   });
   it("says it could not revoke on an error result, and keeps the row revocable", async () => {
-    const t = mountWith({ items: [row("1", "WORKERS_STAFF", "Engineer")], total: 1 });
+    const t = mountWith({ items: [row("1", "TICKER_SUBSCRIBE_WORKERS", "Engineer")], total: 1 });
     const form = t.querySelector<HTMLFormElement>("form")!;
     t.querySelector<HTMLButtonElement>("form button")!.click();
     flushSync();
@@ -121,7 +119,7 @@ describe("the section for grants given before signed grants", () => {
     ["failure", { type: "failure", status: 403, data: { error: "Only a manager can do that." } }],
     ["error", { type: "error", status: 500, error: new Error("x") }],
   ])("leaves focus where the reader moved it while a revoke answering %s was pending", async (_kind, outcome) => {
-    const t = mountWith({ items: [row("1", "WORKERS_STAFF", "Engineer")], total: 1 });
+    const t = mountWith({ items: [row("1", "TICKER_SUBSCRIBE_WORKERS", "Engineer")], total: 1 });
     const form = t.querySelector<HTMLFormElement>("form")!;
     t.querySelector<HTMLButtonElement>("form button")!.click();
     flushSync();
@@ -137,32 +135,33 @@ describe("the section for grants given before signed grants", () => {
     elsewhere.remove();
   });
   it("keeps each row's state with its own grant when a newer row is prepended by a reload", () => {
-    const a = row("a", "WORKERS_STAFF", "Engineer");
-    const b = row("b", "APP_MEMBERS", "Engineer");
+    const a = row("a", "TICKER_SUBSCRIBE_WORKERS", "Engineer");
+    const b = row("b", "TICKER_SUBSCRIBE_WORKERS", "Engineer");
     mounted = mountComponent(Harness, { earlier: { items: [a, b], total: 2 }, revokeAction: "?/revokeEarlier" } as never);
     flushSync();
     const t = mounted.target;
     t.querySelector<HTMLButtonElement>("form button")!.click();
     flushSync();
-    expect(t.textContent).toContain("Revoke workers.staff from worker-a?");
+    expect(t.textContent).toContain("Revoke ticker.subscribe-workers from worker-a?");
     (mounted.instance.setEarlier as (e: unknown) => void)({ items: [row("c", "TICKER_SUBSCRIBE_WORKERS", "Engineer"), a, b], total: 3 });
     flushSync();
-    const open = [...t.querySelectorAll<HTMLFormElement>("form")].filter((f) => f.textContent?.includes("Revoke workers.staff from worker-a?"));
+    const open = [...t.querySelectorAll<HTMLFormElement>("form")].filter((f) => f.textContent?.includes("Revoke ticker.subscribe-workers from worker-a?"));
     expect(open).toHaveLength(1);
     expect((open[0].querySelector('input[name="workerRef"]') as HTMLInputElement).value).toBe("w-a");
-    expect(t.textContent).not.toMatch(/Revoke (app\.members|ticker\.subscribe-workers) from/);
+    // Only the row that was asked about is confirming: the prepended row and the other one are not.
+    expect(t.textContent?.match(/Revoke ticker\.subscribe-workers from/g)).toHaveLength(1);
   });
   it("keeps the table and says so when a reload fails after a page that answered", () => {
-    mounted = mountComponent(Harness, { earlier: { items: [row("1", "WORKERS_STAFF", "Engineer")], total: 1 }, revokeAction: "?/revokeEarlier" } as never);
+    mounted = mountComponent(Harness, { earlier: { items: [row("1", "TICKER_SUBSCRIBE_WORKERS", "Engineer")], total: 1 }, revokeAction: "?/revokeEarlier" } as never);
     flushSync();
     (mounted.instance.setEarlier as (e: null) => void)(null);
     flushSync();
     const t = mounted.target;
-    expect(t.textContent).toContain("workers.staff");
+    expect(t.textContent).toContain("ticker.subscribe-workers");
     expect(t.querySelector('[role="alert"]')?.textContent).toContain("may be out of date");
   });
   it("never shows another App's kept rows after a failed read for a different App", () => {
-    mounted = mountComponent(Harness, { earlier: { items: [row("1", "WORKERS_STAFF", "Engineer")], total: 1 }, revokeAction: "?/revokeEarlier" } as never);
+    mounted = mountComponent(Harness, { earlier: { items: [row("1", "TICKER_SUBSCRIBE_WORKERS", "Engineer")], total: 1 }, revokeAction: "?/revokeEarlier" } as never);
     flushSync();
     expect(mounted.target.textContent).toContain("worker-1");
     (mounted.instance.setEarlier as (e: null, a: string) => void)(null, "app-b");
@@ -171,7 +170,7 @@ describe("the section for grants given before signed grants", () => {
     expect(mounted.target.querySelector('[role="alert"]')?.textContent).toContain("could not be loaded");
   });
   it("keeps the result and the focus in the table when the reload returns the row as revoked", async () => {
-    const live = row("1", "WORKERS_STAFF", "Engineer");
+    const live = row("1", "TICKER_SUBSCRIBE_WORKERS", "Engineer");
     mounted = mountComponent(Harness, { earlier: { items: [live], total: 1 }, revokeAction: "?/revokeEarlier" } as never);
     flushSync();
     const t = mounted.target;
@@ -188,7 +187,7 @@ describe("the section for grants given before signed grants", () => {
     expect(t.querySelector("form")).not.toBeNull();
   });
   it("shows a row that was already revoked with no form, and says what revoking does before it happens", () => {
-    const t = mountWith({ items: [row("1", "WORKERS_STAFF", "Engineer", "2026-02-01T00:00:00Z"), row("2", "TICKER_SUBSCRIBE_WORKERS", "Engineer")], total: 2 });
+    const t = mountWith({ items: [row("1", "TICKER_SUBSCRIBE_WORKERS", "Engineer", "2026-02-01T00:00:00Z"), row("2", "TICKER_SUBSCRIBE_WORKERS", "Engineer")], total: 2 });
     expect(t.querySelectorAll("form")).toHaveLength(1);
     t.querySelector<HTMLButtonElement>("form button")!.click();
     flushSync();
@@ -199,7 +198,7 @@ describe("the section for grants given before signed grants", () => {
 describe("the page wiring", () => {
   const mountPage = (impersonating: boolean) => {
     setStubPage("http://localhost/app/apps/app-example/grants", { appId: "app-example" });
-    const d = { ...grantsFixture(), impersonating, earlier: { items: [row("1", "WORKERS_STAFF", "Engineer")], total: 1 } };
+    const d = { ...grantsFixture(), impersonating, earlier: { items: [row("1", "TICKER_SUBSCRIBE_WORKERS", "Engineer")], total: 1 } };
     mounted = mountComponent(PageHarness, { data: d, form: null } as never);
     flushSync();
     return mounted.target;

@@ -1,5 +1,5 @@
 // hadron-portal#3660: the Earlier grants flow sends only AppGrantName values the served server has. The server's closed list is
-// `ticker.subscribe-workers` alone (hadron-server#8300; cor:acl:140:13, cor:acl:140:02): `workers.staff` and `app.members` are signed
+// `ticker.subscribe-workers` alone (hadron-server#8300; hrn:node:hadronmemory.com:specs:cor:acl:140:13 and :02): `workers.staff` and `app.members` are signed
 // Grant actions now, and a name outside the enum is a validation error on the whole request, not a refusal of one row.
 import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";

@@ -2,14 +2,17 @@
  * The App grants given before the fold (hadron-portal#3031 acceptance 3; hadron-server#7219).
  *
  * Before hadron-server#6159 a person could give a worker three named App grants. `workers.staff` and `app.members` moved to
- * the signed `Grant`; the rows already given stay on the server as `AppGrant` rows and stay revocable
+ * the signed `Grant`, and the older record no longer names either: the served `AppGrantName` enum holds `ticker.subscribe-workers`
+ * alone (hadron-server#8300; hrn:node:hadronmemory.com:specs:cor:acl:140:13 and :02). A name outside that enum is a validation error on the whole request,
+ * so the list below is the enum's and nothing else (hadron-portal#3660; earlier-grants-3660.test.ts reads it against the schema).
+ * The rows already given stay on the server as `AppGrant` rows and stay revocable
  * (Proposed in hrn:node:hadronmemory.com:specs:cor:agt:080:24). They are never shown as a `Grant`: they carry no signer, no
- * reason and no expiry, and since hadron-server#6241 the two folded names allow nothing, live or revoked. Only `revokedAt`
- * tells a live row from a revoked one, so this module has no "active" or "allows" and the page must not invent one.
+ * reason and no expiry. Only `revokedAt` tells a live row from a revoked one, so this module has no "active" or "allows" and the
+ * page must not invent one.
  */
-export type EarlierGrantName = 'TICKER_SUBSCRIBE_WORKERS' | 'WORKERS_STAFF' | 'APP_MEMBERS';
+export type EarlierGrantName = 'TICKER_SUBSCRIBE_WORKERS';
 
-export const EARLIER_GRANT_NAMES: readonly EarlierGrantName[] = ['TICKER_SUBSCRIBE_WORKERS', 'WORKERS_STAFF', 'APP_MEMBERS'];
+export const EARLIER_GRANT_NAMES: readonly EarlierGrantName[] = ['TICKER_SUBSCRIBE_WORKERS'];
 
 type Holder = { id: string; name: string; urn: string | null };
 
@@ -34,8 +37,6 @@ export const isEarlierGrantName = (v: unknown): v is EarlierGrantName =>
 /** The action name a person knows the grant by. */
 export const EARLIER_GRANT_LABEL: Record<EarlierGrantName, string> = {
   TICKER_SUBSCRIBE_WORKERS: 'ticker.subscribe-workers',
-  WORKERS_STAFF: 'workers.staff',
-  APP_MEMBERS: 'app.members',
 };
 
 /** A holder with no Agent (a worker that belongs to none) sorts after every Agent. */

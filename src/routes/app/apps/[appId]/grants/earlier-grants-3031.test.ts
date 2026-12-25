@@ -1,5 +1,5 @@
 // hadron-portal#3031 acceptance 3: the AppGrant rows given before the fold are listed under their Agent and revocable
-// for all three names, and never shown or sent as a Grant (hrn:node:hadronmemory.com:specs:cor:agt:080:24, Proposed).
+// for the one name the server still has (#3660), and never shown or sent as a Grant (hrn:node:hadronmemory.com:specs:cor:agt:080:24, Proposed).
 import { GraphQLError } from "graphql";
 import { ClientError } from "graphql-request";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -41,8 +41,8 @@ const revoke = async (body: Record<string, string>, impersonation = false) =>
 const writes = () => request.mock.calls.filter(([q]) => String(q).includes("mutation"));
 
 describe("the rows given before the fold, as the grants page reads them (#3031 acceptance 3)", () => {
-  it("names the three grants as literals, so dropping one from the production list fails here", () => {
-    expect([...EARLIER_GRANT_NAMES].sort()).toEqual(["APP_MEMBERS", "TICKER_SUBSCRIBE_WORKERS", "WORKERS_STAFF"]);
+  it("names the served grant as a literal, so dropping it from the production list fails here", () => {
+    expect([...EARLIER_GRANT_NAMES].sort()).toEqual(["TICKER_SUBSCRIBE_WORKERS"]);
   });
   it("logs a read that failed outside the server's answer as an error, not like an older server", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
@@ -63,7 +63,7 @@ describe("the rows given before the fold, as the grants page reads them (#3031 a
     expect(String(call[0])).not.toMatch(/\bstate:|\bname:/);
   });
   it("reads every page by offset, so a row past the first 200 is reachable and revocable", async () => {
-    const all = Array.from({ length: 450 }, (_, i) => row(`p${i}`, "WORKERS_STAFF", "Engineer"));
+    const all = Array.from({ length: 450 }, (_, i) => row(`p${i}`, "TICKER_SUBSCRIBE_WORKERS", "Engineer"));
     request.mockImplementation(async (q: string, vars: Record<string, number>) => {
       if (q.includes("query AppGrantsApp")) return { app };
       if (q.includes("query AppGrantsPage")) return { appGrants: { items: [], total: 0 } };
@@ -79,7 +79,7 @@ describe("the rows given before the fold, as the grants page reads them (#3031 a
   it("stops at the row cap and keeps what it read, however large the total says the list is (#3535 D2)", async () => {
     // A total of 10000 would take 50 pages; the read stops once it holds EARLIER_GRANTS_MAX rows, and the page's total
     // still says how many exist, so the section can say it shows part.
-    const all = Array.from({ length: 10000 }, (_, i) => row(`m${i}`, "WORKERS_STAFF", "Engineer"));
+    const all = Array.from({ length: 10000 }, (_, i) => row(`m${i}`, "TICKER_SUBSCRIBE_WORKERS", "Engineer"));
     request.mockImplementation(async (q: string, vars: Record<string, number>) => {
       if (q.includes("query AppGrantsApp")) return { app };
       if (q.includes("query AppGrantsPage")) return { appGrants: { items: [], total: 0 } };
@@ -95,7 +95,7 @@ describe("the rows given before the fold, as the grants page reads them (#3031 a
     expect(offsets.at(-1)).toBe(EARLIER_GRANTS_MAX - EARLIER_GRANTS_LIMIT);
   });
   it("drops a row that two pages both return, and still pages by what the server sent", async () => {
-    const all = Array.from({ length: 5 }, (_, i) => row(`d${i}`, "APP_MEMBERS", "Engineer"));
+    const all = Array.from({ length: 5 }, (_, i) => row(`d${i}`, "TICKER_SUBSCRIBE_WORKERS", "Engineer"));
     const pages = [all.slice(0, 3), [all[2], ...all.slice(3)]];
     let n = 0;
     earlierAnswer = () => ({ appWorkerGrants: { items: pages[n++] ?? [], total: 5 } });
@@ -104,7 +104,7 @@ describe("the rows given before the fold, as the grants page reads them (#3031 a
   });
   it("stops on an empty page even when the total says more, and keeps what it read", async () => {
     let n = 0;
-    earlierAnswer = () => (n++ === 0 ? { appWorkerGrants: { items: [row("a", "APP_MEMBERS", "Engineer")], total: 5 } } : { appWorkerGrants: { items: [], total: 5 } });
+    earlierAnswer = () => (n++ === 0 ? { appWorkerGrants: { items: [row("a", "TICKER_SUBSCRIBE_WORKERS", "Engineer")], total: 5 } } : { appWorkerGrants: { items: [], total: 5 } });
     const d = await load();
     expect(d.earlier).toMatchObject({ total: 5 });
     expect(d.earlier.items).toHaveLength(1);
@@ -139,7 +139,7 @@ describe("revoking a row given before the fold", () => {
   });
   it.each([
     ["an unknown name", { workerRef: "w-1", name: "SOMETHING_ELSE" }],
-    ["a missing worker", { name: "WORKERS_STAFF" }],
+    ["a missing worker", { name: "TICKER_SUBSCRIBE_WORKERS" }],
     ["a missing name", { workerRef: "w-1" }],
   ])("refuses %s before any write", async (_l, body) => {
     const r = await revoke(body);
@@ -147,7 +147,7 @@ describe("revoking a row given before the fold", () => {
     expect(writes()).toHaveLength(0);
   });
   it("is refused for an impersonated session, with no write", async () => {
-    const r = await revoke({ workerRef: "w-1", name: "WORKERS_STAFF" }, true);
+    const r = await revoke({ workerRef: "w-1", name: "TICKER_SUBSCRIBE_WORKERS" }, true);
     expect(r.status).toBe(403);
     expect(writes()).toHaveLength(0);
   });
@@ -156,7 +156,7 @@ describe("revoking a row given before the fold", () => {
       if (q.includes("query AppGrantsApp")) return { app };
       throw new ClientError({ status: 400, headers: new Headers(), body: "{}", data: null, errors: [new GraphQLError("<b>secret</b>", { extensions: { code: "FORBIDDEN" } })] }, { query: q });
     });
-    const r = await revoke({ workerRef: "w-1", name: "APP_MEMBERS" });
+    const r = await revoke({ workerRef: "w-1", name: "TICKER_SUBSCRIBE_WORKERS" });
     expect(r.status).toBe(400);
     expect(r.data).toMatchObject({ operation: "revokeEarlier" });
     expect(JSON.stringify(r.data)).not.toContain("secret");
@@ -165,15 +165,15 @@ describe("revoking a row given before the fold", () => {
 
 describe("listed under the Agent that holds them", () => {
   it("groups by Agent A to Z, keeps the server's newest-first order inside a group, and puts a worker with no Agent last", () => {
-    const rows = [row("1", "WORKERS_STAFF", "Zed"), row("2", "APP_MEMBERS", null), row("3", "WORKERS_STAFF", "Ada"), row("4", "TICKER_SUBSCRIBE_WORKERS", "Zed"), row("5", "APP_MEMBERS", "Ada")];
+    const rows = [row("1", "TICKER_SUBSCRIBE_WORKERS", "Zed"), row("2", "TICKER_SUBSCRIBE_WORKERS", null), row("3", "TICKER_SUBSCRIBE_WORKERS", "Ada"), row("4", "TICKER_SUBSCRIBE_WORKERS", "Zed"), row("5", "TICKER_SUBSCRIBE_WORKERS", "Ada")];
     expect(earlierGrantsByAgent(rows).map((g) => g.id)).toEqual(["3", "5", "1", "4", "2"]);
   });
   it("keeps two Agents of one name apart, each with its rows together", () => {
-    const a = (id: string, aid: string) => { const g = row(id, "WORKERS_STAFF", "Same"); g.worker.agent!.id = aid; return g; };
+    const a = (id: string, aid: string) => { const g = row(id, "TICKER_SUBSCRIBE_WORKERS", "Same"); g.worker.agent!.id = aid; return g; };
     expect(earlierGrantsByAgent([a("1", "z"), a("2", "y"), a("3", "z"), a("4", "y")]).map((g) => g.id)).toEqual(["2", "4", "1", "3"]);
   });
   it("does not change its input", () => {
-    const rows = [row("1", "WORKERS_STAFF", "Zed"), row("2", "WORKERS_STAFF", "Ada")];
+    const rows = [row("1", "TICKER_SUBSCRIBE_WORKERS", "Zed"), row("2", "TICKER_SUBSCRIBE_WORKERS", "Ada")];
     earlierGrantsByAgent(rows);
     expect(rows.map((g) => g.id)).toEqual(["1", "2"]);
   });
