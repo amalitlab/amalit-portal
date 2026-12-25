@@ -192,6 +192,8 @@
     };
   }
   const loadError = $derived('loadError' in data ? data.loadError : undefined);
+  // portal#3551: a read-only (impersonated) session's refusal offers no reload, since none can change the answer.
+  const loadReadOnly = $derived('loadReadOnly' in data && data.loadReadOnly === true);
 
   // portal#1011 P2: Delete. The dialog's target comes from the row menu, or,
   // without JS, from the `?confirmDelete` step the load resolved to an own key.
@@ -232,7 +234,7 @@
     if (!returnFocus || !id) return;
     void tick().then(() => document.querySelector<HTMLElement>(`[data-key-id="${CSS.escape(id)}"] button[aria-haspopup="menu"]`)?.focus());
   }
-  const showReload = $derived(!!loadError || !!visibilityFeedback?.recover);
+  const showReload = $derived((!!loadError && !loadReadOnly) || !!visibilityFeedback?.recover);
   const statusTone = $derived(visibilityFeedback?.type === 'success' && visibilityFeedback.recover ? 'attention' : 'success');
   const inputClass =
     'w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400';

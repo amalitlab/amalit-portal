@@ -1,4 +1,5 @@
 import { passkeyConfirmation } from '$lib/passkey-confirmation';
+import { impersonationReadOnlySentence, isImpersonationReadOnly } from '$lib/impersonation-read-only';
 import { fail, redirect } from '@sveltejs/kit';
 import { message, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
@@ -44,6 +45,8 @@ function refusal(form: Parameters<typeof message>[0], e: unknown, fallback: stri
   // is not an error: the form comes back with the confirmation, and the page shows it instead of a success.
   const confirmation = passkeyConfirmation(e);
   if (confirmation) return { form, confirmation };
+  // portal#3551: an impersonated session's refusal is the rule working, not a fault; nothing is offered to retry.
+  if (isImpersonationReadOnly(e)) return message(form, { type: 'error', text: impersonationReadOnlySentence() }, { status: 403 });
   return message(form, { type: 'error', text: extractGqlError(e, fallback, OWNER_DOOR_REFUSALS) }, { status: refusalStatus(e) });
 }
 // A display hint from the session token (the same ADMIN-or-OWNER test as can-access-settings.ts); an impersonated

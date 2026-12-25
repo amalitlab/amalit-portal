@@ -1,4 +1,5 @@
 import { t } from '$lib/i18n/t';
+import { IMPERSONATION_READ_ONLY_CODE } from '$lib/impersonation-read-only';
 
 /**
  * portal#3306 (hadron-server#1077; hrn:node:hadronmemory.com:specs:cor:agt:020:02) — what the worker
@@ -42,7 +43,7 @@ export function renameWorkerRefusal(code: string | null, definite = false): Rena
       return known(400, 'reserved', 'That name is reserved because it would mention everyone. Pick another.');
     case 'WORKER_NAME_RESERVED_TEAM_PREFIX':
       return known(400, 'reserved-team-prefix', 'That name is reserved because it starts like a team’s name. Pick another.');
-    case 'IMPERSONATION_READ_ONLY':
+    case IMPERSONATION_READ_ONLY_CODE:
       return known(403, 'impersonating', 'You’re viewing as another user, and that can’t make changes. Stop viewing as them to rename this worker.');
     case 'WORKER_RETIRED':
       return known(409, 'retired', 'This worker is retired and can’t be renamed.');

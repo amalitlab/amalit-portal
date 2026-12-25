@@ -1,4 +1,5 @@
 import { extractGqlError, extractGqlErrorCode } from '$lib/server/gqlError';
+import { IMPERSONATION_READ_ONLY_CODE } from '$lib/impersonation-read-only';
 import {
   APP_KEY_HOST_CONFLICT_FALLBACK,
   APP_KEY_IMPERSONATION_READ_ONLY,
@@ -36,7 +37,7 @@ export { APP_KEY_MANAGERS_ONLY, APP_KEY_IMPERSONATION_READ_ONLY };
 export function appKeyRefusal(e: unknown, fallback: string): { status: 403 | 404 | 409 | 500; text: string } {
   const code = extractGqlErrorCode(e);
   if (code === 'FORBIDDEN') return { status: 403, text: APP_KEY_MANAGERS_ONLY() };
-  if (code === 'IMPERSONATION_READ_ONLY') return { status: 403, text: APP_KEY_IMPERSONATION_READ_ONLY() };
+  if (code === IMPERSONATION_READ_ONLY_CODE) return { status: 403, text: APP_KEY_IMPERSONATION_READ_ONLY() };
   // portal#1487 — the SERVER's own sentence for the two grant answers that
   // are neither an audience refusal nor a fault: a second host (a host key
   // reaches one host) and a key that is gone or was never this App's. Only

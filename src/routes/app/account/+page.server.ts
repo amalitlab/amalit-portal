@@ -1,4 +1,5 @@
 import { passkeyConfirmation } from '$lib/passkey-confirmation';
+import { impersonationReadOnlySentence, isImpersonationReadOnly } from '$lib/impersonation-read-only';
 import { fail, redirect } from '@sveltejs/kit';
 import { message, setError, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
@@ -161,6 +162,10 @@ export const actions: Actions = {
       // the page: the deletion happens on the server's confirmation page, and only then is this session gone.
       const deleteConfirmation = passkeyConfirmation(e);
       if (deleteConfirmation) return { deleteConfirmation };
+      // portal#3551: an impersonated session's refusal is the rule working, not a fault. The session stays.
+      if (isImpersonationReadOnly(e)) {
+        return fail(403, { deleteError: impersonationReadOnlySentence(), blockingOrgs: [] as BlockingOrg[] });
+      }
       if (extractGqlErrorCode(e) === 'SOLE_ORG_OWNER') {
         return fail(409, {
           deleteError: deleteAccountStrings.errorSoleOrgOwner(),
