@@ -2,22 +2,19 @@
 // `ticker.subscribe-workers` alone (hadron-server#8300; hrn:node:hadronmemory.com:specs:cor:acl:140:13 and :02): `workers.staff` and `app.members` are signed
 // Grant actions now, and a name outside the enum is a validation error on the whole request, not a refusal of one row.
 import { readFileSync } from "node:fs";
+import { buildSchema, isEnumType } from "graphql";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EARLIER_GRANT_LABEL, EARLIER_GRANT_NAMES, isEarlierGrantName } from "$lib/grants/earlier";
 const request = vi.fn();
 vi.mock("$lib/server/api", () => ({ gqlClient: () => ({ request }) }));
 vi.mock("$lib/server/signing-capability", () => ({ deploymentOffersSigning: async () => false }));
 
-/** The values of `enum AppGrantName` in the schema the portal is generated against (schema/schema.graphql). */
+/** The values of `enum AppGrantName` in the schema the portal is generated against (schema/schema.graphql), read by the GraphQL parser. */
 function schemaAppGrantNames(): string[] {
-  const sdl = readFileSync(new URL("../../../../../../schema/schema.graphql", import.meta.url), "utf8");
-  const body = /\benum AppGrantName\s*\{([\s\S]*?)\n\}/.exec(sdl)?.[1];
-  if (body === undefined) throw new Error("enum AppGrantName is not in schema/schema.graphql");
-  return body
-    .replace(/"""[\s\S]*?"""/g, "")
-    .split("\n")
-    .map((l) => l.trim())
-    .filter((l) => /^[A-Z_]+$/.test(l));
+  const schema = buildSchema(readFileSync(new URL("../../../../../../schema/schema.graphql", import.meta.url), "utf8"));
+  const type = schema.getType("AppGrantName");
+  if (!isEnumType(type)) throw new Error("enum AppGrantName is not in schema/schema.graphql");
+  return type.getValues().map((v) => v.name);
 }
 
 const app = { id: "app-a", name: "Team", urn: "hrn:app:example.test:team", viewerManages: true, organizationId: "org-a" };
