@@ -12,7 +12,8 @@
     act: PasskeyAct;
     testid?: string;
   } = $props();
-  const registerUrl = passkeyRegisterUrl();
+  // portal#3662: opened in a new tab from an act that needed a passkey, so the page says to close that tab.
+  const registerUrl = passkeyRegisterUrl('action');
   // A fixed, locale-neutral form (the server's own instant, in UTC), so the server render and the browser agree.
   const until = $derived(
     confirmation.kind === 'cooling-off' && confirmation.windowEndsAt

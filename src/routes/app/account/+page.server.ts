@@ -1,10 +1,10 @@
 import { passkeyConfirmation } from '$lib/passkey-confirmation';
+import { passkeyRegisterUrl } from '$lib/passkey-register-url';
 import { impersonationReadOnlySentence, isImpersonationReadOnly } from '$lib/impersonation-read-only';
 import { fail, redirect } from '@sveltejs/kit';
 import { message, setError, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
-import { publicServerBaseUrl } from '$lib/public-server-base-url';
 import { deploymentCapabilities } from '$lib/server/signing-capability';
 import { accountProfileStrings } from '$lib/i18n/account-profile-strings';
 import { nameTakenStrings } from '$lib/i18n/name-taken-strings';
@@ -98,7 +98,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
     // own it. A configured base may legitimately end in a slash, so join with
     // exactly one separator (Dorian's BLIND P3 on #1860).
     (caps) => caps.has('passkey-registration')
-      ? `${publicServerBaseUrl().replace(/\/+$/, '')}/passkeys/register`
+      ? passkeyRegisterUrl('account')
       : null,
   );
   // portal#3645: back from the fresh sign-in the delete action asked for. A fixed boolean, never the query value.
