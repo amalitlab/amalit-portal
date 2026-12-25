@@ -9,7 +9,8 @@ import { extractGqlErrorCode } from '$lib/gql-error';
 export const IMPERSONATION_READ_ONLY_CODE = 'IMPERSONATION_READ_ONLY';
 
 /**
- * What a refused act tells the person: it is a refusal, not a fault. It names no key, role or admin, and offers no retry
+ * What a refused act tells the person when it has no copy of its own: it is a refusal, not a fault. (App-key, worker-rename
+ * and agent-tools refusals keep their own, more specific words; they key on the same code.) It names no key, role or admin, and offers no retry
  * and no second act, because the session cannot succeed at either. Client-safe, through `t()`.
  */
 export const impersonationReadOnlySentence = () =>
