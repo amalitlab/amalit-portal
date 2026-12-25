@@ -13,12 +13,9 @@ import { grantError } from "$lib/grants/types";
 
 let mounted: ReturnType<typeof mountComponent> | undefined;
 const setForm = (f: unknown) => { (mounted!.instance.setForm as (f: never) => void)(f as never); flushSync(); };
-// The ask form's error line is already a mounted `<p role="alert">` (first alert in the form); the create form's is the region
-// this change adds, found by its test id.
+// The ask form's error line was already a mounted `<p role="alert">`; the create form's is the region this change adds.
 const region = (op: "create" | "askRead") =>
-  mounted!.target.querySelector<HTMLElement>(
-    op === "create" ? `form[action*="?/create"] [data-testid="create-error-region"]` : `form[action*="?/askRead"] [role="alert"]`,
-  );
+  mounted!.target.querySelector<HTMLElement>(`form[action*="?/${op}"] [data-testid="${op === "create" ? "create" : "ask"}-error-region"]`);
 
 beforeEach(() => {
   setStubPage("http://localhost/app/apps/app-example/grants", { appId: "app-example" });

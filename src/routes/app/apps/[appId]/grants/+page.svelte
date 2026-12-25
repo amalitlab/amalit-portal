@@ -568,15 +568,15 @@
        new element: repeat.client.test.ts pins that. That a screen reader then speaks the new element is expected of a
        live region, not something this repo tests. -->
   <LiveRegion>{#if !current}<p>{t("grants.loading", "Loading…")}</p>{:else if returned}{#key form}<p class="sr-only">{resultText}</p>{/key}{/if}</LiveRegion>
+  <!-- portal#3654: the page-level refusal (a revoke or approval) is announced from a region mounted with the page. -->
+  <LiveRegion data-testid="page-error-region">
+    {#if feedback && !(form && "operation" in form && (form.operation === "create" || form.operation === "askRead"))}<p
+        class="rounded-lg bg-red-50 p-3 text-red-800 dark:bg-red-950 dark:text-red-200"
+      >
+        {feedback}
+      </p>{/if}
+  </LiveRegion>
   {#if current}
-    <!-- portal#3654: the page-level refusal (a revoke or approval) is announced from a region mounted with the page. -->
-    <LiveRegion data-testid="page-error-region">
-      {#if feedback && !(form && "operation" in form && (form.operation === "create" || form.operation === "askRead"))}<p
-          class="rounded-lg bg-red-50 p-3 text-red-800 dark:bg-red-950 dark:text-red-200"
-        >
-          {feedback}
-        </p>{/if}
-    </LiveRegion>
     {#if returned}
       <section
         aria-label={t("grants.result", "Request result")}
@@ -926,7 +926,7 @@
                  An empty region has no line box, so nothing shifts. The shared
                  pipeline states carry lastDoor so each form announces only its
                  own outcome. -->
-            <p role="alert" class="text-sm text-red-800 dark:text-red-200">
+            <p role="alert" data-testid="ask-error-region" class="text-sm text-red-800 dark:text-red-200">
               {#if feedback && form && "operation" in form && form.operation === "askRead"}{feedback}{:else if localFailure && lastDoor === "ask"}{localFailure}{:else if askOverCeiling && askChoice === "memories"}{grantAskValuesError()}{/if}
             </p>
             <p role="alert">
@@ -1131,7 +1131,7 @@
                       data-sveltekit-reload>{t("grants.refresh", "Refresh")}</a
                     >
                   </p>{/if}
-                </LiveRegion>
+              </LiveRegion>
               <LiveRegion>{#if reading}<p>
                   {t("grants.refreshing", "Refreshing grants…")}
                 </p>{/if}</LiveRegion>
