@@ -27,6 +27,8 @@ const messageOf = (r: unknown) => ((r as { data?: { form?: { message?: { text?: 
 const acts = [
   ['add a member as OWNER', 'add', { _kind: 'addOrgMember', userId: 'u2', role: 'OWNER' }],
   ['change a role to OWNER', 'update', { _kind: 'updateOrgMember', userId: 'u2', role: 'OWNER' }],
+  ['remove a member', 'remove', { _kind: 'removeOrgMember', userId: 'u2' }],
+  ['leave the organization', 'leave', { _kind: 'leaveOrg' }],
   ['create an OWNER invite', 'invite', { _kind: 'inviteOrgMember', email: 'x@example.com', name: 'X', memberRole: 'OWNER' }],
 ] as const;
 
@@ -34,13 +36,13 @@ beforeEach(() => {
   request.mockReset();
 });
 
-describe.each(acts)('portal#3551: %s while impersonating', (_, action, fields) => {
+describe.each(acts)('portal#3551 / #3636: %s while impersonating', (_, action, fields) => {
   it('IMPERSONATION_READ_ONLY shows the read-only sentence, not the generic text', async () => {
     request.mockRejectedValueOnce(refusal('IMPERSONATION_READ_ONLY'));
     const result = await actions[action](ev(fields));
     expect(messageOf(result)).toBe(impersonationReadOnlySentence());
-    expect(JSON.stringify(result)).not.toContain(GENERIC);
-    expect(JSON.stringify(result)).not.toContain('inviteUrl');
+    // A refused form, with no confirmation and no invite link.
+    expect(Object.keys((result as { data: object }).data)).toStrictEqual(['form']);
     expect(request).toHaveBeenCalledTimes(1);
   });
 

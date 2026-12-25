@@ -7,7 +7,8 @@
  * tunable), so the code is pinned in ONE module and a rename is one edit.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { IMPERSONATION_READ_ONLY_CODE, impersonationReadOnlySentence, isImpersonationReadOnly } from './impersonation-read-only';
 
@@ -37,15 +38,17 @@ describe('the server code is spelled once', () => {
     for (const name of readdirSync(dir)) {
       const path = join(dir, name);
       if (statSync(path).isDirectory()) sources(path, out);
-      else if (/\.(ts|svelte)$/.test(name) && !/\.test\.ts$/.test(name)) out.push(path);
+      else if (/\.(ts|js|mjs|svelte)$/.test(name) && !/\.(test|spec)\.(ts|js|mjs)$/.test(name)) out.push(path);
     }
     return out;
   }
 
   it('appears as a string literal in no production source but impersonation-read-only.ts', () => {
-    const spelled = sources('src')
+    // Anchored at the repo's src, not the working directory the runner happens to have.
+    const root = fileURLToPath(new URL('../', import.meta.url));
+    const spelled = sources(root)
       .filter((file) => /['"`]IMPERSONATION_READ_ONLY['"`]/.test(readFileSync(file, 'utf8')))
-      .map((file) => file.replaceAll('\\', '/'));
+      .map((file) => `src/${relative(root, file).replaceAll('\\', '/')}`);
     expect(spelled).toEqual(['src/lib/impersonation-read-only.ts']);
   });
 });
