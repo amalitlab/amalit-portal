@@ -323,3 +323,35 @@ describe('App display-list request boundaries (#1758)', () => {
     expect(calls.filter(c => c.name === 'AppChannels').map(c => c.variables.offset)).toEqual([0, 200]);
   });
 });
+
+// portal#3340 (hadron-server#603): the worklog asks the server for its order. Its params are namespaced
+// like worklogOffset, because the App page holds several lists.
+// Red on main: `sort` was never sent, and the grid sorted the 20 rows of the page in the browser.
+describe('App worklog sort (portal#3340)', () => {
+  const sortOf = () => calls.find(c => c.name === 'TeamWorkItems')?.variables;
+  it('sends no sort when the reader chose none', async () => {
+    await loadPage('?tab=worklog');
+    expect(sortOf()).not.toHaveProperty('sort');
+  });
+  it.each([['at', 'asc', 'at'], ['action', 'desc', 'action'], ['kind', 'asc', 'kind'], ['tool', 'desc', 'tool'], ['model', 'asc', 'model']])('column %s (%s) is the server field %s', async (column, dir, field) => {
+    await loadPage(`?tab=worklog&worklogSort=${column}&worklogDir=${dir}`);
+    expect(sortOf()).toMatchObject({ sort: [{ field, direction: dir }] });
+  });
+  it('the next page continues in the same order, and the links keep the sort', async () => {
+    const result = await loadPage('?tab=worklog&worklogSort=tool&worklogDir=asc&worklogOffset=20');
+    expect(sortOf()).toMatchObject({ offset: 20, sort: [{ field: 'tool', direction: 'asc' }] });
+    const page = result.worklogPage as { nextHref: string | null; previousHref: string | null };
+    expect(page.nextHref).toContain('worklogSort=tool');
+    expect(page.previousHref).toContain('worklogSort=tool');
+  });
+  it('a column the server cannot sort (Worker, Artifact, Worker session) is not sent', async () => {
+    for (const column of ['workerName', 'ref', 'sessionId', 'nonsense']) {
+      calls.length = 0;
+      await loadPage(`?tab=worklog&worklogSort=${column}&worklogDir=asc`);
+      expect(sortOf()).not.toHaveProperty('sort');
+    }
+  });
+  it('hands the page the sort it served', async () => {
+    expect(await loadPage('?tab=worklog&worklogSort=kind&worklogDir=desc')).toMatchObject({ worklogSort: { id: 'kind', desc: true } });
+  });
+});

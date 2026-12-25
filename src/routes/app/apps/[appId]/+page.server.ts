@@ -1,4 +1,6 @@
 import { readInstallGrantReport, type InstallAgentResult } from '$lib/grants/install-report';
+import { parseServerSort, sortDirection, sortField } from '$lib/table/server-sort';
+import { WORKLOG_SORT_COLUMNS, WORKLOG_SORT_PARAMS } from '$lib/table/server-sort-columns';
 import { APP_DISPLAY_PAGE_SIZE, appListOffset, appListNavigation } from './app-list-pages';
 import { loadAppRunsPage, loadAppRunsExtras } from '$lib/server/app-runs-page';
 import { flowPageSummaries } from '$lib/flow/flows';
@@ -608,6 +610,8 @@ export async function _loadAppPage(
   const worklogKind = normalizeKind(url.searchParams.get('worklogKind'));
   const worklogTool = normalizeFilter(url.searchParams.get('worklogTool'));
   const worklogOffset = appListOffset(url.searchParams, 'worklogOffset');
+  // portal#3340: the worklog's own sort, namespaced like its offset; the server sorts the whole list, then pages it.
+  const worklogSort = parseServerSort(url.searchParams, WORKLOG_SORT_COLUMNS, WORKLOG_SORT_PARAMS);
   const configOffset = appListOffset(url.searchParams, 'configOffset');
   const appNodesOffset = appListOffset(url.searchParams, 'appNodesOffset');
   const chatRootsOffset = appListOffset(url.searchParams, 'chatRootsOffset');
@@ -937,6 +941,7 @@ export async function _loadAppPage(
         tool: worklogTool,
         limit: APP_DISPLAY_PAGE_SIZE,
         offset: worklogOffset,
+        ...(worklogSort ? { sort: [{ field: sortField(worklogSort, WORKLOG_SORT_COLUMNS), direction: sortDirection(worklogSort) }] } : {}),
       })
       .then((r) => r.teamWorkItems)
       .catch((e) => {
@@ -1295,6 +1300,7 @@ export async function _loadAppPage(
     // that state in the component.
     worklog: worklog?.items ?? [],
     worklogTotal: worklog?.total ?? 0,
+    worklogSort,
     worklogPage: appListNavigation(url, 'worklogOffset', 'worklog', worklogOffset, worklog?.items.length ?? 0, worklog?.total ?? 0),
     worklogError: worklog === null,
     // #744: the App's chats, the one selected, and its transcript when that

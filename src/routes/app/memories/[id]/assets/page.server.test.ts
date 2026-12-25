@@ -56,7 +56,7 @@ function respond(
   });
 }
 
-const event = { params: { id: 'mem-1' }, locals: { token: 't' }, depends: vi.fn() };
+const event = { params: { id: 'mem-1' }, locals: { token: 't' }, depends: vi.fn(), url: new URL('http://x/app/memories/mem-1/assets') };
 
 describe('memory assets loader', () => {
   it('declares the scoped invalidation dependency the page re-runs it with', async () => {

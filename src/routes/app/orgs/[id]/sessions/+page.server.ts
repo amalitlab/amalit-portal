@@ -1,4 +1,6 @@
 import { error } from '@sveltejs/kit';
+import { parseServerSort, sortDirection, sortField } from '$lib/table/server-sort';
+import { SESSION_SORT_COLUMNS } from '$lib/table/server-sort-columns';
 import { gqlClient } from '$lib/server/api';
 import { requireNonConsumer } from '$lib/server/guards';
 import { SESSIONS_QUERY, ORG_CHROME_QUERY } from '$lib/server/queries';
@@ -42,6 +44,8 @@ export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
   const parsedPage = parseInt(url.searchParams.get('page') ?? '1', 10);
   const pageNum = Number.isNaN(parsedPage) ? 1 : Math.max(1, parsedPage);
   const offset = (pageNum - 1) * PAGE_SIZE;
+  // portal#3340: the server sorts the whole list, then pages it, so page 2 continues page 1 in this order.
+  const sort = parseServerSort(url.searchParams, SESSION_SORT_COLUMNS);
 
   const client = gqlClient(locals.token);
   const [orgData, sessionsData] = await Promise.all([
@@ -51,12 +55,12 @@ export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
         throw error(404, 'Organization not found');
       }),
     // Fetch one extra to know if there's a next page.
-    client.request<{ sessions: SessionSummary[] }>(SESSIONS_QUERY, { limit: PAGE_SIZE + 1, offset }),
+    client.request<{ sessions: SessionSummary[] }>(SESSIONS_QUERY, { limit: PAGE_SIZE + 1, offset, ...(sort ? { sort: [{ field: sortField(sort, SESSION_SORT_COLUMNS), direction: sortDirection(sort) }] } : {}) }),
   ]);
   if (!orgData.organization) throw error(404, 'Organization not found');
 
   const hasMore = sessionsData.sessions.length > PAGE_SIZE;
   const sessions = hasMore ? sessionsData.sessions.slice(0, PAGE_SIZE) : sessionsData.sessions;
 
-  return { org: orgData.organization, sessions, pageNum, hasMore };
+  return { org: orgData.organization, sessions, pageNum, hasMore, sort };
 };

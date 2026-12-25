@@ -20,3 +20,25 @@ describe('task picker offset validation', () => {
     expect(taskReads()).toEqual([[expect.any(String), { appRef: 'app', offset }]]);
   });
 });
+
+// portal#3340 (hadron-server#603): the picker's header sort goes to the server, so "Load more" continues the
+// whole list in the reader's order. Red on main: `sort` was never read or sent, and the picker sorted what it held.
+describe('task picker sort (portal#3340)', () => {
+  const readVars = () => (taskReads()[0] as unknown[])[1] as Record<string, unknown>;
+  it('sends no sort when the reader chose none', async () => {
+    await get('offset=0');
+    expect(readVars()).not.toHaveProperty('sort');
+  });
+  it.each([['title', 'asc', 'title'], ['status', 'desc', 'status']])('column %s (%s) is the server field %s', async (column, dir, field) => {
+    await get(`offset=200&sort=${column}&dir=${dir}`);
+    expect(readVars()).toMatchObject({ appRef: 'app', offset: 200, sort: [{ field, direction: dir }] });
+  });
+  it('Handle is computed in the portal, so it is not sent', async () => {
+    await get('sort=handle&dir=asc');
+    expect(readVars()).not.toHaveProperty('sort');
+  });
+  it('the reference picker reads in the same order', async () => {
+    await get('ended=1&sort=title&dir=desc');
+    expect(readVars()).toMatchObject({ sort: [{ field: 'title', direction: 'desc' }] });
+  });
+});

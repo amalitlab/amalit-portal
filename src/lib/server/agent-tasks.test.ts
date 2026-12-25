@@ -24,7 +24,7 @@ describe('loadBoard', () => {
   it('reads one server page of roots, with the filter’s arguments, page size 50 and offset 0', async () => {
     request.mockResolvedValueOnce(pageOf());
     await loadBoard(client, 'app-1', 'backlog');
-    expect(request).toHaveBeenCalledWith(AGENT_TASKS_BOARD_QUERY, { appRef: 'app-1', status: ['BACKLOG'], limit: BOARD_PAGE_SIZE, offset: 0 });
+    expect(request).toHaveBeenCalledWith(AGENT_TASKS_BOARD_QUERY, { appRef: 'app-1', status: ['BACKLOG'], limit: BOARD_PAGE_SIZE, offset: 0, sort: [{ field: 'updatedAt', direction: 'desc' }] });
     expect(BOARD_PAGE_SIZE).toBe(50);
     // portal#1643: roots only stays the default (a variable defaulting to true), so no filter sends it.
     expect(AGENT_TASKS_BOARD_QUERY).toContain('$rootsOnly: Boolean = true');
@@ -55,14 +55,14 @@ describe('loadBoard', () => {
     request.mockResolvedValueOnce(pageOf());
     await loadBoard(client, 'app-1', 'all', '', { overdue: false, tags: [], unresolved: false });
     const vars = request.mock.calls[0][1];
-    expect(Object.keys(vars).sort()).toEqual(['appRef', 'limit', 'offset']);
+    expect(Object.keys(vars).sort()).toEqual(['appRef', 'limit', 'offset', 'sort']);
   });
 
   it('sends overdue: true and tagsAll, ANDed with the bucket and the text', async () => {
     request.mockResolvedValueOnce(pageOf());
     await loadBoard(client, 'app-1', 'queued', ' hello ', { overdue: true, tags: ['ops', 'infra'], unresolved: false });
     expect(request).toHaveBeenCalledWith(AGENT_TASKS_BOARD_QUERY, {
-      appRef: 'app-1', queued: true, text: 'hello', overdue: true, tagsAll: ['ops', 'infra'], limit: BOARD_PAGE_SIZE, offset: 0,
+      appRef: 'app-1', queued: true, text: 'hello', overdue: true, tagsAll: ['ops', 'infra'], limit: BOARD_PAGE_SIZE, offset: 0, sort: [{ field: 'updatedAt', direction: 'desc' }],
     });
   });
 
@@ -86,7 +86,7 @@ describe('loadBoard', () => {
   it('unresolved findings asks the server for unresolvedFindings across the tree, ANDed with the bucket', async () => {
     request.mockResolvedValueOnce(pageOf());
     await loadBoard(client, 'app-1', 'ended', '', { overdue: false, tags: [], unresolved: true });
-    expect(request).toHaveBeenCalledWith(AGENT_TASKS_BOARD_QUERY, { appRef: 'app-1', status: ['FINISHED', 'CANCELLED'], unresolvedFindings: true, rootsOnly: false, limit: BOARD_PAGE_SIZE, offset: 0 });
+    expect(request).toHaveBeenCalledWith(AGENT_TASKS_BOARD_QUERY, { appRef: 'app-1', status: ['FINISHED', 'CANCELLED'], unresolvedFindings: true, rootsOnly: false, limit: BOARD_PAGE_SIZE, offset: 0, sort: [{ field: 'updatedAt', direction: 'desc' }] });
     expect(AGENT_TASKS_BOARD_QUERY).toContain('$unresolvedFindings: Boolean');
     expect(AGENT_TASKS_BOARD_QUERY).toMatch(/unresolvedFindings: \$unresolvedFindings/);
   });

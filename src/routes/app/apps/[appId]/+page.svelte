@@ -40,6 +40,8 @@
   import { applyAction } from '$app/forms';
   import { postFailureOnError, postFailureText, type MessageSink } from '$lib/forms/post-failure';
   import { page } from '$app/stores';
+  import { withServerSort } from '$lib/table/server-sort';
+  import { WORKLOG_SORT_PARAMS } from '$lib/table/server-sort-columns';
   import { dropNamedActions } from './app-list-pages';
   import { beforeNavigate, goto, afterNavigate, invalidateAll, preloadData, replaceState } from '$app/navigation';
   import { superForm, type Infer, type SuperValidated } from 'sveltekit-superforms';
@@ -3691,6 +3693,8 @@
       </div>
       <WorklogTable
         serverPage={tabData.worklogPage}
+        sort={tabData.worklogSort ?? null}
+        sortHref={(next) => withServerSort(`${$page.url.pathname}${$page.url.search}`, next, ['worklogOffset'], WORKLOG_SORT_PARAMS)}
         items={tabData.worklog ?? []}
         total={tabData.worklogTotal ?? 0}
         loadError={tabData.worklogError ?? false}

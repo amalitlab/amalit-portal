@@ -1,4 +1,6 @@
 import { profileWorker, workerInternalsVisible } from '$lib/worker-profile';
+import { parseServerSort, sortDirection, sortField } from '$lib/table/server-sort';
+import { WORKLOG_SORT_COLUMNS, WORKLOG_SORT_PARAMS } from '$lib/table/server-sort-columns';
 import { error, fail, isRedirect, redirect } from '@sveltejs/kit';
 import { ClientError } from 'graphql-request';
 import { message, superValidate } from 'sveltekit-superforms/server';
@@ -118,6 +120,8 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
   // worklog outage must not blank the sessions list, and neither may 404 a page
   // whose identity half loaded fine.
   const client = gqlClient(locals.token);
+  // portal#3340: the worklog's order is the server's, so the newest-50 window is the true first 50 in that order.
+  const worklogSort = parseServerSort(url.searchParams, WORKLOG_SORT_COLUMNS, WORKLOG_SORT_PARAMS);
   const [sessions, worklog] = await Promise.all([
     internals ? client
       // limit+1: `sessions` has no `total`, so "is there more" is answered by
@@ -139,7 +143,7 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
       ? client
           .request<{ teamWorkItems: { items: TeamWorkItem[]; total: number } }>(
             TEAM_WORK_ITEMS_QUERY,
-            { appRef: worker.app.id, workerRef: worker.id, limit: WORKLOG_PAGE_SIZE },
+            { appRef: worker.app.id, workerRef: worker.id, limit: WORKLOG_PAGE_SIZE, ...(worklogSort ? { sort: [{ field: sortField(worklogSort, WORKLOG_SORT_COLUMNS), direction: sortDirection(worklogSort) }] } : {}) },
           )
           .then((d) => d.teamWorkItems)
           .catch((e) => {
@@ -229,6 +233,7 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
     sessionsTruncated,
     worklog: worklog?.items ?? null,
     worklogTotal: worklog?.total ?? 0,
+    worklogSort,
     wake,
     wakeAppSettings,
     wakeLoadedAt: new Date().toISOString(),

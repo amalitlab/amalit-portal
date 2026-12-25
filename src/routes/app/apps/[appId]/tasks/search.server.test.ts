@@ -22,7 +22,7 @@ describe('board GET search (#1400)', () => {
   it.each(['  Needle  ', '%_\\', 'A & B + #?'])('trims and forwards literal text once: %s', async (text) => {
     const r = await board(text, '&status=ended&view=board');
     expect(r.text).toBe(text.trim());
-    expect(request).toHaveBeenCalledWith(AGENT_TASKS_BOARD_QUERY, { appRef: app.id, status: ['FINISHED', 'CANCELLED'], text: text.trim(), limit: 50, offset: 0 });
+    expect(request).toHaveBeenCalledWith(AGENT_TASKS_BOARD_QUERY, { appRef: app.id, status: ['FINISHED', 'CANCELLED'], text: text.trim(), limit: 50, offset: 0, sort: [{ field: 'updatedAt', direction: 'desc' }] });
     // The App, the board, and the two reads for the owner and assignee pickers' options (portal#3092).
     expect(request.mock.calls.filter((c) => c[0] === AGENT_TASKS_BOARD_QUERY)).toHaveLength(1);
   });

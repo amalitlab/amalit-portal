@@ -9,12 +9,21 @@
   import TableFrame from './TableFrame.svelte';
   import ColumnToggle from '$lib/components/table/ColumnToggle.svelte';
   import type { UsageEvent } from '$lib/components/table/usageEvent';
+  import { createServerSort } from '$lib/table/serverSort.svelte';
+  import type { ServerSort } from '$lib/table/server-sort';
+  import { USAGE_SORT_COLUMNS } from '$lib/table/server-sort-columns';
 
+  // portal#3340: `sort` is the order the server sent the rows in, and `sortHref` the same list in another order.
+  // Time, Type and Model sort on the server; Node and Tokens are computed here and sort the page.
   let {
     events,
     listKey,
     maxHeight = 'calc(100vh - 23rem)',
-  }: { events: UsageEvent[]; listKey: string; maxHeight?: string } = $props();
+    sort = null,
+    sortHref,
+  }: { events: UsageEvent[]; listKey: string; maxHeight?: string; sort?: ServerSort | null; sortHref: (sort: ServerSort | null) => string } = $props();
+
+  const serverSort = createServerSort({ columns: USAGE_SORT_COLUMNS, served: () => sort, fallback: { id: 'createdAt', desc: true }, href: (next) => sortHref(next) });
 
   // Epoch milliseconds (or null when absent/unparseable) so the Time column sorts
   // by instant rather than by the raw wire string. The `DateTime` scalar only
@@ -60,11 +69,15 @@
     enableMultiSort: false,
     enableColumnResizing: true,
     columnResizeMode: 'onChange',
+    get manualSorting() { return serverSort.manualSorting; },
+    meta: serverSort.meta,
     state: {
       get globalFilter() {
         return globalFilter;
       },
+      get sorting() { return serverSort.sorting; },
     },
+    onSortingChange: (u) => serverSort.onSortingChange(u),
     onGlobalFilterChange: (u) => {
       globalFilter = typeof u === 'function' ? u(globalFilter) : u;
     },

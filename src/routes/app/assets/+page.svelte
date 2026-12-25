@@ -10,6 +10,7 @@
   import { invalidate } from '$app/navigation';
   import AssetTable from '$lib/components/assets/AssetTable.svelte';
   import { t } from '$lib/i18n/t';
+  import { withServerSort } from '$lib/table/server-sort';
   import { ALL_ASSETS_DEP } from '$lib/assets/deps';
   import { ASSET_TABS, type AssetTab } from '$lib/assets/tabs';
   import type { PageData } from './$types';
@@ -130,7 +131,7 @@
       <p class="text-sm text-amber-800 dark:text-amber-400">
         {t(
           'assets-page.truncated',
-          'Showing the {shown} most recent of {total} files. Search and sorting apply to these {shown}.',
+          'Showing the first {shown} of {total} files in this order. Search applies to these {shown}.',
           { shown: rows.length, total: data.total },
         )}
       </p>
@@ -150,6 +151,8 @@
         showMemory
         listKey={`assets:${activeTab}`}
         ondeleted={refresh}
+        sort={data.sort}
+        sortHref={(next) => withServerSort(`/app/assets?tab=${activeTab}`, next)}
       />
     {/key}
   {/if}

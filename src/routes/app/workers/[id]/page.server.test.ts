@@ -557,3 +557,26 @@ describe('terminal status (portal#1492)', () => {
     expect(JSON.stringify(data)).not.toContain('model_at_capacity');
   });
 });
+
+// portal#3340 (hadron-server#603): the worker page's worklog asks the server for its order, so the 50 rows it
+// shows are the true first 50 of the whole worklog in the reader's order.
+// Red on main: `sort` was never sent, and the grid sorted the newest 50 in the browser.
+describe('worker worklog sort (portal#3340)', () => {
+  const worklogVars = () => mockRequest.mock.calls.find((c) => c[0] === TEAM_WORK_ITEMS_QUERY)?.[1] as Record<string, unknown> | undefined;
+  it('sends no sort when the reader chose none', async () => {
+    mockRequest.mockResolvedValueOnce({ worker: WORKER });
+    await runLoad('w-1');
+    expect(worklogVars()).toBeDefined();
+    expect(worklogVars()).not.toHaveProperty('sort');
+  });
+  it.each([['at', 'asc', 'at'], ['model', 'desc', 'model'], ['kind', 'asc', 'kind']])('column %s (%s) is the server field %s', async (column, dir, field) => {
+    mockRequest.mockResolvedValueOnce({ worker: WORKER });
+    await runLoad('w-1', `?worklogSort=${column}&worklogDir=${dir}`);
+    expect(worklogVars()).toMatchObject({ sort: [{ field, direction: dir }] });
+  });
+  it('a column the server cannot sort is not sent', async () => {
+    mockRequest.mockResolvedValueOnce({ worker: WORKER });
+    await runLoad('w-1', '?worklogSort=ref&worklogDir=asc');
+    expect(worklogVars()).not.toHaveProperty('sort');
+  });
+});

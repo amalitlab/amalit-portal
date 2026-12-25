@@ -12,6 +12,9 @@
   import WorkerBadge from '$lib/components/WorkerBadge.svelte';
   import { orgWideWorkerLabel } from '$lib/workers/worker-label';
   import { t } from '$lib/i18n/t';
+  import { createServerSort } from '$lib/table/serverSort.svelte';
+  import { withServerSort } from '$lib/table/server-sort';
+  import { SESSION_SORT_COLUMNS } from '$lib/table/server-sort-columns';
   import type { PageData } from './$types';
 
   let { data }: { data: PageData } = $props();
@@ -110,11 +113,24 @@
     errorCount: (v) => (v == null ? '—' : String(v)),
   };
 
+  // portal#3340: Started, Type, Turns and Errors sort on the server, so page 1 is the true first page of the whole
+  // list; Summary, Worker, Model, Duration and Tokens are computed here and sort the page.
+  const serverSort = createServerSort({
+    columns: SESSION_SORT_COLUMNS,
+    served: () => data.sort,
+    fallback: { id: 'startedAt', desc: true },
+    atPosition: () => (data.pageNum ?? 1) > 1,
+    href: (next) => withServerSort(`/app/orgs/${org.id}/sessions`, next),
+  });
+
   const table = createSvelteTable<Session>({
     get data() {
       return data.sessions as Session[];
     },
     columns,
+    get manualSorting() { return serverSort.manualSorting; },
+    meta: serverSort.meta,
+    onSortingChange: (u) => serverSort.onSortingChange(u),
     enableMultiSort: false,
     enableColumnResizing: true,
     columnResizeMode: 'onChange',
@@ -122,6 +138,7 @@
       get globalFilter() {
         return globalFilter;
       },
+      get sorting() { return serverSort.sorting; },
     },
     onGlobalFilterChange: (u) => {
       globalFilter = typeof u === 'function' ? u(globalFilter) : u;

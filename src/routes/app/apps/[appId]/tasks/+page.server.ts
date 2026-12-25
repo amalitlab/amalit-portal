@@ -13,6 +13,8 @@ import type { WriteRefusal } from '$lib/agent-tasks/actions';
 import type { AlarmAckResult } from '$lib/agent-tasks/alarm-ack';
 import { withTimeout } from '$lib/server/with-timeout';
 import { signinRedirectFor } from '$lib/server/session-action-guard';
+import { BOARD_DEFAULT_SORT, BOARD_SORT_COLUMNS } from '$lib/agent-tasks/board-sort';
+import { parseServerSort } from '$lib/table/server-sort';
 import type { Actions, PageServerLoad } from './$types';
 
 
@@ -28,6 +30,10 @@ import type { Actions, PageServerLoad } from './$types';
 export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
   const client = gqlClient(locals.token);
   const view = parseTaskView(url.searchParams.get('view'));
+  // portal#3340: the sort the server sorts by; a column it cannot sort is not in the URL's reach, the default stands.
+  // `sortAsked`: the link carried one (the reader chose it), as against the default shown when it carries none.
+  const askedSort = parseServerSort(url.searchParams, BOARD_SORT_COLUMNS);
+  const sort = askedSort ?? BOARD_DEFAULT_SORT;
   const text = (url.searchParams.get('text') ?? '').trim();
   const filter = parseBoardFilter(url.searchParams.get('status'));
   const { narrow, overdueDropped, unresolvedDropped } = parseNarrow(url.searchParams, filter);
@@ -88,6 +94,9 @@ export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
     unresolved: narrow.unresolved,
     unresolvedDropped,
     boardPageSize: BOARD_PAGE_SIZE,
+    // On every view's data, so a link back to the board from another view keeps the sort.
+    sort,
+    sortAsked: askedSort !== null,
     alarmPaging: null as { previousHref: string | null; nextHref: string | null } | null,
     loadedAt: new Date().toISOString(),
     // §8: a non-participant who is impersonating is told whose view it is.
@@ -125,7 +134,7 @@ export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
     return { ...base, board: null, roster: null, composition: null, alarms, refs, alarmPaging };
   }
   // portal#3092: the owner and assignee pickers' options. A failed read costs only options, never the board.
-  const [candidates, board] = await Promise.all([loadWriteCandidates(client, app.id), loadBoard(client, app.id, filter, text, narrow, askedPage)]);
+  const [candidates, board] = await Promise.all([loadWriteCandidates(client, app.id), loadBoard(client, app.id, filter, text, narrow, askedPage, sort)]);
   // portal#3092: a page past the last one (tasks ended since the link was made) moves to the last page,
   // not to an empty board that reads as "no tasks".
   // An emptied list has one page, the first.

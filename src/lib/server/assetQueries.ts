@@ -76,8 +76,8 @@ export const COMPLETE_ASSET_UPLOAD_MUTATION = /* GraphQL */ `
 // uploads — a filter ON TOP of the read gate, not a substitute for it.
 export const MEMORY_ASSETS_QUERY = /* GraphQL */ `
   ${ASSET_FIELDS}
-  query MemoryAssets($memoryRef: ID!, $mimeType: String, $skip: Int, $count: Int, $mine: Boolean) {
-    memoryAssets(memoryRef: $memoryRef, mimeType: $mimeType, skip: $skip, count: $count, mine: $mine) {
+  query MemoryAssets($memoryRef: ID!, $mimeType: String, $skip: Int, $count: Int, $mine: Boolean, $sort: [AssetSortInput!]) {
+    memoryAssets(memoryRef: $memoryRef, mimeType: $mimeType, skip: $skip, count: $count, mine: $mine, sort: $sort) {
       total
       hasMore
       assets {
@@ -104,8 +104,8 @@ export const MEMORY_ASSETS_QUERY = /* GraphQL */ `
 // memoryRefs list is the EMPTY scope — never a fallback to the default one.
 export const ASSETS_QUERY = /* GraphQL */ `
   ${ASSET_FIELDS}
-  query Assets($filter: AssetFilter, $orgRef: ID, $limit: Int, $offset: Int) {
-    assets(filter: $filter, orgRef: $orgRef, limit: $limit, offset: $offset) {
+  query Assets($filter: AssetFilter, $orgRef: ID, $limit: Int, $offset: Int, $sort: [AssetSortInput!]) {
+    assets(filter: $filter, orgRef: $orgRef, limit: $limit, offset: $offset, sort: $sort) {
       items {
         ...AssetFields
       }
