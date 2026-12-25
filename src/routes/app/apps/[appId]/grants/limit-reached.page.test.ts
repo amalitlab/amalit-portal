@@ -10,7 +10,7 @@ function draw(form: unknown) {
   return render(Page, { props: { data: grantsFixture(true), form } as never }).body;
 }
 afterEach(resetStubPage);
-const SENTENCE = "Too many grant requests are waiting to be signed. Withdraw one you no longer need, then try again.";
+const SENTENCE = "Too many grant requests are waiting to be signed. Revoke one you no longer need, then try again.";
 describe("a limit refusal on the grants page", () => {
   it.each(["create", "askRead"])("%s: shows the sentence once, in the form's alert", (operation) => {
     const html = draw({ error: grantError("GRANT_LIMIT_REACHED"), operation, appId: "app-example" });

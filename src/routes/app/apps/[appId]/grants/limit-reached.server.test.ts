@@ -47,7 +47,7 @@ const act = async (name: "create" | "askRead", body: Record<string, string>) =>
   (await import("./+page.server")).actions[name]!(event(body) as never) as any;
 const create = { holder: "WORKER:worker-a", action: "schedule.create", "parameter:entryNode": "node-a", reason: "Needed" };
 const ask = { form: "org", reason: "Needed" };
-const SAYS = /Too many grant requests are waiting to be signed\. Withdraw one you no longer need, then try again\./;
+const SAYS = /Too many grant requests are waiting to be signed\. Revoke one you no longer need, then try again\./;
 
 describe("GRANT_LIMIT_REACHED", () => {
   it("has its own sentence in the copy table, not the generic one", () => {
