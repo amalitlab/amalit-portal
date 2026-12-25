@@ -251,6 +251,10 @@ jobs:
       - name: Check Cast submit focus
         run: pnpm test:cast-submit-focus
 
+      # portal#3308: the cast dialog shows the final worker name and the case warning before the cast, and a failed preview shows nothing and does not block the cast.
+      - name: Check Cast preview
+        run: pnpm test:cast-preview
+
       # portal#3029: the shared ViewToggle's keyboard focus ring lies inside its group, so overflow-hidden cannot clip it.
       - name: Check ViewToggle focus ring
         run: pnpm test:view-toggle-focus
