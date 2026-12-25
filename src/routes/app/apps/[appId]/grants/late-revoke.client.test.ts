@@ -57,3 +57,34 @@ describe("a late refused revoke updates the whole row (#3661)", () => {
     expect(root.querySelector('form[action*="/approve"]')).toBeNull();
   });
 });
+
+describe("a row ended by a late revoke leaves the selection (#3668)", () => {
+  const twoPending = () => {
+    const d = grantsFixture();
+    d.grants = { items: [fixtureGrant, { ...fixtureGrant, id: "grant-second" }], total: 2 };
+    mounted = mountComponent(Page, { data: d, form: null } as never);
+    flushSync();
+    return mounted.target;
+  };
+  const ticks = (root: HTMLElement) => [...root.querySelectorAll<HTMLInputElement>('input[type="checkbox"][aria-label^="Select to sign together"]')];
+  const tick = (box: HTMLInputElement) => { box.click(); flushSync(); };
+  it("control: ticking both rows reads 2 selected", () => {
+    const root = twoPending();
+    ticks(root).forEach(tick);
+    expect(root.textContent).toContain("2 selected");
+  });
+  it("ticked first, then a revoke the server refuses: only the other row stays selected", async () => {
+    const root = twoPending();
+    ticks(root).forEach(tick);
+    await revokeWith(root, { ...fixtureGrant, secretDeletedAt: "2026-11-12T11:59:00Z" });
+    expect(root.textContent).toContain("1 selected");
+    expect(root.textContent).not.toContain("2 selected");
+  });
+  it("the sign request carries only the row still pending", async () => {
+    const root = twoPending();
+    ticks(root).forEach(tick);
+    await revokeWith(root, { ...fixtureGrant, secretDeletedAt: "2026-11-12T11:59:00Z" });
+    const sent = [...root.querySelectorAll<HTMLInputElement>('form[action*="/signSelection"] input[name="ref"]')].map((i) => i.value);
+    expect(sent).toEqual(["grant-second"]);
+  });
+});
