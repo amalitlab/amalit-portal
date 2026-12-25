@@ -329,8 +329,8 @@ export const actions: Actions = {
       return refused(e);
     }
   },
-  // #3031 acceptance 3: revoke a row given before the fold, by the worker and the name it was given under. All three
-  // names work; none is ever sent to grantApp.
+  // #3031 acceptance 3: revoke an App grant row by the worker and the name it was given under. The name is the served
+  // AppGrantName (one, since #3660); none is ever sent to grantApp.
   revokeEarlier: async (event) => {
     try {
       const app = await manage(event);
