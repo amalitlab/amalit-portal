@@ -560,7 +560,8 @@
     <div class="mt-1"><Urn value={data.app.urn} linked /></div>
   </div>
   <!-- portal#2581: "Grant created." is spoken from this region, which exists before the create; the visible
-       confirmation inside the result section is hidden from assistive technology so it is not read twice. Keyed on the grant, so a second create is a new element and is announced again. -->
+       confirmation inside the result section is hidden from assistive technology so it is not read twice. Keyed on the submission (`form`), not the grant: a repeat create
+       or ask returns the first pending grant with the same id, so keying on the grant would not announce it again (portal#3631). -->
   <LiveRegion>{#if !current}<p>{t("grants.loading", "Loading…")}</p>{:else if returned}{#key form}<p class="sr-only">{resultText}</p>{/key}{/if}</LiveRegion>
   {#if current}
     {#if feedback && !(form && "operation" in form && (form.operation === "create" || form.operation === "askRead"))}<p
