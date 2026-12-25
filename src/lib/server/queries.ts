@@ -1534,6 +1534,20 @@ export const CAST_WORKER_MUTATION = /* GraphQL */ `
   }
 `;
 
+// portal#3308 — what the cast WOULD do, asked as the name is typed. The same
+// variables as CAST_WORKER_MUTATION (one builder, `castRequestVariables`): the
+// server refuses a preview with no team choice, WORKER_TEAM_CHOICE_REQUIRED.
+// `nameWarning` is set when the name is all lower or all upper case and null
+// otherwise; the name is still stored exactly as typed (hrn:node:hadronmemory.com:specs:cor:agt:020:02).
+export const CAST_WORKER_PREVIEW_QUERY = /* GraphQL */ `
+  query CastWorkerPreview($appRef: ID!, $agentRef: ID, $name: String, $reportsTo: ID, $noTeam: Boolean) {
+    castWorkerPreview(appRef: $appRef, agentRef: $agentRef, name: $name, reportsTo: $reportsTo, noTeam: $noTeam) {
+      name
+      nameWarning
+    }
+  }
+`;
+
 // End a casting while reserving its name FOREVER. Idempotent.
 export const RETIRE_WORKER_MUTATION = /* GraphQL */ `
   ${WORKER_FIELDS}

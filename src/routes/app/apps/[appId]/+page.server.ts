@@ -158,6 +158,7 @@ import {
   revokeAppKeySchema,
   updateAppAgentToolsSchema,
 } from './schema';
+import { castRequestVariables } from './cast-request';
 import {
   LIFT_TEAM_STOP_SIGNAL_MUTATION,
   SET_TEAM_STOP_SIGNAL_MUTATION,
@@ -433,20 +434,6 @@ function staleHoldMessage(stale: HoldStale & object, callerId: string | null): R
       'Nothing was released. The hold changed after this list was drawn, and the server found a different holder than the one this click named. Force-releasing announces the holder in the team chat, so it was refused rather than applied to somebody you did not choose. The list has been refreshed — check who holds it before clicking again.',
     ),
   };
-}
-
-/**
- * hadron-portal#1149 — the ONE arm of the cast's reporting choice, with the
- * other key ABSENT. Typed with both keys because the generated operation types
- * mark every nullable variable required; at runtime exactly one key exists, and
- * a test pins that (the wire is presence-based, so `undefined`/`null`/`false`
- * for the unused arm would be a defect, not a spelling).
- */
-function castReportingArm(data: { reporting: string; reportsTo: string }): { reportsTo: string } | { noTeam: true } {
-  // Fail closed: only an explicit 'none' may mint a permanent No team.
-  if (data.reporting === 'head') return { reportsTo: data.reportsTo };
-  if (data.reporting === 'none') return { noTeam: true };
-  throw new Error('cast reporting choice missing');
 }
 
 /**
@@ -1653,19 +1640,8 @@ export const actions: Actions = {
     if (!form.valid) return fail(400, { form });
 
     try {
-      await gqlClient(locals.token).request(CAST_WORKER_MUTATION, {
-        appRef: params.appId,
-        agentRef: form.data.agentId,
-        // #760: sent as-is. The schema guarantees a non-empty name, so the
-        // `|| undefined` coercion that used to mean "server, you choose" now
-        // has nothing to express — and leaving it would quietly turn a
-        // validation gap into a nameless cast the server refuses.
-        name: form.data.name,
-        // hadron-portal#1149 — exactly ONE arm, the other ABSENT (not null, not
-        // false): the server reads presence, and both keys is a CONFLICT even
-        // when one is null. No team never forwards a head left in the form.
-        ...(castReportingArm(form.data) as { reportsTo: string; noTeam: boolean }),
-      });
+      // portal#3308: built by the function the cast preview uses, so the two carry the same team choice.
+      await gqlClient(locals.token).request(CAST_WORKER_MUTATION, castRequestVariables(params.appId, form.data));
       return message(form, {
         type: 'success',
         text: t('app.staff.cast.success', 'Worker cast.'),

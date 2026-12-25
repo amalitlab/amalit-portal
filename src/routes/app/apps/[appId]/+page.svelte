@@ -186,6 +186,7 @@
   import { workerInternalsVisible } from '$lib/worker-profile';
   import NodeActionsMenu, { type NodeMenuAction } from '$lib/components/NodeActionsMenu.svelte';
   import DataTable from '$lib/components/table/DataTable.svelte';
+  import CastNamePreview from './CastNamePreview.svelte';
   import AppMemories from './AppMemories.svelte';
   import AppMemoryCreate from './AppMemoryCreate.svelte';
   import AppMembersPanel from './AppMembersPanel.svelte';
@@ -3926,6 +3927,13 @@
               aria-invalid={!!castWorkerNameError}
               aria-describedby={castWorkerNameError ? 'castNameError' : 'castNameHelp'}
               class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-800 dark:text-white"
+            />
+            <CastNamePreview
+              appId={app.id}
+              agentId={$castWorkerForm.agentId}
+              name={$castWorkerForm.name}
+              reporting={$castWorkerForm.reporting}
+              reportsTo={$castWorkerForm.reportsTo}
             />
             {#if castWorkerNameError}
               <p id="castNameError" role="alert" class="mt-1 text-xs text-red-600 dark:text-red-400">{castWorkerNameError}</p>
