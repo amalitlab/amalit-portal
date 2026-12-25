@@ -90,6 +90,18 @@ describe('choosing the default order on purpose', () => {
   });
 });
 
+describe('a browser-side sort on a computed column cycling to none', () => {
+  it('hands the order back to the server without leaving the page or dropping the served sort', () => {
+    const { sort, go } = make({ served: { id: 'title', desc: false }, atPosition: true });
+    sort.onSortingChange([{ id: 'priority', desc: false }]); // computed: sorts the page
+    expect(sort.manualSorting).toBe(false);
+    sort.onSortingChange([]);
+    expect(go).not.toHaveBeenCalled();
+    expect(sort.manualSorting).toBe(true);
+    expect(sort.sorting).toEqual([{ id: 'title', desc: false }]);
+  });
+});
+
 describe('reset', () => {
   it('forgets a browser-side sort and hands the order back to the server', () => {
     const { sort } = make();

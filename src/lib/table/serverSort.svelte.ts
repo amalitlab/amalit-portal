@@ -62,6 +62,12 @@ export function createServerSort(options: ServerSortOptions) {
     onSortingChange(updater: Updater<SortingState>) {
       const next = (typeof updater === 'function' ? updater(sorting) : updater)[0];
       const now = sorting[0];
+      // A browser-side sort on a computed column cycling to "none" hands the order back to the server's: it must not
+      // navigate, which would drop the server sort and the page the reader is on.
+      if (!next && local !== null && !clientOnly) {
+        local = null;
+        return;
+      }
       // The grid cycles a text column ascending, descending, then none. On a column the server sorts, "none" would
       // land back on the default order the reader is already looking at, and the other direction could never be
       // reached from the header: turn it over instead.
