@@ -230,17 +230,15 @@
           <p class="text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
             {t('account.passkeys.lede', 'A passkey signs node changes with your fingerprint, face or device PIN. Signing always happens on a page the server hosts, never in this portal.')}
           </p>
-          <!-- A new tab, so the reader keeps their account settings open. portal#3662: the link carries
-               `return=account`, so the page's Cancel goes to /app/account (in this same new tab). -->
+          <!-- The same tab (portal#3673). portal#3662: the link carries `return=account`, so the server page's Cancel comes back to
+               /app/account; a new tab left the reader with two account tabs. -->
           <a
             href={url}
-            target="_blank"
-            rel="noopener"
             data-testid="passkeys-register-link"
             class="mt-3 inline-block rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
           >
             {t('account.passkeys.manage', 'Add or manage passkeys')}
-            <span class="sr-only"> {t('account.passkeys.opens-new-tab', '(opens on the server in a new tab)')}</span>
+            <span class="sr-only"> {t('account.passkeys.opens-on-server', '(opens on the server)')}</span>
           </a>
         </div>
       </section>
