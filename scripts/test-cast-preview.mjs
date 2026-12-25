@@ -41,21 +41,10 @@ const origin = server.resolvedUrls.local[0].replace(/\/$/, '');
 const css = await (await fetch(new URL('src/app.css?direct', origin))).text();
 const browser = await chromium.launch({ headless: true });
 
-const active = (page) => page.evaluate(() => {
-  const el = document.activeElement;
-  return el && el !== document.body ? `${el.tagName}:${el.getAttribute('name') ?? (el.textContent ?? '').trim().slice(0, 24)}` : 'BODY';
-});
-
 // The answer superforms reads (plain JSON through app-forms-browser.ts): { form: { id, valid, posted, errors, data, message } }.
 const successBody = (id) => JSON.stringify({
   type: 'success', status: 200,
   data: { form: { id, valid: true, posted: true, errors: {}, data: {}, message: { type: 'success', text: 'Worker cast.' } } },
-});
-
-// A refused cast: kit answers a failure whose form carries the refusal as its message.
-const refusalBody = (id, name) => JSON.stringify({
-  type: 'failure', status: 409,
-  data: { form: { id, valid: false, posted: true, errors: {}, data: { name }, message: { type: 'error', text: 'That name is already taken in this App.' } } },
 });
 
 async function mount(page) {
@@ -74,6 +63,21 @@ async function mount(page) {
       console.log(`retry cold Vite mount ${attempt + 1}: ${String(e).split('\n')[0]}`);
     }
   }
+}
+
+async function waitUntil(condition, message, timeout = 5000) {
+  const start = Date.now();
+  while (!condition()) {
+    if (Date.now() - start > timeout) assert.fail(message);
+    await new Promise((r) => setTimeout(r, 25));
+  }
+}
+
+// The `name` field of the posted form, whether it went out urlencoded or as multipart form data.
+function postedName(body) {
+  if (!body) return null;
+  const multipart = /name="name"\r?\n\r?\n([^\r\n]*)/.exec(body);
+  return multipart ? multipart[1] : new URLSearchParams(body).get('name');
 }
 
 async function run({ width, dark }) {
@@ -133,12 +137,15 @@ async function run({ width, dark }) {
 
   // A failed preview shows nothing and the cast still goes out, name as typed.
   previewMode = 'fail';
+  const before = asked.length;
   await page.fill('input[name="name"]', 'steve');
-  await page.waitForTimeout(700);
+  await waitUntil(() => asked.length > before, `${label}: the failed preview was asked`);
+  // The failed answer has landed once a frame has painted after the request; the region must still be empty.
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
   assert.equal((await preview.innerText()).trim(), '', `${label}: a failed preview shows nothing, not a warning`);
   await page.getByRole('button', { name: 'Cast', exact: true }).click();
   await page.waitForFunction(() => !document.querySelector('form[action="?/castWorker"]'), undefined, { timeout: 5000 });
-  assert.match(posted ?? '', /name=steve|"steve"|\bsteve\b/, `${label}: the cast went out with the name as typed`);
+  assert.equal(postedName(posted), 'steve', `${label}: the cast went out with the name field as typed`);
   assert.deepEqual(errors, [], `${label}: no page errors`);
   console.log(`ok  ${label}: name and warning shown, no warning for mixed case, failed preview shows nothing and does not block the cast`);
   await context.close();

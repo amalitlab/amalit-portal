@@ -45,10 +45,9 @@ export const GET: RequestHandler = async ({ params, locals, url }) => {
   const read = await withTimeout(
     (async (): Promise<CastPreviewRead> => {
       try {
-        const res = await gqlClient(locals.token).request<{ castWorkerPreview: { name: string; nameWarning: string | null } | null }>(
-          CAST_WORKER_PREVIEW_QUERY,
-          castRequestVariables(params.appId, parsed.data),
-        );
+        const res = await gqlClient(locals.token).request<{
+          castWorkerPreview: { name: string; nameWarning: string | null } | null;
+        }>(CAST_WORKER_PREVIEW_QUERY, castRequestVariables(params.appId, parsed.data));
         const p = res.castWorkerPreview;
         return p && typeof p.name === 'string' ? { kind: 'ok', name: p.name, nameWarning: p.nameWarning ?? null } : FAILED;
       } catch {
