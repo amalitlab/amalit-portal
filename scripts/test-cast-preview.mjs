@@ -119,8 +119,10 @@ async function run({ width, dark }) {
     ['[data-testid="cast-name-preview"]', re.source], { timeout: 5000 },
   );
 
-  // What sits right under the preview region (the help text), measured before anything is typed.
-  const helpTop = () => page.evaluate(() => document.getElementById('castNamePreview').nextElementSibling.getBoundingClientRect().top);
+  // The help text under the Name field, found by its id, measured before anything is typed. A sub-pixel difference is
+  // layout rounding, not movement: the tolerance is a quarter of a pixel (portal#3640).
+  const helpTop = () => page.evaluate(() => document.getElementById('castNameHelp').getBoundingClientRect().top);
+  const HELP_TOLERANCE_PX = 0.25;
   const idleTop = await helpTop();
   // Nothing typed: nothing asked, nothing shown.
   assert.equal((await preview.innerText()).trim(), '', `${label}: no preview before a name is typed`);
@@ -143,7 +145,7 @@ async function run({ width, dark }) {
   for (const typed of ['Steve', 'McKay', 'de Vries']) {
     await page.fill('input[name="name"]', typed);
     await shows(new RegExp(`This worker will be called ${typed}`));
-    assert.equal(await helpTop(), idleTop, `${label}: ${typed} shows its preview without moving the help text`);
+    assert.ok(Math.abs((await helpTop()) - idleTop) <= HELP_TOLERANCE_PX, `${label}: ${typed} shows its preview without moving the help text`);
     assert.ok(!(await preview.innerText()).includes(WARNING), `${label}: ${typed} shows no warning`);
   }
   const last = asked.at(-1);
