@@ -9,8 +9,8 @@ import { fixtureGrant } from "../../routes/app/apps/[appId]/grants/grants.fixtur
 import type { Grant } from "./types";
 
 const now = Date.parse("2026-12-25T12:00:00Z");
-const ended: Grant = { ...fixtureGrant, secretDeletedAt: "2026-12-25T10:00:00Z" } as Grant;
-const live: Grant = { ...fixtureGrant, secretDeletedAt: null } as Grant;
+const ended: Grant = { ...fixtureGrant, secretDeletedAt: "2026-12-25T10:00:00Z" };
+const live: Grant = { ...fixtureGrant, secretDeletedAt: null };
 
 describe("a grant ended by a deleted secret", () => {
   it("is not pending and not signable, though no other stamp is set", () => {

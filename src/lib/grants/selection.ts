@@ -53,6 +53,7 @@ export function selectionOutcome(refs: string[], items: Grant[], now: number): S
     const g = byId.get(ref);
     if (!g) out.elsewhere++;
     else if (g.activatedAt) out.activated++;
+    // An already-activated grant counts as activated whatever ended it later, as it does for revokedAt and holderDepartedAt.
     else if (g.revokedAt || g.holderDepartedAt || g.secretDeletedAt || grantExpired(g, now)) out.ended++;
     else out.pending++;
   }

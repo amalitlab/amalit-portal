@@ -246,14 +246,14 @@
         </dl>
       </div>{/if}
   </div>
-  {#if revokeAction && !shown.secretDeletedAt}<form
+  {#if revokeAction}<form
       method="POST"
       action={revokeAction}
       use:enhance={submit}
     >
       <input type="hidden" name="ref" value={shown.id} />
       <LiveRegion>
-      {#if (returned || actionGrant) && (shown.revokedAt || shown.holderDepartedAt)}<p
+      {#if (returned || actionGrant) && (shown.revokedAt || shown.holderDepartedAt || shown.secretDeletedAt)}<p
           class="mb-2 text-sm"
         >
           {#if shown.revokedAt}
@@ -264,6 +264,12 @@
               : t("grants.revoke.done", "Revoked at {time}.", {
                   time: shown.revokedAt,
                 })}
+          {:else if shown.secretDeletedAt}
+            {t(
+              "grants.revoke.secret-deleted",
+              "No change. Secret deleted at {time}.",
+              { time: shown.secretDeletedAt },
+            )}
           {:else}
             {t(
               "grants.revoke.departed",
@@ -279,7 +285,8 @@
         >
           {refusal}
         </p>{/if}
-      {#if confirming}
+      <!-- portal#3641: a grant ended by a deleted secret offers no Revoke; the form stays only to word the result of a revoke sent before the page knew. -->
+      {#if shown.secretDeletedAt}{:else if confirming}
         <p class="mb-2 text-sm">
           {t(
             "grants.confirm",

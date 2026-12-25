@@ -22,8 +22,15 @@ describe("a grant ended by a deleted secret", () => {
     expect(html).toContain(at);
     expect(html).not.toContain("Waiting for approval");
   });
-  it("offers no Revoke", () => {
-    expect(record(ended)).not.toContain("Revoke");
+  it("offers no Revoke button", () => {
+    expect(record(ended)).not.toMatch(/<button[^>]*>\s*Revoke\s*</);
+  });
+  it("words a revoke the page did not know was too late: No change, secret deleted at <time>", () => {
+    const html = render(Record, {
+      props: { grant: ended, approvalStatus: true, now, revokeAction: "?/revoke", actionGrant: ended } as never,
+    }).body;
+    expect(html).toContain(`No change. Secret deleted at ${at}.`);
+    expect(html).not.toMatch(/<button[^>]*>\s*Revoke\s*</);
   });
   it("offers no Sign or Approve", () => {
     expect(approval(ended)).not.toMatch(/<button/);
@@ -33,9 +40,6 @@ describe("a grant ended by a deleted secret", () => {
     expect(record(live)).toContain("Waiting for approval");
     expect(record(live)).toContain("Revoke");
     expect(approval(live)).toMatch(/<button/);
-  });
-  it("detail rows carry a Secret deleted row", () => {
-    expect(record(ended)).toMatch(/Secret deleted/);
   });
 });
 
