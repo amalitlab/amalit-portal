@@ -18,7 +18,8 @@ const STUBS = {
   '$app/environment': '/src/lib/test/stubs/app-environment.ts',
   '$env/dynamic/public': '/src/lib/test/stubs/env-dynamic-public.ts',
 };
-const MOUNT_RETRYABLE = /Execution context was destroyed|effect_orphan/i;
+// Only the cold-start navigation race is retried; a Svelte error such as effect_orphan is a real failure.
+const MOUNT_RETRYABLE = /Execution context was destroyed/i;
 
 const server = await createServer({
   server: { host: '127.0.0.1', port: 0 },
@@ -57,7 +58,7 @@ async function mount(page, html) {
       await page.addStyleTag({ content: css });
       await page.evaluate(async (h) => {
         await import('/src/lib/test/fixtures/grants-filters-harness.ts');
-        window.__h = h ? window.__hydrateGrantsPage(h) : window.__mountGrantsPage();
+        if (h) window.__hydrateGrantsPage(h); else window.__mountGrantsPage();
       }, html);
       return;
     } catch (e) {
@@ -75,19 +76,21 @@ try {
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', (e) => errors.push(String(e)));
+    // Svelte reports a hydration mismatch through the console, not as a page error.
+    page.on('console', (m) => { if ((m.type() === 'error' || m.type() === 'warning') && !/Download the React|favicon/i.test(m.text())) errors.push(`console ${m.type()}: ${m.text()}`); });
     await mount(page, mode === 'mounted' ? null : ssr);
     // A row is named by the status line it shows: waiting (pending), revoked, approved.
     const rows = () => page.evaluate(() => [...document.querySelectorAll('tbody tr')].map((tr) => (/Waiting for approval/.test(tr.textContent ?? '') ? 'waiting' : /Revoked at/.test(tr.textContent ?? '') ? 'revoked' : /Approved on/.test(tr.textContent ?? '') ? 'approved' : '?')));
-    const choose = async (value) => {
+    const choose = async (value, count) => {
       await page.selectOption('select[aria-label="Show grants on this page"]', value);
-      await page.waitForTimeout(150);
+      await page.waitForFunction((n) => document.querySelectorAll('tbody tr').length === n, count, { timeout: 5000 }).catch(() => {});
     };
     assert.deepEqual(await rows(), ['waiting', 'revoked', 'approved', 'waiting'], `${mode}: all`);
-    await choose('pending');
+    await choose('pending', 2);
     assert.deepEqual(await rows(), ['waiting', 'waiting'], `${mode}: pending`);
-    await choose('mine');
+    await choose('mine', 1);
     assert.deepEqual(await rows(), ['approved'], `${mode}: mine`);
-    await choose('all');
+    await choose('all', 4);
     assert.deepEqual(await rows(), ['waiting', 'revoked', 'approved', 'waiting'], `${mode}: all again`);
     assert.deepEqual(errors, [], `${mode}: no page errors`);
     await context.close();

@@ -80,6 +80,12 @@ describe("a row ended by a late revoke leaves the selection (#3668)", () => {
     expect(root.textContent).toContain("1 selected");
     expect(root.textContent).not.toContain("2 selected");
   });
+  it("ticked first, then a revoke that went through: only the other row stays selected", async () => {
+    const root = twoPending();
+    ticks(root).forEach(tick);
+    await revokeWith(root, { ...fixtureGrant, revokedAt: "2026-11-12T11:59:00Z" });
+    expect(root.textContent).toContain("1 selected");
+  });
   it("the sign request carries only the row still pending", async () => {
     const root = twoPending();
     ticks(root).forEach(tick);

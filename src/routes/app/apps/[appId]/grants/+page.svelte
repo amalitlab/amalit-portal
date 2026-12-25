@@ -674,11 +674,10 @@
                 ...rowUpdates,
                 [g.id]: { grant: g, alreadyRevoked },
               };
-              // portal#3668: an ended row leaves the selection, so it is neither counted nor sent.
-              if (selected[g.id] && !grantPending(g)) {
-                const { [g.id]: _ended, ...rest } = selected;
-                selected = rest;
-              }
+              // portal#3668: an ended row (a stamp the answer carries: revoked, departed, activated, secret deleted) leaves the
+              // selection. signableIds already keeps it out of the count and the request; this keeps the ticked state honest too.
+              if (selected[g.id] && !grantPending(g))
+                selected = Object.fromEntries(Object.entries(selected).filter(([id]) => id !== g.id));
             }
           }}
           locked={creating || reading}
