@@ -2,7 +2,7 @@
   hadron-portal#2134 — the signed-in person's own grants across Apps.
 
   The user wants to see what they have been granted, and where.
-  Facts only, as the server returns them: `allows` and the timestamps. No state
+  Facts only, as the server returns them: `allows` and the timestamps (revoked and secret deleted are separate ones). No state
   label is derived (the server has none), and no signature or ceremony fields
   are shown (display conditions 1 and 2 on the issue).
 -->
@@ -84,6 +84,8 @@
     { accessorFn: (g) => ms(g.activatedAt), id: 'activatedAt', header: t('grants.mine.col.activated', 'Activated'), size: 150 },
     { accessorFn: (g) => ms(g.startsAt), id: 'startsAt', header: t('grants.mine.col.starts', 'Starts'), size: 150 },
     { accessorFn: (g) => g.revokedAt && ms(g.revokedAt), id: 'revokedAt', header: t('grants.mine.col.revoked', 'Revoked'), size: 150 },
+    // portal#3661: a state of its own (hrn:node:hadronmemory.com:specs:cor:acl:140:03): nobody revoked it; its secret was deleted. Shown as a fact, never as "Revoked".
+    { accessorFn: (g) => g.secretDeletedAt && ms(g.secretDeletedAt), id: 'secretDeletedAt', header: t('grants.mine.col.secret-deleted', 'Secret deleted'), size: 150 },
   ];
 
   const fmt: Record<string, (v: unknown) => string> = {
@@ -92,6 +94,7 @@
     startsAt: (v) => (v == null ? '' : shortDate(v as number)),
     expiresAt: (v) => (v == null ? '' : shortDate(v as number)),
     revokedAt: (v) => (v == null ? '' : shortDate(v as number)),
+    secretDeletedAt: (v) => (v == null ? '' : shortDate(v as number)),
   };
 
   const table = createSvelteTable<MyGrant>({
@@ -114,7 +117,7 @@
     initialState: {
       pagination: { pageIndex: 0, pageSize: 20 },
       // The page answers "are my grants in effect?": the rest is one toggle away.
-      columnVisibility: { createdAt: false, activatedAt: false, startsAt: false, revokedAt: false },
+      columnVisibility: { createdAt: false, activatedAt: false, startsAt: false, revokedAt: false, secretDeletedAt: false },
     },
   });
 </script>

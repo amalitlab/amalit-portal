@@ -130,8 +130,9 @@
     };
   };
 
-  // portal#3641: a grant ended by a deleted secret offers no Revoke. Its form is rendered only to word a revoke that was sent
-  // before the page knew ("No change. Secret deleted at ..."), so no empty form is left for the others.
+  // portal#3641: a grant ended by a deleted secret offers no Revoke. Its form is rendered only while there is a result of
+  // that form to word (the one just returned, or the page's own action result): a revoke sent before the page knew gets
+  // "No change. Secret deleted at ...", and any other answer keeps its line. No empty form is left for the other grants.
   const revokeOffered = $derived(!shown.secretDeletedAt);
   const described = $derived(isDescribed(shown));
   const words = $derived(describedWords(shown));

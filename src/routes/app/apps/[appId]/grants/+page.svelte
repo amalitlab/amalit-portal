@@ -680,7 +680,7 @@
             : `?/revoke&offset=${data.offset}`}
         />
         <GrantApproval
-          grant={c.row.original}
+          grant={rowUpdates[c.row.original.id]?.grant ?? c.row.original}
           enabled={data.signing}
           {now}
           offset={data.offset}
