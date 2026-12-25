@@ -130,6 +130,9 @@
     };
   };
 
+  // portal#3641: a grant ended by a deleted secret offers no Revoke. Its form is rendered only to word a revoke that was sent
+  // before the page knew ("No change. Secret deleted at ..."), so no empty form is left for the others.
+  const revokeOffered = $derived(!shown.secretDeletedAt);
   const described = $derived(isDescribed(shown));
   const words = $derived(describedWords(shown));
   const facts = $derived([
@@ -246,7 +249,7 @@
         </dl>
       </div>{/if}
   </div>
-  {#if revokeAction}<form
+  {#if revokeAction && (revokeOffered || returned || actionGrant)}<form
       method="POST"
       action={revokeAction}
       use:enhance={submit}
@@ -285,8 +288,7 @@
         >
           {refusal}
         </p>{/if}
-      <!-- portal#3641: a grant ended by a deleted secret offers no Revoke; the form stays only to word the result of a revoke sent before the page knew. -->
-      {#if shown.secretDeletedAt}{:else if confirming}
+      {#if revokeOffered && confirming}
         <p class="mb-2 text-sm">
           {t(
             "grants.confirm",
@@ -309,7 +311,7 @@
             >{t("grants.revoke", "Revoke")}</button
           >
         </div>
-      {:else}<button
+      {:else if revokeOffered}<button
           type="submit"
           disabled={locked}
           bind:this={revokeButton}

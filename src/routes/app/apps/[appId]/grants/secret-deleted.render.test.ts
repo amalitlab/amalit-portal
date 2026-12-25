@@ -32,6 +32,14 @@ describe("a grant ended by a deleted secret", () => {
   it("offers no Revoke button", () => {
     expect(record(ended)).not.toMatch(/<button[^>]*>\s*Revoke\s*</);
   });
+  it("renders no form at all for a grant ended this way, until a late revoke result has to be worded", () => {
+    expect(record(ended)).not.toContain("<form");
+    const late = render(Record, {
+      props: { grant: ended, approvalStatus: true, now, revokeAction: "?/revoke", actionGrant: ended } as never,
+    }).body;
+    expect(late).toContain("<form");
+    expect(late).not.toMatch(/type="submit"/);
+  });
   it("words a revoke the page did not know was too late: No change, secret deleted at <time>", () => {
     const html = render(Record, {
       props: { grant: ended, approvalStatus: true, now, revokeAction: "?/revoke", actionGrant: ended } as never,
