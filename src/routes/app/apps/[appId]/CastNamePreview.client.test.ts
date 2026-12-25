@@ -204,7 +204,11 @@ describe('the cast preview (portal#3308)', () => {
     stubFetch((u) => serverFor(u.searchParams.get('name')!));
     const { m } = await mountPreview({ name: '' });
     const region = m.target.querySelector('[data-testid="cast-name-preview"]')!;
-    expect(region.className).toMatch(/\bmin-h-5\b/);
+    // The region's own margin is dropped while it is idle (idle:m-0) and returns with the text, so the gap above the
+    // line is padding inside the reserve: one 20px line plus 4px, which is what the shown line takes.
+    expect(region.className).toMatch(/\bmin-h-6\b/);
+    expect(region.className).toMatch(/\bpt-1\b/);
+    expect(region.className).not.toMatch(/\bmt-1\b/);
   });
 
   it('is the region the Name field is described by', async () => {
