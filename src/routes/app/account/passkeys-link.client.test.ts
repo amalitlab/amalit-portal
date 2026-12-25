@@ -37,14 +37,16 @@ describe('account page — Passkeys section (portal#1022)', () => {
     expect(m.target.querySelector('[data-testid="passkeys-register-link"]')).toBeNull();
   });
 
-  it('links to the server-hosted registration page, in its own tab, once the answer lands', async () => {
+  it('links to the server-hosted registration page, in the same tab, once the answer lands', async () => {
     const m = mountAccount(Promise.resolve('https://server.example/passkeys/register'));
     await tick();
     const link = m.target.querySelector<HTMLAnchorElement>('[data-testid="passkeys-register-link"]');
     expect(link).not.toBeNull();
     expect(link!.getAttribute('href')).toBe('https://server.example/passkeys/register');
-    expect(link!.target).toBe('_blank');
-    expect(link!.rel).toBe('noopener');
+    // portal#3673: the server page's Cancel returns to /app/account, so a new tab left two account tabs. Same tab: no target, no rel.
+    expect(link!.hasAttribute('target')).toBe(false);
+    expect(link!.hasAttribute('rel')).toBe(false);
+    expect(link!.textContent).not.toMatch(/new tab/i);
     expect(m.target.querySelector('[data-testid="passkeys-section"]')).not.toBeNull();
   });
 
