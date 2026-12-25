@@ -55,7 +55,8 @@ async function refuse(d: HTMLElement, message: Record<string, unknown>) {
   const answered = await superValidate({ _kind: 'revokeUserApiKey', id: 'live' }, zod4(revokeUserApiKeySchema));
   const data = { form: { ...answered, message } };
   // What the browser does with a refusal: superforms takes the message, and kit hands the action data to the page as `form`.
-  await submitEnhancedWithResult(d.querySelector('form')!, { type: 'failure', status: 403, data });
+  // `update` is kit's own step: it resets focus to <body> after an action, and the Confirm that held it is about to go disabled.
+  await submitEnhancedWithResult(d.querySelector('form')!, { type: 'failure', status: 403, data }, { update: async () => { (document.activeElement as HTMLElement | null)?.blur(); } });
   pageProps!.form = data;
   await tick(3);
 }
@@ -68,6 +69,7 @@ describe('portal#3644: a read-only refusal of a revoke', () => {
     const region0 = d.querySelector('[data-testid="revoke-read-only-region"]');
     expect(region0, 'the live region is there before any refusal, empty').not.toBeNull();
     expect(region0?.textContent?.trim()).toBe('');
+    yes().focus();
     await refuse(d, { type: 'error', text: impersonationReadOnlySentence(), readOnly: true });
     const sentence = d.querySelector('[data-testid="revoke-read-only"]');
     expect(sentence?.textContent?.trim()).toBe(impersonationReadOnlySentence());
