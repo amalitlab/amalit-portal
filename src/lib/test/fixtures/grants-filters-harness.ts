@@ -36,7 +36,8 @@ window.__mountGrantsPage = () => {
 window.__hydrateGrantsPage = (html: string) => {
   stubRoute();
   const target = mountPoint();
-  target.innerHTML = html;
+  // The server render's own markup (trusted, ours), parsed without running anything; the page then takes it over in place.
+  target.replaceChildren(...new DOMParser().parseFromString(html, 'text/html').body.childNodes);
   const app = hydrate(Page as never, { target, props: { data: grantsFilterData(), form: null } as never });
   return { unmount: () => { void unmount(app); target.remove(); } };
 };
