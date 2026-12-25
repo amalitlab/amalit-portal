@@ -1,7 +1,6 @@
 import type { BoardFilter } from './status';
 import type { TaskView } from './views';
 import type { BoardNarrow } from './narrow';
-import { isBoardDefaultSort } from './board-sort';
 import type { ServerSort } from '$lib/table/server-sort';
 
 /** The server measures trimmed text in JavaScript UTF-16 code units. */
@@ -18,8 +17,8 @@ export function taskBoardHref(basePath: string, filter: BoardFilter, text: strin
   if (narrow?.unresolved) params.set('unresolved', '1');
   if (narrow?.owner) params.set('owner', narrow.owner);
   if (narrow?.assignee) params.set('assignee', narrow.assignee);
-  // portal#3340: the reader's sort rides along every link; the default stays out of the URL.
-  if (sort && !isBoardDefaultSort(sort)) { params.set('sort', sort.id); params.set('dir', sort.desc ? 'desc' : 'asc'); }
+  // portal#3340: the reader's sort rides along every link. Callers pass only a sort the reader chose, never the default shown.
+  if (sort) { params.set('sort', sort.id); params.set('dir', sort.desc ? 'desc' : 'asc'); }
   if (page > 1) params.set('page', String(page));
   return `${basePath}/tasks${params.size ? `?${params}` : ''}`;
 }

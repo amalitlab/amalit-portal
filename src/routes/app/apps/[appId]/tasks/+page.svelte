@@ -4,7 +4,7 @@
   import TabRow from '$lib/components/TabRow.svelte';
   import { untrack } from 'svelte';
   import { TASK_SEARCH_MAX, taskBoardHref } from '$lib/agent-tasks/search';
-  import { BOARD_DEFAULT_SORT, BOARD_SORT_COLUMNS, isBoardDefaultSort } from '$lib/agent-tasks/board-sort';
+  import { BOARD_DEFAULT_SORT, BOARD_SORT_COLUMNS } from '$lib/agent-tasks/board-sort';
   import { createServerSort } from '$lib/table/serverSort.svelte';
   import { overdueApplies, unresolvedApplies, type BoardNarrow } from '$lib/agent-tasks/narrow';
   import { BOARD_PAGE_SIZE } from '$lib/agent-tasks/paging';
@@ -150,11 +150,13 @@
   ];
   // portal#3340: Status, Task, Start by, Finish by, Updated and Created sort on the server, so page 1 is the true first
   // page of the whole board; the other columns are computed or joined here and sort the page.
-  const served = $derived(data.sort ?? BOARD_DEFAULT_SORT);
+  // The sort the reader chose, or null: the header shows the default (updated, newest first) when there is none.
+  const served = $derived(data.sortAsked === false || !data.sort ? null : data.sort);
   const serverSort = createServerSort({
     columns: BOARD_SORT_COLUMNS,
-    served: () => (isBoardDefaultSort(served) ? null : served),
+    served: () => served,
     fallback: BOARD_DEFAULT_SORT,
+    atPosition: () => pageNo > 1,
     href: (next) => taskBoardHref(basePath, data.filter, data.text ?? '', 'board', narrow, 1, next),
   });
   const table = createSvelteTable<BoardRow>({
@@ -351,7 +353,7 @@
     <form method="GET" action="{basePath}/tasks" data-sveltekit-reload onsubmit={submitSearch} class="flex min-w-0 flex-wrap items-end gap-2" aria-label={t('app.tasks.search.form', 'Search tasks')}>
       <input type="hidden" name="status" value={data.filter} />
       <input type="hidden" name="view" value="board" />
-      {#if !isBoardDefaultSort(served)}
+      {#if served}
         <!-- A search is a new GET: the reader's sort rides along. -->
         <input type="hidden" name="sort" value={served.id} />
         <input type="hidden" name="dir" value={served.desc ? 'desc' : 'asc'} />

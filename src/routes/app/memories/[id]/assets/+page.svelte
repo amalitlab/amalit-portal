@@ -15,7 +15,7 @@
   import AssetTable from '$lib/components/assets/AssetTable.svelte';
   import AssetUploadButton from '$lib/components/assets/AssetUploadButton.svelte';
   import { t } from '$lib/i18n/t';
-import { withServerSort } from '$lib/table/server-sort';
+  import { withServerSort } from '$lib/table/server-sort';
   import { MEMORY_ASSETS_DEP } from '$lib/assets/deps';
   import { canUploadToMemory } from '$lib/assets/can-upload';
   import type { PageData } from './$types';

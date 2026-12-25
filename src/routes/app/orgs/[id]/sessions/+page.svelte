@@ -119,6 +119,7 @@
     columns: SESSION_SORT_COLUMNS,
     served: () => data.sort,
     fallback: { id: 'startedAt', desc: true },
+    atPosition: () => (data.pageNum ?? 1) > 1,
     href: (next) => withServerSort(`/app/orgs/${org.id}/sessions`, next),
   });
 

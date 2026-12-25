@@ -232,7 +232,7 @@
 
   let globalFilter = $state('');
 
-  const serverSort = createServerSort({ columns: WORKLOG_SORT_COLUMNS, served: () => sort, fallback: { id: 'at', desc: true }, href: (next) => sortHref(next) });
+  const serverSort = createServerSort({ columns: WORKLOG_SORT_COLUMNS, served: () => sort, fallback: { id: 'at', desc: true }, href: (next) => sortHref(next), atPosition: () => (serverPage?.offset ?? 0) > 0 });
 
   const table = createSvelteTable<TeamWorkItem>({
     get data() {

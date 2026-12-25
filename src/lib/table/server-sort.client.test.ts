@@ -103,7 +103,7 @@ describe('the task board header', () => {
   });
 
   it('the Next link keeps the sort', async () => {
-    const m = await board({ sort: { id: 'title', desc: false } });
+    const m = await board({ sort: { id: 'title', desc: false }, sortAsked: true });
     const next = [...m.target.querySelectorAll('a')].find((a) => /^Next page/.test(a.textContent?.trim() ?? ''))!;
     expect(next.getAttribute('href')).toBe('/app/apps/app-1/tasks?status=all&sort=title&dir=asc&page=3');
   });

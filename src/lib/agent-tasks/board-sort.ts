@@ -15,4 +15,3 @@ export const BOARD_SORT_COLUMNS: SortColumns = {
 /** The board's order when the reader chose none: updated, newest first. Sent explicitly: the server's own default is newest CREATED. */
 export const BOARD_DEFAULT_SORT: ServerSort = { id: 'updated', desc: true };
 
-export const isBoardDefaultSort = (sort: ServerSort | null | undefined) => !sort || (sort.id === BOARD_DEFAULT_SORT.id && sort.desc === BOARD_DEFAULT_SORT.desc);

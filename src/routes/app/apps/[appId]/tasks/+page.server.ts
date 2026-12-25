@@ -30,13 +30,15 @@ import type { Actions, PageServerLoad } from './$types';
 export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
   const client = gqlClient(locals.token);
   const view = parseTaskView(url.searchParams.get('view'));
+  // portal#3340: the sort the server sorts by; a column it cannot sort is not in the URL's reach, the default stands.
+  // `sortAsked`: the link carried one (the reader chose it), as against the default shown when it carries none.
+  const askedSort = parseServerSort(url.searchParams, BOARD_SORT_COLUMNS);
+  const sort = askedSort ?? BOARD_DEFAULT_SORT;
   const text = (url.searchParams.get('text') ?? '').trim();
   const filter = parseBoardFilter(url.searchParams.get('status'));
   const { narrow, overdueDropped, unresolvedDropped } = parseNarrow(url.searchParams, filter);
   const alarmFilter = parseAlarmFilter(url.searchParams.get('alarms'));
   // portal#3092: a positive whole number, else the first page. A blank value is canonicalized below.
-  // portal#3340: the sort the server sorts by; a column it cannot sort is not in the URL's reach, the default stands.
-  const sort = parseServerSort(url.searchParams, BOARD_SORT_COLUMNS) ?? BOARD_DEFAULT_SORT;
   const askedPage = /^[1-9]\d{0,5}$/.test(url.searchParams.get('page') ?? '') ? Number(url.searchParams.get('page')) : 1;
 
   // The App's header comes first and alone: a missing App is a 404 whatever
@@ -92,6 +94,9 @@ export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
     unresolved: narrow.unresolved,
     unresolvedDropped,
     boardPageSize: BOARD_PAGE_SIZE,
+    // On every view's data, so a link back to the board from another view keeps the sort.
+    sort,
+    sortAsked: askedSort !== null,
     alarmPaging: null as { previousHref: string | null; nextHref: string | null } | null,
     loadedAt: new Date().toISOString(),
     // §8: a non-participant who is impersonating is told whose view it is.
@@ -140,7 +145,7 @@ export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
     await parent();
     throw redirect(303, canonical.pathname + canonical.search);
   }
-  return { ...base, board, sort, candidates, roster: null, composition: null, alarms: null, refs: {} as TaskRefs };
+  return { ...base, board, candidates, roster: null, composition: null, alarms: null, refs: {} as TaskRefs };
 };
 
 

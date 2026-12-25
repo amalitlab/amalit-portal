@@ -10,7 +10,7 @@
   import { invalidate } from '$app/navigation';
   import AssetTable from '$lib/components/assets/AssetTable.svelte';
   import { t } from '$lib/i18n/t';
-import { withServerSort } from '$lib/table/server-sort';
+  import { withServerSort } from '$lib/table/server-sort';
   import { ALL_ASSETS_DEP } from '$lib/assets/deps';
   import { ASSET_TABS, type AssetTab } from '$lib/assets/tabs';
   import type { PageData } from './$types';

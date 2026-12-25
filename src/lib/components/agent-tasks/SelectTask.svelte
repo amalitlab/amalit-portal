@@ -31,7 +31,7 @@
   // a lookup, or a failed lookup into a page read. `failed` IS this being set, so clearing one clears the other.
   type PickerRequest = { kind: 'exact'; ref: string } | { kind: 'page'; offset: number };
   // portal#3340: the picker's Task and Status headers sort the whole list on the server, so Load more continues it in
-  // that order; Handle is computed here and sorts what is loaded. Reset with the list when the dialog reopens.
+  // that order; Handle is computed here and sorts what is loaded. It resets with the list when the dialog reopens.
   let sort = $state<ServerSort | null>(null);
   const serverSort = createServerSort({
     columns: TASK_PICKER_SORT_COLUMNS,
@@ -51,6 +51,7 @@
   const table = createSvelteTable<TaskChoice>({
     get data() { return shown; }, columns,
     get manualSorting() { return serverSort.manualSorting; },
+    enableMultiSort: false,
     onSortingChange: (u) => serverSort.onSortingChange(u),
     state: { get globalFilter() { return query; }, get sorting() { return serverSort.sorting; } },
     onGlobalFilterChange: (u) => { query = typeof u === 'function' ? u(query) : u; },
@@ -99,6 +100,8 @@
       generation++;
       items = []; exactItems = []; offset = 0; hasMore = true; pending = false; failedRequest = null;
       repeated = false; query = ''; exact = ''; exactDone = false;
+      // A dialog that reopens starts from the server's own order.
+      sort = null; serverSort.reset();
       if (visible && key) void read();
     });
     return () => { generation++; };
