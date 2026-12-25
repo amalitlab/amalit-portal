@@ -95,8 +95,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   const passkeysUrl = capabilities.then(
     // The path is the server's own registration route (hadron-server
     // src/api/ceremonyClientPages.ts) — the portal links to it, it does not
-    // own it. A configured base may legitimately end in a slash, so join with
-    // exactly one separator (Dorian's BLIND P3 on #1860).
+    // own it. `passkeyRegisterUrl` builds the address, including the one-separator join.
     (caps) => caps.has('passkey-registration')
       ? passkeyRegisterUrl('account')
       : null,

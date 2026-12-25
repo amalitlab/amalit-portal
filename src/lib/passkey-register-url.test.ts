@@ -3,7 +3,8 @@
  * from a FIXED list and never a URL. The portal passes one of those two values and nothing else, so no open redirect is
  * introduced (hrn:node:hadronmemory.com:specs:cor:aut:040:02 keeps registration on the page the platform server hosts).
  */
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { env } from '$env/dynamic/public';
 import { passkeyRegisterUrl } from './passkey-register-url';
 
 describe('passkeyRegisterUrl', () => {
@@ -21,7 +22,17 @@ describe('passkeyRegisterUrl', () => {
       expect(url, String(v)).not.toContain('evil');
     }
   });
-  it('keeps one separator before the path when the configured base ends in a slash', () => {
-    expect(passkeyRegisterUrl('account')).not.toMatch(/\/\/passkeys/);
+  describe('the configured base ends in a slash (portal#3673: this used to be asserted without ever setting one)', () => {
+    const before = env.PUBLIC_SERVER_URL;
+    afterEach(() => { if (before === undefined) Reflect.deleteProperty(env, 'PUBLIC_SERVER_URL'); else env.PUBLIC_SERVER_URL = before; });
+    it.each(['https://srv.example/', 'https://srv.example///'])('%s: exactly one separator before the path', (base) => {
+      env.PUBLIC_SERVER_URL = base;
+      expect(passkeyRegisterUrl('account')).toBe('https://srv.example/passkeys/register?return=account');
+      expect(passkeyRegisterUrl('action')).toBe('https://srv.example/passkeys/register?return=action');
+    });
+    it('a base with no slash gives the same address', () => {
+      env.PUBLIC_SERVER_URL = 'https://srv.example';
+      expect(passkeyRegisterUrl('account')).toBe('https://srv.example/passkeys/register?return=account');
+    });
   });
 });
