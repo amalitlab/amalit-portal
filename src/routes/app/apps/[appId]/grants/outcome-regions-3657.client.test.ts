@@ -44,6 +44,7 @@ describe("the page-level error region keeps its `current` guard (item 1)", () =>
     (mounted.instance.setData as (d: unknown) => void)(grantsFixture(true));
     await tick(2);
     expect(region(mounted.target, "page-error-region")).toBe(r);
+    expect(r.textContent).toContain(error);
   });
 });
 
@@ -90,6 +91,7 @@ describe("an earlier-grant row (RevokeEarlier)", () => {
     flushSync();
     expect(region(mounted.target, "earlier-stale-region")).toBe(before);
     expect(before.textContent).toContain("may be out of date");
+    expect(mounted.target.querySelectorAll('[role="alert"]')).toHaveLength(0);
   });
 });
 
@@ -108,5 +110,6 @@ describe("a selection refusal (GrantSelection)", () => {
     flushSync();
     expect(region(root, "selection-error-region")).toBe(before);
     expect(before.textContent).toContain("A selection can name at most 7 grants.");
+    expect(root.querySelectorAll('[data-testid="selection-error-region"] [role="alert"], [data-testid="selection-error-region"][role="alert"]')).toHaveLength(0);
   });
 });
