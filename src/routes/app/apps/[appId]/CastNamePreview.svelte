@@ -14,7 +14,7 @@
 -->
 <script lang="ts">
   import LiveRegion from '$lib/components/LiveRegion.svelte';
-  import { t } from '$lib/i18n/t';
+  import { splitAt, t } from '$lib/i18n/t';
 
   let { appId, agentId, name, reporting, reportsTo }: {
     appId: string;
@@ -74,14 +74,17 @@
   });
 </script>
 
-<LiveRegion data-testid="cast-name-preview" class="mt-1">
+<!-- One line plus its 4px gap is reserved (min-h-6, pt-1: LiveRegion drops its margin while idle, so the gap is padding) so the help text under the field does not jump when a preview without a warning appears (portal#3632); a warning adds a second line by design;
+     the Name input names this region in its aria-describedby. -->
+<LiveRegion id="castNamePreview" data-testid="cast-name-preview" class="min-h-6 pt-1">
   {#if shown && shown.forName === typedName}
+    {@const [before, after] = splitAt(t('app.staff.cast.preview.name', 'This worker will be called {name}'), 'name')}
     <p class="text-sm text-zinc-900 dark:text-white">
-      {t('app.staff.cast.preview.name', 'This worker will be called')}
-      <span class="font-medium break-all" translate="no">{shown.name}</span>
+      {before}<span class="font-medium break-all" translate="no">{shown.name}</span>{after}
     </p>
     {#if shown.warning}
-      <p class="mt-1 text-xs text-amber-800 dark:text-amber-200">{shown.warning}</p>
+      <!-- The server's words stay as it sent them; "Note:" keeps the warning from being colour alone. -->
+      <p class="mt-1 text-xs text-amber-800 dark:text-amber-200">{t('app.staff.cast.preview.note', 'Note:')} {shown.warning}</p>
     {/if}
   {/if}
 </LiveRegion>

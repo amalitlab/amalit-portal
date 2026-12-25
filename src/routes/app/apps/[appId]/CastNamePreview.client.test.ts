@@ -92,9 +92,8 @@ describe('the cast preview (portal#3308)', () => {
 
   it('sends the cast\'s agent, name and team choice', async () => {
     const calls = stubFetch((u) => serverFor(u.searchParams.get('name')!));
-    const { m } = await mountPreview({ name: 'steve', reporting: 'head', reportsTo: 'w9' });
+    await mountPreview({ name: 'steve', reporting: 'head', reportsTo: 'w9' });
     await settle();
-    expect(m).toBeTruthy();
     expect(calls).toHaveLength(1);
     expect(calls[0]!.pathname).toBe('/app/apps/a1/cast-preview');
     expect(Object.fromEntries(calls[0]!.searchParams)).toStrictEqual({ agentId: 'ag1', name: 'steve', reporting: 'head', reportsTo: 'w9' });
@@ -175,10 +174,45 @@ describe('the cast preview (portal#3308)', () => {
     stubFetch(() => slow);
     const { m } = await mountPreview({ name: 'steve' });
     await vi.advanceTimersByTimeAsync(600);
+    // The component is mounted and asking (the answer is still in flight) before it is torn down.
+    expect(m.target.querySelector('[data-testid="cast-name-preview"]')).not.toBeNull();
     m.unmount();
     mounted.length = 0;
     release({ kind: 'ok', name: 'steve', nameWarning: WARNING });
     await vi.advanceTimersByTimeAsync(10);
     expect(document.body.textContent).not.toContain('This worker will be called');
+  });
+
+  // portal#3632
+  it('keeps the name in its own translate=no span inside one sentence', async () => {
+    stubFetch((u) => serverFor(u.searchParams.get('name')!));
+    const { m } = await mountPreview({ name: 'Steve' });
+    await settle();
+    const span = m.target.querySelector('[data-testid="cast-name-preview"] span[translate="no"]');
+    expect(span?.textContent).toBe('Steve');
+    expect(text(m)).toBe('This worker will be called Steve');
+  });
+
+  it('marks the server warning with a leading Note so it is not colour alone, and leaves its words as the server sent them', async () => {
+    stubFetch(() => ({ kind: 'ok', name: 'steve', nameWarning: WARNING }));
+    const { m } = await mountPreview({ name: 'steve' });
+    await settle();
+    expect(text(m)).toContain(`Note: ${WARNING}`);
+  });
+
+  it('reserves the name line while empty, so the help text under it does not jump', async () => {
+    stubFetch((u) => serverFor(u.searchParams.get('name')!));
+    const { m } = await mountPreview({ name: '' });
+    const region = m.target.querySelector('[data-testid="cast-name-preview"]')!;
+    // The region's own margin is dropped while it is idle (idle:m-0) and returns with the text, so the gap above the
+    // line is padding inside the reserve: one 20px line plus 4px, which is what the shown line takes.
+    expect(region.className).toMatch(/\bmin-h-6\b/);
+    expect(region.className).toMatch(/\bpt-1\b/);
+    expect(region.className).not.toMatch(/\bmt-1\b/);
+  });
+
+  it('is the region the Name field is described by', async () => {
+    const { m } = await mountPreview({ name: '' });
+    expect(m.target.querySelector('#castNamePreview')).toBe(m.target.querySelector('[data-testid="cast-name-preview"]'));
   });
 });

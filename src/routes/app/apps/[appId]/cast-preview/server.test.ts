@@ -74,13 +74,14 @@ describe('GET /app/apps/[appId]/cast-preview (portal#3308)', () => {
   });
 
   it('sends exactly what the cast sends, instruction included (the cast sends none)', async () => {
-    for (const data of [
-      { agentId: 'ag1', name: 'Steve', reporting: 'none' as const, reportsTo: '' },
-      { agentId: 'ag1', name: 'Steve', reporting: 'head' as const, reportsTo: 'w9' },
-    ]) {
+    for (const [data, literal] of [
+      [{ agentId: 'ag1', name: 'Steve', reporting: 'none' as const, reportsTo: '' }, { appRef: 'a1', agentRef: 'ag1', name: 'Steve', noTeam: true }],
+      [{ agentId: 'ag1', name: 'Steve', reporting: 'head' as const, reportsTo: 'w9' }, { appRef: 'a1', agentRef: 'ag1', name: 'Steve', reportsTo: 'w9' }],
+    ] as const) {
       h.requests.length = 0;
       await get({ agentId: data.agentId, name: data.name, reporting: data.reporting, reportsTo: data.reportsTo });
       expect(h.requests[0]!.variables).toStrictEqual(castRequestVariables('a1', data));
+      expect(h.requests[0]!.variables).toStrictEqual(literal);
       expect('instruction' in h.requests[0]!.variables).toBe(false);
     }
   });
