@@ -24,6 +24,7 @@
     "test:apply-agent-tickers-focus": "node scripts/test-apply-agent-tickers-focus.mjs",
     "test:cast-submit-focus": "node scripts/test-cast-submit-focus.mjs",
     "test:cast-preview": "node scripts/test-cast-preview.mjs",
+    "test:grants-filters": "node scripts/test-grants-filters.mjs",
     "test:nodes-tab-lazy": "node scripts/test-nodes-tab-lazy.mjs",
     "test:tree-pinned-tab": "node scripts/test-tree-pinned-tab.mjs",
     "test:task-findings-dispositions-layout": "node scripts/test-task-findings-dispositions-layout.mjs",

@@ -34,6 +34,7 @@
   import {
     grantMatches,
     grantActorRefs,
+    grantPending,
     grantSignable,
     type GrantPageFilter,
   } from "$lib/grants/approval";
@@ -468,7 +469,9 @@
   });
   // The grants the person can SEE: the page filter and the table's search both narrow it, so Select all
   // never counts or sends a row that is hidden (portal#2648 blind review).
-  const signableIds = $derived(selectionOn ? table.getRowModel().rows.map((r) => r.original).filter((g) => grantSignable(g, now)).map((g) => g.id) : []);
+  // portal#3668: a row's latest grant is the one a revoke answered with, so a row the server just ended is not signable here.
+  const latest = (g: Grant) => rowUpdates[g.id]?.grant ?? g;
+  const signableIds = $derived(selectionOn ? table.getRowModel().rows.map((r) => latest(r.original)).filter((g) => grantSignable(g, now)).map((g) => g.id) : []);
   const created = $derived(
     form &&
       "grant" in form &&
@@ -666,11 +669,16 @@
               ? form.grant
               : null)}
           onresult={(g, alreadyRevoked) => {
-            if (g.appId === data.app.id)
+            if (g.appId === data.app.id) {
               rowUpdates = {
                 ...rowUpdates,
                 [g.id]: { grant: g, alreadyRevoked },
               };
+              // portal#3668: an ended row (a stamp the answer carries: revoked, departed, activated, secret deleted) leaves the
+              // selection. signableIds already keeps it out of the count and the request; this keeps the ticked state honest too.
+              if (selected[g.id] && !grantPending(g))
+                selected = Object.fromEntries(Object.entries(selected).filter(([id]) => id !== g.id));
+            }
           }}
           locked={creating || reading}
           {ownershipEpoch}
@@ -680,7 +688,7 @@
             : `?/revoke&offset=${data.offset}`}
         />
         <GrantApproval
-          grant={rowUpdates[c.row.original.id]?.grant ?? c.row.original}
+          grant={latest(c.row.original)}
           enabled={data.signing}
           {now}
           offset={data.offset}
