@@ -22,6 +22,13 @@ describe("a grant ended by a deleted secret", () => {
     expect(html).toContain(at);
     expect(html).not.toContain("Waiting for approval");
   });
+  it("an approved grant whose secret is deleted later reads Secret deleted, not Approved, and offers no Revoke", () => {
+    const approvedThenEnded = { ...ended, activatedAt: "2026-12-24T09:00:00Z", allows: false };
+    const html = record(approvedThenEnded);
+    expect(html).toContain("Secret deleted at");
+    expect(html).not.toContain("Approved on");
+    expect(html).not.toMatch(/<button[^>]*>\s*Revoke\s*</);
+  });
   it("offers no Revoke button", () => {
     expect(record(ended)).not.toMatch(/<button[^>]*>\s*Revoke\s*</);
   });
