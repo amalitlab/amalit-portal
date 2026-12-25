@@ -81,6 +81,11 @@ describe('GET /app/apps/[appId]/cast-preview (portal#3308)', () => {
       h.requests.length = 0;
       await get({ agentId: data.agentId, name: data.name, reporting: data.reporting, reportsTo: data.reportsTo });
       expect(h.requests[0]!.variables).toStrictEqual(castRequestVariables('a1', data));
+      expect(h.requests[0]!.variables).toStrictEqual(
+        data.reporting === 'none'
+          ? { appRef: 'a1', agentRef: 'ag1', name: 'Steve', noTeam: true }
+          : { appRef: 'a1', agentRef: 'ag1', name: 'Steve', reportsTo: 'w9' },
+      );
       expect('instruction' in h.requests[0]!.variables).toBe(false);
     }
   });
