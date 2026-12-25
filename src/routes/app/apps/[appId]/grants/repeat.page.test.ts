@@ -14,21 +14,21 @@ const NOTICE = "a pending grant for the same holder, action and values already e
 
 describe("the result of create and askRead", () => {
   it.each(["create", "askRead"])("%s: says an earlier pending grant was returned, and not that one was created", (operation) => {
-    const html = draw({ ...returned, operation, existingTermsStand: true });
+    const html = draw({ ...returned, operation, repeatedWithOtherTerms: true });
     expect(html.toLowerCase()).toContain(NOTICE);
     expect(html).not.toContain("Grant created.");
     expect(html).toContain(fixtureGrant.createdAt); // the earlier grant is shown below the notice
   });
   it("speaks the notice from the live region, not 'Grant created.'", () => {
-    const html = draw({ ...returned, operation: "create", existingTermsStand: true });
+    const html = draw({ ...returned, operation: "create", repeatedWithOtherTerms: true });
     expect(html).toMatch(/class="sr-only">A pending grant for the same holder, action and values already exists; its terms stand\./);
     expect(html).not.toMatch(/class="sr-only">Grant created\./);
   });
   it("never calls it identical", () => {
-    expect(draw({ ...returned, operation: "create", existingTermsStand: true }).toLowerCase()).not.toContain("identical");
+    expect(draw({ ...returned, operation: "create", repeatedWithOtherTerms: true }).toLowerCase()).not.toContain("identical");
   });
   it.each(["create", "askRead"])("%s: a new grant, or a repeat with equal terms, keeps the plain confirmation", (operation) => {
-    for (const form of [{ ...returned, operation }, { ...returned, operation, existingTermsStand: false }]) {
+    for (const form of [{ ...returned, operation }, { ...returned, operation, repeatedWithOtherTerms: false }]) {
       const html = draw(form);
       expect(html).toContain("Grant created.");
       expect(html.toLowerCase()).not.toContain("its terms stand");

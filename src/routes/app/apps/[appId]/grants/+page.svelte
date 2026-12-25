@@ -478,12 +478,12 @@
       : null,
   );
   // portal#3631: the grant that came back is an earlier pending one whose terms differ from the form's.
-  const existingTermsStand = $derived(
-    created && form && "existingTermsStand" in form ? form.existingTermsStand === true : false,
+  const repeatedWithOtherTerms = $derived(
+    created && form && "repeatedWithOtherTerms" in form ? form.repeatedWithOtherTerms === true : false,
   );
   // What the result says, here and in the live region that speaks it: a repeat is not "Grant created.".
   const resultText = $derived(
-    existingTermsStand
+    repeatedWithOtherTerms
       ? t(
           "grants.repeat-terms-stand",
           "A pending grant for the same holder, action and values already exists; its terms stand.",
@@ -561,7 +561,7 @@
   </div>
   <!-- portal#2581: "Grant created." is spoken from this region, which exists before the create; the visible
        confirmation inside the result section is hidden from assistive technology so it is not read twice. Keyed on the grant, so a second create is a new element and is announced again. -->
-  <LiveRegion>{#if !current}<p>{t("grants.loading", "Loading…")}</p>{:else if returned}{#key returned.id}<p class="sr-only">{resultText}</p>{/key}{/if}</LiveRegion>
+  <LiveRegion>{#if !current}<p>{t("grants.loading", "Loading…")}</p>{:else if returned}{#key form}<p class="sr-only">{resultText}</p>{/key}{/if}</LiveRegion>
   {#if current}
     {#if feedback && !(form && "operation" in form && (form.operation === "create" || form.operation === "askRead"))}<p
         role="alert"

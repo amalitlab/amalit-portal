@@ -1,6 +1,6 @@
 import { readGrantActions } from "$lib/server/grant-actions";
 import { grantableAction } from "$lib/grants/actions";
-import { existingTermsStand } from "$lib/grants/repeat";
+import { repeatedWithOtherTerms } from "$lib/grants/repeat";
 import { readableMemoryId } from "$lib/grants/read-targets";
 import { error, fail, isHttpError, isRedirect, redirect } from "@sveltejs/kit";
 import { ClientError } from "graphql-request";
@@ -436,7 +436,7 @@ export const actions: Actions = {
         appId: app.id,
         operation: "create" as const,
         // portal#3631: a repeat returns the first pending grant, its terms standing.
-        existingTermsStand: existingTermsStand(terms, createGrant),
+        repeatedWithOtherTerms: repeatedWithOtherTerms(terms, createGrant),
       };
     } catch (e) {
       return bad(
@@ -523,7 +523,7 @@ export const actions: Actions = {
         grant: createGrant,
         appId: app.id,
         operation: "askRead" as const,
-        existingTermsStand: existingTermsStand(terms, createGrant),
+        repeatedWithOtherTerms: repeatedWithOtherTerms(terms, createGrant),
       };
     } catch (e) {
       // Every bad target is the one values message; the shared refusals keep

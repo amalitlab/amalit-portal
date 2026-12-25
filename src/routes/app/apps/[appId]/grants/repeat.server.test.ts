@@ -41,22 +41,22 @@ const ask = { form: "org", reason: "First reason" };
 
 describe("create: an earlier pending grant whose terms differ", () => {
   it("flags a different reason", async () => {
-    expect((await act("create", { ...create, reason: "A new reason" })).existingTermsStand).toBe(true);
+    expect((await act("create", { ...create, reason: "A new reason" })).repeatedWithOtherTerms).toBe(true);
   });
   it("flags a different expiry, start or use limit", async () => {
-    expect((await act("create", { ...create, expiresAt: "2026-12-01T00:00" })).existingTermsStand).toBe(true);
-    expect((await act("create", { ...create, startsAt: "2026-12-01T00:00" })).existingTermsStand).toBe(true);
-    expect((await act("create", { ...create, maxUses: "4" })).existingTermsStand).toBe(true);
+    expect((await act("create", { ...create, expiresAt: "2026-12-01T00:00" })).repeatedWithOtherTerms).toBe(true);
+    expect((await act("create", { ...create, startsAt: "2026-12-01T00:00" })).repeatedWithOtherTerms).toBe(true);
+    expect((await act("create", { ...create, maxUses: "4" })).repeatedWithOtherTerms).toBe(true);
   });
   it("does not flag a grant that carries exactly the terms sent, whatever its createdAt says", async () => {
-    // The returned grant is older than the submission by years; a client clock that is ahead must not read as a repeat.
+    // The returned grant was created long before the submission; that alone must not read as a repeat.
     const r = await act("create", create);
     expect(r.grant.id).toBe("grant-first");
-    expect(r.existingTermsStand).toBeFalsy();
+    expect(r.repeatedWithOtherTerms).toBe(false);
   });
   it("does not flag when the returned grant's terms match, instants compared as instants", async () => {
     granted = { ...returned, expiresAt: "2026-12-01T02:00:00+02:00" };
-    expect((await act("create", { ...create, expiresAt: "2026-12-01T00:00" })).existingTermsStand).toBeFalsy();
+    expect((await act("create", { ...create, expiresAt: "2026-12-01T00:00" })).repeatedWithOtherTerms).toBe(false);
   });
 });
 
@@ -65,13 +65,13 @@ describe("askRead: the second door", () => {
     granted = { ...returned, holderKind: "APP", holderId: app.id, action: "memory.read", values: { memory: "org-a" } };
   });
   it("flags a different reason, expiry or use limit", async () => {
-    expect((await act("askRead", { ...ask, reason: "Changed" })).existingTermsStand).toBe(true);
-    expect((await act("askRead", { ...ask, expiresAt: "2026-12-01T00:00" })).existingTermsStand).toBe(true);
-    expect((await act("askRead", { ...ask, maxUses: "2" })).existingTermsStand).toBe(true);
+    expect((await act("askRead", { ...ask, reason: "Changed" })).repeatedWithOtherTerms).toBe(true);
+    expect((await act("askRead", { ...ask, expiresAt: "2026-12-01T00:00" })).repeatedWithOtherTerms).toBe(true);
+    expect((await act("askRead", { ...ask, maxUses: "2" })).repeatedWithOtherTerms).toBe(true);
   });
   it("does not flag equal terms", async () => {
     const r = await act("askRead", ask);
     expect(r.operation).toBe("askRead");
-    expect(r.existingTermsStand).toBeFalsy();
+    expect(r.repeatedWithOtherTerms).toBe(false);
   });
 });

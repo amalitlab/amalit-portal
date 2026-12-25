@@ -4,7 +4,7 @@
  * against the client clock (hrn:node:hadronmemory.com:specs:cor:acl:140:01, the gate's binding condition 1).
  */
 import { describe, expect, it } from "vitest";
-import { existingTermsStand } from "./repeat";
+import { repeatedWithOtherTerms } from "./repeat";
 import type { Grant } from "./types";
 
 const grant = (over: Partial<Grant> = {}): Grant =>
@@ -14,14 +14,14 @@ const grant = (over: Partial<Grant> = {}): Grant =>
     createdAt: "2026-01-01T00:00:00Z", activatedAt: null, revokedAt: null, holderDepartedAt: null, allows: false, ...over,
   }) as Grant;
 
-describe("existingTermsStand", () => {
+describe("repeatedWithOtherTerms", () => {
   it("is false when every term equals what was sent, an omitted term counting as none", () => {
-    expect(existingTermsStand({ reason: "Read it" }, grant())).toBe(false);
-    expect(existingTermsStand({ reason: "Read it", maxUses: 3, expiresAt: "2026-06-01T00:00:00.000Z" }, grant({ maxUses: 3, expiresAt: "2026-06-01T00:00:00Z" }))).toBe(false);
+    expect(repeatedWithOtherTerms({ reason: "Read it" }, grant())).toBe(false);
+    expect(repeatedWithOtherTerms({ reason: "Read it", maxUses: 3, expiresAt: "2026-06-01T00:00:00.000Z" }, grant({ maxUses: 3, expiresAt: "2026-06-01T00:00:00Z" }))).toBe(false);
   });
   it("compares dates as instants, not strings", () => {
-    expect(existingTermsStand({ reason: "r", startsAt: "2026-06-01T10:00:00.000Z" }, grant({ reason: "r", startsAt: "2026-06-01T12:00:00+02:00" }))).toBe(false);
-    expect(existingTermsStand({ reason: "r", startsAt: "2026-06-01T10:00:00.000Z" }, grant({ reason: "r", startsAt: "2026-06-01T10:00:01Z" }))).toBe(true);
+    expect(repeatedWithOtherTerms({ reason: "r", startsAt: "2026-06-01T10:00:00.000Z" }, grant({ reason: "r", startsAt: "2026-06-01T12:00:00+02:00" }))).toBe(false);
+    expect(repeatedWithOtherTerms({ reason: "r", startsAt: "2026-06-01T10:00:00.000Z" }, grant({ reason: "r", startsAt: "2026-06-01T10:00:01Z" }))).toBe(true);
   });
   it.each([
     ["a different reason", { reason: "Other" }, {}],
@@ -32,10 +32,14 @@ describe("existingTermsStand", () => {
     ["a different use limit", { reason: "Read it", maxUses: 5 }, { maxUses: 3 }],
     ["a use limit where the first grant has none", { reason: "Read it", maxUses: 5 }, {}],
   ])("is true for %s", (_n, sent, over) => {
-    expect(existingTermsStand(sent as never, grant(over as never))).toBe(true);
+    expect(repeatedWithOtherTerms(sent as never, grant(over as never))).toBe(true);
+  });
+  it("treats an unreadable date as a date, not as a difference from itself", () => {
+    expect(repeatedWithOtherTerms({ reason: "r", startsAt: "not a date" }, grant({ reason: "r", startsAt: "also bad" }))).toBe(false);
+    expect(repeatedWithOtherTerms({ reason: "r", startsAt: "2026-06-01T10:00:00.000Z" }, grant({ reason: "r", startsAt: "bad" }))).toBe(true);
   });
   it("does not read createdAt: a grant created 'before' the submission with equal terms is no repeat", () => {
-    expect(existingTermsStand({ reason: "Read it" }, grant({ createdAt: "1999-01-01T00:00:00Z" }))).toBe(false);
-    expect(existingTermsStand({ reason: "Read it" }, grant({ createdAt: "2999-01-01T00:00:00Z" }))).toBe(false);
+    expect(repeatedWithOtherTerms({ reason: "Read it" }, grant({ createdAt: "1999-01-01T00:00:00Z" }))).toBe(false);
+    expect(repeatedWithOtherTerms({ reason: "Read it" }, grant({ createdAt: "2999-01-01T00:00:00Z" }))).toBe(false);
   });
 });
