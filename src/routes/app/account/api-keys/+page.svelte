@@ -31,6 +31,7 @@
   import DataTable from '$lib/components/table/DataTable.svelte';
   import RawKeyReveal from '$lib/components/RawKeyReveal.svelte';
   import PasskeyConfirmationNotice from '$lib/components/PasskeyConfirmationNotice.svelte';
+  import LiveRegion from '$lib/components/LiveRegion.svelte';
   import NodeActionsMenu from '$lib/components/NodeActionsMenu.svelte';
   import ApiKeyVisibilityAction from '$lib/components/ApiKeyVisibilityAction.svelte';
   import ApiKeyDeleteDialog from '$lib/components/ApiKeyDeleteDialog.svelte';
@@ -315,6 +316,11 @@
   // portal#3644: a revoke the server refused because the session is read-only. A retry cannot succeed, so the dialog
   // shows the sentence itself and disables Confirm (Cancel stays); the banner behind it stays quiet while it is open.
   const revokeReadOnly = $derived($revokeMessage?.readOnly === true);
+  // Confirm turns disabled under the person's focus, and kit resets focus to <body> after an action: put it on Cancel.
+  let revokeCancel = $state<HTMLButtonElement>();
+  $effect(() => {
+    if (revokeReadOnly && confirmId !== null && revokeCancel) void tick().then(() => revokeCancel?.focus());
+  });
   const revokeActionError = $derived(
     scopedActionError<RevokeUserApiKeyForm>(
       form,
@@ -649,13 +655,15 @@
       <p class="mb-4 text-xs text-zinc-500 dark:text-zinc-500">
         {i18n.revokeConfirmKeyPrefix()} <span class="font-mono">…{confirmPreview}</span>
       </p>
-      {#if revokeReadOnly && revokeActionError}
-        <div
-          role="alert"
-          data-testid="revoke-read-only"
-          class="mb-4 rounded-lg border border-zinc-300 bg-zinc-50 px-4 py-3 text-sm text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
-        >{revokeActionError}</div>
-      {/if}
+      <!-- portal#2344: the region is mounted with the dialog, empty; only its content comes and goes. -->
+      <LiveRegion data-testid="revoke-read-only-region" class="mb-4">
+        {#if revokeReadOnly && revokeActionError}
+          <div
+            data-testid="revoke-read-only"
+            class="rounded-lg border border-zinc-300 bg-zinc-50 px-4 py-3 text-sm text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200"
+          >{revokeActionError}</div>
+        {/if}
+      </LiveRegion>
       <form
         method="POST"
         action={data.includeHidden ? '?/revoke&includeHidden=true' : '?/revoke'}
@@ -667,6 +675,7 @@
         <input type="hidden" name="id" value={$revokeFormData.id} />
         <button
           type="button"
+          bind:this={revokeCancel}
           onclick={closeConfirm}
           class="rounded-md border border-zinc-300 px-4 py-2 text-sm text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800"
         >
