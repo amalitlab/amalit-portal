@@ -150,7 +150,9 @@ describe("inline grant revoke", () => {
     });
     flushSync();
     expect(row.textContent).toContain("Revoked at 2026-11-12T12:00:00Z");
-    expect(document.activeElement?.textContent).toBe("Revoke");
+    // portal#3676: an ended row offers no Revoke, so focus lands on the row's details toggle, not on the page body.
+    expect(row.querySelector("form button")).toBeNull();
+    expect(document.activeElement?.textContent).toBe("Grant details");
     const details = row.querySelector<HTMLButtonElement>(
       "button[aria-expanded]",
     )!;

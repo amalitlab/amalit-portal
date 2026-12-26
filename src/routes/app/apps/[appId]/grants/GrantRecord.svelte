@@ -52,6 +52,7 @@
     confirming = $state(false),
     expanded = $state(false);
   let revokeButton = $state<HTMLButtonElement | null>(null);
+  let detailsButton = $state<HTMLButtonElement | null>(null);
   let cancelButton = $state<HTMLButtonElement | null>(null),
     alive = true;
   let attempts = 0;
@@ -116,8 +117,10 @@
           onresult?.(returned, repeated);
           confirming = false;
           await tick();
+          // The Revoke button is gone once the row is ended (portal#3676), so focus moves to the row's details toggle
+          // instead of being lost to the page body when the Cancel button unmounts.
           if (alive && mine === attempts)
-            revokeButton?.focus({ preventScroll: true });
+            (revokeButton ?? detailsButton)?.focus({ preventScroll: true });
         } else
           refusal =
             result.type === "failure" && typeof result.data?.error === "string"
@@ -133,7 +136,11 @@
   // portal#3641: a grant ended by a deleted secret offers no Revoke. Its form is rendered only while there is a result of
   // that form to word (the one just returned, or the page's own action result): a revoke sent before the page knew gets
   // "No change. Secret deleted at ...", and any other answer keeps its line. No empty form is left for the other grants.
-  const revokeOffered = $derived(!shown.secretDeletedAt);
+  // portal#3676: the same for a grant ended by a revoke or by its holder's departure: Revoke would only answer "already
+  // revoked", so an ended row offers none. Expired and used-up rows are not ended by a stamp and keep the button.
+  const revokeOffered = $derived(
+    !shown.revokedAt && !shown.holderDepartedAt && !shown.secretDeletedAt,
+  );
   const described = $derived(isDescribed(shown));
   const words = $derived(describedWords(shown));
   const facts = $derived([
@@ -219,6 +226,7 @@
   <div>
     <button
       type="button"
+      bind:this={detailsButton}
       aria-expanded={expanded}
       aria-controls={detailId}
       onclick={() => (expanded = !expanded)}
