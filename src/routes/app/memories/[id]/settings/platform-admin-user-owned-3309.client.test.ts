@@ -57,6 +57,15 @@ describe('#3309 a platform admin on a memory a person owns', () => {
     expect(live(del)).toBe(true);
   });
 
+  it('confirms the delete through the page\'s own ?/delete action', async () => {
+    await mountAs(ADMIN, userOwned, { canDelete: true, grants: PLATFORM_ROLE, canManage: true });
+    deleteButton()!.click();
+    await tick();
+    const form = document.querySelector('form[action="?/delete"]');
+    expect(form, 'the confirm form posts to ?/delete').toBeTruthy();
+    expect(live(form!.querySelector('button[type="submit"]'))).toBe(true);
+  });
+
   it('is offered Transfer, and its controls are live', async () => {
     await mountAs(ADMIN, userOwned, { canDelete: true, grants: PLATFORM_ROLE, canManage: true });
     const title = transferSection();
