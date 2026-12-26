@@ -1,7 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { gqlClient } from '$lib/server/api';
 import { extractGqlErrorCode } from '$lib/gql-error';
-import { MEMORY_LAYOUT_ORG_QUERY, SELF_CAN_WRITE_QUERY, MEMORY_BY_ID_QUERY } from '$lib/server/queries';
+import { MEMORY_LAYOUT_ORG_QUERY, SELF_CAN_WRITE_QUERY, MEMORY_BY_ID_QUERY, MEMORY_METADATA_QUERY } from '$lib/server/queries';
 import type { Organization, OrgMember, UserSummary, Memory } from '$lib/types';
 import type { LayoutServerLoad } from './$types';
 
@@ -19,9 +19,21 @@ export const load: LayoutServerLoad = async ({ params, locals }) => {
   const client = gqlClient(locals.token);
   // portal#1524: no node-list drain (no memoryNodes/memoryEdges) on memory
   // entry; the memory itself is the only read the shell needs.
-  const memoryData = await client.request<{ memory: Memory | null }>(MEMORY_BY_ID_QUERY, { ref: params.id });
-
-  const memory = memoryData.memory;
+  // #3309 (hadron-server#8700, QAES = a): a platform admin with no other claim on a person's memory is answered a metadata-only
+  // record. The full read selects fields that record refuses, so it errors FORBIDDEN and nulls the memory; read the metadata
+  // fields alone then. Any other fault stays a fault, and a null metadata read is the same 404 as a stranger's.
+  let metadataOnly = false;
+  let memory: Memory | null;
+  try {
+    memory = (await client.request<{ memory: Memory | null }>(MEMORY_BY_ID_QUERY, { ref: params.id })).memory;
+  } catch (e) {
+    if (extractGqlErrorCode(e) !== 'FORBIDDEN') throw e;
+    const meta = (await client.request<{ memory: Partial<Memory> | null }>(MEMORY_METADATA_QUERY, { ref: params.id })
+      .catch((again) => { if (extractGqlErrorCode(again) === 'FORBIDDEN') return { memory: null }; throw again; })).memory;
+    // The record the pages read, with what the server withheld left unset: they already read each such field as absent.
+    memory = meta ? ({ ...meta } as Memory) : null;
+    metadataOnly = memory !== null;
+  }
   if (!memory) throw error(404, 'Memory not found');
 
   // #646: ask the same server gate writes use; a share role alone cannot
@@ -65,6 +77,8 @@ export const load: LayoutServerLoad = async ({ params, locals }) => {
     org: orgData.organization,
     orgReadFailed,
     graph: memory,
+    // A metadata-only record: the server shows this viewer the memory itself and none of what it holds.
+    metadataOnly,
     canWriteMemory,
     canManageMemory,
     // portal#1524 (Holger, 2026-10-31): the node list is deliberately NOT

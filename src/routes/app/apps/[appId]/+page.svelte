@@ -20,6 +20,7 @@
   import SaturationAlarmWakeRoles from './SaturationAlarmWakeRoles.svelte';
   import AppDarkWindow from './AppDarkWindow.svelte';
   import { wakeRolesCanManage } from './wake-roles-can-manage';
+  import { appManagedByPlatformRoleOnly } from '$lib/app/platform-role-only';
   import { taskHref } from '$lib/agent-tasks/handle';
   import TaskHandle from '$lib/components/agent-tasks/TaskHandle.svelte';
   // portal#2205: the delete dialog is shared with the worker's own page, so it
@@ -498,6 +499,11 @@
   const createOffered = $derived(keyControls !== 'withheld' && !platformRoleOnly);
   const createUnchecked = $derived(createOffered && (keyControls === 'unknown' || data.keyIssue === 'unknown'));
   const platformRoleReason = $derived(APP_KEY_PLATFORM_ROLE_ONLY(data.org?.name ?? null));
+  // #3309: a person's App that this viewer manages by the platform role alone: they may manage it and read nothing in it,
+  // so no Runs tab (the server answers ownerUserId, selfJoin and viewerManages; the page holds no role rule).
+  const roleOnlyOnPersonApp = $derived(appManagedByPlatformRoleOnly(
+    data.app, data.currentUserId, data.viewerManages?.kind === 'known' ? data.viewerManages.manages : null,
+  ));
   // Platform roles (ADMIN, OWNER), not the organization roles the same words name elsewhere on this page.
   const viewerIsPlatformAdmin = $derived(!!(data.user?.roles?.includes('ADMIN') || data.user?.roles?.includes('OWNER')));
   const keysWithheldReason = $derived.by(() => {
@@ -1435,7 +1441,7 @@
     { id: 'worklog', label: t('app.tabs.worklog', 'Worklog') },
     // portal#1949: one entry for the App's events and usage, as Team is one entry for its two views.
     { id: 'events', label: t('app.tabs.activity', 'Activity') },
-    { id: 'runs', label: t('app.tabs.runs', 'Runs') },
+    ...(roleOnlyOnPersonApp ? [] : [{ id: 'runs' as TabId, label: t('app.tabs.runs', 'Runs') }]),
     { id: 'memory', label: t('app.tabs.memory', 'Memories') },
     // App Keys and AI Service Configs are collapsed sections of Settings (the App's setup is one place); their
     // old `?tab=` ids still resolve there, with the section open.
