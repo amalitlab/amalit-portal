@@ -27,3 +27,6 @@ design/screenshots/
 # The registry, its types, README and test sit directly in src/lib/ext/ and stay
 # tracked; scripts/check-no-private-ext.mjs fails if a directory is tracked.
 /src/lib/ext/*/
+
+.hadron/config.json
+.amalit/config.json
