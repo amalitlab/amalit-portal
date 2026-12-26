@@ -109,6 +109,10 @@ try {
   await page.waitForSelector('h2');
   const bg = await page.evaluate(() => getComputedStyle(document.querySelector('h2').parentElement).backgroundColor);
   assert.match(bg, /255, 255, 255/, `scripting on: the dark: styles still wait for the class (card is ${bg})`);
+  // The controls keep their light default too: were the no-script rule to match with scripting on, a light-theme reader
+  // would get a dark control on a light card (the grants page has filters to read).
+  const control = await page.evaluate(() => { const el = document.querySelector('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=submit]):not([type=button]):not([type=file]), select, textarea'); return el ? getComputedStyle(el).backgroundColor : null; });
+  assert.match(control ?? '', /255, 255, 255/, `scripting on: a form control keeps its light background (control is ${control})`);
   await on.close();
   console.log('ok: with scripting on, nothing changed');
 } catch (e) {
