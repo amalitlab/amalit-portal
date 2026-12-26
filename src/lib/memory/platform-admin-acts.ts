@@ -16,7 +16,8 @@ export interface PlatformActsAccess {
 }
 
 /**
- * True when the viewer's claim on this person-owned memory is the platform role: they may act on the memory
+ * True when the server reports a PLATFORM_ROLE grant and canDelete on this person-owned memory. It does not claim the role is the
+ * only grant (an owner who is also an admin matches too; both may delete or move). The viewer may act on the memory
  * (delete, move) and nothing opens inside it. Never a personal, private, system or App memory, and never an
  * organization's memory, where org roles decide.
  */

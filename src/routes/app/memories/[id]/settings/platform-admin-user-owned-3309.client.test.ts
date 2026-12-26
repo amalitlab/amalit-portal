@@ -104,6 +104,28 @@ describe('#3309 a platform admin on a memory a person owns', () => {
   });
 });
 
+describe('#3309 the fieldset split changes nothing for anyone else', () => {
+  const org = { class: 'knowledge' as const, organizationId: 'org-1', userId: null };
+  const GRANTEE = { ...OWNER, id: 'grantee', roles: [] as string[] };
+  const grant = [{ source: 'PRINCIPAL_GRANT', role: 'memory.delete' }];
+
+  it('keeps Transfer disabled for a delete-grantee with no write access, as before', async () => {
+    await mountAs(GRANTEE, org, { canDelete: true, grants: grant, canWrite: false });
+    expect(document.querySelector('#transfer-ref')).toBeTruthy();
+    expect(live(document.querySelector('#transfer-ref'))).toBe(false);
+  });
+
+  it('keeps Transfer live for the same grantee who can write', async () => {
+    await mountAs(GRANTEE, org, { canDelete: true, grants: grant, canWrite: true });
+    expect(live(document.querySelector('#transfer-ref'))).toBe(true);
+  });
+
+  it('keeps Transfer disabled while impersonating', async () => {
+    await mountAs(GRANTEE, org, { canDelete: true, grants: grant, canWrite: true }, { impersonation: { userId: 'x' } });
+    expect(live(document.querySelector('#transfer-ref'))).toBe(false);
+  });
+});
+
 describe('#3309 a person who is not a platform admin', () => {
   it('is offered nothing on a memory another person owns when the server grants nothing', async () => {
     await mountAs({ ...OWNER, id: 'stranger', roles: [] }, { class: 'knowledge' as const, organizationId: null, userId: null }, { canDelete: false, grants: [] });
