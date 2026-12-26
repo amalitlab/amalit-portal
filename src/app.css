@@ -3,8 +3,21 @@
 /* Tailwind skips git-ignored paths, so an untracked extension under src/lib/ext/ is named here. Inert while the directory holds none. #2566 */
 @source "./lib/ext";
 
-/* Class-based dark mode — add `dark` class to <html> to activate */
-@custom-variant dark (&:where(.dark, .dark *));
+/* Class-based dark mode — add `dark` class to <html> to activate.
+ * portal#3678: the class is set by script (+layout.svelte), and the server renders the page dark (the portal's default until
+ * a stored choice is read). With scripting off the class never arrives, so the cards' light defaults met the layout's dark
+ * wrapper: white cards with near-white headings. `scripting: none` makes the `dark:` styles apply there too, so a reader
+ * without JavaScript gets the same dark page the server rendered, in either OS preference. Never matches with scripting on. */
+@custom-variant dark {
+  &:where(.dark, .dark *) {
+    @slot;
+  }
+  @media (scripting: none) {
+    & {
+      @slot;
+    }
+  }
+}
 /* A LiveRegion with nothing to say: `:empty`, or the data-idle its component keeps when a text node breaks :empty (portal#2394). */
 @custom-variant idle (&:is(:empty, [data-idle]));
 
