@@ -27,13 +27,13 @@ const PLATFORM_ROLE = [{ source: 'PLATFORM_ROLE', role: 'ADMIN' }];
 
 type Access = { canDelete: boolean; grants: { source: string; role: string }[]; canWrite?: boolean; canManage?: boolean };
 
-async function mountAs(user: typeof ADMIN | typeof OWNER, graphOverrides: Parameters<typeof settingsGraph>[0], access: Access) {
+async function mountAs(user: typeof ADMIN | typeof OWNER, graphOverrides: Parameters<typeof settingsGraph>[0], access: Access, extra: Record<string, unknown> = {}) {
   const graph = settingsGraph({ id: 'mem-1', ...graphOverrides });
   const forms = await settingsForms(graph, false, 'mem-1');
   const data = {
     graph, user, ownerUserId: null, owner: null, org: null, allOrgs: [],
     transferCanDelete: access.canDelete, transferGrants: access.grants,
-    canWriteMemory: access.canWrite ?? false, canManageMemory: access.canManage ?? false, ...forms,
+    canWriteMemory: access.canWrite ?? false, canManageMemory: access.canManage ?? false, ...forms, ...extra,
   };
   const props = reactiveProps<Record<string, unknown>>({ data: data as never, form: null as never });
   setStubPage('http://localhost/app/memories/mem-1/settings', { id: 'mem-1' });
@@ -74,7 +74,15 @@ describe('#3309 a platform admin on a memory a person owns', () => {
     const writes = [...document.querySelectorAll('button[type="submit"], input[type="submit"]')]
       .filter((b) => live(b) && !b.closest('form[action="?/delete"]') && !b.closest('section[aria-labelledby="transfer-title"]'));
     expect(writes.map(text)).toEqual([]);
-    expect(live(document.querySelector('#displayName, input[name="displayName"]'))).toBe(false);
+    const fields = [...document.querySelectorAll('input:not([type="hidden"]), textarea, select')]
+      .filter((f) => !f.closest('section[aria-labelledby="transfer-title"]') && !f.closest('form[action="?/delete"]'));
+    expect(fields.filter(live).map((f) => f.getAttribute('name') ?? f.id)).toEqual([]);
+  });
+
+  it('is offered nothing while impersonating, even with the server\'s grant', async () => {
+    await mountAs(ADMIN, userOwned, { canDelete: true, grants: PLATFORM_ROLE, canManage: true }, { impersonation: { userId: 'owner-1' } });
+    expect(deleteButton()).toBeUndefined();
+    expect(live(document.querySelector('#transfer-ref'))).toBe(false);
   });
 
   it('is offered nothing when the server does not grant canDelete', async () => {
@@ -97,7 +105,7 @@ describe('#3309 a platform admin on a memory a person owns', () => {
 });
 
 describe('#3309 a person who is not a platform admin', () => {
-  it('is offered nothing on a memory another person owns, even if a delete grant were reported', async () => {
+  it('is offered nothing on a memory another person owns when the server grants nothing', async () => {
     await mountAs({ ...OWNER, id: 'stranger', roles: [] }, { class: 'knowledge' as const, organizationId: null, userId: null }, { canDelete: false, grants: [] });
     expect(deleteButton()).toBeUndefined();
   });

@@ -7,6 +7,9 @@ describe('#3309 appManagedByPlatformRoleOnly', () => {
   it('is true for a person\'s App the viewer manages, neither owns nor belongs to', () => {
     expect(roleOnly(app, 'pat', true)).toBe(true);
   });
+  it('is true when joining is open to them: not a member, so the role is their only claim', () => {
+    expect(roleOnly({ ...app, selfJoin: { state: 'OPEN' } }, 'pat', true)).toBe(true);
+  });
   it('is false for the owner', () => {
     expect(roleOnly(app, 'owner', true)).toBe(false);
   });

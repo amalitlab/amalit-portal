@@ -4,13 +4,12 @@
  * organization's App keep it. The page reads the server's answers (ownerUserId, selfJoin, viewerManages).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { flushSync } from 'svelte';
 import { superValidate } from 'sveltekit-superforms';
 import { zod4 } from 'sveltekit-superforms/adapters';
-import { captureUnhandledRejections, mountComponent, tick, wait, type Mounted } from '$lib/test/mountComponent';
+import { mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
 import { reactiveProps } from '$lib/test/reactiveProps.svelte';
 import { setStubPage } from '$lib/test/stubs/app-stores';
-import { navigationCalls, navigationGuards, navigationHooks, resetNavigationCalls, resetNavigationGuards } from '$lib/test/stubs/app-navigation';
+import { resetNavigationCalls, resetNavigationGuards } from '$lib/test/stubs/app-navigation';
 import { postTeamChatMessageSchema } from '$lib/forms/team-chat-message-schema';
 import Page from './+page.svelte';
 import { everyTabRead } from './app-page.fixture';
@@ -80,13 +79,9 @@ async function mountTab(tab: string, over: { app?: Record<string, unknown>; data
   return m.target;
 }
 
-const tabLabels = (target: HTMLElement) =>
-  [...target.querySelectorAll('[role="tab"]')].map((tab) => tab.textContent?.trim());
-
-
 const tabIds = (target: HTMLElement) => [...target.querySelectorAll('[role="tab"]')].map((t) => t.id);
 const ADMIN = { id: 'pat', roles: ['ADMIN'] };
-const personApp = { organizationId: null, ownerUserId: 'owner-u', selfJoin: { state: 'CLOSED', role: null } };
+const personApp = { organizationId: null, ownerUserId: 'owner-u', selfJoin: { state: 'CLOSED' } };
 const as = (user: Record<string, unknown>, app: Record<string, unknown>) => ({
   app, data: { user, currentUserId: user.id as string, viewerManages: { kind: 'known', manages: true } },
 });
@@ -97,24 +92,26 @@ describe('#3309 the Runs tab on an App a person owns', () => {
     expect(tabIds(await mountTab('events', o))).not.toContain('tab-runs');
   });
 
-  it('is not reachable by ?tab=runs for that admin', async () => {
+  it('is not reachable by ?tab=runs for that admin: the page lands on a tab that exists', async () => {
     const o = as(ADMIN, personApp);
     const target = await mountTab('runs', o);
     expect(target.querySelector('#panel-runs')).toBeNull();
+    expect(target.querySelector('[role="tab"][aria-selected="true"]')).toBeTruthy();
+    expect(target.querySelector('[role="tabpanel"]')).toBeTruthy();
   });
 
   it('is kept for the App owner', async () => {
-    const o = as({ id: 'owner-u', roles: ['ADMIN'] }, { ...personApp, selfJoin: { state: 'MEMBER', role: null } });
+    const o = as({ id: 'owner-u', roles: ['ADMIN'] }, { ...personApp, selfJoin: { state: 'MEMBER' } });
     expect(tabIds(await mountTab('events', o))).toContain('tab-runs');
   });
 
   it('is kept for an admin who is also a member of it', async () => {
-    const o = as(ADMIN, { ...personApp, selfJoin: { state: 'MEMBER', role: null } });
+    const o = as(ADMIN, { ...personApp, selfJoin: { state: 'MEMBER' } });
     expect(tabIds(await mountTab('events', o))).toContain('tab-runs');
   });
 
   it('is kept for an admin on an organization\'s App', async () => {
-    const o = as(ADMIN, { organizationId: 'org-1', ownerUserId: null, selfJoin: { state: 'CLOSED', role: null } });
+    const o = as(ADMIN, { organizationId: 'org-1', ownerUserId: null, selfJoin: { state: 'CLOSED' } });
     expect(tabIds(await mountTab('events', o))).toContain('tab-runs');
   });
 

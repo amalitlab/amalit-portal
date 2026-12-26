@@ -129,7 +129,7 @@
   const platformAdmin = $derived(data.user?.roles?.includes('ADMIN') || data.user?.roles?.includes('OWNER'));
   // #3309: on a memory a person owns, the platform role alone lets an admin delete or move it and opens nothing in it.
   // The server's effectiveAccess says so (canDelete with a PLATFORM_ROLE grant); the page reads that answer.
-  const platformActsOnly = $derived(
+  const platformRoleMayAct = $derived(
     !isAgentSystem && data.impersonation == null &&
       platformRoleActsOnPersonOwnedMemory(g, { canDelete: data.transferCanDelete === true, grants: data.transferGrants }),
   );
@@ -137,7 +137,7 @@
     !isAgentSystem &&
       (isOwnerOnly
         ? !!data.user?.id && data.user.id === g.userId
-        : myMember?.role === 'ADMIN' || myMember?.role === 'OWNER' || platformActsOnly),
+        : myMember?.role === 'ADMIN' || myMember?.role === 'OWNER' || platformRoleMayAct),
   );
 
   // The server repeats both source and destination authorization at preview
@@ -1507,7 +1507,7 @@
 <!-- #3309: Transfer and Delete are acts on the memory itself, not writes into it. An admin who holds them by the
      platform role alone has a disabled settings fieldset above (no write), so these sit in a fieldset of their own
      that only an impersonated session disables. The server stays the gate. -->
-<fieldset disabled={data.impersonation != null || (!platformActsOnly && data.canWriteMemory === false && !canEditSettings)} class="space-y-8 {canTransfer || canDelete ? 'mt-8' : ''}">
+<fieldset disabled={data.impersonation != null || (!platformRoleMayAct && data.canWriteMemory === false && !canEditSettings)} class="space-y-8 {canTransfer || canDelete ? 'mt-8' : ''}">
   {#if canTransfer}
     <section class="max-w-3xl border-t border-zinc-200 pt-6 dark:border-zinc-800" aria-labelledby="transfer-title">
       <h3 id="transfer-title" class="mb-2 text-sm font-semibold text-zinc-900 dark:text-white">{t('memory-transfer.heading', 'Transfer ownership')}</h3>

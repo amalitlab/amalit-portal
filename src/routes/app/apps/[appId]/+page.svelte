@@ -499,12 +499,12 @@
   const createOffered = $derived(keyControls !== 'withheld' && !platformRoleOnly);
   const createUnchecked = $derived(createOffered && (keyControls === 'unknown' || data.keyIssue === 'unknown'));
   const platformRoleReason = $derived(APP_KEY_PLATFORM_ROLE_ONLY(data.org?.name ?? null));
-  // Platform roles (ADMIN, OWNER), not the organization roles the same words name elsewhere on this page.
   // #3309: a person's App that this viewer manages by the platform role alone: they may manage it and read nothing in it,
   // so no Runs tab (the server answers ownerUserId, selfJoin and viewerManages; the page holds no role rule).
   const roleOnlyOnPersonApp = $derived(appManagedByPlatformRoleOnly(
     data.app, data.currentUserId, data.viewerManages?.kind === 'known' ? data.viewerManages.manages : null,
   ));
+  // Platform roles (ADMIN, OWNER), not the organization roles the same words name elsewhere on this page.
   const viewerIsPlatformAdmin = $derived(!!(data.user?.roles?.includes('ADMIN') || data.user?.roles?.includes('OWNER')));
   const keysWithheldReason = $derived.by(() => {
     const seeAlso = keysState === 'hidden';
