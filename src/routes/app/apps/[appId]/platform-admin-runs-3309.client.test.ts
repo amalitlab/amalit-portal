@@ -9,7 +9,7 @@ import { zod4 } from 'sveltekit-superforms/adapters';
 import { mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
 import { reactiveProps } from '$lib/test/reactiveProps.svelte';
 import { setStubPage } from '$lib/test/stubs/app-stores';
-import { resetNavigationCalls, resetNavigationGuards } from '$lib/test/stubs/app-navigation';
+import { navigationGuards, resetNavigationCalls, resetNavigationGuards } from '$lib/test/stubs/app-navigation';
 import { postTeamChatMessageSchema } from '$lib/forms/team-chat-message-schema';
 import Page from './+page.svelte';
 import { everyTabRead } from './app-page.fixture';
@@ -100,6 +100,30 @@ describe('#3309 the Runs tab on an App a person owns', () => {
     expect(target.querySelector('[role="tab"][aria-selected="true"]')?.id).toBe(first);
     expect(target.querySelector('[role="tabpanel"]')?.id).toBe(first.replace('tab-', 'panel-'));
     expect(target.querySelector('[id^="runs-"], a[href*="/runs"]')).toBeNull();
+  });
+
+  // QA at 262e5b2f, in a real browser: the tab was gone from the strip but ?tab=runs still rendered the panel, because the
+  // navigation that names the tab (afterNavigate, type enter) sets it from the URL after the first render, unchecked.
+  it('renders no Runs panel when a navigation names the tab after the first render', async () => {
+    const o = as(ADMIN, { ...personApp, selfJoin: null });
+    const target = await mountTab('events', o);
+    window.history.replaceState({}, '', '/app/apps/a1?tab=runs');
+    const after = navigationGuards.filter((g) => g.fn === 'afterNavigate').map((g) => g.callback as (nav: { type: string }) => void);
+    expect(after.length).toBeGreaterThan(0);
+    for (const cb of after) cb({ type: 'enter' });
+    await tick(3);
+    expect(target.querySelector('#panel-runs')).toBeNull();
+    expect(target.querySelector('[role="tab"][aria-selected="true"]')?.id).not.toBe('tab-runs');
+    expect(target.querySelector('[role="tabpanel"]')).not.toBeNull();
+  });
+
+  it('the same navigation does show the Runs panel to the owner', async () => {
+    const o = as({ id: 'owner-u', roles: ['ADMIN'] }, personApp);
+    const target = await mountTab('events', o);
+    window.history.replaceState({}, '', '/app/apps/a1?tab=runs');
+    for (const g of navigationGuards.filter((x) => x.fn === 'afterNavigate')) (g.callback as (nav: { type: string }) => void)({ type: 'enter' });
+    await tick(3);
+    expect(target.querySelector('#panel-runs')).not.toBeNull();
   });
 
   it('is kept for the App owner', async () => {

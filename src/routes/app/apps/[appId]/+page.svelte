@@ -1452,6 +1452,11 @@
     const current = untrack(() => activeTab);
     if (!tabs.some((tab) => tab.id === stripTab(current))) activeTab = tabs[0]?.id ?? 'memory';
   });
+  // #3309: the check above reads the tab once, but a navigation that names the tab (afterNavigate, below) sets it later,
+  // from the URL, with no check. A role-only admin who opens `?tab=runs` must not land on the panel the strip omits.
+  $effect(() => {
+    if (roleOnlyOnPersonApp && activeTab === 'runs') activeTab = tabs[0]?.id ?? 'memory';
+  });
   // portal#2292: the label the tab strip shows for the active tab (so a locale change moves both). The
   // default tab (what the URL carries without `?tab=`) leads with nothing. portal#2308: it is the loader's
   // own DEFAULT_TAB, not a copy, so a new default (#2241) moves the title with the tab it opens on.
@@ -3675,7 +3680,7 @@
        it. Read through `teamWorkItems`, not appNodes.
 
        Append-only: no delete, no edit, no rename. -->
-  {#if activeTab === 'runs'}
+  {#if activeTab === 'runs' && !roleOnlyOnPersonApp}
     <div role="tabpanel" id="panel-runs" aria-labelledby="tab-runs" tabindex="0" class="min-w-0 focus-visible:outline-2 focus-visible:outline-indigo-500">
       <LiveRegion>{#if !currentRunsPanel}<p>{t('runs.loading', 'Loading runs…')}</p>{/if}</LiveRegion>
       {#if currentRunsPanel}<AppRunsPanel data={currentRunsPanel} {form} />{/if}
