@@ -75,6 +75,27 @@ html:not(.dark) textarea::placeholder {
 }
 
 /*
+ * portal#3678: the rules above key on the missing `dark` class, which also is missing when scripting is off, where every
+ * `dark:` style now applies (see the dark variant). Put the form controls back to dark there so a card is not half dark.
+ * A script that is blocked (by the CSP, say) counts as off for the same reason.
+ */
+@media (scripting: none) {
+  html:not(.dark) input:not([type='submit']):not([type='button']):not([type='checkbox']):not([type='radio']):not([type='file']),
+  html:not(.dark) select,
+  html:not(.dark) textarea {
+    background-color: rgb(24 24 27); /* zinc-900 */
+    color: white;
+    border-color: rgb(63 63 70); /* zinc-700 */
+    color-scheme: dark;
+  }
+
+  html:not(.dark) input::placeholder,
+  html:not(.dark) textarea::placeholder {
+    color: rgb(161 161 170); /* zinc-400 */
+  }
+}
+
+/*
  * Inline code in rendered markdown (#246).
  *
  * The @tailwindcss/typography plugin decorates inline <code> with literal

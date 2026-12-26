@@ -35,7 +35,10 @@ const server = await createServer({
 });
 await server.listen();
 const origin = server.resolvedUrls.local[0].replace(/\/$/, '');
-const css = await (await fetch(new URL('src/app.css?direct', origin))).text();
+const cssRes = await fetch(new URL('src/app.css?direct', origin));
+assert.ok(cssRes.ok, `the app CSS loads (${cssRes.status})`);
+const css = await cssRes.text();
+assert.match(css, /scripting/, 'the app CSS carries the no-script rule');
 const browser = await chromium.launch({ headless: true });
 
 // The layout around a page, as SvelteKit serves it before any script runs.
@@ -79,8 +82,11 @@ function measure() {
       out.push({ text: el.textContent.trim().slice(0, 30), tag: el.tagName, ratio: +((a + 0.05) / (b + 0.05)).toFixed(2), large: size >= 24 || (size >= 18.66 && bold) });
     }
   }
-  const h1 = document.querySelector('h1');
-  return { rows: out, chromeLum: lum(backdrop(document.querySelector('nav'))), cardLum: lum(backdrop(cards[0])), pageLum: lum(backdrop(h1)), h1: h1 && rgba(getComputedStyle(h1).color).slice(0, 3) };
+  // Form controls are styled by hand-written rules keyed on the missing `dark` class, so check them too.
+  const controls = [...document.querySelectorAll('input:not([type=hidden]):not([type=checkbox]):not([type=radio]):not([type=submit]):not([type=button]), select, textarea')]
+    .filter((el) => el.getClientRects().length > 0)
+    .map((el) => { const fg = rgba(getComputedStyle(el).color); const bg = rgba(getComputedStyle(el).backgroundColor); const [a, b] = [lum(fg), lum(bg)].sort((x, y) => y - x); return { text: `${el.tagName} ${el.getAttribute('name') ?? ''}`, ratio: +((a + 0.05) / (b + 0.05)).toFixed(2), bgLum: lum(bg) }; });
+  return { rows: out, controls, chromeLum: lum(backdrop(document.querySelector('nav'))), cardLum: lum(backdrop(cards[0])) };
 }
 
 let failed = false;
@@ -96,6 +102,8 @@ try {
       assert.ok(m.rows.length >= 3, `${which}, ${scheme}: found the card headings and labels (${m.rows.length})`);
       const weak = m.rows.filter((r) => r.ratio < (r.large ? 3 : 4.5));
       assert.deepEqual(weak, [], `${which}, ${scheme}: every heading and label in a card is legible`);
+      assert.ok(which !== 'grants' || m.controls.length >= 1, `${which}, ${scheme}: found form controls`);
+      assert.deepEqual(m.controls.filter((c) => c.ratio < 4.5 || (m.cardLum < 0.2 && c.bgLum > 0.2)), [], `${which}, ${scheme}: form controls are legible and on the card's scheme`);
       // One scheme: the nav and the cards agree (a dark nav with a white card is the defect).
       assert.ok((m.chromeLum < 0.2) === (m.cardLum < 0.2), `${which}, ${scheme}: the nav and the cards are one scheme (nav ${m.chromeLum.toFixed(2)}, card ${m.cardLum.toFixed(2)})`);
       await context.close();
@@ -103,14 +111,15 @@ try {
     }
   }
   // With scripting ON the new rule must not match: before the script sets the class, a card keeps its light default.
+  // That white-card-on-dark-wrapper state is the brief moment before hydration, kept as it was (not a state to aim for).
   const html = await documentHtml('grants');
   const on = await browser.newContext({ viewport: { width: 1200, height: 900 }, javaScriptEnabled: true, colorScheme: 'dark' });
   const page = await on.newPage();
-  await page.route('**/__page', (r) => r.fulfill({ contentType: 'text/html', body: html.replace('<body>', '<body data-hold>') }));
+  await page.route('**/__page', (r) => r.fulfill({ contentType: 'text/html', body: html }));
   await page.goto(new URL('/__page', origin).href, { waitUntil: 'commit' });
   await page.waitForSelector('h2');
-  const lum = await page.evaluate(() => { const c = getComputedStyle(document.querySelector('h2').closest('section')).backgroundColor; return c; });
-  assert.match(lum, /255, 255, 255/, `scripting on: the dark: styles still wait for the class (card is ${lum})`);
+  const bg = await page.evaluate(() => getComputedStyle(document.querySelector('h2').parentElement).backgroundColor);
+  assert.match(bg, /255, 255, 255/, `scripting on: the dark: styles still wait for the class (card is ${bg})`);
   await on.close();
   console.log('ok: with scripting on, nothing changed');
 } catch (e) {
