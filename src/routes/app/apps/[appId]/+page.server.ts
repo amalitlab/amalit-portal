@@ -45,6 +45,7 @@ import {
   APP_ORG_AGENTS_QUERY,
   APP_ORG_AGENT_GRANTS_QUERY,
   APP_QUERY,
+  APP_METADATA_QUERY,
   SET_APP_SWEEP_MODE_MUTATION,
   UPDATE_APP_CHAT_TURN_LIMITS_MUTATION,
   UPDATE_TEAM_DARK_WINDOW_MUTATION,
@@ -673,7 +674,7 @@ export async function _loadAppPage(
     : Promise.resolve(null);
   const [appData, configsData, membersData] = await Promise.all([
     client.request<{ app: App | null }>(APP_QUERY, { ref: params.appId })
-      .catch((e) => {
+      .catch(async (e) => {
         // graphql-request throws on ANY GraphQL error even when usable data is
         // present. A non-critical NULLABLE field erroring (e.g. installedAgentUrn,
         // whose composeInstalledAgentUrn throws on a malformed app/agent urn)
@@ -687,6 +688,14 @@ export async function _loadAppPage(
           const partial = (e as { response?: { data?: { app?: App | null } } }).response?.data;
           if (partial?.app) return { app: partial.app };
           const code = extractGqlErrorCode(e);
+          // #3309 (hadron-server#8700): a platform admin with no other claim on a person's App is answered a metadata-only record;
+          // the full read selects fields it refuses (FORBIDDEN), so read the metadata fields alone and say so.
+          if (code === 'FORBIDDEN') {
+            // A metadata read that is itself refused is the stranger's concealed absence, not a new fault.
+            const meta = await client.request<{ app: Partial<App> | null }>(APP_METADATA_QUERY, { ref: params.appId })
+              .catch((again) => { if (extractGqlErrorCode(again) === 'FORBIDDEN') return { app: null }; throw again; });
+            return { app: meta.app ? ({ ...meta.app, metadataOnly: true } as App) : null };
+          }
           if (!APP_CONCEALED_REFUSALS.includes(code ?? '')) throw error(500, gqlErrorBody(e, t('app.load-failed', 'Could not load App.')));
           return { app: null };
         }

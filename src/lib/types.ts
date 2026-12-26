@@ -360,6 +360,8 @@ export interface TeamWorkItem {
 export interface App {
   /** hadron-server#5688: whether deleteApp would admit this caller; null when the server could not tell. Selected only by the org Apps list. */
   canDelete?: boolean | null;
+  /** #3309: set by the App page loader on a metadata-only record (hadron-server#8700), where most fields are withheld. */
+  metadataOnly?: boolean;
   /** portal#2194: the host-sweep switch; only the App detail query selects it. */
   sweepMode?: 'OFF' | 'OBSERVE' | 'APPLY' | null;
   /** portal#3037: the lower chat turn limits (JSON); only the App detail query selects it, null when none or withheld. */

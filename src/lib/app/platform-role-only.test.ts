@@ -30,3 +30,17 @@ describe('#3309 appManagedByPlatformRoleOnly', () => {
     expect(roleOnlyClaim(null, 'pat', true)).toBe(false);
   });
 });
+
+describe('#3309 a metadata-only App record is the role alone (server#8700)', () => {
+  const meta = { organizationId: null, ownerUserId: 'owner', selfJoin: null, metadataOnly: true };
+  it('is true: the server answers a metadata record only to a role-only admin, and selfJoin is withheld on it', () => {
+    expect(roleOnlyClaim(meta, 'pat', true)).toBe(true);
+  });
+  it('needs the viewer to manage it, and not to own it', () => {
+    expect(roleOnlyClaim(meta, 'pat', false)).toBe(false);
+    expect(roleOnlyClaim(meta, 'owner', true)).toBe(false);
+  });
+  it('an App with no selfJoin that is not a metadata record still is not claimed', () => {
+    expect(roleOnlyClaim({ ...meta, metadataOnly: false }, 'pat', true)).toBe(false);
+  });
+});

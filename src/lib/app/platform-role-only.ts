@@ -11,6 +11,8 @@ export interface RoleOnlyApp {
   organizationId?: string | null;
   ownerUserId?: string | null;
   selfJoin?: { state: string } | null;
+  /** Set by the loader on a metadata-only record (hadron-server#8700). */
+  metadataOnly?: boolean;
 }
 
 export function appManagedByPlatformRoleOnly(
@@ -20,6 +22,9 @@ export function appManagedByPlatformRoleOnly(
 ): boolean {
   if (!app || app.organizationId || !app.ownerUserId || !viewerId) return false;
   if (app.ownerUserId === viewerId) return false;
+  // A metadata-only record is answered to a platform admin with no other claim and to no one else, so it is the claim itself
+  // (selfJoin is withheld on it, hence null here).
+  if (app.metadataOnly) return viewerManages === true;
   if (!app.selfJoin || app.selfJoin.state === 'MEMBER') return false;
   return viewerManages === true;
 }

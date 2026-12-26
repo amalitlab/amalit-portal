@@ -291,6 +291,19 @@ export const MEMORY_BY_ID_QUERY = /* GraphQL */ `
   }
 `;
 
+// #3309 (hadron-server#8700, QAES = a): what a platform admin with no other claim on a person's memory is answered: the
+// metadata-only record (name, class, owner, address, dates, and what the caller may do). Every other field of Memory
+// answers nothing there, and a non-null scalar among them errors FORBIDDEN and nulls the record, so this selects exactly
+// the server's list and no more.
+export const MEMORY_METADATA_QUERY = /* GraphQL */ `
+  query MemoryMetadata($ref: ID!) {
+    memory(ref: $ref) {
+      id urn portalUrl name class shareable ownerUserId organizationId createdAt updatedAt canDelete canWrite canSeeShares
+      organization { id name urn }
+    }
+  }
+`;
+
 // portal#3360 (hadron-server#6771): the memory settings page reads the vector-index counts in a query of
 // its own, not through MEMORY_FIELDS, so a failure of this one field cannot take the layout query down.
 export const MEMORY_VECTOR_INDEX_QUERY = /* GraphQL */ `
@@ -1208,6 +1221,15 @@ export const ORGANIZATION_QUERY = /* GraphQL */ `
 // hadron-server#473: MY_APPS_QUERY (myApps) was removed — it had no callers
 // and the server folded myApps + apps(orgId!) into the uniform apps() list
 // (see APPS_QUERY below).
+
+// #3309 (hadron-server#8700): the App twin of MEMORY_METADATA_QUERY, for a platform admin with no other claim on a person's App.
+export const APP_METADATA_QUERY = /* GraphQL */ `
+  query AppMetadata($ref: ID!) {
+    app(ref: $ref) {
+      id urn portalUrl name appType ownerUserId organizationId createdAt updatedAt canDelete viewerManages
+    }
+  }
+`;
 
 export const APP_QUERY = /* GraphQL */ `
   ${APP_FIELDS}
