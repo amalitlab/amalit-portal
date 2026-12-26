@@ -259,6 +259,10 @@ jobs:
       - name: Check grants page filters
         run: pnpm test:grants-filters
 
+      # portal#3678: with JavaScript off, in both OS colour schemes, card headings and labels stay legible (computed contrast).
+      - name: Check the page without JavaScript
+        run: pnpm test:no-js-dark
+
       # portal#3029: the shared ViewToggle's keyboard focus ring lies inside its group, so overflow-hidden cannot clip it.
       - name: Check ViewToggle focus ring
         run: pnpm test:view-toggle-focus

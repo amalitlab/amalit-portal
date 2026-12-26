@@ -67,6 +67,19 @@ describe('verified-unused worker action (#1023)', () => {
       warn.mockRestore();
     }
   });
+  it('portal#3674: WORKER_CHANGED_CONCURRENTLY is a definite 409 refusal with its own sentence, logged as nothing', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      request.mockRejectedValue({ response: { errors: [{ message: 'server text', extensions: { code: 'WORKER_CHANGED_CONCURRENTLY', retryable: true } }] } });
+      const result = await invoke('verified-no-external-attribution', 'foreign-worker');
+      expect(result.status).toBe(409);
+      expect(result.data.deleteWorkerResult).toEqual({
+        ok: false, workerRef: 'foreign-worker', code: 'WORKER_CHANGED_CONCURRENTLY',
+        message: 'Something changed while the worker was checked; nothing was deleted. Try again.',
+      });
+      expect(warn).not.toHaveBeenCalled();
+    } finally { warn.mockRestore(); }
+  });
   it('forwards only the exact selected worker and explicit literal true', async () => {
     request.mockResolvedValue({ deleteWorker: true });
     const result = await invoke();

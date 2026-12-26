@@ -171,6 +171,17 @@ describe('worker page deleteWorker action (portal#2205)', () => {
     expect(result.data.deleteWorkerResult).toMatchObject({ ok: false, workerRef: 'worker-one', code: 'WORKER_IN_USE', message: IN_USE_SENTENCE });
     expect(JSON.stringify(result)).not.toContain('census');
   });
+  it('portal#3674: WORKER_CHANGED_CONCURRENTLY answers 409 with its own sentence, not the retire-instead one', async () => {
+    request.mockResolvedValueOnce({ worker: { app: { id: 'app-one' } } });
+    request.mockRejectedValueOnce({ response: { errors: [{ message: 'server text', extensions: { code: 'WORKER_CHANGED_CONCURRENTLY', retryable: true } }] } });
+    const result = await invokeDelete();
+    expect(result.status).toBe(409);
+    expect(result.data.deleteWorkerResult).toEqual({
+      ok: false, workerRef: 'worker-one', code: 'WORKER_CHANGED_CONCURRENTLY',
+      message: 'Something changed while the worker was checked; nothing was deleted. Try again.',
+    });
+    expect(result.data.deleteWorkerResult.message).not.toMatch(/retire/i);
+  });
   it.each(['WORKER_EXTERNAL_ATTRIBUTION_UNCONFIRMED', 'WORKER_NOT_FOUND'])('keeps %s a refusal carrying only the server sentence', async code => {
     request.mockResolvedValueOnce({ worker: { app: { id: 'app-one' } } });
     request.mockRejectedValueOnce({ response: { errors: [{ message: 'Server refusal sentence.', extensions: { code } }] } });

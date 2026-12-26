@@ -122,7 +122,11 @@ export function deleteWorkerFailureRefusal(e: unknown, workerRef: string, senten
   // not a portal patch (see the PR dispositions).
   // portal#2196: isDefiniteRefusal no longer vouches for a `*_NOT_FOUND` suffix, so the App write gate's
   // APP_NOT_FOUND (a refusal before any commit, pinned in delete-worker.test.ts) is named here.
-  if (!isDefiniteRefusal(e, ['FORBIDDEN', 'WORKER_NOT_FOUND', 'APP_NOT_FOUND', 'WORKER_IN_USE', 'WORKER_EXTERNAL_ATTRIBUTION_UNCONFIRMED'])) {
+  // portal#3674 (hrn:node:hadronmemory.com:specs:cor:dmo:050:11, Proposed): the server aborted the delete because the worker
+  // changed while it was checked. Nothing was deleted and a retry is safe, so this is a definite refusal, not an unknown
+  // outcome. The sentence names no cause, never says "retire", and does not promise the retry works: it checks everything
+  // again and may end in WORKER_IN_USE or FORBIDDEN.
+  if (!isDefiniteRefusal(e, ['FORBIDDEN', 'WORKER_NOT_FOUND', 'APP_NOT_FOUND', 'WORKER_IN_USE', 'WORKER_EXTERNAL_ATTRIBUTION_UNCONFIRMED', 'WORKER_CHANGED_CONCURRENTLY'])) {
     return {
       status: 502,
       result: {
@@ -147,8 +151,11 @@ export function deleteWorkerFailureRefusal(e: unknown, workerRef: string, senten
   const status = code === 'FORBIDDEN' ? 403
     : code === 'UNAUTHENTICATED' ? 401
     : code === 'WORKER_NOT_FOUND' || code === 'NOT_FOUND' || code?.endsWith('_NOT_FOUND') ? 404
+    : code === 'WORKER_CHANGED_CONCURRENTLY' ? 409
     : code === 'WORKER_IN_USE' || code === 'WORKER_EXTERNAL_ATTRIBUTION_UNCONFIRMED' || code === 'BAD_USER_INPUT' ? 400 : 500;
-  const message = code === 'WORKER_IN_USE' && sentences.inUse !== undefined
+  const message = code === 'WORKER_CHANGED_CONCURRENTLY'
+    ? t('app.staff.delete.changed-concurrently', 'Something changed while the worker was checked; nothing was deleted. Try again.')
+    : code === 'WORKER_IN_USE' && sentences.inUse !== undefined
     ? sentences.inUse
     : code === 'FORBIDDEN' && sentences.forbidden !== undefined
       ? sentences.forbidden

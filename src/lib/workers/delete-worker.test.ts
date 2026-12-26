@@ -102,4 +102,27 @@ describe('deleteWorkerFailureRefusal — unknown outcome vs definite refusal', (
     expect(refusal.status).toBe(502);
     expect(refusal.result.message).toBe('Page-specific reload-first sentence.');
   });
+  // portal#3674 (hrn:node:hadronmemory.com:specs:cor:dmo:050:11, Proposed): a delete the server aborted for a concurrent
+  // change says so. Nothing was deleted, a retry is safe, and the portal says neither why nor that the retry will work
+  // (it may end in WORKER_IN_USE or FORBIDDEN), and never "retire".
+  describe('WORKER_CHANGED_CONCURRENTLY (portal#3674)', () => {
+    const CHANGED = 'Something changed while the worker was checked; nothing was deleted. Try again.';
+    const changed = (message = 'Server text.') => ({ response: { errors: [{ message, extensions: { code: 'WORKER_CHANGED_CONCURRENTLY', retryable: true } }] } });
+
+    it('is a definite refusal: 409, the fixed sentence, never the unknown-outcome shape', () => {
+      expect(deleteWorkerFailureRefusal(changed(), 'w1', sentences)).toEqual({
+        status: 409, result: { ok: false, workerRef: 'w1', message: CHANGED, code: 'WORKER_CHANGED_CONCURRENTLY' },
+      });
+    });
+    it('speaks the same sentence on a page that voices its own in-use and forbidden sentences', () => {
+      expect(deleteWorkerFailureRefusal(changed(), 'w1', pageSentences).result.message).toBe(CHANGED);
+    });
+    it('does not carry the server text, name a cause, say retire, or promise the retry works', () => {
+      const refusal = deleteWorkerFailureRefusal(changed('lost a race with run 42 of private app'), 'w1', pageSentences);
+      const text = JSON.stringify(refusal);
+      expect(text).not.toContain('run 42');
+      expect(refusal.result.message).not.toMatch(/retire|succeed|will work|history|in use/i);
+      expect(refusal.result.uncertain).toBeUndefined();
+    });
+  });
 });
