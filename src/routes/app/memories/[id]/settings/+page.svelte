@@ -1509,7 +1509,7 @@
 <!-- #3309: Transfer and Delete are acts on the memory itself, not writes into it. An admin who holds them by the
      platform role alone has a disabled settings fieldset above (no write), so these sit in a fieldset of their own
      that only an impersonated session disables. The server stays the gate. -->
-<fieldset disabled={data.impersonation != null || (!platformRoleMayAct && settingsLocked)} class="space-y-8 {canTransfer || canDelete ? 'mt-8' : ''}">
+<fieldset disabled={!platformRoleMayAct && settingsLocked} class="space-y-8 {canTransfer || canDelete ? 'mt-8' : ''}">
   {#if canTransfer}
     <section class="max-w-3xl border-t border-zinc-200 pt-6 dark:border-zinc-800" aria-labelledby="transfer-title">
       <h3 id="transfer-title" class="mb-2 text-sm font-semibold text-zinc-900 dark:text-white">{t('memory-transfer.heading', 'Transfer ownership')}</h3>
