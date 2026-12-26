@@ -120,6 +120,7 @@ describe('#3309 the Runs tab on an App a person owns', () => {
 
   it('is kept for a person who is not a platform admin', async () => {
     const o = as({ id: 'u9', roles: [] }, personApp);
+    o.data.viewerManages = { kind: 'known', manages: false };
     expect(tabIds(await mountTab('events', o))).toContain('tab-runs');
   });
 });

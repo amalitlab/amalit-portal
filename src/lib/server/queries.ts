@@ -1228,6 +1228,10 @@ export const APP_QUERY = /* GraphQL */ `
       sweepMode
       # portal#3037 (hadron-server#6103): the App's lower chat turn limits. Null when none are set or the viewer is not shown them.
       chatTurnLimits
+      # portal#3309 (hadron-server#1734): who owns a person's App, and whether the viewer belongs to it. Together with
+      # viewerManages they tell the page a platform admin reaches it by the role alone. Scoped to this query.
+      ownerUserId
+      selfJoin { state }
     }
   }
 `;

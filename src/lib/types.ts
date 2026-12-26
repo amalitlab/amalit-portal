@@ -364,6 +364,10 @@ export interface App {
   sweepMode?: 'OFF' | 'OBSERVE' | 'APPLY' | null;
   /** portal#3037: the lower chat turn limits (JSON); only the App detail query selects it, null when none or withheld. */
   chatTurnLimits?: unknown;
+  /** portal#3309: the person who owns the App; null for an organization's App and for a viewer who may not read it. Only the App detail query selects it. */
+  ownerUserId?: string | null;
+  /** portal#3309: would joinApp accept this viewer; MEMBER for a member. Null for a viewer who may not read the App. Only the App detail query selects it. */
+  selfJoin?: { state: 'OPEN' | 'CLOSED' | 'MEMBER' } | null;
   id: string;
   name: string;
   urn: string;
