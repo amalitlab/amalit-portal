@@ -173,6 +173,17 @@ it('portal#2205: a failed redirect speaks redirect-specific copy linking the ros
   expect(link?.getAttribute('href')).toBe('/app/apps/app-one?tab=staff');
   expect(link?.textContent).toContain('roster');
 });
+it('portal#3674: a concurrent-change refusal shows its sentence and leaves Submit available (nothing was deleted)', async () => {
+  const { onclose } = open(); await tick(); await check();
+  await submitEnhancedWithRawResult(form(), {
+    type: 'failure', status: 409,
+    data: { deleteWorkerResult: { ok: false, workerRef: 'one', code: 'WORKER_CHANGED_CONCURRENTLY', message: 'Something changed while the worker was checked; nothing was deleted. Try again.' } },
+  }); flushSync(); await tick();
+  expect(document.querySelector('[role=alert]')?.textContent).toContain('nothing was deleted. Try again.');
+  expect(document.querySelector<HTMLButtonElement>('button[type=submit]')!.disabled).toBe(false);
+  expect((await submitEnhancedWithResult(form(), result(false))).cancelled).toBe(false);
+  expect(onclose).not.toHaveBeenCalled();
+});
 it('portal#2227: an uncertain answer latches Submit — a retry may re-post a committed delete; only Cancel/Escape release', async () => {
   const { onclose } = open(); await tick(); await check();
   await submitEnhancedWithRawResult(form(), {
