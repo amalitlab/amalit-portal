@@ -3,8 +3,21 @@
 /* Tailwind skips git-ignored paths, so an untracked extension under src/lib/ext/ is named here. Inert while the directory holds none. #2566 */
 @source "./lib/ext";
 
-/* Class-based dark mode — add `dark` class to <html> to activate */
-@custom-variant dark (&:where(.dark, .dark *));
+/* Class-based dark mode — add `dark` class to <html> to activate.
+ * portal#3678: the class is set by script (+layout.svelte), and the server renders the page dark (the portal's default until
+ * a stored choice is read). With scripting off the class never arrives, so the cards' light defaults met the layout's dark
+ * wrapper: white cards with near-white headings. `scripting: none` makes the `dark:` styles apply there too, so a reader
+ * without JavaScript gets the same dark page the server rendered, in either OS preference. Never matches with scripting on. */
+@custom-variant dark {
+  &:where(.dark, .dark *) {
+    @slot;
+  }
+  @media (scripting: none) {
+    & {
+      @slot;
+    }
+  }
+}
 /* A LiveRegion with nothing to say: `:empty`, or the data-idle its component keeps when a text node breaks :empty (portal#2394). */
 @custom-variant idle (&:is(:empty, [data-idle]));
 
@@ -59,6 +72,27 @@ html:not(.dark) textarea {
 html:not(.dark) input::placeholder,
 html:not(.dark) textarea::placeholder {
   color: rgb(113 113 122); /* zinc-500 */
+}
+
+/*
+ * portal#3678: the rules above key on the missing `dark` class, which also is missing when scripting is off, where every
+ * `dark:` style now applies (see the dark variant). Put the form controls back to dark there so a card is not half dark.
+ * A script that is blocked (by the CSP, say) counts as off for the same reason.
+ */
+@media (scripting: none) {
+  html:not(.dark) input:not([type='submit']):not([type='button']):not([type='checkbox']):not([type='radio']):not([type='file']),
+  html:not(.dark) select,
+  html:not(.dark) textarea {
+    background-color: rgb(24 24 27); /* zinc-900 */
+    color: white;
+    border-color: rgb(63 63 70); /* zinc-700 */
+    color-scheme: dark;
+  }
+
+  html:not(.dark) input::placeholder,
+  html:not(.dark) textarea::placeholder {
+    color: rgb(161 161 170); /* zinc-400 */
+  }
 }
 
 /*
