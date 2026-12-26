@@ -19,7 +19,13 @@ describe('#3309 appManagedByPlatformRoleOnly', () => {
   it('is false when the server does not say they manage it, or says nothing', () => {
     expect(roleOnlyClaim(app, 'pat', false)).toBe(false);
     expect(roleOnlyClaim(app, 'pat', null)).toBe(false);
-    expect(roleOnlyClaim({ ...app, selfJoin: null }, 'pat', true)).toBe(false);
+  });
+  // The merged server answers a role-only admin app(ref) directly, with selfJoin withheld (null), no FORBIDDEN (QA, 2877eeca).
+  it('is true when selfJoin is withheld: only a member reads MEMBER, so null is not a membership claim', () => {
+    expect(roleOnlyClaim({ ...app, selfJoin: null }, 'pat', true)).toBe(true);
+    expect(roleOnlyClaim({ ...app, selfJoin: undefined }, 'pat', true)).toBe(true);
+    expect(roleOnlyClaim({ ...app, selfJoin: null }, 'pat', false)).toBe(false);
+    expect(roleOnlyClaim({ ...app, selfJoin: null }, 'owner', true)).toBe(false);
   });
   it('is false for an organization\'s App', () => {
     expect(roleOnlyClaim({ ...app, organizationId: 'org-1' }, 'pat', true)).toBe(false);
@@ -39,8 +45,5 @@ describe('#3309 a metadata-only App record is the role alone (server#8700)', () 
   it('needs the viewer to manage it, and not to own it', () => {
     expect(roleOnlyClaim(meta, 'pat', false)).toBe(false);
     expect(roleOnlyClaim(meta, 'owner', true)).toBe(false);
-  });
-  it('an App with no selfJoin that is not a metadata record still is not claimed', () => {
-    expect(roleOnlyClaim({ ...meta, metadataOnly: false }, 'pat', true)).toBe(false);
   });
 });

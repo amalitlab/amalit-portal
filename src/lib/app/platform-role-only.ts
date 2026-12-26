@@ -4,8 +4,9 @@
 // This holds no role rule. It reads the server's answers (ownerUserId, selfJoin, viewerManages): the viewer's claim is
 // the role alone when the server says they manage a person's App that they neither own nor belong to. The server's
 // managesApp arms for a person's App are the owner, an owner-role member (who reads MEMBER) and the platform role,
-// so by elimination the viewer's claim is the role. If the server adds another arm, this hides Runs from that viewer
-// (it fails toward hiding); the server stays the gate on every read.
+// so by elimination the viewer's claim is the role; selfJoin only rules a member out (it reads MEMBER) and is null on the
+// record a role-only admin is answered. If the server adds another arm, this hides Runs from that viewer (it fails toward
+// hiding); the server stays the gate on every read.
 
 export interface RoleOnlyApp {
   organizationId?: string | null;
@@ -25,6 +26,7 @@ export function appManagedByPlatformRoleOnly(
   // A metadata-only record is answered to a platform admin with no other claim and to no one else, so it is the claim itself
   // (selfJoin is withheld on it, hence null here).
   if (app.metadataOnly) return viewerManages === true;
-  if (!app.selfJoin || app.selfJoin.state === 'MEMBER') return false;
+  // Only a member reads MEMBER; a withheld selfJoin (null: what the server answers a role-only admin) is no membership claim.
+  if (app.selfJoin?.state === 'MEMBER') return false;
   return viewerManages === true;
 }

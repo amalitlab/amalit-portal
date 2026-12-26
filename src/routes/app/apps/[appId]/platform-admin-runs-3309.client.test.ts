@@ -107,9 +107,12 @@ describe('#3309 the Runs tab on an App a person owns', () => {
     expect(tabIds(await mountTab('events', o))).toContain('tab-runs');
   });
 
-  it('is kept when the server gives no selfJoin or says nothing about managing', async () => {
+  it('is hidden when the server withholds selfJoin (the shape the real server answers a role-only admin)', async () => {
     const noJoin = as(ADMIN, { ...personApp, selfJoin: null });
-    expect(tabIds(await mountTab('events', noJoin))).toContain('tab-runs');
+    expect(tabIds(await mountTab('events', noJoin))).not.toContain('tab-runs');
+  });
+
+  it('is kept when the server says nothing about managing', async () => {
     const unknown = as(ADMIN, personApp);
     unknown.data.viewerManages = { kind: 'unknown' } as never;
     expect(tabIds(await mountTab('events', unknown))).toContain('tab-runs');
