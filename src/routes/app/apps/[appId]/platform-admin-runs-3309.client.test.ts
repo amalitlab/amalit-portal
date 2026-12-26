@@ -96,13 +96,23 @@ describe('#3309 the Runs tab on an App a person owns', () => {
     const o = as(ADMIN, personApp);
     const target = await mountTab('runs', o);
     expect(target.querySelector('#panel-runs')).toBeNull();
-    expect(target.querySelector('[role="tab"][aria-selected="true"]')).toBeTruthy();
-    expect(target.querySelector('[role="tabpanel"]')).toBeTruthy();
+    const first = target.querySelector('[role="tab"]')!.id;
+    expect(target.querySelector('[role="tab"][aria-selected="true"]')?.id).toBe(first);
+    expect(target.querySelector('[role="tabpanel"]')?.id).toBe(first.replace('tab-', 'panel-'));
+    expect(target.querySelector('[id^="runs-"], a[href*="/runs"]')).toBeNull();
   });
 
   it('is kept for the App owner', async () => {
-    const o = as({ id: 'owner-u', roles: ['ADMIN'] }, { ...personApp, selfJoin: { state: 'MEMBER' } });
+    const o = as({ id: 'owner-u', roles: ['ADMIN'] }, personApp);
     expect(tabIds(await mountTab('events', o))).toContain('tab-runs');
+  });
+
+  it('is kept when the server gives no selfJoin or says nothing about managing', async () => {
+    const noJoin = as(ADMIN, { ...personApp, selfJoin: null });
+    expect(tabIds(await mountTab('events', noJoin))).toContain('tab-runs');
+    const unknown = as(ADMIN, personApp);
+    unknown.data.viewerManages = { kind: 'unknown' } as never;
+    expect(tabIds(await mountTab('events', unknown))).toContain('tab-runs');
   });
 
   it('is kept for an admin who is also a member of it', async () => {

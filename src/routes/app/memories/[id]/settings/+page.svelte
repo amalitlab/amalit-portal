@@ -133,6 +133,8 @@
     !isAgentSystem && data.impersonation == null &&
       platformRoleActsOnPersonOwnedMemory(g, { canDelete: data.transferCanDelete === true, grants: data.transferGrants }),
   );
+  // The one gate for the outer settings fieldset, and (with the role-only arm) for the acts fieldset below.
+  const settingsLocked = $derived(data.impersonation != null || (data.canWriteMemory === false && !canEditSettings));
   const canDelete = $derived(
     !isAgentSystem &&
       (isOwnerOnly
@@ -836,7 +838,7 @@
 
 <svelte:head><title>{g.name} &middot; Settings &middot; {BRAND}</title></svelte:head>
 
-<fieldset disabled={data.impersonation != null || (data.canWriteMemory === false && !canEditSettings)} class="space-y-8">
+<fieldset disabled={settingsLocked} class="space-y-8">
   <LiveRegion>
     {#if settingsActionSuccess && !isEditing}
       <div class="rounded-lg border border-green-800 bg-green-950 px-4 py-3 text-sm text-green-300">{settingsActionSuccess}</div>
@@ -1507,7 +1509,7 @@
 <!-- #3309: Transfer and Delete are acts on the memory itself, not writes into it. An admin who holds them by the
      platform role alone has a disabled settings fieldset above (no write), so these sit in a fieldset of their own
      that only an impersonated session disables. The server stays the gate. -->
-<fieldset disabled={data.impersonation != null || (!platformRoleMayAct && data.canWriteMemory === false && !canEditSettings)} class="space-y-8 {canTransfer || canDelete ? 'mt-8' : ''}">
+<fieldset disabled={data.impersonation != null || (!platformRoleMayAct && settingsLocked)} class="space-y-8 {canTransfer || canDelete ? 'mt-8' : ''}">
   {#if canTransfer}
     <section class="max-w-3xl border-t border-zinc-200 pt-6 dark:border-zinc-800" aria-labelledby="transfer-title">
       <h3 id="transfer-title" class="mb-2 text-sm font-semibold text-zinc-900 dark:text-white">{t('memory-transfer.heading', 'Transfer ownership')}</h3>
