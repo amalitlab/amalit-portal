@@ -24,7 +24,7 @@ async function runLoad() {
   } as unknown as Parameters<typeof load>[0])) as { app: { id: string; metadataOnly?: boolean } };
 }
 
-beforeEach(() => mockRequest.mockReset());
+beforeEach(() => { mockRequest.mockReset(); });
 
 describe('#3309 the App page for a metadata-only record', () => {
   it('reads the metadata fields on FORBIDDEN and flags the App', async () => {
