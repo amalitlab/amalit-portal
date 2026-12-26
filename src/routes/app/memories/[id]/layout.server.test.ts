@@ -12,6 +12,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   MEMORY_BY_ID_QUERY,
+  MEMORY_METADATA_QUERY,
   SELF_CAN_WRITE_QUERY,
   MEMORY_NODES_QUERY,
   MEMORY_EDGES_QUERY,
@@ -227,5 +228,49 @@ describe('memory layout payload slimming (portal#1429)', () => {
     for (const field of ['id', 'name', 'urn', 'members', 'role', 'user']) {
       expect(MEMORY_LAYOUT_ORG_QUERY).toMatch(new RegExp(`\\b${field}\\b`));
     }
+  });
+});
+
+// #3309 (server#8700, QAES = a): a platform admin with no other claim on a person's memory is answered a metadata-only
+// record. The full read selects fields that record refuses, so it errors FORBIDDEN and nulls the memory; the layout then
+// reads the metadata fields alone instead of 404ing or 500ing.
+describe('memory-detail layout: a metadata-only record for a role-only admin (#3309)', () => {
+  const forbidden = () => Object.assign(new Error('Memory.isEncrypted is not part of a metadata record'), {
+    response: { data: { memory: null }, errors: [{ message: 'not part of a metadata record', extensions: { code: 'FORBIDDEN' } }] },
+  });
+  const META = { id: 'mem-9', urn: 'hrn:mem:pat:notes', name: 'Notes', class: 'knowledge', organizationId: null, ownerUserId: 'pat-id', canDelete: true, canWrite: false, canSeeShares: false, organization: null };
+
+  it('falls back to the metadata query on FORBIDDEN and flags the record', async () => {
+    mockRequest.mockImplementation(async (q: string) => {
+      if (q === MEMORY_BY_ID_QUERY) throw forbidden();
+      if (q === MEMORY_METADATA_QUERY) return { memory: META };
+      return {};
+    });
+    const data = (await (await importLoad())(ev('mem-9'))) as { graph: { id: string; name: string; canDelete?: boolean | null }; metadataOnly: boolean };
+    expect(data.metadataOnly).toBe(true);
+    expect(data.graph.id).toBe('mem-9');
+    expect(data.graph.name).toBe('Notes');
+    expect(data.graph.canDelete).toBe(true);
+  });
+
+  it('a full read is not flagged, and asks for no metadata query', async () => {
+    routeMock();
+    const data = (await (await importLoad())(ev())) as { metadataOnly: boolean };
+    expect(data.metadataOnly).toBe(false);
+    expect(mockRequest.mock.calls.map(([q]) => q)).not.toContain(MEMORY_METADATA_QUERY);
+  });
+
+  it('a metadata read that is null too is still a 404 (the stranger)', async () => {
+    mockRequest.mockImplementation(async (q: string) => {
+      if (q === MEMORY_BY_ID_QUERY) throw forbidden();
+      return { memory: null };
+    });
+    await expect((await importLoad())(ev('mem-9'))).rejects.toMatchObject({ status: 404 });
+  });
+
+  it('another fault on the full read is not turned into a metadata read', async () => {
+    mockRequest.mockImplementation(async (q: string) => { if (q === MEMORY_BY_ID_QUERY) throw new Error('boom'); return {}; });
+    await expect((await importLoad())(ev('mem-9'))).rejects.toThrow('boom');
+    expect(mockRequest.mock.calls.map(([q]) => q)).not.toContain(MEMORY_METADATA_QUERY);
   });
 });
