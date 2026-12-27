@@ -1,15 +1,20 @@
 <script lang="ts">
-  // amalit-portal#3700: the sign-in providers a person can use, and which are connected. Everything shown is the server's answer
-  // (`mySignIns`, amalit-server#9061): the portal counts nothing, so Disconnect's state and its reason are the server's.
+  // amalit-portal#3700 (ruling A, amalit-server#9061 item 1a): the sign-in providers a person can use, and which are connected.
+  // Everything shown is the server's answer (`mySignIns` and the page addresses in `serverInfo`): the portal counts nothing and
+  // calls nothing. Connect and Disconnect are links to server-hosted pages, which run the fresh sign-in on the server origin and
+  // do the act themselves, with their own confirm and last-way refusal.
   import DataTable from '$lib/components/table/DataTable.svelte';
+  import LiveRegion from '$lib/components/LiveRegion.svelte';
   import { createSvelteTable } from '$lib/table/createSvelteTable.svelte';
   import { makeGlobalFilterFn } from '$lib/table/global-filter';
   import type { PortalColumnDef } from '$lib/table/features';
   import { t } from '$lib/i18n/t';
-  import { addedText, providerLabel, signInRows, type MySignIns, type SignInRow } from '$lib/sign-ins/providers';
+  import { addedText, providerLabel, resultText, signInRows, type SignInResult, type SignInRow, type SignInsView } from '$lib/sign-ins/providers';
 
-  let { mine }: { mine: MySignIns } = $props();
-  const rows = $derived(signInRows(mine));
+  let { mine, accountId, result = null }: { mine: SignInsView; accountId: string | null; result?: SignInResult | null } = $props();
+  const rows = $derived(signInRows(mine, accountId));
+  // A provider is connected now: the offered way back to a person whose providers no longer work is support, never an emailed link.
+  const anyConnected = $derived(rows.some((r) => r.connected));
 
   const columns: PortalColumnDef<SignInRow>[] = [
     { id: 'provider', accessorFn: (r) => providerLabel(r.provider), header: t('account.sign-ins.col.provider', 'Provider'), size: 160 },
@@ -27,11 +32,22 @@
     globalFilterFn: makeGlobalFilterFn<SignInRow>({}),
     initialState: { pagination: { pageIndex: 0, pageSize: 10 } },
   });
+  const ok = $derived(result === 'connected' || result === 'disconnected');
+  const linkClass = 'inline-block rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-800';
 </script>
 
 <section data-testid="sign-in-providers">
   <h2 id="sign-in-providers-title" class="mb-1 font-semibold text-zinc-900 dark:text-white">{t('account.sign-ins.heading', 'Sign-in providers')}</h2>
-  <p class="mb-4 text-sm text-zinc-500 dark:text-zinc-400">{t('account.sign-ins.help', 'The accounts you can sign in with.')}</p>
+  <p class="mb-4 text-sm text-zinc-500 dark:text-zinc-400">
+    {t('account.sign-ins.help', 'The accounts you can sign in with.')}
+    {#if anyConnected}{t('account.sign-ins.support', 'If none of them works any more, contact support.')}{/if}
+  </p>
+  <!-- The result a server page sent back, in the words for its code. The list below is what the server read says now, not what the code claims. -->
+  <LiveRegion>
+    {#if result}
+      <p role={ok ? 'status' : 'alert'} data-testid="sign-in-result" class="mb-4 rounded-lg border px-4 py-3 text-sm {ok ? 'border-green-300 bg-green-50 text-green-800 dark:border-green-800 dark:bg-green-950/40 dark:text-green-200' : 'border-red-300 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-300'}">{resultText(result, null)}</p>
+    {/if}
+  </LiveRegion>
   <DataTable
     {table}
     listKey="account-sign-in-providers"
@@ -55,10 +71,14 @@
         {/if}
       {:else if row.connected && !row.canDisconnect}
         <!-- Disabled for the server's reason, and still reachable by keyboard: aria-disabled keeps it in the tab order and the reason is
-             announced with it. Pressing it does nothing. -->
+             announced with it. Pressing it does nothing; the server page would refuse it too. -->
         <button type="button" aria-disabled="true" aria-describedby="why-{row.provider}" class="cursor-not-allowed rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-500 opacity-70 dark:border-zinc-700 dark:text-zinc-400">{t('account.sign-ins.disconnect', 'Disconnect')}</button>
         {#if row.blockedReason}<span id="why-{row.provider}" class="mt-1 block text-xs text-zinc-500 dark:text-zinc-400">{row.blockedReason}</span>{:else}<span id="why-{row.provider}" class="sr-only">{t('account.sign-ins.blocked', 'It cannot be disconnected now.')}</span>{/if}
-      {:else if !row.connected && !row.canConnect}
+      {:else if row.disconnectLink}
+        <a href={row.disconnectLink} class={linkClass}>{t('account.sign-ins.disconnect', 'Disconnect')}</a>
+      {:else if row.connectLink}
+        <a href={row.connectLink} class={linkClass}>{t('account.sign-ins.connect', 'Connect')}</a>
+      {:else}
         <span class="text-sm text-zinc-500 dark:text-zinc-400">{t('account.sign-ins.not-available', 'Not available yet')}</span>
       {/if}
     {/snippet}

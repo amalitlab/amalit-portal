@@ -134,3 +134,25 @@ describe('resultFrom: the result a server page sends back, through a closed set'
       'This Google account already signs in to another Amalit account. Sign in with it and delete that account, or disconnect Google there, then add it here.');
   });
 });
+
+describe('signInRows: which links a row gets', () => {
+  const pages = {
+    connect: { GOOGLE: 'https://s.example.test/c-google', APPLE: 'https://s.example.test/c-apple', GITHUB: 'https://s.example.test/c-github' },
+    disconnect: { GOOGLE: 'https://s.example.test/d-google', GITHUB: 'https://s.example.test/d-github' },
+  };
+  const base = { signIns: [{ provider: 'GOOGLE', addedAt: null, canDisconnect: true, disconnectBlockedReason: null }], hasEmail: true, connectable: ['APPLE'], pages } as never;
+  it('a published connect address is a link only for a provider the server lists as connectable', () => {
+    const rows = signInRows(base, 'u1');
+    expect(rows.map((r) => r.connectLink !== null)).toEqual([false, true, false]);
+  });
+  it('a disconnect address is a link only for a connected provider the server lets go', () => {
+    const blocked = { ...(base as object), signIns: [{ provider: 'GOOGLE', addedAt: null, canDisconnect: false, disconnectBlockedReason: 'only way' }] } as never;
+    expect(signInRows(base, 'u1')[0].disconnectLink).not.toBeNull();
+    expect(signInRows(blocked, 'u1')[0].disconnectLink).toBeNull();
+    // A provider that is not connected has no Disconnect link even where an address is published.
+    expect(signInRows(base, 'u1')[2].disconnectLink).toBeNull();
+  });
+  it('no account id, no links at all', () => {
+    expect(signInRows(base).every((r) => r.connectLink === null && r.disconnectLink === null)).toBe(true);
+  });
+});

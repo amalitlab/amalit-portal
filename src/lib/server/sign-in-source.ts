@@ -1,4 +1,4 @@
-import type { MySignIns } from '$lib/sign-ins/providers';
+import type { SignInsView } from '$lib/sign-ins/providers';
 
 /**
  * amalit-portal#3700: where the account page's sign-in list is read from.
@@ -11,29 +11,45 @@ import type { MySignIns } from '$lib/sign-ins/providers';
  * every state without a server. It is never reachable in a production build.
  */
 export interface SignInSource {
-  read(token: string | null): Promise<MySignIns | null>;
+  read(token: string | null): Promise<SignInsView | null>;
 }
+
+// Where a server page would be. The stub points at the dev server's origin so a click goes somewhere real; no page is served there.
+const P = 'http://localhost:4000/stub-pages';
+const pages = (connect: string[], disconnect: string[]) => ({
+  connect: Object.fromEntries(connect.map((p) => [p, `${P}/connect-${p.toLowerCase()}`])),
+  disconnect: Object.fromEntries(disconnect.map((p) => [p, `${P}/disconnect-${p.toLowerCase()}`])),
+}) as NonNullable<SignInsView['pages']>;
 
 const GOOGLE = { provider: 'GOOGLE', addedAt: '2026-11-02T10:00:00Z', canDisconnect: true, disconnectBlockedReason: null } as const;
 
-export const STUB_SCENARIOS: Record<string, MySignIns> = {
+export const STUB_SCENARIOS: Record<string, SignInsView> = {
   // Google connected with an email on the account; Apple can be connected; GitHub is not offered yet.
-  list: { signIns: [GOOGLE], hasEmail: true, connectable: ['APPLE'] },
+  list: { signIns: [GOOGLE], hasEmail: true, connectable: ['APPLE'], pages: pages(['APPLE'], ['GOOGLE']) },
   // Two connected, one without a date, and GitHub offered.
   many: {
     signIns: [GOOGLE, { provider: 'APPLE', addedAt: null, canDisconnect: true, disconnectBlockedReason: null }],
     hasEmail: true,
     connectable: ['GITHUB'],
+    pages: pages(['GITHUB'], ['GOOGLE', 'APPLE']),
   },
   // The only way in: Disconnect is disabled with the server's reason.
   'last-way': {
     signIns: [{ ...GOOGLE, canDisconnect: false, disconnectBlockedReason: 'It is the only way to sign in to this account. Add an email address or connect another provider first.' }],
     hasEmail: false,
     connectable: ['APPLE', 'GITHUB'],
+    pages: pages(['APPLE', 'GITHUB'], ['GOOGLE']),
+  },
+  // A connected provider that cannot be connected now (GitHub before its connect leg) still shows Disconnect.
+  'github-connected': {
+    signIns: [{ provider: 'GITHUB', addedAt: '2026-10-01T08:00:00Z', canDisconnect: true, disconnectBlockedReason: null }],
+    hasEmail: true,
+    connectable: ['GOOGLE'],
+    pages: pages(['GOOGLE'], ['GITHUB']),
   },
 };
 
-export function stubScenario(name: string | undefined): MySignIns | null {
+export function stubScenario(name: string | undefined): SignInsView | null {
   return name ? (STUB_SCENARIOS[name] ?? null) : null;
 }
 

@@ -72,12 +72,13 @@ describe('Connect and Disconnect are links', () => {
 
 describe('coming back from a server page', () => {
   it('shows the returned result in plain words', () => {
-    const root = mount({ mine: mine(), result: 'taken', resultProvider: null });
-    expect(root.querySelector('[role="alert"], [role="status"]')!.textContent).toMatch(/already signs in to another Amalit account/);
+    const root = mount({ mine: mine(), result: 'taken' });
+    expect(root.querySelector('[data-testid="sign-in-result"]')!.textContent).toMatch(/already signs in to another Amalit account/);
   });
   it('a connected result is a status, not an alert', () => {
     const root = mount({ mine: mine(), result: 'connected' });
-    expect(root.querySelector('[role="status"]')!.textContent).toMatch(/connected/i);
+    expect(root.querySelector('[data-testid="sign-in-result"]')!.getAttribute('role')).toBe('status');
+    expect(root.querySelector('[data-testid="sign-in-result"]')!.textContent).toMatch(/connected/i);
     expect(root.querySelector('[role="alert"]')).toBeNull();
   });
   it('an unknown code shows generic words and never the code', () => {
@@ -91,6 +92,6 @@ describe('coming back from a server page', () => {
   });
   it('no result shows no banner', () => {
     const root = mount({ mine: mine() });
-    expect(root.querySelector('[role="alert"], [role="status"]')).toBeNull();
+    expect(root.querySelector('[data-testid="sign-in-result"]')).toBeNull();
   });
 });
