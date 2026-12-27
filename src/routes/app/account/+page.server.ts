@@ -6,6 +6,7 @@ import { message, setError, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
 import { deploymentCapabilities } from '$lib/server/signing-capability';
+import { signInSource } from '$lib/server/sign-in-source';
 import { accountProfileStrings } from '$lib/i18n/account-profile-strings';
 import { nameTakenStrings } from '$lib/i18n/name-taken-strings';
 import { DELETE_CONFIRMATION_TOKEN, deleteAccountStrings } from '$lib/i18n/delete-account-strings';
@@ -70,8 +71,14 @@ export const load: PageServerLoad = async ({ locals, url }) => {
       ? passkeyRegisterUrl('account')
       : null,
   );
+  // portal#3700: the person's own sign-in providers. A failed read shows no section (and says so in the log) instead of blanking the
+  // page; the section is simply absent while the server does not serve it.
+  const signIns = await Promise.resolve().then(() => signInSource().read(locals.token ?? null)).catch((e: unknown) => {
+    console.error('[account] sign-in providers read failed — the section is not shown:', e);
+    return null;
+  });
   // portal#3645: back from the fresh sign-in the delete action asked for. A fixed boolean, never the query value.
-  return { user, form, passkeysUrl, reauthDelete: url?.searchParams.get('reauth') === 'delete' };
+  return { user, form, passkeysUrl, signIns, reauthDelete: url?.searchParams.get('reauth') === 'delete' };
 };
 
 export const actions: Actions = {
