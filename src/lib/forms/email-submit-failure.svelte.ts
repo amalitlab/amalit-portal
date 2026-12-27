@@ -12,7 +12,8 @@
  * lives here, not in each page, so the forms cannot drift apart.
  *
  * Use the returned `onSubmit`/`onUpdated`/`onError` as the superForm options of
- * the same names, and show `text` ahead of the form's own message.
+ * the same names, and show `text` ahead of the form's own message. The email
+ * forms also take `onResult`.
  */
 import { emailSignInStrings } from '$lib/i18n/email-sign-in-strings';
 
@@ -65,5 +66,28 @@ export function emailSubmitFailure(opts: {
   /** Turnstile's token verifies once, so a fresh one is needed after ANY submit (#1470). */
   resetCheck: () => void;
 }) {
-  return submitFailure({ text: (offline) => emailSubmitFailureText(opts.providers, offline), afterAnswer: opts.resetCheck });
+  const failure = submitFailure({ text: (offline) => emailSubmitFailureText(opts.providers, offline), afterAnswer: opts.resetCheck });
+  return {
+    get text() {
+      return failure.text;
+    },
+    onSubmit: failure.onSubmit,
+    onUpdated: failure.onUpdated,
+    onError: failure.onError,
+    /**
+     * The store reviewers' address is sent to the server's own code page. Kit's
+     * `applyAction` never settles for a redirect to another origin, so superforms
+     * keeps `submitting` on, and Back restores this page from the browser's cache
+     * with the button stuck on "Sending...". Leave from here instead.
+     */
+    onResult: (
+      event: { result: { type: string; location?: string }; cancel: () => void },
+      go: (url: string) => void = (url) => location.assign(url),
+    ) => {
+      const { type, location: target } = event.result;
+      if (type !== 'redirect' || !target || new URL(target, location.href).origin === location.origin) return;
+      event.cancel();
+      go(target);
+    },
+  };
 }
