@@ -9,6 +9,7 @@
   import { t } from '$lib/i18n/t';
   import { postFailureOnError, postFailureText, type MessageSink } from '$lib/forms/post-failure';
   import Urn from '$lib/components/Urn.svelte';
+  import SignInProviders from './SignInProviders.svelte';
   import { superForm } from 'sveltekit-superforms';
   import { zod4Client } from 'sveltekit-superforms/adapters';
   import type { PageData, ActionData } from './$types';
@@ -215,6 +216,11 @@
       </div>
     {/if}
   </section>
+
+  <!-- portal#3700: the sign-in providers. No section while the server does not serve `mySignIns` (data.signIns is null). -->
+  {#if data.signIns}
+    <SignInProviders mine={data.signIns} accountId={data.user?.id ?? null} result={data.signInResult ?? null} />
+  {/if}
 
   <!-- Passkeys (portal#1022 links half): a link to the server-hosted
        registration page — the portal runs no ceremony and holds no key
