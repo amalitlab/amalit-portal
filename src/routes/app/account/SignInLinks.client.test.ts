@@ -39,12 +39,32 @@ describe('Connect and Disconnect are links', () => {
     expect(link(row(root, 'GitHub'), 'Disconnect')!.href).toContain('/p/disconnect-github');
     expect(link(row(root, 'GitHub'), 'Connect')).toBeUndefined();
   });
-  it('a provider with no published address renders no link, only "Not available yet"', () => {
+  it('a provider with no published address renders no link, a disabled Connect that says "Not available yet"', () => {
     const root = mount({ mine: mine({ connectable: ['APPLE', 'GITHUB'], pages: { connect: { APPLE: PAGES.connect.APPLE }, disconnect: { GOOGLE: PAGES.disconnect.GOOGLE } } }) });
     expect(link(row(root, 'GitHub'), 'Connect')).toBeUndefined();
-    expect(row(root, 'GitHub').textContent).toContain('Not available yet');
+    const b = [...row(root, 'GitHub').querySelectorAll('button')].find((x) => x.textContent!.trim() === 'Connect')!;
+    expect(b.getAttribute('aria-disabled')).toBe('true');
+    expect(root.querySelector(`#${b.getAttribute('aria-describedby')}`)!.textContent).toBe('Not available yet');
     const none = mount({ mine: mine({ pages: { connect: {}, disconnect: {} } }) });
     expect(none.querySelectorAll('a')).toHaveLength(0);
+  });
+  it('a connected provider with no published Disconnect address shows a disabled Disconnect that says why, not a bare sentence', () => {
+    const root = mount({ mine: mine({ pages: { connect: {}, disconnect: {} } }) });
+    const b = [...row(root, 'Google').querySelectorAll('button')].find((x) => x.textContent!.trim() === 'Disconnect')!;
+    expect(b.getAttribute('aria-disabled')).toBe('true');
+    expect(root.querySelector(`#${b.getAttribute('aria-describedby')}`)!.textContent).toBe('Not available yet');
+  });
+  it('the links make a full navigation, so a server page on this origin is never taken by the router', () => {
+    const root = mount({ mine: mine() });
+    for (const a of root.querySelectorAll('tbody a')) expect(a.hasAttribute('data-sveltekit-reload')).toBe(true);
+  });
+  it('on a phone the Provider cell carries the status and the action, and every id is unique', () => {
+    const root = mount({ mine: mine({ signIns: [{ ...GOOGLE, canDisconnect: false, disconnectBlockedReason: 'only way' }] }) });
+    const cell = row(root, 'Google').querySelector('.sm\\:hidden')!;
+    expect(cell.textContent).toContain('Connected');
+    expect(cell.textContent).toContain('only way');
+    const ids = [...root.querySelectorAll('[id]')].map((e) => e.id);
+    expect(new Set(ids).size).toBe(ids.length);
   });
   it('an address that is not http(s) is never rendered as a link', () => {
     const root = mount({ mine: mine({ pages: { connect: { APPLE: 'javascript:alert(1)' }, disconnect: { GOOGLE: '/passkeys/disconnect-google' } } }) });
@@ -73,7 +93,12 @@ describe('Connect and Disconnect are links', () => {
 describe('coming back from a server page', () => {
   it('shows the returned result in plain words', () => {
     const root = mount({ mine: mine(), result: 'taken' });
-    expect(root.querySelector('[data-testid="sign-in-result"]')!.textContent).toMatch(/already signs in to another Amalit account/);
+    expect(root.querySelector('[data-testid="sign-in-result"]')!.textContent).toBe('That account already signs in to another Amalit account. Sign in with it and delete that account, or disconnect it there, then add it here.');
+  });
+  it('"nothing changed" is a status too: it is not a refusal', () => {
+    const root = mount({ mine: mine(), result: 'cancelled' });
+    expect(root.querySelector('[data-testid="sign-in-result"]')!.closest('[role="status"]')).not.toBeNull();
+    expect(root.querySelector('[role="alert"]')).toBeNull();
   });
   it('a connected result is a status, not an alert', () => {
     const root = mount({ mine: mine(), result: 'connected' });

@@ -7,7 +7,7 @@ import type { SignInsView } from '$lib/sign-ins/providers';
  * server does not have, so the live source answers null: the page then shows no section, as for any switched-off surface. When the
  * read is served the live source gets its one GraphQL document here and nothing else changes.
  *
- * A stub answers in development only, chosen by `SIGN_IN_STUB` (a scenario name), so the section can be driven and photographed in
+ * A stub answers in development only (a development build and a non-production process), chosen by `SIGN_IN_STUB` (a scenario name), so the section can be driven and photographed in
  * every state without a server. It is never reachable in a production build.
  */
 export interface SignInSource {
@@ -54,7 +54,7 @@ export function stubScenario(name: string | undefined): SignInsView | null {
 }
 
 export function signInSource(): SignInSource {
-  // A production build never reads the variable: NODE_ENV is fixed at build time by the adapter.
-  const scenario = process.env.NODE_ENV !== 'production' ? stubScenario(process.env.SIGN_IN_STUB) : null;
+  // Two gates, both must allow it: the build (`import.meta.env.DEV` is false in a production build) and the running process.
+  const scenario = import.meta.env.DEV && process.env.NODE_ENV !== 'production' ? stubScenario(process.env.SIGN_IN_STUB) : null;
   return { read: async () => scenario };
 }

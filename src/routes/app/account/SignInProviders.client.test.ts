@@ -55,6 +55,7 @@ describe('what the list offers while the actions are held', () => {
   it('GitHub reads "Not available yet" until the server lists it as connectable', () => {
     const r = row(mount({ mine: mine() }), 'GitHub');
     expect(r.textContent).toContain('Not available yet');
+    expect([...r.querySelectorAll('button')].find((b) => b.textContent!.trim() === 'Connect')!.getAttribute('aria-disabled')).toBe('true');
     const pages = { connect: { GITHUB: 'https://api.example.test/p/connect-github' }, disconnect: {} };
     expect(row(mount({ mine: mine({ connectable: ['APPLE', 'GITHUB'], pages } as never), accountId: 'u1' }), 'GitHub').textContent).not.toContain('Not available yet');
   });

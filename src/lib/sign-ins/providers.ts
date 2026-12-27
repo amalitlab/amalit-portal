@@ -74,16 +74,6 @@ export function addedText(addedAt: string | null | undefined): string {
   return t('account.sign-ins.added', 'Added {date}', { date: `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}` });
 }
 
-export type SignInStep = 'connect' | 'disconnect';
-
-/** The return mark for a fresh sign-in: a fixed pair, so nothing a link carries can name anything else. */
-export const reauthToken = (step: SignInStep, provider: SignInProvider): string => `${step}-${provider.toLowerCase()}`;
-
-export function stepFrom(token: string | null | undefined): { step: SignInStep; provider: SignInProvider } | null {
-  for (const step of ['connect', 'disconnect'] as const) for (const provider of PROVIDERS) if (token === reauthToken(step, provider)) return { step, provider };
-  return null;
-}
-
 /** The server page addresses `serverInfo` publishes (ruling A, amalit-server#9061 item 1a): one per provider and step. A Disconnect
  *  address is published for every provider whose page is served, whether or not it is in `connectable`. */
 export interface SignInPages {
@@ -123,15 +113,20 @@ export function resultFrom(value: string | null | undefined): SignInResult | nul
   return (RESULT_CODES as readonly string[]).includes(value) ? (value as SignInResult) : 'unknown';
 }
 
+/** Results that are a plain "nothing changed" or success, not a refusal. */
+export const isPlainResult = (code: SignInResult): boolean => code === 'connected' || code === 'disconnected' || code === 'cancelled';
+
 export function resultText(code: SignInResult, provider: SignInProvider | null): string {
-  const name = provider ? providerLabel(provider) : t('account.sign-ins.this-provider', 'this provider');
   switch (code) {
     case 'connected': return t('account.sign-ins.result.connected', 'The sign-in is connected.');
     case 'disconnected': return t('account.sign-ins.result.disconnected', 'The sign-in is disconnected.');
-    case 'taken': return t('account.sign-ins.result.taken', 'This {provider} account already signs in to another {brand} account. Sign in with it and delete that account, or disconnect {provider} there, then add it here.', { provider: name });
+    // The server sends back only a code, so the wording stands without a provider name; given one (a later contract may carry it) it names it.
+    case 'taken': return provider
+      ? t('account.sign-ins.result.taken-named', 'This {provider} account already signs in to another {brand} account. Sign in with it and delete that account, or disconnect {provider} there, then add it here.', { provider: providerLabel(provider) })
+      : t('account.sign-ins.result.taken', 'That account already signs in to another {brand} account. Sign in with it and delete that account, or disconnect it there, then add it here.');
     case 'expired': return t('account.sign-ins.result.expired', 'Your sign-in for this step expired or was already used. Start the step again.');
     case 'emailed-link': return t('account.sign-ins.result.emailed-link', 'A sign-in with an emailed link cannot confirm this change for this account. Sign in with one of its providers.');
-    case 'last-way': return t('account.sign-ins.result.last-way', 'It is the only way to sign in to this account, so it was not disconnected.');
+    case 'last-way': return t('account.sign-ins.result.last-way', 'That provider is the only way to sign in to this account, so it was not disconnected.');
     case 'mismatch': return t('account.sign-ins.result.mismatch', 'That sign-in was for a different account, so nothing changed.');
     case 'cancelled': return t('account.sign-ins.result.cancelled', 'Nothing changed.');
     case 'fault': return t('account.sign-ins.result.fault', 'Something went wrong on our side and nothing changed. Try again in a moment.');

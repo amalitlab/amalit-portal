@@ -1,6 +1,6 @@
 /** amalit-portal#3700: the rows the sign-in providers list shows, read from the server's `mySignIns` answer and nothing else. */
 import { describe, expect, it } from 'vitest';
-import { PROVIDERS, providerLabel, signInRows, parseProvider, addedText, stepFrom, reauthToken, type MySignIns } from './providers';
+import { PROVIDERS, providerLabel, signInRows, parseProvider, addedText, type MySignIns } from './providers';
 
 const mine = (over: Partial<MySignIns> = {}): MySignIns => ({
   signIns: [{ provider: 'GOOGLE', addedAt: '2026-11-02T10:00:00Z', canDisconnect: true, disconnectBlockedReason: null }],
@@ -80,13 +80,6 @@ describe('provider and step words', () => {
   it('providerLabel is plain words', () => {
     expect([...PROVIDERS].map(providerLabel)).toEqual(['Google', 'Apple', 'GitHub']);
   });
-  it('the return token names a step and a provider, and only a known pair comes back out', () => {
-    expect(reauthToken('connect', 'GOOGLE')).toBe('connect-google');
-    expect(reauthToken('disconnect', 'GITHUB')).toBe('disconnect-github');
-    expect(stepFrom('connect-google')).toEqual({ step: 'connect', provider: 'GOOGLE' });
-    expect(stepFrom('disconnect-apple')).toEqual({ step: 'disconnect', provider: 'APPLE' });
-    for (const bad of ['delete', 'connect-', 'connect-myspace', 'connect-GOOGLE', 'x-google', null, '']) expect(stepFrom(bad as never)).toBeNull();
-  });
 });
 
 import { signInLink, resultFrom, RESULT_CODES, resultText } from './providers';
@@ -128,6 +121,11 @@ describe('resultFrom: the result a server page sends back, through a closed set'
   it('every code has plain words, and an unknown one gets generic words that repeat nothing of the code', () => {
     for (const code of [...RESULT_CODES, 'unknown'] as const) expect(resultText(code, 'GOOGLE').length).toBeGreaterThan(10);
     expect(resultText('unknown', 'GOOGLE')).not.toMatch(/unknown/i);
+  });
+  it('with no provider the refusal reads without a name, and never says "this this provider"', () => {
+    expect(resultText('taken', null)).toBe('That account already signs in to another Amalit account. Sign in with it and delete that account, or disconnect it there, then add it here.');
+    expect(resultText('last-way', null)).toBe('That provider is the only way to sign in to this account, so it was not disconnected.');
+    for (const code of RESULT_CODES) expect(resultText(code, null)).not.toMatch(/this this|this provider/i);
   });
   it('a provider account on another Amalit account reads in the epic words and names no account', () => {
     expect(resultText('taken', 'GOOGLE')).toBe(
