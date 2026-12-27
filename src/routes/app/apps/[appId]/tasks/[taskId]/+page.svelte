@@ -11,6 +11,7 @@
   import CopyCode from '$lib/components/agent-tasks/CopyCode.svelte';
   import NotParticipant from '$lib/components/agent-tasks/NotParticipant.svelte';
   import PartyLabel from '$lib/components/agent-tasks/PartyLabel.svelte';
+  import TaskCarriedFinish from '$lib/components/agent-tasks/TaskCarriedFinish.svelte';
   import SubtaskTree from '$lib/components/agent-tasks/SubtaskTree.svelte';
   import TaskHistory from '$lib/components/agent-tasks/TaskHistory.svelte';
   import TaskAlarmsInEffect from '$lib/components/agent-tasks/TaskAlarmsInEffect.svelte';
@@ -277,6 +278,7 @@
           {#if task.result.summary}<p class="whitespace-pre-line text-zinc-700 dark:text-zinc-300">{task.result.summary}</p>{/if}
           {#if task.result.evidence}<div><TaskSource source={task.result.evidence} /></div>{/if}
           <TaskRoleTaskRefs refs={task.result.workedFromRoleTaskRefs} names={data.roleTaskNames} />
+          <TaskCarriedFinish words={task.result.carriedWords} carriedBy={task.result.carriedBy} />
         </dd>
       {/if}
 

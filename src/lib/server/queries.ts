@@ -6365,7 +6365,7 @@ export const AGENT_TASK_DETAIL_QUERY = /* GraphQL */ `
       # portal#2245 (hadron-server#4414): the role-task refs on result need a server serving
       # 46865d36a or later — a server without the field rejects this whole read, so the
       # portal must deploy after it, like the references below.
-      result { outcome summary evidence workedFromRoleTaskRefs { nodeId urn revision } }
+      result { outcome summary evidence workedFromRoleTaskRefs { nodeId urn revision } carriedWords carriedBy { ...AgentTaskPartyFields } }
       sessionEndRequest { requestedAt dueAt resolution resolvedAt }
       # portal#1571 (hadron-server#2651): like the references below, needs a server serving
       # 1475888f or later — a server without the field rejects this whole read, so the portal
