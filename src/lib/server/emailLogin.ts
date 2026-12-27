@@ -1,9 +1,10 @@
 import { env } from '$env/dynamic/private';
 import { randomBytes } from 'node:crypto';
-import type { Cookies } from '@sveltejs/kit';
+import { redirect as redirectTo, type Cookies } from '@sveltejs/kit';
 import type { ErrorStatus } from 'sveltekit-superforms';
 import { emailSignInStrings } from '$lib/i18n/email-sign-in-strings';
 import { LOGIN_NONCE_MAX_AGE_SECONDS } from '$lib/server/loginNonceLifetime';
+import { publicServerBaseUrl } from '$lib/public-server-base-url';
 import { BOT_CHECK_ERROR, TURNSTILE_FIELD, botCheckMessage } from '$lib/turnstile';
 
 /**
@@ -34,6 +35,10 @@ export function emailLoginErrorStatus(status: number): ErrorStatus {
  * With `turnstileToken` (#1470) it also forwards the Turnstile response as
  * `cf-turnstile-response`; the token is never logged or stored.
  *
+ * The store reviewers' demo address gets no mail: the server answers `accessCode`
+ * and this throws a redirect to the server's code page, carrying the same nonce,
+ * so the sign-in finishes at /auth/callback like any other.
+ *
  * Shared by Superforms-backed email auth actions, the invite sendEmail action,
  * and the backwards-compatible /auth/start/email JSON endpoint so the binding is
  * established identically everywhere.
@@ -63,6 +68,7 @@ export async function startBoundMagicLink(
     timedOut = true;
     controller.abort();
   }, EMAIL_LOGIN_TIMEOUT_MS);
+  let accessCode = false;
   try {
     const res = await fetch(`${serverUrl}/auth/email`, {
       method: 'POST',
@@ -89,17 +95,23 @@ export async function startBoundMagicLink(
     }
     // portal#1528: only hadron-server's own acknowledgement is a send. A 2xx
     // from anything else in the path (a proxy, a cached or HTML page) is not.
-    const data = (await res.json().catch(() => null)) as { ok?: unknown } | null;
+    const data = (await res.json().catch(() => null)) as { ok?: unknown; accessCode?: unknown } | null;
     if (data?.ok !== true) {
       // The body read itself can outlive the bound; that is still unconfirmed, not refused.
       if (timedOut) return { ok: false, status: 504, error: emailSignInStrings.unconfirmed() };
       return { ok: false, status: 502, error: emailSignInStrings.failedToSend() };
     }
-    return { ok: true };
+    accessCode = data.accessCode === true;
   } catch {
     if (timedOut) return { ok: false, status: 504, error: emailSignInStrings.unconfirmed() };
     return { ok: false, status: 502, error: emailSignInStrings.unreachable() };
   } finally {
     clearTimeout(timer);
   }
+  if (!accessCode) return { ok: true };
+  // Outside the try: redirect() throws.
+  const target = new URL('/auth/email/code', publicServerBaseUrl());
+  if (redirect) target.searchParams.set('redirect', redirect);
+  target.searchParams.set('client_state', clientState);
+  redirectTo(303, target.toString());
 }

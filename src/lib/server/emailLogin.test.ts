@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('$env/dynamic/private', () => ({ env: { LOCAL_SERVER_URL: 'http://server.internal:4000' } }));
+vi.mock('$env/dynamic/public', () => ({ env: { PUBLIC_SERVER_URL: 'https://api.example.test' } }));
 
 import { EMAIL_LOGIN_TIMEOUT_MS, emailLoginErrorStatus, startBoundMagicLink } from './emailLogin';
 import { emailSignInStrings } from '$lib/i18n/email-sign-in-strings';
@@ -99,6 +100,35 @@ describe('startBoundMagicLink', () => {
     const { cookies } = cookieStub();
     const result = await startBoundMagicLink(cookies, 'user@example.test');
     expect(result).toMatchObject({ ok: false, status: 502 });
+  });
+});
+
+describe("startBoundMagicLink for the store reviewers' demo address", () => {
+  const answer = (body: unknown) =>
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => body }));
+
+  it.each([
+    ['with a destination', '/app/account?reauth=delete', '/app/account?reauth=delete'],
+    ['without one', undefined, null],
+  ])('sends the browser to the public code page with its own nonce, %s', async (_label, redirect, expected) => {
+    answer({ ok: true, accessCode: true });
+    const { cookies, sets } = cookieStub();
+    const thrown = await startBoundMagicLink(cookies, 'review@example.test', redirect).then(
+      () => { throw new Error('expected a redirect'); },
+      (e: unknown) => e as { status: number; location: string },
+    );
+    expect(thrown.status).toBe(303);
+    const location = new URL(thrown.location);
+    expect(location.origin + location.pathname).toBe('https://api.example.test/auth/email/code');
+    expect(location.searchParams.get('client_state')).toBe(sets.find((c) => c.name === 'hadron_login_state')!.value);
+    expect(location.searchParams.get('redirect')).toBe(expected);
+    // The address is personal data and the server knows it already.
+    expect(thrown.location).not.toContain('review%40example.test');
+  });
+
+  it.each([false, 'true', 1, null])('accessCode %j is not the flag: an ordinary sent link', async (accessCode) => {
+    answer({ ok: true, accessCode });
+    expect(await startBoundMagicLink(cookieStub().cookies, 'user@example.test')).toEqual({ ok: true });
   });
 });
 
