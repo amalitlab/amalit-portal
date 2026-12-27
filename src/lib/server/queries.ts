@@ -1429,6 +1429,10 @@ export const WORKER_QUERY = /* GraphQL */ `
       leaveAloneReason
       leaveAloneBy
       leaveAloneAt
+      # portal#3041 (hadron-server#6211): the worker's own lifecycle, null when it follows its Agent OR for a profile-only
+      # caller (the same working-state gate as leaveAlone), with the Agent's own beside it.
+      lifecycleOverride
+      agent { lifecycle }
       # portal#1492: the terminal report, masked to null on the same gate as
       # hasLiveSession. State, reason and age only — never the host label or prompt.
       # portal#3290: plus the reporting host's id, to tell a report from a host the worker left.
@@ -1469,6 +1473,14 @@ export const WORKER_QUERY = /* GraphQL */ `
       # the briefing belongs; a list is not.
       prompt
     }
+  }
+`;
+
+// portal#3041 (hadron-server#6211): set a worker's own lifecycle, or clear it with an explicit null. A person acts as
+// themselves, so no instruction is sent.
+export const SET_WORKER_LIFECYCLE_MUTATION = /* GraphQL */ `
+  mutation SetWorkerLifecycle($input: SetWorkerLifecycleInput!) {
+    setWorkerLifecycle(input: $input) { workerId lifecycle lifecycleOverride agentLifecycle }
   }
 `;
 
