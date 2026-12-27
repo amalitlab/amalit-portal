@@ -18,6 +18,10 @@ describe('TaskCarriedFinish (portal#3201)', () => {
     expect(h).toContain('Gaby');
     expect(h).toContain('hrn:worker:acme.com:team:gaby');
   });
+  it('keeps the words\' line breaks: the element is whitespace-pre-wrap', () => {
+    const h = html({ words: 'one\ntwo', carriedBy: worker });
+    expect(h).toMatch(/<p data-testid="task-carried-words" class="[^"]*whitespace-pre-wrap/);
+  });
   it('renders the words as text, never markup', () => {
     const h = html({ words: '<img src=x onerror=alert(1)>', carriedBy: worker });
     expect(h).not.toContain('<img');
