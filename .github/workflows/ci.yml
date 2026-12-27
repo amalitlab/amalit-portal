@@ -393,6 +393,9 @@ jobs:
       - name: Check App Runs table layout
         run: pnpm test:app-runs-layout
 
+      - name: Check Blockers entry layout (stacked, inside its column)
+        run: pnpm test:blocker-entry-layout
+
       - name: Check App Keys tab layout (Generate Key centering, table width)
         run: pnpm test:app-keys-layout
 
