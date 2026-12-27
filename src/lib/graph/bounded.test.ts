@@ -38,9 +38,10 @@ describe('parseGraphRoute', () => {
     }
   });
   it('drops a node without an id or a name, and an edge that points outside the nodes', () => {
-    const parsed = parseGraphRoute(route({ nodes: [{ id: 'n-a', name: 'A', kind: 'info' }, { name: 'no id', kind: 'info' }, { id: 'n-b', name: 'B' }], edges: [[0, 1], [0, 9], [-1, 0], [0.5, 1], ['0', 1]] }))!;
+    const parsed = parseGraphRoute(route({ nodes: [{ id: 'n-a', name: 'A', kind: 'info' }, { name: 'no id', kind: 'info' }, { id: 'n-b', name: 'B' }], edges: [[0, 2], [0, 1], [0, 9], [-1, 0], [0.5, 1], ['0', 1]] }))!;
     expect(parsed.nodes.map((n) => n.id)).toEqual(['n-a', 'n-b']);
     expect(parsed.nodes[1]!.kind).toBe('info');
+    // [0, 2] pointed at B, which is index 1 once the node without an id is dropped; [0, 1] pointed at the dropped node.
     expect(parsed.edges).toEqual([[0, 1]]);
   });
 });

@@ -7313,3 +7313,18 @@ export const APP_KEY_ISSUE_APP_QUERY = /* GraphQL */ `
     app(ref: $ref) { urn organizationId organization { name } }
   }
 `;
+
+/**
+ * portal#2697 item 6: the light read of ONE node for the graph's details panel (amalit-server#8942: `node(ref:)` loads only what the
+ * query selects). Name, abstract and kind; never `content`, `data` or the edges.
+ */
+export const GRAPH_NODE_DETAIL_QUERY = /* GraphQL */ `
+  query GraphNodeDetail($ref: ID!, $memoryRef: ID!) {
+    node(ref: $ref, memoryRef: $memoryRef) {
+      id
+      name
+      abstract
+      nodeType
+    }
+  }
+`;

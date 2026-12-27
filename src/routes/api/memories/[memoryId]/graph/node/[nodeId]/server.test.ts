@@ -8,7 +8,7 @@ import { GRAPH_NODE_DETAIL_QUERY } from '$lib/server/queries';
 const request = vi.fn();
 vi.mock('$lib/server/api', () => ({ gqlClient: () => ({ request }) }));
 
-beforeEach(() => request.mockReset());
+beforeEach(() => { request.mockReset(); });
 
 async function call(token: string | null = 'tok') {
   const { GET } = await import('./+server');

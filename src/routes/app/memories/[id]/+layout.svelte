@@ -2,6 +2,7 @@
   import { bareOrg, memParts } from '$lib/urn/memory-parts';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import LazyNodesBrowser from '$lib/components/LazyNodesBrowser.svelte';
+  import BoundedGraph from '$lib/components/BoundedGraph.svelte';
   import NodeClassSwitch from '$lib/components/NodeClassSwitch.svelte';
   import { CLASS_VIEW_PARAM, resolveClassView, type NodeClassView } from '$lib/node-class-view';
   import FloatingAddButton from '$lib/components/FloatingAddButton.svelte';
@@ -340,12 +341,11 @@
     {/if}
   </LiveRegion>
 
-  <!-- portal#1524 (Holger, 2026-10-31): the layout drains no node list (it
-       loaded 44 MB of HTML at 33k nodes, portal#1380) and the Graph is still
-       OFF; TopicGraph is kept, disabled. portal#1700: the Nodes tab is back on
-       BOUNDED reads only: LazyNodesBrowser reads one page per user action
-       through nodes/children and nodes/page, never the whole list.
-       MemoryBrowser is not rendered here (it takes a loaded array). -->
+  <!-- portal#1524 (Holger, 2026-10-31): the layout drains no node list (it loaded 44 MB of HTML at 33k nodes, portal#1380). portal#1700:
+       the Nodes tab reads BOUNDED pages only: LazyNodesBrowser reads one page per user action through nodes/children and nodes/page.
+       portal#2697: the Graph tab reads the ONE bounded graph route (at most 5,000 nodes and 20,000 links) in the browser, through the
+       portal proxy, only when the tab opens: nothing graph-shaped is in this layout's load. MemoryBrowser is not rendered here (it takes
+       a loaded array). -->
   {#if !isNodeDetail && activeTab === 'nodes'}
     <NodeClassSwitch class="mb-3" value={classView} onselect={pickClassView} />
     <!-- A memory, class or viewer change re-keys the browser: cached gated names and late answers belong to that view and viewer. -->
@@ -357,12 +357,10 @@
       <FloatingAddButton label={t('memory-actions.add-node', 'Add node')} onclick={() => goto(`${basePath}/nodes/new`)} />
     {/if}
   {/if}
-  <LiveRegion data-testid="memory-views-off-region">
-    {#if !isNodeDetail && activeTab === 'graph'}
-      <p data-testid="memory-views-off" class="mb-4 rounded-lg border border-zinc-200 bg-zinc-50 px-4 py-3 text-sm text-zinc-600 dark:border-zinc-800 dark:bg-zinc-900 dark:text-zinc-400">
-        {t('memory-detail.views-off', 'The graph view is temporarily off. Open a node by its URL or from a link to it.')}
-      </p>
-    {/if}
-  </LiveRegion>
+  {#if !isNodeDetail && activeTab === 'graph'}
+    {#key g.id}
+      <BoundedGraph memoryId={g.id} {basePath} focusId={$page.url.searchParams.get('focus') ?? undefined} />
+    {/key}
+  {/if}
   {@render children()}
 </div>

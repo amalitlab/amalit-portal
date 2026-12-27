@@ -829,6 +829,8 @@ describe('the repository as it stands', () => {
     // it needs no exemption from the rule, only from this count: move it to
     // SEEN_AS_STRIPS when a second tab lands.
     'src/routes/app/user/[id]/+page.svelte',
+    // portal#2697: the graph pane's toolbar (a checkbox and a Fit button in a wrapping row), not tabs.
+    'src/lib/components/BoundedGraph.svelte',
   ];
 
   it('the rails resolving to NO tabs are exactly the known non-strips', () => {

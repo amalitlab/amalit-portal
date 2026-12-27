@@ -32,8 +32,3 @@ it('"Read only" (ambiguous, static note): the region exists empty while the view
   const data = props.data as Record<string, unknown>;
   await expectLiveRegionLifecycle({ root, text: 'Read only — editing is unavailable for this memory.', appear: () => { props.data = { ...data, canWriteMemory: false }; }, disappear: () => { props.data = { ...data, canWriteMemory: true }; }, settle: () => tick() });
 });
-
-it('"The graph view is temporarily off": the region exists empty on another tab, holds the note on Graph, and is the same element back on that tab', async () => {
-  const { root } = await mountLayout('http://localhost/app/memories/mem-1/info', true);
-  await expectLiveRegionLifecycle({ root, text: 'The graph view is temporarily off.', appear: () => setStubPage('http://localhost/app/memories/mem-1/graph', { id: 'mem-1' }), disappear: () => setStubPage('http://localhost/app/memories/mem-1/info', { id: 'mem-1' }), settle: () => tick(2) });
-});

@@ -370,6 +370,10 @@ jobs:
       - name: Check Nodes tab lazy reads
         run: pnpm test:nodes-tab-lazy
 
+      # portal#2697: the graph pane on the bounded route: capped set drawn, cut notice, one state per refusal, no auto-retry (real Chromium).
+      - name: Check graph view states
+        run: pnpm test:graph-view
+
       # portal#3156: Tab from the tree's pinned (focused, scrolled-away) row lands where it should, with the real key.
       - name: Check tree pinned-row Tab order
         run: pnpm test:tree-pinned-tab
