@@ -11,14 +11,16 @@ const server = await createServer({ server: { host: '127.0.0.1', port: 0 }, plug
 } }] });
 const party = (n, urn) => ({ id: `u-${n}-long-id`, kind: urn ? 'WORKER' : 'USER', name: n, urn });
 const ref = (id, handle, name, assignee) => ({ id, handle, name, assignee });
+const unbroken = 'x'.repeat(200);
 const long = 'Stack the blocked task and its blocker in the list, with-an-unbroken-token-that-is-far-wider-than-a-column-'.repeat(2);
 const items = [{
   project: { handle: 'AT0.1', noProject: false, taskId: 'p1', title: 'A project' },
   children: [], lastActivityAt: '2026-12-26T10:00:00Z',
-  blockers: { total: 3, truncated: false, entries: [
+  blockers: { total: 4, truncated: false, entries: [
     { blocked: ref('t1', 'AT0.5', long, party('Ana')), blocker: ref('t2', 'AT0.9', 'Fix CI', party('Bo', 'hrn:worker:hadronmemory.com:hadron-dev-team:a-worker-with-a-rather-long-name')) },
     { blocked: ref('t1', 'AT0.5', long, party('Ana')), blocker: ref('t3', 'AT0.11', long, party('Cy')) },
     { blocked: ref('t4', 'AT0.12', null, null), blocker: ref('t5', 'AT0.13', 'Short', null) },
+    { blocked: ref('t6', 'AT0.14', unbroken, null), blocker: ref('t7', 'AT0.15', unbroken, null) },
   ] },
 }];
 let browser;
@@ -42,27 +44,30 @@ try {
         const { mountProjectTable } = await import('/src/lib/test/fixtures/blocker-entry-harness.ts');
         window.stop = mountProjectTable(document.getElementById('fixture'), items);
       }, items);
-      await page.locator('[data-testid="metrics-blockers"] summary').click();
-      await page.locator('[data-testid="metrics-blocker-entry"]').first().waitFor();
-      assert.equal(await page.locator('[data-testid="metrics-blocker-entry"]').count(), 3, 'one entry per pair');
+      await page.locator('[data-testid="metrics-blockers"] summary:visible').click();
+      await page.locator('[data-testid="metrics-blocker-entry"]:visible').first().waitFor();
+      assert.equal(await page.locator('[data-testid="metrics-blocker-entry"]:visible').count(), 4, 'one entry per pair');
       const geo = await page.evaluate(() => {
-        const cell = document.querySelector('[data-testid="metrics-blockers"]').closest('td').getBoundingClientRect();
-        return [...document.querySelectorAll('[data-testid="metrics-blocker-entry"]')].map((li) => {
+        const visible = (e) => e.getClientRects().length > 0;
+        const cell = [...document.querySelectorAll('[data-testid="metrics-blockers"]')].find(visible).closest('td').getBoundingClientRect();
+        return [...document.querySelectorAll('[data-testid="metrics-blocker-entry"]')].filter(visible).map((li) => {
           const r = li.getBoundingClientRect(); const [a, b] = li.children;
-          return { right: r.right, left: r.left, scrollW: li.scrollWidth, clientW: li.clientWidth, cellRight: cell.right, cellLeft: cell.left,
+          return { vw: window.innerWidth, right: r.right, left: r.left, scrollW: li.scrollWidth, clientW: li.clientWidth, cellRight: cell.right, cellLeft: cell.left,
             aBottom: a.getBoundingClientRect().bottom, bTop: b.getBoundingClientRect().top,
             kids: [...li.querySelectorAll('a, span, div')].every((e) => { const q = e.getBoundingClientRect(); return q.right <= cell.right + 1; }) };
         });
       });
       for (const g of geo) {
         assert.ok(g.right <= g.cellRight + 1 && g.left >= g.cellLeft - 1, `${width}/${dark}: entry inside its column`);
+        assert.ok(g.right <= g.vw && g.left >= 0, `${width}/${dark}: entry is inside the viewport, no sideways scroll to read it`);
         assert.ok(g.scrollW <= g.clientW + 1, `${width}/${dark}: entry has no sideways overflow`);
         assert.ok(g.bTop >= g.aBottom - 1, `${width}/${dark}: blocker stacked below blocked task`);
         assert.ok(g.kids, `${width}/${dark}: nothing inside the entry sticks out of the column`);
       }
       if (dir) await page.screenshot({ path: `${dir}/blockers-${width}-${dark ? 'dark' : 'light'}.png`, fullPage: true });
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${width}/${dark}: page overflow`);
       assert.equal(errors.length, 0, errors.join('\n'));
-      console.log(`${width}/${dark ? 'dark' : 'light'}: PASS 3 stacked entries inside the Blockers column`);
+      console.log(`${width}/${dark ? 'dark' : 'light'}: PASS 4 stacked entries inside the Blockers column`);
     } finally { await page.close(); }
   }
 } finally { await browser?.close(); await server.close(); }

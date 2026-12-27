@@ -68,7 +68,7 @@
   contentHeight
   showPageSize={false}
   fitOnPhone
-  phoneHiddenColumns={['children', 'lastActivity']}
+  phoneHiddenColumns={['children', 'lastActivity', 'blockers']}
   searchPlaceholder={t('team-metrics.projects.search', 'Search projects…')}
   searchAriaLabel={t('team-metrics.projects.search.aria', 'Search started projects')}
   rowAttrs={() => ({ 'data-testid': 'metrics-project-row' })}
@@ -79,6 +79,7 @@
       <div class="mt-3 space-y-2 sm:hidden" data-testid="metrics-project-children-phone">
         <div><span class="text-xs text-zinc-500 dark:text-zinc-400">{t('team-metrics.col.last-activity', 'Last activity')}</span> {@render lastActivity(row)}</div>
         {@render statusCounts(row)}
+        <div><span class="mb-0.5 block text-xs text-zinc-500 dark:text-zinc-400">{t('team-metrics.col.blockers', 'Blockers')}</span><BlockerList blockers={row.blockers} {appId} /></div>
       </div>
     {:else if c.column.id === 'lastActivity'}
       {@render lastActivity(row)}
