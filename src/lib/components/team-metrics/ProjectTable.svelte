@@ -6,6 +6,8 @@
   import { makeGlobalFilterFn } from '$lib/table/global-filter';
   import { t } from '$lib/i18n/t';
   import { statusLabel } from '$lib/team-metrics/status-label';
+  import { formatUtc } from '$lib/team-metrics/format';
+  import BlockerList from './BlockerList.svelte';
   import CountDrill from './CountDrill.svelte';
   import ProjectName from './ProjectName.svelte';
   import type { MetricsProjects } from '$lib/team-metrics/types';
@@ -19,6 +21,8 @@
   let globalFilter = $state('');
   const columns: PortalColumnDef<Row>[] = [
     { accessorKey: 'projectName', header: t('team-metrics.col.project', 'Project'), enableHiding: false, size: 300 },
+    { accessorFn: (r) => r.lastActivityAt ?? '', id: 'lastActivity', header: t('team-metrics.col.last-activity', 'Last activity'), size: 190 },
+    { accessorFn: (r) => r.blockers.total, id: 'blockers', header: t('team-metrics.col.blockers', 'Blockers'), size: 420 },
     { accessorFn: (r) => r.children.reduce((n, c) => n + c.tasks.total, 0), id: 'children', header: t('team-metrics.col.children', 'Tasks by status'), size: 460 },
   ];
   const table = createSvelteTable<Row>({
@@ -33,6 +37,14 @@
     initialState: { pagination: { pageIndex: 0, pageSize: 10 } },
   });
 </script>
+
+{#snippet lastActivity(row: Row)}
+  {#if row.lastActivityAt}
+    <time datetime={row.lastActivityAt} class="text-sm tabular-nums" data-testid="metrics-last-activity">{formatUtc(row.lastActivityAt)}</time>
+  {:else}
+    <span class="text-sm text-zinc-500 dark:text-zinc-400" data-testid="metrics-no-activity">{t('team-metrics.last-activity.none', 'No activity')}</span>
+  {/if}
+{/snippet}
 
 {#snippet statusCounts(row: Row)}
   {#if row.children.length === 0}
@@ -56,7 +68,7 @@
   contentHeight
   showPageSize={false}
   fitOnPhone
-  phoneHiddenColumns={['children']}
+  phoneHiddenColumns={['children', 'lastActivity']}
   searchPlaceholder={t('team-metrics.projects.search', 'Search projects…')}
   searchAriaLabel={t('team-metrics.projects.search.aria', 'Search started projects')}
   rowAttrs={() => ({ 'data-testid': 'metrics-project-row' })}
@@ -64,7 +76,14 @@
   {#snippet cell(c, row)}
     {#if c.column.id === 'projectName'}
       <ProjectName project={row.project} {appId} />
-      <div class="mt-3 sm:hidden" data-testid="metrics-project-children-phone">{@render statusCounts(row)}</div>
+      <div class="mt-3 space-y-2 sm:hidden" data-testid="metrics-project-children-phone">
+        <div><span class="text-xs text-zinc-500 dark:text-zinc-400">{t('team-metrics.col.last-activity', 'Last activity')}</span> {@render lastActivity(row)}</div>
+        {@render statusCounts(row)}
+      </div>
+    {:else if c.column.id === 'lastActivity'}
+      {@render lastActivity(row)}
+    {:else if c.column.id === 'blockers'}
+      <BlockerList blockers={row.blockers} {appId} projectName={row.projectName} />
     {:else if c.column.id === 'children'}
       {@render statusCounts(row)}
     {/if}

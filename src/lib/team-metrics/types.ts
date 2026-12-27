@@ -18,9 +18,26 @@ export type MetricsOwnerGroup = {
   byProject: { project: MetricsProject; tasks: MetricsCount }[];
 };
 export type MetricsStartedOwned = { all: MetricsCount; ownersTruncated: boolean; byOwner: MetricsOwnerGroup[] };
+/** A task in a blocker entry (hadron-server#6662): `name` is null when not readable, so the handle is shown; `assignee` may be null. */
+export type MetricsTaskRef = { id: string; handle: string; name: string | null; assignee: MetricsParty | null };
+/** One open blocker of one blocked task. `total` counts these pairs, never tasks; `entries` holds at most 200 and `truncated` says when there were more. */
+export type MetricsBlockers = { total: number; truncated: boolean; entries: { blocked: MetricsTaskRef; blocker: MetricsTaskRef }[] };
 export type MetricsProjects = {
   truncated: boolean;
-  items: { project: MetricsProject; children: { status: string; tasks: MetricsCount }[] }[];
+  items: {
+    project: MetricsProject;
+    children: { status: string; tasks: MetricsCount }[];
+    /** Never null: `total` 0 means no blockers. Present only when `projects` is. */
+    blockers: MetricsBlockers;
+    /** Null means no counted event, never "not visible". It leaves out edits, warnings, alarms and the project task's own events. */
+    lastActivityAt: string | null;
+  }[];
+};
+/** Pending projects with open assigned work. `ageSeconds` is the server's, as of `asOf`. */
+export type MetricsProjectsNotStarted = {
+  total: number;
+  truncated: boolean;
+  items: { project: MetricsProject; createdAt: string; ageSeconds: number }[];
 };
 export type MetricsWorkers = { active: MetricsCount; idle: MetricsCount; overdue: MetricsCount; inop: MetricsCount };
 export type MetricsFlow = { completed: MetricsCount; started: MetricsCount };
@@ -31,6 +48,8 @@ export type TeamMetrics = {
   /** null for a reader who may see the roster but not the App's tasks (hrn:node:hadronmemory.com:specs:cor:agt:050:21). */
   startedOwned: MetricsStartedOwned | null;
   projects: MetricsProjects | null;
+  /** null for a reader who may not read the App's tasks: not visible. No items means none. */
+  projectsNotStarted: MetricsProjectsNotStarted | null;
   flow: MetricsFlow | null;
   workers: MetricsWorkers;
 };
