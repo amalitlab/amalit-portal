@@ -3,6 +3,8 @@
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import LiveOutcome from '$lib/components/LiveOutcome.svelte';
   import WorkerLeaveAlone from './WorkerLeaveAlone.svelte';
+  import WorkerLifecycle from './WorkerLifecycle.svelte';
+  import { lifecycleStateOf } from '$lib/workers/lifecycle';
   import TabRow from '$lib/components/TabRow.svelte';
   import BootInstallCompile from '$lib/components/BootInstallCompile.svelte';
   import WorkerProfile from '$lib/components/WorkerProfile.svelte';
@@ -532,6 +534,16 @@
       <WorkerLeaveAlone
         ownerId={data.worker.id}
         marker={worker.leaveAlone == null ? null : { on: worker.leaveAlone, reason: worker.leaveAloneReason ?? null, by: data.leaveAloneByHandle ? `@${data.leaveAloneByHandle}` : (worker.leaveAloneBy ?? null), at: worker.leaveAloneAt ?? null }}
+        canManage={data.canManageWorkerApp === true && !data.impersonation}
+        {retired}
+      />
+    {/key}
+
+    <!-- portal#3041: the worker's own lifecycle, over its Agent's. Same visibility as the leave-alone control; nothing when the working state is withheld. -->
+    {#key data.worker.id}
+      <WorkerLifecycle
+        ownerId={data.worker.id}
+        info={lifecycleStateOf(worker)}
         canManage={data.canManageWorkerApp === true && !data.impersonation}
         {retired}
       />

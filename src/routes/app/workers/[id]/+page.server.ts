@@ -8,7 +8,7 @@ import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
 import { extractGqlError, extractGqlErrorCode, isDefiniteRefusal } from '$lib/gql-error';
 import { t } from '$lib/i18n/t';
-import { APP_CASTABLE_AGENTS_QUERY, CHANGE_WORKER_AGENT_MUTATION, RENAME_WORKER_MUTATION, WORKER_HISTORY_COUNTS_QUERY, DELETE_WORKER_MUTATION, RETIRE_WORKER_MUTATION, SET_WORKER_BOOT_PROMPT_MUTATION, SET_WORKER_LEAVE_ALONE_MUTATION, TEAM_WORK_ITEMS_QUERY, UPDATE_WORKER_SIGNATURE_MUTATION, USER_PROFILE_QUERY, WORKER_APP_QUERY, WORKER_BOOT_POINTER_QUERY, WORKER_QUERY, WORKER_SESSIONS_QUERY } from '$lib/server/queries';
+import { APP_CASTABLE_AGENTS_QUERY, CHANGE_WORKER_AGENT_MUTATION, RENAME_WORKER_MUTATION, WORKER_HISTORY_COUNTS_QUERY, DELETE_WORKER_MUTATION, RETIRE_WORKER_MUTATION, SET_WORKER_BOOT_PROMPT_MUTATION, SET_WORKER_LIFECYCLE_MUTATION, SET_WORKER_LEAVE_ALONE_MUTATION, TEAM_WORK_ITEMS_QUERY, UPDATE_WORKER_SIGNATURE_MUTATION, USER_PROFILE_QUERY, WORKER_APP_QUERY, WORKER_BOOT_POINTER_QUERY, WORKER_QUERY, WORKER_SESSIONS_QUERY } from '$lib/server/queries';
 import { pointerAction, readPointer, selfCanManage } from '$lib/server/boot-prompt-pointer';
 import type { TeamWorkItem, Worker, WorkerSession } from '$lib/types';
 import { APPLY_AGENT_TICKER_TEMPLATES_MUTATION, loadAppTickerSettings, loadWakeSettings } from '$lib/server/tickers';
@@ -259,6 +259,9 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
 // The refusals setWorkerLeaveAlone documents; their server text is shown as it comes back.
 const LEAVE_ALONE_REFUSALS = ['WORKER_LEAVE_ALONE_NOT_PERMITTED', 'WORKER_NOT_FOUND', 'WORKER_RETIRED', 'BAD_USER_INPUT'] as const;
 
+// The refusals setWorkerLifecycle documents; their server text is shown as it comes back.
+const LIFECYCLE_REFUSALS = ['WORKER_LIFECYCLE_NOT_PERMITTED', 'WORKER_NOT_FOUND', 'WORKER_RETIRED', 'BAD_USER_INPUT'] as const;
+
 export const actions: Actions = {
   // portal#2194 (hadron-server#4242): mark or clear the leave-alone marker. A
   // person acts as themselves (no instruction). The server decides who may; its
@@ -280,6 +283,24 @@ export const actions: Actions = {
       const text = extractGqlError(e, t('worker.leave-alone.error.failed', 'Not saved. Try again.'), LEAVE_ALONE_REFUSALS);
       const status = code === 'FORBIDDEN' || code === 'WORKER_LEAVE_ALONE_NOT_PERMITTED' ? 403 : code === 'BAD_USER_INPUT' ? 400 : code === 'WORKER_NOT_FOUND' || code === 'WORKER_RETIRED' ? 404 : 500;
       return fail(status, { leaveAloneError: text });
+    }
+  },
+
+  // portal#3041 (hadron-server#6211): set the worker's own lifecycle, or clear it so the worker follows its Agent again. A person
+  // acts as themselves (no instruction). A clear sends an explicit null: an omitted lifecycle is BAD_USER_INPUT on the server.
+  setLifecycle: async ({ request, params, locals }) => {
+    const choice = (await request.formData()).get('lifecycle');
+    if (choice !== 'LONG_LIVED' && choice !== 'SHORT_LIVED' && choice !== '') return fail(400, { lifecycleError: t('worker.lifecycle.error.invalid', 'Choose long-lived or short-lived.') });
+    const lifecycle = choice === '' ? null : choice;
+    try {
+      await gqlClient(locals.token).request(SET_WORKER_LIFECYCLE_MUTATION, { input: { worker: params.id, lifecycle } });
+      return { lifecycleSaved: lifecycle };
+    } catch (e: unknown) {
+      if (!isDefiniteRefusal(e, LIFECYCLE_REFUSALS)) return fail(502, { lifecycleError: t('worker.lifecycle.unconfirmed', 'Couldn’t confirm the save; checking…'), uncertain: true });
+      const code = extractGqlErrorCode(e);
+      const text = extractGqlError(e, t('worker.lifecycle.error.failed', 'Not saved. Try again.'), LIFECYCLE_REFUSALS);
+      const status = code === 'WORKER_LIFECYCLE_NOT_PERMITTED' ? 403 : code === 'BAD_USER_INPUT' ? 400 : code === 'WORKER_NOT_FOUND' || code === 'WORKER_RETIRED' ? 404 : 500;
+      return fail(status, { lifecycleError: text });
     }
   },
 

@@ -444,6 +444,8 @@ export interface Worker {
   leaveAloneReason?: string | null;
   leaveAloneBy?: string | null;
   leaveAloneAt?: string | null;
+  /** portal#3041: the worker's own lifecycle; null when it follows its Agent or the caller sees only the profile (see lifecycleStateOf). */
+  lifecycleOverride?: 'LONG_LIVED' | 'SHORT_LIVED' | null;
   /** portal#1492: the latest terminal report; null when none or masked, absent on the Profile tier. */
   terminal?: import('$lib/workers/terminal').TerminalRead | null;
   /** Profile scalars supplied by server#1149; never reconstructed from App. */
@@ -493,6 +495,8 @@ export interface Worker {
     /** portal#1168 — the role agent's system memory, selected by the roster
      *  only. Null when the agent has none or the read is withheld. */
     systemMemoryId?: string | null;
+    /** portal#3041: how long this Agent's workers run; the worker's own lifecycleOverride wins over it. */
+    lifecycle?: 'LONG_LIVED' | 'SHORT_LIVED';
   } | null;
   /**
    * Retirement instant — a retired worker stops authoring and takes no new
