@@ -7,7 +7,7 @@ import Notice from './PasskeyConfirmationNotice.svelte';
 import { PASSKEY_UNAVAILABLE_REASONS, type PasskeyAct, type PasskeyConfirmation } from '$lib/passkey-confirmation';
 import { passkeyConfirmationStrings as s } from '$lib/i18n/passkey-confirmation-strings';
 
-const ACTS = ['api-key', 'delete-account', 'owner-grant', 'owner-invite'] as const satisfies readonly PasskeyAct[];
+const ACTS = ['api-key', 'delete-account', 'delete-other-account', 'owner-grant', 'owner-invite'] as const satisfies readonly PasskeyAct[];
 
 let mounted: ReturnType<typeof mountComponent> | undefined;
 afterEach(() => mounted?.unmount());

@@ -43,7 +43,7 @@ describe('/app/user/[id] loader', () => {
     mockRequest.mockResolvedValueOnce({ heldWorkers: { items: [], total: 0 } });
     const load = await importLoad();
     const result = await load(ev('user-1'));
-    expect(result).toEqual({ user, heldWorkers: { ok: true, items: [] } });
+    expect(result).toEqual({ user, heldWorkers: { ok: true, items: [] }, canAdminDelete: false, reauthDelete: false });
   });
 
   it('passes params.id through to the server as `ref`', async () => {
