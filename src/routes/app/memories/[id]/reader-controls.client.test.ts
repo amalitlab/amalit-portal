@@ -317,12 +317,18 @@ async function mountTab(tab: string) {
   return mounted.target;
 }
 
-it('the graph tab says the graph view is temporarily off, with no tree, graph or error banner', async () => {
+it('the graph tab shows the graph pane and asks the bounded graph route once, not the off note (portal#2697)', async () => {
+  const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ nodes: [], edges: [], limits: { nodes: 5000, edges: 20000 }, truncated: { nodes: false, edges: false } }), { status: 200 }));
+  vi.stubGlobal('fetch', fetchMock);
   const t = await mountTab('graph');
-  expect(t.querySelector('[data-testid="memory-views-off"]')?.textContent).toContain('The graph view is temporarily off');
+  await tick();
+  expect(t.querySelector('[data-testid="graph-pane"]')).not.toBeNull();
+  expect(t.querySelector('[data-testid="memory-views-off"]')).toBeNull();
   expect(t.querySelector('[data-testid="lazy-nodes-browser"]')).toBeNull();
-  expect(t.textContent).not.toMatch(/Couldn.t load this memory.s nodes|no nodes|0 nodes/i);
-  expect(t.querySelector('svg.topic-graph, [data-testid="topic-graph"], [role="tree"]')).toBeNull();
+  expect(t.textContent).not.toMatch(/temporarily off/i);
+  const graphCalls = fetchMock.mock.calls.filter(([u]) => String(u) === '/api/memories/mem-1/graph');
+  expect(graphCalls).toHaveLength(1);
+  vi.unstubAllGlobals();
 });
 
 it('the nodes tab renders the bounded browser, not the off note (portal#1700), and stays graph-free', async () => {
@@ -330,6 +336,8 @@ it('the nodes tab renders the bounded browser, not the off note (portal#1700), a
   expect(t.querySelector('[data-testid="lazy-nodes-browser"]')).not.toBeNull();
   expect(t.querySelector('[data-testid="memory-views-off"]')).toBeNull();
   expect(t.querySelector('svg.topic-graph, [data-testid="topic-graph"]')).toBeNull();
+  // portal#2697: nothing graph-shaped on the Nodes tab, not the pane and not a request for it.
+  expect(t.querySelector('[data-testid="graph-pane"]')).toBeNull();
 });
 
 it('a node page shows no off-note (only the Nodes and Graph tabs do)', async () => {
