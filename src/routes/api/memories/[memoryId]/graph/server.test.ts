@@ -79,6 +79,14 @@ describe('the graph proxy', () => {
     expect(await res.text()).toBe('');
   });
 
+  it('forwards a 429 bodiless even when the upstream sent a body with it', async () => {
+    upstream(429, { error: 'Too many', code: 'RATE_LIMITED', secret: 'upstream-detail' }, { 'retry-after': '5' });
+    const res = await call();
+    expect(res.status).toBe(429);
+    expect(res.headers.get('retry-after')).toBe('5');
+    expect(await res.text()).toBe('');
+  });
+
   it('refuses without a token and never calls the route', async () => {
     const res = await call({ token: null });
     expect(res.status).toBe(401);

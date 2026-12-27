@@ -62,7 +62,9 @@ export function cutNotices(route: GraphRoute): string[] {
 }
 
 /** The node the page was pointed at (`?focus=`, a search hit) is not in the returned set. */
-export function outOfSetNotice(limit: number): string {
+export function outOfSetNotice(limit: number, cut = true): string {
+  // Not cut: the set is the whole memory, so a missing node is deleted or unreadable, not "older".
+  if (!cut) return t('graph.out-of-set-whole', 'That node is not in this graph. It may have been deleted, or you cannot read it.');
   return t('graph.out-of-set', 'That node is not among the {count} most recently changed, so the graph does not show it.', { count: fmt(limit) });
 }
 
@@ -113,7 +115,7 @@ export function failureText(f: GraphFailure): string {
   switch (f.kind) {
     case 'memory-unavailable': return t('graph.state.memory-unavailable', "The graph isn't available for this memory.");
     case 'route-off': return t('graph.state.route-off', 'The graph view is not available on this server.');
-    case 'bad-limit': return t('graph.state.bad-limit', 'The graph could not be asked for in that size. Reload the page to try again.');
+    case 'bad-limit': return t('graph.state.bad-limit', 'The graph request was refused. Reload the page to try again.');
     case 'rate-limited': return t('graph.state.rate-limited', 'The graph has been opened too often just now.');
     case 'unauthenticated': return t('graph.state.unauthenticated', 'Sign in again to see the graph.');
     case 'forbidden': return t('graph.state.forbidden', 'You do not have access to the graph of this memory.');
@@ -130,7 +132,7 @@ export const LABEL_BUDGET = 300;
 export const labelsDrawn = (nodesInView: number): boolean => nodesInView <= LABEL_BUDGET;
 
 /** An abstract in an encrypted memory read without the key comes back as stored; it is shown as a locked state, never as text. */
-export const isSealedAbstract = (abstract: string | null | undefined): boolean => typeof abstract === 'string' && abstract.startsWith('enc:v1:');
+export const isSealedAbstract = (abstract: string | null | undefined): boolean => typeof abstract === 'string' && /^enc:v\d+:/.test(abstract);
 
 export const hiddenOnlyNotice = (): string =>
   t('graph.hidden-only', 'The most recently changed nodes are all of hidden types (record, system and comment). Show them to see the graph.');

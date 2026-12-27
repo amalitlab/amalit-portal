@@ -164,6 +164,8 @@ describe('the label budget', () => {
 describe('a sealed abstract', () => {
   it('is recognised by its prefix and never treated as text', () => {
     expect(isSealedAbstract('enc:v1:AAAA')).toBe(true);
+    expect(isSealedAbstract('enc:v2:AAAA')).toBe(true);
+    expect(isSealedAbstract('enc:vx:AAAA')).toBe(false);
     expect(isSealedAbstract('ENC:v1:AAAA')).toBe(false);
     expect(isSealedAbstract('a plain abstract')).toBe(false);
     expect(isSealedAbstract(null)).toBe(false);
@@ -173,6 +175,7 @@ describe('a sealed abstract', () => {
 
 describe('outOfSetNotice', () => {
   it('names the number from limits and the same words as the cut notice', () => {
+    expect(outOfSetNotice(5000, false)).toBe('That node is not in this graph. It may have been deleted, or you cannot read it.');
     expect(outOfSetNotice(5000)).toBe('That node is not among the 5,000 most recently changed, so the graph does not show it.');
   });
 });

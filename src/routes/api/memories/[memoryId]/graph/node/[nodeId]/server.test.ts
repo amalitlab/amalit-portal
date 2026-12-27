@@ -33,6 +33,13 @@ describe('the graph node detail proxy', () => {
     expect(JSON.parse(text).node).toEqual({ id: 'n1', name: 'Alpha', kind: 'info', abstract: null, sealed: true });
   });
 
+  it('a later sealed version (enc:v2:) is sealed too', async () => {
+    request.mockResolvedValue({ node: { id: 'n1', name: 'Alpha', abstract: 'enc:v2:Zm9vYmFy', nodeType: 'info' } });
+    const text = await (await call()).text();
+    expect(text).not.toContain('enc:v2');
+    expect(JSON.parse(text).node.sealed).toBe(true);
+  });
+
   it('a node with no abstract answers null, not a made-up text', async () => {
     request.mockResolvedValue({ node: { id: 'n1', name: 'Alpha', abstract: null, nodeType: 'info' } });
     expect((await (await call()).json()).node.abstract).toBeNull();

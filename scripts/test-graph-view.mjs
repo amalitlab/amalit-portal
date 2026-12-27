@@ -89,7 +89,7 @@ try {
         assert.ok(noticeBox.y < 900, `${label}: the cut notice is visible without scrolling`);
         // The comment kind is hidden by default: 5,000 less one sixth.
         const count = await page.locator('[data-testid="graph-count"]').innerText();
-        assert.match(count, /4,16\d nodes/, `${label}: the hidden kind is left out (${count})`);
+        assert.match(count, /4,16\d of the 5,000 nodes shown/, `${label}: the hidden kind is left out (${count})`);
         await noOverflow(page, label);
         await shot(page, `graph-cut-${width}-${scheme}`);
 
@@ -153,7 +153,7 @@ try {
           assert.doesNotMatch(text, /exist/i);
         }],
         ['rate-limited', (r) => r.fulfill({ status: 429, headers: { 'retry-after': '30' } }), async (page) => {
-          assert.match(await page.locator('[data-testid="graph-state"]').innerText(), /try again in (29|30) seconds/);
+          assert.match(await page.locator('[data-testid="graph-retry-in"]').innerText(), /try again in (29|30) seconds/);
           assert.ok(await page.locator('[data-testid="graph-retry"]').isDisabled(), `${label}: no retry before Retry-After`);
         }],
         ['fault', (r) => json(r, 500, { error: 'x', code: 'INTERNAL_SERVER_ERROR', requestId: 'req-42' }), async (page) => {

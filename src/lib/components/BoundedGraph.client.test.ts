@@ -23,12 +23,14 @@ const net = {
   positions: {} as Record<string, { x: number; y: number }>,
   nodes: [] as Array<Record<string, unknown>>,
   edges: [] as Array<Record<string, unknown>>,
+  options: {} as any,
 };
 vi.mock('vis-network/standalone', () => {
   class DataSet<T> { constructor(public items: T[]) {} }
   class Network {
-    constructor(_el: unknown, data: { nodes: { items: Array<Record<string, unknown>> }; edges: { items: Array<Record<string, unknown>> } }) {
+    constructor(_el: unknown, data: { nodes: { items: Array<Record<string, unknown>> }; edges: { items: Array<Record<string, unknown>> } }, options: unknown) {
       net.instances++;
+      net.options = options;
       net.nodes = data.nodes.items;
       net.edges = data.edges.items;
     }
@@ -96,7 +98,10 @@ describe('the request', () => {
     const el = await mount();
     expect(graphCalls()).toHaveLength(1);
     expect(String(fetchMock.mock.calls[0]![0])).toBe('/api/memories/mem-1/graph');
-    expect(q(el, 'graph-count')!.textContent).toContain('2 nodes and 1 links');
+    expect(q(el, 'graph-count')!.textContent).toContain('2 of the 3 nodes shown; record, system and comment nodes are hidden. Links shown: 1.');
+    expect(q(el, 'graph-canvas')!.getAttribute('role')).toBe('img');
+    expect(q(el, 'graph-canvas')!.getAttribute('aria-label')).toBe('Graph of 2 nodes and 1 links. The Nodes tab lists the same memory.');
+    expect([...el.querySelectorAll('[data-testid="graph-legend"] li')].map((li) => li.textContent?.trim())).toEqual(['info']);
   });
   it('hover and click never fetch the set again', async () => {
     fetchMock.mockImplementation(async (u: string) => (String(u).includes('/graph/node/') ? ok({ found: true, node: { id: 'n-a', name: 'Alpha', kind: 'info', abstract: 'About alpha', sealed: false } }) : ok(route())));
@@ -161,7 +166,7 @@ describe('every answer has its own plain state, and none loops', () => {
   const cases: Array<[string, () => Response, RegExp, string]> = [
     ['404 MEMORY_NOT_FOUND', () => answer(404, { error: 'x', code: 'MEMORY_NOT_FOUND' }), /isn't available for this memory/, 'memory-unavailable'],
     ['404 without the code', () => answer(404, { error: 'Not found' }), /not available on this server/, 'route-off'],
-    ['400', () => answer(400, { error: 'x', code: 'INVALID_LIMIT' }), /could not be asked for in that size/, 'bad-limit'],
+    ['400', () => answer(400, { error: 'x', code: 'INVALID_LIMIT' }), /request was refused/, 'bad-limit'],
     ['401', () => answer(401, { error: 'x', code: 'UNAUTHENTICATED' }), /Sign in again/, 'unauthenticated'],
     ['403', () => answer(403, { error: 'x', code: 'FORBIDDEN' }), /do not have access/, 'forbidden'],
     ['500', () => answer(500, { error: 'x', code: 'INTERNAL_SERVER_ERROR', requestId: 'req-9' }), /request req-9/, 'fault'],
@@ -207,7 +212,8 @@ describe('every answer has its own plain state, and none loops', () => {
     await vi.advanceTimersByTimeAsync(10);
     const el = m.target;
     const retry = q(el, 'graph-retry') as HTMLButtonElement;
-    expect(q(el, 'graph-state')!.textContent).toMatch(/3 seconds/);
+    expect(q(el, 'graph-retry-in')!.textContent).toMatch(/3 seconds/);
+    expect(q(el, 'graph-state')!.closest('[role="status"]')!.textContent).not.toMatch(/seconds/);
     expect(retry.disabled).toBe(true);
     await vi.advanceTimersByTimeAsync(2000);
     expect(retry.disabled).toBe(true);
@@ -222,7 +228,7 @@ describe('every answer has its own plain state, and none loops', () => {
 
 describe('a node outside the returned set', () => {
   it('?focus= for a node not in the set shows the notice, no error, no focus call', async () => {
-    fetchMock.mockResolvedValue(ok(route()));
+    fetchMock.mockResolvedValue(ok(route({ truncated: { nodes: true, edges: false } })));
     const el = await mount({ focusId: 'not-here' });
     expect(q(el, 'graph-out-of-set')!.textContent).toBe('That node is not among the 5,000 most recently changed, so the graph does not show it.');
     expect(q(el, 'graph-state')).toBeNull();
@@ -236,8 +242,8 @@ describe('a node outside the returned set', () => {
     net.handlers.stabilizationIterationsDone!.forEach((h) => h(null));
     expect(net.focus).toHaveBeenCalledWith('n-b', expect.anything());
   });
-  it('a search whose hits are all outside the set shows the notice; one with a hit inside does not', async () => {
-    fetchMock.mockResolvedValue(ok(route()));
+  it('a search with any hit outside the set shows the notice; one with every hit inside does not', async () => {
+    fetchMock.mockImplementation(async () => ok(route())); // a fresh body per mount: a Response is read once
     graphState.searchResultNodeIds = new Set(['x1', 'x2']);
     const el = await mount();
     expect(q(el, 'graph-out-of-set')).not.toBeNull();
@@ -245,7 +251,12 @@ describe('a node outside the returned set', () => {
     document.body.innerHTML = '';
     graphState.searchResultNodeIds = new Set(['x1', 'n-a']);
     const el2 = await mount();
-    expect(q(el2, 'graph-out-of-set')).toBeNull();
+    expect(q(el2, 'graph-out-of-set')).not.toBeNull();
+    m!.unmount();
+    document.body.innerHTML = '';
+    graphState.searchResultNodeIds = new Set(['n-a', 'n-b']);
+    const el3 = await mount();
+    expect(q(el3, 'graph-out-of-set')).toBeNull();
   });
   it('a row picked elsewhere that is in the set highlights it; one that is not does nothing to the graph', async () => {
     fetchMock.mockImplementation(async (u: string) => (String(u).includes('/graph/node/') ? ok({ found: true, node: { id: 'n-a', name: 'Alpha', kind: 'info', abstract: null, sealed: false } }) : ok(route())));
@@ -357,7 +368,7 @@ describe('mount and teardown, with a request in flight both ways', () => {
     });
     expect(thrown).toEqual([]);
   });
-  it('leaving after the graph is drawn destroys the network once and clears the shared selection', async () => {
+  it('leaving keeps the tree and table selection; closing the details clears only the pane\'s own', async () => {
     fetchMock.mockResolvedValue(ok(route()));
     await mount();
     expect(net.instances).toBe(1);
@@ -365,7 +376,7 @@ describe('mount and teardown, with a request in flight both ways', () => {
     m!.unmount();
     m = undefined;
     expect(net.destroyed).toBe(1);
-    expect(graphState.selectedNodeId).toBeNull();
+    expect(graphState.selectedNodeId).toBe('n-a');
   });
   it('leaving between the answer and the dynamic import finishing draws no network', async () => {
     fetchMock.mockResolvedValue(ok(route()));
@@ -389,5 +400,45 @@ describe('mount and teardown, with a request in flight both ways', () => {
     await settle();
     expect(net.instances).toBe(2);
     expect(net.destroyed).toBe(1);
+  });
+});
+
+describe('delta from review (#3703)', () => {
+  it('an out-of-set notice for a whole (uncut) memory does not claim the node is older', async () => {
+    fetchMock.mockResolvedValue(ok(route()));
+    const el = await mount({ focusId: 'gone' });
+    expect(q(el, 'graph-out-of-set')!.textContent).toBe('That node is not in this graph. It may have been deleted, or you cannot read it.');
+  });
+  it('?focus= on a node of a hidden type says so, and the toggle then draws it', async () => {
+    fetchMock.mockResolvedValue(ok(route()));
+    const el = await mount({ focusId: 'n-c' });
+    expect(q(el, 'graph-focus-hidden')).not.toBeNull();
+    expect(q(el, 'graph-out-of-set')).toBeNull();
+    (el.querySelector('input[type="checkbox"]') as HTMLInputElement).click();
+    await settle();
+    expect(q(el, 'graph-focus-hidden')).toBeNull();
+  });
+  it('the hidden-types checkbox is not offered in a refusal or while loading', async () => {
+    fetchMock.mockImplementation(async () => new Response('{"code":"FORBIDDEN"}', { status: 403 }));
+    const el = await mount();
+    expect(el.querySelector('input[type="checkbox"]')).toBeNull();
+  });
+  it('the details close when their node goes with a hidden type', async () => {
+    fetchMock.mockImplementation(async (u: string) => (String(u).includes('/graph/node/') ? ok({ found: true, node: { id: 'n-c', name: 'Gamma', kind: 'comment', abstract: null, sealed: false } }) : ok(route())));
+    const el = await mount();
+    (el.querySelector('input[type="checkbox"]') as HTMLInputElement).click();
+    await settle();
+    net.handlers.click![net.handlers.click!.length - 1]!({ nodes: ['n-c'] });
+    await settle();
+    expect(q(el, 'graph-details')).not.toBeNull();
+    (el.querySelector('input[type="checkbox"]') as HTMLInputElement).click();
+    await settle();
+    expect(q(el, 'graph-details')).toBeNull();
+  });
+  it('a set over 300 nodes is drawn without labels from the first frame', async () => {
+    const nodes = Array.from({ length: 301 }, (_, i) => ({ id: `i${i}`, name: `N${i}`, kind: 'info' }));
+    fetchMock.mockResolvedValue(ok(route({ nodes, edges: [] })));
+    await mount();
+    expect(net.options.nodes.font.size).toBe(0);
   });
 });
