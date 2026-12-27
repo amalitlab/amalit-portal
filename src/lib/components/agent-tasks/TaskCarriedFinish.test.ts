@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { render } from 'svelte/server';
 import { readFileSync } from 'node:fs';
 import TaskCarriedFinish from './TaskCarriedFinish.svelte';
+import TaskResult from './TaskResult.svelte';
 import { AGENT_TASK_DETAIL_QUERY } from '$lib/server/queries';
 import { selectsFieldPath } from '$lib/test/graphql-selection';
 
@@ -27,6 +28,11 @@ describe('TaskCarriedFinish (portal#3201)', () => {
       expect(html(p).trim()).not.toContain('task-carried');
     }
   });
+  it('shows the carrier alone when no words came with it', () => {
+    const h = html({ words: null, carriedBy: worker });
+    expect(h).toContain('task-carried-by');
+    expect(h).not.toContain('task-carried-words');
+  });
   it('shows the words even when the carrier is not readable, and says nothing about a carrier it lacks', () => {
     const h = html({ words: 'ok', carriedBy: null });
     expect(h).toContain('ok');
@@ -39,8 +45,18 @@ describe('portal#3201 wiring', () => {
     expect(selectsFieldPath(AGENT_TASK_DETAIL_QUERY, 'AgentTaskDetail', ['agentTask', 'result', 'carriedWords'])).toBe(true);
     expect(selectsFieldPath(AGENT_TASK_DETAIL_QUERY, 'AgentTaskDetail', ['agentTask', 'result', 'carriedBy', 'urn'])).toBe(true);
   });
-  it('the task page renders it inside the Result from the task result', () => {
+  it('the Result block the task page renders shows a carried finish, and an ordinary finish shows neither', () => {
+    const base = { outcome: 'SUCCESS', summary: 'done', evidence: null, workedFromRoleTaskRefs: null };
+    const carried = render(TaskResult as never, { props: { result: { ...base, carriedWords: 'Yes, ship it.', carriedBy: worker } } as never }).body;
+    expect(carried).toContain('done');
+    expect(carried).toContain('Yes, ship it.');
+    expect(carried).toContain('hrn:worker:acme.com:team:gaby');
+    const plain = render(TaskResult as never, { props: { result: { ...base, carriedWords: null, carriedBy: null } } as never }).body;
+    expect(plain).toContain('done');
+    expect(plain).not.toContain('task-carried');
+  });
+  it('the task page renders the Result block from the task result', () => {
     const page = readFileSync(new URL('../../../routes/app/apps/[appId]/tasks/[taskId]/+page.svelte', import.meta.url), 'utf8');
-    expect(page).toContain('<TaskCarriedFinish words={task.result.carriedWords} carriedBy={task.result.carriedBy} />');
+    expect(page).toMatch(/<TaskResult\s+result=\{task\.result\}/);
   });
 });

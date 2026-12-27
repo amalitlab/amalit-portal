@@ -35,8 +35,8 @@ export interface AgentTaskResult {
   /** portal#2245 (hadron-server#4414): the role tasks followed, in stored order; null when the finish gave none. */
   workedFromRoleTaskRefs: RoleTaskRef[] | null;
   /** portal#3201 (amalit-server#3672): on a finish a worker carried for a person, their words and the carrier; null on every other. */
-  carriedWords?: string | null;
-  carriedBy?: AgentTaskParty | null;
+  carriedWords: string | null;
+  carriedBy: AgentTaskParty | null;
 }
 
 export interface AgentTaskSessionEndRequest {
