@@ -20,7 +20,8 @@ const base: TeamMetrics = {
       ],
     }],
   },
-  projects: { truncated: false, items: [{ project: { handle: 'AT0.1', noProject: false, taskId: 't1', title: 'Metrics' }, children: [{ status: 'STARTED', tasks: count(3) }] }] },
+  projects: { truncated: false, items: [{ project: { handle: 'AT0.1', noProject: false, taskId: 't1', title: 'Metrics' }, children: [{ status: 'STARTED', tasks: count(3) }], blockers: { total: 0, truncated: false, entries: [] }, lastActivityAt: null }] },
+  projectsNotStarted: { total: 0, truncated: false, items: [] },
   workers: { active: count(2), idle: count(1), overdue: count(0), inop: count(1) },
   flow: { completed: count(4), started: count(6) },
 };
@@ -151,7 +152,7 @@ describe('TeamMetricsPanel states', () => {
   });
 
   it('a status shows as a word, not the stored STARTED/PENDING key (#2535)', () => {
-    const h = html(ok({ projects: { truncated: false, items: [{ project: base.projects!.items[0]!.project, children: [{ status: 'STARTED', tasks: count(3) }, { status: 'PENDING', tasks: count(1) }] }] } }));
+    const h = html(ok({ projects: { truncated: false, items: [{ project: base.projects!.items[0]!.project, children: [{ status: 'STARTED', tasks: count(3) }, { status: 'PENDING', tasks: count(1) }], blockers: { total: 0, truncated: false, entries: [] }, lastActivityAt: null }] } }));
     expect(h).toContain('>Started<');
     expect(h).toContain('>Pending<');
     expect(h).not.toContain('>STARTED<');

@@ -7178,8 +7178,14 @@ export const TEAM_METRICS_QUERY = /* GraphQL */ `
       }
       projects {
         truncated
-        items { project { handle noProject taskId title } children { status tasks { ...TeamMetricsCountFields } } }
+        items {
+          project { handle noProject taskId title }
+          children { status tasks { ...TeamMetricsCountFields } }
+          lastActivityAt
+          blockers { total truncated entries { blocked { ...TeamMetricsTaskRefFields } blocker { ...TeamMetricsTaskRefFields } } }
+        }
       }
+      projectsNotStarted { total truncated items { project { handle noProject taskId title } createdAt ageSeconds } }
       workers {
         active { ...TeamMetricsCountFields }
         idle { ...TeamMetricsCountFields }
@@ -7190,6 +7196,7 @@ export const TEAM_METRICS_QUERY = /* GraphQL */ `
     }
   }
   fragment TeamMetricsCountFields on TeamMetricsCount { total ids truncated named { id name } }
+  fragment TeamMetricsTaskRefFields on TeamMetricsTaskRef { id handle name assignee { id kind name urn } }
 `;
 
 // portal#2235 (Questions P2, epic hadron-server#1641): the App's Questions tab. Needs a server serving hadron-server#4428

@@ -6,11 +6,13 @@
 -->
 <script lang="ts">
   import { t } from '$lib/i18n/t';
+  import { formatUtc } from '$lib/team-metrics/format';
   import type { TeamMetricsView } from '$lib/team-metrics/types';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import CountDrill from './CountDrill.svelte';
   import OwnerTable from './OwnerTable.svelte';
   import ProjectTable from './ProjectTable.svelte';
+  import NotStartedTable from './NotStartedTable.svelte';
 
   let { view, appId, since = '', until = '' }: {
     view: TeamMetricsView; appId: string; since?: string; until?: string;
@@ -18,7 +20,7 @@
 
   // UTC and a fixed locale on purpose: the server renders this and the browser re-renders it, and
   // the window bounds are UTC midnights, which a local zone would show as the previous day.
-  const fmt = (iso: string) => `${new Date(iso).toLocaleString('en', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' })} UTC`;
+  const fmt = formatUtc;
   const notVisible = t('team-metrics.not-visible', 'Not visible to you');
   const workerKinds = ['active', 'idle', 'overdue', 'inop'] as const;
   const workerLabel: Record<(typeof workerKinds)[number], string> = {
@@ -90,6 +92,7 @@
 
       <section aria-labelledby="metrics-projects-h">
         <h2 id="metrics-projects-h" class="text-lg font-semibold">{t('team-metrics.projects.title', 'Started projects')}</h2>
+        <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{t('team-metrics.projects.help', 'Blockers are the open blockers of each blocked task under a project. Last activity is the latest task or assignment event under it. Edits, warnings and alarms are not counted, nor are the project task’s own events.')}</p>
         {#if m.projects === null}
           <p class={card + ' mt-3 text-sm text-zinc-600 dark:text-zinc-400'} data-testid="metrics-projects-null">{notVisible}</p>
         {:else if m.projects.items.length === 0}
@@ -98,6 +101,21 @@
           <div class="mt-3"><ProjectTable items={m.projects.items} {appId} /></div>
           {#if m.projects.truncated}
             <p class="mt-2 text-xs text-amber-800 dark:text-amber-300" data-testid="metrics-projects-truncated">{t('team-metrics.projects.truncated', 'More projects than the {n} listed.', { n: m.projects.items.length })}</p>
+          {/if}
+        {/if}
+      </section>
+
+      <section aria-labelledby="metrics-notstarted-h">
+        <h2 id="metrics-notstarted-h" class="text-lg font-semibold">{t('team-metrics.notstarted.title', 'Projects not started')}</h2>
+        <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{t('team-metrics.notstarted.help', 'Pending projects that have open assigned work. The age is as of the time above.')}</p>
+        {#if m.projectsNotStarted === null}
+          <p class={card + ' mt-3 text-sm text-zinc-600 dark:text-zinc-400'} data-testid="metrics-notstarted-null">{notVisible}</p>
+        {:else if m.projectsNotStarted.items.length === 0}
+          <p class={card + ' mt-3 text-sm text-zinc-600 dark:text-zinc-400'} data-testid="metrics-notstarted-empty">{t('team-metrics.notstarted.empty', 'No projects waiting to start.')}</p>
+        {:else}
+          <div class="mt-3"><NotStartedTable items={m.projectsNotStarted.items} {appId} /></div>
+          {#if m.projectsNotStarted.truncated}
+            <p class="mt-2 text-xs text-amber-800 dark:text-amber-300" data-testid="metrics-notstarted-truncated">{t('team-metrics.notstarted.truncated', '{shown} of {total} projects not started. The list is cut short.', { shown: m.projectsNotStarted.items.length, total: m.projectsNotStarted.total })}</p>
           {/if}
         {/if}
       </section>
