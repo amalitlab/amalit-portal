@@ -265,6 +265,12 @@ export const DELETE_USER_MUTATION = /* GraphQL */ `
   mutation DeleteUser { deleteUser }
 `;
 
+// portal#3646: a platform admin deletes ANOTHER account (amalit-server#8539, hrn:node:hadronmemory.com:specs:cor:aut:020:03). Takes the reason the server
+// audits (1 to 500 characters after trimming). Same refusals as the self door, plus FORBIDDEN for anyone who is no admin.
+export const ADMIN_DELETE_USER_MUTATION = /* GraphQL */ `
+  mutation AdminDeleteUser($userRef: ID!, $reason: String!) { deleteUser(userRef: $userRef, reason: $reason) }
+`;
+
 export const SEND_CONTACT_MESSAGE_MUTATION = /* GraphQL */ `
   mutation SendContactMessage($name: String!, $email: String!, $message: String!) {
     sendContactMessage(name: $name, email: $email, message: $message)

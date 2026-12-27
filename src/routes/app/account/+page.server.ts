@@ -11,6 +11,7 @@ import { nameTakenStrings } from '$lib/i18n/name-taken-strings';
 import { DELETE_CONFIRMATION_TOKEN, deleteAccountStrings } from '$lib/i18n/delete-account-strings';
 import { extractGqlError, extractGqlErrorCode } from '$lib/gql-error';
 import { freshSignInUrl, isFreshSignInRequired } from '$lib/fresh-sign-in';
+import { extractBlockingOrgs, type BlockingOrg } from '$lib/blocking-orgs';
 import { DELETE_USER_MUTATION, ME_QUERY, UPDATE_MY_PROFILE_MUTATION } from '$lib/server/queries';
 import type { UserSummary } from '$lib/types';
 import type { Actions, PageServerLoad } from './$types';
@@ -19,38 +20,7 @@ import { accountProfileSchema } from './schema';
 /** Where a fresh sign-in returns for account deletion: the page, with the confirmation open (portal#3645). */
 const DELETE_REAUTH_RETURN = '/app/account?reauth=delete';
 
-/** An org blocking self-deletion: the caller is its sole owner while other
- *  members remain (deleteUser SOLE_ORG_OWNER failure, #662). */
-export interface BlockingOrg {
-  id: string;
-  name: string;
-}
-
-/**
- * Pull the blocking-org list out of a SOLE_ORG_OWNER GraphQL error's
- * extensions. The server contract guarantees a list of `{ id, name }` orgs in
- * extensions but doesn't pin the key name, so scan the known candidates first
- * and fall back to the first array of org-shaped entries.
- */
-function extractBlockingOrgs(e: unknown): BlockingOrg[] {
-  if (!e || typeof e !== 'object' || !('response' in e)) return [];
-  const resp = (e as { response?: { errors?: { extensions?: Record<string, unknown> }[] } }).response;
-  const extensions = resp?.errors?.[0]?.extensions;
-  if (!extensions) return [];
-  const isOrgList = (v: unknown): v is BlockingOrg[] =>
-    Array.isArray(v) &&
-    v.length > 0 &&
-    v.every(
-      (o) => !!o && typeof o === 'object'
-        && typeof (o as BlockingOrg).id === 'string'
-        && typeof (o as BlockingOrg).name === 'string',
-    );
-  for (const key of ['orgs', 'blockingOrgs', 'organizations']) {
-    if (isOrgList(extensions[key])) return (extensions[key] as BlockingOrg[]).map(({ id, name }) => ({ id, name }));
-  }
-  const fallback = Object.values(extensions).find(isOrgList);
-  return fallback ? fallback.map(({ id, name }) => ({ id, name })) : [];
-}
+export type { BlockingOrg };
 
 const accountProfileFormAdapter = zod4(accountProfileSchema);
 

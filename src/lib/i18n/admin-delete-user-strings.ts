@@ -1,0 +1,55 @@
+/**
+ * portal#3646 — i18n strings for a platform admin deleting ANOTHER user's account from /app/user/[id]
+ * (hrn:node:hadronmemory.com:specs:cor:aut:020:03). Namespace `user.admin-delete.*`.
+ *
+ * Says nothing about the person's own Apps (open in the spec), and never that the person will see the reason: it is
+ * audited, not sent in the owner's notice.
+ */
+import { t } from './t';
+
+/** Bounds of the reason the server accepts, after trimming, in Unicode code points (amalit-server#8539). */
+export const ADMIN_DELETE_REASON_MAX = 500;
+
+export const adminDeleteStrings = {
+  heading: (): string => t('user.admin-delete.heading', 'Delete this account'),
+  consequences: (): string =>
+    t(
+      'user.admin-delete.consequences',
+      'Deleting an account permanently erases the person’s personal and private memories, their API keys and connected ' +
+        'accounts, and removes them from their organizations. Organizations where they are the only member are retired too. ' +
+        'This cannot be undone.',
+    ),
+  recorded: (): string =>
+    t('user.admin-delete.recorded', 'The deletion is recorded with your reason and your name. The reason is kept for the audit.'),
+  button: (): string => t('user.admin-delete.button', 'Delete account…'),
+  reasonLabel: (): string => t('user.admin-delete.reason-label', 'Reason'),
+  reasonHelp: (max: number): string => t('user.admin-delete.reason-help', 'Required, up to {max} characters.', { max }),
+  confirmLabel: (handle: string): string => t('user.admin-delete.confirm-label', 'Type {handle} to confirm', { handle }),
+  submit: (): string => t('user.admin-delete.submit', 'Permanently delete this account'),
+  submitting: (): string => t('user.admin-delete.submitting', 'Deleting...'),
+  cancel: (): string => t('user.admin-delete.cancel', 'Cancel'),
+  reauthLine: (): string =>
+    t(
+      'user.admin-delete.reauth-line',
+      'You signed in again, as deleting an account needs a recent sign-in. Nothing has been deleted yet: enter the reason ' +
+        'and the handle again.',
+    ),
+  /** Shown on the sign-in page when this action asked for a fresh sign-in. */
+  signInReason: (): string =>
+    t(
+      'user.admin-delete.sign-in-reason',
+      'Deleting an account needs a sign-in from the last few minutes. Sign in again and you will come back to the ' +
+        'confirmation. Nothing has been deleted.',
+    ),
+  errorReasonRequired: (): string => t('user.admin-delete.error-reason-required', 'Give a reason.'),
+  errorReasonTooLong: (max: number): string => t('user.admin-delete.error-reason-too-long', 'The reason is at most {max} characters.', { max }),
+  errorConfirmMismatch: (handle: string): string => t('user.admin-delete.error-confirm-mismatch', 'Type {handle} to confirm.', { handle }),
+  errorSoleOrgOwner: (): string =>
+    t(
+      'user.admin-delete.error-sole-org-owner',
+      'This person is the sole owner of organizations that still have other members, so nothing was deleted. ' +
+        'Ownership of each one has to be transferred (or the organization deleted) first:',
+    ),
+  errorGeneric: (): string => t('user.admin-delete.error-generic', 'Failed to delete the account'),
+  deleted: (): string => t('user.admin-delete.deleted', 'The account is deleted.'),
+};

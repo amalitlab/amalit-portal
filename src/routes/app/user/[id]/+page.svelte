@@ -2,10 +2,16 @@
   import { BRAND } from '$lib/brand';
   import Urn from '$lib/components/Urn.svelte';
   import HeldWorkersTable from '$lib/components/HeldWorkersTable.svelte';
+  import { enhance } from '$app/forms';
+  import { untrack } from 'svelte';
+  import { browser } from '$app/environment';
+  import LiveRegion from '$lib/components/LiveRegion.svelte';
+  import PasskeyConfirmationNotice from '$lib/components/PasskeyConfirmationNotice.svelte';
+  import { adminDeleteStrings, ADMIN_DELETE_REASON_MAX } from '$lib/i18n/admin-delete-user-strings';
   import { t } from '$lib/i18n/t';
-  import type { PageData } from './$types';
+  import type { ActionData, PageData } from './$types';
 
-  let { data }: { data: PageData } = $props();
+  let { data, form }: { data: PageData; form?: ActionData } = $props();
   const user = $derived(data.user);
   const held = $derived(data.heldWorkers);
 
@@ -15,6 +21,20 @@
 
   // Avatar fallback: first character of the best identifier, uppercased.
   const initial = $derived((user.handle ?? user.githubUsername ?? '?').charAt(0).toUpperCase());
+
+  // portal#3646 — a platform admin deletes this account. The deletion's own answer decides what the page says: after a
+  // success the action is not offered again, and nothing re-reads the user (the handle is freed by the deletion).
+  const adminDelete = $derived(form && 'adminDelete' in form ? (form.adminDelete ?? null) : null);
+  const deleteConfirmation = $derived(form && 'deleteConfirmation' in form ? form.deleteConfirmation : null);
+  const deleted = $derived(!!(form && 'deleted' in form && form.deleted));
+  const confirmWord = $derived(user.handle ?? user.githubUsername ?? user.id);
+  // The reason survives a refused attempt (in the form, never in a URL); back from a fresh sign-in both fields are empty.
+  let reason = $state(untrack(() => (form && 'adminDelete' in form ? (form.adminDelete?.reason ?? '') : '')));
+  let typed = $state('');
+  let open = $state(untrack(() => !!adminDelete || data.reauthDelete));
+  let deleting = $state(false);
+  const reasonLength = $derived([...reason.trim()].length);
+  const armed = $derived(reasonLength >= 1 && reasonLength <= ADMIN_DELETE_REASON_MAX && typed.trim() === confirmWord);
 </script>
 
 <svelte:head><title>{label ?? t('user.profile.title', 'Profile')} · {BRAND}</title></svelte:head>
@@ -45,6 +65,116 @@
     </div>
   </section>
 </div>
+
+{#if data.canAdminDelete || deleted}
+  <section class="max-w-lg space-y-4 rounded-xl border border-red-300 bg-white p-5 dark:border-red-800 dark:bg-zinc-900" data-testid="admin-delete">
+    <h2 class="font-medium text-zinc-900 dark:text-white">{adminDeleteStrings.heading()}</h2>
+
+    <LiveRegion>
+      {#if deleted}
+        <p data-testid="admin-delete-done" class="rounded-lg border border-green-300 bg-green-50 px-4 py-3 text-sm text-green-800 dark:border-green-800 dark:bg-green-950 dark:text-green-200">
+          {adminDeleteStrings.deleted()}
+        </p>
+      {/if}
+    </LiveRegion>
+
+    {#if !deleted}
+      <p class="text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">{adminDeleteStrings.consequences()}</p>
+      <p class="text-sm text-zinc-600 dark:text-zinc-400">{adminDeleteStrings.recorded()}</p>
+
+      {#if deleteConfirmation}
+        <PasskeyConfirmationNotice confirmation={deleteConfirmation} act="delete-other-account" testid="admin-delete-confirmation" />
+      {/if}
+
+      {#if data.reauthDelete && !adminDelete && !deleteConfirmation}
+        <p data-testid="admin-delete-reauth" class="rounded-lg border border-zinc-300 bg-zinc-50 px-4 py-3 text-sm text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
+          {adminDeleteStrings.reauthLine()}
+        </p>
+      {/if}
+
+      {#if adminDelete}
+        <div role="alert" data-testid="admin-delete-error" class="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-200">
+          <p>{adminDelete.error}</p>
+          {#if adminDelete.blockingOrgs.length > 0}
+            <ul class="mt-2 list-disc space-y-1 pl-5">
+              {#each adminDelete.blockingOrgs as org (org.id)}
+                <li><a href="/app/orgs/{org.id}" class="font-medium underline">{org.name}</a> <code class="font-mono text-xs">{org.id}</code></li>
+              {/each}
+            </ul>
+          {/if}
+        </div>
+      {/if}
+
+      {#if deleteConfirmation?.kind !== 'pending'}
+        <details bind:open>
+          <summary class="inline-block cursor-pointer select-none list-none rounded-lg border border-red-300 px-4 py-2 text-sm font-medium text-red-600 hover:bg-red-50 dark:border-red-800 dark:text-red-400 dark:hover:bg-red-950">
+            {adminDeleteStrings.button()}
+          </summary>
+          <form
+            method="POST"
+            action="?/deleteUser"
+            class="mt-3 space-y-3"
+            use:enhance={() => {
+              deleting = true;
+              return async ({ update }) => {
+                try {
+                  await update({ reset: false });
+                } finally {
+                  deleting = false;
+                  typed = '';
+                }
+              };
+            }}
+          >
+            <div class="space-y-1">
+              <label for="adminDeleteReason" class="block text-sm font-medium text-zinc-700 dark:text-zinc-300">{adminDeleteStrings.reasonLabel()}</label>
+              <textarea
+                id="adminDeleteReason"
+                name="reason"
+                rows="3"
+                required
+                maxlength={ADMIN_DELETE_REASON_MAX}
+                bind:value={reason}
+                aria-describedby="adminDeleteReasonHelp"
+                class="w-full rounded-lg border border-red-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-red-500 focus:outline-none dark:border-red-800 dark:bg-zinc-950 dark:text-white"
+              ></textarea>
+              <p id="adminDeleteReasonHelp" class="text-xs text-zinc-500 dark:text-zinc-400">{adminDeleteStrings.reasonHelp(ADMIN_DELETE_REASON_MAX)}</p>
+            </div>
+            <div class="space-y-1">
+              <label for="adminDeleteConfirm" class="block text-sm font-medium text-zinc-700 dark:text-zinc-300">{adminDeleteStrings.confirmLabel(confirmWord)}</label>
+              <input
+                id="adminDeleteConfirm"
+                name="confirm"
+                type="text"
+                autocomplete="off"
+                spellcheck="false"
+                bind:value={typed}
+                class="w-full rounded-lg border border-red-300 bg-white px-3 py-2 font-mono text-sm text-zinc-900 focus:border-red-500 focus:outline-none dark:border-red-800 dark:bg-zinc-950 dark:text-white"
+              />
+            </div>
+            <div class="flex items-center gap-3">
+              <!-- The gate is a JS-only enhancement; the action re-checks the reason and the handle either way. -->
+              <button
+                type="submit"
+                disabled={browser && (!armed || deleting)}
+                class="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {deleting ? adminDeleteStrings.submitting() : adminDeleteStrings.submit()}
+              </button>
+              <button
+                type="button"
+                onclick={() => { open = false; typed = ''; reason = ''; }}
+                class="px-3 py-2 text-sm text-zinc-500 hover:text-zinc-700 dark:hover:text-zinc-300"
+              >
+                {adminDeleteStrings.cancel()}
+              </button>
+            </div>
+          </form>
+        </details>
+      {/if}
+    {/if}
+  </section>
+{/if}
 
 <!-- #919 — the profile's tabs. Workers is the first and, for now, only one
      (Holger), built as a real tab strip so later tabs slot in beside it. -->

@@ -41,7 +41,7 @@ function unavailableReason(value: unknown): PasskeyUnavailableReason | null {
 }
 
 /** The act a notice is about; it only picks the sentence. */
-export type PasskeyAct = 'api-key' | 'delete-account' | 'owner-grant' | 'owner-invite';
+export type PasskeyAct = 'api-key' | 'delete-account' | 'delete-other-account' | 'owner-grant' | 'owner-invite';
 
 /**
  * The server's ceremony link, only when it points at THIS deployment's server and has exactly the shape the server

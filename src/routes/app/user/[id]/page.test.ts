@@ -8,6 +8,8 @@ import { render } from 'svelte/server';
 vi.mock('$app/stores', () => ({
   page: { subscribe: (fn: (v: unknown) => void) => (fn({ url: new URL('http://x/'), data: {} }), () => {}) },
 }));
+vi.mock('$app/forms', () => ({ enhance: () => ({}) }));
+vi.mock('$app/environment', () => ({ browser: false, dev: false, building: false, version: 'test' }));
 vi.mock('$app/navigation', () => ({ goto: () => {}, invalidate: () => {} }));
 
 import Page from './+page.svelte';

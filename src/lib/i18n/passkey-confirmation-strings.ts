@@ -30,6 +30,8 @@ export const passkeyConfirmationStrings = {
         return t('passkey-confirmation.pending.api-key', 'Your API key has not been created yet. Confirm with your passkey to create it. The confirmation page shows the key once.');
       case 'delete-account':
         return t('passkey-confirmation.pending.delete-account', 'Your account has not been deleted. Confirm with your passkey to delete it.');
+      case 'delete-other-account':
+        return t('passkey-confirmation.pending.delete-other-account', 'The account has not been deleted. Confirm with your own passkey to delete it.');
       case 'owner-grant':
         return t('passkey-confirmation.pending.owner-grant', 'The Owner role has not been granted yet. Confirm with your passkey to grant it.');
       case 'owner-invite':
