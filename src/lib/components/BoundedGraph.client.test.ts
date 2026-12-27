@@ -585,8 +585,8 @@ describe('review of #3706', () => {
     const el = await mount();
     net.handlers.click![0]!({ nodes: ['n-a'] });
     await settle();
-    (el.querySelector('[data-testid="graph-details"] button') as HTMLButtonElement).focus();
-    (el.querySelector('[data-testid="graph-details"] button') as HTMLButtonElement).click();
+    (q(el, 'graph-details-close') as HTMLButtonElement).focus();
+    (q(el, 'graph-details-close') as HTMLButtonElement).click();
     await settle();
     expect(q(el, 'graph-details')).toBeNull();
     expect(document.activeElement).toBe(q(el, 'graph-canvas'));
@@ -606,7 +606,7 @@ describe('review of #3706', () => {
     expect(q(m.target, 'graph-retry-ready')).toBeNull();
   });
 
-  it('a hidden-types count line says "1 of the 1 node" never; one shown of two reads right', async () => {
+  it('the hidden-types count line reads "1 of the 2 nodes shown" for one shown of two', async () => {
     fetchMock.mockImplementation(async () => ok(route({ nodes: [{ id: 'a', name: 'A', kind: 'info' }, { id: 'c', name: 'C', kind: 'comment' }], edges: [] })));
     const el = await mount();
     expect(q(el, 'graph-count')!.textContent).toContain('1 of the 2 nodes shown');

@@ -55,7 +55,7 @@
   const notices = $derived(route ? cutNotices(route) : []);
   // Details only for a node the graph draws: turning a type off closes the panel of a node that went with it.
   const selectedNode = $derived(selectedId ? (view?.nodes.find((n) => n.id === selectedId) ?? null) : null);
-  // Colours are by every kind the route returned, so the hidden-types toggle never moves one; the legend lists only the kinds drawn.
+  // Colours are by every kind the route returned (more than the legend lists: it shows only the kinds drawn), so the hidden-types toggle never moves one.
   const colors = $derived(kindColors((route?.nodes ?? []).map((n) => n.kind)));
   const kindList = $derived([...new Set((view?.nodes ?? []).map((n) => n.kind))].sort());
 
@@ -167,7 +167,7 @@
     if (graphState.selectedNodeId === selectedId) graphState.selectedNodeId = null;
     selectedId = null;
     try { network?.unselectAll(); } catch { /* torn down */ }
-    if (hadFocus) void tick().then(() => { if (!destroyed) container?.focus(); });
+    if (hadFocus) void tick().then(() => { if (!destroyed && container?.isConnected) container.focus(); });
   }
 
   const fmt = (n: number) => n.toLocaleString('en-US');
@@ -337,7 +337,7 @@
       <p data-testid="graph-empty" class="px-4 py-3 text-sm text-zinc-700 dark:text-zinc-300">{t('graph.empty', 'This memory has no nodes to show.')}</p>
     {/if}
     {#if retryReady}
-      <p data-testid="graph-retry-ready" class="px-4 pb-3 text-sm text-zinc-700 dark:text-zinc-300">{t('graph.retry-ready', 'You can try again now.')}</p>
+      <p data-testid="graph-retry-ready" class="px-4 py-3 text-sm text-zinc-700 dark:text-zinc-300">{t('graph.retry-ready', 'You can try again now.')}</p>
     {/if}
     {#if phase.kind === 'failed'}
       <p data-testid="graph-state" data-kind={phase.failure.kind} class="px-4 py-3 text-sm text-zinc-700 dark:text-zinc-300">
@@ -365,7 +365,7 @@
   {#if view && route && view.nodes.length > 0}
     <p class="px-4 pt-2 text-xs text-zinc-500 dark:text-zinc-400" data-testid="graph-count">
       {#if view.hiddenCount > 0}
-        {t('graph.count-hidden', '{shown} of the {total} shown; record, system and comment nodes are hidden. Links shown: {links}.', { shown: fmt(view.nodes.length), total: countLabel(route.nodes.length, 'node'), links: fmt(view.edges.length) })}
+        {t('graph.count-hidden-of', '{shown} of the {total} shown; record, system and comment nodes are hidden. Links shown: {links}.', { shown: fmt(view.nodes.length), total: countLabel(route.nodes.length, 'node'), links: fmt(view.edges.length) })}
       {:else}
         {t('graph.count-shown', '{shown} shown. Links shown: {links}.', { shown: countLabel(view.nodes.length, 'node'), links: fmt(view.edges.length) })}
       {/if}
@@ -383,7 +383,7 @@
           <div class="flex items-start gap-2">
             <h2 class="min-w-0 flex-1 break-words font-semibold text-zinc-900 dark:text-white">{selectedNode.name}</h2>
             <a href={`${basePath}/nodes/${encodeURIComponent(selectedNode.id)}`} class="shrink-0 rounded border border-zinc-300 px-2 py-0.5 text-xs text-indigo-600 hover:bg-zinc-50 dark:border-zinc-700 dark:text-indigo-400 dark:hover:bg-zinc-800">{t('graph.open', 'Open')}</a>
-            <button type="button" aria-label={t('graph.close', 'Close')} onclick={close} class="shrink-0 px-1 text-lg leading-none text-zinc-500 hover:text-zinc-900 dark:hover:text-white">&times;</button>
+            <button type="button" data-testid="graph-details-close" aria-label={t('graph.close', 'Close')} onclick={close} class="shrink-0 px-1 text-lg leading-none text-zinc-500 hover:text-zinc-900 dark:hover:text-white">&times;</button>
           </div>
           <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{selectedNode.kind}</p>
           <div class="mt-3 text-zinc-700 dark:text-zinc-300" data-testid="graph-detail-body">
