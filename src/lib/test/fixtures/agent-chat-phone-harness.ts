@@ -224,7 +224,6 @@ export function mountAgentChat(target: HTMLElement, options: { refuseStart?: boo
     props: {
       agentId: 'agent-fixture',
       appId: 'app-fixture',
-      uploadMemoryId: 'memory-fixture',
       // longConfigName flips isDefault off: a default choice is labelled just
       // "Default", which would hide the long name. The value stays 'default', so the
       // picker still seeds to this option; the transcript-height probe asserts it is selected.
