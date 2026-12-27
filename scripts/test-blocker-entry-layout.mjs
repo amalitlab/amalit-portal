@@ -11,7 +11,7 @@ const server = await createServer({ server: { host: '127.0.0.1', port: 0 }, plug
 } }] });
 const party = (n, urn) => ({ id: `u-${n}-long-id`, kind: urn ? 'WORKER' : 'USER', name: n, urn });
 const ref = (id, handle, name, assignee) => ({ id, handle, name, assignee });
-const unbroken = 'x'.repeat(200);
+const unbroken = 'Unbroken' + 'W'.repeat(240); // no hyphen: a browser breaks after a hyphen, so only overflow-wrap keeps this inside
 const long = 'Stack the blocked task and its blocker in the list, with-an-unbroken-token-that-is-far-wider-than-a-column-'.repeat(2);
 const items = [{
   project: { handle: 'AT0.1', noProject: false, taskId: 'p1', title: 'A project' },
@@ -20,7 +20,7 @@ const items = [{
     { blocked: ref('t1', 'AT0.5', long, party('Ana')), blocker: ref('t2', 'AT0.9', 'Fix CI', party('Bo', 'hrn:worker:hadronmemory.com:hadron-dev-team:a-worker-with-a-rather-long-name')) },
     { blocked: ref('t1', 'AT0.5', long, party('Ana')), blocker: ref('t3', 'AT0.11', long, party('Cy')) },
     { blocked: ref('t4', 'AT0.12', null, null), blocker: ref('t5', 'AT0.13', 'Short', null) },
-    { blocked: ref('t6', 'AT0.14', unbroken, null), blocker: ref('t7', 'AT0.15', unbroken, null) },
+    { blocked: ref('t6', `AT0.${'H'.repeat(200)}`, unbroken, null), blocker: ref('t7', `AT0.${'K'.repeat(200)}`, unbroken, null) },
   ] },
 }];
 let browser;
@@ -51,7 +51,7 @@ try {
         const visible = (e) => e.getClientRects().length > 0;
         const cell = [...document.querySelectorAll('[data-testid="metrics-blockers"]')].find(visible).closest('td').getBoundingClientRect();
         return [...document.querySelectorAll('[data-testid="metrics-blocker-entry"]')].filter(visible).map((li) => {
-          const r = li.getBoundingClientRect(); const [a, b] = li.children;
+          const r = li.getBoundingClientRect(); const a = li.querySelector('[data-testid="metrics-blocker-blocked"]'); const b = li.querySelector('[data-testid="metrics-blocker-blocker"]');
           return { vw: window.innerWidth, right: r.right, left: r.left, scrollW: li.scrollWidth, clientW: li.clientWidth, cellRight: cell.right, cellLeft: cell.left,
             aBottom: a.getBoundingClientRect().bottom, bTop: b.getBoundingClientRect().top,
             kids: [...li.querySelectorAll('a, span, div')].every((e) => { const q = e.getBoundingClientRect(); return q.right <= cell.right + 1; }) };

@@ -28,8 +28,8 @@
     <ul class="mt-2 space-y-3">
       {#each blockers.entries as e, i (`${e.blocked.id}:${e.blocker.id}:${i}`)}
         <li class="grid min-w-0 gap-2 text-sm" data-testid="metrics-blocker-entry">
-          <div class="min-w-0"><span class="block text-xs text-zinc-500 dark:text-zinc-400">{t('team-metrics.blockers.blocked', 'Blocked')}</span><TaskRef task={e.blocked} {appId} /></div>
-          <div class="min-w-0"><span class="block text-xs text-zinc-500 dark:text-zinc-400">{t('team-metrics.blockers.blocker', 'Blocked by')}</span><TaskRef task={e.blocker} {appId} /></div>
+          <div class="min-w-0" data-testid="metrics-blocker-blocked"><span class="block text-xs text-zinc-500 dark:text-zinc-400">{t('team-metrics.blockers.blocked', 'Blocked')}</span><TaskRef task={e.blocked} {appId} /></div>
+          <div class="min-w-0" data-testid="metrics-blocker-blocker"><span class="block text-xs text-zinc-500 dark:text-zinc-400">{t('team-metrics.blockers.blocker', 'Blocked by')}</span><TaskRef task={e.blocker} {appId} /></div>
         </li>
       {/each}
     </ul>
