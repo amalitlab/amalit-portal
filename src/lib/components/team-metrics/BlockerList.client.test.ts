@@ -59,3 +59,40 @@ describe('blocker entries', () => {
     expect(m.target.textContent).toContain('cut short');
   });
 });
+
+// amalit-portal#3691: an opened entry sits in the 420px Blockers column, so it stacks and wraps instead of spreading over three columns.
+describe('an opened blocker entry fits its column (#3691)', () => {
+  const longName = 'A very long task title with an-unbroken-token-that-would-push-the-column-wider-than-it-is-'.repeat(3);
+  const longUrn = 'hrn:worker:hadronmemory.com:hadron-dev-team:a-worker-with-a-very-long-name-indeed';
+  const wide = [
+    { blocked: ref('tb1', 'AT0.5', longName, 'Ana'), blocker: ref('tk1', 'AT0.9', 'Fix CI', 'Bo', longUrn) },
+    { blocked: ref('tb1', 'AT0.5', longName, 'Ana'), blocker: ref('tk2', 'AT0.11', 'Second blocker', 'Cy') },
+  ];
+
+  it('stacks the blocked task over its blocker: no three-column grid, no sideways arrow', async () => {
+    const m = await open({ total: 2, truncated: false, entries: wide });
+    await reveal(m);
+    const entry = m.target.querySelector('[data-testid="metrics-blocker-entry"]') as HTMLElement;
+    expect(entry.className).not.toMatch(/grid-cols/);
+    expect(entry.className).not.toMatch(/\bsm:/);
+    expect(entry.textContent).not.toContain('←');
+    const text = entry.textContent ?? '';
+    expect(text.indexOf('Blocked')).toBeLessThan(text.indexOf('Blocked by'));
+  });
+
+  it('lets a long title wrap inside the column', async () => {
+    const m = await open({ total: 2, truncated: false, entries: wide });
+    await reveal(m);
+    const link = m.target.querySelector('a[href="/app/apps/app1/tasks/tb1"]') as HTMLElement;
+    expect(link.className).toMatch(/break-words|overflow-wrap:anywhere/);
+    expect(link.closest('li')!.className).toMatch(/min-w-0/);
+  });
+
+  it('still lists one entry per (blocked task, blocker) pair, and the cut-short flag stays', async () => {
+    const m = await open({ total: 450, truncated: true, entries: wide });
+    expect(m.target.textContent).toContain('2 of 450 blockers');
+    await reveal(m);
+    expect(m.target.querySelectorAll('[data-testid="metrics-blocker-entry"]').length).toBe(2);
+  });
+});
+
