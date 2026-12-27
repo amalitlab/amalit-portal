@@ -33,6 +33,15 @@
   let typed = $state('');
   let open = $state(untrack(() => !!adminDelete || data.reauthDelete));
   let deleting = $state(false);
+  // SvelteKit reuses this page across /app/user URLs: a reason written for one person must not travel to the next.
+  let shownFor = untrack(() => user.id);
+  $effect(() => {
+    if (user.id === shownFor) return;
+    shownFor = user.id;
+    reason = '';
+    typed = '';
+    open = false;
+  });
   const reasonLength = $derived([...reason.trim()].length);
   const armed = $derived(reasonLength >= 1 && reasonLength <= ADMIN_DELETE_REASON_MAX && typed.trim() === confirmWord);
 </script>
@@ -98,7 +107,7 @@
           {#if adminDelete.blockingOrgs.length > 0}
             <ul class="mt-2 list-disc space-y-1 pl-5">
               {#each adminDelete.blockingOrgs as org (org.id)}
-                <li><a href="/app/orgs/{org.id}" class="font-medium underline">{org.name}</a> <code class="font-mono text-xs">{org.id}</code></li>
+                <li><a href="/app/orgs/{encodeURIComponent(org.id)}" class="font-medium underline">{org.name}</a> <code class="font-mono text-xs">{org.id}</code></li>
               {/each}
             </ul>
           {/if}
@@ -118,7 +127,8 @@
               deleting = true;
               return async ({ update }) => {
                 try {
-                  await update({ reset: false });
+                  // The account is gone: reloading the page's data would read it again (and 404 over the answer).
+                  await update({ reset: false, invalidateAll: false });
                 } finally {
                   deleting = false;
                   typed = '';
@@ -126,6 +136,7 @@
               };
             }}
           >
+            <input type="hidden" name="userId" value={user.id} />
             <div class="space-y-1">
               <label for="adminDeleteReason" class="block text-sm font-medium text-zinc-700 dark:text-zinc-300">{adminDeleteStrings.reasonLabel()}</label>
               <textarea
@@ -133,10 +144,9 @@
                 name="reason"
                 rows="3"
                 required
-                maxlength={ADMIN_DELETE_REASON_MAX}
                 bind:value={reason}
                 aria-describedby="adminDeleteReasonHelp"
-                class="w-full rounded-lg border border-red-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-red-500 focus:outline-none dark:border-red-800 dark:bg-zinc-950 dark:text-white"
+                class="w-full rounded-lg border border-red-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-red-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 dark:border-red-800 dark:bg-zinc-950 dark:text-white"
               ></textarea>
               <p id="adminDeleteReasonHelp" class="text-xs text-zinc-500 dark:text-zinc-400">{adminDeleteStrings.reasonHelp(ADMIN_DELETE_REASON_MAX)}</p>
             </div>
@@ -149,7 +159,7 @@
                 autocomplete="off"
                 spellcheck="false"
                 bind:value={typed}
-                class="w-full rounded-lg border border-red-300 bg-white px-3 py-2 font-mono text-sm text-zinc-900 focus:border-red-500 focus:outline-none dark:border-red-800 dark:bg-zinc-950 dark:text-white"
+                class="w-full rounded-lg border border-red-300 bg-white px-3 py-2 font-mono text-sm text-zinc-900 focus:border-red-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 dark:border-red-800 dark:bg-zinc-950 dark:text-white"
               />
             </div>
             <div class="flex items-center gap-3">

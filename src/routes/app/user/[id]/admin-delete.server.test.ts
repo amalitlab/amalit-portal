@@ -39,7 +39,7 @@ const run = async (fields: Record<string, string>, user: { id: string; roles: st
     params: { id }, request: form(fields), locals: { user, token: 'tok' }, url: new URL(`http://localhost/app/user/${id}`),
   })).catch((e: unknown) => e) as Promise<Record<string, any>>;
 };
-const good = { reason: 'abuse report 4411', confirm: 'bob' };
+const good = { reason: 'abuse report 4411', confirm: 'bob', userId: 'user-9' };
 const calls = (q: string) => mockRequest.mock.calls.filter(([x]) => x === q);
 
 describe('1. admins only, and everyone else learns nothing', () => {
@@ -63,7 +63,9 @@ describe('1. admins only, and everyone else learns nothing', () => {
   it('a stale non-admin session is not sent to sign in again for this action', async () => {
     mutation = async () => { throw gqlError('FRESH_SIGN_IN_REQUIRED'); };
     const r = await run(good, { id: 'u2', roles: [] });
+    expect(r).toMatchObject({ status: 404 });
     expect(r).not.toMatchObject({ status: 303 });
+    expect(calls(ADMIN_DELETE_USER_MUTATION)).toHaveLength(0);
   });
 });
 
@@ -78,10 +80,10 @@ describe('2. the reason: 1 to 500 characters after trimming', () => {
     expect(calls(ADMIN_DELETE_USER_MUTATION)[0]![1]).toEqual({ userRef: 'user-9', reason });
   });
   it('a server refusal is shown as the server worded it, with the reason kept', async () => {
-    mutation = async () => { throw gqlError('BAD_USER_INPUT'); };
+    mutation = async () => { throw Object.assign(new Error('x'), { response: { errors: [{ message: 'A reason is required.', extensions: { code: 'BAD_USER_INPUT' } }] } }); };
     const r = await run(good);
     expect(r).toMatchObject({ status: 400 });
-    expect(r.data.adminDelete.error).toBe('BAD_USER_INPUT');
+    expect(r.data.adminDelete.error).toBe('A reason is required.');
     expect(r.data.adminDelete.reason).toBe(good.reason);
   });
 });
@@ -100,6 +102,47 @@ describe('3. the admin types the target\'s handle', () => {
   it('asks the server to delete the resolved id, not the URL reference', async () => {
     await run(good, ADMIN, 'hrn:user:bob');
     expect(calls(ADMIN_DELETE_USER_MUTATION)[0]![1]).toMatchObject({ userRef: 'user-9' });
+  });
+});
+
+describe('3b. the account the admin looked at is the one deleted', () => {
+  it('refuses when the reference now holds a different account (a freed handle, reused)', async () => {
+    profile = { user: { ...TARGET, id: 'user-77' } }; // the handle bob now belongs to someone new
+    const r = await run(good, ADMIN, 'bob');
+    expect(r).toMatchObject({ status: 409 });
+    expect(calls(ADMIN_DELETE_USER_MUTATION)).toHaveLength(0);
+  });
+  it('refuses a form with no account id', async () => {
+    const r = await run({ reason: good.reason, confirm: 'bob' });
+    expect(r).toMatchObject({ status: 409 });
+    expect(calls(ADMIN_DELETE_USER_MUTATION)).toHaveLength(0);
+  });
+  it('a user with neither handle nor GitHub name is confirmed by id, and can be deleted', async () => {
+    profile = { user: { ...TARGET, handle: null, githubUsername: null } };
+    expect(await run({ ...good, confirm: 'user-9' })).toMatchObject({ deleted: { id: 'user-9' } });
+  });
+});
+
+describe('the loader for the admin view', () => {
+  const load = async (user: { id: string; roles: string[] } | null, search = '') => {
+    const l = (await import('./+page.server')).load as (e: unknown) => Promise<Record<string, unknown>>;
+    return l({ params: { id: 'user-9' }, locals: { user, token: 'tok' }, url: new URL(`http://localhost/app/user/user-9${search}`) });
+  };
+  beforeEach(() => { mockRequest.mockImplementation(async (q: string) => (q === USER_PROFILE_QUERY ? profile : { heldWorkers: { items: [], total: 0 } })); });
+  it.each([['ADMIN', true], ['OWNER', true], ['user', false]])('role %s: canAdminDelete is %s', async (role, expected) => {
+    expect((await load({ id: 'a', roles: [role] })).canAdminDelete).toBe(expected);
+  });
+  it('an impersonated session (no roles) is not offered the action', async () => {
+    expect((await load({ id: 'a', roles: [] })).canAdminDelete).toBe(false);
+  });
+  it('reauthDelete is a fixed boolean, only for an admin back from the sign-in', async () => {
+    expect((await load(ADMIN, '?reauth=delete')).reauthDelete).toBe(true);
+    expect((await load(ADMIN, '?reauth=x')).reauthDelete).toBe(false);
+    expect((await load({ id: 'a', roles: [] }, '?reauth=delete')).reauthDelete).toBe(false);
+  });
+  it('after the deletion a reload finds nobody under the reference', async () => {
+    profile = { user: null };
+    await expect(load(ADMIN)).rejects.toMatchObject({ status: 404 });
   });
 });
 
@@ -159,6 +202,12 @@ describe('7. the server\'s refusals', () => {
 });
 
 describe('8. success', () => {
+  it.each([[false], [null], [undefined]])('is not claimed when the mutation answers %s without an error', async (answer) => {
+    mutation = async () => ({ deleteUser: answer });
+    const r = await run(good);
+    expect(r).not.toMatchObject({ deleted: expect.anything() });
+    expect(r).toMatchObject({ status: 500 });
+  });
   it('answers from the mutation, names the account deleted, and reads the target only before the call', async () => {
     const r = await run(good);
     expect(r).toMatchObject({ deleted: { id: 'user-9' } });

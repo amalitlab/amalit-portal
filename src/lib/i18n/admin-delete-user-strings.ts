@@ -15,9 +15,8 @@ export const adminDeleteStrings = {
   consequences: (): string =>
     t(
       'user.admin-delete.consequences',
-      'Deleting an account permanently erases the person’s personal and private memories, their API keys and connected ' +
-        'accounts, and removes them from their organizations. Organizations where they are the only member are retired too. ' +
-        'This cannot be undone.',
+      'Deleting an account is permanent and cannot be undone. The person is removed from their organizations, and ' +
+        'organizations where they are the only member are retired.',
     ),
   recorded: (): string =>
     t('user.admin-delete.recorded', 'The deletion is recorded with your reason and your name. The reason is kept for the audit.'),
@@ -26,7 +25,7 @@ export const adminDeleteStrings = {
   reasonHelp: (max: number): string => t('user.admin-delete.reason-help', 'Required, up to {max} characters.', { max }),
   confirmLabel: (handle: string): string => t('user.admin-delete.confirm-label', 'Type {handle} to confirm', { handle }),
   submit: (): string => t('user.admin-delete.submit', 'Permanently delete this account'),
-  submitting: (): string => t('user.admin-delete.submitting', 'Deleting...'),
+  submitting: (): string => t('user.admin-delete.submitting', 'Deleting…'),
   cancel: (): string => t('user.admin-delete.cancel', 'Cancel'),
   reauthLine: (): string =>
     t(
@@ -50,6 +49,8 @@ export const adminDeleteStrings = {
       'This person is the sole owner of organizations that still have other members, so nothing was deleted. ' +
         'Ownership of each one has to be transferred (or the organization deleted) first:',
     ),
+  errorChanged: (): string =>
+    t('user.admin-delete.error-changed', 'This page is out of date: the account under this reference has changed. Nothing was deleted. Reload the page and check who you are deleting.'),
   errorGeneric: (): string => t('user.admin-delete.error-generic', 'Failed to delete the account'),
   deleted: (): string => t('user.admin-delete.deleted', 'The account is deleted.'),
 };

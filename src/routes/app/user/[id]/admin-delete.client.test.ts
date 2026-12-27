@@ -42,7 +42,13 @@ describe('admin deletion form', () => {
     expect(submit().disabled).toBe(false);
     await type(confirm, 'bo');
     expect(submit().disabled).toBe(true); // reason without the handle
-    expect(reason.maxLength).toBe(500);
+    await type(reason, 'x'.repeat(500));
+    await type(confirm, 'bob');
+    expect(submit().disabled).toBe(false);
+    await type(reason, 'x'.repeat(501));
+    expect(submit().disabled).toBe(true); // one over the end
+    await type(reason, '😀'.repeat(500));
+    expect(submit().disabled).toBe(false); // the server counts code points
   });
 
   it('back from the fresh sign-in both fields are empty, the notice shows, and nothing is armed', async () => {
@@ -59,7 +65,7 @@ describe('admin deletion form', () => {
     const err = q(t, '[data-testid=admin-delete-error]')!.textContent!;
     for (const o of orgs) { expect(err).toContain(o.name); expect(err).toContain(o.id); }
     expect(q<HTMLTextAreaElement>(t, '#adminDeleteReason')!.value).toBe('abuse report 4411');
-    expect(q<HTMLInputElement>(t, '#adminDeleteConfirm')!.value).toBe('');
+    expect(q<HTMLButtonElement>(t, 'form button[type=submit]')!.disabled).toBe(true); // armed again only by typing the handle
     await type(q<HTMLInputElement>(t, '#adminDeleteConfirm')!, 'bob');
     expect(q<HTMLButtonElement>(t, 'form button[type=submit]')!.disabled).toBe(false);
   });
@@ -74,6 +80,25 @@ describe('admin deletion form', () => {
     const t = await show(data(), { deleteConfirmation: { kind: 'pending', ceremonyUrl: null } });
     expect(q(t, '[data-testid=admin-delete-confirmation]')).not.toBeNull();
     expect(q(t, 'form[action="?/deleteUser"]')).toBeNull();
+  });
+
+  it('carries the rendered account id, so the action deletes that one', async () => {
+    const t = await show(data());
+    expect(q<HTMLInputElement>(t, 'input[name=userId]')!.value).toBe('user-9');
+  });
+
+  it('a reason written for one person does not travel to the next profile', async () => {
+    const { reactiveProps } = await import('$lib/test/reactiveProps.svelte');
+    const props = reactiveProps<{ data: unknown }>({ data: data() });
+    const m = mountComponent(Page as never, props as never) as Mounted<Record<string, unknown>>;
+    mounted.push(m);
+    await tick(2);
+    await type(q<HTMLTextAreaElement>(m.target, '#adminDeleteReason')!, 'about bob');
+    await type(q<HTMLInputElement>(m.target, '#adminDeleteConfirm')!, 'bob');
+    props.data = data({ user: { ...user, id: 'user-10', handle: 'carol', urn: 'hrn:user:carol' } });
+    await tick(4);
+    expect(q<HTMLTextAreaElement>(m.target, '#adminDeleteReason')!.value).toBe('');
+    expect(q<HTMLInputElement>(m.target, '#adminDeleteConfirm')!.value).toBe('');
   });
 
   it('never says the person will see the reason, and says nothing about their Apps', async () => {
