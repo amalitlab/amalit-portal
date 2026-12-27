@@ -11,11 +11,11 @@
   import CopyCode from '$lib/components/agent-tasks/CopyCode.svelte';
   import NotParticipant from '$lib/components/agent-tasks/NotParticipant.svelte';
   import PartyLabel from '$lib/components/agent-tasks/PartyLabel.svelte';
+  import TaskResult from '$lib/components/agent-tasks/TaskResult.svelte';
   import SubtaskTree from '$lib/components/agent-tasks/SubtaskTree.svelte';
   import TaskHistory from '$lib/components/agent-tasks/TaskHistory.svelte';
   import TaskAlarmsInEffect from '$lib/components/agent-tasks/TaskAlarmsInEffect.svelte';
   import TaskExternalId from '$lib/components/agent-tasks/TaskExternalId.svelte';
-  import TaskRoleTaskRefs from '$lib/components/agent-tasks/TaskRoleTaskRefs.svelte';
   import TaskSource from '$lib/components/agent-tasks/TaskSource.svelte';
   import TaskReferences from '$lib/components/agent-tasks/TaskReferences.svelte';
   import TaskStateChips from '$lib/components/agent-tasks/TaskStateChips.svelte';
@@ -29,7 +29,7 @@
   import { fmtRunTime } from '$lib/flow/runs';
   import { splitAt, t } from '$lib/i18n/t';
   import { sessionEndResolutionLabel } from '$lib/agent-tasks/session-end';
-  import { outcomeClass, sourceKind, taskDisplayState } from '$lib/agent-tasks/status';
+  import { sourceKind, taskDisplayState } from '$lib/agent-tasks/status';
   import TaskPriorityFallback from '$lib/components/agent-tasks/TaskPriorityFallback.svelte';
   import LazySection from '$lib/components/agent-tasks/LazySection.svelte';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
@@ -273,10 +273,7 @@
       {#if task.result}
         <dt class="text-zinc-500 dark:text-zinc-400">{t('app.tasks.fact.result', 'Result')}</dt>
         <dd class="min-w-0 space-y-1">
-          <span class="font-medium {outcomeClass(task.result.outcome)}">{task.result.outcome}</span>
-          {#if task.result.summary}<p class="whitespace-pre-line text-zinc-700 dark:text-zinc-300">{task.result.summary}</p>{/if}
-          {#if task.result.evidence}<div><TaskSource source={task.result.evidence} /></div>{/if}
-          <TaskRoleTaskRefs refs={task.result.workedFromRoleTaskRefs} names={data.roleTaskNames} />
+          <TaskResult result={task.result} roleTaskNames={data.roleTaskNames} />
         </dd>
       {/if}
 
