@@ -12,8 +12,8 @@ const mockRequest = vi.fn();
 vi.mock('$lib/server/api', () => ({ gqlClient: () => ({ request: (...a: unknown[]) => mockRequest(...a) }) }));
 
 const TARGET = { id: 'user-9', handle: 'bob', urn: 'hrn:user:bob', githubUsername: null, avatarUrl: null };
-const gqlError = (code: string, extensions: Record<string, unknown> = {}) =>
-  Object.assign(new Error(code), { response: { errors: [{ message: code, extensions: { code, ...extensions } }] } });
+const gqlError = (code: string, extensions: Record<string, unknown> = {}, message = code) =>
+  Object.assign(new Error(code), { response: { errors: [{ message, extensions: { code, ...extensions } }] } });
 
 let profile: unknown;
 let mutation: () => Promise<unknown>;
@@ -27,16 +27,17 @@ beforeEach(() => {
 async function actions() {
   return (await import('./+page.server')).actions;
 }
-const form = (fields: Record<string, string>) => {
+// The page's own script posts with kit's `x-sveltekit-action` header and shows the answer in place; a plain form post has no such header.
+const form = (fields: Record<string, string>, enhanced = true) => {
   const body = new FormData();
   for (const [k, v] of Object.entries(fields)) body.set(k, v);
-  return new Request('http://localhost/app/user/user-9?/deleteUser', { method: 'POST', body });
+  return new Request('http://localhost/app/user/user-9?/deleteUser', { method: 'POST', body, headers: enhanced ? { 'x-sveltekit-action': 'true' } : {} });
 };
 const ADMIN = { id: 'admin-1', roles: ['ADMIN'] };
-const run = async (fields: Record<string, string>, user: { id: string; roles: string[] } | null = ADMIN, id = 'user-9') => {
+const run = async (fields: Record<string, string>, user: { id: string; roles: string[] } | null = ADMIN, id = 'user-9', enhanced = true) => {
   const a = await actions();
   return Promise.resolve((a as Record<string, (e: unknown) => unknown>).deleteUser!({
-    params: { id }, request: form(fields), locals: { user, token: 'tok' }, url: new URL(`http://localhost/app/user/${id}`),
+    params: { id }, request: form(fields, enhanced), locals: { user, token: 'tok' }, url: new URL(`http://localhost/app/user/${id}`),
   })).catch((e: unknown) => e) as Promise<Record<string, any>>;
 };
 const good = { reason: 'abuse report 4411', confirm: 'bob', userId: 'user-9' };
@@ -214,5 +215,76 @@ describe('8. success', () => {
     expect(JSON.stringify(r)).not.toContain(good.reason);
     const order = mockRequest.mock.calls.map(([q]) => q);
     expect(order).toEqual([USER_PROFILE_QUERY, ADMIN_DELETE_USER_MUTATION]);
+  });
+});
+
+
+describe('portal#3690 (a) a plain form post, with no script, lands on a page that reads nothing', () => {
+  it('redirects to the static done page: no target data in the URL, and the account is not read after the mutation', async () => {
+    const r = await run(good, ADMIN, 'hrn:user:bob', false);
+    expect(r).toMatchObject({ status: 303, location: '/app/user-deleted' });
+    expect(r.location).not.toMatch(/bob|user-9|abuse/);
+    expect(mockRequest.mock.calls.map(([q]) => q)).toEqual([USER_PROFILE_QUERY, ADMIN_DELETE_USER_MUTATION]);
+  });
+  it('a refused plain post is not redirected: the form comes back with its error', async () => {
+    mutation = async () => { throw gqlError('SOLE_ORG_OWNER', { organizations: [{ id: 'o1', name: 'Acme' }] }); };
+    expect(await run(good, ADMIN, 'user-9', false)).toMatchObject({ status: 409 });
+  });
+  it('the done page has no loader of its own, so nothing reads the deleted account', async () => {
+    const { readdirSync } = await import('node:fs');
+    const files = readdirSync(new URL('../../user-deleted/', import.meta.url));
+    expect(files.filter((f) => f.startsWith('+page.server') || f.startsWith('+page.ts') || f.startsWith('+layout'))).toEqual([]);
+  });
+  it('the done page names no one', async () => {
+    const { render } = await import('svelte/server');
+    const Page = (await import('../../user-deleted/+page.svelte')).default;
+    const html = render(Page, { props: {} }).body;
+    expect(html).toContain('admin-delete-done-page');
+    expect(html).not.toMatch(/bob|@/);
+  });
+});
+
+describe('portal#3690 (c) the sign-in sentence follows the act, the rule does not', () => {
+  it('the admin door asks for the admin sentence and the same fresh-sign-in reason', async () => {
+    mutation = async () => { throw gqlError('FRESH_SIGN_IN_REQUIRED'); };
+    const r = await run(good);
+    const u = new URL(r.location, 'http://localhost');
+    expect(u.searchParams.get('act')).toBe('delete-other-account');
+    expect(u.searchParams.get('reason')).toBe('fresh-sign-in');
+    expect(u.searchParams.get('redirect')).toBe('/app/user/user-9?reauth=delete');
+  });
+});
+
+describe('portal#3690 (d) the blocking organizations are the server\'s `organizations`', () => {
+  it('an empty or missing list gets a sentence with no colon promising one', async () => {
+    for (const ext of [{ organizations: [] }, {}, { orgs: [{ id: 'o', name: 'O' }] }]) {
+      mutation = async () => { throw gqlError('SOLE_ORG_OWNER', ext, 'Transfer ownership of these organizations first:'); };
+      const r = await run(good);
+      expect(r.data.adminDelete.blockingOrgs).toEqual([]);
+      expect(r.data.adminDelete.error).not.toMatch(/:\s*$/);
+      expect(r.data.adminDelete.error).not.toContain('these organizations first');
+    }
+  });
+  it('a list gets the sentence that introduces it', async () => {
+    mutation = async () => { throw gqlError('SOLE_ORG_OWNER', { organizations: [{ id: 'o', name: 'O' }] }, 'Transfer ownership of these organizations first:'); };
+    expect((await run(good)).data.adminDelete.error).toBe('Transfer ownership of these organizations first:');
+  });
+});
+
+describe('portal#3690 (e) a non-admin\'s blocked attempt is still the uniform refusal', () => {
+  it('gets the 404 and no organization name or id, whatever the server would have said', async () => {
+    mutation = async () => { throw gqlError('SOLE_ORG_OWNER', { organizations: [{ id: 'org-secret', name: 'Secret Co' }] }); };
+    const r = await run(good, { id: 'u2', roles: [] });
+    expect(r).toMatchObject({ status: 404 });
+    expect(JSON.stringify(r)).not.toMatch(/Secret Co|org-secret|sole/i);
+    expect(mockRequest).not.toHaveBeenCalled();
+  });
+});
+
+describe('portal#3690 (5) an empty-string handle is no handle', () => {
+  it('falls back to the GitHub name, not to an empty confirmation', async () => {
+    profile = { user: { ...TARGET, handle: '', githubUsername: 'bob-gh' } };
+    expect(await run({ ...good, confirm: 'bob-gh' })).toMatchObject({ deleted: { id: 'user-9' } });
+    expect(await run({ ...good, confirm: '' })).toMatchObject({ status: 400 });
   });
 });

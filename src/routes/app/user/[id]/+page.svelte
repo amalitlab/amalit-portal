@@ -27,7 +27,7 @@
   const adminDelete = $derived(form && 'adminDelete' in form ? (form.adminDelete ?? null) : null);
   const deleteConfirmation = $derived(form && 'deleteConfirmation' in form ? form.deleteConfirmation : null);
   const deleted = $derived(!!(form && 'deleted' in form && form.deleted));
-  const confirmWord = $derived(user.handle ?? user.githubUsername ?? user.id);
+  const confirmWord = $derived(user.handle || user.githubUsername || user.id);
   // The reason survives a refused attempt (in the form, never in a URL); back from a fresh sign-in both fields are empty.
   let reason = $state(untrack(() => (form && 'adminDelete' in form ? (form.adminDelete?.reason ?? '') : '')));
   let typed = $state('');
@@ -43,6 +43,16 @@
     open = false;
   });
   const reasonLength = $derived([...reason.trim()].length);
+  // Why the submit is off, in the words the action would refuse with, named once and tied to both fields and the button.
+  const why = $derived(
+    reasonLength < 1
+      ? adminDeleteStrings.errorReasonRequired()
+      : reasonLength > ADMIN_DELETE_REASON_MAX
+        ? adminDeleteStrings.errorReasonTooLong(ADMIN_DELETE_REASON_MAX)
+        : typed.trim() !== confirmWord
+          ? adminDeleteStrings.errorConfirmMismatch(confirmWord)
+          : null,
+  );
   const armed = $derived(reasonLength >= 1 && reasonLength <= ADMIN_DELETE_REASON_MAX && typed.trim() === confirmWord);
 </script>
 
@@ -145,7 +155,7 @@
                 rows="3"
                 required
                 bind:value={reason}
-                aria-describedby="adminDeleteReasonHelp"
+                aria-describedby={browser && why ? 'adminDeleteReasonHelp adminDeleteWhy' : 'adminDeleteReasonHelp'}
                 class="w-full rounded-lg border border-red-300 bg-white px-3 py-2 text-sm text-zinc-900 focus:border-red-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 dark:border-red-800 dark:bg-zinc-950 dark:text-white"
               ></textarea>
               <p id="adminDeleteReasonHelp" class="text-xs text-zinc-500 dark:text-zinc-400">{adminDeleteStrings.reasonHelp(ADMIN_DELETE_REASON_MAX)}</p>
@@ -159,14 +169,19 @@
                 autocomplete="off"
                 spellcheck="false"
                 bind:value={typed}
+                aria-describedby={browser && why ? 'adminDeleteWhy' : undefined}
                 class="w-full rounded-lg border border-red-300 bg-white px-3 py-2 font-mono text-sm text-zinc-900 focus:border-red-500 focus:outline-none focus-visible:ring-2 focus-visible:ring-red-500 dark:border-red-800 dark:bg-zinc-950 dark:text-white"
               />
             </div>
+            {#if browser && why}
+              <p id="adminDeleteWhy" data-testid="admin-delete-why" class="text-xs text-zinc-600 dark:text-zinc-400">{why}</p>
+            {/if}
             <div class="flex items-center gap-3">
               <!-- The gate is a JS-only enhancement; the action re-checks the reason and the handle either way. -->
               <button
                 type="submit"
                 disabled={browser && (!armed || deleting)}
+                aria-describedby={browser && why ? 'adminDeleteWhy' : undefined}
                 class="rounded-lg bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-500 disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {deleting ? adminDeleteStrings.submitting() : adminDeleteStrings.submit()}

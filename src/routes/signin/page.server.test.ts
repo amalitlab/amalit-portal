@@ -240,3 +240,16 @@ describe('signin load — a fresh sign-in the delete-account action asked for (p
     expect(out.freshSignIn).toBe(expected);
   });
 });
+
+describe('signin load — which act asked for the fresh sign-in (portal#3690)', () => {
+  it.each([
+    ['?reason=fresh-sign-in&act=delete-other-account', 'delete-other-account'],
+    ['?reason=fresh-sign-in&act=delete-account', 'delete-account'],
+    ['?reason=fresh-sign-in', 'delete-account'],
+    ['?reason=fresh-sign-in&act=%3Cb%3Ex', 'delete-account'],
+  ])('%s -> %s, one of two fixed values, never the query text', async (search, expected) => {
+    const { load } = await importMod();
+    const out = (await load({ url: new URL(`http://localhost/signin${search}`) } as never)) as { freshSignInAct: string };
+    expect(out.freshSignInAct).toBe(expected);
+  });
+});

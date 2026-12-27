@@ -201,7 +201,7 @@ describe('account deleteAccount action', () => {
           message: 'You are the sole owner of organizations with other members',
           extensions: {
             code: 'SOLE_ORG_OWNER',
-            orgs: [
+            organizations: [
               { id: 'org-1', name: 'Acme' },
               { id: 'org-2', name: 'Mentor Co' },
             ],
@@ -222,7 +222,7 @@ describe('account deleteAccount action', () => {
     expect(cookies.delete).not.toHaveBeenCalled();
   });
 
-  it('finds the blocking-org list under a nonstandard extensions key', async () => {
+  it('reads only the server\'s `organizations` key: a list under any other key is not the blockers', async () => {
     mockRequest.mockRejectedValueOnce({
       response: {
         errors: [{
@@ -230,6 +230,8 @@ describe('account deleteAccount action', () => {
           extensions: {
             code: 'SOLE_ORG_OWNER',
             soleOwnedOrganizations: [{ id: 'org-9', name: 'Client Co' }],
+            orgs: [{ id: 'org-8', name: 'Other' }],
+            blockingOrgs: [{ id: 'org-7', name: 'Other' }],
           },
         }],
       },
@@ -238,9 +240,7 @@ describe('account deleteAccount action', () => {
     const { ev } = deleteActionEv({ fields: { confirm: 'DELETE' } });
     const result = await actions.deleteAccount(ev);
     expect(result).toMatchObject({ status: 409 });
-    expect((result as { data: { blockingOrgs: unknown } }).data.blockingOrgs).toEqual([
-      { id: 'org-9', name: 'Client Co' },
-    ]);
+    expect((result as { data: { blockingOrgs: unknown } }).data.blockingOrgs).toEqual([]);
   });
 
   it('returns a standard error on other GraphQL failures and keeps the session', async () => {

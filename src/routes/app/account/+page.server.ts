@@ -138,15 +138,16 @@ export const actions: Actions = {
       if (deleteConfirmation) return { deleteConfirmation };
       // portal#3645: the sign-in is older than the server's window, so nothing was deleted. Sign in again and come back to
       // the confirmation, which is shown unarmed: the person types DELETE again. The session stays until the new one replaces it.
-      if (isFreshSignInRequired(e)) redirect(303, freshSignInUrl(DELETE_REAUTH_RETURN));
+      if (isFreshSignInRequired(e)) redirect(303, freshSignInUrl(DELETE_REAUTH_RETURN, 'delete-account'));
       // portal#3551: an impersonated session's refusal is the rule working, not a fault. The session stays.
       if (isImpersonationReadOnly(e)) {
         return fail(403, { deleteError: impersonationReadOnlySentence(), blockingOrgs: [] as BlockingOrg[] });
       }
       if (extractGqlErrorCode(e) === 'SOLE_ORG_OWNER') {
+        const blockingOrgs = extractBlockingOrgs(e);
         return fail(409, {
-          deleteError: deleteAccountStrings.errorSoleOrgOwner(),
-          blockingOrgs: extractBlockingOrgs(e),
+          deleteError: blockingOrgs.length ? deleteAccountStrings.errorSoleOrgOwner() : deleteAccountStrings.errorSoleOrgOwnerNoList(),
+          blockingOrgs,
         });
       }
       return fail(500, {

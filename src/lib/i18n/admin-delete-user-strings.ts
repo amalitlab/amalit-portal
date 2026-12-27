@@ -33,13 +33,17 @@ export const adminDeleteStrings = {
       'You signed in again, as deleting an account needs a recent sign-in. Nothing has been deleted yet: enter the reason ' +
         'and the handle again.',
     ),
-  /** Shown on the sign-in page when this action asked for a fresh sign-in. */
+  /** Shown on the sign-in page when this action asked for a fresh sign-in (portal#3690). Same rule as deleting your own account: only the sentence differs. */
   signInReason: (): string =>
     t(
       'user.admin-delete.sign-in-reason',
-      'Deleting an account needs a sign-in from the last few minutes. Sign in again and you will come back to the ' +
-        'confirmation. Nothing has been deleted.',
+      'Deleting another person’s account needs a sign-in from the last few minutes. Sign in again and you will come back ' +
+        'to the confirmation. Nothing has been deleted.',
     ),
+  /** The page a plain (no-JavaScript) form lands on after the account is deleted. It names no one. */
+  doneHeading: (): string => t('user.admin-delete.done-heading', 'The account is deleted'),
+  doneBody: (): string => t('user.admin-delete.done-body', 'The deletion is recorded with your reason. Nothing more is shown about the account.'),
+  doneLink: (): string => t('user.admin-delete.done-link', 'Back to the dashboard'),
   errorReasonRequired: (): string => t('user.admin-delete.error-reason-required', 'Give a reason.'),
   errorReasonTooLong: (max: number): string => t('user.admin-delete.error-reason-too-long', 'The reason is at most {max} characters.', { max }),
   errorConfirmMismatch: (handle: string): string => t('user.admin-delete.error-confirm-mismatch', 'Type {handle} to confirm.', { handle }),
@@ -48,6 +52,13 @@ export const adminDeleteStrings = {
       'user.admin-delete.error-sole-org-owner',
       'This person is the sole owner of organizations that still have other members, so nothing was deleted. ' +
         'Ownership of each one has to be transferred (or the organization deleted) first:',
+    ),
+  /** The refusal when the server named no organizations we can list: the same words, with no colon promising a list. */
+  errorSoleOrgOwnerNoList: (): string =>
+    t(
+      'user.admin-delete.error-sole-org-owner-no-list',
+      'This person is the sole owner of organizations that still have other members, so nothing was deleted. ' +
+        'Ownership of each one has to be transferred (or the organization deleted) first.',
     ),
   errorChanged: (): string =>
     t('user.admin-delete.error-changed', 'This page is out of date: the account under this reference has changed. Nothing was deleted. Reload the page and check who you are deleting.'),

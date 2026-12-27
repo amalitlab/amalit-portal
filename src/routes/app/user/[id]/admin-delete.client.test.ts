@@ -82,6 +82,23 @@ describe('admin deletion form', () => {
     expect(q(t, 'form[action="?/deleteUser"]')).toBeNull();
   });
 
+  it('says why the submit is off, in the words of the refusal, and ties it to the fields and the button', async () => {
+    const t = await show(data());
+    const why = () => q(t, '#adminDeleteWhy')?.textContent?.trim();
+    const reason = q<HTMLTextAreaElement>(t, '#adminDeleteReason')!;
+    const confirm = q<HTMLInputElement>(t, '#adminDeleteConfirm')!;
+    const submit = q<HTMLButtonElement>(t, 'form button[type=submit]')!;
+    expect(why()).toBe('Give a reason.');
+    for (const el of [reason, confirm, submit]) expect(el.getAttribute('aria-describedby')).toContain('adminDeleteWhy');
+    await type(reason, 'x'.repeat(501));
+    expect(why()).toBe('The reason is at most 500 characters.'); // the limit is the one constant, not a second copy
+    await type(reason, 'abuse report');
+    expect(why()).toBe('Type bob to confirm.');
+    await type(confirm, 'bob');
+    expect(q(t, '#adminDeleteWhy')).toBeNull(); // nothing to explain once armed
+    expect(submit.getAttribute('aria-describedby')).toBeNull();
+  });
+
   it('carries the rendered account id, so the action deletes that one', async () => {
     const t = await show(data());
     expect(q<HTMLInputElement>(t, 'input[name=userId]')!.value).toBe('user-9');
