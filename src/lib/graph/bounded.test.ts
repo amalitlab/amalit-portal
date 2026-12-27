@@ -12,6 +12,8 @@ import {
   isSealedAbstract,
   labelsDrawn,
   outOfSetNotice,
+  kindColors,
+  countLabel,
   parseGraphRoute,
   retryAfterSeconds,
   routeEdges,
@@ -176,6 +178,28 @@ describe('a sealed abstract', () => {
 describe('outOfSetNotice', () => {
   it('names the number from limits and the same words as the cut notice', () => {
     expect(outOfSetNotice(5000, false)).toBe('That node is not in this graph. It may have been deleted, or you cannot read it.');
-    expect(outOfSetNotice(5000)).toBe('That node is not among the 5,000 most recently changed, so the graph does not show it.');
+    expect(outOfSetNotice(5000, true)).toBe('That node is not among the 5,000 most recently changed, so the graph does not show it.');
+  });
+});
+
+describe('countLabel (#3704): one link, not "1 links"', () => {
+  it('uses the singular for exactly one and the plural otherwise, with thousands separators', () => {
+    expect(countLabel(1, 'node')).toBe('1 node');
+    expect(countLabel(0, 'link')).toBe('0 links');
+    expect(countLabel(2, 'link')).toBe('2 links');
+    expect(countLabel(15832, 'link')).toBe('15,832 links');
+  });
+});
+
+describe('kindColors (#3704): one source for the draw and the legend', () => {
+  it('gives every kind its own colour, also beyond the eight of the palette, in a stable order', () => {
+    const kinds = Array.from({ length: 20 }, (_, i) => `kind-${String(i).padStart(2, '0')}`);
+    const colors = kindColors([...kinds].reverse());
+    expect(new Set(kinds.map((k) => colors.get(k))).size).toBe(20);
+    expect(colors.get('kind-00')).toBe(kindColors(kinds).get('kind-00'));
+    for (const c of colors.values()) expect(c).toMatch(/^#[0-9a-f]{6}$/);
+  });
+  it('is by sorted kind name, so the set a view shows does not move the colours of the kinds that stay', () => {
+    expect(kindColors(['info', 'task']).get('info')).toBe(kindColors(['task', 'info']).get('info'));
   });
 });

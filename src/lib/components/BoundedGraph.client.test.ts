@@ -100,7 +100,7 @@ describe('the request', () => {
     expect(String(fetchMock.mock.calls[0]![0])).toBe('/api/memories/mem-1/graph');
     expect(q(el, 'graph-count')!.textContent).toContain('2 of the 3 nodes shown; record, system and comment nodes are hidden. Links shown: 1.');
     expect(q(el, 'graph-canvas')!.getAttribute('role')).toBe('img');
-    expect(q(el, 'graph-canvas')!.getAttribute('aria-label')).toBe('Graph of 2 nodes and 1 links. The Nodes tab lists the same memory.');
+    expect(q(el, 'graph-canvas')!.getAttribute('aria-label')).toBe('Graph of 2 nodes and 1 link. The Nodes tab lists the same memory.');
     expect([...el.querySelectorAll('[data-testid="graph-legend"] li')].map((li) => li.textContent?.trim())).toEqual(['info']);
   });
   it('hover and click never fetch the set again', async () => {
@@ -440,5 +440,127 @@ describe('delta from review (#3703)', () => {
     fetchMock.mockResolvedValue(ok(route({ nodes, edges: [] })));
     await mount();
     expect(net.options.nodes.font.size).toBe(0);
+  });
+});
+
+describe('follow-ups (#3704)', () => {
+  const detailOk = () => ok({ found: true, node: { id: 'n-a', name: 'Alpha', kind: 'info', abstract: 'About alpha.', sealed: false } });
+  const withDetails = () => fetchMock.mockImplementation(async (u: string) => (String(u).includes('/graph/node/') ? detailOk() : ok(route())));
+
+  it('closing the details clears only the pane\'s own selection, not one the tree or table set since', async () => {
+    withDetails();
+    const el = await mount();
+    net.handlers.click![0]!({ nodes: ['n-a'] });
+    await settle();
+    expect(graphState.selectedNodeId).toBe('n-a');
+    graphState.selectedNodeId = 'row-outside-the-set'; // the tree picked a node the graph does not hold
+    await settle();
+    (el.querySelector('[data-testid="graph-details"] button') as HTMLButtonElement).click();
+    await settle();
+    expect(graphState.selectedNodeId).toBe('row-outside-the-set');
+    // and the pane's own selection is cleared when nothing else took it
+    net.handlers.click![0]!({ nodes: ['n-a'] });
+    await settle();
+    (el.querySelector('[data-testid="graph-details"] button') as HTMLButtonElement).click();
+    await settle();
+    expect(graphState.selectedNodeId).toBeNull();
+  });
+
+  it('the ticking retry line is not a live region, and neither is anything it sits in', async () => {
+    vi.useFakeTimers();
+    fetchMock.mockImplementation(async () => new Response(null, { status: 429, headers: { 'retry-after': '2' } }));
+    const p = reactiveProps<Record<string, unknown>>({ memoryId: 'mem-1', basePath: '/app/memories/mem-1' });
+    m = mountComponent(BoundedGraph as never, p as never) as Mounted<Record<string, unknown>>;
+    document.body.appendChild(m.target);
+    await vi.advanceTimersByTimeAsync(10);
+    const line = q(m.target, 'graph-retry-in')!;
+    expect(line.closest('[role="status"], [role="alert"], [aria-live]')).toBeNull();
+    expect(line.hasAttribute('role')).toBe(false);
+    expect(line.hasAttribute('aria-live')).toBe(false);
+  });
+
+  it('the end of a 429 wait is announced once, in the live region, and not before', async () => {
+    vi.useFakeTimers();
+    fetchMock.mockImplementation(async () => new Response(null, { status: 429, headers: { 'retry-after': '2' } }));
+    const p = reactiveProps<Record<string, unknown>>({ memoryId: 'mem-1', basePath: '/app/memories/mem-1' });
+    m = mountComponent(BoundedGraph as never, p as never) as Mounted<Record<string, unknown>>;
+    document.body.appendChild(m.target);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(q(m.target, 'graph-retry-ready')).toBeNull();
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(q(m.target, 'graph-retry-ready')).toBeNull();
+    await vi.advanceTimersByTimeAsync(1000);
+    const ready = q(m.target, 'graph-retry-ready')!;
+    expect(ready.textContent).toBe('You can try again now.');
+    expect(ready.closest('[role="status"]')).not.toBeNull();
+    expect(q(m.target, 'graph-retry-in')).toBeNull();
+  });
+
+  it('a click on a node moves focus to its details; Escape closes them and returns focus to the graph', async () => {
+    withDetails();
+    const el = await mount();
+    net.handlers.click![0]!({ nodes: ['n-a'] });
+    await settle();
+    const panel = q(el, 'graph-details') as HTMLElement;
+    expect(panel.getAttribute('role')).toBe('region');
+    expect(panel.getAttribute('aria-label')).toBe('Node details');
+    expect(document.activeElement).toBe(panel);
+    panel.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    await settle();
+    expect(q(el, 'graph-details')).toBeNull();
+    expect(document.activeElement).toBe(q(el, 'graph-canvas'));
+  });
+
+  it('Escape with no details open does nothing, and a row picked in the tree does not take focus', async () => {
+    withDetails();
+    const el = await mount();
+    const before = document.activeElement;
+    (q(el, 'graph-pane') as HTMLElement).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(document.activeElement).toBe(before);
+    graphState.selectedNodeId = 'n-a';
+    await settle();
+    expect(q(el, 'graph-details')).not.toBeNull();
+    expect(document.activeElement).not.toBe(q(el, 'graph-details'));
+  });
+
+  it('no toolbar strip above a refusal, and one above a graph', async () => {
+    fetchMock.mockImplementation(async () => new Response('{"code":"FORBIDDEN"}', { status: 403 }));
+    const el = await mount();
+    expect(el.querySelector('[data-testid="graph-pane"] > div.border-b')).toBeNull();
+    m!.unmount();
+    document.body.innerHTML = '';
+    fetchMock.mockImplementation(async () => ok(route()));
+    const el2 = await mount();
+    expect(el2.querySelector('[data-testid="graph-pane"] > div.border-b input[type="checkbox"]')).not.toBeNull();
+  });
+
+  it('the out-of-set sentence follows truncated.nodes alone: edges cut does not make it "older"', async () => {
+    for (const [truncated, text] of [
+      [{ nodes: true, edges: false }, /most recently changed/],
+      [{ nodes: false, edges: true }, /not in this graph/],
+      [{ nodes: false, edges: false }, /not in this graph/],
+    ] as const) {
+      fetchMock.mockImplementation(async () => ok(route({ truncated })));
+      const el = await mount({ focusId: 'gone' });
+      expect(q(el, 'graph-out-of-set')!.textContent).toMatch(text);
+      m!.unmount();
+      document.body.innerHTML = '';
+    }
+  });
+
+  it('one node and one link read as singular; more than eight kinds each get their own dot in the legend', async () => {
+    fetchMock.mockImplementation(async () => ok(route({ nodes: [{ id: 'a', name: 'A', kind: 'info' }], edges: [] })));
+    const el = await mount();
+    expect(q(el, 'graph-count')!.textContent).toContain('1 node shown');
+    expect(q(el, 'graph-canvas')!.getAttribute('aria-label')).toContain('1 node and 0 links');
+    m!.unmount();
+    document.body.innerHTML = '';
+    const kinds = Array.from({ length: 12 }, (_, i) => `k${String(i).padStart(2, '0')}`);
+    fetchMock.mockImplementation(async () => ok(route({ nodes: kinds.map((k) => ({ id: k, name: k, kind: k })), edges: [] })));
+    const el2 = await mount();
+    const fills = [...el2.querySelectorAll('[data-testid="graph-legend"] circle')].map((c) => c.getAttribute('fill'));
+    expect(fills).toHaveLength(12);
+    expect(new Set(fills).size).toBe(12);
+    expect(new Set(net.nodes.map((n) => (n.color as { background: string }).background)).size).toBe(12);
   });
 });

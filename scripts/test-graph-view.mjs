@@ -184,24 +184,41 @@ try {
         const { page, log } = await open(browser, origin, css, { scheme, width, graph: (r) => json(r, 200, small()), nodeDetail: (r) => json(r, 200, detail) });
         await page.waitForSelector('[data-testid="graph-canvas"] canvas');
         await page.waitForTimeout(1500);
-        // Click the first node on the canvas: find it through the page's own network is not exposed, so click the centre cluster.
-        await page.evaluate(() => { document.querySelector('[data-testid="graph-canvas"]'); });
+        // The canvas is vis-network's; its node positions are not reachable from here. So the node dots are found in the pixels:
+        // an 11 x 11 block of solid, non-background colour is a dot (a thin edge is not), and each is clicked until the details open.
+        // (The scan is QA's, from the review of #3703.)
         const box = await page.locator('[data-testid="graph-canvas"]').boundingBox();
-        for (let attempt = 0; attempt < 12 && (await page.locator('[data-testid="graph-details"]').count()) === 0; attempt++) {
-          await page.mouse.click(box.x + box.width * (0.3 + 0.04 * attempt), box.y + box.height * 0.5);
-          await page.waitForTimeout(150);
+        const pts = await page.evaluate(() => {
+          const c = document.querySelector('[data-testid="graph-canvas"] canvas');
+          const g = c.getContext('2d'); const w = c.width, h = c.height; const k = c.getBoundingClientRect().width / w;
+          const d = g.getImageData(0, 0, w, h).data; const bg = [d[0], d[1], d[2]];
+          const solid = (x, y) => { const i = (y * w + x) * 4; return d[i + 3] > 200 && (Math.abs(d[i] - bg[0]) + Math.abs(d[i + 1] - bg[1]) + Math.abs(d[i + 2] - bg[2])) > 60; };
+          const out = [];
+          for (let y = 6; y < h - 6; y += 4) for (let x = 6; x < w - 6; x += 4) {
+            let ok = true; for (let dy = -5; dy <= 5 && ok; dy += 2) for (let dx = -5; dx <= 5 && ok; dx += 2) if (!solid(x + dx, y + dy)) ok = false;
+            if (ok && !out.some((p) => Math.hypot(p[0] - x, p[1] - y) < 20)) out.push([x, y]);
+          }
+          return out.map(([x, y]) => [x * k, y * k]);
+        });
+        for (const [px, py] of pts.slice(0, 6)) {
+          if ((await page.locator('[data-testid="graph-details"]').count()) > 0) break;
+          await page.mouse.click(box.x + px, box.y + py);
+          await page.waitForTimeout(250);
         }
-        if ((await page.locator('[data-testid="graph-details"]').count()) > 0) {
-          await page.waitForSelector('[data-testid="graph-detail-body"]');
-          await page.waitForFunction(() => !/Loading/.test(document.querySelector('[data-testid="graph-detail-body"]')?.textContent ?? ''));
-          assert.match(await page.locator('[data-testid="graph-detail-body"]').innerText(), expect, `${label} ${name}`);
-          assert.doesNotMatch(await page.locator('body').innerText(), /enc:v1/, `${label} ${name}: no ciphertext on the page`);
-          assert.equal(log.graph, 1, `${label} ${name}: a click does not read the set again`);
-          assert.equal(log.other.length, 1, `${label} ${name}: one light read for the clicked node`);
-          await shot(page, `graph-${name}-${width}-${scheme}`);
-        } else {
-          console.warn(`${label} ${name}: the click did not land on a node on the canvas (layout moved them); covered in the component tests.`);
-        }
+        // A click that finds no node is a failure now, not a warning: the details and the encrypted state are the point of this step.
+        assert.ok((await page.locator('[data-testid="graph-details"]').count()) > 0, `${label} ${name}: a click on a drawn node opens its details (${pts.length} dots found)`);
+        await page.waitForSelector('[data-testid="graph-detail-body"]');
+        await page.waitForFunction(() => !/Loading/.test(document.querySelector('[data-testid="graph-detail-body"]')?.textContent ?? ''));
+        assert.match(await page.locator('[data-testid="graph-detail-body"]').innerText(), expect, `${label} ${name}`);
+        assert.doesNotMatch(await page.locator('body').innerText(), /enc:v1/, `${label} ${name}: no ciphertext on the page`);
+        assert.equal(log.graph, 1, `${label} ${name}: a click does not read the set again`);
+        assert.equal(log.other.length, 1, `${label} ${name}: one light read for the clicked node`);
+        await shot(page, `graph-${name}-${width}-${scheme}`);
+        // Escape closes the details, and focus goes back to the graph.
+        assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'graph-details', `${label} ${name}: focus moved to the details`);
+        await page.keyboard.press('Escape');
+        assert.equal(await page.locator('[data-testid="graph-details"]').count(), 0, `${label} ${name}: Escape closes the details`);
+        assert.equal(await page.evaluate(() => document.activeElement?.getAttribute('data-testid')), 'graph-canvas', `${label} ${name}: focus returns to the graph`);
         await page.close();
       }
     }
