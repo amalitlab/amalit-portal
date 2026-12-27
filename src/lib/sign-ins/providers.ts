@@ -128,7 +128,7 @@ export function resultText(code: SignInResult, provider: SignInProvider | null):
   switch (code) {
     case 'connected': return t('account.sign-ins.result.connected', 'The sign-in is connected.');
     case 'disconnected': return t('account.sign-ins.result.disconnected', 'The sign-in is disconnected.');
-    case 'taken': return t('account.sign-ins.result.taken', 'This {provider} account already signs in to another Amalit account. Sign in with it and delete that account, or disconnect {provider} there, then add it here.', { provider: name });
+    case 'taken': return t('account.sign-ins.result.taken', 'This {provider} account already signs in to another {brand} account. Sign in with it and delete that account, or disconnect {provider} there, then add it here.', { provider: name });
     case 'expired': return t('account.sign-ins.result.expired', 'Your sign-in for this step expired or was already used. Start the step again.');
     case 'emailed-link': return t('account.sign-ins.result.emailed-link', 'A sign-in with an emailed link cannot confirm this change for this account. Sign in with one of its providers.');
     case 'last-way': return t('account.sign-ins.result.last-way', 'It is the only way to sign in to this account, so it was not disconnected.');

@@ -77,7 +77,7 @@ describe('coming back from a server page', () => {
   });
   it('a connected result is a status, not an alert', () => {
     const root = mount({ mine: mine(), result: 'connected' });
-    expect(root.querySelector('[data-testid="sign-in-result"]')!.getAttribute('role')).toBe('status');
+    expect(root.querySelector('[data-testid="sign-in-result"]')!.closest('[role="status"]')).not.toBeNull();
     expect(root.querySelector('[data-testid="sign-in-result"]')!.textContent).toMatch(/connected/i);
     expect(root.querySelector('[role="alert"]')).toBeNull();
   });

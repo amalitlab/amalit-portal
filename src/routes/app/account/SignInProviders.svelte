@@ -45,7 +45,12 @@
   <!-- The result a server page sent back, in the words for its code. The list below is what the server read says now, not what the code claims. -->
   <LiveRegion>
     {#if result}
-      <p role={ok ? 'status' : 'alert'} data-testid="sign-in-result" class="mb-4 rounded-lg border px-4 py-3 text-sm {ok ? 'border-green-300 bg-green-50 text-green-800 dark:border-green-800 dark:bg-green-950/40 dark:text-green-200' : 'border-red-300 bg-red-50 text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-300'}">{resultText(result, null)}</p>
+      <!-- A success is spoken by the live region around it; a refusal is an alert of its own. -->
+      {#if ok}
+        <p data-testid="sign-in-result" class="mb-4 rounded-lg border border-green-300 bg-green-50 px-4 py-3 text-sm text-green-800 dark:border-green-800 dark:bg-green-950/40 dark:text-green-200">{resultText(result, null)}</p>
+      {:else}
+        <p role="alert" data-testid="sign-in-result" class="mb-4 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-300">{resultText(result, null)}</p>
+      {/if}
     {/if}
   </LiveRegion>
   <DataTable
