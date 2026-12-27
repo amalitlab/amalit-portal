@@ -307,6 +307,7 @@ describe('details on click', () => {
     });
     const el = await mount();
     net.handlers.click![0]!({ nodes: ['n-a'] });
+    await settle(); // the read for n-a is out and unanswered
     net.handlers.click![0]!({ nodes: ['n-b'] });
     await settle();
     answerA(detail({ abstract: 'About alpha.' }));
@@ -562,5 +563,52 @@ describe('follow-ups (#3704)', () => {
     expect(fills).toHaveLength(12);
     expect(new Set(fills).size).toBe(12);
     expect(new Set(net.nodes.map((n) => (n.color as { background: string }).background)).size).toBe(12);
+  });
+});
+
+describe('review of #3706', () => {
+  it('turning the hidden types on does not move the colour of a kind that was already drawn', async () => {
+    fetchMock.mockImplementation(async () => ok(route()));
+    const el = await mount();
+    const bg = (id: string) => (net.nodes.find((n) => n.id === id)!.color as { background: string }).background;
+    const dot = (kind: string) => [...el.querySelectorAll('[data-testid="graph-legend"] li')].find((li) => li.textContent?.trim() === kind)!.querySelector('circle')!.getAttribute('fill');
+    const before = bg('n-a');
+    expect(dot('info')).toBe(before);
+    (el.querySelector('input[type="checkbox"]') as HTMLInputElement).click();
+    await settle();
+    expect(bg('n-a')).toBe(before);
+    expect(dot('info')).toBe(before);
+  });
+
+  it('the details close button hands focus back to the graph, as Escape does', async () => {
+    fetchMock.mockImplementation(async (u: string) => (String(u).includes('/graph/node/') ? ok({ found: true, node: { id: 'n-a', name: 'Alpha', kind: 'info', abstract: null, sealed: false } }) : ok(route())));
+    const el = await mount();
+    net.handlers.click![0]!({ nodes: ['n-a'] });
+    await settle();
+    (el.querySelector('[data-testid="graph-details"] button') as HTMLButtonElement).focus();
+    (el.querySelector('[data-testid="graph-details"] button') as HTMLButtonElement).click();
+    await settle();
+    expect(q(el, 'graph-details')).toBeNull();
+    expect(document.activeElement).toBe(q(el, 'graph-canvas'));
+  });
+
+  it('a retry after a 429 clears the old "try again now" line', async () => {
+    vi.useFakeTimers();
+    let n = 0;
+    fetchMock.mockImplementation(async () => (++n === 1 ? new Response(null, { status: 429, headers: { 'retry-after': '1' } }) : new Promise(() => {})));
+    const p = reactiveProps<Record<string, unknown>>({ memoryId: 'mem-1', basePath: '/app/memories/mem-1' });
+    m = mountComponent(BoundedGraph as never, p as never) as Mounted<Record<string, unknown>>;
+    document.body.appendChild(m.target);
+    await vi.advanceTimersByTimeAsync(1500);
+    expect(q(m.target, 'graph-retry-ready')).not.toBeNull();
+    (q(m.target, 'graph-retry') as HTMLButtonElement).click();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(q(m.target, 'graph-retry-ready')).toBeNull();
+  });
+
+  it('a hidden-types count line says "1 of the 1 node" never; one shown of two reads right', async () => {
+    fetchMock.mockImplementation(async () => ok(route({ nodes: [{ id: 'a', name: 'A', kind: 'info' }, { id: 'c', name: 'C', kind: 'comment' }], edges: [] })));
+    const el = await mount();
+    expect(q(el, 'graph-count')!.textContent).toContain('1 of the 2 nodes shown');
   });
 });

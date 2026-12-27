@@ -186,9 +186,9 @@ try {
         await page.waitForTimeout(1500);
         // The canvas is vis-network's; its node positions are not reachable from here. So the node dots are found in the pixels:
         // an 11 x 11 block of solid, non-background colour is a dot (a thin edge is not), and each is clicked until the details open.
-        // (The scan is QA's, from the review of #3703.)
+        await page.locator('[data-testid="graph-canvas"]').scrollIntoViewIfNeeded();
         const box = await page.locator('[data-testid="graph-canvas"]').boundingBox();
-        const pts = await page.evaluate(() => {
+        const scan = () => page.evaluate(() => {
           const c = document.querySelector('[data-testid="graph-canvas"] canvas');
           const g = c.getContext('2d'); const w = c.width, h = c.height; const k = c.getBoundingClientRect().width / w;
           const d = g.getImageData(0, 0, w, h).data; const bg = [d[0], d[1], d[2]];
@@ -200,6 +200,12 @@ try {
           }
           return out.map(([x, y]) => [x * k, y * k]);
         });
+        // The layout settles over a second or two: look again until dots are found, for up to 10 s, rather than once.
+        let pts = [];
+        for (let waited = 0; pts.length === 0 && waited < 10000; waited += 500) {
+          await page.waitForTimeout(500);
+          pts = await scan();
+        }
         for (const [px, py] of pts.slice(0, 6)) {
           if ((await page.locator('[data-testid="graph-details"]').count()) > 0) break;
           await page.mouse.click(box.x + px, box.y + py);

@@ -55,8 +55,9 @@
   const notices = $derived(route ? cutNotices(route) : []);
   // Details only for a node the graph draws: turning a type off closes the panel of a node that went with it.
   const selectedNode = $derived(selectedId ? (view?.nodes.find((n) => n.id === selectedId) ?? null) : null);
-  const colors = $derived(kindColors((view?.nodes ?? []).map((n) => n.kind)));
-  const kindList = $derived([...colors.keys()]);
+  // Colours are by every kind the route returned, so the hidden-types toggle never moves one; the legend lists only the kinds drawn.
+  const colors = $derived(kindColors((route?.nodes ?? []).map((n) => n.kind)));
+  const kindList = $derived([...new Set((view?.nodes ?? []).map((n) => n.kind))].sort());
 
   // The page was pointed at a node (`?focus=`, or search hits) that the returned set does not hold: said, never a silent miss.
   const outOfSet = $derived.by(() => {
@@ -135,7 +136,8 @@
     detail = { kind: 'loading' };
     if (fromCanvas) {
       await tick();
-      if (!destroyed && seq === detailSeq) detailsEl?.focus();
+      if (destroyed || seq !== detailSeq) return;
+      detailsEl?.focus();
     }
     try {
       const res = await fetch(`/api/memories/${encodeURIComponent(memoryId)}/graph/node/${encodeURIComponent(id)}`, { signal: abort.signal });
@@ -155,15 +157,17 @@
     if (e.key !== 'Escape' || !selectedNode) return;
     e.preventDefault();
     close();
-    container?.focus();
   }
 
+  // Closing by any route (Escape, the close button) hands focus back to the graph: the element that had it is about to go.
   function close() {
+    const hadFocus = !!detailsEl && detailsEl.contains(document.activeElement);
     detailAbort?.abort();
     // The selection is shared with the tree and the table: only the one this pane set is cleared.
     if (graphState.selectedNodeId === selectedId) graphState.selectedNodeId = null;
     selectedId = null;
     try { network?.unselectAll(); } catch { /* torn down */ }
+    if (hadFocus) void tick().then(() => { if (!destroyed) container?.focus(); });
   }
 
   const fmt = (n: number) => n.toLocaleString('en-US');
@@ -216,7 +220,7 @@
     const vis = await import('vis-network/standalone');
     // An async mount keeps running after the component has gone, so every line after the await is guarded.
     if (destroyed || seq !== drawSeq || !el.isConnected) return;
-    const palette = kindColors(graph.nodes.map((n) => n.kind));
+    const palette = kindColors((route?.nodes ?? graph.nodes).map((n) => n.kind));
     const colorOfKind = (kind: string) => palette.get(kind)!;
     const dark = document.documentElement.classList.contains('dark');
     const big = graph.nodes.length > 300;
@@ -361,9 +365,9 @@
   {#if view && route && view.nodes.length > 0}
     <p class="px-4 pt-2 text-xs text-zinc-500 dark:text-zinc-400" data-testid="graph-count">
       {#if view.hiddenCount > 0}
-        {t('graph.count-hidden', '{shown} of the {total} nodes shown; record, system and comment nodes are hidden. Links shown: {links}.', { shown: fmt(view.nodes.length), total: fmt(route.nodes.length), links: fmt(view.edges.length) })}
+        {t('graph.count-hidden', '{shown} of the {total} shown; record, system and comment nodes are hidden. Links shown: {links}.', { shown: fmt(view.nodes.length), total: countLabel(route.nodes.length, 'node'), links: fmt(view.edges.length) })}
       {:else}
-        {t('graph.count', '{shown} shown. Links shown: {links}.', { shown: countLabel(view.nodes.length, 'node'), links: fmt(view.edges.length) })}
+        {t('graph.count-shown', '{shown} shown. Links shown: {links}.', { shown: countLabel(view.nodes.length, 'node'), links: fmt(view.edges.length) })}
       {/if}
       {t('graph.list-hint', 'The Nodes tab lists the same memory.')}
     </p>
@@ -373,7 +377,7 @@
       {/each}
     </ul>
     <div class="relative">
-      <div bind:this={container} tabindex="-1" data-testid="graph-canvas" role="img" aria-label={t('graph.canvas', 'Graph of {nodes} and {links}. The Nodes tab lists the same memory.', { nodes: countLabel(view.nodes.length, 'node'), links: countLabel(view.edges.length, 'link') })} class="h-[65vh] min-h-96 w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"></div>
+      <div bind:this={container} tabindex="-1" data-testid="graph-canvas" role="img" aria-label={t('graph.canvas-counts', 'Graph of {nodes} and {links}. The Nodes tab lists the same memory.', { nodes: countLabel(view.nodes.length, 'node'), links: countLabel(view.edges.length, 'link') })} class="h-[65vh] min-h-96 w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"></div>
       {#if selectedNode}
         <div bind:this={detailsEl} tabindex="-1" role="region" aria-label={t('graph.details', 'Node details')} data-testid="graph-details" class="focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 absolute right-3 top-3 max-h-[calc(100%-1.5rem)] w-80 max-w-[calc(100%-1.5rem)] overflow-y-auto rounded-lg border border-zinc-200 bg-white p-4 text-sm shadow-lg dark:border-zinc-700 dark:bg-zinc-900">
           <div class="flex items-start gap-2">

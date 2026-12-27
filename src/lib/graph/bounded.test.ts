@@ -199,7 +199,7 @@ describe('kindColors (#3704): one source for the draw and the legend', () => {
     expect(colors.get('kind-00')).toBe(kindColors(kinds).get('kind-00'));
     for (const c of colors.values()) expect(c).toMatch(/^#[0-9a-f]{6}$/);
   });
-  it('is by sorted kind name, so the set a view shows does not move the colours of the kinds that stay', () => {
+  it('is by sorted kind name, so the order the kinds arrive in does not move a colour (the component feeds it every returned kind, so the toggle does not either)', () => {
     expect(kindColors(['info', 'task']).get('info')).toBe(kindColors(['task', 'info']).get('info'));
   });
 });
