@@ -19,8 +19,8 @@ describe('draft_held on the roster and the worker page', () => {
     const label = terminalReasonLabel('draft_held');
     expect(label).not.toBe('Other reason');
     expect(label).not.toContain('_');
-    expect(label).toMatch(/message/i);
-    expect(label).toMatch(/draft/i);
+    // The words are pinned, not a pattern: Uma (UX) chose them to lead with the cause and to fit the roster pill whole.
+    expect(label).toBe('Draft typed, message held');
   });
 
   it('a locked report with the reason is summarised as "Locked: <label>", the text the roster column shows, searches and sorts by', () => {
@@ -33,8 +33,10 @@ describe('draft_held on the roster and the worker page', () => {
     const { reason: heldReason, ...held } = badgeOf('draft_held');
     const { reason: otherReason, ...noScreen } = badgeOf('no_screen');
     expect(held).toEqual(noScreen);
+    expect(held.state).toBe('locked');
     expect(heldReason).not.toBe(otherReason);
     const tone = (reason: string) => render(TerminalStatus, { props: { badge: badgeOf(reason), now: NOW, compact: true } }).body.match(/class="[^"]*rounded-full[^"]*"/)?.[0];
+    expect(tone('no_screen')).toContain('bg-amber-100');
     expect(tone('draft_held')).toBe(tone('no_screen'));
   });
 
