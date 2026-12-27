@@ -88,3 +88,49 @@ describe('provider and step words', () => {
     for (const bad of ['delete', 'connect-', 'connect-myspace', 'connect-GOOGLE', 'x-google', null, '']) expect(stepFrom(bad as never)).toBeNull();
   });
 });
+
+import { signInLink, resultFrom, RESULT_CODES, resultText } from './providers';
+
+describe('signInLink: the server page address, with the two parameters the portal adds and nothing else built', () => {
+  it('adds the account being shown and the return target to the published address', () => {
+    const u = new URL(signInLink('https://api.example.test/passkeys/connect-google', 'user-1')!);
+    expect(u.origin + u.pathname).toBe('https://api.example.test/passkeys/connect-google');
+    expect(u.searchParams.get('account')).toBe('user-1');
+    expect(u.searchParams.get('return')).toBe('account');
+  });
+  it('keeps what the server put in the address and does not duplicate the two parameters', () => {
+    const u = new URL(signInLink('https://api.example.test/p?x=1&account=other&return=action', 'user-1')!);
+    expect(u.searchParams.get('x')).toBe('1');
+    expect(u.searchParams.getAll('account')).toEqual(['user-1']);
+    expect(u.searchParams.getAll('return')).toEqual(['account']);
+  });
+  it('an absent, relative or non-http(s) address is no link', () => {
+    for (const bad of [undefined, null, '', '/passkeys/connect-google', 'javascript:alert(1)', 'data:text/html,x', 'ftp://x/y', 'not a url']) {
+      expect(signInLink(bad as never, 'user-1')).toBeNull();
+    }
+  });
+  it('no account id, no link: a page that cannot name the account would be refused anyway', () => {
+    expect(signInLink('https://api.example.test/p', '')).toBeNull();
+    expect(signInLink('https://api.example.test/p', null as never)).toBeNull();
+  });
+});
+
+describe('resultFrom: the result a server page sends back, through a closed set', () => {
+  it('knows each code in the set', () => {
+    for (const code of RESULT_CODES) expect(resultFrom(code)).toBe(code);
+  });
+  it('no parameter is no result', () => {
+    expect(resultFrom(null)).toBeNull();
+  });
+  it('an unknown or empty code is "unknown", never the raw value', () => {
+    for (const odd of ['', 'CONNECTED', '<script>alert(1)</script>', 'connected ', 'x'.repeat(500)]) expect(resultFrom(odd)).toBe('unknown');
+  });
+  it('every code has plain words, and an unknown one gets generic words that repeat nothing of the code', () => {
+    for (const code of [...RESULT_CODES, 'unknown'] as const) expect(resultText(code, 'GOOGLE').length).toBeGreaterThan(10);
+    expect(resultText('unknown', 'GOOGLE')).not.toMatch(/unknown/i);
+  });
+  it('a provider account on another Amalit account reads in the epic words and names no account', () => {
+    expect(resultText('taken', 'GOOGLE')).toBe(
+      'This Google account already signs in to another Amalit account. Sign in with it and delete that account, or disconnect Google there, then add it here.');
+  });
+});
