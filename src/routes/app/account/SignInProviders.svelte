@@ -9,7 +9,7 @@
   import { makeGlobalFilterFn } from '$lib/table/global-filter';
   import type { PortalColumnDef } from '$lib/table/features';
   import { t } from '$lib/i18n/t';
-  import { addedText, providerLabel, resultText, signInRows, isPlainResult, type SignInResult, type SignInRow, type SignInsView } from '$lib/sign-ins/providers';
+  import { COLUMN_WIDTHS, addedText, providerLabel, resultText, signInRows, isPlainResult, type SignInResult, type SignInRow, type SignInsView } from '$lib/sign-ins/providers';
 
   let { mine, accountId, result = null }: { mine: SignInsView; accountId: string | null; result?: SignInResult | null } = $props();
   const rows = $derived(signInRows(mine, accountId));
@@ -17,9 +17,9 @@
   const anyConnected = $derived(rows.some((r) => r.connected));
 
   const columns: PortalColumnDef<SignInRow>[] = [
-    { id: 'provider', accessorFn: (r) => providerLabel(r.provider), header: t('account.sign-ins.col.provider', 'Provider'), size: 160 },
-    { id: 'status', accessorFn: (r) => (r.connected ? t('account.sign-ins.connected', 'Connected') : t('account.sign-ins.not-connected', 'Not connected')), header: t('account.sign-ins.col.status', 'Status'), size: 260 },
-    { id: 'action', accessorFn: (r) => r.provider, header: t('account.sign-ins.col.action', 'Action'), size: 300, enableSorting: false },
+    { id: 'provider', accessorFn: (r) => providerLabel(r.provider), header: t('account.sign-ins.col.provider', 'Provider'), size: COLUMN_WIDTHS.provider },
+    { id: 'status', accessorFn: (r) => (r.connected ? t('account.sign-ins.connected', 'Connected') : t('account.sign-ins.not-connected', 'Not connected')), header: t('account.sign-ins.col.status', 'Status'), size: COLUMN_WIDTHS.status },
+    { id: 'action', accessorFn: (r) => r.provider, header: t('account.sign-ins.col.action', 'Action'), size: COLUMN_WIDTHS.action, enableSorting: false },
   ];
   let globalFilter = $state('');
   const table = createSvelteTable<SignInRow>({

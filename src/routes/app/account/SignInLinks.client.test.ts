@@ -120,3 +120,12 @@ describe('coming back from a server page', () => {
     expect(root.querySelector('[data-testid="sign-in-result"]')).toBeNull();
   });
 });
+
+describe('the table fits the account column (QA, 512 px)', () => {
+  it('the table header widths add up to no more than the column', () => {
+    const root = mount({ mine: mine() });
+    const widths = [...root.querySelectorAll('thead th')].map((th) => parseInt((th as HTMLElement).style.getPropertyValue('--col-w') || '0', 10)).filter((n) => n > 0);
+    expect(widths.length).toBeGreaterThanOrEqual(3);
+    expect(widths.reduce((a, b) => a + b, 0)).toBeLessThanOrEqual(480);
+  });
+});

@@ -154,3 +154,12 @@ describe('signInRows: which links a row gets', () => {
     expect(signInRows(base).every((r) => r.connectLink === null && r.disconnectLink === null)).toBe(true);
   });
 });
+
+import { COLUMN_WIDTHS, MAX_TABLE_WIDTH } from './providers';
+
+describe('the list fits the account page column', () => {
+  it('the three columns together stay under the width of the column, so the action is never a sideways scroll away', () => {
+    expect(COLUMN_WIDTHS.provider + COLUMN_WIDTHS.status + COLUMN_WIDTHS.action).toBeLessThanOrEqual(MAX_TABLE_WIDTH);
+    expect(MAX_TABLE_WIDTH).toBeLessThan(512);
+  });
+});

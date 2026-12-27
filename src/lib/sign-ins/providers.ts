@@ -133,3 +133,8 @@ export function resultText(code: SignInResult, provider: SignInProvider | null):
     default: return t('account.sign-ins.result.generic', 'That did not finish, and nothing changed. Try again.');
   }
 }
+
+/** Initial column widths (px) of the list. The account page's column is about 512 px wide, and a table wider than it hides the action
+ *  behind a sideways scroll (QA, amalit-portal#3701), so the three together stay under {@link MAX_TABLE_WIDTH}. */
+export const COLUMN_WIDTHS = { provider: 110, status: 160, action: 200 } as const;
+export const MAX_TABLE_WIDTH = 480;
