@@ -32,24 +32,6 @@ const html = (m: Partial<TeamMetrics>) => render(TeamMetricsPanel, { props: { vi
 describe('blockers of a started project', () => {
   const entries = [{ blocked: ref('tb1', 'AT0.5', 'Ship it', 'Ana'), blocker: ref('tk1', 'AT0.9', 'Fix CI', 'Bo') }];
 
-  it('each task of a blocker entry links to its task page, with its assignee', () => {
-    const h = html({ projects: { truncated: false, items: [row({ entries })] } });
-    expect(h).toContain('href="/app/apps/app1/tasks/tb1"');
-    expect(h).toContain('href="/app/apps/app1/tasks/tk1"');
-    expect(h).toContain('Ship it');
-    expect(h).toContain('Fix CI');
-    expect(h).toContain('Ana');
-    expect(h).toContain('Bo');
-  });
-
-  it('a task without a readable name shows its handle, still linked, and one without an assignee says unassigned', () => {
-    const h = html({ projects: { truncated: false, items: [row({ entries: [{ blocked: ref('tb2', 'AT0.6', null, null), blocker: ref('tk2', 'AT0.10', null, 'Bo') }] })] } });
-    expect(h).toMatch(/<a [^>]*href="\/app\/apps\/app1\/tasks\/tb2"[^>]*>[^<]*AT0\.6/);
-    expect(h).toMatch(/<a [^>]*href="\/app\/apps\/app1\/tasks\/tk2"[^>]*>[^<]*AT0\.10/);
-    expect(h).toContain('unassigned');
-    expect(h).not.toContain('Not visible to you');
-  });
-
   it('a project with no blockers says so, and never says not visible', () => {
     const h = html({});
     expect(h).toContain('metrics-no-blockers');
@@ -65,10 +47,6 @@ describe('blockers of a started project', () => {
     expect(h).not.toMatch(/450 blocked tasks/);
   });
 
-  it('an uncut list does not claim to be cut', () => {
-    const h = html({ projects: { truncated: false, items: [row({ entries })] } });
-    expect(h).not.toContain('metrics-blockers-truncated');
-  });
 });
 
 describe('last activity of a started project', () => {

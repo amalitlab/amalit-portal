@@ -83,7 +83,7 @@
     {:else if c.column.id === 'lastActivity'}
       {@render lastActivity(row)}
     {:else if c.column.id === 'blockers'}
-      <BlockerList blockers={row.blockers} {appId} projectName={row.projectName} />
+      <BlockerList blockers={row.blockers} {appId} />
     {:else if c.column.id === 'children'}
       {@render statusCounts(row)}
     {/if}
