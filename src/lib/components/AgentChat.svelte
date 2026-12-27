@@ -7,9 +7,6 @@
   import { renderChatMarkdown } from '$lib/markdown/chat-markdown';
   import { sanitizeChatHtml } from '$lib/markdown/authored-html';
   import type { Chat, ChatMessage } from '$lib/types';
-  import AssetUploadButton from '$lib/components/assets/AssetUploadButton.svelte';
-  import AssetChip from '$lib/components/assets/AssetChip.svelte';
-  import type { AssetSummary } from '$lib/api/assetUpload';
   import { olderCursorFrom } from '$lib/agent-chat-window';
   import { AGENT_CHAT_KEY, AGENT_CHAT_PARAM } from '$lib/app-chats';
   import { hasPersonalChatRequest, resolveActiveChatFromUrl } from '$lib/components/agent-chat-helpers.js';
@@ -27,24 +24,18 @@
     return sanitizeChatHtml(renderChatMarkdown(text));
   }
 
-  // v2 (spec 006-asset-upload-redesign): memoryId replaces agentUrn for
-  // asset uploads. The parent page picks the destination memory (for now,
-  // the agent's first writable memory). Multi-writable memory-picker UX
-  // is a follow-up; the dominant single-writable case auto-picks.
   // 036-ai-service-config: the App chat tab passes appId so turns resolve in
   // app-context. portal#1963 (hadron-server#3957): it also passes the server's
   // list of AI config choices, and the chat shows a dropdown over them. The
   // agent-builder chat omits both (agent-context, `default`, no dropdown).
   let {
     agentId,
-    uploadMemoryId,
     appId,
     aiChoices = null,
     allowLegacyAppChat = false,
     onLegacyChatResolved,
   }: {
     agentId: string;
-    uploadMemoryId?: string;
     appId?: string;
     aiChoices?: ChatAiChoiceOption[] | null;
     /** The App has proved the requested selector missing, without a read failure. */
@@ -72,15 +63,6 @@
    *  the portal server resolves from the choice, else the chat's stored one (portal#1963, Juliet's BLIND F1). */
   function aiConfigFields(): { aiConfigChoice?: string } {
     return hasAiChoices && livePickedAiChoice !== null ? { aiConfigChoice: livePickedAiChoice } : {};
-  }
-
-  let pendingAttachments = $state<AssetSummary[]>([]);
-
-  function onAssetUploaded(asset: AssetSummary) {
-    pendingAttachments = [...pendingAttachments, asset];
-  }
-  function removeAttachment(id: string) {
-    pendingAttachments = pendingAttachments.filter((a) => a.id !== id);
   }
 
   // ── State ─────────────────────────────────────────────────────────────
@@ -1429,21 +1411,6 @@
 
       <!-- Input -->
       <div class="border-t border-zinc-200 p-3 dark:border-zinc-800">
-        {#if pendingAttachments.length > 0}
-          <div class="mb-2 flex flex-wrap gap-1.5">
-            {#each pendingAttachments as att (att.id)}
-              <span class="inline-flex items-center gap-1.5 rounded-md bg-zinc-100 px-2 py-1 text-xs dark:bg-zinc-800">
-                <AssetChip asset={att} />
-                <button
-                  type="button"
-                  class="text-zinc-400 hover:text-red-500"
-                  onclick={() => removeAttachment(att.id)}
-                  aria-label="Remove attachment"
-                >×</button>
-              </span>
-            {/each}
-          </div>
-        {/if}
         <!-- portal#2088: below `@2xl` (panel width) the textarea keeps at least 200px and Send
              wraps under it when the row is too narrow (DOM and Tab order
              unchanged); from `@2xl` up, one row as before.
@@ -1452,13 +1419,6 @@
              no height is sized around a sentence. The Enter/Shift+Enter hint
              lives in the helper line below, shown for fine pointers only. -->
         <div class="flex flex-wrap items-end gap-2 @2xl:flex-nowrap">
-          {#if uploadMemoryId}
-            <AssetUploadButton
-              memoryId={uploadMemoryId}
-              onuploaded={onAssetUploaded}
-              disabled={!activeChatId || sending}
-            />
-          {/if}
           <textarea
             bind:value={input}
             onkeydown={onInputKeydown}

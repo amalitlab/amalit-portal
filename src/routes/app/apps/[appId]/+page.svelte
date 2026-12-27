@@ -55,7 +55,6 @@
   import { appAgentPointerKey, appRowPointer, pointerResultFor, pointerText, pointerView, type PointerResult } from '$lib/boot-prompt-pointer';
   import MemoryBrowser from '$lib/components/MemoryBrowser.svelte';
   import AccessibleMemories from './AccessibleMemories.svelte';
-  import { appMemoryTargets } from '$lib/app-memory-scope';
   import AgentChat from '$lib/components/AgentChat.svelte';
   import { liveChatAiChoices } from '$lib/chat-ai-choice';
   import TeamChatThread from '$lib/components/TeamChatThread.svelte';
@@ -2746,7 +2745,6 @@
 
   // The server projection, not an Agent link role, owns this caller's scope.
   const memoryScope = $derived(tabData.appMemoryScope ?? null);
-  const writableMemoryIds = $derived(appMemoryTargets(memoryScope ?? []));
 
   const newRawKey = $derived(form && 'rawKey' in form ? form.rawKey : undefined);
 
@@ -3399,7 +3397,6 @@
             allowLegacyAppChat={!!tabData.chatNotFound && !tabData.chatsError}
             onLegacyChatResolved={(appId) => { legacyChatResolvedForApp = appId; }}
             aiChoices={liveAiChoices}
-            uploadMemoryId={writableMemoryIds[0]}
           />
         </div>
         <!-- portal#1963: the AI config dropdown now lives in AgentChat, over the server's list of the App's
