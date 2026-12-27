@@ -90,6 +90,14 @@ export const deleteAccountStrings = {
         'Transfer ownership of each one (or delete the organization) first:',
     ),
 
+  /** The same refusal when no organization could be listed: no colon promising a list. */
+  errorSoleOrgOwnerNoList: (): string =>
+    t(
+      'account.danger-zone.error-sole-org-owner-no-list',
+      'You are the sole owner of organizations that still have other members. ' +
+        'Transfer ownership of each one (or delete the organization) first.',
+    ),
+
   /** Action error fallback for other failures. */
   errorGeneric: (): string =>
     t('account.danger-zone.error-generic', 'Failed to delete account'),

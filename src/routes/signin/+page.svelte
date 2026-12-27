@@ -15,6 +15,7 @@
   import { zod4Client } from 'sveltekit-superforms/adapters';
   import type { ActionData, PageData } from './$types';
   import { deleteAccountStrings } from '$lib/i18n/delete-account-strings';
+  import { adminDeleteStrings } from '$lib/i18n/admin-delete-user-strings';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
 
@@ -99,7 +100,7 @@
         <SignInRestartNotice />
       {/if}
       {#if data.freshSignIn}
-        <p data-testid="signin-fresh-reason" class="mb-4 rounded-lg border border-zinc-300 bg-zinc-50 px-4 py-3 text-sm text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">{deleteAccountStrings.signInReason()}</p>
+        <p data-testid="signin-fresh-reason" class="mb-4 rounded-lg border border-zinc-300 bg-zinc-50 px-4 py-3 text-sm text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">{(data.freshSignInAct === 'delete-other-account' ? adminDeleteStrings.signInReason() : deleteAccountStrings.signInReason())}</p>
       {/if}
       {#if data.providers.google}
         <div class="mb-3">

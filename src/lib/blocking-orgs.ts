@@ -12,27 +12,20 @@ export interface BlockingOrg {
 }
 
 /**
- * Pull the blocking-org list out of a SOLE_ORG_OWNER GraphQL error's
- * extensions. The server contract guarantees a list of `{ id, name }` orgs in
- * extensions but doesn't pin the key name, so scan the known candidates first
- * and fall back to the first array of org-shaped entries.
+ * The key the server puts the blocking organizations under in a SOLE_ORG_OWNER refusal's `extensions`: `organizations`,
+ * a list of `{ id, name }` (hadron-server `resolvers.mutation.org.ts` at main 1b0a2d466d; hrn:node:hadronmemory.com:specs:cor:aut:020:03
+ * "collected and reported by id and name"). Read only that key: a guessed one could pass another list for the blockers.
+ * If the server ever renames it, the page shows no list (and says so) rather than a wrong one: a server gap, not a portal guess.
  */
+export const BLOCKING_ORGS_KEY = 'organizations';
+
+/** The blocking organizations of a SOLE_ORG_OWNER refusal, or `[]` when the answer carries none or malformed ones. */
 export function extractBlockingOrgs(e: unknown): BlockingOrg[] {
   if (!e || typeof e !== 'object' || !('response' in e)) return [];
   const resp = (e as { response?: { errors?: { extensions?: Record<string, unknown> }[] } }).response;
-  const extensions = resp?.errors?.[0]?.extensions;
-  if (!extensions) return [];
-  const isOrgList = (v: unknown): v is BlockingOrg[] =>
-    Array.isArray(v) &&
-    v.length > 0 &&
-    v.every(
-      (o) => !!o && typeof o === 'object'
-        && typeof (o as BlockingOrg).id === 'string'
-        && typeof (o as BlockingOrg).name === 'string',
-    );
-  for (const key of ['orgs', 'blockingOrgs', 'organizations']) {
-    if (isOrgList(extensions[key])) return (extensions[key] as BlockingOrg[]).map(({ id, name }) => ({ id, name }));
-  }
-  const fallback = Object.values(extensions).find(isOrgList);
-  return fallback ? fallback.map(({ id, name }) => ({ id, name })) : [];
+  const list = resp?.errors?.[0]?.extensions?.[BLOCKING_ORGS_KEY];
+  if (!Array.isArray(list)) return [];
+  return list
+    .filter((o): o is BlockingOrg => !!o && typeof o === 'object' && typeof (o as BlockingOrg).id === 'string' && typeof (o as BlockingOrg).name === 'string')
+    .map(({ id, name }) => ({ id, name }));
 }

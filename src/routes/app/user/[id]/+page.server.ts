@@ -3,6 +3,7 @@ import { extractBlockingOrgs, type BlockingOrg } from '$lib/blocking-orgs';
 import { freshSignInUrl, isFreshSignInRequired } from '$lib/fresh-sign-in';
 import { impersonationReadOnlySentence, isImpersonationReadOnly } from '$lib/impersonation-read-only';
 import { passkeyConfirmation } from '$lib/passkey-confirmation';
+import { ADMIN_DELETE_DONE_PATH } from '$lib/admin-delete-paths';
 import { adminDeleteStrings, ADMIN_DELETE_REASON_MAX } from '$lib/i18n/admin-delete-user-strings';
 import { gqlClient } from '$lib/server/api';
 import { extractGqlError, extractGqlErrorCode } from '$lib/gql-error';
@@ -52,7 +53,7 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
 };
 
 /** The words the admin typed to confirm: the target's handle (portal#3646). */
-const confirmWord = (u: PublicUser): string => u.handle ?? u.githubUsername ?? u.id;
+const confirmWord = (u: PublicUser): string => u.handle || u.githubUsername || u.id;
 
 export const actions: Actions = {
   /**
@@ -92,14 +93,26 @@ export const actions: Actions = {
       // Where the server asks the admin for their own passkey the account is NOT deleted in the call.
       const deleteConfirmation = passkeyConfirmation(e);
       if (deleteConfirmation) return { deleteConfirmation };
-      if (isFreshSignInRequired(e)) redirect(303, freshSignInUrl(`/app/user/${encodeURIComponent(user.id)}?reauth=delete`));
+      if (isFreshSignInRequired(e)) redirect(303, freshSignInUrl(`/app/user/${encodeURIComponent(user.id)}?reauth=delete`, 'delete-other-account'));
       if (isImpersonationReadOnly(e)) return refuse(403, impersonationReadOnlySentence());
       const code = extractGqlErrorCode(e);
       // The server's own refusal of a caller who is no admin: the same answer as everywhere else.
       if (code === 'FORBIDDEN') throw notFound();
-      if (code === 'SOLE_ORG_OWNER') return refuse(409, extractGqlError(e, adminDeleteStrings.errorSoleOrgOwner(), ['SOLE_ORG_OWNER']), { blockingOrgs: extractBlockingOrgs(e) });
+      if (code === 'SOLE_ORG_OWNER') {
+        const blockingOrgs = extractBlockingOrgs(e);
+        // The server's own sentence introduces its list. With no list to show, a sentence that ends in a colon would promise
+        // one, so the portal's own no-colon words stand in.
+        const text = blockingOrgs.length
+          ? extractGqlError(e, adminDeleteStrings.errorSoleOrgOwner(), ['SOLE_ORG_OWNER'])
+          : adminDeleteStrings.errorSoleOrgOwnerNoList();
+        return refuse(409, text, { blockingOrgs });
+      }
       return refuse(code === 'BAD_USER_INPUT' ? 400 : 500, extractGqlError(e, adminDeleteStrings.errorGeneric(), ['BAD_USER_INPUT']));
     }
+    // The page's own script asked for the answer (kit's enhance sets this header) and shows it in place. A plain form post
+    // has no script to do that, and re-rendering this route would read the deleted account by its reference and 404 over the
+    // success. It goes to a page that reads nothing and puts nothing about the account in the URL (portal#3690).
+    if (request.headers.get('x-sveltekit-action') !== 'true') redirect(303, ADMIN_DELETE_DONE_PATH);
     return { deleted: { id: user.id } };
   },
 };

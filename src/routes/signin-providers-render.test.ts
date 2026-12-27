@@ -82,3 +82,22 @@ describe.each([
 it('/invite/[token]: Apple is not offered there even when the server lists it (it never was)', () => {
   expect(hrefs(inviteHtml({ ...NONE, apple: true }))).toEqual([]);
 });
+
+
+describe('/signin names the act that asked for a fresh sign-in (portal#3690)', () => {
+  const html = (act: string | undefined) =>
+    render(SignIn, { props: { data: { form: emailForm, authFailed: false, providers: NONE, freshSignIn: act !== undefined, freshSignInAct: act }, form: null } as never }).body;
+  const reason = (h: string) => h.match(/data-testid="signin-fresh-reason"[^>]*>([^<]*)</)?.[1] ?? '';
+  it('says "your account" for the self deletion and "another person\'s account" for the admin one', () => {
+    expect(reason(html('delete-account'))).toMatch(/your account/);
+    expect(reason(html('delete-other-account'))).toMatch(/another person/);
+    expect(reason(html('delete-other-account'))).not.toMatch(/your account/);
+  });
+  it('both promise the same: a recent sign-in, back to the confirmation, nothing deleted', () => {
+    for (const act of ['delete-account', 'delete-other-account']) {
+      expect(reason(html(act))).toMatch(/last few minutes/);
+      expect(reason(html(act))).toMatch(/Nothing has been deleted/);
+    }
+  });
+  it('shows nothing when no fresh sign-in was asked for', () => expect(html(undefined)).not.toContain('signin-fresh-reason'));
+});
