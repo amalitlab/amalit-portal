@@ -36,10 +36,8 @@ provides:
 # (review + capture). This block lists one canonical command per event as a
 # pointer; do NOT copy it verbatim into your `.specify/extensions.yml`.
 #
-# The complete recommended bindings are:
-#   - emitted by `extensions/hadron/install.sh` (this directory), printed for
-#     manual paste into your `.specify/extensions.yml`, and
-#   - documented in this extension's README.md.
+# The complete recommended bindings are documented in this extension's
+# README.md, for manual paste into your `.specify/extensions.yml`.
 #
 # Notes:
 #   - speckit.hadron.capture is mandatory (`optional: false`) at both events
