@@ -28,14 +28,17 @@ describe('the bulk page documents against the pinned SDL', () => {
       request: async (doc: string) => {
         if (/query BulkAccess/.test(doc)) docs.push(doc);
         if (/query BulkAgents/.test(doc)) return { agents: { total: 41, items: Array.from({ length: 41 }, (_, i) => ({ id: `a${i}`, urn: null, name: `A${i}`, bootPromptRef: `n${i}`, bootPromptServe: null })) } };
-        if (/query BulkApps/.test(doc)) return { apps: { total: 0, items: [] } };
+        if (/query BulkApps/.test(doc)) return { apps: { total: 1, items: [{ id: 'p1', urn: null, name: 'App', viewerManages: true, appAgents: [{ agent: { id: 'g1', urn: null, name: 'G', bootPromptRef: null }, bootPromptRef: 'pn', bootPromptServe: null }] }] } };
+        if (/query BulkWorkers/.test(doc)) return { workers: { total: 0, items: [] } };
+        if (/query BulkInstallMemory/.test(doc)) { docs.push(doc); return {}; }
         if (/query BulkNodes/.test(doc)) return { nodeBatch: { nodes: [], omitted: [], unavailable: [] } };
         return {};
       },
     };
     await listBulkRows(client, { userId: 'u1', orgIds: [] });
-    expect(docs.length).toBe(2); // 41 agents, batches of 40
+    expect(docs.length).toBe(3); // 41 agents in batches of 40, and the install's memory read
     for (const d of docs) expect(errorsOf(d)).toEqual([]);
+    expect(docs.some((d) => /installMemory/.test(d))).toBe(true);
   });
 
   it('a selection the schema does not have is caught (the check can fail)', () => {
