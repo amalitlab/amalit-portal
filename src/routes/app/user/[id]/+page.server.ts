@@ -46,7 +46,8 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
 
   if (!user) throw notFound();
 
-  const canAdminDelete = isPlatformAdmin(locals.user?.roles);
+  // portal#3646 item 9 (QAHZ a): never on the admin's own row; self-deletion stays at /app/account.
+  const canAdminDelete = isPlatformAdmin(locals.user?.roles) && user.id !== locals.user?.id;
   // A fixed boolean, never the query value: back from the fresh sign-in the deletion asked for (portal#3646).
   const reauthDelete = canAdminDelete && url?.searchParams.get('reauth') === 'delete';
   return { user, heldWorkers: await loadHeldWorkers(locals.token, user.id), canAdminDelete, reauthDelete };
@@ -75,6 +76,10 @@ export const actions: Actions = {
 
     const { user } = await gqlClient(locals.token).request<{ user: PublicUser | null }>(USER_PROFILE_QUERY, { ref: params.id });
     if (!user) throw notFound();
+
+    // The admin's own account is not deleted from here (QAHZ a): it is "another account" only by reference, and would
+    // need a reason and an audit record for an act the account page already owns. Refused before the form is read.
+    if (user.id === locals.user?.id) return refuse(403, adminDeleteStrings.errorOwnAccount());
 
     // The page rendered THIS account. A handle can be freed and held by someone else before the form is sent, so the
     // account the admin looked at is the only one this deletes (portal#3646).

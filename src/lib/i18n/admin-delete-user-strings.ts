@@ -62,6 +62,8 @@ export const adminDeleteStrings = {
     ),
   errorChanged: (): string =>
     t('user.admin-delete.error-changed', 'This page is out of date: the account under this reference has changed. Nothing was deleted. Reload the page and check who you are deleting.'),
+  errorOwnAccount: (): string =>
+    t('user.admin-delete.error-own-account', 'Your own account is deleted from your account page (/app/account), not from here. Nothing was deleted.'),
   errorGeneric: (): string => t('user.admin-delete.error-generic', 'Failed to delete the account'),
   deleted: (): string => t('user.admin-delete.deleted', 'The account is deleted.'),
 };
