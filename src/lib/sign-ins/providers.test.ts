@@ -82,7 +82,7 @@ describe('provider and step words', () => {
   });
 });
 
-import { signInLink, resultFrom, RESULT_CODES, resultText } from './providers';
+import { signInLink, resultFrom, RESULT_CODES, RESULT_PARAM, resultText, providerFrom } from './providers';
 
 describe('signInLink: the server page address, with the two parameters the portal adds and nothing else built', () => {
   it('adds the account being shown and the return target to the published address', () => {
@@ -108,6 +108,19 @@ describe('signInLink: the server page address, with the two parameters the porta
   });
 });
 
+describe('the contract with the server pages (amalit-server#9073, Return and Results)', () => {
+  it('the result comes back in `signIn`, with a capital I', () => {
+    expect(RESULT_PARAM).toBe('signIn');
+  });
+  it('the closed set is the nine codes the server sends, spelled as it spells them', () => {
+    expect([...RESULT_CODES]).toEqual(['connected', 'disconnected', 'account_mismatch', 'fresh_sign_in_required', 'not_connected', 'last_way_in', 'already_connected', 'provider_account_taken', 'failed']);
+  });
+  it('the provider comes back in lower case and is read into the portal word; anything else is none', () => {
+    expect([providerFrom('apple'), providerFrom('google'), providerFrom('github')]).toEqual(['APPLE', 'GOOGLE', 'GITHUB']);
+    for (const odd of [null, undefined, '', 'Apple', 'GOOGLE', 'gitlab', '<b>x</b>']) expect(providerFrom(odd as never)).toBeNull();
+  });
+});
+
 describe('resultFrom: the result a server page sends back, through a closed set', () => {
   it('knows each code in the set', () => {
     for (const code of RESULT_CODES) expect(resultFrom(code)).toBe(code);
@@ -123,12 +136,12 @@ describe('resultFrom: the result a server page sends back, through a closed set'
     expect(resultText('unknown', 'GOOGLE')).not.toMatch(/unknown/i);
   });
   it('with no provider the refusal reads without a name, and never says "this this provider"', () => {
-    expect(resultText('taken', null)).toBe('That account already signs in to another Amalit account. Sign in with it and delete that account, or disconnect it there, then add it here.');
-    expect(resultText('last-way', null)).toBe('That provider is the only way to sign in to this account, so it was not disconnected.');
+    expect(resultText('provider_account_taken', null)).toBe('That account already signs in to another Amalit account. Sign in with it and delete that account, or disconnect it there, then add it here.');
+    expect(resultText('last_way_in', null)).toBe('That provider is the only way to sign in to this account, so it was not disconnected.');
     for (const code of RESULT_CODES) expect(resultText(code, null)).not.toMatch(/this this|this provider/i);
   });
   it('a provider account on another Amalit account reads in the epic words and names no account', () => {
-    expect(resultText('taken', 'GOOGLE')).toBe(
+    expect(resultText('provider_account_taken', 'GOOGLE')).toBe(
       'This Google account already signs in to another Amalit account. Sign in with it and delete that account, or disconnect Google there, then add it here.');
   });
 });
