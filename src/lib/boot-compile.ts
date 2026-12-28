@@ -61,8 +61,8 @@ export function compileRefusalText(code: string | null | undefined, position: un
     case 'BOOT_PROMPT_INCLUDE_LITERAL_TEMPLATE':
       // amalit-server#9052: a literal node (record, chat message, or one a run wrote) holds template syntax the bind would render.
       lead = typeof position === 'number'
-        ? t('boot.compile.refused.literal-template-at', 'The included node at character {pos} is a literal node whose text holds template syntax, so it can’t be included as is and the prompt wasn’t built.', { pos: position })
-        : t('boot.compile.refused.literal-template', 'An included node is a literal node whose text holds template syntax, so it can’t be included as is and the prompt wasn’t built.');
+        ? t('boot.compile.refused.literal-template-at', 'The included node at character {pos} is a literal node whose text holds template syntax, so it can’t be included as is and the prompt wasn’t built. Take the braces out of the included text, or leave the include out.', { pos: position })
+        : t('boot.compile.refused.literal-template', 'An included node is a literal node whose text holds template syntax, so it can’t be included as is and the prompt wasn’t built. Take the braces out of the included text, or leave the include out.');
       break;
     default:
       lead = include(c, position) ?? t('boot.compile.refused.unknown', 'The prompt couldn’t be built. Try again.');
