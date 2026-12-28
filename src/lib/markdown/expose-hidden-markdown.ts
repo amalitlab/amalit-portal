@@ -45,9 +45,15 @@ export function exposeUnreferencedDefinitions(renderer: Marked, source: string):
         const match = this.rules.block.def.exec(src);
         if (!match) return false;
         const label = keyOf(match[1]);
-        if (!used.has(label) || kept.has(label)) return undefined;
-        kept.add(label);
-        return false;
+        if (used.has(label) && !kept.has(label)) {
+          kept.add(label);
+          return false;
+        }
+        // Shown as written, as a block of its own (the renderer's `html` rule writes a block's source out as text). Left
+        // to the paragraph rule it would join the paragraph before it, and a definition on the next line would be
+        // folded into that paragraph too and stop working; its `[u]` would also turn into a link to the first address.
+        // The tokenizer's declared result is a definition; an html token takes its place for this one definition.
+        return { type: 'html', block: true, raw: match[0], text: match[0], pre: false } as unknown as Tokens.Def;
       },
     },
   });

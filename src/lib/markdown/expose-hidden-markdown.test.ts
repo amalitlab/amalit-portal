@@ -116,6 +116,18 @@ describe('a link definition no link refers to is shown, wherever it sits', () =>
     expect(html).toContain('SECONDDEF');
   });
 
+  it('a shown repeat is text all through: its label is not a link to the first address', () => {
+    const html = show('[u]\n\n[u]: https://example.com/first\n\n[u]: https://example.com/second "AGAIN"');
+    expect(html).toContain('[u]: https://example.com/second');
+    expect(html.match(/<a href="https:\/\/example.com\/first">/g)).toHaveLength(1);
+  });
+
+  it('a shown repeat does not swallow the definition on the next line', () => {
+    const html = show('[a] and [b]\n\n[a]: https://example.com/a1\n[a]: https://example.com/a2 "REPEAT"\n[b]: https://example.com/b');
+    expect(html).toContain('REPEAT');
+    expect(html).toContain('<a href="https://example.com/b">b</a>');
+  });
+
   it('matches a label without regard to case or spacing', () => {
     const html = show('see [Some  Label]\n\n[some label]: https://example.com/s');
     expect(html).toContain('<a href="https://example.com/s">');
