@@ -14,6 +14,7 @@
     hiddenOnlyNotice,
     countLabel,
     kindColors,
+    fmt,
     labelsDrawn,
     outOfSetNotice,
     parseGraphRoute,
@@ -170,7 +171,6 @@
     if (hadFocus) void tick().then(() => { if (!destroyed && container?.isConnected) container.focus(); });
   }
 
-  const fmt = (n: number) => n.toLocaleString('en-US');
 
   /** Labels cost a draw per node: only while at most LABEL_BUDGET nodes are inside the view. */
   function updateLabels() {

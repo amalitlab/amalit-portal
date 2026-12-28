@@ -51,7 +51,7 @@ export function routeEdges(route: GraphRoute): Array<{ from: string; to: string 
   return route.edges.map(([a, b]) => ({ from: route.nodes[a]!.id, to: route.nodes[b]!.id }));
 }
 
-const fmt = (n: number) => n.toLocaleString('en-US');
+export const fmt = (n: number) => n.toLocaleString('en-US');
 
 /** One sentence per cause. `nodes` and `edges` are cut independently, so a links-only cut says nothing about nodes. */
 export function cutNotices(route: GraphRoute): string[] {
@@ -68,11 +68,10 @@ export function outOfSetNotice(limit: number, cut: boolean): string {
   return t('graph.out-of-set', 'That node is not among the {count} most recently changed, so the graph does not show it.', { count: fmt(limit) });
 }
 
-const fmtInt = (n: number) => n.toLocaleString('en-US');
 /** "1 link", "2 links": the singular for exactly one. */
 export function countLabel(n: number, what: 'node' | 'link'): string {
-  if (what === 'node') return n === 1 ? t('graph.count.node', '{count} node', { count: fmtInt(n) }) : t('graph.count.nodes', '{count} nodes', { count: fmtInt(n) });
-  return n === 1 ? t('graph.count.link', '{count} link', { count: fmtInt(n) }) : t('graph.count.links', '{count} links', { count: fmtInt(n) });
+  if (what === 'node') return n === 1 ? t('graph.count.node', '{count} node', { count: fmt(n) }) : t('graph.count.nodes', '{count} nodes', { count: fmt(n) });
+  return n === 1 ? t('graph.count.link', '{count} link', { count: fmt(n) }) : t('graph.count.links', '{count} links', { count: fmt(n) });
 }
 
 const PALETTE = ['#58a6ff', '#3fb950', '#d29922', '#bc8cff', '#f97583', '#56d4dd', '#f0883e', '#a5a5ff'];
