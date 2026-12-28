@@ -65,6 +65,8 @@ export function renderChatMarkdown(source: string, opts: { breaks?: boolean; sho
           return token.block ? `<p>${written.replace(/\n/g, '<br>')}</p>\n` : written;
         },
         image: (token) => escapeText(token.raw),
+        // A task-list box is an <input>, which the sanitizer removes: `- [x]` and `- [ ]` would both read as plain items.
+        checkbox: (token) => (token.checked ? '[x] ' : '[ ] '),
       },
     });
     exposeUnreferencedDefinitions(renderer, source);

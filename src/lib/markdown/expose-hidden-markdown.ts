@@ -36,12 +36,18 @@ function labelsLinkedTo(renderer: Marked, source: string): Set<string> {
  */
 export function exposeUnreferencedDefinitions(renderer: Marked, source: string): void {
   const used = labelsLinkedTo(renderer, source);
+  // A label can be defined more than once; the first definition is the one a link takes and the rest render as
+  // nothing, so only the first of a used label stays a definition.
+  const kept = new Set<string>();
   renderer.use({
     tokenizer: {
       def(src: string) {
         const match = this.rules.block.def.exec(src);
-        if (!match || used.has(keyOf(match[1]))) return false;
-        return undefined;
+        if (!match) return false;
+        const label = keyOf(match[1]);
+        if (!used.has(label) || kept.has(label)) return undefined;
+        kept.add(label);
+        return false;
       },
     },
   });

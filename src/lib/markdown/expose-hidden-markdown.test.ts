@@ -59,6 +59,15 @@ describe('showHidden: text the author typed is never dropped', () => {
   });
 });
 
+describe('a task-list box shows as the characters written', () => {
+  it('keeps done and not done apart', () => {
+    const html = show('- [x] done\n- [ ] open');
+    expect(html).toContain('[x] done');
+    expect(html).toContain('[ ] open');
+    expect(html).not.toContain('<input');
+  });
+});
+
 describe('a link definition no link refers to is shown, wherever it sits', () => {
   it('in a code span: the span is not a use', () => {
     const html = show('see `[c]` here\n\n[c]: http://x.example "SECRET"');
@@ -99,6 +108,12 @@ describe('a link definition no link refers to is shown, wherever it sits', () =>
   it('not when an inline link only has the same words as the label', () => {
     const html = show('[d](https://example.com/inline)\n\n[d]: https://example.com/def "SAMEWORDS"');
     expect(html).toContain('SAMEWORDS');
+  });
+
+  it('a second definition of a used label is shown: only the first is the one a link takes', () => {
+    const html = show('[d]\n\n[d]: https://example.com/first\n[d]: https://example.com/second "SECONDDEF"');
+    expect(html).toContain('<a href="https://example.com/first">');
+    expect(html).toContain('SECONDDEF');
   });
 
   it('matches a label without regard to case or spacing', () => {
