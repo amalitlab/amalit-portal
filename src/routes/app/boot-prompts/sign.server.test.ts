@@ -2,18 +2,21 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const calls: string[] = [];
+const signVars: Array<Record<string, unknown>> = [];
+let ceremonyUrl = 'https://ceremony.example/s/1';
 vi.mock('$lib/server/api', () => ({
   gqlClient: () => ({
-    request: async (doc: string) => {
+    request: async (doc: string, vars: Record<string, unknown> = {}) => {
       if (/query Me\b/.test(doc) || /me\s*\{/.test(doc)) return { me: { id: 'u1' } };
       if (/organizations/.test(doc)) return { organizations: { total: 0, items: [] } };
       calls.push(/requestNodeSignature/.test(doc) ? 'sign' : 'other');
-      return { requestNodeSignature: { ceremonyUrl: 'https://ceremony.example/s/1' } };
+      if (/requestNodeSignature/.test(doc)) signVars.push(vars);
+      return { requestNodeSignature: { ceremonyUrl } };
     },
   }),
 }));
 vi.mock('$lib/server/signing-capability', () => ({ deploymentOffersSigning: async () => true }));
-vi.mock('$lib/ceremony-origin', () => ({ ceremonyOrigin: () => 'https://ceremony.example', pinCeremonyUrl: (u: string) => u }));
+vi.mock('$lib/ceremony-origin', async () => ({ ...(await vi.importActual<object>('$lib/ceremony-origin')), ceremonyOrigin: () => 'https://ceremony.example' }));
 vi.mock('$lib/server/boot-bulk', () => ({
   listBulkRows: async () => ({ complete: true, rows: [
     { key: 'agent:a1', leftOut: null, compiled: { id: 'n1' } },
@@ -32,7 +35,7 @@ const post = async (fields: Record<string, string>) => {
   }
 };
 
-beforeEach(() => { calls.length = 0; });
+beforeEach(() => { calls.length = 0; signVars.length = 0; ceremonyUrl = 'https://ceremony.example/s/1'; });
 
 describe('sign', () => {
   it('a node that is not the row\'s own prompt asks for nothing', async () => {
@@ -53,5 +56,12 @@ describe('sign', () => {
     const r = await post({ key: 'agent:a1', nodeId: 'n1', revision: '4' });
     expect(r).toMatchObject({ status: 303, location: 'https://ceremony.example/s/1' });
     expect(calls.filter((c) => c === 'sign')).toHaveLength(1);
+    expect(signVars).toEqual([{ nodeRef: 'n1', expectedRevision: 4 }]);
+  });
+  it('a ceremony link on another origin is a failed request, never a redirect', async () => {
+    ceremonyUrl = 'https://evil.example/s/1';
+    const r = await post({ key: 'agent:a1', nodeId: 'n1', revision: '4' });
+    expect(r).toMatchObject({ status: 400 });
+    expect(r).not.toMatchObject({ location: expect.anything() });
   });
 });
