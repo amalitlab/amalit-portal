@@ -44,6 +44,24 @@
 
   const kindLabel = (r: BulkRow) => (r.kind === 'agent' ? t('boot.bulk.kind.agent', 'Agent') : r.kind === 'app' ? t('boot.bulk.kind.app', 'App install') : t('boot.bulk.kind.worker', 'Worker'));
   const nameOf = (r: { agent: { name: string }; app: { name: string } | null; worker: { name: string } | null }) => r.worker?.name ?? r.agent.name;
+  const nameOfKey = (key: string): string => {
+    const r = rows.find((x) => x.key === key);
+    return r ? nameOf(r) : key;
+  };
+  const STATE_WORDS: Record<RowOutcome['state'], () => string> = {
+    built: () => t('boot.bulk.sum.built', 'built'),
+    'no-change': () => t('boot.bulk.sum.no-change', 'no change'),
+    approved: () => t('boot.bulk.sum.approved', 'approved'),
+    refused: () => t('boot.bulk.sum.refused', 'refused'),
+    skipped: () => t('boot.bulk.sum.skipped', 'skipped'),
+    changed: () => t('boot.bulk.sum.changed', 'changed after review'),
+    unconfirmed: () => t('boot.bulk.sum.unconfirmed', 'not confirmed'),
+  };
+  const summaryLine = $derived.by(() => {
+    const counts = new Map<string, number>();
+    for (const o of outcomes.values()) counts.set(o.state, (counts.get(o.state) ?? 0) + 1);
+    return [...counts].map(([st, n]) => `${n} ${STATE_WORDS[st as RowOutcome['state']]()}`).join(', ');
+  });
   const resultText = (r: BulkRow): string => outcomes.get(r.key)?.text ?? '';
 
   function toggle(key: string, on: boolean) {
@@ -96,6 +114,18 @@
   <LiveRegion data-testid="boot-bulk-status">
     {#if error}
       <div class="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-200" data-testid="boot-bulk-error">{error}</div>
+    {/if}
+    {#if outcomes.size > 0}
+      <!-- portal#3711 (QA): the answer for every row, in the live region, where a narrow screen and a screen reader both reach it. The Result
+           column stays as the per-row place; this is a short report, not a second list to work from. -->
+      <div class="rounded-lg border border-zinc-300 bg-zinc-50 px-4 py-3 text-sm text-zinc-800 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200" data-testid="boot-bulk-summary">
+        <p class="font-medium">{summaryLine}</p>
+        <ul class="mt-2 space-y-1">
+          {#each [...outcomes.values()] as o (o.key)}
+            <li data-testid="boot-bulk-summary-item" data-state={o.state}><span class="font-medium">{nameOfKey(o.key)}</span>: {o.text}</li>
+          {/each}
+        </ul>
+      </div>
     {/if}
     {#if !data.complete}
       <div class="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-100" data-testid="boot-bulk-incomplete">

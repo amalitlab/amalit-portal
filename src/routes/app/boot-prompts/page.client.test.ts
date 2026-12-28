@@ -66,6 +66,13 @@ describe('results', () => {
     const m = await mount({ rows: ['a', 'b', 'c', 'd', 'e'].map((i) => row(i, 'never')) }, { outcomes });
     const got = [...m.target.querySelectorAll('[data-testid=boot-bulk-result]')].map((e) => e.getAttribute('data-state'));
     expect(got).toEqual(['approved', 'refused', 'changed', 'no-change', 'skipped']);
+    // QA: the same answers are in the live region, by name, whatever the table's Result column shows.
+    const region = m.target.querySelector('[data-testid=boot-bulk-status]')!;
+    const items = [...region.querySelectorAll('[data-testid=boot-bulk-summary-item]')];
+    expect(items.map((i) => i.getAttribute('data-state'))).toEqual(got);
+    expect(items[1]!.textContent).toContain('Agent b');
+    expect(items[1]!.textContent).toContain('Only whoever manages this Agent');
+    expect(region.querySelector('[data-testid=boot-bulk-summary] p')!.textContent).toBe('1 approved, 1 refused, 1 changed after review, 1 no change, 1 skipped');
   });
 });
 
