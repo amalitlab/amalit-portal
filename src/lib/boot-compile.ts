@@ -42,7 +42,7 @@ export function compileRefusalText(code: string | null | undefined, position: un
   const c = code ?? '';
   if (c === 'CONFLICT') return t('boot.compile.conflict', 'The prompt couldn’t be built right now. Try again.');
   const typed = ['BOOT_PROMPT_COMPILE_NOT_PERMITTED', 'BOOT_PROMPT_NO_SOURCE', 'BOOT_PROMPT_SOURCE_INVALID', 'BOOT_PROMPT_NODE_TYPE', 'BOOT_PROMPT_TARGET_RETIRED', 'BOOT_PROMPT_GRANT_REQUIRED', 'BOOT_PROMPT_COMPILE_LIMIT_EXCEEDED'];
-  if (!typed.includes(c) && !['MALFORMED', 'UNAVAILABLE', 'RETIRED', 'REVISION_UNAVAILABLE', 'SOURCE_DISALLOWED', 'CYCLE', 'TOO_DEEP'].some(tail => c === `BOOT_PROMPT_INCLUDE_${tail}`)) return t('boot.compile.unknown-outcome', 'Couldn’t confirm whether the prompt was built. Reload the page to check before trying again.');
+  if (!typed.includes(c) && !['MALFORMED', 'UNAVAILABLE', 'RETIRED', 'REVISION_UNAVAILABLE', 'SOURCE_DISALLOWED', 'CYCLE', 'TOO_DEEP', 'LITERAL_TEMPLATE'].some(tail => c === `BOOT_PROMPT_INCLUDE_${tail}`)) return t('boot.compile.unknown-outcome', 'Couldn’t confirm whether the prompt was built. Reload the page to check before trying again.');
   let lead: string;
   switch (c) {
     case 'BOOT_PROMPT_COMPILE_NOT_PERMITTED':
@@ -58,6 +58,12 @@ export function compileRefusalText(code: string | null | undefined, position: un
       lead = t('boot.compile.refused.grant-required', 'An include in the source needs a grant that this {level} doesn’t have.', { level }); break;
     case 'BOOT_PROMPT_COMPILE_LIMIT_EXCEEDED':
       lead = t('boot.compile.refused.limit', 'The source includes too much to build in one go.'); break;
+    case 'BOOT_PROMPT_INCLUDE_LITERAL_TEMPLATE':
+      // amalit-server#9052: a literal node (record, chat message, or one a run wrote) holds template syntax the bind would render.
+      lead = typeof position === 'number'
+        ? t('boot.compile.refused.literal-template-at', 'The included node at character {pos} is a literal node whose text holds template syntax, so it can’t be included as is and the prompt wasn’t built.', { pos: position })
+        : t('boot.compile.refused.literal-template', 'An included node is a literal node whose text holds template syntax, so it can’t be included as is and the prompt wasn’t built.');
+      break;
     default:
       lead = include(c, position) ?? t('boot.compile.refused.unknown', 'The prompt couldn’t be built. Try again.');
   }
