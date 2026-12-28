@@ -14,9 +14,11 @@ const bulk = {
 };
 vi.mock('$lib/server/boot-bulk', () => ({ ...bulk, TooManyRowsError, get default() { return bulk; } }));
 let meFails = false;
+let meError: unknown = null;
 vi.mock('$lib/server/api', () => ({
   gqlClient: () => ({
     request: async (doc: string) => {
+      if (meError) throw meError;
       if (meFails) throw new Error('server down');
       if (/organizations/.test(doc)) return { organizations: { total: 0, items: [] } };
       return { me: { id: 'u1' } };
@@ -37,10 +39,33 @@ const run = async (name: 'compile' | 'review' | 'approve', fd: FormData, token: 
 
 beforeEach(() => {
   meFails = false;
+  meError = null;
   Object.values(bulk).forEach((f) => f.mockClear());
 });
 
 describe('actions', () => {
+  it('the review answer carries each prompt\'s kind, App and worker to the page, and the diff only for one that was approved before', async () => {
+    const row = (kind: string) => ({ kind, agent: { id: 'a1', urn: null, name: 'Agent a' }, app: kind === 'agent' ? null : { id: 'p1', urn: null, name: 'App one' }, worker: kind === 'worker' ? { id: 'w1', urn: null, name: 'Worker' } : null, compiled: { urn: 'hrn:node:example.com:boot:n' } });
+    bulk.reviewRows.mockResolvedValueOnce({
+      entries: [
+        { key: 'agent:a1', row: row('agent'), nodeId: 'n1', revision: 4, approvedRevision: null, before: null, beforeUnreadable: false, after: 'whole' },
+        { key: 'app:p1:a1', row: row('app'), nodeId: 'n2', revision: 5, approvedRevision: 3, before: 'old', beforeUnreadable: false, after: 'new' },
+      ],
+      skipped: [],
+    } as never);
+    const r = (await run('review', form([['key', 'agent:a1']]))) as { review: Array<Record<string, unknown>> };
+    expect(r.review.map((x) => [x.key, x.kind])).toEqual([['agent:a1', 'agent'], ['app:p1:a1', 'app']]);
+    expect(r.review[1]).toMatchObject({ app: { name: 'App one' }, approvedRevision: 3, diff: { state: 'diff', changed: true } });
+    expect(r.review[0]).toMatchObject({ diff: null, text: 'whole' });
+  });
+
+  it('a rejected token (UNAUTHENTICATED) is a signed-out session, not an unreachable server', async () => {
+    meError = Object.assign(new Error('x'), { response: { errors: [{ message: 'no', extensions: { code: 'UNAUTHENTICATED' } }] } });
+    expect(await run('compile', form([['key', 'agent:a1']]))).toMatchObject({ status: 401 });
+    const { load } = await import('./+page.server');
+    await expect((load as any)({ locals: { token: 't' } })).rejects.toMatchObject({ status: 303 });
+  });
+
   it('compile with nothing selected asks for a selection and sends nothing', async () => {
     expect(await run('compile', form([]))).toMatchObject({ status: 400 });
     expect(bulk.compileRows).not.toHaveBeenCalled();

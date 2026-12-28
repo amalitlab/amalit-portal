@@ -63,7 +63,7 @@ export const BULK_WORKERS = /* GraphQL */ `
 `;
 export const BULK_NODES = /* GraphQL */ `
   query BulkNodes($refs: [ID!]) {
-    nodeBatch(refs: $refs) { omitted unavailable nodes { id urn loc revision approvalStatus { state approval { revision } } } }
+    nodeBatch(refs: $refs) { omitted unavailable nodes { id memoryId urn loc revision approvalStatus { state approval { revision } } } }
   }
 `;
 /** Raw: the compiled text as written, never rendered. */
@@ -127,7 +127,29 @@ async function managedAgents(client: BulkClient, userId: string, agentIds: strin
   return { managed, complete };
 }
 
-type ListedNode = { id: string; urn: string | null; loc: string; revision: number; approvalStatus: { state: string; approval: { revision: number } | null } | null };
+/**
+ * The memory an install's compiled prompt lives in (`installMemory`), one aliased read per 30 installs, never one request per install.
+ * A node an install or worker points at must live there: a pointer at any other node (another Agent's prompt, or anything else the
+ * loc happens to match) is left out, however that node came to be named. An install whose memory cannot be read is unknown, never assumed.
+ */
+async function readInstallMemories(client: BulkClient, pairs: Array<{ app: string; agent: string }>): Promise<{ byPair: Map<string, string | null>; complete: boolean }> {
+  const byPair = new Map<string, string | null>();
+  let complete = true;
+  const unique = [...new Map(pairs.map((p) => [`${p.app}:${p.agent}`, p])).values()];
+  for (let i = 0; i < unique.length; i += 30) {
+    const chunk = unique.slice(i, i + 30);
+    const doc = `query BulkInstallMemory(${chunk.map((_, j) => `$a${j}: String!, $g${j}: String!`).join(', ')}) { ${chunk.map((_, j) => `m${j}: installMemory(appRef: $a${j}, agentRef: $g${j}) { id }`).join(' ')} }`;
+    try {
+      const data = await client.request(doc, Object.fromEntries(chunk.flatMap((p, j) => [[`a${j}`, p.app], [`g${j}`, p.agent]])));
+      chunk.forEach((p, j) => byPair.set(`${p.app}:${p.agent}`, data?.[`m${j}`]?.id ?? null));
+    } catch {
+      complete = false;
+    }
+  }
+  return { byPair, complete };
+}
+
+type ListedNode = { id: string; memoryId: string | null; urn: string | null; loc: string; revision: number; approvalStatus: { state: string; approval: { revision: number } | null } | null };
 
 async function readNodes(client: BulkClient, refs: string[]): Promise<{ byId: Map<string, ListedNode>; complete: boolean }> {
   const byId = new Map<string, ListedNode>();
@@ -202,6 +224,14 @@ export async function listBulkRows(client: BulkClient, scope: BulkScope): Promis
 
   const nodes = await readNodes(client, [...new Set(drafts.map((d) => d.pointer!))]);
   note(nodes.complete);
+  const installMemory = await readInstallMemories(client, drafts.filter((d) => d.kind !== 'agent' && d.app && d.agent.id).map((d) => ({ app: d.app!.id, agent: d.agent.id })));
+  note(installMemory.complete);
+  // An install's or worker's prompt lives in the install's memory. An Agent's own row is judged by its loc and the sharing rule above.
+  const livesInOwnMemory = (d: { kind: BulkKind; app: { id: string } | null; agent: { id: string } }, n: ListedNode): boolean => {
+    if (d.kind === 'agent') return true;
+    const memory = d.app && d.agent.id ? installMemory.byPair.get(`${d.app.id}:${d.agent.id}`) : null;
+    return !!memory && n.memoryId === memory;
+  };
   const rows: BulkRow[] = [];
   for (const d of drafts) {
     const n = nodes.byId.get(d.pointer!) ?? null;
@@ -211,7 +241,7 @@ export async function listBulkRows(client: BulkClient, scope: BulkScope): Promis
     rows.push({
       ...row,
       compiled: { id: n.id, urn: n.urn, loc: n.loc, revision: n.revision, approval: approvalOf(n.approvalStatus?.state), approvedRevision: n.approvalStatus?.approval?.revision ?? null },
-      leftOut: n.loc !== compiledLoc(row.kind as BulkKind, workerId) ? 'pointer-elsewhere' : shared(d) ? 'pointer-shared' : null,
+      leftOut: n.loc !== compiledLoc(row.kind as BulkKind, workerId) ? 'pointer-elsewhere' : shared(d) ? 'pointer-shared' : !livesInOwnMemory(d, n) ? 'pointer-elsewhere' : null,
     });
   }
   return { rows, complete };

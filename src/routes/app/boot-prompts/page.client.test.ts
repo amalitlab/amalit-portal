@@ -164,6 +164,17 @@ describe('portal#3714: selection and the filter', () => {
   });
 });
 
+describe('portal#3714: select all keeps what the search hides', () => {
+  it('a hidden pick survives "Select all not approved", and the shown rows come in table order', async () => {
+    const m = await mount({ rows: [named('a', 'Alpha'), named('b', 'Beta'), named('c', 'Alphonse')] });
+    await click(boxes(m).find((b) => b.getAttribute('aria-label')!.includes('Beta'))!);
+    await filterTo(m, 'Alp');
+    await click(m.target.querySelector('[data-testid=boot-bulk-select-unapproved]')!);
+    expect(sent(m)).toEqual(['agent:b', 'agent:a', 'agent:c']);
+    expect(m.target.querySelector('[data-testid=boot-bulk-count]')!.textContent).toContain('1 not shown');
+  });
+});
+
 describe('portal#3714: the review step', () => {
   const item = (key: string, over: Record<string, unknown> = {}) => ({
     key, nodeId: `n-${key}`, revision: 4, approvedRevision: null, beforeUnreadable: false, kind: 'agent',

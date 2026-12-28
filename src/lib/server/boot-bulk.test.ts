@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { TooManyRowsError, approveRows, compileRows, listBulkRows, reviewRows, type BulkScope } from './boot-bulk';
 
 type Approval = { revision: number } | null;
-interface FakeNode { id: string; urn: string; loc: string; revision: number; content: string; state: string; approval: Approval; approvedContent: string | null }
+interface FakeNode { id: string; memoryId: string; urn: string; loc: string; revision: number; content: string; state: string; approval: Approval; approvedContent: string | null }
 interface World {
   agents: Array<{ id: string; name: string; org: string | null; pointer: string | null; manage: boolean }>;
   apps: Array<{ id: string; name: string; manages: boolean; installs: Array<{ agent: string; pointer: string | null }> }>;
@@ -23,11 +23,13 @@ interface World {
   onApprove?: (vars: Record<string, unknown>) => void;
   /** Makes the review read of a node fail. */
   reviewFails?: boolean;
+  installMemoryFails?: boolean;
+  noInstallMemory?: Set<string>;
 }
 
 const SCOPE: BulkScope = { userId: 'u1', orgIds: ['org1'] };
-const node = (id: string, loc: string, revision: number, state: string, approvedRev: number | null, content = `text of ${id} r${revision}`): FakeNode => ({
-  id, urn: `hrn:node:example.com:boot:${id}`, loc, revision, content, state, approval: approvedRev === null ? null : { revision: approvedRev },
+const node = (id: string, loc: string, revision: number, state: string, approvedRev: number | null, content = `text of ${id} r${revision}`, memoryId = `m:${id}`): FakeNode => ({
+  id, memoryId, urn: `hrn:node:example.com:boot:${id}`, loc, revision, content, state, approval: approvedRev === null ? null : { revision: approvedRev },
   approvedContent: approvedRev === null ? null : `text of ${id} r${approvedRev}`,
 });
 
@@ -61,7 +63,16 @@ const client = {
       }
       case 'BulkWorkers': {
         const all = world.workers[vars.appRef as string] ?? [];
-        return { workers: { total: all.length, items: all.map((w) => ({ id: w.id, urn: `hrn:worker:example.com:${w.id}`, name: w.name, agent: { id: w.agent }, bootPromptRef: w.pointer, bootPromptServe: null })) } };
+        return { workers: { total: all.length, items: all.map((w) => ({ id: w.id, urn: `hrn:worker:example.com:${w.id}`, name: w.name, agent: { id: w.agent, bootPromptRef: world.agents.find((a) => a.id === w.agent)?.pointer ?? null }, bootPromptRef: w.pointer, bootPromptServe: null })) } };
+      }
+      case 'BulkInstallMemory': {
+        if (world.installMemoryFails) throw new Error('install memory read failed');
+        const out: Record<string, unknown> = {};
+        Object.keys(vars).filter((k) => /^a\d+$/.test(k)).forEach((k) => {
+          const i = k.slice(1);
+          out[`m${i}`] = world.noInstallMemory?.has(`${vars[`a${i}`]}:${vars[`g${i}`]}`) ? null : { id: `im:${vars[`a${i}`]}:${vars[`g${i}`]}` };
+        });
+        return out;
       }
       case 'BulkAccess': {
         const out: Record<string, unknown> = {};
@@ -75,7 +86,7 @@ const client = {
         const refs = vars.refs as string[];
         const nodes = refs.map((r) => world.nodes.get(r)).filter(Boolean) as FakeNode[];
         return { nodeBatch: { omitted: [], unavailable: refs.filter((r) => !world.nodes.has(r)), nodes: nodes.map((n) => ({
-          id: n.id, urn: n.urn, loc: n.loc, revision: n.revision, approvalStatus: { state: n.state, approval: n.approval },
+          id: n.id, memoryId: n.memoryId, urn: n.urn, loc: n.loc, revision: n.revision, approvalStatus: { state: n.state, approval: n.approval },
         })) } };
       }
       case 'BulkReview': {
@@ -173,9 +184,9 @@ describe('listBulkRows', () => {
     world.apps.push({ id: 'p1', name: 'App one', manages: true, installs: [{ agent: 'a1', pointer: 'pn1' }] });
     world.apps.push({ id: 'p2', name: 'App two', manages: false, installs: [{ agent: 'a1', pointer: 'pn2' }] });
     world.workers.p1 = [{ id: 'w1', name: 'Worker one', agent: 'a1', pointer: 'wn1' }, { id: 'w2', name: 'No custom prompt', agent: 'a1', pointer: null }];
-    world.nodes.set('pn1', node('pn1', 'boot:compiled', 3, 'NOT_APPROVED', null));
-    world.nodes.set('pn2', node('pn2', 'boot:compiled', 3, 'NOT_APPROVED', null));
-    world.nodes.set('wn1', node('wn1', 'boot:workers:w1:compiled', 2, 'NOT_APPROVED', null));
+    world.nodes.set('pn1', node('pn1', 'boot:compiled', 3, 'NOT_APPROVED', null, undefined, 'im:p1:a1'));
+    world.nodes.set('pn2', node('pn2', 'boot:compiled', 3, 'NOT_APPROVED', null, undefined, 'im:p2:a1'));
+    world.nodes.set('wn1', node('wn1', 'boot:workers:w1:compiled', 2, 'NOT_APPROVED', null, undefined, 'im:p1:a1'));
     const { rows } = await listBulkRows(client, SCOPE);
     expect(rows.map((r) => r.key).sort()).toEqual(['app:p1:a1', 'worker:p1:w1']);
   });
@@ -186,7 +197,7 @@ describe('compileRows', () => {
     seedAgents();
     world.apps.push({ id: 'p1', name: 'App one', manages: true, installs: [] });
     world.workers.p1 = [{ id: 'w1', name: 'Worker one', agent: 'a1', pointer: 'wn1' }];
-    world.nodes.set('wn1', node('wn1', 'boot:workers:w1:compiled', 2, 'NOT_APPROVED', null));
+    world.nodes.set('wn1', node('wn1', 'boot:workers:w1:compiled', 2, 'NOT_APPROVED', null, undefined, 'im:p1:a1'));
     const out = await compileRows(client, SCOPE, ['agent:a1', 'worker:p1:w1']);
     expect(out.map((o) => o.state)).toEqual(['built', 'built']);
     const compiles = world.calls.filter((c) => c.op.startsWith('BulkCompile'));
@@ -436,11 +447,52 @@ describe('review findings on #3713 (portal#3714)', () => {
     expect(world.calls).toEqual([]);
   });
 
-  it('a failed list read is not a refusal of the count: it throws something else', async () => {
+  it('a failed list read is an incomplete list, not a refusal of the count', async () => {
     seedAgents();
     const down = { request: async () => { throw new Error('down'); } };
     const r = await listBulkRows(down, SCOPE);
     expect(r).toMatchObject({ rows: [], complete: false });
+  });
+
+  it('the worker half: a worker whose pointer names its own Agent\'s node is left out, with no install of that Agent in the App', async () => {
+    world.agents.push({ id: 'z1', name: 'Far agent', org: 'org-elsewhere', pointer: 'nz', manage: false });
+    world.apps.push({ id: 'p1', name: 'App one', manages: true, installs: [] });
+    world.workers.p1 = [{ id: 'w1', name: 'Worker one', agent: 'z1', pointer: 'nz' }];
+    world.nodes.set('nz', node('nz', 'boot:workers:w1:compiled', 3, 'NOT_APPROVED', null, undefined, 'im:p1:z1'));
+    const { rows } = await listBulkRows(client, SCOPE);
+    expect(rows.find((r) => r.key === 'worker:p1:w1')).toMatchObject({ leftOut: 'pointer-shared' });
+  });
+
+  it('an install whose pointer names a third Agent\'s node, one nothing else here knows, is left out because it is not in the install\'s own memory', async () => {
+    world.agents.push({ id: 'a1', name: 'A1', org: 'org1', pointer: null, manage: false });
+    world.apps.push({ id: 'p1', name: 'App one', manages: true, installs: [{ agent: 'a1', pointer: 'third' }] });
+    world.nodes.set('third', node('third', 'boot:compiled', 3, 'NOT_APPROVED', null, undefined, 'system-memory-of-some-other-agent'));
+    const { rows } = await listBulkRows(client, SCOPE);
+    expect(rows.find((r) => r.key === 'app:p1:a1')).toMatchObject({ leftOut: 'pointer-elsewhere' });
+    const [o] = await compileRows(client, SCOPE, ['app:p1:a1']);
+    expect(o).toMatchObject({ state: 'skipped' });
+    expect(world.calls.some((c) => c.op === 'BulkCompileApp')).toBe(false);
+  });
+
+  it('an install whose memory cannot be read is left out, and the list says it may be short', async () => {
+    world.agents.push({ id: 'a1', name: 'A1', org: 'org1', pointer: null, manage: false });
+    world.apps.push({ id: 'p1', name: 'App one', manages: true, installs: [{ agent: 'a1', pointer: 'pn1' }] });
+    world.nodes.set('pn1', node('pn1', 'boot:compiled', 3, 'NOT_APPROVED', null, undefined, 'im:p1:a1'));
+    world.installMemoryFails = true;
+    const down = await listBulkRows(client, SCOPE);
+    expect(down.rows.find((r) => r.key === 'app:p1:a1')).toMatchObject({ leftOut: 'pointer-elsewhere' });
+    expect(down.complete).toBe(false);
+    world.installMemoryFails = false;
+    world.noInstallMemory = new Set(['p1:a1']);
+    expect((await listBulkRows(client, SCOPE)).rows.find((r) => r.key === 'app:p1:a1')).toMatchObject({ leftOut: 'pointer-elsewhere' });
+  });
+
+  it('the Agent\'s pointer being unreadable does not open the rule: the memory check still holds', async () => {
+    world.agents.push({ id: 'a1', name: 'A1', org: 'org1', pointer: null, manage: false });
+    world.apps.push({ id: 'p1', name: 'App one', manages: true, installs: [{ agent: 'a1', pointer: 'n9' }] });
+    world.nodes.set('n9', node('n9', 'boot:compiled', 3, 'NOT_APPROVED', null)); // the Agent's own node (its pointer reads as null here)
+    const { rows } = await listBulkRows(client, SCOPE);
+    expect(rows.find((r) => r.key === 'app:p1:a1')).toMatchObject({ leftOut: 'pointer-elsewhere' });
   });
 
   it('a review read that fails says it was not read, never "unconfirmed"', async () => {

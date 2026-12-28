@@ -39,8 +39,9 @@ async function scopeOf(token: string | null | undefined): Promise<BulkScope | 's
     if (!me.me?.id) return 'signed-out';
     const orgs = await fetchAllItems<{ id: string }>(client, ORGANIZATIONS_NAV_QUERY, 'organizations');
     return { userId: me.me.id, orgIds: orgs.map((o) => o.id) };
-  } catch {
-    return 'failed';
+  } catch (e) {
+    // A token the server rejects is a signed-out session; anything else is a server that could not be asked.
+    return extractGqlErrorCode(e) === 'UNAUTHENTICATED' ? 'signed-out' : 'failed';
   }
 }
 

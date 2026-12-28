@@ -86,11 +86,15 @@
       capped = false;
     }
   }
-  /** The rows the search shows now, across every page of the table. */
-  const shownKeys = (): Set<string> => new Set(table.getFilteredRowModel().rows.map((r) => r.original.key));
+  /** The rows the search shows now, across every page of the table, in the table's own order. */
+  const shownRows = (): BulkRow[] => table.getFilteredRowModel().rows.map((r) => r.original);
+  const shownKeys = (): Set<string> => new Set(shownRows().map((r) => r.key));
   const selectNotApproved = () => {
-    const shown = shownKeys();
-    const all = offered.filter((r) => shown.has(r.key) && r.compiled!.approval !== 'approved').map((r) => r.key);
+    const eligible = new Set(offered.filter((r) => r.compiled!.approval !== 'approved').map((r) => r.key));
+    const shown = shownRows().filter((r) => eligible.has(r.key)).map((r) => r.key);
+    // What the search hides stays picked; the shown rows are added after it, up to the most one request may carry.
+    const hidden = picked.filter((k) => !shownKeys().has(k));
+    const all = [...hidden, ...shown.filter((k) => !hidden.includes(k))];
     capped = all.length > data.maxSelected;
     selected = all.slice(0, data.maxSelected);
   };
