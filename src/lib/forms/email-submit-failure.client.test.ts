@@ -11,12 +11,12 @@
  * Controls: a field error (`fail(400)`) and a server `message(...)` error still
  * render exactly as before, once, with no extra alert.
  */
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { defaults } from 'sveltekit-superforms';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { mountComponent, tick } from '$lib/test/mountComponent';
 import { reactiveProps } from '$lib/test/reactiveProps.svelte';
-import { submitEnhancedWithRawResult, submitEnhancedWithResult } from '$lib/test/stubs/app-forms';
+import { kitAppliedResults, resetKitAppliedResults, submitEnhancedWithRawResult, submitEnhancedWithResult } from '$lib/test/stubs/app-forms';
 import { page } from '$lib/test/stubs/app-stores';
 import { authEmailSchema } from '$lib/forms/authEmail';
 import { inviteEmailSchema, acceptInvitationSchema } from '../../routes/invite/[token]/schema';
@@ -159,6 +159,29 @@ describe.each(cases)('$name email form: a submit with no ActionResult (portal#15
     await submitEnhancedWithResult(form, { type: 'failure', status: 429, data: { form: ok } });
     await tick(4);
     expect(alerts(root)).toEqual(['Too many sign-in attempts.']);
+  });
+});
+
+describe.each(cases)("$name email form: a redirect (the store reviewers' code page)", (c) => {
+  beforeEach(resetKitAppliedResults);
+
+  // Kit never settles applyAction for another origin, which left the button on "Sending..." after Back.
+  it('to another origin is not handed to kit, and the button is idle again', async () => {
+    const root = c.mount();
+    const form = await readyForm(root);
+    await submitEnhancedWithRawResult(form, { type: 'redirect', status: 303, location: 'https://api.example.test/auth/email/code' });
+    await tick(4);
+    expect(kitAppliedResults).toEqual([]);
+    expect(submitButton(form).disabled).toBe(false);
+    expect(submitButton(form).textContent?.trim()).toBe(c.idleLabel);
+    expect(alerts(root)).toEqual([]);
+  });
+
+  it('inside the portal is still kit\'s', async () => {
+    const root = c.mount();
+    const redirect = { type: 'redirect', status: 303, location: '/app/dashboard' };
+    await submitEnhancedWithRawResult(await readyForm(root), redirect);
+    expect(kitAppliedResults).toEqual([redirect]);
   });
 });
 

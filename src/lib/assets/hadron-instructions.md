@@ -27,13 +27,13 @@ You have access to these tools via the Hadron MCP server:
 
 | Tool | Description |
 |------|-------------|
-| `hadron_start_session` | Start a new session: `description` (required) says what it is about. Team workers use the amalit CLI for their worker session, the supported path for team work. A new binding: `amalit team session start --as <worker>`. Recovering an existing stint: check it with `amalit team session whoami --check` and `amalit team worker get <worker>`, then, only if it is unbound, `amalit team session start` with no `--as` (it resumes your one live worker session or redeems your one resume claim; if it lists several, ask the person which one, never pick; otherwise it refuses). If the CLI started your session, pass its id as `session` so your writes are credited to it |
-| `hadron_whoami` | Show your open session id and the worker it is bound to |
-| `hadron_end_session` | End session with summary and outcome |
+| `amalit_start_session` | Start a new session: `description` (required) says what it is about. Team workers use the amalit CLI for their worker session, the supported path for team work. A new binding: `amalit team session start --as <worker>`. Recovering an existing stint: check it with `amalit team session whoami --check` and `amalit team worker get <worker>`, then, only if it is unbound, `amalit team session start` with no `--as` (it resumes your one live worker session or redeems your one resume claim; if it lists several, ask the person which one, never pick; otherwise it refuses). If the CLI started your session, pass its id as `session` so your writes are credited to it |
+| `amalit_whoami` | Show your open session id and the worker it is bound to |
+| `amalit_end_session` | End session with summary and outcome |
 
 **Recovering after a context reset.** If your conversation loses its context
 (a compaction, or a new chat window), don't start a new session: the open one
-is still yours, and starting another leaves it behind. Call `hadron_whoami` to
+is still yours, and starting another leaves it behind. Call `amalit_whoami` to
 get your open session id, then carry on with the same session id. A team
 worker recovers with `amalit team session whoami` and
 `amalit team worker get <name>`.
@@ -46,13 +46,13 @@ Team workers post with `amalit team chat post <message>`.
 
 | Tool                      | Description                                                                  |
 |---------------------------|------------------------------------------------------------------------------|
-| `hadron_get_node`         | Read a node by its rel path                                                  |
-| `hadron_get_next_node`    | If a node is an item in an ordered list of nodes (`Node.seq`), read the next |
-| `hadron_find_nodes`       | Search nodes by name, tags, or description                                   |
-| `hadron_list_nodes`       | Browse the tree structure of a memory                                        |
-| `hadron_set_active_memory`| Set which memory you're working in                                           |
+| `amalit_get_node`         | Read a node by its rel path                                                  |
+| `amalit_get_next_node`    | If a node is an item in an ordered list of nodes (`Node.seq`), read the next |
+| `amalit_find_nodes`       | Search nodes by name, tags, or description                                   |
+| `amalit_list_nodes`       | Browse the tree structure of a memory                                        |
+| `amalit_set_active_memory`| Set which memory you're working in                                           |
 
-When setting the active memory with `hadron_set_active_memory`, also set the URN of that memory in the project's local config file:
+When setting the active memory with `amalit_set_active_memory`, also set the URN of that memory in the project's local config file:
 
 - If the project has an `.amalit` folder, update `.amalit/config.yml`.
 - If it only has a `.hadron` folder, update the `config.yml` in it.
@@ -62,22 +62,22 @@ When setting the active memory with `hadron_set_active_memory`, also set the URN
 
 | Tool | Description |
 |------|-------------|
-| `hadron_create_node` | Add a new content node |
-| `hadron_create_parent_node` | Create a section/category node for organizing children |
-| `hadron_update_node` | Update an existing node (upsert) |
-| `hadron_move_node` | Move a node and its children to a new location |
+| `amalit_create_node` | Add a new content node |
+| `amalit_create_parent_node` | Create a section/category node for organizing children |
+| `amalit_update_node` | Update an existing node (upsert) |
+| `amalit_move_node` | Move a node and its children to a new location |
 
 ## Workflow
 
-1. **Start a session** with `hadron_start_session` at the beginning of each task.
-2. **Set active memory** with `hadron_set_active_memory` if you're working with a
+1. **Start a session** with `amalit_start_session` at the beginning of each task.
+2. **Set active memory** with `amalit_set_active_memory` if you're working with a
    specific memory. This scopes subsequent tool calls.
-3. **Read before writing.** Use `hadron_find_nodes` and `hadron_get_node` to check what
+3. **Read before writing.** Use `amalit_find_nodes` and `amalit_get_node` to check what
    context already exists before making changes. Pay special attention to `specs`
    nodes — these are authoritative references for how things should work.
 4. **Update the graph** when you learn something new, make a decision, or notice
-   outdated information. Use `hadron_create_node` or `hadron_update_node`.
-5. **End the session** with `hadron_end_session` when the task is done. Include a
+   outdated information. Use `amalit_create_node` or `amalit_update_node`.
+5. **End the session** with `amalit_end_session` when the task is done. Include a
    summary and outcome.
 
 ## Specs
@@ -103,7 +103,7 @@ When using tools, you can pass either:
 - **Full URNs** (e.g. `hadronmemory.com:dev:specs:auth-flow`) — used for writes
   and when the active memory isn't set
 
-If you've set an active memory with `hadron_set_active_memory`, the tools handle
+If you've set an active memory with `amalit_set_active_memory`, the tools handle
 the conversion automatically.
 
 ## Review

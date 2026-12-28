@@ -1,3 +1,4 @@
+import { redirect as kitRedirect } from '@sveltejs/kit';
 import { emailSignInStrings } from '$lib/i18n/email-sign-in-strings';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -107,7 +108,22 @@ describe('signin load()', () => {
   );
 });
 
+/** What the helper throws: kit's own redirect. */
+function redirect(status: 303): unknown {
+  try {
+    kitRedirect(status, 'https://api.example.test/auth/email/code');
+  } catch (e) {
+    return e;
+  }
+}
+
 describe('signin action', () => {
+  // The helper throws a redirect for the store reviewers' address; swallowing it would say "check your email".
+  it('lets the redirect to the code page through', async () => {
+    mockStartBoundMagicLink.mockRejectedValueOnce(redirect(303));
+    await expect(runSignin({ email: 'review@example.test' })).rejects.toMatchObject({ status: 303, location: 'https://api.example.test/auth/email/code' });
+  });
+
   it('rejects empty email before starting the magic-link flow', async () => {
     const result = await runSignin({ email: '' });
 
