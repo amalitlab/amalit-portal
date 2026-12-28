@@ -102,23 +102,25 @@ function purifier(): ReturnType<typeof DOMPurify> {
 }
 
 const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
-const escapeText = (text: string): string => text.replace(/[&<>"']/g, (c) => ESCAPES[c]!);
+export const escapeText = (text: string): string => text.replace(/[&<>"']/g, (c) => ESCAPES[c]!);
 
 /**
- * `noImages` (portal#3720): a Markdown image comes out as the text that was written, not an `<img>`. An `<img>` is a request to
- * whatever address the author typed, so on text any worker can write it is a tracking beacon. Pair it with `renderNodeMarkdown`'s
- * own `noImages`, which does the same for an image written as HTML.
+ * `images` (portal#3727, which turned #3720's `noImages` round): a Markdown image comes out as the text that was written, not an
+ * `<img>`, UNLESS the caller passes exactly `images: true`. An `<img>` is a request to whatever address the author typed, so on text
+ * others can write it is a tracking beacon; whether a memory's text may carry one is the memory's switch, read by the page and
+ * decided by `imagesAllowedBy`. A caller that says nothing, or something unexpected, gets text: a surface that was never wired to the
+ * setting fails closed. Pair it with `renderNodeMarkdown`'s own `images`, which does the same for an image written as HTML.
  */
 export function createNodeMarkdownRenderer(
   MarkedClass: typeof Marked,
   wikilinks: WikilinkMap,
   strings: WikilinkStrings,
-  options: { qualifiedOnly?: boolean; labelMarks?: boolean; noImages?: boolean } = {},
+  options: { qualifiedOnly?: boolean; labelMarks?: boolean; images?: boolean } = {},
 ): Marked {
-  const { noImages, ...extension } = options;
+  const { images, ...extension } = options;
   // #2719: node surfaces render the marks in an authored link label; chat passes `labelMarks: false`.
   const renderer = new MarkedClass({ extensions: [wikilinkExtension(wikilinks, strings, { labelMarks: true, ...extension })] });
-  if (noImages === true) renderer.use({ renderer: { image: (token) => escapeText(token.raw) } });
+  if (images !== true) renderer.use({ renderer: { image: (token) => escapeText(token.raw) } });
   return renderer;
 }
 
@@ -127,29 +129,42 @@ export function createNodeMarkdownRenderer(
  * class and input rules, no stylesheet element. The one definition of "inert enough to show"; the node
  * page and every chat-style surface (`sanitizeChatHtml`) go through it.
  */
-export function sanitizeNoteHtml(html: string): string {
-  return purifier().sanitize(html, {
+export function sanitizeNoteHtml(html: string, options: { images?: boolean } = {}): string {
+  if (options.images === true) {
+    return purifier().sanitize(html, {
+      ALLOWED_TAGS: NOTE_TAGS,
+      ALLOWED_ATTR: NOTE_ATTRIBUTES,
+      // A stylesheet element can target the whole portal, outside node content.
+      FORBID_TAGS: ['style'],
+    });
+  }
+  // The default, and the only way to an `<img>` is exactly `images: true`: each image the sanitizer kept becomes the text of its own tag
+  // (portal#3727). Done on the DOM the sanitizer hands back, in ONE pass: sanitizing its output again would prefix every authored class
+  // twice, and re-parsing its output is the step an mXSS needs. Only text nodes are added, and serializing them escapes them.
+  const body = purifier().sanitize(html, {
     ALLOWED_TAGS: NOTE_TAGS,
     ALLOWED_ATTR: NOTE_ATTRIBUTES,
-    // A stylesheet element can target the whole portal, outside node content.
     FORBID_TAGS: ['style'],
-  });
+    RETURN_DOM: true,
+  }) as unknown as HTMLElement;
+  imagesToText(body);
+  return body.innerHTML;
 }
 
 /**
- * An `<img>` left in sanitized HTML, as the text of its own tag. Parsed by `DOMParser`, whose document is inert: an image in the
- * page's own document would be requested the moment it was parsed. Nothing is written into the page here, only read back.
+ * Every `<img>` under `root` replaced by the text of its own tag. `root` must be a DOM the sanitizer returned (`RETURN_DOM`): that
+ * document is inert, so nothing here was ever requested, and what is written back is text, not markup.
  */
-function imagesAsText(html: string): string {
-  const inert = new DOMParser().parseFromString(html, 'text/html');
-  for (const image of inert.body.querySelectorAll('img')) image.replaceWith(inert.createTextNode(image.outerHTML));
-  // Only text was added, escaped by the serializer; the second pass makes the one sanitizer the last word all the same.
-  return sanitizeNoteHtml(inert.body.innerHTML);
+export function imagesToText(root: Element): void {
+  for (const image of [...root.querySelectorAll('img')]) image.replaceWith(root.ownerDocument.createTextNode(image.outerHTML));
 }
 
-export function renderNodeMarkdown(renderer: Marked, source: string, options: { noImages?: boolean } = {}): string {
+/**
+ * `images: true` keeps an `<img>` in the sanitized output; anything else turns each into the text of its own tag (see
+ * `createNodeMarkdownRenderer` for why, and for who decides).
+ */
+export function renderNodeMarkdown(renderer: Marked, source: string, options: { images?: boolean } = {}): string {
   // Preserve authored HTML (including inline styles) while sanitizing every
   // output path before the node page inserts it with {@html}.
-  const clean = sanitizeNoteHtml(renderer.parse(source, { async: false }) as string);
-  return options.noImages === true ? imagesAsText(clean) : clean;
+  return sanitizeNoteHtml(renderer.parse(source, { async: false }) as string, { images: options.images === true });
 }

@@ -34,8 +34,11 @@ const escapeText = (text: string): string => text.replace(/[&<>"']/g, (c) => ESC
  * `showHidden`: nothing the author typed is dropped (portal#3712). Raw HTML, an HTML comment and an image come out as
  * the text that was written, escaped and never stripped, and so does a link definition no link refers to. Without it
  * a reader can miss text a worker reading the same source sees.
+ * `images` (portal#3727): a Markdown image is an `<img>` ONLY for exactly `images: true`; otherwise it is the text written. Whether
+ * the text may carry one is the switch of the memory it is kept in (`imagesAllowedBy`); a surface with no memory passes nothing and
+ * gets text. This is the Markdown half: an image written as HTML is `sanitizeChatHtml`'s, or use `renderChatHtml` for both.
  */
-export function renderChatMarkdown(source: string, opts: { breaks?: boolean; showHidden?: boolean } = {}): string {
+export function renderChatMarkdown(source: string, opts: { breaks?: boolean; showHidden?: boolean; images?: boolean } = {}): string {
   const links: WikilinkMap = {};
   for (const ref of extractWikilinks(source)) {
     // Only node-prefixed targets are claimed by the renderer; the rest need no entry.
@@ -55,7 +58,8 @@ export function renderChatMarkdown(source: string, opts: { breaks?: boolean; sho
     Marked,
     links,
     { unresolvedTitle: t('markdown.wikilink.unresolved', 'Unresolved reference: no node at {target}') },
-    { qualifiedOnly: true, labelMarks: false },
+    // showHidden shows an image as the text written whatever `images` says: nothing a worker could read is hidden from a reader.
+    { qualifiedOnly: true, labelMarks: false, images: opts.images === true && opts.showHidden !== true },
   );
   if (opts.showHidden === true) {
     renderer.use({
@@ -64,7 +68,6 @@ export function renderChatMarkdown(source: string, opts: { breaks?: boolean; sho
           const written = escapeText(token.raw.replace(/\n+$/, ''));
           return token.block ? `<p>${written.replace(/\n/g, '<br>')}</p>\n` : written;
         },
-        image: (token) => escapeText(token.raw),
         // A task-list box is an <input>, which the sanitizer removes: `- [x]` and `- [ ]` would both read as plain items.
         checkbox: (token) => (token.checked ? '[x] ' : '[ ] '),
       },

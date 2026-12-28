@@ -45,8 +45,14 @@
     showSeq = false,
     loadFailed = false,
     onRetry,
+    images = false,
   }: {
     messages?: ChatThreadMessage[];
+    /**
+     * portal#3727: whether the memory this chat is kept in lets authored remote images show as images (the page read it; `imagesAllowedBy`).
+     * Anything but exactly `true`, and a page that says nothing, shows the text written.
+     */
+    images?: boolean;
     basePath: string;
     memoryUrn?: string | null;
     sendForm: SendChatMessageSuperform;
@@ -215,7 +221,7 @@
     // ever populated with sanitized HTML — never raw attacker-controlled
     // markdown during SSR or the pre-hydration client render.
     if (!isBrowser || !text) return '';
-    return sanitizeChatHtml(renderChatMarkdown(text));
+    return sanitizeChatHtml(renderChatMarkdown(text, { images: images === true }), { images: images === true });
   }
 
   onMount(async () => {

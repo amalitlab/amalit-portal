@@ -1,6 +1,6 @@
 import DOMPurify from 'dompurify';
 import { Marked } from 'marked';
-import { installSharedMarkdownHooks, NOTE_ATTRIBUTES, NOTE_TAGS } from './node-renderer';
+import { escapeText, imagesToText, installSharedMarkdownHooks, NOTE_ATTRIBUTES, NOTE_TAGS } from './node-renderer';
 
 /**
  * #1720: the assembled spec document renders through THIS path, never through
@@ -68,6 +68,8 @@ function purifier(): ReturnType<typeof DOMPurify> {
 }
 
 const marked = new Marked();
+/** A Markdown image as the text written (portal#3727): the default, for every caller that does not pass exactly `images: true`. */
+const markedImagesAsText = new Marked({ renderer: { image: (token) => escapeText(token.raw) } });
 
 const HEADING = /^H[1-6]$/;
 
@@ -122,15 +124,18 @@ function shiftHeadingsDown(root: Element): void {
 }
 
 /**
- * The server's Markdown as sanitized HTML. `container` is the element the HTML
+ * The server's Markdown as sanitized HTML. `images` (portal#3727): an `<img>` shows only for exactly `images: true`, otherwise each is
+ * the text written; the assembled document cannot say which of its parts came from which memory, so a caller passes `true` only
+ * when it can vouch for all of them. `container` is the element the HTML
  * will be inserted into: a live element outside it that already owns an id
  * makes the document's anchor of that id plain, so a document cannot capture a
  * portal chrome id.
  */
-export function renderSpecDocument(source: string, container: Element | null): string {
+export function renderSpecDocument(source: string, container: Element | null, options: { images?: boolean } = {}): string {
   active = { container };
   try {
-    const body = purifier().sanitize(marked.parse(source, { async: false }) as string, {
+    const images = options.images === true;
+    const body = purifier().sanitize((images ? marked : markedImagesAsText).parse(source, { async: false }) as string, {
       RETURN_DOM: true,
       ALLOWED_TAGS: NOTE_TAGS,
       ALLOWED_ATTR: [...NOTE_ATTRIBUTES, 'id'],
@@ -139,6 +144,9 @@ export function renderSpecDocument(source: string, container: Element | null): s
       ALLOWED_URI_REGEXP: SAFE_URI,
       FORBID_TAGS: ['style'],
     }) as unknown as HTMLElement;
+    // An image is the text of its own tag unless the caller said exactly `images: true` (portal#3727). Done on the DOM the sanitizer
+    // returned, which is inert, so nothing is requested and nothing is re-parsed.
+    if (!images) imagesToText(body);
     resolveDuplicateAnchors(body);
     shiftHeadingsDown(body);
     return body.innerHTML;

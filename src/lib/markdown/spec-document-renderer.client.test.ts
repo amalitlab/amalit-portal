@@ -128,7 +128,10 @@ describe('spec document links and markup safety', () => {
   it('strips scripts, handlers and style elements as the node path does', () => {
     const host = render('<script>alert(1)</script>\n\n<style>body{display:none}</style>\n\n<img src="x" onerror="alert(2)">');
     expect(host.querySelector('script,style')).toBeNull();
-    expect(host.querySelector('img')?.hasAttribute('onerror')).toBe(false);
+    // the image is the text of its own tag now (#3727), already without the handler (a src this renderer's URI rule refuses is gone too)
+    expect(host.querySelector('img')).toBeNull();
+    expect(host.textContent).toContain('<img');
+    expect(host.textContent).not.toContain('onerror');
   });
   it('shifts every heading one level down, so the page title stays the only h1 and relative levels hold', () => {
     const host = render('# T\n\n## U\n\n### V\n\n###### W\n\nplain target and [x](#fx-1-a)');
@@ -159,5 +162,40 @@ describe('the shared node path is unchanged', () => {
     const host = document.createElement('div');
     host.innerHTML = renderNodeMarkdown(renderer, '<a id="fx-110-01"></a>');
     expect(host.querySelector('[id]')).toBeNull();
+  });
+});
+
+describe('spec document follows the images switch (#3727)', () => {
+  const REMOTE = 'https://tracker.example/b.png?u=1';
+  const SRC = `<a id="fx-110-01"></a>\n\n## A\n\nbefore ![md](${REMOTE}) middle <img src="${REMOTE}?raw" alt="raw"> after\n\n[a link](https://example.com)`;
+  /** Everything in the markup that would make the browser request an address. */
+  const requests = (d: HTMLElement) => [...d.querySelectorAll('img, [src], [srcset]')].map((e) => e.outerHTML);
+
+  it('says nothing, shows text: both kinds of image are the text written, no <img>, no source', () => {
+    const host = render(SRC);
+    expect(requests(host)).toEqual([]);
+    expect(host.textContent).toContain(`![md](${REMOTE})`);
+    expect(host.textContent).toContain(`<img src="${REMOTE}?raw"`);
+  });
+
+  it('only images: true shows them', () => {
+    const host = document.createElement('div');
+    host.innerHTML = renderSpecDocument(SRC, host, { images: true });
+    expect(host.querySelectorAll('img')).toHaveLength(2);
+  });
+
+  it('a value that is not exactly true is closed', () => {
+    for (const loose of ['true', 1, {}, 'on']) {
+      const host = document.createElement('div');
+      host.innerHTML = renderSpecDocument(SRC, host, { images: loose as never });
+      expect(requests(host), String(loose)).toEqual([]);
+    }
+  });
+
+  it('the rest of the document is untouched: anchors, headings shifted down, links', () => {
+    const host = render(SRC);
+    expect(host.querySelector('#fx-110-01')).not.toBeNull();
+    expect(host.querySelector('h3')?.textContent).toBe('A');
+    expect(host.querySelector('a[href="https://example.com"]')).not.toBeNull();
   });
 });

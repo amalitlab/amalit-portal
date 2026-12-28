@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { Marked } from 'marked';
-import { createNodeMarkdownRenderer, renderNodeMarkdown } from './node-renderer';
+import { createNodeMarkdownRenderer, renderNodeMarkdown, sanitizeNoteHtml } from './node-renderer';
 import { renderLabelMarks, type WikilinkMap } from './wikilink';
 
 const renderer = createNodeMarkdownRenderer(Marked, {}, {
@@ -35,8 +35,17 @@ describe('node Markdown rendering', () => {
     expect(container.querySelector('style')).toBeNull();
     expect(container.querySelector('.fixed')).toBeNull();
     expect(container.querySelector('.node-html-fixed')?.getAttribute('style')).toBe('background-color: white;');
-    expect(container.querySelector('img')?.hasAttribute('onerror')).toBe(false);
+    // closed by default (#3727): the image is the text of its own tag, and the handler was already stripped from it
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.textContent).toContain('<img src="x">');
+    expect(container.textContent).not.toContain('onerror');
     expect(container.querySelector('a[href^="javascript:"]')).toBeNull();
+  });
+
+  it('with images on, an authored image keeps no event handler', () => {
+    const container = document.createElement('div');
+    container.innerHTML = renderNodeMarkdown(renderer, '<img src="x" onerror="alert(2)">', { images: true });
+    expect(container.querySelector('img')?.hasAttribute('onerror')).toBe(false);
   });
 
   it('keeps authored forms inert while retaining disabled Markdown task checkboxes', () => {
@@ -185,22 +194,25 @@ describe('marks in wikilink and node-URN link labels (#2719)', () => {
   });
 });
 
-describe('node Markdown rendering with no images (#3720)', () => {
+describe('node Markdown rendering follows the images switch (#3727, #3720)', () => {
   const REMOTE = 'https://tracker.example/b.png?u=1';
-  const noImages = createNodeMarkdownRenderer(Marked, {}, { unresolvedTitle: 'Unresolved reference: no node at {target}' }, { noImages: true });
+  const strings = { unresolvedTitle: 'Unresolved reference: no node at {target}' };
+  // What a surface gets when it says nothing: the closed state.
+  const closed = createNodeMarkdownRenderer(Marked, {}, strings);
+  const open = createNodeMarkdownRenderer(Marked, {}, strings, { images: true });
   const render = (src: string) => {
     const box = document.createElement('div');
-    box.innerHTML = renderNodeMarkdown(noImages, src, { noImages: true });
+    box.innerHTML = renderNodeMarkdown(closed, src);
     return box;
   };
 
-  it('a Markdown image is the text written, with no <img>', () => {
+  it('with nothing said, a Markdown image is the text written, with no <img>', () => {
     const box = render(`before ![remote](${REMOTE} "title") after`);
     expect(box.querySelector('img')).toBeNull();
     expect(box.textContent?.trim()).toBe(`before ![remote](${REMOTE} "title") after`);
   });
 
-  it('a raw HTML image is the text written too, never dropped', () => {
+  it('with nothing said, a raw HTML image is the text written too, never dropped', () => {
     const box = render(`<img src="${REMOTE}" alt="x">`);
     expect(box.querySelector('img')).toBeNull();
     expect(box.textContent).toContain(`<img src="${REMOTE}"`);
@@ -213,10 +225,33 @@ describe('node Markdown rendering with no images (#3720)', () => {
     expect(box.querySelector('table')).not.toBeNull();
   });
 
-  it('without the option the renderer still emits images, as every other kind does', () => {
+  it('only an explicit images: true on both halves shows an image, Markdown and raw HTML alike', () => {
     const box = document.createElement('div');
-    box.innerHTML = renderNodeMarkdown(renderer, `![x](${REMOTE})`);
+    box.innerHTML = renderNodeMarkdown(open, `![x](${REMOTE})\n\n<img src="${REMOTE}?raw" alt="r">`, { images: true });
+    expect(box.querySelectorAll('img')).toHaveLength(2);
     expect(box.querySelector('img')?.getAttribute('src')).toBe(REMOTE);
+  });
+
+  it('a truthy value that is not true is closed: the switch is read strictly', () => {
+    for (const loose of ['true', 1, {}, [] , 'yes']) {
+      const box = document.createElement('div');
+      box.innerHTML = renderNodeMarkdown(
+        createNodeMarkdownRenderer(Marked, {}, strings, { images: loose as never }),
+        `![x](${REMOTE})\n\n<img src="${REMOTE}?raw">`,
+        { images: loose as never },
+      );
+      expect(box.querySelector('img'), String(loose)).toBeNull();
+    }
+  });
+
+  it('one half alone does not open it: an open renderer with a closed render, or the reverse, still shows no image from the closed half', () => {
+    const a = document.createElement('div');
+    a.innerHTML = renderNodeMarkdown(open, `![x](${REMOTE})`);
+    expect(a.querySelector('img')).toBeNull();
+    const b = document.createElement('div');
+    b.innerHTML = renderNodeMarkdown(closed, `![x](${REMOTE})\n\n<img src="${REMOTE}?raw">`, { images: true });
+    expect(b.querySelectorAll('img').length).toBe(1); // only the HTML one: the Markdown one was already text
+    expect(b.textContent).toContain(`![x](${REMOTE})`);
   });
 
   it('a reference-style image and an image inside a link make no request either', () => {
@@ -234,5 +269,27 @@ describe('node Markdown rendering with no images (#3720)', () => {
       [`<input type="image" src="${REMOTE}">`, `<img srcset="${REMOTE} 2x" src="${REMOTE}">`, `<video src="${REMOTE}"></video>`, `<picture><source srcset="${REMOTE}"></picture>`, `<img src="${REMOTE}">`].join('\n\n'),
     );
     expect(box.querySelectorAll('[src], [srcset], img, video, source, picture, object, embed, iframe')).toHaveLength(0);
+  });
+});
+
+describe('sanitizeNoteHtml called bare is closed too (#3727)', () => {
+  const REMOTE = 'https://tracker.example/b.png?u=1';
+  const html = `<p>a</p><img src="${REMOTE}" alt="x"><p>b</p>`;
+  const box = (h: string) => { const d = document.createElement('div'); d.innerHTML = h; return d; };
+
+  it('with no options at all, an image is the text of its own tag', () => {
+    const d = box(sanitizeNoteHtml(html));
+    expect(d.querySelector('img, [src]')).toBeNull();
+    expect(d.textContent).toContain(`<img src="${REMOTE}"`);
+  });
+
+  it('with an empty options object, or anything but exactly images: true, the same', () => {
+    for (const options of [{}, { images: false }, { images: undefined }, { images: 'true' as never }, { images: 1 as never }]) {
+      expect(box(sanitizeNoteHtml(html, options)).querySelector('img, [src]'), JSON.stringify(options)).toBeNull();
+    }
+  });
+
+  it('only images: true keeps the image', () => {
+    expect(box(sanitizeNoteHtml(html, { images: true })).querySelector('img')?.getAttribute('src')).toBe(REMOTE);
   });
 });

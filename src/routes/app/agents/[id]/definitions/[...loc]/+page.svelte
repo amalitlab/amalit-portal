@@ -12,6 +12,9 @@
   let { data }: { data: PageData } = $props();
   let ready = $state(false);
   onMount(() => { ready = true; });
+  // portal#3727: no image switch is read here. An agent's effective definition can be inherited, so its text may come from another memory
+  // than the agent's own, and this page cannot tell which parts did. Where text cannot be told apart every image in it is the text written:
+  // the renderer is closed unless it is told `images: true`, which nothing here does.
   // Use the node page's sanitizer. Do not invent resolutions for inherited
   // wikilinks: absent server resolutions remain visibly unresolved.
   const renderer = createNodeMarkdownRenderer(Marked, {}, {

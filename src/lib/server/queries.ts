@@ -4470,6 +4470,29 @@ export const NODE_FIND_ALL_TYPES_QUERY = /* GraphQL */ `
 // read the source. (List queries — findNodes/appNodes — never compile.)
 // portal#1524: the slim "does this node exist, and what is it called" read
 // behind /api/nodes/resolve — id, loc and name only, no content.
+/**
+ * portal#3727 (amalit-server#9155): whether authored remote images in a memory's content show as images or as the text written. Its
+ * own small read, NOT a field on the shared node or memory documents: the node, the comments and the chat pages each ask for it once,
+ * and a failure of this one field must never null the page it decorates (`authoredRemoteImages` is nullable, null for a caller who
+ * cannot read the memory).
+ */
+export const MEMORY_AUTHORED_IMAGES_QUERY = /* GraphQL */ `
+  query MemoryAuthoredImages($ref: ID!) {
+    memory(ref: $ref) { id authoredRemoteImages { enabled isSet } }
+  }
+`;
+
+/**
+ * portal#3727 (amalit-server#9155): set whether authored remote images in a memory show as images (`true`) or as the text written
+ * (`false`); an explicit `null` puts the class default back, and leaving `enabled` out is refused by the server, which is why the
+ * action sends the key with a null value. Whoever manages the memory, acting as themselves: the server decides, the page only offers it.
+ */
+export const SET_MEMORY_AUTHORED_IMAGES_MUTATION = /* GraphQL */ `
+  mutation SetMemoryAuthoredImages($ref: ID!, $enabled: Boolean) {
+    setMemoryAuthoredRemoteImages(ref: $ref, enabled: $enabled) { id authoredRemoteImages { enabled isSet } }
+  }
+`;
+
 export const NODE_REF_QUERY = /* GraphQL */ `
   query NodeRef($ref: ID!, $memoryRef: ID!) {
     node(ref: $ref, memoryRef: $memoryRef) {

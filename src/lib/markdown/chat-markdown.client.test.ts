@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import DOMPurify from 'dompurify';
 import { renderChatMarkdown } from './chat-markdown';
+import { sanitizeChatHtml } from './authored-html';
 
 const URN = 'ama:node:hadronmemory.com:hadron-dev-team-shared:chats:team:messages:8190-788d5a09-vera';
 const render = (src: string) => DOMPurify.sanitize(renderChatMarkdown(src));
@@ -110,5 +111,67 @@ describe('renderChatMarkdown breaks option (#3572)', () => {
   });
   it('turns a single newline into a line break only when asked', () => {
     expect(renderChatMarkdown('a\nb', { breaks: true })).toContain('<br');
+  });
+});
+
+describe('chat-style surfaces follow the images switch (#3727)', () => {
+  const REMOTE = 'https://tracker.example/b.png?u=1';
+  const BODY = `before ![md](${REMOTE}) middle <img src="${REMOTE}?raw" alt="raw"> after`;
+  const box = (html: string) => {
+    const d = document.createElement('div');
+    d.innerHTML = html;
+    return d;
+  };
+  /** What a memory-backed surface does: the same answer to both halves. */
+  const renderChatHtml = (src: string, o: { images?: boolean } = {}) => sanitizeChatHtml(renderChatMarkdown(src, o), o);
+  /** Everything in the markup that would make the browser request an address. */
+  const requests = (d: HTMLElement) => [...d.querySelectorAll('img, [src], [srcset]')].map((e) => e.outerHTML);
+
+  it('says nothing, shows text: a Markdown image and an HTML image are both the text written, with no <img> and no source', () => {
+    const d = box(sanitizeChatHtml(renderChatMarkdown(BODY)));
+    expect(requests(d)).toEqual([]);
+    expect(d.textContent).toContain(`![md](${REMOTE})`);
+    expect(d.textContent).toContain(`<img src="${REMOTE}?raw"`);
+    expect(d.textContent).toContain('before');
+    expect(d.textContent).toContain('after');
+  });
+
+  it('both halves given the same answer: nothing said, or false, is the same closed state', () => {
+    expect(requests(box(renderChatHtml(BODY)))).toEqual([]);
+    expect(requests(box(renderChatHtml(BODY, { images: false })))).toEqual([]);
+  });
+
+  it('only images: true shows both kinds as images', () => {
+    const d = box(renderChatHtml(BODY, { images: true }));
+    expect(d.querySelectorAll('img')).toHaveLength(2);
+    expect([...d.querySelectorAll('img')].map((i) => i.getAttribute('src'))).toEqual([REMOTE, `${REMOTE}?raw`]);
+  });
+
+  it('a value that is not exactly true is closed', () => {
+    for (const loose of ['true', 1, {}, 'on']) {
+      expect(requests(box(renderChatHtml(BODY, { images: loose as never }))), String(loose)).toEqual([]);
+    }
+  });
+
+  it('one half alone cannot open it: the HTML half closed keeps even a Markdown image as text', () => {
+    const open = renderChatMarkdown(BODY, { images: true });
+    expect(requests(box(sanitizeChatHtml(open)))).toEqual([]);
+  });
+
+  it('a platform-stored image counts as remote: a path on this site is text too', () => {
+    const d = box(renderChatHtml('![x](/api/assets/abc/content) <img src="/api/assets/abc/content">'));
+    expect(requests(d)).toEqual([]);
+  });
+
+  it('links, formatting and the rest of the message are untouched', () => {
+    const d = box(renderChatHtml('**bold** and [a link](https://example.com) and ![i](https://t.example/i.png)'));
+    expect(d.querySelector('strong')?.textContent).toBe('bold');
+    expect(d.querySelector('a[href="https://example.com"]')).not.toBeNull();
+  });
+
+  it('showHidden keeps an image as text even when images is on: nothing a worker could read is hidden from a reader', () => {
+    const d = box(sanitizeChatHtml(renderChatMarkdown(`![x](${REMOTE})`, { showHidden: true, images: true })));
+    expect(requests(d)).toEqual([]);
+    expect(d.textContent).toContain(`![x](${REMOTE})`);
   });
 });

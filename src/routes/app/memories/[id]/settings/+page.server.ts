@@ -19,7 +19,10 @@ import {
   MEMORY_TRANSFER_ACCESS_QUERY,
   USER_PROFILE_QUERY,
   MEMORY_VECTOR_INDEX_QUERY,
+  SET_MEMORY_AUTHORED_IMAGES_MUTATION,
 } from '$lib/server/queries';
+import { loadAuthoredImageSetting } from '$lib/server/authored-images';
+import { readAuthoredImageSetting } from '$lib/markdown/authored-images';
 import { VECTOR_HEALTH_LIMIT, embedFailedView, type MemoryVectorIndex, type ValidateMemoryResult, type VectorIndexRead } from '$lib/vector-health';
 import { toBareMemorySlugInput } from '$lib/urn/form-validation';
 import { memorySlugIsFixed } from '$lib/memory-slug';
@@ -243,7 +246,9 @@ export const load: PageServerLoad = async ({ locals, parent, params }) => {
   ]);
   const roleConfigAvailable = await rulebookAvailable(gqlClient(locals.token), params.id).catch(() => false);
   const vectorIndex = await readVectorIndex(locals.token, params.id);
-  return { roleConfigAvailable, allOrgs, owner, ownerUserId, transferCanDelete: transferAccess?.canDelete ?? false, transferGrants: transferAccess?.grants ?? [], vectorIndex, form, vectorForm, marketplaceForm, schemaForm, deleteForm, retryEmbedsForm };
+  // portal#3727: the value in effect, `null` when it cannot be read (the control is then not offered, rather than claiming a value).
+  const authoredImages = await loadAuthoredImageSetting(gqlClient(locals.token), params.id);
+  return { authoredImages, roleConfigAvailable, allOrgs, owner, ownerUserId, transferCanDelete: transferAccess?.canDelete ?? false, transferGrants: transferAccess?.grants ?? [], vectorIndex, form, vectorForm, marketplaceForm, schemaForm, deleteForm, retryEmbedsForm };
 };
 
 export const actions: Actions = {
@@ -582,6 +587,32 @@ export const actions: Actions = {
   // keeps EMBED_FAILED; the view says when the cap may have hidden some. The ref
   // is the route's, never the form's. No form input, so no superforms: the
   // result is plain data and a refusal a plain error.
+  // portal#3727 (QAKO = memory): whether authored remote images in this memory show as images or as the text written. The choice is one of
+  // three exact words; `default` sends an explicit null (the server reads null as "back to the class default" and refuses a missing key).
+  // Who may change it is the server's call (whoever manages the memory, as a person): this action does not pre-judge it, and the page
+  // offers the control only to those it will serve. The answer is read strictly, so a malformed one is "not saved", never a claimed value.
+  setAuthoredImages: async ({ request, params, locals }) => {
+    const choice = String((await request.formData()).get('choice') ?? '');
+    const enabled = choice === 'on' ? true : choice === 'off' ? false : choice === 'default' ? null : undefined;
+    if (enabled === undefined) {
+      return fail(400, { authoredImagesError: t('memory-settings.images.invalid', 'Choose whether images are shown.') });
+    }
+    try {
+      const res = await gqlClient(locals.token).request<{ setMemoryAuthoredRemoteImages: { authoredRemoteImages?: unknown } | null }>(
+        SET_MEMORY_AUTHORED_IMAGES_MUTATION,
+        { ref: params.id, enabled },
+      );
+      return { authoredImagesSaved: readAuthoredImageSetting(res?.setMemoryAuthoredRemoteImages?.authoredRemoteImages) };
+    } catch (e: unknown) {
+      // One fixed sentence each: the server answers someone who may not change it with the same "not found" as a missing memory, and a
+      // transport error's own text (a socket, a URL) is not reader copy.
+      if (extractGqlErrorCode(e) === 'MEMORY_NOT_FOUND') {
+        return fail(404, { authoredImagesError: t('memory-settings.images.not-allowed', 'You cannot change this setting.') });
+      }
+      return fail(500, { authoredImagesError: t('memory-settings.images.failed', 'The setting could not be saved.') });
+    }
+  },
+
   checkVectorIndexHealth: async ({ params, locals }) => {
     try {
       const res = await gqlClient(locals.token).request<{ validateMemory: ValidateMemoryResult }>(

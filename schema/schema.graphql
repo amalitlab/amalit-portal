@@ -1,4 +1,4 @@
-# Exported from hadron-server 7e1c12dd1b2a1ab5b5dbf4ae40d64cc8213feb6b (HEAD, 2026-12-28T07:51:53Z) by pnpm gql:schema — do not edit.
+# Exported from hadron-server 2463219b5a9294e1fa259dbf07c2bb60e89b8a80 (2463219b5a9294e1fa259dbf07c2bb60e89b8a80, 2026-12-28T12:38:05Z) by pnpm gql:schema — do not edit.
 """
 issue #323: one reason a subject has (or would have) access to a resource.
 """
@@ -9671,6 +9671,14 @@ type Memory {
   appLinksPage(limit: Int, offset: Int): MemoryAppLinksPage
 
   """
+  #9155 (hrn:node:hadronmemory.com:specs:cor:dmo:060:01): whether authored remote images in this memory's content are shown as images or as the text
+  written. `enabled` is the value in effect; `isSet` is whether anyone set it (false means the class default is in
+  effect: on only for a private memory with no App and no Agent, off for every other class). Readable wherever the
+  memory's content is readable; carries no secret. A surface that cannot read it shows images as the text written.
+  """
+  authoredRemoteImages: MemoryRemoteImages
+
+  """
   #5688: Whether the deleteMemory authorization admits this caller, including the system-memory refusal. Live Channels and question records can still prevent deletion. Null if the Memory is unreadable or evaluation fails.
   """
   canDelete: Boolean
@@ -10351,6 +10359,14 @@ type MemoryOwnerTransferPreview {
   oldUrn: String!
   targetClass: MemoryClass!
   toOwner: ID!
+}
+
+"""
+#9155: a memory's switch for authored remote images: the value in effect, and whether anyone set it.
+"""
+type MemoryRemoteImages {
+  enabled: Boolean!
+  isSet: Boolean!
 }
 
 """
@@ -13792,6 +13808,12 @@ type Mutation {
   refused with AGENT_IMPORT_USER_PARENT_UNSUPPORTED, after the read and
   definition gates, and nothing is written. It is not FORBIDDEN: nobody may.
   
+  Publishing an import that already exists (#9156), after every check above:
+  the same position and required answers the existing import unchanged and
+  requests no grants; another position or required is refused with
+  AGENT_IMPORT_ALREADY_EXISTS, and nothing is written. required left out
+  means true.
+  
   Accepts the entity's ID or URN for both Agent ids.
   """
   publishAgentImport(importedAgentRef: ID!, parentAgentRef: ID!, position: Int!, required: Boolean = true): AgentImport!
@@ -15059,6 +15081,14 @@ type Mutation {
   Since #4933 it decides one thing: the platform issues no desired-running start for a worker whose agent this host already runs (hrn:node:hadronmemory.com:specs:cor:agt:070:08); it feeds no check status, availability, stall rule or alarm.
   """
   setHostWorkerTerminals(input: SetHostWorkerTerminalsInput!): SetHostWorkerTerminalsResult!
+
+  """
+  #9155 (hrn:node:hadronmemory.com:specs:cor:dmo:060:01): set whether authored remote images in a memory's content are shown as images (true) or as the
+  text written (false); an explicit null puts the class default back (leaving enabled out is refused, not a reset). Whoever manages the memory, as a person acting as themselves:
+  a worker or agent session, an App key, a run and an impersonation are refused, and someone who cannot manage the
+  memory is told it is not found. Writes one audit record (who, when, old, new) when the stored value changes.
+  """
+  setMemoryAuthoredRemoteImages(enabled: Boolean, ref: ID!): Memory!
 
   """
   Set encrypted source token for non-GitHub-App repos.

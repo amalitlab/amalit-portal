@@ -7,6 +7,7 @@
   import Urn from '$lib/components/Urn.svelte';
   import { Shrink } from 'lucide-svelte';
   import { t } from '$lib/i18n/t.js';
+  import { imagesAllowedBy } from '$lib/markdown/authored-images';
   import type { ActionData, PageData } from './$types';
 
   let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -227,6 +228,7 @@
       onLoadOlder={loadOlderChat}
       showSeq={isTeamChannel}
       loadFailed={data.chatLoadFailed ?? false}
+      images={imagesAllowedBy(data.authoredImages)}
       onRetry={reloadChat}
     />
   {/key}

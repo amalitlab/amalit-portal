@@ -27,3 +27,22 @@ it('renders inherited Markdown with the node sanitizer and updates reused views'
   expect(root.querySelector('h2')?.textContent).toBe('Changed');
   expect(root.textContent).not.toContain('Steps');
 });
+
+// portal#3727: an agent's effective definition can be inherited, so its text may come from another memory than the agent's own, and this
+// page reads no memory's switch for it. Where text cannot be told apart every image in it is the text written: no <img>, no request.
+it('shows an image in a definition as the text written, with no request (#3727)', async () => {
+  const REMOTE = 'https://tracker.example/beacon.png?who=reader';
+  const RAW = 'https://tracker.example/raw.gif';
+  const props = reactiveProps({ data: {
+    agent: { id: 'child', name: 'Child', urn: 'hrn:agent:example.com:child', systemMemoryId: 'child-memory' },
+    node: { id: 'node', name: 'Ship', loc: 'tasks:ship', urn: 'hrn:node:example.com:base:tasks:ship', content: `Steps ![remote](${REMOTE}) and <img src="${RAW}" alt="raw"> done`, inheritedFrom: null },
+    register: { kind: 'unavailable' },
+  } });
+  mounted = mountComponent(Page as never, props as never) as Mounted<Record<string, unknown>>;
+  await tick();
+  const content = mounted.target.querySelector('.prose')!;
+  expect([...mounted.target.querySelectorAll('img, [src], [srcset]')].filter((e) => e.outerHTML.includes('tracker.example'))).toEqual([]);
+  expect(content.textContent).toContain(`![remote](${REMOTE})`);
+  expect(content.textContent).toContain(`<img src="${RAW}"`);
+  expect(content.textContent).toContain('Steps');
+});

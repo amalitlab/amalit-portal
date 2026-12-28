@@ -99,8 +99,7 @@ describe('a question node renders no image (#3720)', () => {
     expect(requests(target).filter((h) => h.includes('tracker.example'))).toEqual([]);
   });
 
-  it('the kind decides, not the text: any other kind keeps the node renderer and its images', async () => {
-    const { target } = await mountPage(null);
-    expect(requests(target).some((h) => h.includes(REMOTE.replace(/&/g, '&amp;')) || h.includes('tracker.example/beacon.png'))).toBe(true);
-  });
+  // "the kind decides, not the text" is now pinned both ways in images-switch-3727.client.test.ts: with the memory's switch on, a question
+  // still shows no image and an ordinary node does. Since #3727 an ordinary node whose memory says nothing shows text too, so the old
+  // "any other kind keeps its images" has no switch-less form to assert.
 });

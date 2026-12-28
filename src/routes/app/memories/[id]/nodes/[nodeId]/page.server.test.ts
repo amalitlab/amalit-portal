@@ -15,6 +15,10 @@ import { jsonFingerprint } from '$lib/properties-source';
 import { CREATE_EDGE_MUTATION, REMOVE_EDGE_MUTATION, MOVE_NODE_MUTATION, NODE_BY_ID_QUERY, NODE_QUERY, NODE_REVISIONS_PAGE_QUERY, UPDATE_NODE_MUTATION } from '$lib/server/queries';
 
 const mockRequest = vi.fn();
+// portal#3727: the memory's image switch is its own read (covered in authored-images-3727.test.ts); stubbed here so these tests'
+// positional mockResolvedValueOnce queues and request counts stay about what they are about.
+vi.mock('$lib/server/authored-images', () => ({ loadAuthoredImageSetting: vi.fn().mockResolvedValue(null) }));
+
 vi.mock('$lib/server/api', () => ({
   // portal#1433: the breadcrumb/children/wikilink reads are answered from the
   // seeded nodes WITHOUT touching `mockRequest`, so the ordered

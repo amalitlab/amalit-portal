@@ -109,6 +109,7 @@
   import NodeStorageForm from './NodeStorageForm.svelte';
   import CompiledPromptSources from '$lib/components/CompiledPromptSources.svelte';
   import { compiledPromptOwner } from '$lib/compiled-prompt-owner';
+  import { imagesAllowedBy, mentionsAnImage } from '$lib/markdown/authored-images';
   import { readMoreChildren } from './children-page';
   import {
     isFullyQualifiedNodeUrnInput,
@@ -507,9 +508,24 @@
     ),
   };
 
-  // portal#3720: a question's text is written by whoever asked it, and an `<img>` in it is a request to an address they chose. The node's
-  // kind decides (the one that gets the question card), never what its text says; every other kind keeps images.
-  const showsNoImages = $derived(node.role === 'question');
+  // portal#3727 (QAKO = memory, QAKQ = kind): an `<img>` in authored text is a request to an address the author chose, so it shows as an image
+  // only when the memory's switch says so (`data.authoredImages`, read by the loader; `imagesAllowedBy` is the one yes/no, and an unread or
+  // malformed answer is no). Two kinds never do, whatever the switch says: a question, whose text is written by whoever asked it (#3720,
+  // decided by the node's kind, never by what its text says), and a compiled prompt, whose text includes other memories' and cannot be
+  // told apart here, so each of those memories would have to allow it and this page cannot say which they are.
+  // `memoryImages` is the memory's switch alone: the chat and the comments are kept in this memory, so they follow it and nothing else.
+  const memoryImages = $derived(imagesAllowedBy(data.authoredImages));
+  const showsImages = $derived(node.role !== 'question' && !isCompiledPrompt && memoryImages);
+
+  // The note under rendered text: only when an image in it is shown as text BECAUSE of the memory's switch (or because it could not be read),
+  // since that is the one reason a reader or a manager can act on. A question and a compiled prompt never show one, so there is nothing to
+  // say there. `canChangeImages` mirrors who the settings control is offered to; the server still decides.
+  const imagesNote = $derived.by((): 'off' | 'unread' | null => {
+    if (memoryImages || node.role === 'question' || isCompiledPrompt) return null;
+    if (!mentionsAnImage(node.content, node.abstract)) return null;
+    return data.authoredImages == null ? 'unread' : 'off';
+  });
+  const canChangeImages = $derived(data.canManageMemory === true && data.impersonation == null);
 
   // Shared renderer for both content and abstract. The Marked instance is
   // rebuilt whenever the resolution map changes (a save can add or fix a
@@ -519,12 +535,12 @@
     // `markedReady` is the reactive half of the dynamic import — MarkedClass
     // is a plain binding, so reading it alone would memoize this at null.
     if (!markedReady || !MarkedClass) return null;
-    return createNodeMarkdownRenderer(MarkedClass, wikilinks, wikilinkStrings, { noImages: showsNoImages });
+    return createNodeMarkdownRenderer(MarkedClass, wikilinks, wikilinkStrings, { images: showsImages });
   });
 
   function renderMarkdown(src: string): string {
     if (!markedInstance) return '';
-    return renderNodeMarkdown(markedInstance, src, { noImages: showsNoImages });
+    return renderNodeMarkdown(markedInstance, src, { images: showsImages });
   }
 
   let renderedAbstractHtml = $state('');
@@ -3310,6 +3326,21 @@
   const inputClass = "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400";
 </script>
 
+{#snippet imagesAsTextNote()}
+  {#if imagesNote}
+    <p data-testid="images-as-text-note" class="mt-3 text-xs text-zinc-600 dark:text-zinc-400">
+      {#if imagesNote === 'unread'}
+        {t('node.images.unread', 'The image setting for this memory could not be read, so images are shown as the text written.')}
+      {:else}
+        {t('node.images.as-text', 'Images in this memory are shown as the text written.')}
+        {#if canChangeImages}
+          <a href="{basePath}/settings#authored-images" class="text-indigo-700 underline dark:text-indigo-300">{t('node.images.change', 'Change in settings')}</a>
+        {/if}
+      {/if}
+    </p>
+  {/if}
+{/snippet}
+
 <svelte:window onkeydown={(e) => {
   // Escape closes whichever header popover is open (only one is at a time —
   // onMenuSelect closes siblings). PR-504 review (Copilot: Move/Delete a11y).
@@ -4073,6 +4104,7 @@
             hasOlder={data.chatHasOlder ?? false}
             onLoadOlder={loadOlderChat}
             loadFailed={data.chatLoadFailed ?? false}
+            images={memoryImages}
             onRetry={() => invalidateAll()}
             heightClass="h-[calc(100vh-24rem)] min-h-[24rem]"
           />
@@ -4094,6 +4126,7 @@
             summary={commentSummary}
             onsummary={(s) => (commentSummary = s)}
             ondiscussion={(d) => (discussion = d)}
+            images={memoryImages}
           />
         {/key}
       {/if}
@@ -4217,6 +4250,7 @@
           </div>
         {/if}
         <div class="authored-html prose prose-sm prose-zinc mt-3 max-w-none dark:prose-invert">{@html renderedHtml}</div>
+        {@render imagesAsTextNote()}
       {:else}
         <div class="mt-3 rounded-lg border border-dashed border-zinc-300 bg-zinc-50 p-6 text-center dark:border-zinc-700 dark:bg-zinc-900/50">
           <p class="text-sm text-zinc-500 dark:text-zinc-400">{createNodeStrings.contentEmptyTitle()}</p>
@@ -4307,6 +4341,7 @@
         </div>
       {:else if hasAbstract}
         <div class="authored-html prose prose-sm prose-zinc mt-3 max-w-none dark:prose-invert">{@html renderedAbstractHtml}</div>
+        {@render imagesAsTextNote()}
       {:else}
         <div class="mt-3 rounded-lg border border-dashed border-zinc-300 bg-zinc-50 p-6 text-center dark:border-zinc-700 dark:bg-zinc-900/50">
           <p class="text-sm text-zinc-500 dark:text-zinc-400">
