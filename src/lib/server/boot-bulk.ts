@@ -30,24 +30,23 @@ export interface BulkScope { userId: string; orgIds: string[] }
 const PAGE = 50;
 const ACCESS_BATCH = 40;
 const NODE_BATCH = 50;
-const SERVE = 'bootPromptServe { refusal served { compiledNodeId servedRevSeq pointerLevel } }';
 
 export const BULK_AGENTS = /* GraphQL */ `
   query BulkAgents($orgRef: ID, $filter: AgentFilter, $limit: Int, $offset: Int) {
-    agents(orgRef: $orgRef, filter: $filter, limit: $limit, offset: $offset) { total items { id urn name bootPromptRef ${SERVE} } }
+    agents(orgRef: $orgRef, filter: $filter, limit: $limit, offset: $offset) { total items { id urn name bootPromptRef bootPromptServe { refusal served { compiledNodeId servedRevSeq pointerLevel } } } }
   }
 `;
 export const BULK_APPS = /* GraphQL */ `
   query BulkApps($orgRef: ID, $filter: AppFilter, $limit: Int, $offset: Int) {
     apps(orgRef: $orgRef, filter: $filter, limit: $limit, offset: $offset) {
       total
-      items { id urn name viewerManages appAgents { agent { id urn name } bootPromptRef ${SERVE} } }
+      items { id urn name viewerManages appAgents { agent { id urn name } bootPromptRef bootPromptServe { refusal served { compiledNodeId servedRevSeq pointerLevel } } } }
     }
   }
 `;
 export const BULK_WORKERS = /* GraphQL */ `
   query BulkWorkers($appRef: ID!, $limit: Int, $offset: Int) {
-    workers(appRef: $appRef, limit: $limit, offset: $offset) { total items { id urn name agent { id urn name } bootPromptRef ${SERVE} } }
+    workers(appRef: $appRef, limit: $limit, offset: $offset) { total items { id urn name agent { id urn name } bootPromptRef bootPromptServe { refusal served { compiledNodeId servedRevSeq pointerLevel } } } }
   }
 `;
 export const BULK_NODES = /* GraphQL */ `
@@ -57,9 +56,9 @@ export const BULK_NODES = /* GraphQL */ `
 `;
 /** Raw: the compiled text as written, never rendered. */
 export const BULK_REVIEW = /* GraphQL */ `
-  query BulkReview($ref: ID!, $limit: Int) {
+  query BulkReview($ref: ID!, $nodeRef: ID!, $limit: Int) {
     node(ref: $ref, raw: true) { id urn revision content approvalStatus { state approval { revision } } }
-    nodeRevisions(nodeRef: $ref, limit: $limit) { revNo content }
+    nodeRevisions(nodeRef: $nodeRef, limit: $limit) { revNo content }
   }
 `;
 /** `setPointer: false`: a compile here only writes a new revision; it never moves what the workers are served. */
@@ -264,7 +263,7 @@ export async function reviewRows(client: BulkClient, scope: BulkScope, keys: str
   }
   const read = await mapPool(todo, APPROVE_CONCURRENCY, async ({ key, row }): Promise<ReviewEntry | RowOutcome> => {
     try {
-      const data = await client.request(BULK_REVIEW, { ref: row.compiled!.id, limit: 50 });
+      const data = await client.request(BULK_REVIEW, { ref: row.compiled!.id, nodeRef: row.compiled!.id, limit: 50 });
       const n = data?.node as { id: string; revision: number; content: string; approvalStatus: { state: string; approval: { revision: number } | null } | null } | null;
       if (!n || n.id !== row.compiled!.id) return { key, state: 'skipped', text: skippedNotOffered() };
       if (n.approvalStatus?.state === 'APPROVED') return { key, state: 'skipped', text: t('boot.bulk.skipped.approved', 'Nothing to approve: its current revision is already approved.') };

@@ -187,7 +187,7 @@
           {:else if cell.column.id === 'state'}
             <div>{r.compiled ? APPROVAL_LABELS[r.compiled.approval]() : ''}</div>
             {#if data.signing && r.compiled?.approval === 'approved' && signedOf(r) === false}
-              <div class="text-xs text-amber-700 dark:text-amber-300" data-testid="boot-bulk-unsigned">{t('boot.bulk.unsigned', 'Approved, not signed: not served until signed.')}</div>
+              <div class="text-xs text-amber-900 dark:text-amber-200" data-testid="boot-bulk-unsigned">{t('boot.bulk.unsigned', 'Approved, not signed: not served until signed.')}</div>
               <form method="POST" action="?/sign">
                 <input type="hidden" name="key" value={r.key} />
                 <input type="hidden" name="nodeId" value={r.compiled.id} />
