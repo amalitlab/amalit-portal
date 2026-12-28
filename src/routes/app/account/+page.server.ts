@@ -7,7 +7,7 @@ import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
 import { deploymentCapabilities } from '$lib/server/signing-capability';
 import { signInSource } from '$lib/server/sign-in-source';
-import { RESULT_PARAM, resultFrom } from '$lib/sign-ins/providers';
+import { PROVIDER_PARAM, RESULT_PARAM, providerFrom, resultFrom } from '$lib/sign-ins/providers';
 import { accountProfileStrings } from '$lib/i18n/account-profile-strings';
 import { nameTakenStrings } from '$lib/i18n/name-taken-strings';
 import { DELETE_CONFIRMATION_TOKEN, deleteAccountStrings } from '$lib/i18n/delete-account-strings';
@@ -80,7 +80,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   });
   // portal#3645: back from the fresh sign-in the delete action asked for. A fixed boolean, never the query value.
   // A server page sends its result back as a code from a closed set; nothing else reaches the page, and the list is re-read here anyway.
-  return { user, form, passkeysUrl, signIns, signInResult: resultFrom(url?.searchParams.get(RESULT_PARAM) ?? null), reauthDelete: url?.searchParams.get('reauth') === 'delete' };
+  return { user, form, passkeysUrl, signIns, signInResult: resultFrom(url?.searchParams.get(RESULT_PARAM) ?? null), signInProvider: providerFrom(url?.searchParams.get(PROVIDER_PARAM) ?? null), reauthDelete: url?.searchParams.get('reauth') === 'delete' };
 };
 
 export const actions: Actions = {

@@ -8,8 +8,8 @@ vi.mock('$lib/server/api', () => ({ gqlClient: () => ({ request: async () => ({ 
 vi.mock('$lib/server/signing-capability', () => ({ deploymentCapabilities: async () => new Set<string>() }));
 beforeEach(() => { source.read = vi.fn(); });
 
-const load = async (locals: Record<string, unknown> = { token: 'tok', user: { id: 'u1' } }) =>
-  (await import('./+page.server')).load({ locals, url: new URL('http://x/app/account') } as never) as Promise<{ signIns: unknown }>;
+const load = async (locals: Record<string, unknown> = { token: 'tok', user: { id: 'u1' } }, query = '') =>
+  (await import('./+page.server')).load({ locals, url: new URL(`http://x/app/account${query}`) } as never) as Promise<{ signIns: unknown; signInResult: unknown; signInProvider: unknown }>;
 const MINE = { signIns: [], hasEmail: true, connectable: ['GOOGLE'] };
 
 describe('account load: sign-in providers', () => {
@@ -36,4 +36,14 @@ describe('account load: sign-in providers', () => {
       } finally { log.mockRestore(); }
     });
   }
+  it('reads the result from `signIn` and the provider from `provider`, as the server page sends them', async () => {
+    spy().mockResolvedValue(MINE);
+    const r = await load(undefined, '?signIn=provider_account_taken&provider=google');
+    expect([r.signInResult, r.signInProvider]).toEqual(['provider_account_taken', 'GOOGLE']);
+  });
+  it('the old lower-case `signin` is not read, and a provider that is not one of the three is none', async () => {
+    spy().mockResolvedValue(MINE);
+    const r = await load(undefined, '?signin=connected&signIn=failed&provider=gitlab');
+    expect([r.signInResult, r.signInProvider]).toEqual(['failed', null]);
+  });
 });

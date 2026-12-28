@@ -92,13 +92,15 @@ describe('Connect and Disconnect are links', () => {
 
 describe('coming back from a server page', () => {
   it('shows the returned result in plain words', () => {
-    const root = mount({ mine: mine(), result: 'taken' });
+    const root = mount({ mine: mine(), result: 'provider_account_taken' });
     expect(root.querySelector('[data-testid="sign-in-result"]')!.textContent).toBe('That account already signs in to another Amalit account. Sign in with it and delete that account, or disconnect it there, then add it here.');
   });
-  it('"nothing changed" is a status too: it is not a refusal', () => {
-    const root = mount({ mine: mine(), result: 'cancelled' });
-    expect(root.querySelector('[data-testid="sign-in-result"]')!.closest('[role="status"]')).not.toBeNull();
-    expect(root.querySelector('[role="alert"]')).toBeNull();
+  it('a refusal is an alert; a success is not', () => {
+    expect(mount({ mine: mine(), result: 'last_way_in' }).querySelector('[role="alert"]')).not.toBeNull();
+  });
+  it('names the provider the server page returned', () => {
+    const root = mount({ mine: mine(), result: 'provider_account_taken', resultProvider: 'GOOGLE' });
+    expect(root.querySelector('[data-testid="sign-in-result"]')!.textContent).toContain('This Google account already signs in');
   });
   it('a connected result is a status, not an alert', () => {
     const root = mount({ mine: mine(), result: 'connected' });

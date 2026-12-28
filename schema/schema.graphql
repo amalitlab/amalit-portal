@@ -1,4 +1,4 @@
-# Exported from hadron-server 3ed558f3d613a6738ec6cdc9ae0420f988b2f334 (3ed558f3d6, 2026-12-28T07:07:09Z) by pnpm gql:schema — do not edit.
+# Exported from hadron-server 7e1c12dd1b2a1ab5b5dbf4ae40d64cc8213feb6b (HEAD, 2026-12-28T07:51:53Z) by pnpm gql:schema — do not edit.
 """
 issue #323: one reason a subject has (or would have) access to a resource.
 """
@@ -16365,6 +16365,32 @@ type Mutation {
   withdrawSigningRequest(id: ID!): SigningRequest!
 }
 
+"""One provider sign-in connected to the caller's account."""
+type MySignIn {
+  """When it was connected. Null: it was connected before dates were kept."""
+  addedAt: DateTime
+
+  """Whether another way to sign in would remain without it."""
+  canDisconnect: Boolean!
+
+  """Why it cannot be removed, in plain words; null when it can."""
+  disconnectBlockedReason: String
+  provider: SignInProvider!
+}
+
+type MySignIns {
+  """The providers this server can connect now."""
+  connectable: [SignInProvider!]!
+
+  """
+  Whether an email address on the account is a way to sign in. The address is not returned here.
+  """
+  hasEmail: Boolean!
+
+  """The providers connected to the account."""
+  signIns: [MySignIn!]!
+}
+
 type Node {
   """
   Paragraph-length summary of this node. Opt-in on amalit_get_node via the contentScope parameter. amalit_find_nodes preview surfacing ships in spec 031 US2 — not yet live. Never surfaced in amalit_list_nodes. Cap is 2000 characters; longer values are rejected with NodeAbstractTooLongError. Empty + whitespace-only values normalize to null. Spec 031.
@@ -20844,6 +20870,12 @@ type Query {
   mySecretReadClients(limit: Int, offset: Int): [SecretReadClient!]!
 
   """
+  The caller's own provider sign-ins (amalit-server#9061, hrn:node:hadronmemory.com:specs:cor:aut:030:01). Only the
+  person signed in as themselves: an App key, a user API key, a worker session, a run and an impersonation are refused.
+  """
+  mySignIns: MySignIns!
+
+  """
   025-oauth-for-mcp FR-004: list the calling User's API keys (active
   + revoked, createdAt DESC). Powers Phase 3's portal revocation UI
   (SC-006). Rejected with UNAUTHENTICATED for AppKey-resolved
@@ -24456,6 +24488,11 @@ type ServerInfo {
   passkeyRevokeUrl: String!
 
   """
+  amalit-server#9061 (hrn:node:hadronmemory.com:specs:cor:aut:030:01): the server pages that connect and remove a provider sign-in: one entry for each provider a sign-in can be removed of (GitHub included), with a connect address only for one that can be connected now; empty while these pages are not served. A client links to them, adding `account=<the id of the account it shows>` and `return=account`. The person is sent back to the portal's account page with `signIn=<result>` and `provider=<apple|google>`, where result is one of connected, disconnected, account_mismatch, fresh_sign_in_required, not_connected, last_way_in, already_connected, provider_account_taken or failed. The addresses grant nothing.
+  """
+  signInPages: [SignInPages!]!
+
+  """
   Present and true only when this deployment offers node signing. Discovery never grants access to sign.
   """
   signing: Boolean!
@@ -25154,6 +25191,21 @@ type SharedOrganization {
 type SharedOrganizationsPage {
   items: [SharedOrganization!]!
   total: Int!
+}
+
+"""The server pages that connect and remove one provider sign-in."""
+type SignInPages {
+  """Null when this provider cannot be connected now."""
+  connectUrl: String
+  disconnectUrl: String!
+  provider: SignInProvider!
+}
+
+"""A social sign-in provider an account can hold one sign-in of."""
+enum SignInProvider {
+  APPLE
+  GITHUB
+  GOOGLE
 }
 
 """
