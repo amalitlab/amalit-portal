@@ -6,9 +6,12 @@
   effect context, so the table is built here, not in the test body.
 -->
 <script lang="ts">
+  import { untrack } from 'svelte';
   import DataTable from '$lib/components/table/DataTable.svelte';
   import { createSvelteTable } from '$lib/table/createSvelteTable.svelte';
   import type { PortalColumnDef } from '$lib/table/features';
+
+  let { pageSize = 20 }: { pageSize?: number } = $props();
 
   interface Row { id: string; name: string }
   const rows: Row[] = Array.from({ length: 25 }, (_, i) => ({ id: `r${i}`, name: `Row ${i}` }));
@@ -20,8 +23,8 @@
   const table = createSvelteTable<Row>({
     data: rows,
     columns,
-    // The Apps tab's page size (20), so 25 rows paginate the same way.
-    initialState: { pagination: { pageIndex: 0, pageSize: 20 } },
+      // The Apps tab's page size (20) is the default, so 25 rows paginate the same way. The table opens at this size once; a later prop change is not meant to move it.
+    initialState: { pagination: { pageIndex: 0, pageSize: untrack(() => pageSize) } },
   });
   let globalFilter = $state('');
 </script>
