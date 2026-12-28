@@ -101,14 +101,25 @@ function purifier(): ReturnType<typeof DOMPurify> {
   return instance;
 }
 
+const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const escapeText = (text: string): string => text.replace(/[&<>"']/g, (c) => ESCAPES[c]!);
+
+/**
+ * `noImages` (portal#3720): a Markdown image comes out as the text that was written, not an `<img>`. An `<img>` is a request to
+ * whatever address the author typed, so on text any worker can write it is a tracking beacon. Pair it with `renderNodeMarkdown`'s
+ * own `noImages`, which does the same for an image written as HTML.
+ */
 export function createNodeMarkdownRenderer(
   MarkedClass: typeof Marked,
   wikilinks: WikilinkMap,
   strings: WikilinkStrings,
-  options: { qualifiedOnly?: boolean; labelMarks?: boolean } = {},
+  options: { qualifiedOnly?: boolean; labelMarks?: boolean; noImages?: boolean } = {},
 ): Marked {
+  const { noImages, ...extension } = options;
   // #2719: node surfaces render the marks in an authored link label; chat passes `labelMarks: false`.
-  return new MarkedClass({ extensions: [wikilinkExtension(wikilinks, strings, { labelMarks: true, ...options })] });
+  const renderer = new MarkedClass({ extensions: [wikilinkExtension(wikilinks, strings, { labelMarks: true, ...extension })] });
+  if (noImages === true) renderer.use({ renderer: { image: (token) => escapeText(token.raw) } });
+  return renderer;
 }
 
 /**
@@ -125,8 +136,20 @@ export function sanitizeNoteHtml(html: string): string {
   });
 }
 
-export function renderNodeMarkdown(renderer: Marked, source: string): string {
+/**
+ * An `<img>` left in sanitized HTML, as the text of its own tag. Parsed by `DOMParser`, whose document is inert: an image in the
+ * page's own document would be requested the moment it was parsed. Nothing is written into the page here, only read back.
+ */
+function imagesAsText(html: string): string {
+  const inert = new DOMParser().parseFromString(html, 'text/html');
+  for (const image of inert.body.querySelectorAll('img')) image.replaceWith(inert.createTextNode(image.outerHTML));
+  // Only text was added, escaped by the serializer; the second pass makes the one sanitizer the last word all the same.
+  return sanitizeNoteHtml(inert.body.innerHTML);
+}
+
+export function renderNodeMarkdown(renderer: Marked, source: string, options: { noImages?: boolean } = {}): string {
   // Preserve authored HTML (including inline styles) while sanitizing every
   // output path before the node page inserts it with {@html}.
-  return sanitizeNoteHtml(renderer.parse(source, { async: false }) as string);
+  const clean = sanitizeNoteHtml(renderer.parse(source, { async: false }) as string);
+  return options.noImages === true ? imagesAsText(clean) : clean;
 }

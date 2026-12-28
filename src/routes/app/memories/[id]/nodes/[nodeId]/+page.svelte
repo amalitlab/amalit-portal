@@ -507,6 +507,10 @@
     ),
   };
 
+  // portal#3720: a question's text is written by whoever asked it, and an `<img>` in it is a request to an address they chose. The node's
+  // kind decides (the one that gets the question card), never what its text says; every other kind keeps images.
+  const showsNoImages = $derived(node.role === 'question');
+
   // Shared renderer for both content and abstract. The Marked instance is
   // rebuilt whenever the resolution map changes (a save can add or fix a
   // wikilink) — the extension closes over that map. Portal Invariant P4:
@@ -515,12 +519,12 @@
     // `markedReady` is the reactive half of the dynamic import — MarkedClass
     // is a plain binding, so reading it alone would memoize this at null.
     if (!markedReady || !MarkedClass) return null;
-    return createNodeMarkdownRenderer(MarkedClass, wikilinks, wikilinkStrings);
+    return createNodeMarkdownRenderer(MarkedClass, wikilinks, wikilinkStrings, { noImages: showsNoImages });
   });
 
   function renderMarkdown(src: string): string {
     if (!markedInstance) return '';
-    return renderNodeMarkdown(markedInstance, src);
+    return renderNodeMarkdown(markedInstance, src, { noImages: showsNoImages });
   }
 
   let renderedAbstractHtml = $state('');

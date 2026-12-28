@@ -197,7 +197,7 @@ describe('node Markdown rendering with no images (#3720)', () => {
   it('a Markdown image is the text written, with no <img>', () => {
     const box = render(`before ![remote](${REMOTE} "title") after`);
     expect(box.querySelector('img')).toBeNull();
-    expect(box.textContent).toBe(`before ![remote](${REMOTE} "title") after`);
+    expect(box.textContent?.trim()).toBe(`before ![remote](${REMOTE} "title") after`);
   });
 
   it('a raw HTML image is the text written too, never dropped', () => {
@@ -217,5 +217,22 @@ describe('node Markdown rendering with no images (#3720)', () => {
     const box = document.createElement('div');
     box.innerHTML = renderNodeMarkdown(renderer, `![x](${REMOTE})`);
     expect(box.querySelector('img')?.getAttribute('src')).toBe(REMOTE);
+  });
+
+  it('a reference-style image and an image inside a link make no request either', () => {
+    const ref = render(`![x][r]\n\n[r]: ${REMOTE}`);
+    expect(ref.querySelector('img')).toBeNull();
+    expect(ref.textContent).toContain('![x][r]');
+    const linked = render(`[![badge](${REMOTE})](https://example.com)`);
+    expect(linked.querySelector('img')).toBeNull();
+    expect(linked.querySelector('a[href="https://example.com"]')).not.toBeNull();
+    expect(linked.textContent).toContain(`![badge](${REMOTE})`);
+  });
+
+  it('nothing that can fetch survives: no element carries a source of any kind', () => {
+    const box = render(
+      [`<input type="image" src="${REMOTE}">`, `<img srcset="${REMOTE} 2x" src="${REMOTE}">`, `<video src="${REMOTE}"></video>`, `<picture><source srcset="${REMOTE}"></picture>`, `<img src="${REMOTE}">`].join('\n\n'),
+    );
+    expect(box.querySelectorAll('[src], [srcset], img, video, source, picture, object, embed, iframe')).toHaveLength(0);
   });
 });
