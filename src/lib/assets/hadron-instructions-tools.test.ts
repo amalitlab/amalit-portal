@@ -20,8 +20,16 @@ describe('hadron-instructions.md names only registered MCP tools (#1116)', () =>
     expect(named.filter((n) => !HOSTED_MCP_TOOLS.has(n))).toEqual([]);
   });
 
+  // portal#3556 item 3: the server registers amalit_* from amalit-server#4534 step 4; a hadron_* name is only a translated alias.
+  it('names every tool by its amalit_* spelling, never the hadron_* alias', () => {
+    // `named` reads both prefixes, so a hadron_* name left in the text is found, not skipped; the count keeps `every` from being vacuous.
+    expect(named.length).toBeGreaterThan(5);
+    expect(named.filter((n) => n.startsWith('hadron_'))).toEqual([]);
+    expect(named.every((n) => n.startsWith('amalit_'))).toBe(true);
+  });
+
   it('recovers a session through hadron_whoami, never a fresh bind', () => {
-    expect(instructions).toMatch(/`hadron_whoami`/);
+    expect(instructions).toMatch(/`amalit_whoami`/);
     // Binding again after a compaction abandons the handoff the open session
     // owes; the instructions must not suggest it.
     expect(instructions).not.toMatch(/(start|bind)[^.\n]*new session[^.\n]*(compaction|context)/i);
@@ -31,28 +39,31 @@ describe('hadron-instructions.md names only registered MCP tools (#1116)', () =>
 /**
  * #1123 described the MCP resume claim. portal#1496 (MCP cut P1, D1) removes
  * it: a team worker recovers through the CLI, and the recovery note keeps
- * `hadron_whoami` for the agent's own session.
+ * `amalit_whoami` for the agent's own session.
  */
 describe('hadron-instructions.md recovery note (#1123, #1496)', () => {
   const row = (tool: string) =>
     instructions.split('\n').find((l) => l.startsWith(`| \`${tool}\``));
 
   it('has no rows for the resume claim tools', () => {
-    expect(row('hadron_create_resume_claim')).toBeUndefined();
-    expect(row('hadron_resume_session')).toBeUndefined();
-    expect(row('hadron_get_worker')).toBeUndefined();
+    // Both spellings: a row under the old name would be as wrong as one under the new.
+    for (const prefix of ['hadron_', 'amalit_']) {
+      expect(row(`${prefix}create_resume_claim`)).toBeUndefined();
+      expect(row(`${prefix}resume_session`)).toBeUndefined();
+      expect(row(`${prefix}get_worker`)).toBeUndefined();
+    }
   });
 
-  it("drops hadron_end_session's resumeClaim", () => {
-    expect(row('hadron_end_session')).toBeDefined();
-    expect(row('hadron_end_session')).not.toMatch(/resumeClaim/);
+  it("drops amalit_end_session's resumeClaim", () => {
+    expect(row('amalit_end_session')).toBeDefined();
+    expect(row('amalit_end_session')).not.toMatch(/resumeClaim/);
   });
 
-  it('keeps the recovery note, with hadron_whoami and the CLI for a team worker', () => {
+  it('keeps the recovery note, with amalit_whoami and the CLI for a team worker', () => {
     expect(instructions).toContain(
       "**Recovering after a context reset.** If your conversation loses its context\n" +
         "(a compaction, or a new chat window), don't start a new session: the open one\n" +
-        'is still yours, and starting another leaves it behind. Call `hadron_whoami` to\n' +
+        'is still yours, and starting another leaves it behind. Call `amalit_whoami` to\n' +
         'get your open session id, then carry on with the same session id. A team\n' +
         'worker recovers with `amalit team session whoami` and\n' +
         '`amalit team worker get <name>`.',
