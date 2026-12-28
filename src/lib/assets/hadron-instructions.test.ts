@@ -1,6 +1,6 @@
 /**
  * #986: the agent instructions the App page hands out must describe the hosted
- * MCP's real `amalit_start_session`. The asset said it took
+ * MCP's real `hadron_start_session` (now `amalit_start_session`). The asset said it took
  * `(level: basic/guided/learn)`: the hosted tool has no `level` argument (levels
  * live only in hadron-client's `.hadron/config.json`), so an agent passed an
  * argument the server ignores and believed it had set a guided level.
@@ -20,7 +20,7 @@ describe('hadron-instructions.md (#986)', () => {
     expect(instructions).not.toMatch(/basic\s*\/\s*guided\s*\/\s*learn/i);
   });
 
-  it("names hadron_start_session's real argument and no worker binding", () => {
+  it("names amalit_start_session's real argument and no worker binding", () => {
     expect(startSessionRows).toHaveLength(1);
     // `description` is the one required argument. portal#1496: a worker is no
     // longer bound through MCP, so the row names no `workerRef`.

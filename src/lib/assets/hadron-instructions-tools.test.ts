@@ -22,6 +22,8 @@ describe('hadron-instructions.md names only registered MCP tools (#1116)', () =>
 
   // portal#3556 item 3: the server registers amalit_* from amalit-server#4534 step 4; a hadron_* name is only a translated alias.
   it('names every tool by its amalit_* spelling, never the hadron_* alias', () => {
+    // `named` reads both prefixes, so a hadron_* name left in the text is found, not skipped; the count keeps `every` from being vacuous.
+    expect(named.length).toBeGreaterThan(5);
     expect(named.filter((n) => n.startsWith('hadron_'))).toEqual([]);
     expect(named.every((n) => n.startsWith('amalit_'))).toBe(true);
   });
@@ -44,17 +46,20 @@ describe('hadron-instructions.md recovery note (#1123, #1496)', () => {
     instructions.split('\n').find((l) => l.startsWith(`| \`${tool}\``));
 
   it('has no rows for the resume claim tools', () => {
-    expect(row('amalit_create_resume_claim')).toBeUndefined();
-    expect(row('amalit_resume_session')).toBeUndefined();
-    expect(row('amalit_get_worker')).toBeUndefined();
+    // Both spellings: a row under the old name would be as wrong as one under the new.
+    for (const prefix of ['hadron_', 'amalit_']) {
+      expect(row(`${prefix}create_resume_claim`)).toBeUndefined();
+      expect(row(`${prefix}resume_session`)).toBeUndefined();
+      expect(row(`${prefix}get_worker`)).toBeUndefined();
+    }
   });
 
-  it("drops hadron_end_session's resumeClaim", () => {
+  it("drops amalit_end_session's resumeClaim", () => {
     expect(row('amalit_end_session')).toBeDefined();
     expect(row('amalit_end_session')).not.toMatch(/resumeClaim/);
   });
 
-  it('keeps the recovery note, with hadron_whoami and the CLI for a team worker', () => {
+  it('keeps the recovery note, with amalit_whoami and the CLI for a team worker', () => {
     expect(instructions).toContain(
       "**Recovering after a context reset.** If your conversation loses its context\n" +
         "(a compaction, or a new chat window), don't start a new session: the open one\n" +
