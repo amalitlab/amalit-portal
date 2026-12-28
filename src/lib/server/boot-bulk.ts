@@ -19,8 +19,9 @@ import { compileRefusalStatus, compileRefusalText } from '$lib/boot-compile';
 import { approvalRefusalStatus, approveRefusalText } from '$lib/node-approval';
 import { t } from '$lib/i18n/t';
 import {
-  APPROVE_CONCURRENCY, COMPILE_CONCURRENCY, MAX_SELECTED, approvalOf, compiledLoc, mapPool, rowKey, skippedLeftOut, skippedNoPrompt,
-  skippedNotOffered, skippedShared, type BulkKind, type BulkRow, type RowOutcome,
+  APPROVE_CONCURRENCY, CHANGES_CHUNK, CHANGES_CONCURRENCY, CHANGES_TOO_LARGE, COMPILE_CONCURRENCY, MAX_SELECTED, approvalOf, compiledLoc, mapPool,
+  partChangeOf, rowKey, skippedLeftOut, skippedNoPrompt, skippedNotOffered, skippedShared, type BulkKind, type BulkRow, type PartChange, type PartState,
+  type PartsView, type RowOutcome,
 } from '$lib/boot-bulk';
 import { APPROVE_NODE_MUTATION } from './queries';
 
@@ -394,4 +395,138 @@ export async function readSignedNodes(client: BulkClient, nodeIds: string[]): Pr
     }
   }
   return out;
+}
+
+/**
+ * portal#3730: "changed since the last compile", from `compiledPromptPartChanges` (amalit-server#9124). Read-only: it compiles and writes
+ * nothing, and it returns no source text and no node name. Send node ids, never URNs (each URN costs the server its own lookup).
+ */
+export const BULK_ROW_CHANGES = /* GraphQL */ `
+  query BulkRowChanges($nodeRefs: [ID!]!) {
+    compiledPromptPartChanges(nodeRefs: $nodeRefs) { nodeId change }
+  }
+`;
+export const BULK_PART_CHANGES = /* GraphQL */ `
+  query BulkPartChanges($nodeRefs: [ID!]!) {
+    compiledPromptPartChanges(nodeRefs: $nodeRefs) { nodeId revNo change parts { order parent kind nodeId revNo change } }
+  }
+`;
+/** What the page itself may read about a part's node: the server's answer names none, and a node the person cannot read is simply absent. */
+export const BULK_PART_NODES = /* GraphQL */ `
+  query BulkPartNodes($refs: [ID!]) {
+    nodeBatch(refs: $refs) { nodes { id urn loc } }
+  }
+`;
+
+type ChangesAnswer =
+  | { kind: 'answer'; entries: Array<{ nodeId?: unknown; revNo?: unknown; change?: unknown; parts?: unknown }> }
+  /** The server does not have the field yet (a deployment older than amalit-server#9124): its typed "unknown field" answer. */
+  | { kind: 'unserved' }
+  | { kind: 'too-large' }
+  | { kind: 'failed' };
+
+/** The server's own validation answer for a field it does not have, naming that field: nothing else counts as "not served". */
+function isUnserved(e: unknown): boolean {
+  const message = String((e as { message?: unknown } | null)?.message ?? '');
+  return extractGqlErrorCode(e) === 'GRAPHQL_VALIDATION_FAILED' && message.includes('compiledPromptPartChanges');
+}
+
+async function askChanges(client: BulkClient, document: string, refs: string[]): Promise<ChangesAnswer> {
+  try {
+    const data = await client.request(document, { nodeRefs: refs });
+    const list = data?.compiledPromptPartChanges;
+    return Array.isArray(list) ? { kind: 'answer', entries: list } : { kind: 'failed' };
+  } catch (e) {
+    if (isUnserved(e)) return { kind: 'unserved' };
+    if (extractGqlErrorCode(e) === CHANGES_TOO_LARGE) return { kind: 'too-large' };
+    return { kind: 'failed' };
+  }
+}
+
+const WORST: Record<PartChange, number> = { changed: 2, unknown: 1, unchanged: 0 };
+
+/**
+ * One value per compiled prompt the server answered for. `served` is false when the server does not offer the read: the page then shows no
+ * column, and nothing further is sent. A prompt the server gave no entry for has no value (blank, never "unchanged"); a read that failed,
+ * or a single prompt too large for any call, is `unknown`, because the page could not tell.
+ *
+ * Ids go out in calls of at most 50. A call the server refuses as too large is asked again in halves, down to one prompt; the first call
+ * is the probe for the field and runs alone.
+ */
+export async function readRowChanges(client: BulkClient, nodeIds: string[]): Promise<{ served: boolean; changes: Map<string, PartChange> }> {
+  const unique = [...new Set(nodeIds.filter((id) => typeof id === 'string' && id !== ''))];
+  const changes = new Map<string, PartChange>();
+  if (unique.length === 0) return { served: false, changes };
+  let served = true;
+
+  const settle = async (refs: string[]): Promise<void> => {
+    const r = await askChanges(client, BULK_ROW_CHANGES, refs);
+    if (r.kind === 'unserved') { served = false; return; }
+    if (r.kind === 'too-large' && refs.length > 1) {
+      const half = Math.ceil(refs.length / 2);
+      await settle(refs.slice(0, half));
+      if (served) await settle(refs.slice(half));
+      return;
+    }
+    if (r.kind === 'answer') {
+      const asked = new Set(refs);
+      for (const e of r.entries) {
+        // Only a prompt this call asked about; an entry for any other id is not ours to show.
+        if (typeof e?.nodeId !== 'string' || !asked.has(e.nodeId)) continue;
+        const next = partChangeOf(typeof e.change === 'string' ? e.change : null);
+        const prev = changes.get(e.nodeId);
+        if (!prev || WORST[next] > WORST[prev]) changes.set(e.nodeId, next);
+      }
+      return;
+    }
+    // A failed read, or one prompt too large for any call: the page could not tell, which is not "unchanged".
+    for (const id of refs) changes.set(id, 'unknown');
+  };
+
+  const chunks: string[][] = [];
+  for (let i = 0; i < unique.length; i += CHANGES_CHUNK) chunks.push(unique.slice(i, i + CHANGES_CHUNK));
+  await settle(chunks[0]!);
+  if (served) await mapPool(chunks.slice(1), CHANGES_CONCURRENCY, settle);
+  return served ? { served, changes } : { served: false, changes: new Map() };
+}
+
+/**
+ * The parts of one compiled prompt, with what the page can read about each part's node. The server judges who may see what: a prompt the
+ * person cannot read gets no entry (`none`), and a part they cannot read is `unknown` with no node.
+ */
+export async function readPartsOf(client: BulkClient, nodeId: string): Promise<{ served: boolean; view: PartsView }> {
+  const r = await askChanges(client, BULK_PART_CHANGES, [nodeId]);
+  if (r.kind === 'unserved') return { served: false, view: { state: 'failed', nodeId } };
+  if (r.kind === 'too-large') return { served: true, view: { state: 'too-large', nodeId } };
+  if (r.kind === 'failed') return { served: true, view: { state: 'failed', nodeId } };
+  const entry = r.entries.find((e) => e?.nodeId === nodeId);
+  if (!entry) return { served: true, view: { state: 'none', nodeId } };
+
+  const raw = (Array.isArray(entry.parts) ? entry.parts : []) as Array<{ order?: unknown; parent?: unknown; kind?: unknown; nodeId?: unknown; revNo?: unknown; change?: unknown }>;
+  const nodes = new Map<string, { urn: string | null; loc: string }>();
+  const ids = [...new Set(raw.map((p) => p.nodeId).filter((id): id is string => typeof id === 'string'))];
+  for (let i = 0; i < ids.length; i += NODE_BATCH) {
+    try {
+      const data = await client.request(BULK_PART_NODES, { refs: ids.slice(i, i + NODE_BATCH) });
+      for (const n of (data?.nodeBatch?.nodes ?? []) as Array<{ id: string; urn: string | null; loc: string }>) nodes.set(n.id, { urn: n.urn ?? null, loc: n.loc });
+    } catch {
+      // The names are a courtesy: without them the part still shows its kind, revision and state.
+    }
+  }
+  const parts: PartState[] = raw
+    .filter((p) => typeof p.order === 'number' && typeof p.nodeId === 'string')
+    .map((p) => ({
+      order: p.order as number,
+      parent: typeof p.parent === 'number' ? p.parent : null,
+      kind: typeof p.kind === 'string' ? p.kind : '',
+      nodeId: p.nodeId as string,
+      revNo: typeof p.revNo === 'number' ? p.revNo : 0,
+      change: partChangeOf(typeof p.change === 'string' ? p.change : null),
+      node: nodes.get(p.nodeId as string) ?? null,
+    }))
+    .sort((a, b) => a.order - b.order);
+  return {
+    served: true,
+    view: { state: 'parts', nodeId, change: partChangeOf(typeof entry.change === 'string' ? entry.change : null), revNo: typeof entry.revNo === 'number' ? entry.revNo : null, parts },
+  };
 }
