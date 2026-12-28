@@ -77,6 +77,7 @@ export function terminalReasonLabel(reason: string): string {
     case 'draft_held': return t('worker.terminal.reason.draft-held', 'Draft typed, message held');
     case 'multiple_terminals': return t('worker.terminal.reason.multiple-terminals', 'More than one terminal found');
     case 'no_screen': return t('worker.terminal.reason.no-screen', 'No screen to read');
+    case 'plan_mode': return t('worker.terminal.reason.plan-mode', 'Held in plan mode');
     default: return t('worker.terminal.reason.unknown', 'Other reason');
   }
 }
