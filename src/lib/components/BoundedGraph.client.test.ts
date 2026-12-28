@@ -76,6 +76,8 @@ afterEach(() => {
   m?.unmount();
   m = undefined;
   vi.unstubAllGlobals();
+  // A test that failed under fake timers must not leave a pending timer (the 429 countdown) for the next one.
+  if (vi.isFakeTimers()) vi.clearAllTimers();
   vi.useRealTimers();
   document.body.innerHTML = '';
 });
@@ -610,5 +612,49 @@ describe('review of #3706', () => {
     fetchMock.mockImplementation(async () => ok(route({ nodes: [{ id: 'a', name: 'A', kind: 'info' }, { id: 'c', name: 'C', kind: 'comment' }], edges: [] })));
     const el = await mount();
     expect(q(el, 'graph-count')!.textContent).toContain('1 of the 2 nodes shown');
+  });
+});
+
+describe('pins from the review of #3706 (#3707)', () => {
+  const nodeAnswer = () => ok({ found: true, node: { id: 'n-a', name: 'Alpha', kind: 'info', abstract: 'About alpha.', sealed: false } });
+  const withDetails = () => fetchMock.mockImplementation(async (u: string) => (String(u).includes('/graph/node/') ? nodeAnswer() : ok(route())));
+
+  it('closing the details moves focus only when the details held it', async () => {
+    withDetails();
+    const el = await mount();
+    net.handlers.click![0]!({ nodes: ['n-a'] });
+    await settle();
+    const elsewhere = document.createElement('button');
+    document.body.appendChild(elsewhere);
+    elsewhere.focus();
+    // `click()` does not move focus: the close runs while focus is on the other button.
+    (q(el, 'graph-details-close') as HTMLButtonElement).click();
+    await settle();
+    expect(q(el, 'graph-details')).toBeNull();
+    expect(document.activeElement).toBe(elsewhere);
+  });
+
+  it('closing hands focus back to the graph only while the graph is still on the page', async () => {
+    withDetails();
+    const el = await mount();
+    net.handlers.click![0]!({ nodes: ['n-a'] });
+    await settle();
+    const canvas = q(el, 'graph-canvas') as HTMLElement;
+    const focusSpy = vi.spyOn(canvas, 'focus');
+    (q(el, 'graph-details') as HTMLElement).focus();
+    (q(el, 'graph-details-close') as HTMLButtonElement).click();
+    m!.target.remove(); // the graph leaves the page between the close and the next tick; the pane is not torn down yet
+    await settle();
+    expect(focusSpy).not.toHaveBeenCalled();
+  });
+
+  it('a canvas click that was superseded before its tick reaches neither the focus nor the read', async () => {
+    withDetails();
+    await mount();
+    net.handlers.click![0]!({ nodes: ['n-a'] });
+    net.handlers.click![0]!({ nodes: ['n-b'] }); // same turn: n-a is superseded at the guard after `await tick()`
+    await settle();
+    const reads = fetchMock.mock.calls.map(([u]) => String(u)).filter((u) => u.includes('/graph/node/'));
+    expect(reads).toEqual(['/api/memories/mem-1/graph/node/n-b']);
   });
 });
