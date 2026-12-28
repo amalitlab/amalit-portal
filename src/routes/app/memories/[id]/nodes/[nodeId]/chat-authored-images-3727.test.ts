@@ -44,13 +44,13 @@ beforeEach(() => {
 });
 
 const parent = () => vi.fn().mockResolvedValue({ graphNodes: [], graph: { id: 'mem-1', urn: 'hrn:mem:acme.com:notes', appId: null }, isConsumerMode: false, activeOrgId: 'org-1' });
-async function fullScreen() {
+async function fullScreen(urlMemory = 'mem-1') {
   const { load } = await import('./chat/+page.server');
-  return (await load({ params: { id: 'mem-1', nodeId: 'chat-pk' }, locals: { token: 'tok' }, url: new URL('http://localhost/app/memories/mem-1/nodes/chat-pk/chat'), parent: parent() } as never)) as Record<string, unknown>;
+  return (await load({ params: { id: urlMemory, nodeId: 'chat-pk' }, locals: { token: 'tok' }, url: new URL('http://localhost/app/memories/mem-1/nodes/chat-pk/chat'), parent: parent() } as never)) as Record<string, unknown>;
 }
-async function inline() {
+async function inline(urlMemory = 'mem-1') {
   const { load } = await import('./+page.server');
-  return (await load({ params: { id: 'mem-1', nodeId: 'chat-pk' }, locals: { token: 'tok' }, url: new URL('http://localhost/app/memories/mem-1/nodes/chat-pk'), parent: parent() } as never)) as Record<string, unknown>;
+  return (await load({ params: { id: urlMemory, nodeId: 'chat-pk' }, locals: { token: 'tok' }, url: new URL('http://localhost/app/memories/mem-1/nodes/chat-pk'), parent: parent() } as never)) as Record<string, unknown>;
 }
 
 describe.each([
@@ -75,5 +75,20 @@ describe.each([
   ])('%s is null: the page shows the text', async (_n, answer) => {
     setting = answer;
     expect((await run()).authoredImages).toBeNull();
+  });
+});
+
+// The URL names a memory, but the switch that governs a node's text is the one of the memory the node is KEPT in. Both loaders first redirect
+// a URL whose memory is not the node's (#237), so the setting is only ever read once the two are the same id. Pinned here: a URL naming
+// another memory redirects to the node's own memory, and no setting is read for it, so no answer about the wrong memory can reach the page.
+describe.each([
+  ['full-screen chat route', fullScreen, '/chat'],
+  ['node-detail inline chat', inline, ''],
+])('%s never reads a setting for a memory the node is not in (#3727)', (_name, run, suffix) => {
+  it('redirects to the node\'s memory and asks nothing about the URL\'s', async () => {
+    const outcome = await run('mem-URL').then(() => null, (e: unknown) => e as { status?: number; location?: string });
+    expect(outcome?.status).toBe(303);
+    expect(outcome?.location).toBe(`/app/memories/mem-1/nodes/chat-pk${suffix}`);
+    expect(settingRequests).toEqual([]);
   });
 });
