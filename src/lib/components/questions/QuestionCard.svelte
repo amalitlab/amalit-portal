@@ -10,6 +10,7 @@
 </script>
 
 <script lang="ts">
+  import QuestionMarkdown from '$lib/components/questions/QuestionMarkdown.svelte';
   import { onMount } from 'svelte';
   import { enhance } from '$app/forms';
   import { invalidateAll } from '$app/navigation';
@@ -184,9 +185,9 @@
     {#if question.neededBy}{' '}{t('question.card.needed-by', 'Needed by')} {when(question.neededBy)}{#if question.defaultAction}. {t('question.card.default-if', 'If unanswered by then')}: {question.defaultAction}{/if}.{/if}
   </p>
 
-  {#if question.background}<p class="mt-3 whitespace-pre-line break-words text-sm">{question.background}</p>{/if}
+  {#if question.background}<div class="mt-3 text-sm"><QuestionMarkdown text={question.background} /></div>{/if}
   {#if question.whyNow}
-    <p class="mt-2 whitespace-pre-line break-words text-sm"><span class="font-medium">{t('question.card.why-now', 'Why now')}:</span> {question.whyNow}</p>
+    <div class="mt-2 text-sm"><span class="font-medium">{t('question.card.why-now', 'Why now')}:</span>{' '}<QuestionMarkdown text={question.whyNow} /></div>
   {/if}
 
   {#if problem}
@@ -211,9 +212,9 @@
             {#if question.recommendation?.key === o.key}<span class="rounded-full bg-emerald-100 px-2 py-0.5 text-xs text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">{t('question.card.recommended', 'Recommended')}</span>{/if}
             {#if standing}<span class="rounded-full bg-sky-100 px-2 py-0.5 text-xs text-sky-800 dark:bg-sky-950 dark:text-sky-300">{standingByViewer ? t('question.card.your-answer', 'Your answer') : t('question.card.answered-mark', 'Answered')}</span>{/if}
           </div>
-          {#if question.recommendation?.key === o.key && question.recommendation.reason}<p class="mt-1 whitespace-pre-line break-words text-xs text-emerald-800 dark:text-emerald-300">{question.recommendation.reason}</p>{/if}
+          {#if question.recommendation?.key === o.key && question.recommendation.reason}<div class="mt-1 text-xs text-emerald-800 dark:text-emerald-300"><QuestionMarkdown text={question.recommendation.reason} /></div>{/if}
           {#each [[t('question.card.why-choose', 'Why choose'), o.whyChoose], [t('question.card.why-not', 'Why not'), o.whyNot], [t('question.card.risks', 'Risks'), o.risks]] as [label, text] (label)}
-            {#if text}<p class="mt-1 whitespace-pre-line break-words text-xs"><span class="font-medium text-zinc-500">{label}</span> {text}</p>{/if}
+            {#if text}<div class="mt-1 text-xs"><span class="font-medium text-zinc-500">{label}</span>{' '}<QuestionMarkdown {text} /></div>{/if}
           {/each}
           {#if controls}
             <form method="POST" action="?/answerQuestion" use:enhance={guarded} class="mt-2">
@@ -227,7 +228,7 @@
       {/each}
     </ul>
     {#if !question.recommendation && question.noRecommendationReason}
-      <p class="mt-2 text-xs text-zinc-600 dark:text-zinc-400">{t('question.card.no-recommendation', 'No recommendation')}: {question.noRecommendationReason}</p>
+      <div class="mt-2 text-xs text-zinc-600 dark:text-zinc-400"><span>{t('question.card.no-recommendation', 'No recommendation')}:</span>{' '}<QuestionMarkdown text={question.noRecommendationReason} /></div>
     {/if}
   {/if}
 
