@@ -68,10 +68,11 @@ export function toView(a: MySignInsAnswer): SignInsView {
     if (page.connectUrl) pages.connect[provider] = page.connectUrl;
     if (page.disconnectUrl) pages.disconnect[provider] = page.disconnectUrl;
   }
+  const mine = a.mySignIns ?? { signIns: [], hasEmail: false, connectable: [] };
   return {
-    signIns: (a.mySignIns.signIns ?? []).filter((s) => parseProvider(s.provider)),
-    hasEmail: a.mySignIns.hasEmail === true,
-    connectable: a.mySignIns.connectable.map(parseProvider).filter((p): p is SignInProvider => p !== null),
+    signIns: (mine.signIns ?? []).flatMap((s) => { const provider = parseProvider(s.provider); return provider ? [{ ...s, provider }] : []; }),
+    hasEmail: mine.hasEmail === true,
+    connectable: (mine.connectable ?? []).map(parseProvider).filter((p): p is SignInProvider => p !== null),
     pages,
   };
 }

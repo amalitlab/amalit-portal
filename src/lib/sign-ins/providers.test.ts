@@ -82,7 +82,7 @@ describe('provider and step words', () => {
   });
 });
 
-import { signInLink, resultFrom, RESULT_CODES, RESULT_PARAM, resultText, providerFrom } from './providers';
+import { signInLink, resultFrom, RESULT_CODES, RESULT_PARAM, resultText, providerFrom, isPlainResult } from './providers';
 
 describe('signInLink: the server page address, with the two parameters the portal adds and nothing else built', () => {
   it('adds the account being shown and the return target to the published address', () => {
@@ -118,6 +118,13 @@ describe('the contract with the server pages (amalit-server#9073, Return and Res
   it('the provider comes back in lower case and is read into the portal word; anything else is none', () => {
     expect([providerFrom('apple'), providerFrom('google'), providerFrom('github')]).toEqual(['APPLE', 'GOOGLE', 'GITHUB']);
     for (const odd of [null, undefined, '', 'Apple', 'GOOGLE', 'gitlab', '<b>x</b>']) expect(providerFrom(odd as never)).toBeNull();
+  });
+});
+
+describe('isPlainResult: which results are not refusals', () => {
+  it('a success and an already-as-asked result are plain; every other code is a refusal', () => {
+    for (const c of ['connected', 'disconnected', 'not_connected', 'already_connected'] as const) expect(isPlainResult(c)).toBe(true);
+    for (const c of ['account_mismatch', 'fresh_sign_in_required', 'last_way_in', 'provider_account_taken', 'failed', 'unknown'] as const) expect(isPlainResult(c)).toBe(false);
   });
 });
 

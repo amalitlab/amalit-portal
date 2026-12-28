@@ -51,7 +51,6 @@ describe('the live source', () => {
       { provider: 'GITHUB', connectUrl: null, disconnectUrl: 'https://s.test/d/github' },
     ] },
   };
-  afterEach(() => { request.mockReset(); });
 
   it('asks once, with the session token, for the sign-ins and the page addresses', async () => {
     request.mockResolvedValue(ANSWER);
@@ -91,5 +90,20 @@ describe('the live source', () => {
   it('a failed read rejects, so the loader logs it and shows no section', async () => {
     request.mockRejectedValue(new Error('boom'));
     await expect((await live()).read('tok')).rejects.toThrow('boom');
+  });
+  it('keeps a sign-in that cannot be disconnected with the server\'s reason, and drops one with an unknown provider', async () => {
+    const stuck = { provider: 'APPLE', addedAt: null, canDisconnect: false, disconnectBlockedReason: 'Only way in.' };
+    request.mockResolvedValue({ ...ANSWER, mySignIns: { ...ANSWER.mySignIns, signIns: [stuck, { provider: 'GITLAB', addedAt: null, canDisconnect: true, disconnectBlockedReason: null }] } });
+    const v = await (await live()).read('tok');
+    expect(v!.signIns).toEqual([stuck]);
+  });
+  it('a page with no disconnect address gives no disconnect link, and a connect-only page keeps its connect link', async () => {
+    request.mockResolvedValue({ ...ANSWER, serverInfo: { signInPages: [{ provider: 'APPLE', connectUrl: 'https://s.test/c/apple', disconnectUrl: null }] } });
+    const v = await (await live()).read('tok');
+    expect(v!.pages).toEqual({ connect: { APPLE: 'https://s.test/c/apple' }, disconnect: {} });
+  });
+  it('an answer with no signInPages at all still gives the list', async () => {
+    request.mockResolvedValue({ mySignIns: ANSWER.mySignIns, serverInfo: {} });
+    expect((await (await live()).read('tok'))!.signIns).toHaveLength(1);
   });
 });

@@ -217,7 +217,7 @@
     {/if}
   </section>
 
-  <!-- portal#3700: the sign-in providers. No section while the server does not serve `mySignIns` (data.signIns is null). -->
+  <!-- portal#3700: the sign-in providers. No section without a token, or when the read fails (a server that does not serve `mySignIns` rejects it, the loader logs that, and data.signIns is null). -->
   {#if data.signIns}
     <SignInProviders mine={data.signIns} accountId={data.user?.id ?? null} result={data.signInResult ?? null} resultProvider={data.signInProvider ?? null} />
   {/if}

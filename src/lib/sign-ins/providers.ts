@@ -122,8 +122,8 @@ export function resultFrom(value: string | null | undefined): SignInResult | nul
   return (RESULT_CODES as readonly string[]).includes(value) ? (value as SignInResult) : 'unknown';
 }
 
-/** Results that are a plain "nothing changed" or success, not a refusal. */
-export const isPlainResult = (code: SignInResult): boolean => code === 'connected' || code === 'disconnected';
+/** Results that are a success or a plain "nothing changed" (already as asked), not a refusal. */
+export const isPlainResult = (code: SignInResult): boolean => code === 'connected' || code === 'disconnected' || code === 'not_connected' || code === 'already_connected';
 
 export function resultText(code: SignInResult, provider: SignInProvider | null): string {
   switch (code) {
@@ -142,7 +142,7 @@ export function resultText(code: SignInResult, provider: SignInProvider | null):
     case 'account_mismatch': return t('account.sign-ins.result.mismatch', 'That sign-in was for a different account, so nothing changed.');
     case 'not_connected': return t('account.sign-ins.result.not-connected', 'That provider is not connected to this account, so nothing changed.');
     case 'already_connected': return t('account.sign-ins.result.already-connected', 'That provider is already connected to this account, so nothing changed.');
-    case 'failed': return t('account.sign-ins.result.fault', 'Something went wrong on our side. Check the list below before you try again.');
+    case 'failed': return t('account.sign-ins.result.failed', 'Something went wrong on our side. Check the list below before you try again.');
     default: return t('account.sign-ins.result.generic', 'That did not finish, and nothing changed. Try again.');
   }
 }
