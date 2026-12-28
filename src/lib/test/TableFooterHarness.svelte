@@ -6,6 +6,7 @@
   effect context, so the table is built here, not in the test body.
 -->
 <script lang="ts">
+  import { untrack } from 'svelte';
   import DataTable from '$lib/components/table/DataTable.svelte';
   import { createSvelteTable } from '$lib/table/createSvelteTable.svelte';
   import type { PortalColumnDef } from '$lib/table/features';
@@ -23,7 +24,8 @@
     data: rows,
     columns,
     // The Apps tab's page size (20), so 25 rows paginate the same way.
-    initialState: { pagination: { pageIndex: 0, pageSize } },
+    // The table opens at this size once; a later prop change is not meant to move it.
+    initialState: { pagination: { pageIndex: 0, pageSize: untrack(() => pageSize) } },
   });
   let globalFilter = $state('');
 </script>
