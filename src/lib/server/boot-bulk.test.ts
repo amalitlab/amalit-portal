@@ -6,7 +6,7 @@
  * costs a query per agent.
  */
 import { beforeEach, describe, expect, it } from 'vitest';
-import { approveRows, compileRows, listBulkRows, reviewRows, type BulkScope } from './boot-bulk';
+import { TooManyRowsError, approveRows, compileRows, listBulkRows, reviewRows, type BulkScope } from './boot-bulk';
 
 type Approval = { revision: number } | null;
 interface FakeNode { id: string; urn: string; loc: string; revision: number; content: string; state: string; approval: Approval; approvedContent: string | null }
@@ -18,7 +18,11 @@ interface World {
   /** Per compile target ("agent:a1", "app:p1:a1", "worker:w1"): what the compile answers. */
   compile: Map<string, { refuse?: string; sameText?: boolean; throws?: boolean; answer?: (r: any) => any }>;
   approveRefusals: Map<string, string>;
-  calls: Array<{ op: string; vars: Record<string, unknown> }>;
+  calls: Array<{ op: string; vars: Record<string, unknown>; doc: string }>;
+  /** Runs after the list was read and before an approval is answered: a change that lands in between. */
+  onApprove?: (vars: Record<string, unknown>) => void;
+  /** Makes the review read of a node fail. */
+  reviewFails?: boolean;
 }
 
 const SCOPE: BulkScope = { userId: 'u1', orgIds: ['org1'] };
@@ -40,7 +44,7 @@ const gqlError = (code: string, extensions: Record<string, unknown> = {}) =>
 const client = {
   async request(doc: string, vars: Record<string, unknown> = {}): Promise<any> {
     const op = opOf(doc);
-    world.calls.push({ op, vars });
+    world.calls.push({ op, vars, doc });
     switch (op) {
       case 'BulkAgents': {
         const all = world.agents.filter((a) => (vars.orgRef ? a.org === vars.orgRef : a.org === null && (vars.filter as { ownedByMe?: boolean })?.ownedByMe));
@@ -52,7 +56,7 @@ const client = {
         const page = all.slice(vars.offset as number, (vars.offset as number) + (vars.limit as number));
         return { apps: { total: all.length, items: page.map((p) => ({
           id: p.id, urn: `hrn:app:example.com:${p.id}`, name: p.name, viewerManages: p.manages,
-          appAgents: p.installs.map((i) => ({ agent: { id: i.agent, urn: `hrn:agent:example.com:${i.agent}`, name: `Agent ${i.agent}` }, bootPromptRef: i.pointer, bootPromptServe: null })),
+          appAgents: p.installs.map((i) => ({ agent: { id: i.agent, urn: `hrn:agent:example.com:${i.agent}`, name: `Agent ${i.agent}`, bootPromptRef: world.agents.find((a) => a.id === i.agent)?.pointer ?? null }, bootPromptRef: i.pointer, bootPromptServe: null })),
         })) } };
       }
       case 'BulkWorkers': {
@@ -75,6 +79,7 @@ const client = {
         })) } };
       }
       case 'BulkReview': {
+        if (world.reviewFails) throw new Error('read failed');
         const n = world.nodes.get(vars.ref as string)!;
         return { node: { id: n.id, urn: n.urn, revision: n.revision, content: n.content, approvalStatus: { state: n.state, approval: n.approval } },
           nodeRevisions: n.approval && n.approval.revision < n.revision ? [{ revNo: n.approval.revision, content: n.approvedContent }] : [] };
@@ -101,6 +106,7 @@ const client = {
       case 'ApproveNode': {
         const refusal = world.approveRefusals.get(vars.nodeRef as string);
         if (refusal) throw gqlError(refusal);
+        world.onApprove?.(vars);
         const n = world.nodes.get(vars.nodeRef as string)!;
         if (vars.revision !== n.revision) throw gqlError('REVISION_MISMATCH');
         n.approval = { revision: n.revision }; n.state = 'APPROVED';
@@ -284,16 +290,25 @@ describe('approveRows', () => {
     const approves = world.calls.filter((c) => c.op === 'ApproveNode');
     expect(approves.map((c) => c.vars)).toEqual([{ nodeRef: 'n1', revision: 4 }, { nodeRef: 'n3', revision: 5 }]);
     expect(world.calls.some((c) => c.op === 'ApproveMemoryNodes')).toBe(false);
-    expect(world.calls.some((c) => /approveMemoryNodes/i.test(JSON.stringify(c)))).toBe(false);
+    expect(world.calls.some((c) => /approveMemoryNodes/i.test(c.doc))).toBe(false);
+    expect(world.calls.filter((c) => /approve/i.test(c.doc)).every((c) => /approveNode\(/.test(c.doc))).toBe(true);
   });
 
-  it('a prompt changed after the review is refused as changed and not retried; the others are approved', async () => {
+  it('a prompt changed after the review is refused as changed without being sent; the others are approved', async () => {
     seedAgents();
     world.nodes.get('n3')!.revision = 6; // someone compiled again after the person read revision 5
     const out = await approveRows(client, SCOPE, [{ key: 'agent:a1', nodeId: 'n1', revision: 4 }, { key: 'agent:a3', nodeId: 'n3', revision: 5 }]);
     expect(out.map((o) => o.state)).toEqual(['approved', 'changed']);
-    expect(world.calls.filter((c) => c.op === 'ApproveNode' && c.vars.nodeRef === 'n3')).toHaveLength(1);
+    expect(world.calls.filter((c) => c.op === 'ApproveNode' && c.vars.nodeRef === 'n3')).toHaveLength(0);
     expect(world.nodes.get('n3')!.state).not.toBe('APPROVED');
+  });
+
+  it('a change that lands between the list and the approval is the server\'s to refuse, and shows as changed, once', async () => {
+    seedAgents();
+    world.onApprove = () => { world.nodes.get('n1')!.revision = 5; };
+    const out = await approveRows(client, SCOPE, [{ key: 'agent:a1', nodeId: 'n1', revision: 4 }]);
+    expect(out[0]).toMatchObject({ state: 'changed' });
+    expect(world.calls.filter((c) => c.op === 'ApproveNode')).toHaveLength(1);
   });
 
   it('a request that names a node other than the row\'s own prompt is refused before anything is sent', async () => {
@@ -335,7 +350,7 @@ describe('review findings on 2d76c270', () => {
     seedAgents();
     world.apps.push({ id: 'p1', name: 'App one', manages: true, installs: [{ agent: 'a1', pointer: 'n1' }] });
     const { rows } = await listBulkRows(client, SCOPE);
-    expect(rows.find((r) => r.key === 'app:p1:a1')).toMatchObject({ leftOut: 'pointer-elsewhere' });
+    expect(rows.find((r) => r.key === 'app:p1:a1')).toMatchObject({ leftOut: 'pointer-shared' });
     expect(rows.find((r) => r.key === 'agent:a1')).toMatchObject({ leftOut: null });
     const [o] = await compileRows(client, SCOPE, ['app:p1:a1']);
     expect(o).toMatchObject({ state: 'skipped' });
@@ -347,7 +362,7 @@ describe('review findings on 2d76c270', () => {
     world.apps.push({ id: 'p1', name: 'App one', manages: true, installs: [{ agent: 'a1', pointer: 'x' }, { agent: 'a2', pointer: 'x' }] });
     world.nodes.set('x', node('x', 'boot:compiled', 2, 'NOT_APPROVED', null));
     const { rows } = await listBulkRows(client, SCOPE);
-    expect(rows.map((r) => r.leftOut)).toEqual(['pointer-elsewhere', 'pointer-elsewhere']);
+    expect(rows.map((r) => r.leftOut)).toEqual(['pointer-shared', 'pointer-shared']);
   });
 
   it('approving a left-out row is skipped before anything is sent, even with its own node id', async () => {
@@ -366,10 +381,72 @@ describe('review findings on 2d76c270', () => {
     expect(out.map((o) => o.state)).toEqual(['unconfirmed', 'unconfirmed', 'built']);
   });
 
-  it('sends the revision it was given verbatim: an older one is the server\'s to refuse, and shows as changed', async () => {
+  it('an older revision than the listed one is never sent: the person did not see the current text', async () => {
     seedAgents();
     const out = await approveRows(client, SCOPE, [{ key: 'agent:a1', nodeId: 'n1', revision: 3 }]);
-    expect(world.calls.find((c) => c.op === 'ApproveNode')!.vars).toEqual({ nodeRef: 'n1', revision: 3 });
     expect(out[0]).toMatchObject({ state: 'changed' });
+    expect(world.calls.some((c) => c.op === 'ApproveNode')).toBe(false);
+  });
+  });
+});
+
+describe('review findings on #3713 (portal#3714)', () => {
+  it('an install of an Agent the person does not manage, pointing at that Agent\'s node, is left out', async () => {
+    seedAgents();
+    world.apps.push({ id: 'p1', name: 'App one', manages: true, installs: [{ agent: 'a9', pointer: 'n9' }] });
+    const { rows } = await listBulkRows(client, SCOPE);
+    expect(rows.find((r) => r.key === 'app:p1:a9')).toMatchObject({ leftOut: 'pointer-shared' });
+    const [o] = await compileRows(client, SCOPE, ['app:p1:a9']);
+    expect(o).toMatchObject({ state: 'skipped' });
+    expect(world.calls.some((c) => c.op === 'BulkCompileApp')).toBe(false);
+  });
+
+  it('two Agents on one node are both left out, and say it is shared, not elsewhere', async () => {
+    seedAgents();
+    world.agents.find((a) => a.id === 'a2')!.pointer = 'n1';
+    const { rows } = await listBulkRows(client, SCOPE);
+    expect(rows.find((r) => r.key === 'agent:a1')).toMatchObject({ leftOut: 'pointer-shared' });
+    expect(rows.find((r) => r.key === 'agent:a2')).toMatchObject({ leftOut: 'pointer-shared' });
+    expect(rows.find((r) => r.key === 'agent:a3')).toMatchObject({ leftOut: null });
+  });
+
+  it('duplicate picks are approved once', async () => {
+    seedAgents();
+    const pick = { key: 'agent:a1', nodeId: 'n1', revision: 4 };
+    const out = await approveRows(client, SCOPE, [pick, pick]);
+    expect(out).toHaveLength(1);
+    expect(world.calls.filter((c) => c.op === 'ApproveNode')).toHaveLength(1);
+  });
+
+  it('more than 100 rows is a typed refusal for compile, review and approve alike, before anything is read', async () => {
+    seedAgents();
+    const keys = Array.from({ length: 101 }, (_, i) => `agent:x${i}`);
+    await expect(compileRows(client, SCOPE, keys)).rejects.toBeInstanceOf(TooManyRowsError);
+    await expect(reviewRows(client, SCOPE, keys)).rejects.toBeInstanceOf(TooManyRowsError);
+    await expect(approveRows(client, SCOPE, keys.map((key) => ({ key, nodeId: 'x', revision: 1 })))).rejects.toBeInstanceOf(TooManyRowsError);
+    expect(world.calls).toEqual([]);
+  });
+
+  it('a failed list read is not a refusal of the count: it throws something else', async () => {
+    seedAgents();
+    const down = { request: async () => { throw new Error('down'); } };
+    const r = await listBulkRows(down, SCOPE);
+    expect(r).toMatchObject({ rows: [], complete: false });
+  });
+
+  it('a review read that fails says it was not read, never "unconfirmed"', async () => {
+    seedAgents();
+    world.reviewFails = true;
+    const r = await reviewRows(client, SCOPE, ['agent:a1']);
+    expect(r.entries).toEqual([]);
+    expect(r.skipped[0]).toMatchObject({ key: 'agent:a1', state: 'unread' });
+  });
+
+  it('a node swapped under a row between the review and the approval is skipped, not approved', async () => {
+    seedAgents();
+    world.agents.find((a) => a.id === 'a1')!.pointer = 'n9';
+    const out = await approveRows(client, SCOPE, [{ key: 'agent:a1', nodeId: 'n1', revision: 4 }]);
+    expect(out[0]).toMatchObject({ state: 'skipped' });
+    expect(world.calls.some((c) => c.op === 'ApproveNode')).toBe(false);
   });
 });
