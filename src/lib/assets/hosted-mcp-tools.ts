@@ -10,7 +10,7 @@
  * edit by hand. The test that renders this file back byte for byte
  * catches a hand edit of the header or the layout, not a name added or removed
  * by hand, because the names it renders from are the file's own sets. Source: the modules under hadron-server `src/.../mcp/` at
- * 34a509b323fb (2026-12-21), every registration minus those made through the
+ * 280b29730ed1 (2026-12-28), every registration minus those made through the
  * disabled-tool switch (`offTeamTool`, hadron-server#3082); 200 names hosted,
  * 144 switched off. Every tool is listed under both prefixes,
  * `hadron_*` and `amalit_*` (portal#3556), so the list is the same whichever

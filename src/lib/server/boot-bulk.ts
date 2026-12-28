@@ -1,0 +1,345 @@
+/**
+ * portal#3711: compile and approve boot prompts in bulk. The reads and writes behind `/app/boot-prompts`; every function takes its
+ * GraphQL client, so the tests drive a fake one and the route passes the signed-in person's own.
+ *
+ * What this never does (hrn:node:hadronmemory.com:specs:cor:agt:040:18, hrn:node:hadronmemory.com:specs:cor:dmo:120:02,
+ * hrn:node:hadronmemory.com:specs:cor:dmo:120:03):
+ * - approve for an agent, or use or ask for a grant: every write goes out under the person's own credential, and the server judges each
+ *   row (`BOOT_PROMPT_APPROVAL_FORBIDDEN`);
+ * - call `approveMemoryNodes` (no revision check, and it approves everything else in the memory): approval is one `approveNode(nodeRef,
+ *   revision)` per row, with the revision the person was shown, and `REVISION_MISMATCH` shows the row again and is never retried;
+ * - trust anything the browser sent beyond which rows and which revision: every action re-reads the list and acts only on a row that is
+ *   in it, so a forged key for a prompt the person only reads is skipped before anything is sent.
+ *
+ * The list is paged by what it lists (agents and apps per organisation, workers per App, nodes in batches), and the "may manage" check
+ * for Agents is one request of aliased `effectiveAccess` reads per batch, never one request per Agent.
+ */
+import { extractGqlErrorCode, extractGqlErrorExtensions } from '$lib/gql-error';
+import { compileRefusalStatus, compileRefusalText } from '$lib/boot-compile';
+import { approvalRefusalStatus, approveRefusalText } from '$lib/node-approval';
+import { t } from '$lib/i18n/t';
+import {
+  APPROVE_CONCURRENCY, COMPILE_CONCURRENCY, MAX_SELECTED, approvalOf, compiledLoc, mapPool, rowKey, skippedLeftOut, skippedNoPrompt,
+  skippedNotOffered, type BulkKind, type BulkRow, type RowOutcome,
+} from '$lib/boot-bulk';
+import { APPROVE_NODE_MUTATION } from './queries';
+
+export interface BulkClient { request: (document: string, variables?: Record<string, unknown>) => Promise<any> }
+export interface BulkScope { userId: string; orgIds: string[] }
+
+const PAGE = 50;
+const ACCESS_BATCH = 40;
+const NODE_BATCH = 50;
+
+export const BULK_AGENTS = /* GraphQL */ `
+  query BulkAgents($orgRef: ID, $filter: AgentFilter, $limit: Int, $offset: Int) {
+    agents(orgRef: $orgRef, filter: $filter, limit: $limit, offset: $offset) { total items { id urn name bootPromptRef bootPromptServe { refusal served { compiledNodeId servedRevSeq pointerLevel } } } }
+  }
+`;
+export const BULK_APPS = /* GraphQL */ `
+  query BulkApps($orgRef: ID, $filter: AppFilter, $limit: Int, $offset: Int) {
+    apps(orgRef: $orgRef, filter: $filter, limit: $limit, offset: $offset) {
+      total
+      items { id urn name viewerManages appAgents { agent { id urn name } bootPromptRef bootPromptServe { refusal served { compiledNodeId servedRevSeq pointerLevel } } } }
+    }
+  }
+`;
+export const BULK_WORKERS = /* GraphQL */ `
+  query BulkWorkers($appRef: ID!, $limit: Int, $offset: Int) {
+    workers(appRef: $appRef, limit: $limit, offset: $offset) { total items { id urn name agent { id urn name } bootPromptRef bootPromptServe { refusal served { compiledNodeId servedRevSeq pointerLevel } } } }
+  }
+`;
+export const BULK_NODES = /* GraphQL */ `
+  query BulkNodes($refs: [ID!]) {
+    nodeBatch(refs: $refs) { omitted unavailable nodes { id urn loc revision approvalStatus { state approval { revision } } } }
+  }
+`;
+/** Raw: the compiled text as written, never rendered. */
+export const BULK_REVIEW = /* GraphQL */ `
+  query BulkReview($ref: ID!, $nodeRef: ID!, $limit: Int) {
+    node(ref: $ref, raw: true) { id urn revision content approvalStatus { state approval { revision } } }
+    nodeRevisions(nodeRef: $nodeRef, limit: $limit) { revNo content }
+  }
+`;
+/** `setPointer: false`: a compile here only writes a new revision; it never moves what the workers are served. */
+export const BULK_COMPILE_AGENT = /* GraphQL */ `
+  mutation BulkCompileAgent($agentRef: String!, $setPointer: Boolean!) {
+    compileAgentBootPrompt(agentRef: $agentRef, setPointer: $setPointer) { revNo pointerSet node { id urn revision approvalStatus { state } } }
+  }
+`;
+/** An App-level compile always sets the pointer; the only protection is that a row whose pointer is elsewhere is left out. */
+export const BULK_COMPILE_APP = /* GraphQL */ `
+  mutation BulkCompileApp($appRef: String!, $agentRef: String!) {
+    compileAppAgentBootPrompt(appRef: $appRef, agentRef: $agentRef) { revNo pointerSet node { id urn revision approvalStatus { state } } }
+  }
+`;
+export const BULK_COMPILE_WORKER = /* GraphQL */ `
+  mutation BulkCompileWorker($workerRef: ID!, $setPointer: Boolean!) {
+    compileWorkerBootPrompt(workerRef: $workerRef, setPointer: $setPointer) { revNo pointerSet node { id urn revision approvalStatus { state } } }
+  }
+`;
+
+type Ref = { id: string; urn?: string | null; name?: string | null };
+type Pointered = { bootPromptRef: string | null; bootPromptServe: BulkRow['serve'] };
+
+async function paged<T>(client: BulkClient, document: string, field: string, variables: Record<string, unknown>): Promise<{ items: T[]; complete: boolean }> {
+  const items: T[] = [];
+  try {
+    for (let offset = 0; ; offset += PAGE) {
+      const data = await client.request(document, { ...variables, limit: PAGE, offset });
+      const page = data?.[field] as { total: number; items: T[] } | null;
+      if (!page) return { items, complete: false };
+      items.push(...page.items);
+      if (items.length >= page.total || page.items.length === 0) return { items, complete: true };
+    }
+  } catch {
+    return { items, complete: false };
+  }
+}
+
+/** One request of aliased `effectiveAccess` reads per batch: the ids ride as variables, never in the document. */
+async function managedAgents(client: BulkClient, userId: string, agentIds: string[]): Promise<{ managed: Set<string>; complete: boolean }> {
+  const managed = new Set<string>();
+  let complete = true;
+  for (let i = 0; i < agentIds.length; i += ACCESS_BATCH) {
+    const chunk = agentIds.slice(i, i + ACCESS_BATCH);
+    const doc = `query BulkAccess($user: ID!, ${chunk.map((_, j) => `$r${j}: ID!`).join(', ')}) { ${chunk.map((_, j) => `a${j}: effectiveAccess(user: $user, resource: $r${j}) { canManage }`).join(' ')} }`;
+    try {
+      const data = await client.request(doc, { user: userId, ...Object.fromEntries(chunk.map((id, j) => [`r${j}`, id])) });
+      chunk.forEach((id, j) => { if (data?.[`a${j}`]?.canManage === true) managed.add(id); });
+    } catch {
+      // Fail closed: an access read that did not answer offers nothing, and the list says it is not complete.
+      complete = false;
+    }
+  }
+  return { managed, complete };
+}
+
+type ListedNode = { id: string; urn: string | null; loc: string; revision: number; approvalStatus: { state: string; approval: { revision: number } | null } | null };
+
+async function readNodes(client: BulkClient, refs: string[]): Promise<{ byId: Map<string, ListedNode>; complete: boolean }> {
+  const byId = new Map<string, ListedNode>();
+  let complete = true;
+  for (let i = 0; i < refs.length; i += NODE_BATCH) {
+    try {
+      const data = await client.request(BULK_NODES, { refs: refs.slice(i, i + NODE_BATCH) });
+      for (const n of (data?.nodeBatch?.nodes ?? []) as ListedNode[]) byId.set(n.id, n);
+    } catch {
+      complete = false;
+    }
+  }
+  return { byId, complete };
+}
+
+/** Every compiled boot prompt the person manages, as rows. `complete` is false when a read failed, so the page says the list may be short. */
+export async function listBulkRows(client: BulkClient, scope: BulkScope): Promise<{ rows: BulkRow[]; complete: boolean }> {
+  let complete = true;
+  const note = (ok: boolean) => { if (!ok) complete = false; };
+
+  const agents = new Map<string, Ref & Pointered>();
+  for (const v of [...scope.orgIds.map((orgRef) => ({ orgRef })), { filter: { ownedByMe: true } }]) {
+    const r = await paged<Ref & Pointered>(client, BULK_AGENTS, 'agents', v);
+    note(r.complete);
+    r.items.forEach((a) => agents.set(a.id, a));
+  }
+  const withPrompt = [...agents.values()].filter((a) => a.bootPromptRef);
+  const access = await managedAgents(client, scope.userId, withPrompt.map((a) => a.id));
+  note(access.complete);
+
+  const apps = new Map<string, Ref & { viewerManages: boolean; appAgents: Array<{ agent: Ref | null } & Pointered> }>();
+  for (const v of [...scope.orgIds.map((orgRef) => ({ orgRef })), { filter: { ownedByMe: true } }]) {
+    const r = await paged<Ref & { viewerManages: boolean; appAgents: Array<{ agent: Ref | null } & Pointered> }>(client, BULK_APPS, 'apps', v);
+    note(r.complete);
+    r.items.forEach((p) => apps.set(p.id, p));
+  }
+  const managedApps = [...apps.values()].filter((p) => p.viewerManages === true);
+
+  type Draft = Omit<BulkRow, 'compiled' | 'leftOut'> & { workerId: string | null };
+  const drafts: Draft[] = [];
+  const asRef = (r: Ref, fallback: string) => ({ id: r.id, urn: r.urn ?? null, name: r.name ?? fallback });
+  for (const a of withPrompt) {
+    if (!access.managed.has(a.id)) continue;
+    drafts.push({ key: rowKey('agent', { agent: a.id }), kind: 'agent', agent: asRef(a, a.id), app: null, worker: null, pointer: a.bootPromptRef, serve: a.bootPromptServe, workerId: null });
+  }
+  for (const p of managedApps) {
+    for (const i of p.appAgents) {
+      if (!i.agent || !i.bootPromptRef) continue;
+      drafts.push({ key: rowKey('app', { app: p.id, agent: i.agent.id }), kind: 'app', agent: asRef(i.agent, i.agent.id), app: asRef(p, p.id), worker: null, pointer: i.bootPromptRef, serve: i.bootPromptServe, workerId: null });
+    }
+    const w = await paged<Ref & Pointered & { agent: Ref | null }>(client, BULK_WORKERS, 'workers', { appRef: p.id });
+    note(w.complete);
+    for (const x of w.items) {
+      if (!x.bootPromptRef) continue;
+      drafts.push({ key: rowKey('worker', { app: p.id, worker: x.id, agent: x.agent?.id ?? '' }), kind: 'worker', agent: asRef(x.agent ?? { id: '' }, ''), app: asRef(p, p.id), worker: asRef(x, x.id), pointer: x.bootPromptRef, serve: x.bootPromptServe, workerId: x.id });
+    }
+  }
+
+  // An install's or worker's pointer that names the node an Agent's own pointer names (or one another row names too) has the same loc as
+  // a proper compiled prompt, but compiling it here would move or rewrite a prompt that belongs to another row: leave it out.
+  const agentPointers = new Set(withPrompt.map((a) => a.bootPromptRef!));
+  const uses = new Map<string, number>();
+  drafts.forEach((d) => uses.set(d.pointer!, (uses.get(d.pointer!) ?? 0) + 1));
+  const shared = (d: { kind: BulkKind; pointer: string | null }) => d.kind !== 'agent' && (agentPointers.has(d.pointer!) || (uses.get(d.pointer!) ?? 0) > 1);
+
+  const nodes = await readNodes(client, [...new Set(drafts.map((d) => d.pointer!))]);
+  note(nodes.complete);
+  const rows: BulkRow[] = [];
+  for (const d of drafts) {
+    const n = nodes.byId.get(d.pointer!) ?? null;
+    // A pointer that names a node nobody here can read is not a prompt this page can show; the read is incomplete, not the row.
+    if (!n) { complete = false; continue; }
+    const { workerId, ...row } = d;
+    rows.push({
+      ...row,
+      compiled: { id: n.id, urn: n.urn, loc: n.loc, revision: n.revision, approval: approvalOf(n.approvalStatus?.state), approvedRevision: n.approvalStatus?.approval?.revision ?? null },
+      leftOut: n.loc === compiledLoc(row.kind as BulkKind, workerId) && !shared(d) ? null : 'pointer-elsewhere',
+    });
+  }
+  return { rows, complete };
+}
+
+/** The distinct keys asked for; a request for more than the page ever lists is refused whole, before anything is read. */
+function uniqueKeys(keys: string[]): string[] {
+  if (keys.length > MAX_SELECTED) throw new Error(`Too many rows: the page lists at most ${MAX_SELECTED}.`);
+  return [...new Set(keys)];
+}
+
+const levelOf = (row: BulkRow): 'Agent' | 'App' | 'worker' => (row.kind === 'agent' ? 'Agent' : row.kind === 'app' ? 'App' : 'worker');
+
+/** Compile the selected rows, a few at a time. Each stands alone: a refusal changes nothing for that row and stops nobody. */
+export async function compileRows(client: BulkClient, scope: BulkScope, keys: string[]): Promise<RowOutcome[]> {
+  const picked = uniqueKeys(keys).map((key) => ({ key }));
+  if (picked.length === 0) return [];
+  const { rows } = await listBulkRows(client, scope);
+  const byKey = new Map(rows.map((r) => [r.key, r]));
+  return mapPool(picked, COMPILE_CONCURRENCY, async ({ key }): Promise<RowOutcome> => {
+    const row = byKey.get(key);
+    if (!row) return { key, state: 'skipped', text: skippedNotOffered() };
+    if (row.leftOut) return { key, state: 'skipped', text: skippedLeftOut() };
+    try {
+      const data = row.kind === 'agent'
+        ? await client.request(BULK_COMPILE_AGENT, { agentRef: row.agent.id, setPointer: false })
+        : row.kind === 'app'
+          ? await client.request(BULK_COMPILE_APP, { appRef: row.app!.id, agentRef: row.agent.id })
+          : await client.request(BULK_COMPILE_WORKER, { workerRef: row.worker!.id, setPointer: false });
+      const r = (data?.compileAgentBootPrompt ?? data?.compileAppAgentBootPrompt ?? data?.compileWorkerBootPrompt) as { revNo: number; pointerSet?: boolean; node: { id: string; revision: number; approvalStatus: { state: string } | null } } | undefined;
+      if (!r || !Number.isInteger(r.revNo) || r.revNo < 1) throw new Error('unknown outcome');
+      // The answer must be for this row's own prompt, and a pointer only moved where the App-level compile always moves it.
+      if (r.node?.id !== row.compiled?.id || (row.kind !== 'app' && (r as { pointerSet?: boolean }).pointerSet !== false)) {
+        return { key, state: 'unconfirmed', text: t('boot.bulk.compile-mismatch', 'The server answered for a different prompt or moved a pointer. Nothing is claimed for this row: reload the page and check it.') };
+      }
+      // The same text is a new revision that keeps its approval: nothing to review.
+      if (r.node?.revision === r.revNo && r.node.approvalStatus?.state === 'APPROVED') {
+        return { key, state: 'no-change', revision: r.revNo, text: t('boot.bulk.no-change', 'No change: revision {n} has the same text and stays approved.', { n: r.revNo }) };
+      }
+      return { key, state: 'built', revision: r.revNo, text: t('boot.bulk.built', 'Built revision {n}. It is not approved yet, and nothing served has changed.', { n: r.revNo }) };
+    } catch (e) {
+      const code = extractGqlErrorCode(e);
+      const status = compileRefusalStatus(code);
+      const text = compileRefusalText(code, extractGqlErrorExtensions(e)?.position, row.compiled?.approvedRevision ?? null, levelOf(row));
+      return status === 500 ? { key, state: 'unconfirmed', text } : { key, state: 'refused', status, text };
+    }
+  });
+}
+
+export interface ReviewEntry {
+  key: string;
+  row: BulkRow;
+  nodeId: string;
+  /** The revision shown, and the one an approval is pinned to. */
+  revision: number;
+  approvedRevision: number | null;
+  /** The approved text, or null when there is none (never approved) or it could not be read. */
+  before: string | null;
+  /** True when `before` is null because the approved text could not be read, not because nothing was approved. */
+  beforeUnreadable: boolean;
+  after: string;
+}
+
+/** What the person is asked to approve, read raw: the current text of every selected prompt beside its last approved one. */
+export async function reviewRows(client: BulkClient, scope: BulkScope, keys: string[]): Promise<{ entries: ReviewEntry[]; skipped: RowOutcome[] }> {
+  const picked = uniqueKeys(keys).map((key) => ({ key }));
+  if (picked.length === 0) return { entries: [], skipped: [] };
+  const { rows } = await listBulkRows(client, scope);
+  const byKey = new Map(rows.map((r) => [r.key, r]));
+  const skipped: RowOutcome[] = [];
+  const todo: Array<{ key: string; row: BulkRow }> = [];
+  for (const { key } of picked) {
+    const row = byKey.get(key);
+    if (!row) skipped.push({ key, state: 'skipped', text: skippedNotOffered() });
+    else if (row.leftOut) skipped.push({ key, state: 'skipped', text: skippedLeftOut() });
+    else if (!row.compiled) skipped.push({ key, state: 'skipped', text: skippedNoPrompt() });
+    else if (row.compiled.approval === 'approved') skipped.push({ key, state: 'skipped', text: t('boot.bulk.skipped.approved', 'Nothing to approve: its current revision is already approved.') });
+    else todo.push({ key, row });
+  }
+  const read = await mapPool(todo, APPROVE_CONCURRENCY, async ({ key, row }): Promise<ReviewEntry | RowOutcome> => {
+    try {
+      const data = await client.request(BULK_REVIEW, { ref: row.compiled!.id, nodeRef: row.compiled!.id, limit: 50 });
+      const n = data?.node as { id: string; revision: number; content: string; approvalStatus: { state: string; approval: { revision: number } | null } | null } | null;
+      if (!n || n.id !== row.compiled!.id) return { key, state: 'skipped', text: skippedNotOffered() };
+      if (n.approvalStatus?.state === 'APPROVED') return { key, state: 'skipped', text: t('boot.bulk.skipped.approved', 'Nothing to approve: its current revision is already approved.') };
+      const approvedRevision = n.approvalStatus?.approval?.revision ?? null;
+      const snapshot = approvedRevision === null ? null : (data.nodeRevisions as Array<{ revNo: number; content: string }>).find((r) => r.revNo === approvedRevision) ?? null;
+      return {
+        key, row, nodeId: n.id, revision: n.revision, approvedRevision, after: n.content,
+        before: snapshot?.content ?? null, beforeUnreadable: approvedRevision !== null && snapshot === null,
+      };
+    } catch {
+      return { key, state: 'unconfirmed', text: t('boot.bulk.review-failed', 'Couldn’t read this prompt for review. Nothing was sent for it. Reload the page before trying again.') };
+    }
+  });
+  const entries: ReviewEntry[] = [];
+  for (const r of read) ('state' in r ? skipped.push(r) : entries.push(r));
+  return { entries, skipped };
+}
+
+export interface ApprovePick { key: string; nodeId: string; revision: number }
+
+/** One `approveNode(nodeRef, revision)` per row, with the revision the person was shown. */
+export async function approveRows(client: BulkClient, scope: BulkScope, picks: ApprovePick[]): Promise<RowOutcome[]> {
+  uniqueKeys(picks.map((p) => p.key));
+  if (picks.length === 0) return [];
+  const { rows } = await listBulkRows(client, scope);
+  const byKey = new Map(rows.map((r) => [r.key, r]));
+  return mapPool(picks, APPROVE_CONCURRENCY, async ({ key, nodeId, revision }): Promise<RowOutcome> => {
+    const row = byKey.get(key);
+    // The node must be this row's own prompt: a forged pair is never sent, even for a prompt the person manages elsewhere.
+    if (!row || !row.compiled || row.compiled.id !== nodeId) return { key, state: 'skipped', text: skippedNotOffered() };
+    if (row.leftOut) return { key, state: 'skipped', text: skippedLeftOut() };
+    try {
+      await client.request(APPROVE_NODE_MUTATION, { nodeRef: nodeId, revision });
+      return { key, state: 'approved', revision, text: t('boot.bulk.approved', 'Revision {n} approved.', { n: revision }) };
+    } catch (e) {
+      const code = extractGqlErrorCode(e);
+      if (code === 'REVISION_MISMATCH') {
+        return { key, state: 'changed', text: t('boot.bulk.changed', 'This prompt changed after you read it, so nothing was approved. It is listed again; review the new revision before approving it.') };
+      }
+      const status = approvalRefusalStatus(code);
+      if (status === 500) return { key, state: 'unconfirmed', text: t('boot.bulk.approve-unconfirmed', 'Couldn’t confirm the approval. Reload the page to check before trying again.') };
+      return { key, state: 'refused', status, text: approveRefusalText(code) };
+    }
+  });
+}
+
+/** Asked only where signing is on: `Node.signatureStatus` is not in the schema otherwise, and selecting it would fail the whole read. */
+export const BULK_SIGNATURES = /* GraphQL */ `
+  query BulkSignatures($refs: [ID!]) {
+    nodeBatch(refs: $refs) { nodes { id revision signatureStatus { state } } }
+  }
+`;
+
+/** Per node id: whether the CURRENT revision carries a current signature. A node the read did not answer for is absent, never "unsigned". */
+export async function readSignedNodes(client: BulkClient, nodeIds: string[]): Promise<Map<string, boolean>> {
+  const out = new Map<string, boolean>();
+  for (let i = 0; i < nodeIds.length; i += NODE_BATCH) {
+    try {
+      const data = await client.request(BULK_SIGNATURES, { refs: nodeIds.slice(i, i + NODE_BATCH) });
+      for (const n of (data?.nodeBatch?.nodes ?? []) as Array<{ id: string; signatureStatus: { state: string } | null }>) {
+        if (n.signatureStatus) out.set(n.id, n.signatureStatus.state === 'CURRENT');
+      }
+    } catch {
+      // Fail honest: no answer leaves the row without a signing claim.
+    }
+  }
+  return out;
+}
