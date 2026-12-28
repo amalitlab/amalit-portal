@@ -4,7 +4,7 @@
  * revision. Every write goes out under the signed-in person's own credential: the page never approves for an agent and neither uses nor
  * asks for a grant (hrn:node:hadronmemory.com:specs:cor:agt:040:18).
  */
-import { fail, isRedirect, redirect } from '@sveltejs/kit';
+import { error, fail, isRedirect, redirect } from '@sveltejs/kit';
 import { gqlClient } from '$lib/server/api';
 import { t } from '$lib/i18n/t';
 import { ceremonyOrigin, pinCeremonyUrl } from '$lib/ceremony-origin';
@@ -17,33 +17,37 @@ import { ME_QUERY, ORGANIZATIONS_NAV_QUERY, REQUEST_SIGNATURE_MUTATION } from '$
 import { diffRevisionContent } from '$lib/revision-diff';
 import { MAX_SELECTED } from '$lib/boot-bulk';
 import {
-  approveRows, compileRows, listBulkRows, readSignedNodes, reviewRows, type ApprovePick, type BulkClient, type BulkScope,
+  TooManyRowsError, approveRows, compileRows, listBulkRows, readSignedNodes, reviewRows, type ApprovePick, type BulkClient, type BulkScope,
 } from '$lib/server/boot-bulk';
 import type { Actions, PageServerLoad } from './$types';
 
 const signedOut = () => fail(401, { error: t('boot.bulk.signed-out', 'Your session has ended. Sign in again, then come back to this page.') });
+const readFailed = () => fail(503, { error: t('boot.bulk.read-failed', 'Couldn’t reach the server to find out who you are or what you manage, so nothing was sent. Try again in a moment.') });
+const failed = () => fail(500, { error: t('boot.bulk.failed', 'Something went wrong, and the page can’t say what was done. Reload the page to see where each prompt stands before trying again.') });
 const tooMany = () => fail(400, { error: t('boot.bulk.too-many', 'That is more rows than the page lists. Reload the page and select again.') });
 
 /**
  * Who is asking and which organisations they belong to, read from the server with their own token, in the load and in every action
- * alike: nothing here comes from the browser, and an action has no parent layout data to borrow.
+ * alike: nothing here comes from the browser, and an action has no parent layout data to borrow. A missing session and a read that failed
+ * are different answers: the first sends the person to sign in, the second says the server could not be reached.
  */
-async function scopeOf(token: string | null | undefined): Promise<BulkScope | null> {
-  if (!token) return null;
+async function scopeOf(token: string | null | undefined): Promise<BulkScope | 'signed-out' | 'failed'> {
+  if (!token) return 'signed-out';
   const client = gqlClient(token);
   try {
     const me = await client.request<{ me: { id: string } | null }>(ME_QUERY);
-    if (!me.me?.id) return null;
+    if (!me.me?.id) return 'signed-out';
     const orgs = await fetchAllItems<{ id: string }>(client, ORGANIZATIONS_NAV_QUERY, 'organizations');
     return { userId: me.me.id, orgIds: orgs.map((o) => o.id) };
   } catch {
-    return null;
+    return 'failed';
   }
 }
 
 export const load: PageServerLoad = async ({ locals }) => {
   const scope = await scopeOf(locals.token);
-  if (!locals.token || !scope) redirect(303, `/signin?redirect=${encodeURIComponent('/app/boot-prompts')}`);
+  if (scope === 'signed-out') redirect(303, `/signin?redirect=${encodeURIComponent('/app/boot-prompts')}`);
+  if (scope === 'failed') error(503, t('boot.bulk.read-failed', 'Couldn’t reach the server to find out who you are or what you manage, so nothing was sent. Try again in a moment.'));
   const client = gqlClient(locals.token) as unknown as BulkClient;
   const signing = await deploymentOffersSigning(locals.token);
   const { rows, complete } = await listBulkRows(client, scope);
@@ -66,26 +70,28 @@ const keysOf = (fd: FormData): string[] => fd.getAll('key').filter((v): v is str
 export const actions: Actions = {
   compile: async ({ request, locals }) => {
     const scope = await scopeOf(locals.token);
-    if (!locals.token || !scope) return signedOut();
+    if (scope === 'signed-out') return signedOut();
+    if (scope === 'failed') return readFailed();
     const keys = keysOf(await request.formData());
     if (keys.length === 0) return fail(400, { error: t('boot.bulk.none-selected', 'Select at least one prompt first.') });
     try {
       return { outcomes: await compileRows(gqlClient(locals.token) as unknown as BulkClient, scope, keys) };
-    } catch {
-      return tooMany();
+    } catch (e) {
+      return e instanceof TooManyRowsError ? tooMany() : failed();
     }
   },
 
   review: async ({ request, locals }) => {
     const scope = await scopeOf(locals.token);
-    if (!locals.token || !scope) return signedOut();
+    if (scope === 'signed-out') return signedOut();
+    if (scope === 'failed') return readFailed();
     const keys = keysOf(await request.formData());
     if (keys.length === 0) return fail(400, { error: t('boot.bulk.none-selected', 'Select at least one prompt first.') });
     let r;
     try {
       r = await reviewRows(gqlClient(locals.token) as unknown as BulkClient, scope, keys);
-    } catch {
-      return tooMany();
+    } catch (e) {
+      return e instanceof TooManyRowsError ? tooMany() : failed();
     }
     return {
       review: r.entries.map((e) => ({
@@ -101,7 +107,8 @@ export const actions: Actions = {
 
   approve: async ({ request, locals }) => {
     const scope = await scopeOf(locals.token);
-    if (!locals.token || !scope) return signedOut();
+    if (scope === 'signed-out') return signedOut();
+    if (scope === 'failed') return readFailed();
     const picks: ApprovePick[] = [];
     for (const v of (await request.formData()).getAll('pick')) {
       // `key|nodeId|revision`: the revision is the one the review showed, and nothing else decides it.
@@ -113,15 +120,16 @@ export const actions: Actions = {
     if (picks.length === 0) return fail(400, { error: t('boot.bulk.none-selected', 'Select at least one prompt first.') });
     try {
       return { outcomes: await approveRows(gqlClient(locals.token) as unknown as BulkClient, scope, picks) };
-    } catch {
-      return tooMany();
+    } catch (e) {
+      return e instanceof TooManyRowsError ? tooMany() : failed();
     }
   },
 
   /** One signing request for one prompt, then the server's own page: this page never collects a signature, and there is no bulk one. */
   sign: async ({ request, locals }) => {
     const scope = await scopeOf(locals.token);
-    if (!locals.token || !scope) return signedOut();
+    if (scope === 'signed-out') return signedOut();
+    if (scope === 'failed') return readFailed();
     if (!(await deploymentOffersSigning(locals.token))) {
       return fail(400, { error: t('node.signatures.request.not-offered', 'This deployment does not offer node signing.') });
     }

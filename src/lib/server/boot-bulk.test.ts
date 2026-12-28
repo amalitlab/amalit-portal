@@ -387,7 +387,6 @@ describe('review findings on 2d76c270', () => {
     expect(out[0]).toMatchObject({ state: 'changed' });
     expect(world.calls.some((c) => c.op === 'ApproveNode')).toBe(false);
   });
-  });
 });
 
 describe('review findings on #3713 (portal#3714)', () => {
@@ -399,6 +398,16 @@ describe('review findings on #3713 (portal#3714)', () => {
     const [o] = await compileRows(client, SCOPE, ['app:p1:a9']);
     expect(o).toMatchObject({ state: 'skipped' });
     expect(world.calls.some((c) => c.op === 'BulkCompileApp')).toBe(false);
+  });
+
+  it('an install of an Agent in no organisation the person lists, pointing at that Agent\'s node, is left out, known only from the install\'s own Agent', async () => {
+    world.agents.push({ id: 'z1', name: 'Far agent', org: 'org-elsewhere', pointer: 'nz', manage: false });
+    world.apps.push({ id: 'p1', name: 'App one', manages: true, installs: [{ agent: 'z1', pointer: 'nz' }] });
+    world.nodes.set('nz', node('nz', 'boot:compiled', 3, 'NOT_APPROVED', null));
+    const { rows } = await listBulkRows(client, SCOPE);
+    expect(rows.find((r) => r.key === 'app:p1:z1')).toMatchObject({ leftOut: 'pointer-shared' });
+    const [o] = await compileRows(client, SCOPE, ['app:p1:z1']);
+    expect(o).toMatchObject({ state: 'skipped' });
   });
 
   it('two Agents on one node are both left out, and say it is shared, not elsewhere', async () => {

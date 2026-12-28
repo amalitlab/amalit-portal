@@ -43,6 +43,12 @@ describe('selection', () => {
     expect(boxes(m)).toHaveLength(0);
     expect(m.target.textContent).toContain('pointer names another node');
   });
+
+  it('a shared pointer says it is shared, not that it is elsewhere', async () => {
+    const m = await mount({ rows: [row('a', 'never', { leftOut: 'pointer-shared' })] });
+    expect(m.target.textContent).toContain('another row also uses');
+    expect(m.target.textContent).not.toContain('names another node');
+  });
 });
 
 describe('select all', () => {

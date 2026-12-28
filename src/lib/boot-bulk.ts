@@ -28,9 +28,10 @@ export interface BulkRow {
   serve: Serve;
   /**
    * Null when the row can be compiled and approved here. Otherwise why it is left out: its pointer names another node than the
-   * compiled prompt, so a compile here could move what the workers are served; the existing pages handle those.
+   * compiled prompt, or a node another row's pointer names too, so a compile here could move or rewrite what others are served;
+   * the existing pages handle those.
    */
-  leftOut: 'pointer-elsewhere' | null;
+  leftOut: 'pointer-elsewhere' | 'pointer-shared' | null;
 }
 
 export function rowKey(kind: BulkKind, ids: { agent: string; app?: string; worker?: string }): string {
@@ -68,6 +69,8 @@ export type RowOutcome =
   | { key: string; state: 'skipped'; text: string }
   /** The prompt changed after the review: shown again, never approved, never retried with the new revision. */
   | { key: string; state: 'changed'; text: string }
+  /** A read before the act failed: nothing was sent for this row, and it can be tried again. */
+  | { key: string; state: 'unread'; text: string }
   /** The answer was lost: whether it happened is not known, so the row is read again before anything is retried. */
   | { key: string; state: 'unconfirmed'; text: string };
 
@@ -75,6 +78,8 @@ export const skippedNotOffered = (): string =>
   t('boot.bulk.skipped.not-offered', 'Not offered to you: this prompt is not in your list, so nothing was sent for it.');
 export const skippedLeftOut = (): string =>
   t('boot.bulk.skipped.left-out', 'Left out: its pointer names another node. Compile it from its own page.');
+export const skippedShared = (): string =>
+  t('boot.bulk.skipped.shared', 'Left out: its pointer names a prompt another row also uses. Compile it from its own page.');
 export const skippedNoPrompt = (): string =>
   t('boot.bulk.skipped.no-prompt', 'Left out: there is no compiled prompt to approve yet.');
 
