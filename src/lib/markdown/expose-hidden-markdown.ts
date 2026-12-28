@@ -2,45 +2,47 @@
  * Markdown whose author must be read in full (portal#3712): a question's explanations are written by an agent and
  * read by a person who answers on them, so nothing the author typed may disappear on the way to the page.
  *
- * Markdown hides text in three ways. HTML (a comment, a tag) and an image are handled by the overrides in
- * the chat renderer's `showHidden` option; a link definition nothing refers to renders as nothing, and marked gives the
- * renderer no token for it, so it is neutralised here, in the source, before the parse.
+ * Markdown hides text in three ways. HTML (a comment, a tag) and an image are handled by the overrides in the chat
+ * renderer's `showHidden` option. A link definition (`[x]: https://… "title"`) renders as nothing, so one that no
+ * link uses is shown here as the text written.
+ *
+ * "Used" is decided from the lexer's own tokens, not from the text: a `[x]` in a code span or a plain `[x]` the
+ * definition does not turn into a link is not a use, and a definition in a quote, in a list item or with its address
+ * on the next line is found as well as one that starts a line.
  */
+import type { Marked, Token, Tokens } from 'marked';
 
-const FENCE = /^ {0,3}(`{3,}|~{3,})/;
-const DEFINITION = /^( {0,3})\[([^\]\n]+)\]:[ \t]*\S/;
+// What marked itself keys a definition by (its `def` tokenizer): lower case, runs of whitespace as one space.
+const keyOf = (label: string): string => label.toLowerCase().replace(/\s+/g, ' ');
 
-const normalise = (label: string): string => label.trim().replace(/\s+/g, ' ').toLowerCase();
+/** The definitions a link (not an image: it is shown as text) refers to, as `[text][label]`, `[label][]` or `[label]`. */
+function labelsLinkedTo(renderer: Marked, source: string): Set<string> {
+  const used = new Set<string>();
+  renderer.walkTokens(renderer.lexer(source), (token: Token) => {
+    if (token.type !== 'link') return;
+    const raw = (token as Tokens.Link).raw;
+    // An inline link carries its address, an autolink starts with `<` or a bare address: only a reference has none.
+    if (!raw.startsWith('[') || /\]\([\s\S]*\)$/.test(raw)) return;
+    const full = /\]\[([^\]]*)\]$/.exec(raw);
+    const label = full && full[1] !== '' ? full[1] : /^\[([\s\S]*?)\](?:\[\])?$/.exec(raw)?.[1];
+    if (label !== undefined) used.add(keyOf(label));
+  });
+  return used;
+}
 
 /**
- * A link definition no reference uses is shown as the text written (`[x]: https://… "text"`); one that something
- * refers to (`[text][x]`, `[x][]`, `[x]`) stays a definition, so the link it makes still works. Definitions inside
- * a fenced code block are already literal text and are left alone.
+ * After this, a definition no link refers to is not a definition for `renderer`: its lines are read as the paragraph
+ * they are, so the label, the address and the title all show.
  */
-export function exposeUnusedDefinitions(source: string): string {
-  const lines = source.split('\n');
-  const definitions: { index: number; label: string }[] = [];
-  let fence: string | null = null;
-  const prose: string[] = [];
-  lines.forEach((line, index) => {
-    const opener = FENCE.exec(line);
-    if (fence) {
-      if (opener && opener[1][0] === fence[0] && opener[1].length >= fence.length && line.trim() === opener[1]) fence = null;
-      return;
-    }
-    if (opener) {
-      fence = opener[1];
-      return;
-    }
-    const definition = DEFINITION.exec(line);
-    if (definition) definitions.push({ index, label: normalise(definition[2]) });
-    else prose.push(line);
+export function exposeUnreferencedDefinitions(renderer: Marked, source: string): void {
+  const used = labelsLinkedTo(renderer, source);
+  renderer.use({
+    tokenizer: {
+      def(src: string) {
+        const match = this.rules.block.def.exec(src);
+        if (!match || used.has(keyOf(match[1]))) return false;
+        return undefined;
+      },
+    },
   });
-  if (definitions.length === 0) return source;
-  const text = normalise(prose.join('\n'));
-  for (const { index, label } of definitions) {
-    if (text.includes(`[${label}]`)) continue;
-    lines[index] = lines[index].replace('[', '\\[');
-  }
-  return lines.join('\n');
 }

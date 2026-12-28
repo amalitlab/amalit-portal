@@ -22,7 +22,7 @@ import { Marked } from 'marked';
 import { t } from '$lib/i18n/t';
 import { composeNodeUrn } from '$lib/urn/compose-node-urn';
 import { encodeUrnPathSegment } from '$lib/urn/encode-urn-segment';
-import { exposeUnusedDefinitions } from './expose-hidden-markdown';
+import { exposeUnreferencedDefinitions } from './expose-hidden-markdown';
 import { createNodeMarkdownRenderer } from './node-renderer';
 import { extractWikilinks, type WikilinkMap } from './wikilink';
 
@@ -32,7 +32,7 @@ const escapeText = (text: string): string => text.replace(/[&<>"']/g, (c) => ESC
 /**
  * `breaks`: a single newline is a line break (free text typed as plain lines, e.g. a task description).
  * `showHidden`: nothing the author typed is dropped (portal#3712). Raw HTML, an HTML comment and an image come out as
- * the text that was written, escaped and never stripped, and so does a link definition nothing refers to. Without it
+ * the text that was written, escaped and never stripped, and so does a link definition no link refers to. Without it
  * a reader can miss text a worker reading the same source sees.
  */
 export function renderChatMarkdown(source: string, opts: { breaks?: boolean; showHidden?: boolean } = {}): string {
@@ -67,7 +67,7 @@ export function renderChatMarkdown(source: string, opts: { breaks?: boolean; sho
         image: (token) => escapeText(token.raw),
       },
     });
-    source = exposeUnusedDefinitions(source);
+    exposeUnreferencedDefinitions(renderer, source);
   }
   return renderer.parse(source, { async: false, ...(opts.breaks === true ? { breaks: true } : {}) }) as string;
 }

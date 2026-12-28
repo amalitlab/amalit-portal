@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import { renderChatMarkdown } from './chat-markdown';
-import { exposeUnusedDefinitions } from './expose-hidden-markdown';
 
 // portal#3712: a question's explanations are read by a person who answers on them. Whatever the author typed has to
 // be on the page as written; markdown that displays nothing is how a decider misses what an agent reading it sees.
@@ -60,20 +59,55 @@ describe('showHidden: text the author typed is never dropped', () => {
   });
 });
 
-describe('exposeUnusedDefinitions', () => {
-  it('leaves a definition inside a fenced code block as it is', () => {
-    const source = '```\n[x]: https://example.com\n```\n';
-    expect(exposeUnusedDefinitions(source)).toBe(source);
+describe('a link definition no link refers to is shown, wherever it sits', () => {
+  it('in a code span: the span is not a use', () => {
+    const html = show('see `[c]` here\n\n[c]: http://x.example "SECRET"');
+    expect(html).toContain('SECRET');
+    expect(html).toContain('[c]: ');
   });
 
-  it('matches a reference without regard to case or spacing', () => {
-    const source = 'see [Some  Label]\n\n[some label]: https://example.com\n';
-    expect(exposeUnusedDefinitions(source)).toBe(source);
+  it('in a blockquote', () => {
+    expect(show('> [q]: http://x.example "QUOTED"')).toContain('QUOTED');
   });
 
-  it('escapes only the unused one', () => {
-    const out = exposeUnusedDefinitions('[a][u]\n\n[u]: https://u.example\n[n]: https://n.example\n');
-    expect(out).toContain('\n[u]: https://u.example');
-    expect(out).toContain('\n\\[n]: https://n.example');
+  it('in a list item', () => {
+    expect(show('- one\n- [l]: http://x.example "LISTED"')).toContain('LISTED');
+  });
+
+  it('with its address and title on the next line', () => {
+    expect(show('[f]:\n  http://x.example\n  "NEXTLINE"')).toContain('NEXTLINE');
+  });
+
+  it('as plain text the definition does not turn into a link', () => {
+    const html = show('mentioned [p] only\n\n[other]: http://x.example "UNUSED"');
+    expect(html).toContain('UNUSED');
+  });
+
+  it('but not when a link uses it: full, collapsed and shortcut references', () => {
+    for (const body of ['[t][d]', '[d][]', '[d]']) {
+      const html = show(`${body}\n\n[d]: https://example.com/d`);
+      expect(html).toContain('<a href="https://example.com/d">');
+      expect(html).not.toContain('[d]:');
+    }
+  });
+
+  it('not when an image only uses it: the image is shown as text, so its address must show too', () => {
+    const html = show('![pic][d]\n\n[d]: https://tracker.example/p.png');
+    expect(html).toContain('https://tracker.example/p.png');
+  });
+
+  it('not when an inline link only has the same words as the label', () => {
+    const html = show('[d](https://example.com/inline)\n\n[d]: https://example.com/def "SAMEWORDS"');
+    expect(html).toContain('SAMEWORDS');
+  });
+
+  it('matches a label without regard to case or spacing', () => {
+    const html = show('see [Some  Label]\n\n[some label]: https://example.com/s');
+    expect(html).toContain('<a href="https://example.com/s">');
+  });
+
+  it('leaves a definition inside a fenced code block as the code it is', () => {
+    const html = show('```\n[x]: https://example.com\n```');
+    expect(html).toContain('[x]: https://example.com');
   });
 });
