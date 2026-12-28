@@ -41,6 +41,7 @@ const EXPECTED_SURFACES = [
   'lib/components/TeamChatThread.svelte',
   'lib/components/agent-tasks/TaskDescription.svelte',
   'lib/components/agent-tester/PersonaScript.svelte',
+  'lib/components/questions/QuestionMarkdown.svelte',
   'routes/app/agents/[id]/test/+page.svelte',
   'routes/app/workers/[id]/+page.svelte',
 ];
@@ -453,6 +454,8 @@ const HTML_SINKS: Record<string, { count: number; feeder: string }> = {
   'lib/components/agent-tester/PersonaScript.svelte': { count: 1, feeder: 'sanitizeChatHtml(renderChatMarkdown(...))' },
   // Markdown-only profile of its own (portal#3572): no styles, classes, ids, images or forms.
   'lib/components/agent-tasks/TaskDescription.svelte': { count: 1, feeder: 'DOMPurify.sanitize(renderChatMarkdown(...), narrowing config)' },
+  // Same narrow profile, and the renderer shows raw HTML, comments, images and unused definitions as text (portal#3712).
+  'lib/components/questions/QuestionMarkdown.svelte': { count: 1, feeder: 'DOMPurify.sanitize(renderChatMarkdown(..., showHidden), narrowing config)' },
   'routes/app/agents/[id]/test/+page.svelte': { count: 1, feeder: 'sanitizeChatHtml(renderChatMarkdown(...))' },
   'routes/app/workers/[id]/+page.svelte': { count: 1, feeder: 'sanitizeChatHtml(renderChatMarkdown(...))' },
   [EMAIL_PAGE]: { count: 1, feeder: 'sanitizeEmailHtml(...)' },
@@ -717,10 +720,11 @@ describe('chat surfaces sanitize renderChatMarkdown through one helper', () => {
       expect(writes).toEqual([]);
     });
 
-    it('only the helper, the two renderers and the task description (its own narrower profile) import dompurify outside tests', () => {
+    it('only the helper, the two renderers and the task and question texts (their own narrower profile) import dompurify outside tests', () => {
       const importers = all.filter((f) => /from ['"]dompurify['"]/.test(f.text)).map((f) => f.file).sort();
       expect(importers).toEqual([
         'lib/components/agent-tasks/TaskDescription.svelte',
+        'lib/components/questions/QuestionMarkdown.svelte',
         'lib/markdown/authored-html.ts',
         'lib/markdown/node-renderer.ts',
         'lib/markdown/spec-document-renderer.ts',

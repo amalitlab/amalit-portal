@@ -22,11 +22,20 @@ import { Marked } from 'marked';
 import { t } from '$lib/i18n/t';
 import { composeNodeUrn } from '$lib/urn/compose-node-urn';
 import { encodeUrnPathSegment } from '$lib/urn/encode-urn-segment';
+import { exposeUnreferencedDefinitions } from './expose-hidden-markdown';
 import { createNodeMarkdownRenderer } from './node-renderer';
 import { extractWikilinks, type WikilinkMap } from './wikilink';
 
-/** `breaks`: a single newline is a line break (free text typed as plain lines, e.g. a task description). */
-export function renderChatMarkdown(source: string, opts: { breaks?: boolean } = {}): string {
+const ESCAPES: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+const escapeText = (text: string): string => text.replace(/[&<>"']/g, (c) => ESCAPES[c]);
+
+/**
+ * `breaks`: a single newline is a line break (free text typed as plain lines, e.g. a task description).
+ * `showHidden`: nothing the author typed is dropped (portal#3712). Raw HTML, an HTML comment and an image come out as
+ * the text that was written, escaped and never stripped, and so does a link definition no link refers to. Without it
+ * a reader can miss text a worker reading the same source sees.
+ */
+export function renderChatMarkdown(source: string, opts: { breaks?: boolean; showHidden?: boolean } = {}): string {
   const links: WikilinkMap = {};
   for (const ref of extractWikilinks(source)) {
     // Only node-prefixed targets are claimed by the renderer; the rest need no entry.
@@ -48,5 +57,19 @@ export function renderChatMarkdown(source: string, opts: { breaks?: boolean } = 
     { unresolvedTitle: t('markdown.wikilink.unresolved', 'Unresolved reference: no node at {target}') },
     { qualifiedOnly: true, labelMarks: false },
   );
+  if (opts.showHidden === true) {
+    renderer.use({
+      renderer: {
+        html(token) {
+          const written = escapeText(token.raw.replace(/\n+$/, ''));
+          return token.block ? `<p>${written.replace(/\n/g, '<br>')}</p>\n` : written;
+        },
+        image: (token) => escapeText(token.raw),
+        // A task-list box is an <input>, which the sanitizer removes: `- [x]` and `- [ ]` would both read as plain items.
+        checkbox: (token) => (token.checked ? '[x] ' : '[ ] '),
+      },
+    });
+    exposeUnreferencedDefinitions(renderer, source);
+  }
   return renderer.parse(source, { async: false, ...(opts.breaks === true ? { breaks: true } : {}) }) as string;
 }
