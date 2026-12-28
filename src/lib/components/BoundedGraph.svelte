@@ -3,7 +3,7 @@
   // changed first; nothing beyond, no zoom that loads more. Loaded here, in the browser, only when the Graph tab opens, through the
   // portal proxy (`/api/memories/:id/graph`): the browser never holds the token. The portal lays out and draws what it receives with
   // vis-network, as before.
-  import { onDestroy, untrack } from 'svelte';
+  import { onDestroy, tick, untrack } from 'svelte';
   import { t } from '$lib/i18n/t';
   import LiveRegion from './LiveRegion.svelte';
   import { graphState } from './GraphState.svelte';
@@ -12,6 +12,8 @@
     cutNotices,
     failureText,
     hiddenOnlyNotice,
+    countLabel,
+    kindColors,
     labelsDrawn,
     outOfSetNotice,
     parseGraphRoute,
@@ -26,12 +28,15 @@
   let phase = $state<Phase>({ kind: 'loading' });
   let showHidden = $state(false);
   let retryIn = $state(0);
+  // True once a 429 wait has run out: said once, in the live region, so the end of the wait is announced (the ticking line is not).
+  let retryReady = $state(false);
   let selectedId = $state<string | null>(null);
 
   type Detail = { kind: 'loading' } | { kind: 'ready'; abstract: string | null; sealed: boolean } | { kind: 'missing' } | { kind: 'failed' };
   let detail = $state<Detail>({ kind: 'loading' });
 
   let container = $state<HTMLDivElement | undefined>();
+  let detailsEl = $state<HTMLDivElement | undefined>();
   let destroyed = false;
   let loadSeq = 0;
   let loadAbort: AbortController | null = null;
@@ -50,6 +55,8 @@
   const notices = $derived(route ? cutNotices(route) : []);
   // Details only for a node the graph draws: turning a type off closes the panel of a node that went with it.
   const selectedNode = $derived(selectedId ? (view?.nodes.find((n) => n.id === selectedId) ?? null) : null);
+  // Colours are by every kind the route returned (more than the legend lists: it shows only the kinds drawn), so the hidden-types toggle never moves one.
+  const colors = $derived(kindColors((route?.nodes ?? []).map((n) => n.kind)));
   const kindList = $derived([...new Set((view?.nodes ?? []).map((n) => n.kind))].sort());
 
   // The page was pointed at a node (`?focus=`, or search hits) that the returned set does not hold: said, never a silent miss.
@@ -74,6 +81,7 @@
     const abort = new AbortController();
     loadAbort = abort;
     stopCountdown();
+    retryReady = false;
     phase = { kind: 'loading' };
     let res: Response;
     try {
@@ -99,7 +107,10 @@
       retryIn = failure.retryAfterSeconds ?? 60;
       countdown = setInterval(() => {
         retryIn = Math.max(0, retryIn - 1);
-        if (retryIn === 0) stopCountdown();
+        if (retryIn === 0) {
+          stopCountdown();
+          retryReady = true;
+        }
       }, 1000);
     }
   }
@@ -114,7 +125,8 @@
     };
   });
 
-  async function select(id: string) {
+  // `fromCanvas`: only a click on the graph moves focus to the details; a row picked in the tree or table keeps the focus where it is.
+  async function select(id: string, fromCanvas = false) {
     selectedId = id;
     graphState.selectedNodeId = id;
     const seq = ++detailSeq;
@@ -122,6 +134,11 @@
     const abort = new AbortController();
     detailAbort = abort;
     detail = { kind: 'loading' };
+    if (fromCanvas) {
+      await tick();
+      if (destroyed || seq !== detailSeq) return;
+      detailsEl?.focus();
+    }
     try {
       const res = await fetch(`/api/memories/${encodeURIComponent(memoryId)}/graph/node/${encodeURIComponent(id)}`, { signal: abort.signal });
       const body = (await res.json()) as { found?: boolean; node?: { abstract: string | null; sealed: boolean } };
@@ -135,17 +152,25 @@
     }
   }
 
+  // Escape closes the details and hands focus back to the graph, so a keyboard user is not left on an element that has gone.
+  function onKeydown(e: KeyboardEvent) {
+    if (e.key !== 'Escape' || !selectedNode) return;
+    e.preventDefault();
+    close();
+  }
+
+  // Closing by any route (Escape, the close button) hands focus back to the graph: the element that had it is about to go.
   function close() {
+    const hadFocus = !!detailsEl && detailsEl.contains(document.activeElement);
     detailAbort?.abort();
     // The selection is shared with the tree and the table: only the one this pane set is cleared.
     if (graphState.selectedNodeId === selectedId) graphState.selectedNodeId = null;
     selectedId = null;
     try { network?.unselectAll(); } catch { /* torn down */ }
+    if (hadFocus) void tick().then(() => { if (!destroyed && container?.isConnected) container.focus(); });
   }
 
   const fmt = (n: number) => n.toLocaleString('en-US');
-  const PALETTE = ['#58a6ff', '#3fb950', '#d29922', '#bc8cff', '#f97583', '#56d4dd', '#f0883e', '#a5a5ff'];
-  const colorOfKind = (kind: string, kinds: string[]) => PALETTE[kinds.indexOf(kind) % PALETTE.length]!;
 
   /** Labels cost a draw per node: only while at most LABEL_BUDGET nodes are inside the view. */
   function updateLabels() {
@@ -195,7 +220,8 @@
     const vis = await import('vis-network/standalone');
     // An async mount keeps running after the component has gone, so every line after the await is guarded.
     if (destroyed || seq !== drawSeq || !el.isConnected) return;
-    const kinds = [...new Set(graph.nodes.map((n) => n.kind))].sort();
+    const palette = kindColors((route?.nodes ?? graph.nodes).map((n) => n.kind));
+    const colorOfKind = (kind: string) => palette.get(kind)!;
     const dark = document.documentElement.classList.contains('dark');
     const big = graph.nodes.length > 300;
     labelsOn = labelsDrawn(graph.nodes.length);
@@ -206,7 +232,7 @@
         title: undefined,
         shape: 'dot',
         size: 10,
-        color: { background: colorOfKind(n.kind, kinds), border: colorOfKind(n.kind, kinds), highlight: { background: colorOfKind(n.kind, kinds), border: dark ? '#f0f6fc' : '#18181b' } },
+        color: { background: colorOfKind(n.kind), border: colorOfKind(n.kind), highlight: { background: colorOfKind(n.kind), border: dark ? '#f0f6fc' : '#18181b' } },
       })),
     );
     const edges = new vis.DataSet(graph.edges.map((e, i) => ({ id: `e${i}`, from: e.from, to: e.to })));
@@ -223,7 +249,7 @@
       edges: { smooth: false, width: 1, arrows: { to: { enabled: false } }, color: { color: dark ? '#484f58' : '#a1a1aa', highlight: '#58a6ff' } },
     });
     network.on('click', (params: { nodes: string[] }) => {
-      if (params.nodes.length > 0) void select(params.nodes[0]!);
+      if (params.nodes.length > 0) void select(params.nodes[0]!, true);
       else close();
     });
     network.on('zoom', scheduleLabels);
@@ -271,7 +297,9 @@
   const retryable = $derived(phase.kind === 'failed' && ['network', 'fault', 'rate-limited', 'bad-limit'].includes(phase.failure.kind));
 </script>
 
-<section class="rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900" data-testid="graph-pane" aria-label={t('graph.pane', 'Graph')}>
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<section onkeydown={onKeydown} class="rounded-lg border border-zinc-200 bg-white dark:border-zinc-800 dark:bg-zinc-900" data-testid="graph-pane" aria-label={t('graph.pane', 'Graph')}>
+  {#if showToggle || (view && view.nodes.length > 0)}
   <div class="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-zinc-200 px-4 py-2 text-sm dark:border-zinc-800">
     {#if showToggle}
       <label class="flex items-center gap-2 text-zinc-700 dark:text-zinc-300">
@@ -283,6 +311,7 @@
       <button type="button" onclick={() => network?.fit()} class="ml-auto rounded-lg border border-zinc-300 px-3 py-1 text-sm text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-800">{t('graph.fit', 'Fit')}</button>
     {/if}
   </div>
+  {/if}
 
   <LiveRegion data-testid="graph-notices">
     {#if notices.length > 0}
@@ -307,6 +336,9 @@
     {#if route && route.nodes.length === 0}
       <p data-testid="graph-empty" class="px-4 py-3 text-sm text-zinc-700 dark:text-zinc-300">{t('graph.empty', 'This memory has no nodes to show.')}</p>
     {/if}
+    {#if retryReady}
+      <p data-testid="graph-retry-ready" class="px-4 py-3 text-sm text-zinc-700 dark:text-zinc-300">{t('graph.retry-ready', 'You can try again now.')}</p>
+    {/if}
     {#if phase.kind === 'failed'}
       <p data-testid="graph-state" data-kind={phase.failure.kind} class="px-4 py-3 text-sm text-zinc-700 dark:text-zinc-300">
         {failureText(phase.failure)}
@@ -318,9 +350,9 @@
     <div class="px-4 pb-3">
       {#if phase.failure.kind === 'rate-limited'}
         <!-- Outside the live region on purpose: it changes every second and is not announced every second. -->
-        <p data-testid="graph-retry-in" class="mb-2 text-sm text-zinc-700 dark:text-zinc-300">
-          {retryIn > 0 ? t('graph.retry-in', 'You can try again in {seconds} seconds.', { seconds: String(retryIn) }) : t('graph.retry-now', 'You can try again now.')}
-        </p>
+        {#if retryIn > 0}
+          <p data-testid="graph-retry-in" class="mb-2 text-sm text-zinc-700 dark:text-zinc-300">{t('graph.retry-in', 'You can try again in {seconds} seconds.', { seconds: String(retryIn) })}</p>
+        {/if}
       {/if}
       {#if phase.failure.kind === 'unauthenticated'}
         <a href={`/signin?redirect=${encodeURIComponent(`${basePath}/graph`)}`} class="inline-block rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-800">{t('graph.sign-in', 'Sign in')}</a>
@@ -333,25 +365,25 @@
   {#if view && route && view.nodes.length > 0}
     <p class="px-4 pt-2 text-xs text-zinc-500 dark:text-zinc-400" data-testid="graph-count">
       {#if view.hiddenCount > 0}
-        {t('graph.count-hidden', '{shown} of the {total} nodes shown; record, system and comment nodes are hidden. Links shown: {links}.', { shown: fmt(view.nodes.length), total: fmt(route.nodes.length), links: fmt(view.edges.length) })}
+        {t('graph.count-hidden-of', '{shown} of the {total} shown; record, system and comment nodes are hidden. Links shown: {links}.', { shown: fmt(view.nodes.length), total: countLabel(route.nodes.length, 'node'), links: fmt(view.edges.length) })}
       {:else}
-        {t('graph.count', '{shown} nodes shown. Links shown: {links}.', { shown: fmt(view.nodes.length), links: fmt(view.edges.length) })}
+        {t('graph.count-shown', '{shown} shown. Links shown: {links}.', { shown: countLabel(view.nodes.length, 'node'), links: fmt(view.edges.length) })}
       {/if}
       {t('graph.list-hint', 'The Nodes tab lists the same memory.')}
     </p>
     <ul class="flex flex-wrap gap-x-4 gap-y-1 px-4 pt-2 text-xs text-zinc-700 dark:text-zinc-300" data-testid="graph-legend" aria-label={t('graph.legend', 'Node kinds')}>
       {#each kindList as kind (kind)}
-        <li class="flex items-center gap-1.5"><svg class="size-2.5" viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="5" fill={colorOfKind(kind, kindList)} /></svg>{kind}</li>
+        <li class="flex items-center gap-1.5"><svg class="size-2.5" viewBox="0 0 10 10" aria-hidden="true"><circle cx="5" cy="5" r="5" fill={colors.get(kind)} /></svg>{kind}</li>
       {/each}
     </ul>
     <div class="relative">
-      <div bind:this={container} data-testid="graph-canvas" role="img" aria-label={t('graph.canvas', 'Graph of {nodes} nodes and {links} links. The Nodes tab lists the same memory.', { nodes: fmt(view.nodes.length), links: fmt(view.edges.length) })} class="h-[65vh] min-h-96 w-full"></div>
+      <div bind:this={container} tabindex="-1" data-testid="graph-canvas" role="img" aria-label={t('graph.canvas-counts', 'Graph of {nodes} and {links}. The Nodes tab lists the same memory.', { nodes: countLabel(view.nodes.length, 'node'), links: countLabel(view.edges.length, 'link') })} class="h-[65vh] min-h-96 w-full focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"></div>
       {#if selectedNode}
-        <div data-testid="graph-details" class="absolute right-3 top-3 max-h-[calc(100%-1.5rem)] w-80 max-w-[calc(100%-1.5rem)] overflow-y-auto rounded-lg border border-zinc-200 bg-white p-4 text-sm shadow-lg dark:border-zinc-700 dark:bg-zinc-900">
+        <div bind:this={detailsEl} tabindex="-1" role="region" aria-label={t('graph.details', 'Node details')} data-testid="graph-details" class="focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 absolute right-3 top-3 max-h-[calc(100%-1.5rem)] w-80 max-w-[calc(100%-1.5rem)] overflow-y-auto rounded-lg border border-zinc-200 bg-white p-4 text-sm shadow-lg dark:border-zinc-700 dark:bg-zinc-900">
           <div class="flex items-start gap-2">
             <h2 class="min-w-0 flex-1 break-words font-semibold text-zinc-900 dark:text-white">{selectedNode.name}</h2>
             <a href={`${basePath}/nodes/${encodeURIComponent(selectedNode.id)}`} class="shrink-0 rounded border border-zinc-300 px-2 py-0.5 text-xs text-indigo-600 hover:bg-zinc-50 dark:border-zinc-700 dark:text-indigo-400 dark:hover:bg-zinc-800">{t('graph.open', 'Open')}</a>
-            <button type="button" aria-label={t('graph.close', 'Close')} onclick={close} class="shrink-0 px-1 text-lg leading-none text-zinc-500 hover:text-zinc-900 dark:hover:text-white">&times;</button>
+            <button type="button" data-testid="graph-details-close" aria-label={t('graph.close', 'Close')} onclick={close} class="shrink-0 px-1 text-lg leading-none text-zinc-500 hover:text-zinc-900 dark:hover:text-white">&times;</button>
           </div>
           <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{selectedNode.kind}</p>
           <div class="mt-3 text-zinc-700 dark:text-zinc-300" data-testid="graph-detail-body">

@@ -62,10 +62,33 @@ export function cutNotices(route: GraphRoute): string[] {
 }
 
 /** The node the page was pointed at (`?focus=`, a search hit) is not in the returned set. */
-export function outOfSetNotice(limit: number, cut = true): string {
+export function outOfSetNotice(limit: number, cut: boolean): string {
   // Not cut: the set is the whole memory, so a missing node is deleted or unreadable, not "older".
   if (!cut) return t('graph.out-of-set-whole', 'That node is not in this graph. It may have been deleted, or you cannot read it.');
   return t('graph.out-of-set', 'That node is not among the {count} most recently changed, so the graph does not show it.', { count: fmt(limit) });
+}
+
+const fmtInt = (n: number) => n.toLocaleString('en-US');
+/** "1 link", "2 links": the singular for exactly one. */
+export function countLabel(n: number, what: 'node' | 'link'): string {
+  if (what === 'node') return n === 1 ? t('graph.count.node', '{count} node', { count: fmtInt(n) }) : t('graph.count.nodes', '{count} nodes', { count: fmtInt(n) });
+  return n === 1 ? t('graph.count.link', '{count} link', { count: fmtInt(n) }) : t('graph.count.links', '{count} links', { count: fmtInt(n) });
+}
+
+const PALETTE = ['#58a6ff', '#3fb950', '#d29922', '#bc8cff', '#f97583', '#56d4dd', '#f0883e', '#a5a5ff'];
+function hslHex(h: number, s: number, l: number): string {
+  const a = s * Math.min(l, 1 - l);
+  const f = (n: number) => {
+    const k = (n + h / 30) % 12;
+    return Math.round(255 * (l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)))).toString(16).padStart(2, '0');
+  };
+  return `#${f(0)}${f(8)}${f(4)}`;
+}
+/** A colour per kind, by sorted kind name so it does not move with the set shown; past the palette, golden-angle hues, so no two share one. */
+export function kindColors(kinds: Iterable<string>): Map<string, string> {
+  const out = new Map<string, string>();
+  [...new Set(kinds)].sort().forEach((kind, i) => out.set(kind, i < PALETTE.length ? PALETTE[i]! : hslHex(((i - PALETTE.length) * 137.508 + 20) % 360, 0.65, 0.6)));
+  return out;
 }
 
 export interface VisibleGraph {
