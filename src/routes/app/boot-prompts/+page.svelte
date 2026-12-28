@@ -47,9 +47,16 @@
   const resultText = (r: BulkRow): string => outcomes.get(r.key)?.text ?? '';
 
   function toggle(key: string, on: boolean) {
-    selected = on ? [...new Set([...selected, key])] : selected.filter((k) => k !== key);
+    selected = on ? [...new Set([...selected, key])].slice(0, data.maxSelected) : selected.filter((k) => k !== key);
+    capped = false;
   }
-  const selectNotApproved = () => { selected = offered.filter((r) => r.compiled!.approval !== 'approved').map((r) => r.key); };
+  // The server refuses more than `maxSelected` rows in one request, so the page never builds one: the rest stay for the next round.
+  let capped = $state(false);
+  const selectNotApproved = () => {
+    const all = offered.filter((r) => r.compiled!.approval !== 'approved').map((r) => r.key);
+    capped = all.length > data.maxSelected;
+    selected = all.slice(0, data.maxSelected);
+  };
 
   const columns: PortalColumnDef<BulkRow>[] = [
     { id: 'select', accessorFn: () => '', header: t('boot.bulk.col.select', 'Select'), enableSorting: false, enableHiding: false, size: 70 },
@@ -155,6 +162,7 @@
         <button type="button" onclick={selectNotApproved} class="rounded-lg px-3 py-1.5 text-sm text-zinc-700 underline dark:text-zinc-300" data-testid="boot-bulk-select-unapproved">{t('boot.bulk.select-unapproved', 'Select all not approved')}</button>
         <button type="button" onclick={() => (selected = [])} disabled={picked.length === 0} class="rounded-lg px-3 py-1.5 text-sm text-zinc-700 underline disabled:opacity-50 dark:text-zinc-300">{t('boot.bulk.clear', 'Clear')}</button>
         <span class="text-sm text-zinc-500 dark:text-zinc-400" data-testid="boot-bulk-count">{t('boot.bulk.selected', '{n} selected', { n: picked.length })}</span>
+        {#if capped}<span class="text-sm text-zinc-500 dark:text-zinc-400" data-testid="boot-bulk-capped">{t('boot.bulk.capped', 'Only the first {n} are selected. Do these, then select the rest.', { n: data.maxSelected })}</span>{/if}
       </form>
 
       <DataTable

@@ -16,7 +16,7 @@ interface World {
   workers: Record<string, Array<{ id: string; name: string; agent: string; pointer: string | null }>>;
   nodes: Map<string, FakeNode>;
   /** Per compile target ("agent:a1", "app:p1:a1", "worker:w1"): what the compile answers. */
-  compile: Map<string, { refuse?: string; sameText?: boolean; throws?: boolean }>;
+  compile: Map<string, { refuse?: string; sameText?: boolean; throws?: boolean; answer?: (r: any) => any }>;
   approveRefusals: Map<string, string>;
   calls: Array<{ op: string; vars: Record<string, unknown> }>;
 }
@@ -93,6 +93,8 @@ const client = {
         n.revision += 1;
         if (plan.sameText) { n.approval = { revision: n.revision }; n.state = 'APPROVED'; } else if (n.state === 'APPROVED') n.state = 'SUPERSEDED';
         n.content = `text of ${n.id} r${n.revision}`;
+        const reply = { revNo: n.revision, pointerSet: false, node: { id: n.id, urn: n.urn, revision: n.revision, approvalStatus: { state: n.state } } };
+        if (plan.answer) return { [op === 'BulkCompileAgent' ? 'compileAgentBootPrompt' : op === 'BulkCompileApp' ? 'compileAppAgentBootPrompt' : 'compileWorkerBootPrompt']: plan.answer(reply) };
         return { [op === 'BulkCompileAgent' ? 'compileAgentBootPrompt' : op === 'BulkCompileApp' ? 'compileAppAgentBootPrompt' : 'compileWorkerBootPrompt']:
           { revNo: n.revision, pointerSet: false, node: { id: n.id, urn: n.urn, revision: n.revision, approvalStatus: { state: n.state } } } };
       }
@@ -325,5 +327,49 @@ describe('approveRows', () => {
     const picks = Array.from({ length: 101 }, (_, i) => ({ key: `agent:x${i}`, nodeId: `x${i}`, revision: 1 }));
     await expect(approveRows(client, SCOPE, picks)).rejects.toThrow(/too many/i);
     expect(world.calls).toEqual([]);
+  });
+});
+
+describe('review findings on 2d76c270', () => {
+  it('an App install whose pointer names the Agent\'s own compiled node is left out, though its loc looks right', async () => {
+    seedAgents();
+    world.apps.push({ id: 'p1', name: 'App one', manages: true, installs: [{ agent: 'a1', pointer: 'n1' }] });
+    const { rows } = await listBulkRows(client, SCOPE);
+    expect(rows.find((r) => r.key === 'app:p1:a1')).toMatchObject({ leftOut: 'pointer-elsewhere' });
+    expect(rows.find((r) => r.key === 'agent:a1')).toMatchObject({ leftOut: null });
+    const [o] = await compileRows(client, SCOPE, ['app:p1:a1']);
+    expect(o).toMatchObject({ state: 'skipped' });
+    expect(world.calls.some((c) => c.op === 'BulkCompileApp')).toBe(false);
+  });
+
+  it('two installs naming one node are both left out', async () => {
+    world.agents.push({ id: 'a1', name: 'A1', org: 'org1', pointer: null, manage: false });
+    world.apps.push({ id: 'p1', name: 'App one', manages: true, installs: [{ agent: 'a1', pointer: 'x' }, { agent: 'a2', pointer: 'x' }] });
+    world.nodes.set('x', node('x', 'boot:compiled', 2, 'NOT_APPROVED', null));
+    const { rows } = await listBulkRows(client, SCOPE);
+    expect(rows.map((r) => r.leftOut)).toEqual(['pointer-elsewhere', 'pointer-elsewhere']);
+  });
+
+  it('approving a left-out row is skipped before anything is sent, even with its own node id', async () => {
+    seedAgents();
+    world.nodes.set('n1', node('n1', 'notes:something-else', 4, 'NOT_APPROVED', null));
+    const out = await approveRows(client, SCOPE, [{ key: 'agent:a1', nodeId: 'n1', revision: 4 }]);
+    expect(out[0]).toMatchObject({ state: 'skipped' });
+    expect(world.calls.some((c) => c.op === 'ApproveNode')).toBe(false);
+  });
+
+  it('a compile answer for another node, or one that moved an Agent pointer, claims nothing', async () => {
+    seedAgents();
+    world.compile.set('agent:a1', { answer: (r) => ({ ...r, node: { ...r.node, id: 'other' } }) });
+    world.compile.set('agent:a2', { answer: (r) => ({ ...r, pointerSet: true }) });
+    const out = await compileRows(client, SCOPE, ['agent:a1', 'agent:a2', 'agent:a3']);
+    expect(out.map((o) => o.state)).toEqual(['unconfirmed', 'unconfirmed', 'built']);
+  });
+
+  it('sends the revision it was given verbatim: an older one is the server\'s to refuse, and shows as changed', async () => {
+    seedAgents();
+    const out = await approveRows(client, SCOPE, [{ key: 'agent:a1', nodeId: 'n1', revision: 3 }]);
+    expect(world.calls.find((c) => c.op === 'ApproveNode')!.vars).toEqual({ nodeRef: 'n1', revision: 3 });
+    expect(out[0]).toMatchObject({ state: 'changed' });
   });
 });

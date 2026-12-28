@@ -45,6 +45,15 @@ describe('selection', () => {
   });
 });
 
+describe('select all', () => {
+  it('never selects more rows than a request may carry, and says so', async () => {
+    const m = await mount({ rows: ['a', 'b', 'c', 'd'].map((i) => row(i, 'never')), maxSelected: 3 });
+    await click(m.target.querySelector('[data-testid=boot-bulk-select-unapproved]')!);
+    expect(sent(m)).toHaveLength(3);
+    expect(m.target.querySelector('[data-testid=boot-bulk-capped]')!.textContent).toContain('first 3');
+  });
+});
+
 describe('results', () => {
   it('shows each outcome in its own row', async () => {
     const outcomes = [

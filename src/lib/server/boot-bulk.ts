@@ -174,6 +174,13 @@ export async function listBulkRows(client: BulkClient, scope: BulkScope): Promis
     }
   }
 
+  // An install's or worker's pointer that names the node an Agent's own pointer names (or one another row names too) has the same loc as
+  // a proper compiled prompt, but compiling it here would move or rewrite a prompt that belongs to another row: leave it out.
+  const agentPointers = new Set(withPrompt.map((a) => a.bootPromptRef!));
+  const uses = new Map<string, number>();
+  drafts.forEach((d) => uses.set(d.pointer!, (uses.get(d.pointer!) ?? 0) + 1));
+  const shared = (d: { kind: BulkKind; pointer: string | null }) => d.kind !== 'agent' && (agentPointers.has(d.pointer!) || (uses.get(d.pointer!) ?? 0) > 1);
+
   const nodes = await readNodes(client, [...new Set(drafts.map((d) => d.pointer!))]);
   note(nodes.complete);
   const rows: BulkRow[] = [];
@@ -185,7 +192,7 @@ export async function listBulkRows(client: BulkClient, scope: BulkScope): Promis
     rows.push({
       ...row,
       compiled: { id: n.id, urn: n.urn, loc: n.loc, revision: n.revision, approval: approvalOf(n.approvalStatus?.state), approvedRevision: n.approvalStatus?.approval?.revision ?? null },
-      leftOut: n.loc === compiledLoc(row.kind as BulkKind, workerId) ? null : 'pointer-elsewhere',
+      leftOut: n.loc === compiledLoc(row.kind as BulkKind, workerId) && !shared(d) ? null : 'pointer-elsewhere',
     });
   }
   return { rows, complete };
@@ -215,8 +222,12 @@ export async function compileRows(client: BulkClient, scope: BulkScope, keys: st
         : row.kind === 'app'
           ? await client.request(BULK_COMPILE_APP, { appRef: row.app!.id, agentRef: row.agent.id })
           : await client.request(BULK_COMPILE_WORKER, { workerRef: row.worker!.id, setPointer: false });
-      const r = (data?.compileAgentBootPrompt ?? data?.compileAppAgentBootPrompt ?? data?.compileWorkerBootPrompt) as { revNo: number; node: { revision: number; approvalStatus: { state: string } | null } } | undefined;
+      const r = (data?.compileAgentBootPrompt ?? data?.compileAppAgentBootPrompt ?? data?.compileWorkerBootPrompt) as { revNo: number; pointerSet?: boolean; node: { id: string; revision: number; approvalStatus: { state: string } | null } } | undefined;
       if (!r || !Number.isInteger(r.revNo) || r.revNo < 1) throw new Error('unknown outcome');
+      // The answer must be for this row's own prompt, and a pointer only moved where the App-level compile always moves it.
+      if (r.node?.id !== row.compiled?.id || (row.kind !== 'app' && (r as { pointerSet?: boolean }).pointerSet !== false)) {
+        return { key, state: 'unconfirmed', text: t('boot.bulk.compile-mismatch', 'The server answered for a different prompt or moved a pointer. Nothing is claimed for this row: reload the page and check it.') };
+      }
       // The same text is a new revision that keeps its approval: nothing to review.
       if (r.node?.revision === r.revNo && r.node.approvalStatus?.state === 'APPROVED') {
         return { key, state: 'no-change', revision: r.revNo, text: t('boot.bulk.no-change', 'No change: revision {n} has the same text and stays approved.', { n: r.revNo }) };
