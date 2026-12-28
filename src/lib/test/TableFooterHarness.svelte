@@ -23,8 +23,7 @@
   const table = createSvelteTable<Row>({
     data: rows,
     columns,
-    // The Apps tab's page size (20), so 25 rows paginate the same way.
-    // The table opens at this size once; a later prop change is not meant to move it.
+      // The Apps tab's page size (20) is the default, so 25 rows paginate the same way. The table opens at this size once; a later prop change is not meant to move it.
     initialState: { pagination: { pageIndex: 0, pageSize: untrack(() => pageSize) } },
   });
   let globalFilter = $state('');

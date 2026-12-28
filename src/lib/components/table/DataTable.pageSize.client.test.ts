@@ -27,7 +27,7 @@ describe('rows-per-page select (portal#3718)', () => {
   it.each([5, 25, 40, 200])('on a table at %i rows the select shows that size, not an empty box', (size) => {
     const s = footerSelect(size);
     expect(s.value).toBe(String(size));
-    expect(shown(s)).toContain(String(size));
+    expect(shown(s)).toBe(`${size} per page`);
     expect(sizes(s)).toContain(size);
   });
 
@@ -47,7 +47,24 @@ describe('rows-per-page select (portal#3718)', () => {
     s.dispatchEvent(new Event('change', { bubbles: true }));
     flushSync();
     expect(s.value).toBe('50');
-    expect(shown(s)).toContain('50');
+    expect(shown(s)).toBe('50 per page');
+  });
+
+  it('the size the table opened at stays offered after another is picked, so the person can go back', () => {
+    const s = footerSelect(25);
+    s.value = '50';
+    s.dispatchEvent(new Event('change', { bubbles: true }));
+    flushSync();
+    expect(sizes(s)).toEqual([10, 20, 25, 50, 100]);
+    s.value = '25';
+    s.dispatchEvent(new Event('change', { bubbles: true }));
+    flushSync();
+    expect(s.value).toBe('25');
+    expect(shown(s)).toBe('25 per page');
+  });
+
+  it.each([0, -5, Number.NaN, Number.POSITIVE_INFINITY])('a size of %s is never offered as an option', (size) => {
+    expect(sizes(footerSelect(size))).toEqual([10, 20, 50, 100]);
   });
 
   it('pins a readable colour pair in each mode: dark text on a light fill, light text on a dark fill', () => {
