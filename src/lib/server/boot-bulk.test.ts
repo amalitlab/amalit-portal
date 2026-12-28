@@ -487,6 +487,40 @@ describe('review findings on #3713 (portal#3714)', () => {
     expect((await listBulkRows(client, SCOPE)).rows.find((r) => r.key === 'app:p1:a1')).toMatchObject({ leftOut: 'pointer-elsewhere' });
   });
 
+  it('a worker\'s prompt must live in its install\'s memory too: one that does not is left out', async () => {
+    world.agents.push({ id: 'a1', name: 'A1', org: 'org1', pointer: null, manage: false });
+    world.apps.push({ id: 'p1', name: 'App one', manages: true, installs: [] });
+    world.workers.p1 = [{ id: 'w1', name: 'Right', agent: 'a1', pointer: 'wn1' }, { id: 'w2', name: 'Wrong', agent: 'a1', pointer: 'wn2' }];
+    world.nodes.set('wn1', node('wn1', 'boot:workers:w1:compiled', 2, 'NOT_APPROVED', null, undefined, 'im:p1:a1'));
+    world.nodes.set('wn2', node('wn2', 'boot:workers:w2:compiled', 2, 'NOT_APPROVED', null, undefined, 'somewhere-else'));
+    const { rows } = await listBulkRows(client, SCOPE);
+    expect(rows.find((r) => r.key === 'worker:p1:w1')).toMatchObject({ leftOut: null });
+    expect(rows.find((r) => r.key === 'worker:p1:w2')).toMatchObject({ leftOut: 'pointer-elsewhere' });
+  });
+
+  it('in one batch of installs the memory answer is matched to the right install', async () => {
+    world.agents.push({ id: 'a1', name: 'A1', org: 'org1', pointer: null, manage: false }, { id: 'a2', name: 'A2', org: 'org1', pointer: null, manage: false });
+    world.apps.push({ id: 'p1', name: 'App one', manages: true, installs: [{ agent: 'a1', pointer: 'x1' }, { agent: 'a2', pointer: 'x2' }] });
+    // each node sits in the OTHER install's memory: a mixed-up mapping would accept them
+    world.nodes.set('x1', node('x1', 'boot:compiled', 2, 'NOT_APPROVED', null, undefined, 'im:p1:a2'));
+    world.nodes.set('x2', node('x2', 'boot:compiled', 2, 'NOT_APPROVED', null, undefined, 'im:p1:a1'));
+    const { rows } = await listBulkRows(client, SCOPE);
+    expect(rows.map((r) => r.leftOut)).toEqual(['pointer-elsewhere', 'pointer-elsewhere']);
+    world.nodes.get('x1')!.memoryId = 'im:p1:a1';
+    world.nodes.get('x2')!.memoryId = 'im:p1:a2';
+    expect((await listBulkRows(client, SCOPE)).rows.map((r) => r.leftOut)).toEqual([null, null]);
+  });
+
+  it('installs are asked for in batches of 30, not one request each and not one request for all', async () => {
+    world.agents.push({ id: 'a1', name: 'A1', org: 'org1', pointer: null, manage: false });
+    const installs = Array.from({ length: 65 }, (_, i) => ({ agent: `g${i}`, pointer: `x${i}` }));
+    installs.forEach((i) => world.nodes.set(i.pointer, node(i.pointer, 'boot:compiled', 2, 'NOT_APPROVED', null, undefined, `im:p1:${i.agent}`)));
+    world.apps.push({ id: 'p1', name: 'App one', manages: true, installs });
+    const { rows } = await listBulkRows(client, SCOPE);
+    expect(rows.filter((r) => r.leftOut === null)).toHaveLength(65);
+    expect(world.calls.filter((c) => c.op === 'BulkInstallMemory')).toHaveLength(3);
+  });
+
   it('the Agent\'s pointer being unreadable does not open the rule: the memory check still holds', async () => {
     world.agents.push({ id: 'a1', name: 'A1', org: 'org1', pointer: null, manage: false });
     world.apps.push({ id: 'p1', name: 'App one', manages: true, installs: [{ agent: 'a1', pointer: 'n9' }] });

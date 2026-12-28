@@ -46,7 +46,7 @@ describe('selection', () => {
 
   it('a shared pointer says it is shared, not that it is elsewhere', async () => {
     const m = await mount({ rows: [row('a', 'never', { leftOut: 'pointer-shared' })] });
-    expect(m.target.textContent).toContain('another row also uses');
+    expect(m.target.textContent).toContain('shares its prompt with another row');
     expect(m.target.textContent).not.toContain('names another node');
   });
 });
@@ -188,6 +188,8 @@ describe('portal#3714: the review step', () => {
     expect(text[0]).toContain('Agent');
     expect(text[1]).toContain('App install');
     expect(text[1]).toContain('App one');
+    // The separator keeps its spaces: Svelte trims one at the start of an {#if}.
+    expect(m.target.querySelectorAll('[data-testid=boot-bulk-review-role]')[1]!.textContent).toBe('App install · App one');
   });
 
   it('says how many it will approve, and a prompt can be left out of the approval', async () => {
@@ -200,6 +202,15 @@ describe('portal#3714: the review step', () => {
     expect(pickValues(m)).toHaveLength(1);
     await click(m.target.querySelectorAll('input[name=pick]')[1]!);
     expect(button().disabled).toBe(true);
+  });
+});
+
+describe('portal#3714: the list on a phone', () => {
+  it('a row says its role and App under its name, so an Agent and its install do not read alike', async () => {
+    const rows = [named('a', 'Same'), named('p', 'Same', { key: 'app:p1:p', kind: 'app', app: { id: 'p1', urn: null, name: 'App one' } })];
+    const m = await mount({ rows });
+    const lines = [...m.target.querySelectorAll('[data-testid=boot-bulk-row-role]')].map((e) => e.textContent);
+    expect(lines).toEqual(['Agent', 'App install · App one']);
   });
 });
 

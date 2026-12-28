@@ -183,7 +183,7 @@
             <article class="space-y-2 rounded-lg border border-zinc-200 p-4 dark:border-zinc-800" data-testid="boot-bulk-review-item" data-key={item.key}>
               <div>
                 <div class="font-medium text-zinc-900 dark:text-zinc-100">{nameOf(item)}</div>
-                <div class="text-xs text-zinc-500 dark:text-zinc-400" data-testid="boot-bulk-review-role">{kindLabel(item)}{#if item.app} · {item.app.name}{/if}</div>
+                <div class="text-xs text-zinc-500 dark:text-zinc-400" data-testid="boot-bulk-review-role">{kindLabel(item)}{#if item.app}{' · '}{item.app.name}{/if}</div>
                 {#if item.compiledUrn}<Urn value={item.compiledUrn} />{/if}
               </div>
               <p class="text-xs text-zinc-500 dark:text-zinc-400">
@@ -270,6 +270,7 @@
           {:else if cell.column.id === 'prompt'}
             <div class="truncate font-medium">{nameOf(r)}</div>
             {#if r.worker}<div class="truncate text-xs text-zinc-500 dark:text-zinc-400">{r.agent.name}</div>{/if}
+            <div class="truncate text-xs text-zinc-500 md:hidden dark:text-zinc-400" data-testid="boot-bulk-row-role">{kindLabel(r)}{#if r.app}{' · '}{r.app.name}{/if}</div>
             {#if (r.worker ?? r.app ?? r.agent).urn}<Urn value={(r.worker ?? r.app ?? r.agent).urn!} compact />{/if}
           {:else if cell.column.id === 'state'}
             <div>{r.compiled ? APPROVAL_LABELS[r.compiled.approval]() : ''}</div>
@@ -284,7 +285,7 @@
             {/if}
           {:else if cell.column.id === 'result'}
             {#if r.leftOut}
-              <span class="text-xs text-zinc-600 dark:text-zinc-300">{r.leftOut === 'pointer-shared' ? t('boot.bulk.skipped.shared', 'Left out: its pointer names a prompt another row also uses. Compile it from its own page.') : t('boot.bulk.skipped.left-out', 'Left out: its pointer names another node. Compile it from its own page.')}</span>
+              <span class="text-xs text-zinc-600 dark:text-zinc-300">{r.leftOut === 'pointer-shared' ? t('boot.bulk.skipped.shared', 'Left out: it shares its prompt with another row. Compile it from its own page.') : t('boot.bulk.skipped.left-out', 'Left out: its pointer names another node. Compile it from its own page.')}</span>
             {:else if outcomes.get(r.key)}
               <span class="text-xs" data-testid="boot-bulk-result" data-state={outcomes.get(r.key)!.state}>{outcomes.get(r.key)!.text}</span>
             {/if}

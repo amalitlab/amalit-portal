@@ -79,7 +79,7 @@ export const skippedNotOffered = (): string =>
 export const skippedLeftOut = (): string =>
   t('boot.bulk.skipped.left-out', 'Left out: its pointer names another node. Compile it from its own page.');
 export const skippedShared = (): string =>
-  t('boot.bulk.skipped.shared', 'Left out: its pointer names a prompt another row also uses. Compile it from its own page.');
+  t('boot.bulk.skipped.shared', 'Left out: it shares its prompt with another row. Compile it from its own page.');
 export const skippedNoPrompt = (): string =>
   t('boot.bulk.skipped.no-prompt', 'Left out: there is no compiled prompt to approve yet.');
 
