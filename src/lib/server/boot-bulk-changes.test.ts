@@ -144,6 +144,15 @@ describe('readRowChanges: a server without the field, and a read that fails', ()
     expect(r.changes.get('n1')).toBe('unknown');
   });
 
+  it('a call queued behind the one that found the field missing is not made', async () => {
+    let n = 0;
+    answer = (refs) => (++n === 2 ? gqlError('GRAPHQL_VALIDATION_FAILED', 'Cannot query field "compiledPromptPartChanges"') : byDefault(refs));
+    // 250 ids are five calls of 50: the probe, then three at once, then one queued behind them.
+    const r = await readRowChanges(client, Array.from({ length: 250 }, (_, i) => `n${i}`));
+    expect(r.served).toBe(false);
+    expect(changeCalls()).toHaveLength(4);
+  });
+
   it('a server that stops offering the field part-way shows no column at all', async () => {
     let n = 0;
     answer = (refs) => (++n === 2 ? gqlError('GRAPHQL_VALIDATION_FAILED', 'Cannot query field "compiledPromptPartChanges"') : byDefault(refs));
@@ -168,6 +177,9 @@ describe('readPartsOf', () => {
     const v = view as Extract<typeof view, { state: 'parts' }>;
     expect(v.parts.map((p) => [p.order, p.parent, p.kind, p.revNo, p.change])).toEqual([[0, null, 'source', 9, 'unchanged'], [1, 0, 'include', 2, 'changed'], [2, 1, 'include', 3, 'unknown']]);
     expect(v.parts.map((p) => p.node?.loc ?? null)).toEqual(['boot:source', 'rules:one', null]);
+    expect(v.namesComplete).toBe(true);
+    // The node id of a part never goes to the browser: an unnamed part needs only its kind, revision and state.
+    expect(v.parts.every((p) => !('nodeId' in p))).toBe(true);
   });
 
   it('asks only about the one prompt, by id, and reads names in one batch of ids', async () => {
@@ -201,10 +213,28 @@ describe('readPartsOf', () => {
     expect((await readPartsOf(client, 'n1')).served).toBe(false);
   });
 
+  it('an answer the page cannot read whole is a failed read, never a shorter list', async () => {
+    answer = (refs) => [{ nodeId: refs[0], revNo: 1, change: 'CHANGED', parts: [parts[1], { order: 'x', kind: 'include', nodeId: 'p9', revNo: 1, change: 'CHANGED' }] }];
+    expect((await readPartsOf(client, 'n1')).view).toEqual({ state: 'failed', nodeId: 'n1' });
+    answer = (refs) => [{ nodeId: refs[0], revNo: 1, change: 'CHANGED', parts: 'nope' }];
+    expect((await readPartsOf(client, 'n1')).view).toEqual({ state: 'failed', nodeId: 'n1' });
+    answer = (refs) => [{ nodeId: refs[0], revNo: 1, change: 'CHANGED' }];
+    expect((await readPartsOf(client, 'n1')).view).toEqual({ state: 'failed', nodeId: 'n1' });
+  });
+
+  it('a revision the server did not give stays null, never 0', async () => {
+    answer = (refs) => [{ nodeId: refs[0], change: 'UNKNOWN', parts: [{ order: 0, parent: null, kind: 'source', nodeId: 'p0', change: 'UNKNOWN' }] }];
+    const { view } = await readPartsOf(client, 'n1');
+    const v = view as Extract<typeof view, { state: 'parts' }>;
+    expect(v.revNo).toBeNull();
+    expect(v.parts[0]!.revNo).toBeNull();
+  });
+
   it('a failed name read leaves the parts, unnamed', async () => {
     answer = (refs) => [{ nodeId: refs[0], revNo: 1, change: 'CHANGED', parts }];
     const failing = { request: async (doc: string, vars?: Record<string, unknown>) => { if (opOf(doc) === 'BulkPartNodes') throw new Error('x'); return client.request(doc, vars); } };
     const { view } = await readPartsOf(failing, 'n1');
     expect((view as Extract<typeof view, { state: 'parts' }>).parts.every((p) => p.node === null)).toBe(true);
+    expect((view as Extract<typeof view, { state: 'parts' }>).namesComplete).toBe(false);
   });
 });

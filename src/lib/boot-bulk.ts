@@ -138,16 +138,18 @@ export interface PartState {
   /** The `order` of the part that includes this one; null for a top-level part. */
   parent: number | null;
   kind: string;
-  nodeId: string;
-  revNo: number;
+  /** No node id: the page never needs it, and a part the person cannot read should not hand its id to the browser. */
+  /** Null when the server gave none: the page shows no revision rather than inventing one. */
+  revNo: number | null;
   change: PartChange;
   /** What the page itself read for this part's node; absent when it could not read it (the server says nothing more about those). */
   node: { urn: string | null; loc: string } | null;
 }
 
-/** The parts of one compiled prompt, for the "Parts" view. `served` false is a server that does not offer the read. */
+/** The parts of one compiled prompt, for the "Parts" view. `failed` also covers an answer the page cannot read whole, which is never shown as fewer parts. */
 export type PartsView =
-  | { state: 'parts'; nodeId: string; change: PartChange; revNo: number | null; parts: PartState[] }
+  /** `namesComplete` is false when a read of the parts' names failed, so some "Not named here" may name something on a retry. */
+  | { state: 'parts'; nodeId: string; change: PartChange; revNo: number | null; parts: PartState[]; namesComplete: boolean }
   /** The server gave no entry: the prompt cannot be read by this person, or names no compiled prompt. Said once, without a reason. */
   | { state: 'none'; nodeId: string }
   | { state: 'too-large'; nodeId: string }

@@ -131,17 +131,18 @@
     { id: 'select', accessorFn: () => '', header: t('boot.bulk.col.select', 'Select'), enableSorting: false, enableHiding: false, size: 70 },
     { id: 'prompt', accessorFn: (r) => nameOf(r), header: t('boot.bulk.col.prompt', 'Prompt'), enableHiding: false, size: 300 },
     { id: 'role', accessorFn: (r) => kindLabel(r), header: t('boot.bulk.col.role', 'Role'), size: 110 },
-    { id: 'revision', accessorFn: (r) => r.compiled?.revision ?? 0, header: t('boot.bulk.col.revision', 'Revision'), size: 90 },
+    { id: 'revision', accessorFn: (r) => r.compiled?.revision ?? 0, header: t('boot.bulk.col.revision', 'Revision'), size: 80 },
     { id: 'state', accessorFn: (r) => (r.compiled ? APPROVAL_LABELS[r.compiled.approval]() : ''), header: t('boot.bulk.col.state', 'Approval'), size: 170 },
-    { id: 'served', accessorFn: (r) => (r.serve?.served ? `r${r.serve.served.servedRevSeq}` : r.serve?.refusal ? t('boot.bulk.serve.refused', 'Refused') : ''), header: t('boot.bulk.col.served', 'Served now'), size: 120 },
+    { id: 'served', accessorFn: (r) => (r.serve?.served ? `r${r.serve.served.servedRevSeq}` : r.serve?.refusal ? t('boot.bulk.serve.refused', 'Refused') : ''), header: t('boot.bulk.col.served', 'Served now'), size: 100 },
     { id: 'result', accessorFn: (r) => resultText(r), header: t('boot.bulk.col.result', 'Result'), enableSorting: false, size: 320 },
   ];
 
   const changedColumn: PortalColumnDef<BulkRow> = {
     id: 'changed',
     accessorFn: (r) => { const c = changeOf(r); return c ? PART_CHANGE_LABELS[c]() : ''; },
-    header: t('boot.bulk.col.changed', 'Changed since the last compile'),
-    size: 190,
+    // Short on purpose: the table's headers truncate, and the line under the lead says what it is since.
+    header: t('boot.bulk.col.changed', 'Changed'),
+    size: 110,
   };
   // The column sits beside the approval state it qualifies, and exists only where the server offers the read.
   const columns = $derived.by(() => {
@@ -175,7 +176,7 @@
     </p>
     {#if changesServed}
       <p class="max-w-3xl text-sm text-zinc-500 dark:text-zinc-400" data-testid="boot-bulk-changed-help">
-        {t('boot.bulk.changed-help', 'Changed means a compile now would take another revision of the source or of an included rule. Unknown means the page could not tell, and is never unchanged. A blank means the server said nothing about that prompt.')}
+        {t('boot.bulk.changed-help', 'Changed since the last compile means a compile now would take another revision of the source or of an included rule. Unknown means the page could not tell, and is never unchanged. A blank means there is no answer: the server said nothing about that prompt, or the row is left out.')}
       </p>
     {/if}
   </header>
@@ -269,10 +270,16 @@
       </h2>
       {#if partsView.state === 'parts'}
         <p class="text-sm text-zinc-600 dark:text-zinc-300" data-testid="boot-bulk-parts-summary">
-          {t('boot.bulk.parts.summary', '{state}, as of the last compile, revision {n}.', { state: PART_CHANGE_LABELS[partsView.change](), n: partsView.revNo ?? 0 })}
+          {partsView.revNo === null
+            ? t('boot.bulk.parts.summary.no-revision', '{state}. No compile revision is recorded.', { state: PART_CHANGE_LABELS[partsView.change]() })
+            : t('boot.bulk.parts.summary', '{state}, as of the last compile, revision {n}.', { state: PART_CHANGE_LABELS[partsView.change](), n: partsView.revNo })}
         </p>
         {#if partsView.parts.length === 0}
-          <p class="text-sm text-zinc-600 dark:text-zinc-300">{t('boot.bulk.parts.empty', 'The last compile recorded no parts.')}</p>
+          <p class="text-sm text-zinc-600 dark:text-zinc-300" data-testid="boot-bulk-parts-empty">
+            {partsView.change === 'unknown'
+              ? t('boot.bulk.parts.empty.unknown', 'There is no usable compile record for this prompt, so there are no parts to show.')
+              : t('boot.bulk.parts.empty', 'The last compile recorded no parts.')}
+          </p>
         {:else}
           {@render tree(partTree(partsView.parts))}
         {/if}
@@ -282,6 +289,9 @@
         <p class="text-sm text-zinc-600 dark:text-zinc-300" data-testid="boot-bulk-parts-too-large">{t('boot.bulk.parts.too-large', 'This prompt has too many parts to list here.')}</p>
       {:else}
         <p class="text-sm text-zinc-600 dark:text-zinc-300" data-testid="boot-bulk-parts-failed">{t('boot.bulk.parts.failed', 'The parts could not be read. Try again in a moment.')}</p>
+      {/if}
+      {#if partsView.state === 'parts' && !partsView.namesComplete}
+        <p class="text-sm text-zinc-600 dark:text-zinc-300" data-testid="boot-bulk-parts-names-incomplete">{t('boot.bulk.parts.names-incomplete', 'Some names could not be read just now, so some parts show as not named. Open the parts again to try once more.')}</p>
       {/if}
       <button type="button" onclick={() => { closedParts = partsAnswer; }} class="rounded-lg px-3 py-1.5 text-sm text-zinc-700 underline dark:text-zinc-300" data-testid="boot-bulk-parts-close">{t('boot.bulk.parts.close', 'Close')}</button>
     </section>
@@ -330,6 +340,10 @@
             <div class="truncate font-medium">{nameOf(r)}</div>
             {#if r.worker}<div class="truncate text-xs text-zinc-500 dark:text-zinc-400">{r.agent.name}</div>{/if}
             <div class="truncate text-xs text-zinc-500 md:hidden dark:text-zinc-400" data-testid="boot-bulk-row-role">{kindLabel(r)}{#if r.app}{' · '}{r.app.name}{/if}</div>
+            {#if changesServed && changeOf(r)}
+              <!-- portal#3730 (UX): below md the table shows only Select and Prompt, so the value and the Parts button ride in the Prompt cell, as the role does. -->
+              <div class="mt-0.5 md:hidden">{@render changedValue(r, true)}</div>
+            {/if}
             {#if (r.worker ?? r.app ?? r.agent).urn}<Urn value={(r.worker ?? r.app ?? r.agent).urn!} compact />{/if}
           {:else if cell.column.id === 'state'}
             <div>{r.compiled ? APPROVAL_LABELS[r.compiled.approval]() : ''}</div>
@@ -343,14 +357,7 @@
               </form>
             {/if}
           {:else if cell.column.id === 'changed'}
-            {@const c = changeOf(r)}
-            {#if c}
-              <div class={c === 'changed' ? 'font-medium text-amber-900 dark:text-amber-200' : ''} data-testid="boot-bulk-changed" data-change={c}>{PART_CHANGE_LABELS[c]()}</div>
-              <form method="POST" action="?/parts" use:enhance={() => async ({ update }) => { await update({ reset: false, invalidateAll: false }); }}>
-                <input type="hidden" name="nodeId" value={r.compiled!.id} />
-                <button type="submit" class="text-xs text-indigo-600 underline dark:text-indigo-400" data-testid="boot-bulk-parts-open" aria-label={t('boot.bulk.parts.open-for', 'Parts of {name}', { name: nameOf(r) })}>{t('boot.bulk.parts.open', 'Parts')}</button>
-              </form>
-            {/if}
+            {@render changedValue(r, false)}
           {:else if cell.column.id === 'result'}
             {#if r.leftOut}
               <span class="text-xs text-zinc-600 dark:text-zinc-300">{r.leftOut === 'pointer-shared' ? t('boot.bulk.skipped.shared', 'Left out: it shares its prompt with another row. Compile it from its own page.') : t('boot.bulk.skipped.left-out', 'Left out: its pointer names another node. Compile it from its own page.')}</span>
@@ -372,8 +379,13 @@
       <li data-testid="boot-bulk-part" data-change={n.part.change}>
         <div class="flex flex-wrap items-baseline gap-x-2 text-sm text-zinc-800 dark:text-zinc-200">
           <span class="font-medium">{partKindLabel(n.part.kind)}</span>
+          <span aria-hidden="true" class="text-zinc-400 dark:text-zinc-500">·</span>
           <span>{n.part.node ? n.part.node.loc : t('boot.bulk.parts.unnamed', 'Not named here')}</span>
-          <span class="text-zinc-500 dark:text-zinc-400">{t('boot.bulk.parts.revision', 'revision {n}', { n: n.part.revNo })}</span>
+          {#if n.part.revNo !== null}
+            <span aria-hidden="true" class="text-zinc-400 dark:text-zinc-500">·</span>
+            <span class="text-zinc-500 dark:text-zinc-400">{t('boot.bulk.parts.revision', 'revision {n}', { n: n.part.revNo })}</span>
+          {/if}
+          <span aria-hidden="true" class="text-zinc-400 dark:text-zinc-500">·</span>
           <span class={n.part.change === 'changed' ? 'font-medium text-amber-900 dark:text-amber-200' : ''} data-testid="boot-bulk-part-change">{PART_CHANGE_LABELS[n.part.change]()}</span>
         </div>
         {#if n.part.node?.urn}<Urn value={n.part.node.urn} compact />{/if}
@@ -381,4 +393,17 @@
       </li>
     {/each}
   </ul>
+{/snippet}
+
+{#snippet changedValue(r: BulkRow, phone: boolean)}
+  {@const c = changeOf(r)}
+  {#if c}
+    <div class={phone ? 'flex flex-wrap items-center gap-x-2 text-xs' : ''}>
+      <span class={c === 'changed' ? 'font-medium text-amber-900 dark:text-amber-200' : ''} data-testid={phone ? 'boot-bulk-row-changed' : 'boot-bulk-changed'} data-change={c}>{PART_CHANGE_LABELS[c]()}</span>
+      <form method="POST" action="?/parts" use:enhance={() => async ({ update }) => { await update({ reset: false, invalidateAll: false }); }}>
+        <input type="hidden" name="nodeId" value={r.compiled!.id} />
+        <button type="submit" class="text-xs text-indigo-600 underline dark:text-indigo-400" data-testid="boot-bulk-parts-open" aria-label={t('boot.bulk.parts.open-for', 'Parts of {name}', { name: nameOf(r) })}>{t('boot.bulk.parts.open', 'Parts')}</button>
+      </form>
+    </div>
+  {/if}
 {/snippet}

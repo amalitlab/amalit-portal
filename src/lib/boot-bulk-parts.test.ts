@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { PART_CHANGE_LABELS, partChangeOf, partTree, type PartNode, type PartState } from './boot-bulk';
 
-const p = (order: number, parent: number | null, kind = 'include'): PartState => ({ order, parent, kind, nodeId: `n${order}`, revNo: 1, change: 'unchanged', node: null });
+const p = (order: number, parent: number | null, kind = 'include'): PartState => ({ order, parent, kind, revNo: 1, change: 'unchanged', node: null });
 const shape = (nodes: PartNode[]): unknown => nodes.map((n) => [n.part.order, shape(n.children)]);
 
 describe('partChangeOf', () => {
@@ -32,7 +32,7 @@ describe('partTree', () => {
     const flat: number[] = [];
     const walk = (ns: PartNode[]) => ns.forEach((n) => { flat.push(n.part.order); walk(n.children); });
     walk(tree);
-    expect(flat.sort()).toEqual([0, 1, 2, 3]);
+    expect(flat.sort((a, b) => a - b)).toEqual([0, 1, 2, 3]);
   });
 
   it('no parts is no tree', () => {

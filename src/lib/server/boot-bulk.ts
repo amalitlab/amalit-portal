@@ -446,7 +446,8 @@ async function askChanges(client: BulkClient, document: string, refs: string[]):
 const WORST: Record<PartChange, number> = { changed: 2, unknown: 1, unchanged: 0 };
 
 /**
- * One value per compiled prompt the server answered for. `served` is false when the server does not offer the read: the page then shows no
+ * One value per compiled prompt the server answered for. `served` is false when the server does not offer the read, and also when there was
+ * nothing to ask about (no prompts); either way the page shows no column: the page then shows no
  * column, and nothing further is sent. A prompt the server gave no entry for has no value (blank, never "unchanged"); a read that failed,
  * or a single prompt too large for any call, is `unknown`, because the page could not tell.
  *
@@ -460,6 +461,8 @@ export async function readRowChanges(client: BulkClient, nodeIds: string[]): Pro
   let served = true;
 
   const settle = async (refs: string[]): Promise<void> => {
+    // A call queued behind one that found the field missing is not made.
+    if (!served) return;
     const r = await askChanges(client, BULK_ROW_CHANGES, refs);
     if (r.kind === 'unserved') { served = false; return; }
     if (r.kind === 'too-large' && refs.length > 1) {
@@ -502,31 +505,36 @@ export async function readPartsOf(client: BulkClient, nodeId: string): Promise<{
   const entry = r.entries.find((e) => e?.nodeId === nodeId);
   if (!entry) return { served: true, view: { state: 'none', nodeId } };
 
-  const raw = (Array.isArray(entry.parts) ? entry.parts : []) as Array<{ order?: unknown; parent?: unknown; kind?: unknown; nodeId?: unknown; revNo?: unknown; change?: unknown }>;
+  type RawPart = { order?: unknown; parent?: unknown; kind?: unknown; nodeId?: unknown; revNo?: unknown; change?: unknown };
+  // An answer the page cannot read whole is a failed read, never a shorter list of parts: a dropped part could have been the changed one.
+  if (!Array.isArray(entry.parts) || (entry.parts as RawPart[]).some((p) => !p || typeof p.order !== 'number' || typeof p.nodeId !== 'string')) {
+    return { served: true, view: { state: 'failed', nodeId } };
+  }
+  const raw = entry.parts as RawPart[];
   const nodes = new Map<string, { urn: string | null; loc: string }>();
+  let namesComplete = true;
   const ids = [...new Set(raw.map((p) => p.nodeId).filter((id): id is string => typeof id === 'string'))];
   for (let i = 0; i < ids.length; i += NODE_BATCH) {
     try {
       const data = await client.request(BULK_PART_NODES, { refs: ids.slice(i, i + NODE_BATCH) });
       for (const n of (data?.nodeBatch?.nodes ?? []) as Array<{ id: string; urn: string | null; loc: string }>) nodes.set(n.id, { urn: n.urn ?? null, loc: n.loc });
     } catch {
-      // The names are a courtesy: without them the part still shows its kind, revision and state.
+      // The names are a courtesy: without them the part still shows its kind, revision and state, and the view says some may be missing.
+      namesComplete = false;
     }
   }
   const parts: PartState[] = raw
-    .filter((p) => typeof p.order === 'number' && typeof p.nodeId === 'string')
     .map((p) => ({
       order: p.order as number,
       parent: typeof p.parent === 'number' ? p.parent : null,
       kind: typeof p.kind === 'string' ? p.kind : '',
-      nodeId: p.nodeId as string,
-      revNo: typeof p.revNo === 'number' ? p.revNo : 0,
+      revNo: typeof p.revNo === 'number' ? p.revNo : null,
       change: partChangeOf(typeof p.change === 'string' ? p.change : null),
       node: nodes.get(p.nodeId as string) ?? null,
     }))
     .sort((a, b) => a.order - b.order);
   return {
     served: true,
-    view: { state: 'parts', nodeId, change: partChangeOf(typeof entry.change === 'string' ? entry.change : null), revNo: typeof entry.revNo === 'number' ? entry.revNo : null, parts },
+    view: { state: 'parts', nodeId, change: partChangeOf(typeof entry.change === 'string' ? entry.change : null), revNo: typeof entry.revNo === 'number' ? entry.revNo : null, parts, namesComplete },
   };
 }

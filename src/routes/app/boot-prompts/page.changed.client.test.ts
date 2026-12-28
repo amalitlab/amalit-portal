@@ -33,7 +33,7 @@ describe('the column', () => {
       rows: [row('a'), row('b'), row('c')],
       changes: { na: 'changed', nb: 'unchanged', nc: 'unknown' },
     });
-    expect(m.target.textContent).toContain('Changed since the last compile');
+    expect(m.target.querySelector('[data-testid=boot-bulk-changed-help]')!.textContent).toContain('Changed since the last compile');
     expect(cells(m).map((c) => [c?.textContent?.trim(), c?.getAttribute('data-change')])).toEqual([['Changed', 'changed'], ['Unchanged', 'unchanged'], ['Unknown', 'unknown']]);
   });
 
@@ -55,13 +55,14 @@ describe('the column', () => {
     const m = await mount({ rows: [row('a')], changes: { na: 'changed' } });
     const help = m.target.querySelector('[data-testid=boot-bulk-changed-help]')!.textContent!;
     expect(help).toContain('Unknown means the page could not tell, and is never unchanged');
-    expect(help).toContain('A blank means the server said nothing');
+    expect(help).toContain('A blank means there is no answer');
   });
 
   it('a server without the field: no column, no help, no Parts button, and nothing else changes', async () => {
     const m = await mount({ rows: [row('a')], changesServed: false, changes: {} });
     expect(m.target.textContent).not.toContain('Changed since the last compile');
     expect(m.target.querySelector('[data-testid=boot-bulk-changed-help]')).toBeNull();
+    expect(m.target.querySelector('[data-testid=boot-bulk-row-changed]')).toBeNull();
     expect(m.target.querySelector('[data-testid=boot-bulk-parts-open]')).toBeNull();
     expect(m.target.querySelector('[data-testid=boot-bulk-row]')).not.toBeNull();
     expect(m.target.textContent).toContain('Approval');
@@ -70,11 +71,26 @@ describe('the column', () => {
   it('the column appears when the server starts offering the field, without a reload of the page', async () => {
     const props = reactiveProps<Record<string, unknown>>({ data: { rows: [row('a')], complete: true, signing: false, signedNodes: {}, maxSelected: 100, changesServed: false, changes: {} }, form: null });
     const m = mountComponent(Page as never, props as never); mounted.push(m); await tick(4);
-    expect(m.target.textContent).not.toContain('Changed since the last compile');
+    expect(m.target.querySelector('[data-testid=boot-bulk-changed-help]')).toBeNull();
     props.data = { ...props.data as object, changesServed: true, changes: { na: 'changed' } } as never;
     flushSync(); await tick(4);
-    expect(m.target.textContent).toContain('Changed since the last compile');
+    expect(m.target.querySelector('[data-testid=boot-bulk-changed-help]')).not.toBeNull();
     expect(cells(m)[0]?.textContent?.trim()).toBe('Changed');
+  });
+});
+
+describe('on a phone', () => {
+  it('the value and the Parts button ride in the Prompt cell, because the column is not shown there', async () => {
+    const m = await mount({ rows: [row('a'), row('b')], changes: { na: 'changed' } });
+    const phone = rowOf(m, 'agent:a').querySelector<HTMLElement>('[data-testid=boot-bulk-row-changed]')!;
+    expect(phone.textContent).toBe('Changed');
+    expect(phone.closest('.md\\:hidden')).not.toBeNull();
+    expect(phone.parentElement!.querySelector('form[action="?/parts"]')).not.toBeNull();
+    // a blank has no phone line either
+    expect(rowOf(m, 'agent:b').querySelector('[data-testid=boot-bulk-row-changed]')).toBeNull();
+    // and leaves no empty wrapper behind: only the role line is phone-only in a blank row, and the role line and the value line in the other
+    expect(rowOf(m, 'agent:b').querySelectorAll('.md\\:hidden')).toHaveLength(1);
+    expect(rowOf(m, 'agent:a').querySelectorAll('.md\\:hidden')).toHaveLength(2);
   });
 });
 
@@ -93,14 +109,15 @@ describe('the Parts button', () => {
 
 describe('the Parts view', () => {
   const parts = [
-    { order: 0, parent: null, kind: 'source', nodeId: 'p0', revNo: 9, change: 'unchanged', node: { urn: 'hrn:node:example.com:boot:source', loc: 'boot:source' } },
-    { order: 1, parent: 0, kind: 'include', nodeId: 'p1', revNo: 2, change: 'changed', node: { urn: 'hrn:node:example.com:rules:one', loc: 'rules:one' } },
-    { order: 2, parent: 1, kind: 'include', nodeId: 'p2', revNo: 3, change: 'unknown', node: null },
+    { order: 0, parent: null, kind: 'source', revNo: 9, change: 'unchanged', node: { urn: 'hrn:node:example.com:boot:source', loc: 'boot:source' } },
+    { order: 1, parent: 0, kind: 'include', revNo: 2, change: 'changed', node: { urn: 'hrn:node:example.com:rules:one', loc: 'rules:one' } },
+    { order: 2, parent: 1, kind: 'include', revNo: 3, change: 'unknown', node: null },
   ];
   const open = (view: unknown) => mount({ rows: [row('a')], changes: { na: 'changed' } }, { parts: view });
+  const withNames = (v: Record<string, unknown>) => ({ namesComplete: true, ...v });
 
   it('lists the parts as a tree, each with its kind, name, revision and state', async () => {
-    const m = await open({ state: 'parts', nodeId: 'na', change: 'changed', revNo: 7, parts });
+    const m = await open(withNames({ state: 'parts', nodeId: 'na', change: 'changed', revNo: 7, parts }));
     const root = m.target.querySelector('[data-testid=boot-bulk-parts]')!;
     expect(root.querySelector('h2')!.textContent).toContain('Parts of Agent a');
     expect(root.querySelector('[data-testid=boot-bulk-parts-summary]')!.textContent).toContain('Changed, as of the last compile, revision 7.');
@@ -116,7 +133,7 @@ describe('the Parts view', () => {
   });
 
   it('a part the page could not read is "Not named here", with no name and no URN', async () => {
-    const m = await open({ state: 'parts', nodeId: 'na', change: 'unknown', revNo: 1, parts });
+    const m = await open(withNames({ state: 'parts', nodeId: 'na', change: 'unknown', revNo: 1, parts }));
     const unnamed = [...m.target.querySelectorAll<HTMLElement>('[data-testid=boot-bulk-part]')][2]!;
     expect(unnamed.textContent).toContain('Not named here');
     expect(unnamed.textContent).toContain('Unknown');
@@ -124,13 +141,13 @@ describe('the Parts view', () => {
   });
 
   it('takes focus when it opens, so it is announced and a keyboard user is not left searching', async () => {
-    const m = await open({ state: 'parts', nodeId: 'na', change: 'changed', revNo: 7, parts });
+    const m = await open(withNames({ state: 'parts', nodeId: 'na', change: 'changed', revNo: 7, parts }));
     await tick(4);
     expect(document.activeElement).toBe(m.target.querySelector('#boot-bulk-parts-title'));
   });
 
   it('closes, and the list stays', async () => {
-    const m = await open({ state: 'parts', nodeId: 'na', change: 'changed', revNo: 7, parts });
+    const m = await open(withNames({ state: 'parts', nodeId: 'na', change: 'changed', revNo: 7, parts }));
     (m.target.querySelector('[data-testid=boot-bulk-parts-close]') as HTMLElement).click();
     flushSync(); await tick(3);
     expect(m.target.querySelector('[data-testid=boot-bulk-parts]')).toBeNull();
@@ -148,8 +165,38 @@ describe('the Parts view', () => {
   });
 
   it('a recorded prompt with no parts says so', async () => {
-    const m = await open({ state: 'parts', nodeId: 'na', change: 'unchanged', revNo: 1, parts: [] });
-    expect(m.target.querySelector('[data-testid=boot-bulk-parts]')!.textContent).toContain('recorded no parts');
+    const m = await open(withNames({ state: 'parts', nodeId: 'na', change: 'unchanged', revNo: 1, parts: [] }));
+    expect(m.target.querySelector('[data-testid=boot-bulk-parts-empty]')!.textContent).toContain('recorded no parts');
+  });
+
+  it('an unknown prompt with no parts says there is no usable compile record, not that none were recorded', async () => {
+    const m = await open(withNames({ state: 'parts', nodeId: 'na', change: 'unknown', revNo: null, parts: [] }));
+    const text = m.target.querySelector('[data-testid=boot-bulk-parts-empty]')!.textContent!;
+    expect(text).toContain('no usable compile record');
+    expect(text).not.toContain('recorded no parts');
+  });
+
+  it('invents no revision: a null revision says none is recorded, and a part without one shows none', async () => {
+    const noRev = [{ order: 0, parent: null, kind: 'source', revNo: null, change: 'unknown', node: null }];
+    const m = await open(withNames({ state: 'parts', nodeId: 'na', change: 'unknown', revNo: null, parts: noRev }));
+    const root = m.target.querySelector('[data-testid=boot-bulk-parts]')!;
+    expect(root.querySelector('[data-testid=boot-bulk-parts-summary]')!.textContent).toContain('No compile revision is recorded.');
+    expect(root.textContent).not.toContain('revision 0');
+    expect(root.querySelector('[data-testid=boot-bulk-part]')!.textContent).not.toContain('revision');
+  });
+
+  it('says when some names could not be read, and not when all were', async () => {
+    let m = await open({ state: 'parts', nodeId: 'na', change: 'changed', revNo: 7, parts, namesComplete: false });
+    expect(m.target.querySelector('[data-testid=boot-bulk-parts-names-incomplete]')!.textContent).toContain('Open the parts again');
+    m.unmount(); mounted.pop();
+    m = await open({ state: 'parts', nodeId: 'na', change: 'changed', revNo: 7, parts, namesComplete: true });
+    expect(m.target.querySelector('[data-testid=boot-bulk-parts-names-incomplete]')).toBeNull();
+  });
+
+  it('separates a part\'s kind, name, revision and state', async () => {
+    const m = await open(withNames({ state: 'parts', nodeId: 'na', change: 'changed', revNo: 7, parts }));
+    const first = m.target.querySelector('[data-testid=boot-bulk-part]')!;
+    expect(first.querySelector('div')!.textContent!.replace(/\s+/g, ' ')).toMatch(/Source · boot:source · revision 9 · Unchanged/);
   });
 
   it('is absent until a parts answer arrives', async () => {
