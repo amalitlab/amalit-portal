@@ -43,22 +43,29 @@ export function exposeUnreferencedDefinitions(renderer: Marked, source: string):
   // A label can be defined more than once; the first definition is the one a link takes and the rest render as
   // nothing, so only the first of a used label stays a definition.
   const kept = new Set<string>();
+  const escapeText = (text: string): string => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+  // A block extension, not an override of the `def` tokenizer: the lexer drops what that returns (it files the
+  // definition away, or joins it to the paragraph before it, and swallows the lines after), while an extension's
+  // token is kept as a block of its own, so every definition shown stays shown and the next one is read afresh.
   renderer.use({
-    tokenizer: {
-      def(src: string) {
-        const match = this.rules.block.def.exec(src);
-        if (!match) return false;
-        const label = keyOf(match[1]);
-        if (used.has(label) && !kept.has(label)) {
-          kept.add(label);
-          return false;
-        }
-        // Shown as written, as a block of its own (the renderer's `html` rule writes a block's source out as text). Left
-        // to the paragraph rule it would join the paragraph before it, and a definition on the next line would be
-        // folded into that paragraph too and stop working; its `[u]` would also turn into a link to the first address.
-        // The tokenizer's declared result is a definition; an html token takes its place for this one definition.
-        return { type: 'html', block: true, raw: match[0], text: match[0], pre: false } as unknown as Tokens.Def;
+    extensions: [
+      {
+        name: 'shownDefinition',
+        level: 'block',
+        tokenizer(src: string) {
+          // The lexer keeps its tokenizer private; its definition rule is the one marked itself uses.
+          const rules = (this.lexer as unknown as { tokenizer: { rules: { block: { def: RegExp } } } }).tokenizer.rules;
+          const match = rules.block.def.exec(src);
+          if (!match) return undefined;
+          const label = keyOf(match[1]);
+          if (used.has(label) && !kept.has(label)) {
+            kept.add(label);
+            return undefined;
+          }
+          return { type: 'shownDefinition', raw: match[0], text: match[0].replace(/\n+$/, '') };
+        },
+        renderer: (token) => `<p>${escapeText(token.text ?? token.raw)}</p>\n`,
       },
-    },
+    ],
   });
 }

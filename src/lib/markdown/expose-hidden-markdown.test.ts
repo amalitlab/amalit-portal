@@ -133,6 +133,19 @@ describe('a link definition no link refers to is shown, wherever it sits', () =>
     expect(html).toContain('IMAGEALT');
   });
 
+  it('three definitions of a used label: the first links, the other two show, the last is not swallowed', () => {
+    const html = show('[d]\n\n[d]: https://a\n[d]: https://b\n[d]: https://c "THIRD"\n');
+    expect(html).toContain('<a href="https://a">d</a>');
+    expect(html).toContain('[d]: https://b');
+    expect(html).toContain('THIRD');
+  });
+
+  it('a shown repeat followed by an unused definition shows both', () => {
+    const html = show('[d]\n\n[d]: https://a\n[d]: https://b\n[u]: https://c "UNUSED"\n');
+    expect(html).toContain('[d]: https://b');
+    expect(html).toContain('UNUSED');
+  });
+
   it('matches a label without regard to case or spacing', () => {
     const html = show('see [Some  Label]\n\n[some label]: https://example.com/s');
     expect(html).toContain('<a href="https://example.com/s">');
