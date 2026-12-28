@@ -1,0 +1,106 @@
+/**
+ * portal#3720: a question node's Content > Rendered panel (and its Abstract, and the draft Preview) shows an author's image as the
+ * text written and makes no image request: an `<img>` is a request to whatever address a worker typed, so on text any worker can
+ * write it is a tracking beacon. The node's kind decides (role `question`), never what its text says; every other kind keeps the
+ * node renderer.
+ *
+ * Mounts the REAL node page with data from the REAL loader, as content-preview.client.test.ts does.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { flushSync } from 'svelte';
+import { mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
+import { reactiveProps } from '$lib/test/reactiveProps.svelte';
+import { resetStubPage, setStubPage } from '$lib/test/stubs/app-stores';
+import { NODE_BY_ID_QUERY, NODE_QUERY, NODE_REVISIONS_PAGE_QUERY } from '$lib/server/queries';
+import Page from './+page.svelte';
+import { load } from './+page.server';
+
+const mockRequest = vi.fn();
+vi.mock('$lib/server/api', () => ({ gqlClient: () => ({ request: mockRequest }) }));
+vi.mock('$lib/server/guards', () => ({ requireNonConsumer: vi.fn().mockResolvedValue(undefined) }));
+
+const REMOTE = 'https://tracker.example/beacon.png?who=reader';
+const RAW = 'https://tracker.example/raw.gif';
+const BODY = `Before.\n\n![remote](${REMOTE})\n\nAnd <img src="${RAW}" alt="raw"> inline.\n\nAfter.`;
+const NODE_BASE = {
+  id: 'leaf-pk', memoryId: 'mem-A', loc: 'foo', name: 'Foo', revision: 4,
+  nodeType: 'info', alias: null, description: null, content: BODY, abstract: `Abstract ![abs](${REMOTE})`,
+  tokens: null, tags: [], seq: null, data: null, properties: null, objectType: null, ownerRepo: null,
+  isRunnable: false, createdAt: '2026-10-01T00:00:00Z', updatedAt: '2026-10-01T00:00:00Z',
+  outgoingEdges: [], incomingEdges: [],
+};
+const PARENT = {
+  canWriteMemory: true,
+  graph: { id: 'mem-A', urn: 'hrn:mem:acme.com:mem-a', name: 'Mem A', class: 'org', isEncrypted: false, schema: null },
+  graphNodes: [{ id: 'leaf-pk', memoryId: 'mem-A', loc: 'foo', name: 'Foo', nodeType: 'info', tags: [] }],
+  isConsumerMode: false,
+  activeOrgId: 'org-1',
+  user: { id: 'u1' },
+};
+
+const mounted: Array<Mounted<Record<string, unknown>>> = [];
+beforeEach(() => {
+  mockRequest.mockReset();
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
+  vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
+});
+afterEach(() => {
+  while (mounted.length) mounted.pop()!.unmount();
+  vi.unstubAllGlobals();
+  resetStubPage();
+  document.body.innerHTML = '';
+});
+
+async function mountPage(role: string | null) {
+  const NODE = { ...NODE_BASE, role };
+  const href = 'http://localhost/app/memories/mem-A/nodes/leaf-pk?tab=content';
+  setStubPage(href, { id: 'mem-A', nodeId: 'leaf-pk' });
+  mockRequest.mockImplementation(async (doc: string) => {
+    if (doc === NODE_BY_ID_QUERY || doc === NODE_QUERY) return { node: NODE };
+    if (doc === NODE_REVISIONS_PAGE_QUERY) return { nodeRevisionsPage: { items: [], total: 0, hasMore: false } };
+    return { memories: { items: [], total: 0 }, node: null, nodeRevisions: [], question: null };
+  });
+  const data = (await load({
+    params: { id: 'mem-A', nodeId: 'leaf-pk' },
+    locals: { token: 'tok' },
+    url: new URL(href),
+    parent: vi.fn().mockResolvedValue(PARENT),
+  } as never)) as Record<string, unknown>;
+  const props = reactiveProps<Record<string, unknown>>({ data: { ...PARENT, ...data }, form: null });
+  const m = mountComponent(Page as never, props as never) as Mounted<Record<string, unknown>>;
+  mounted.push(m);
+  if (!m.target.isConnected) document.body.appendChild(m.target);
+  for (let i = 0; i < 20; i++) await tick(); // marked is a dynamic import
+  flushSync();
+  return m;
+}
+
+/** Every element that would make the browser request an address: an image, or anything carrying a remote source. */
+const requests = (t: HTMLElement) => [...t.querySelectorAll('img, [src], [srcset]')].map((e) => e.outerHTML);
+const authored = (t: HTMLElement) => [...t.querySelectorAll('.authored-html')].map((e) => e.textContent ?? '').join('\n');
+const buttonNamed = (t: HTMLElement, label: string) => Array.from(t.querySelectorAll('button')).find((b) => b.textContent?.trim() === label);
+
+describe('a question node renders no image (#3720)', () => {
+  it('the Rendered content has no <img> and no remote source, and shows both images as the text written', async () => {
+    const { target } = await mountPage('question');
+    expect(requests(target).filter((h) => h.includes('tracker.example'))).toEqual([]);
+    expect(authored(target)).toContain(`![remote](${REMOTE})`);
+    expect(authored(target)).toContain(RAW);
+    expect(authored(target)).toContain('Before.');
+    expect(authored(target)).toContain('After.');
+  });
+
+  it('the Abstract, rendered the same way, makes no image request either', async () => {
+    const { target } = await mountPage('question');
+    buttonNamed(target, 'Abstract')?.click();
+    flushSync();
+    for (let i = 0; i < 5; i++) await tick();
+    flushSync();
+    expect(requests(target).filter((h) => h.includes('tracker.example'))).toEqual([]);
+  });
+
+  it('the kind decides, not the text: any other kind keeps the node renderer and its images', async () => {
+    const { target } = await mountPage(null);
+    expect(requests(target).some((h) => h.includes(REMOTE.replace(/&/g, '&amp;')) || h.includes('tracker.example/beacon.png'))).toBe(true);
+  });
+});
