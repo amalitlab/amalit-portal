@@ -4,6 +4,7 @@ import type { Infer } from 'sveltekit-superforms';
 import { message, setError, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
+import { loadAuthoredImageSetting } from '$lib/server/authored-images';
 import { classifyGqlError, extractGqlError, extractGqlErrorCode, extractGqlErrorExtensions } from '$lib/gql-error';
 import { runStartError, runStartStatus } from '$lib/server/run-start-error';
 import { runAgentChoice } from '$lib/run-agent';
@@ -289,6 +290,10 @@ export const load: PageServerLoad = async ({ params, locals, parent, url }) => {
     // a nodeId.
     breadcrumb.push({ label, path: ancestorLoc, nodeId, title });
   }
+
+  // portal#3727 (QAKO = memory): whether authored remote images in this node's memory show as images or as the text written. Awaited, so the
+  // first render already knows; its own small read, so a failure here is `null` ("show the text") and never takes the page down.
+  const authoredImages = await loadAuthoredImageSetting(gqlClient(locals.token), node.memoryId ?? params.id);
 
   // "Test flow" (#478 phase 3): a runnable node can be executed as a MANUAL
   // headless run via runTask(appRef:) — the button needs the org's Apps to
@@ -630,6 +635,7 @@ export const load: PageServerLoad = async ({ params, locals, parent, url }) => {
     wikilinks,
     deletedEdges,
     testFlowApps,
+    authoredImages,
     memories,
     revisions,
     edgeRemovals,

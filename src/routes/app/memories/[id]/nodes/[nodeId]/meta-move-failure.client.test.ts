@@ -32,6 +32,7 @@ import { actionResultOf, submitEnhancedWithRawResult, submitEnhancedWithResult }
 import { COMMENT_THREADS_QUERY, NODE_COMMENT_SUMMARY_QUERY } from '$lib/server/comments';
 import {
   MEMORIES_QUERY,
+  MEMORY_AUTHORED_IMAGES_QUERY,
   MOVE_NODE_MUTATION,
   NODE_APPROVAL_QUERY,
   NODE_BY_ID_QUERY,
@@ -111,6 +112,9 @@ function serve() {
         return { nodeEdgeRemovals: [] };
       case MEMORIES_QUERY:
         return { memories: { items: [], total: 0 } };
+      case MEMORY_AUTHORED_IMAGES_QUERY:
+        // portal#3727: the node page reads the memory's image switch; these tests are about something else, so it says off.
+        return { memory: { id: 'mem-A', authoredRemoteImages: { enabled: false, isSet: false } } };
       default:
         throw new Error(`serve(): unexpected document "${String(doc).match(/(?:query|mutation)\s+(\w+)/)?.[1] ?? 'unnamed'}" — extend the explicit cases, never add a catch-all`);
     }

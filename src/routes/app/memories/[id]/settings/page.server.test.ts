@@ -45,6 +45,10 @@ vi.mock('$lib/server/api', () => ({
   },
 }));
 
+// portal#3727: the memory's image switch is its own read (covered in authored-images-3727.test.ts); stubbed here so these tests'
+// positional mockResolvedValueOnce queues and request counts stay about what they are about.
+vi.mock('$lib/server/authored-images', () => ({ loadAuthoredImageSetting: vi.fn().mockResolvedValue(null) }));
+
 // `$lib/server/guards.requireNonConsumer` is invoked by the `load`
 // function only — the `delete` action does not call it. We don't need to
 // mock it for the action tests, but we mock it defensively in case the

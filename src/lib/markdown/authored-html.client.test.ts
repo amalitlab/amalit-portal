@@ -77,7 +77,7 @@ describe('the chat profile', () => {
     expect(sanitizeChatHtml(marked.parse(AUTHORED_MARKDOWN, { async: false }) as string)).toBe(renderNodeMarkdown(marked, AUTHORED_MARKDOWN));
   });
   it('keeps what chat renders and is inert: links, code, lists, tables, task checkboxes, images, details', () => {
-    const out = dom(sanitizeChatHtml('<input type="checkbox" checked><details><summary>s</summary>d</details><img src="/a.png" alt="a"><pre><code class="language-ts">x</code></pre>'));
+    const out = dom(sanitizeChatHtml('<input type="checkbox" checked><details><summary>s</summary>d</details><img src="/a.png" alt="a"><pre><code class="language-ts">x</code></pre>', { images: true }));
     expect(out.querySelector('input')!.hasAttribute('disabled')).toBe(true);
     expect(out.querySelector('details summary')).not.toBeNull();
     expect(out.querySelector('img')!.getAttribute('src')).toBe('/a.png');

@@ -23,6 +23,7 @@ import { COMMENT_THREADS_QUERY, NODE_COMMENT_SUMMARY_QUERY } from '$lib/server/c
 import {
   DELETE_NODE_MUTATION,
   MEMORIES_QUERY,
+  MEMORY_AUTHORED_IMAGES_QUERY,
   ORG_APPS_RUNNABLE_QUERY,
   RUN_TASK_APP_MUTATION,
   NODE_APPROVAL_QUERY,
@@ -94,6 +95,9 @@ function serve() {
         return { apps: { items: [{ id: 'app-1', name: 'App One', appAgents: [] }], total: 1 } };
       case MEMORIES_QUERY:
         return { memories: { items: [], total: 0 } };
+      case MEMORY_AUTHORED_IMAGES_QUERY:
+        // portal#3727: the node page reads the memory's image switch; these tests are about something else, so it says off.
+        return { memory: { id: 'mem-A', authoredRemoteImages: { enabled: false, isSet: false } } };
       case DELETE_NODE_MUTATION:
         throw new Error('the server refuses the delete');
       case RUN_TASK_APP_MUTATION:

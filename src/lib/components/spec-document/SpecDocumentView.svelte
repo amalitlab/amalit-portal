@@ -4,6 +4,10 @@
   import { renderSpecDocument } from '$lib/markdown/spec-document-renderer';
   import { specDocumentFilename } from '$lib/spec-document/spec-document';
 
+  // portal#3727: no image setting is read or accepted here. The document is one string assembled from a feature's specs and the links
+  // between them, so this view cannot tell which memory each part came from, and where text cannot be told apart every image in it is the
+  // text written (`renderSpecDocument` is closed unless it is told `images: true`, which nothing here does).
+  //
   // #1720: the server's Markdown, shown unchanged. `markdown` is the ONLY
   // content: Copy and Download send exactly this string, never anything
   // derived from the rendered HTML.

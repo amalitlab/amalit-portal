@@ -2,6 +2,7 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { message, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
+import { loadAuthoredImageSetting } from '$lib/server/authored-images';
 import { extractGqlError } from '$lib/gql-error';
 import { requireNonConsumer } from '$lib/server/guards';
 import { NODE_BY_ID_QUERY } from '$lib/server/queries';
@@ -57,6 +58,10 @@ export const load: PageServerLoad = async ({ params, locals, parent }) => {
 
   // Chat nodes only: `nodeType: 'chat'`, or a `team-chat`-tagged node with a
   // legacy thread (#926: the tag alone is a topic, not a chat).
+  // portal#3727: a chat is kept in a memory, so its messages follow THAT memory's switch for authored remote images. Its own small read: a
+  // failure is `null` ("show the text") and never an error page.
+  const authoredImages = await loadAuthoredImageSetting(gqlClient(locals.token), node.memoryId);
+
   const evidence = await legacyThreadEvidence(gqlClient(locals.token), node);
   if (!isChatNode(node, evidence)) {
     redirect(303, `/app/memories/${params.id}/nodes/${params.nodeId}`);
@@ -122,6 +127,7 @@ export const load: PageServerLoad = async ({ params, locals, parent }) => {
     hasOlder: page.hasOlder,
     chatOffset: page.offset,
     chatLoadFailed,
+    authoredImages,
     // #489 part 4 (@codex on PR #791): the App reference has to be HERE too,
     // not only on the node page. This is the surface a reader stays on — the
     // full transcript and composer — and it is one click from the node page's

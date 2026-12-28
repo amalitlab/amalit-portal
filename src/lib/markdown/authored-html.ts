@@ -14,9 +14,15 @@
 import DOMPurify from 'dompurify';
 import { sanitizeNoteHtml } from './node-renderer';
 
-export function sanitizeChatHtml(html: string): string {
+/**
+ * `images` (portal#3727): an `<img>` survives ONLY for exactly `images: true`; otherwise each one is the text of its own tag. This is the
+ * HTML half, so an image written as HTML is covered; the Markdown half belongs to the chat Markdown renderer, and a surface gives both the
+ * same answer: `sanitizeChatHtml(<chat markdown>(text, { images }), { images })`. A surface with no containing memory passes nothing, and
+ * its images are text. The only second argument this takes is that switch; it is never a sanitize profile.
+ */
+export function sanitizeChatHtml(html: string, options: { images?: boolean } = {}): string {
   if (typeof window === 'undefined') return '';
-  return sanitizeNoteHtml(html);
+  return sanitizeNoteHtml(html, { images: options.images === true });
 }
 
 /** Reading-only formatting an email needs. `img` is listed, but the hook below keeps only an embedded one. */

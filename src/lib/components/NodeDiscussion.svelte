@@ -32,6 +32,7 @@
     summary: initialSummary = null,
     onsummary,
     ondiscussion,
+    images = false,
   }: {
     /** `/app/memories/<memoryId>/nodes/<nodeId>/comments`, built from canonical ids. */
     endpoint: string;
@@ -51,6 +52,11 @@
      * drop writes the server already confirmed (Gene on #1024).
      */
     ondiscussion?: (discussion: Discussion) => void;
+    /**
+     * portal#3727: whether the node's memory lets authored remote images show as images (the page read it; `imagesAllowedBy`). A comment is
+     * kept in that memory, so it follows that memory's switch. Anything but exactly `true`, and a page that says nothing, shows the text written.
+     */
+    images?: boolean;
   } = $props();
 
   /** How many pages "Show my open discussion" reads at most before giving up. */
@@ -110,7 +116,7 @@
     // DOMPurify needs a real DOM: emit nothing under SSR, so the {@html} sink
     // only ever holds sanitized output (the same rule as ChatThread).
     if (!isBrowser || !text) return '';
-    return sanitizeChatHtml(renderChatMarkdown(text));
+    return sanitizeChatHtml(renderChatMarkdown(text, { images: images === true }), { images: images === true });
   }
 
   const permissions = $derived(discussion.ok ? discussion.permissions : { canWrite: false, canManage: false });

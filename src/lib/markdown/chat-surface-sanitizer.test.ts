@@ -234,15 +234,27 @@ export function unsanitizedUses(source: string): string[] {
     }
     return true;
   };
+  /** `{ images }`, `{ images: x }` or `{ 'images': x }`: one plain key, no spread, no computed key, nothing else. */
+  const isImagesSwitch = (cfg: Node | undefined): boolean => {
+    if (!cfg || cfg.type !== 'ObjectExpression') return false;
+    const props = cfg.properties as Node[];
+    if (props.length !== 1) return false;
+    const p = props[0];
+    if (p.type !== 'Property' || p.computed) return false;
+    const key = (p.key as { name?: string; value?: string }).name ?? (p.key as { value?: string }).value;
+    return key === 'images';
+  };
   const isSanitizeCallWith = (parent: Node | null, arg: Node): boolean => {
     if (!parent || parent.type !== 'CallExpression') return false;
     const callee = parent.callee as Node;
     return (
       (callee.type === 'Identifier' &&
         (callee as unknown as { name: string }).name === sanitizer &&
-        // exactly one argument: the helper takes no profile, so a second one is not ours
-        (parent.arguments as Node[]).length === 1 &&
-        (parent.arguments as Node[])[0] === arg) ||
+        // the helper takes no profile. Its one optional second argument is the images switch (portal#3727): an object literal whose single
+        // key is `images`, so nothing that could widen what survives can ride in it.
+        (parent.arguments as Node[])[0] === arg &&
+        ((parent.arguments as Node[]).length === 1 ||
+          ((parent.arguments as Node[]).length === 2 && isImagesSwitch((parent.arguments as Node[])[1])))) ||
       // The one other accepted form: a surface with a profile of its own, narrower than the default (#3572).
       (callee.type === 'MemberExpression' &&
         !callee.computed &&
@@ -514,6 +526,31 @@ describe('chat surfaces sanitize renderChatMarkdown through one helper', () => {
       expect(
         unsanitizedUses(wrap(`${IMPORTS}\nfunction f(t){ const raw = renderChatMarkdown(t);\nreturn sanitizeChatHtml(raw); }`)),
       ).toEqual([]);
+    });
+
+    it('accepts the one extra argument the helper takes: the images switch, and nothing else in it (portal#3727)', () => {
+      for (const ok of [
+        'const f = (t, images) => sanitizeChatHtml(renderChatMarkdown(t, { images }), { images });',
+        'const f = (t, a) => sanitizeChatHtml(renderChatMarkdown(t, { images: a.on }), { images: a.on });',
+        'const f = (t) => sanitizeChatHtml(renderChatMarkdown(t), { images: false });',
+        "const f = (t) => sanitizeChatHtml(renderChatMarkdown(t), { 'images': true });",
+      ]) {
+        expect(unsanitizedUses(wrap(`${IMPORTS}\n${ok}`)), ok).toEqual([]);
+      }
+    });
+
+    it.each([
+      ['the images switch with a sanitize profile beside it', 'const f = (t, images) => sanitizeChatHtml(renderChatMarkdown(t), { images, ADD_TAGS: ["form"] });'],
+      ['a profile with the switch spread in', 'const f = (t, o) => sanitizeChatHtml(renderChatMarkdown(t), { ...o, images: true });'],
+      ['a spread alone', 'const f = (t, o) => sanitizeChatHtml(renderChatMarkdown(t), { ...o });'],
+      ['a computed key', 'const f = (t, k) => sanitizeChatHtml(renderChatMarkdown(t), { [k]: true });'],
+      ['an options object by name, which could hold anything', 'const f = (t, o) => sanitizeChatHtml(renderChatMarkdown(t), o);'],
+      ['an empty options object', 'const f = (t) => sanitizeChatHtml(renderChatMarkdown(t), {});'],
+      ['a different single key', 'const f = (t) => sanitizeChatHtml(renderChatMarkdown(t), { ALLOWED_TAGS: ["form"] });'],
+      ['two extra arguments', 'const f = (t, images) => sanitizeChatHtml(renderChatMarkdown(t), { images }, {});'],
+      ['the switch as the first argument', 'const f = (t, images) => sanitizeChatHtml({ images }, renderChatMarkdown(t));'],
+    ])('rejects: %s', (_n, body) => {
+      expect(unsanitizedUses(wrap(`${IMPORTS}\n${body}`)).length).toBeGreaterThan(0);
     });
 
     it.each([

@@ -599,6 +599,14 @@
   const vectorHealth = $derived(form?.vectorHealth ?? null);
   const vectorHealthError = $derived(form?.vectorHealthError ?? null);
 
+  // ── Authored remote images (portal#3727, QAKO = memory) ─────────────
+  // The value in effect: a save's answer first, else what the loader read. `null` means it could not be read, and then the control is not
+  // offered at all rather than claiming a value. `canEditSettings` is the same gate as every control here and already excludes an
+  // impersonation (the server refuses one); the server still decides who may change it.
+  const imagesNow = $derived(form?.authoredImagesSaved ?? data.authoredImages ?? null);
+  const imagesError = $derived(form?.authoredImagesError ?? null);
+  const imagesSaved = $derived(form?.authoredImagesSaved != null);
+
   // ── Property schema (#588 / server #725) ────────────────────────────
   const initialSchemaForm = untrack(() => submittedForm<MemorySchemaSettingsForm>(form, 'updateSchema') as MemorySchemaSettingsSuperform | null ?? data.schemaForm);
   const {
@@ -1098,6 +1106,44 @@
       </div>
     {/if}
   </section>
+
+  <!-- portal#3727: whether authored remote images in this memory show as images or as the text written. Offered only to those who may change it. -->
+  {#if canEditSettings && imagesNow}
+    <section id="authored-images" class="max-w-lg" aria-labelledby="authored-images-title">
+      <h2 id="authored-images-title" class="mb-4 font-semibold text-zinc-900 dark:text-white">{t('memory-settings.images.title', 'Images')}</h2>
+      <form method="POST" action="?/setAuthoredImages" use:enhance
+        class="space-y-4 rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900" novalidate>
+        <p class="text-sm font-medium text-zinc-900 dark:text-white">
+          {imagesNow.enabled
+            ? t('memory-settings.images.shown', 'Images are shown.')
+            : t('memory-settings.images.as-text', 'Images are shown as the text written.')}
+        </p>
+        <p class="text-sm text-zinc-600 dark:text-zinc-400">
+          {t('memory-settings.images.help', 'An image in a node, a comment or a chat message is a request to the address it names, so whoever wrote it can see when it was read. Anyone who can write in this memory can add one.')}
+        </p>
+        <div class="flex flex-wrap gap-2">
+          <button type="submit" name="choice" value={imagesNow.enabled ? 'off' : 'on'}
+            class="rounded-lg bg-amber-500 px-4 py-2 text-sm font-medium text-white hover:bg-amber-600">
+            {imagesNow.enabled ? t('memory-settings.images.show-as-text', 'Show as text') : t('memory-settings.images.show', 'Show images')}
+          </button>
+          {#if imagesNow.isSet}
+            <button type="submit" name="choice" value="default"
+              class="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800">
+              {t('memory-settings.images.use-default', 'Use the default')}
+            </button>
+          {/if}
+        </div>
+        {#if imagesError}
+          <div role="alert" class="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-200">{imagesError}</div>
+        {/if}
+        <LiveRegion>
+          {#if !imagesError && imagesSaved}
+            <p class="text-sm text-green-700 dark:text-green-300">{t('memory-settings.images.saved', 'Saved.')}</p>
+          {/if}
+        </LiveRegion>
+      </form>
+    </section>
+  {/if}
 
   <!-- Spec 033 §2/§3: Vector index settings -->
   <section id="vector-index" class="max-w-lg">
