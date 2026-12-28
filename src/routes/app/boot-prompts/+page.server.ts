@@ -17,7 +17,8 @@ import { ME_QUERY, ORGANIZATIONS_NAV_QUERY, REQUEST_SIGNATURE_MUTATION } from '$
 import { diffRevisionContent } from '$lib/revision-diff';
 import { MAX_SELECTED } from '$lib/boot-bulk';
 import {
-  TooManyRowsError, approveRows, compileRows, listBulkRows, readSignedNodes, reviewRows, type ApprovePick, type BulkClient, type BulkScope,
+  TooManyRowsError, approveRows, compileRows, listBulkRows, readPartsOf, readRowChanges, readSignedNodes, reviewRows, type ApprovePick, type BulkClient,
+  type BulkScope,
 } from '$lib/server/boot-bulk';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -56,9 +57,15 @@ export const load: PageServerLoad = async ({ locals }) => {
   const signed = signing
     ? await readSignedNodes(client, shown.filter((r) => r.compiled?.approval === 'approved' && !r.leftOut).map((r) => r.compiled!.id))
     : new Map<string, boolean>();
+  // portal#3730: "changed since the last compile", for the prompts this person can act on. A server without the field (older than
+  // amalit-server#9124) answers the first call with its typed "unknown field" error, and then there is no column and nothing more is asked.
+  const changed = await readRowChanges(client, shown.filter((r) => r.compiled && !r.leftOut).map((r) => r.compiled!.id));
   return {
     rows: shown,
     complete: complete && shown.length === rows.length,
+    changesServed: changed.served,
+    // By the compiled prompt's node id; a prompt the server said nothing about has no entry, which the page shows as blank.
+    changes: Object.fromEntries(changed.changes),
     signing,
     // Only a CURRENT signature is a yes; a node the read said nothing about is not claimed either way.
     signedNodes: Object.fromEntries(signed),
@@ -124,6 +131,22 @@ export const actions: Actions = {
     } catch (e) {
       return e instanceof TooManyRowsError ? tooMany() : failed();
     }
+  },
+
+  /**
+   * portal#3730: the parts of one compiled prompt, for the "Parts" view. Read-only, and the server decides what this person may see: a
+   * prompt they cannot read gets no entry, which comes back as "none" without saying why. So the id the browser sends is a question, not
+   * a claim, and nothing here is judged against the list.
+   */
+  parts: async ({ request, locals }) => {
+    const scope = await scopeOf(locals.token);
+    if (scope === 'signed-out') return signedOut();
+    if (scope === 'failed') return readFailed();
+    const nodeId = String((await request.formData()).get('nodeId') ?? '');
+    if (!nodeId || nodeId.length > 200) return fail(400, { error: t('boot.bulk.stale-form', 'Reload the page: this form no longer matches what is on screen.') });
+    const { served, view } = await readPartsOf(gqlClient(locals.token) as unknown as BulkClient, nodeId);
+    if (!served) return fail(404, { error: t('boot.bulk.parts.not-offered', 'This server does not offer the parts of a prompt yet.') });
+    return { parts: view };
   },
 
   /** One signing request for one prompt, then the server's own page: this page never collects a signature, and there is no bulk one. */

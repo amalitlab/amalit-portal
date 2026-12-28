@@ -103,3 +103,95 @@ export const COMPILE_CONCURRENCY = 3;
 export const APPROVE_CONCURRENCY = 4;
 /** The most rows one request acts on: the page lists at most this many, and a forged larger list is refused whole. */
 export const MAX_SELECTED = 100;
+
+/**
+ * portal#3730: "changed since the last compile", read from `compiledPromptPartChanges` (amalit-server#9124). `changed` means a compile now
+ * would take another revision of the source or of an included rule; a pinned include is not changed by a newer revision. `unknown` is the
+ * server's own word for "could not tell" (a part the person cannot read, no usable compile record) and is never shown as unchanged. A
+ * prompt the server gave no entry for has no value at all: the cell is blank, which is not any of the three.
+ */
+export type PartChange = 'changed' | 'unchanged' | 'unknown';
+
+/** Anything the server did not say plainly is unknown, so a new or damaged value can never read as unchanged. */
+export function partChangeOf(state: string | null | undefined): PartChange {
+  if (state === 'CHANGED') return 'changed';
+  if (state === 'UNCHANGED') return 'unchanged';
+  return 'unknown';
+}
+
+export const PART_CHANGE_LABELS: Record<PartChange, () => string> = {
+  changed: () => t('boot.bulk.change.changed', 'Changed'),
+  unchanged: () => t('boot.bulk.change.unchanged', 'Unchanged'),
+  unknown: () => t('boot.bulk.change.unknown', 'Unknown'),
+};
+
+/** The server takes at most this many prompts in one call (and at most 5000 recorded parts between them); more is refused. */
+export const CHANGES_CHUNK = 50;
+/** How many of those calls run at once. */
+export const CHANGES_CONCURRENCY = 3;
+/** The server's refusal for a call over either cap: the page answers it by asking for fewer, never by showing a result. */
+export const CHANGES_TOO_LARGE = 'BOOT_PROMPT_CHANGES_LIST_TOO_LARGE';
+
+/** One part the last compile recorded: the source (order 0), an include or a replacing node, with where it sits in the prompt. */
+export interface PartState {
+  order: number;
+  /** The `order` of the part that includes this one; null for a top-level part. */
+  parent: number | null;
+  kind: string;
+  /** There is no node id here on purpose: the page never needs it, and a part the person cannot read should not hand its id to the browser. Null revision: the server gave none, and the page shows none rather than inventing one. */
+  revNo: number | null;
+  change: PartChange;
+  /** What the page itself read for this part's node; absent when it could not read it (the server says nothing more about those). */
+  node: { urn: string | null; loc: string } | null;
+}
+
+/** The parts of one compiled prompt, for the "Parts" view. `failed` also covers an answer the page cannot read whole, which is never shown as fewer parts. */
+export type PartsView =
+  /** `namesComplete` is false when a read of the parts' names failed, so some "Not named here" may name something on a retry. */
+  | { state: 'parts'; nodeId: string; change: PartChange; revNo: number | null; parts: PartState[]; namesComplete: boolean }
+  /** The server gave no entry: the prompt cannot be read by this person, or names no compiled prompt. Said once, without a reason. */
+  | { state: 'none'; nodeId: string }
+  | { state: 'too-large'; nodeId: string }
+  | { state: 'failed'; nodeId: string };
+
+export const partKindLabel = (kind: string): string => {
+  // The server's own kind words are not translated text; an unfamiliar one is shown as written.
+  const known: Record<string, () => string> = {
+    source: () => t('boot.bulk.part.source', 'Source'),
+    include: () => t('boot.bulk.part.include', 'Include'),
+    replacement: () => t('boot.bulk.part.replacement', 'Replacement'),
+  };
+  return (known[kind] ?? (() => kind))();
+};
+
+export interface PartNode { part: PartState; children: PartNode[] }
+
+/**
+ * The parts as the tree the compile recorded: a part sits under the part whose `order` is its `parent`. A part whose parent is not in
+ * the list is shown at the top rather than dropped, and a loop in the parents (the server never sends one) cannot hang the page: each
+ * part is placed once, and what a loop leaves unplaced is shown at the top too.
+ */
+export function partTree(parts: readonly PartState[]): PartNode[] {
+  const byOrder = new Map<number, PartState>();
+  for (const p of parts) if (!byOrder.has(p.order)) byOrder.set(p.order, p);
+  const nodes = new Map<PartState, PartNode>(parts.map((p) => [p, { part: p, children: [] }]));
+  const roots: PartNode[] = [];
+  const reachesRoot = (p: PartState): boolean => {
+    const seen = new Set<PartState>([p]);
+    let at = p;
+    while (at.parent !== null) {
+      const up = byOrder.get(at.parent);
+      if (!up) return true;
+      if (seen.has(up)) return false;
+      seen.add(up);
+      at = up;
+    }
+    return true;
+  };
+  for (const p of parts) {
+    const up = p.parent === null ? null : byOrder.get(p.parent);
+    if (!up || up === p || !reachesRoot(p)) roots.push(nodes.get(p)!);
+    else nodes.get(up)!.children.push(nodes.get(p)!);
+  }
+  return roots;
+}
