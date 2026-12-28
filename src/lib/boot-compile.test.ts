@@ -18,6 +18,31 @@ describe('compileRefusalText', () => {
     expect(text).toContain('revision unavailable');
     expect(text).toContain('character 17');
   });
+  // portal#3708 (amalit-server#9052): an included literal node (record, chat message, or a node a run wrote) holds template syntax.
+  describe('BOOT_PROMPT_INCLUDE_LITERAL_TEMPLATE', () => {
+    const code = 'BOOT_PROMPT_INCLUDE_LITERAL_TEMPLATE';
+    it('says the node at the position is a literal node whose text holds template syntax, and that nothing was built', () => {
+      const text = compileRefusalText(code, 17, 4);
+      expect(text).toBe('The included node at character 17 is a literal node whose text holds template syntax, so it can’t be included as is and the prompt wasn’t built. Nothing changed; revision 4 is the latest approved revision.');
+    });
+    it('without a position it still says what is wrong, with no character', () => {
+      const text = compileRefusalText(code, undefined, 4);
+      expect(text).toContain('An included node is a literal node whose text holds template syntax');
+      expect(text).not.toMatch(/character/);
+    });
+    it('is never the "couldn’t confirm" text, which is for an outcome nobody knows', () => {
+      for (const position of [17, undefined, null, '17']) {
+        const text = compileRefusalText(code, position, null);
+        expect(text).not.toMatch(/Couldn’t confirm|Reload the page/);
+        expect(text).not.toMatch(/literal template/); // not the generic include sentence with the code's tail as its "kind"
+        expect(text).toContain('no revision is approved yet');
+      }
+    });
+    it('is a 422 like the other include refusals, and names no target', () => {
+      expect(compileRefusalStatus(code)).toBe(422);
+      expect(compileRefusalText(code, 3, 1, 'worker')).not.toMatch(/hrn:/);
+    });
+  });
   it('BOOT_PROMPT_TARGET_RETIRED blames the Agent, not an include', () => {
     const text = compileRefusalText('BOOT_PROMPT_TARGET_RETIRED', undefined, 4);
     expect(text).toContain('This Agent has been retired');

@@ -38,6 +38,17 @@ describe('portal#1377 S2 compile and approve actions', () => {
     expect(text).not.toContain('server prose');
     expect(text).not.toContain('secret');
   });
+  // portal#3708 (amalit-server#9052): through the real action, a literal-template refusal is a 422 with its own text, not "couldn't confirm".
+  it('a literal-template refusal is a 422 that names the position and never says the outcome is unknown', async () => {
+    request.mockRejectedValueOnce(refusal('BOOT_PROMPT_INCLUDE_LITERAL_TEMPLATE', { position: 31 }));
+    request.mockResolvedValueOnce({ agent: { bootPromptRef: 'ref' } }).mockResolvedValueOnce({ node: { id: 'c', urn: 'u', revision: 3, content: '', approvalStatus: { state: 'APPROVED', approval: { revision: 3 } }, lintWarnings: [] } });
+    const r = await run('compileBootPrompt', { _kind: 'bootCompile' });
+    expect(r.status).toBe(422);
+    const text = r.data!.form.message.text;
+    expect(text).toContain('The included node at character 31 is a literal node whose text holds template syntax');
+    expect(text).not.toMatch(/Couldn’t confirm|Reload the page/);
+    expect(text).not.toContain('server prose');
+  });
   it('approve sends the compiled node id and the revision the manager read', async () => {
     request.mockResolvedValueOnce({ approveNode: { nodeId: 'c1' } });
     const r = await run('approveBootPrompt', { _kind: 'bootApprove', nodeId: 'c1', revision: '5' });
