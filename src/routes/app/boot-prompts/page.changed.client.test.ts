@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { flushSync } from 'svelte';
 import { mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
 import { reactiveProps } from '$lib/test/reactiveProps.svelte';
+import { rawPageProps } from '$lib/test/rawPageProps.svelte';
 import Page from './+page.svelte';
 
 const mounted: Mounted<any>[] = [];
@@ -154,15 +155,28 @@ describe('the Parts view', () => {
     expect(m.target.querySelector('[data-testid=boot-bulk-row]')).not.toBeNull();
   });
 
-  it('Close closes the view when the form answer is a plain object, as SvelteKit passes it (QA: a $state copy of it never equals the original)', async () => {
-    // Not through reactiveProps: that wraps the answer in a proxy already, which hid this once.
-    const plain = { parts: { state: 'none', nodeId: 'na' } };
-    const m = mountComponent(Page as never, { data: { rows: [row('a')], complete: true, signing: false, signedNodes: {}, maxSelected: 100, changesServed: true, changes: { na: 'changed' } }, form: plain } as never);
+  it('Close closes the view and Parts opens it again, with the form answer a plain object as SvelteKit passes it (QA: a $state copy of it never equals the original)', async () => {
+    // Not through reactiveProps or pageProps: they wrap the answer in a proxy, which hid this once.
+    const props = rawPageProps({ rows: [row('a'), row('b')], complete: true, signing: false, signedNodes: {}, maxSelected: 100, changesServed: true, changes: { na: 'changed', nb: 'unchanged' } });
+    props.form = { parts: { state: 'none', nodeId: 'na' } };
+    const m = mountComponent(Page as never, props as never);
     mounted.push(m); await tick(4);
-    expect(m.target.querySelector('[data-testid=boot-bulk-parts]')).not.toBeNull();
-    (m.target.querySelector('[data-testid=boot-bulk-parts-close]') as HTMLElement).click();
+    const view = () => m.target.querySelector('[data-testid=boot-bulk-parts]');
+    const close = async () => { (m.target.querySelector('[data-testid=boot-bulk-parts-close]') as HTMLElement).click(); flushSync(); await tick(3); };
+    expect(view()).not.toBeNull();
+    await close();
+    expect(view()).toBeNull();
+    // a second Parts answer, for the same prompt and for another one, each opens its own view
+    props.form = { parts: { state: 'none', nodeId: 'na' } };
     flushSync(); await tick(3);
-    expect(m.target.querySelector('[data-testid=boot-bulk-parts]')).toBeNull();
+    expect(view()).not.toBeNull();
+    await close();
+    expect(view()).toBeNull();
+    props.form = { parts: { state: 'failed', nodeId: 'nb' } };
+    flushSync(); await tick(3);
+    expect(view()!.textContent).toContain('could not be read');
+    // the list is untouched throughout
+    expect(m.target.querySelectorAll('[data-testid=boot-bulk-row]')).toHaveLength(2);
   });
 
   it.each([
