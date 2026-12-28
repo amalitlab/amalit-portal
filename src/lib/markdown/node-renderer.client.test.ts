@@ -184,3 +184,38 @@ describe('marks in wikilink and node-URN link labels (#2719)', () => {
     expect(c.querySelector('a')).not.toBeNull();
   });
 });
+
+describe('node Markdown rendering with no images (#3720)', () => {
+  const REMOTE = 'https://tracker.example/b.png?u=1';
+  const noImages = createNodeMarkdownRenderer(Marked, {}, { unresolvedTitle: 'Unresolved reference: no node at {target}' }, { noImages: true });
+  const render = (src: string) => {
+    const box = document.createElement('div');
+    box.innerHTML = renderNodeMarkdown(noImages, src, { noImages: true });
+    return box;
+  };
+
+  it('a Markdown image is the text written, with no <img>', () => {
+    const box = render(`before ![remote](${REMOTE} "title") after`);
+    expect(box.querySelector('img')).toBeNull();
+    expect(box.textContent).toBe(`before ![remote](${REMOTE} "title") after`);
+  });
+
+  it('a raw HTML image is the text written too, never dropped', () => {
+    const box = render(`<img src="${REMOTE}" alt="x">`);
+    expect(box.querySelector('img')).toBeNull();
+    expect(box.textContent).toContain(`<img src="${REMOTE}"`);
+  });
+
+  it('nothing else changes: text, links and tables still render', () => {
+    const box = render('# T\n\nsee [a link](https://example.com)\n\n| a | b |\n| - | - |\n| 1 | 2 |');
+    expect(box.querySelector('h1')?.textContent).toBe('T');
+    expect(box.querySelector('a[href="https://example.com"]')).not.toBeNull();
+    expect(box.querySelector('table')).not.toBeNull();
+  });
+
+  it('without the option the renderer still emits images, as every other kind does', () => {
+    const box = document.createElement('div');
+    box.innerHTML = renderNodeMarkdown(renderer, `![x](${REMOTE})`);
+    expect(box.querySelector('img')?.getAttribute('src')).toBe(REMOTE);
+  });
+});
