@@ -219,7 +219,7 @@
 
   <!-- portal#3700: the sign-in providers. No section while the server does not serve `mySignIns` (data.signIns is null). -->
   {#if data.signIns}
-    <SignInProviders mine={data.signIns} accountId={data.user?.id ?? null} result={data.signInResult ?? null} />
+    <SignInProviders mine={data.signIns} accountId={data.user?.id ?? null} result={data.signInResult ?? null} resultProvider={data.signInProvider ?? null} />
   {/if}
 
   <!-- Passkeys (portal#1022 links half): a link to the server-hosted

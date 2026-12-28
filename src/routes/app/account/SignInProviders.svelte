@@ -9,9 +9,9 @@
   import { makeGlobalFilterFn } from '$lib/table/global-filter';
   import type { PortalColumnDef } from '$lib/table/features';
   import { t } from '$lib/i18n/t';
-  import { COLUMN_WIDTHS, addedText, providerLabel, resultText, signInRows, isPlainResult, type SignInResult, type SignInRow, type SignInsView } from '$lib/sign-ins/providers';
+  import { COLUMN_WIDTHS, addedText, providerLabel, resultText, signInRows, isPlainResult, type SignInProvider, type SignInResult, type SignInRow, type SignInsView } from '$lib/sign-ins/providers';
 
-  let { mine, accountId, result = null }: { mine: SignInsView; accountId: string | null; result?: SignInResult | null } = $props();
+  let { mine, accountId, result = null, resultProvider = null }: { mine: SignInsView; accountId: string | null; result?: SignInResult | null; resultProvider?: SignInProvider | null } = $props();
   const rows = $derived(signInRows(mine, accountId));
   // A provider is connected now: the offered way back to a person whose providers no longer work is support, never an emailed link.
   const anyConnected = $derived(rows.some((r) => r.connected));
@@ -48,9 +48,9 @@
     {#if result}
       <!-- A success or a plain "nothing changed" is spoken by the live region around it; a refusal is an alert of its own. -->
       {#if plain}
-        <p data-testid="sign-in-result" class="mb-4 rounded-lg border border-green-300 bg-green-50 px-4 py-3 text-sm text-green-800 dark:border-green-800 dark:bg-green-950/40 dark:text-green-200">{resultText(result, null)}</p>
+        <p data-testid="sign-in-result" class="mb-4 rounded-lg border border-green-300 bg-green-50 px-4 py-3 text-sm text-green-800 dark:border-green-800 dark:bg-green-950/40 dark:text-green-200">{resultText(result, resultProvider)}</p>
       {:else}
-        <p role="alert" data-testid="sign-in-result" class="mb-4 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-300">{resultText(result, null)}</p>
+        <p role="alert" data-testid="sign-in-result" class="mb-4 rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-300">{resultText(result, resultProvider)}</p>
       {/if}
     {/if}
   </LiveRegion>

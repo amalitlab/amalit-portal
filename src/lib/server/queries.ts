@@ -198,6 +198,32 @@ export const AUTHENTICATION_STATUS_QUERY = /* GraphQL */ `
   }
 `;
 
+/**
+ * amalit-portal#3702 (amalit-server#9061, #9073): the signed-in person's own sign-ins and the server pages that connect and remove one,
+ * in one read. `connectUrl` is null unless the provider is connectable; `disconnectUrl` is there whether or not it is.
+ */
+export const MY_SIGN_INS_QUERY = /* GraphQL */ `
+  query MySignIns {
+    mySignIns {
+      signIns {
+        provider
+        addedAt
+        canDisconnect
+        disconnectBlockedReason
+      }
+      hasEmail
+      connectable
+    }
+    serverInfo {
+      signInPages {
+        provider
+        connectUrl
+        disconnectUrl
+      }
+    }
+  }
+`;
+
 export const ME_QUERY = /* GraphQL */ `
   query Me {
     me {

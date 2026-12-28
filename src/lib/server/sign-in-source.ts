@@ -1,11 +1,12 @@
-import type { SignInsView } from '$lib/sign-ins/providers';
+import { gqlClient } from '$lib/server/api';
+import { MY_SIGN_INS_QUERY } from '$lib/server/queries';
+import { parseProvider, type SignInPages, type SignInProvider, type SignInsView } from '$lib/sign-ins/providers';
 
 /**
- * amalit-portal#3700: where the account page's sign-in list is read from.
+ * amalit-portal#3700, #3702: where the account page's sign-in list is read from.
  *
- * The server's read (`mySignIns`, amalit-server#9061) is not served yet, and the committed schema snapshot cannot carry a field the
- * server does not have, so the live source answers null: the page then shows no section, as for any switched-off surface. When the
- * read is served the live source gets its one GraphQL document here and nothing else changes.
+ * The live source asks the server once, as the signed-in person, for `mySignIns` and the page addresses in `serverInfo.signInPages`
+ * (amalit-server#9061, #9073) and maps them to the view. A failed read rejects, and the loader logs it and shows no section.
  *
  * A stub answers in development only (a development build and a non-production process), chosen by `SIGN_IN_STUB` (a scenario name), so the section can be driven and photographed in
  * every state without a server. It is never reachable in a production build.
@@ -53,8 +54,37 @@ export function stubScenario(name: string | undefined): SignInsView | null {
   return name ? (STUB_SCENARIOS[name] ?? null) : null;
 }
 
+interface MySignInsAnswer {
+  mySignIns: { signIns: SignInsView['signIns']; hasEmail: boolean; connectable: string[] };
+  serverInfo: { signInPages: Array<{ provider: string; connectUrl: string | null; disconnectUrl: string | null }> };
+}
+
+/** The server's answer as the page's view: a provider word the portal does not know is dropped; connect only where an address came with it. */
+export function toView(a: MySignInsAnswer): SignInsView {
+  const pages: SignInPages = { connect: {}, disconnect: {} };
+  for (const page of a.serverInfo?.signInPages ?? []) {
+    const provider = parseProvider(page.provider);
+    if (!provider) continue;
+    if (page.connectUrl) pages.connect[provider] = page.connectUrl;
+    if (page.disconnectUrl) pages.disconnect[provider] = page.disconnectUrl;
+  }
+  return {
+    signIns: (a.mySignIns.signIns ?? []).filter((s) => parseProvider(s.provider)),
+    hasEmail: a.mySignIns.hasEmail === true,
+    connectable: a.mySignIns.connectable.map(parseProvider).filter((p): p is SignInProvider => p !== null),
+    pages,
+  };
+}
+
+const live: SignInSource = {
+  read: async (token) => {
+    if (!token) return null;
+    return toView(await gqlClient(token).request<MySignInsAnswer>(MY_SIGN_INS_QUERY));
+  },
+};
+
 export function signInSource(): SignInSource {
   // Two gates, both must allow it: the build (`import.meta.env.DEV` is false in a production build) and the running process.
   const scenario = import.meta.env.DEV && process.env.NODE_ENV !== 'production' ? stubScenario(process.env.SIGN_IN_STUB) : null;
-  return { read: async () => scenario };
+  return scenario ? { read: async () => scenario } : live;
 }

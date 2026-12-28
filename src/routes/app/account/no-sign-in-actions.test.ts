@@ -14,12 +14,12 @@ describe('account page server', () => {
     expect(names.filter((n) => /connect|signin|sign-in/i.test(n))).toEqual([]);
   });
   it('reads the returned result through the closed set', async () => {
-    expect((await load('?signin=taken')).signInResult).toBe('taken');
-    expect((await load('?signin=disconnected')).signInResult).toBe('disconnected');
+    expect((await load('?signIn=provider_account_taken')).signInResult).toBe('provider_account_taken');
+    expect((await load('?signIn=disconnected')).signInResult).toBe('disconnected');
     expect((await load('')).signInResult).toBeNull();
   });
   it('an unknown result is "unknown" and the raw value never reaches the page', async () => {
-    const d = await load('?signin=%3Cscript%3Ealert(1)%3C%2Fscript%3E');
+    const d = await load('?signIn=%3Cscript%3Ealert(1)%3C%2Fscript%3E');
     expect(d.signInResult).toBe('unknown');
     expect(JSON.stringify(d)).not.toContain('script');
   });

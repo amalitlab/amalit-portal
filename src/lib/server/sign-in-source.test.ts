@@ -1,7 +1,10 @@
-/** amalit-portal#3700: the stub answers in development only; the live source is not served yet and answers nothing. */
+/** amalit-portal#3700, #3702: the stub answers in development only; otherwise the live source reads the server. */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-afterEach(() => { vi.unstubAllEnvs(); vi.resetModules(); });
+const request = vi.hoisted(() => vi.fn());
+vi.mock('$lib/server/api', () => ({ gqlClient: (token: string) => ({ request: (...a: unknown[]) => request(token, ...a) }) }));
+
+afterEach(() => { vi.unstubAllEnvs(); vi.resetModules(); request.mockReset(); });
 const source = async (dev: boolean, scenario?: string) => {
   vi.resetModules();
   vi.stubEnv('NODE_ENV', dev ? 'development' : 'production');
@@ -10,30 +13,34 @@ const source = async (dev: boolean, scenario?: string) => {
 };
 
 describe('signInSource', () => {
-  it('answers nothing when no scenario is named', async () => {
-    expect(await (await source(true)).read('t')).toBeNull();
+  it('with no scenario named, the live read answers (the stub does not)', async () => {
+    request.mockResolvedValue({ mySignIns: { signIns: [], hasEmail: true, connectable: [] }, serverInfo: { signInPages: [] } });
+    expect(await (await source(true)).read('t')).toMatchObject({ signIns: [], hasEmail: true });
+    expect(request).toHaveBeenCalledTimes(1);
   });
   it('answers the named scenario in development', async () => {
     const mine = await (await source(true, 'last-way')).read('t');
     expect(mine!.signIns[0]).toMatchObject({ provider: 'GOOGLE', canDisconnect: false });
     expect(mine!.signIns[0].disconnectBlockedReason).toMatch(/only way/i);
   });
-  it('never answers in a production build, whatever the variable says', async () => {
-    expect(await (await source(false, 'list')).read('t')).toBeNull();
+  it('never answers the stub in a production build, whatever the variable says: the live read answers', async () => {
+    request.mockResolvedValue({ mySignIns: { signIns: [], hasEmail: false, connectable: [] }, serverInfo: { signInPages: [] } });
+    expect(await (await source(false, 'list')).read('t')).toMatchObject({ signIns: [], hasEmail: false });
+    expect(request).toHaveBeenCalledTimes(1);
   });
-  it('an unknown scenario name answers nothing', async () => {
-    expect(await (await source(true, 'nonsense')).read('t')).toBeNull();
+  it('an unknown scenario name is the live read, not a stub', async () => {
+    request.mockResolvedValue({ mySignIns: { signIns: [], hasEmail: false, connectable: [] }, serverInfo: { signInPages: [] } });
+    await (await source(true, 'nonsense')).read('t');
+    expect(request).toHaveBeenCalledTimes(1);
   });
 });
 
 /** amalit-portal#3702: the live source reads `mySignIns` and `serverInfo.signInPages` in one request, as the signed-in person. */
 describe('the live source', () => {
-  const request = vi.fn();
   const live = async () => {
     vi.resetModules();
     vi.stubEnv('NODE_ENV', 'production');
     vi.stubEnv('SIGN_IN_STUB', '');
-    vi.doMock('$lib/server/api', () => ({ gqlClient: (token: string) => ({ request: (...a: unknown[]) => request(token, ...a) }) }));
     return (await import('./sign-in-source')).signInSource();
   };
   const ANSWER = {
@@ -44,7 +51,7 @@ describe('the live source', () => {
       { provider: 'GITHUB', connectUrl: null, disconnectUrl: 'https://s.test/d/github' },
     ] },
   };
-  afterEach(() => { request.mockReset(); vi.doUnmock('$lib/server/api'); });
+  afterEach(() => { request.mockReset(); });
 
   it('asks once, with the session token, for the sign-ins and the page addresses', async () => {
     request.mockResolvedValue(ANSWER);

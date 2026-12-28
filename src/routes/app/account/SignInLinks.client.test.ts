@@ -99,7 +99,7 @@ describe('coming back from a server page', () => {
     expect(mount({ mine: mine(), result: 'last_way_in' }).querySelector('[role="alert"]')).not.toBeNull();
   });
   it('names the provider the server page returned', () => {
-    const root = mount({ mine: mine(), result: 'provider_account_taken', provider: 'GOOGLE' });
+    const root = mount({ mine: mine(), result: 'provider_account_taken', resultProvider: 'GOOGLE' });
     expect(root.querySelector('[data-testid="sign-in-result"]')!.textContent).toContain('This Google account already signs in');
   });
   it('a connected result is a status, not an alert', () => {
