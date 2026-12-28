@@ -15,6 +15,7 @@
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import DataTable from '$lib/components/table/DataTable.svelte';
   import Urn from '$lib/components/Urn.svelte';
+  import { cellText, cellTitle } from '$lib/empty-cell';
   import { createSvelteTable } from '$lib/table/createSvelteTable.svelte';
   import type { PortalColumnDef } from '$lib/table/features';
   import { APPROVAL_LABELS, type BulkRow, type RowOutcome } from '$lib/boot-bulk';
@@ -240,7 +241,7 @@
               <span class="text-xs" data-testid="boot-bulk-result" data-state={outcomes.get(r.key)!.state}>{outcomes.get(r.key)!.text}</span>
             {/if}
           {:else}
-            <div class="truncate">{cell.getValue() ?? ''}</div>
+            <div class="truncate" title={cellTitle(cell.getValue())}>{cellText(cell.getValue())}</div>
           {/if}
         {/snippet}
       </DataTable>
