@@ -128,6 +128,11 @@ describe('a link definition no link refers to is shown, wherever it sits', () =>
     expect(html).toContain('<a href="https://example.com/b">b</a>');
   });
 
+  it('not when the only reference is inside an image\'s alt text: the image shows as text, so the definition must too', () => {
+    const html = show('![alt [i]](http://p.example/p.png)\n\n[i]: http://x.example "IMAGEALT"');
+    expect(html).toContain('IMAGEALT');
+  });
+
   it('matches a label without regard to case or spacing', () => {
     const html = show('see [Some  Label]\n\n[some label]: https://example.com/s');
     expect(html).toContain('<a href="https://example.com/s">');

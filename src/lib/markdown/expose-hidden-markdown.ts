@@ -18,8 +18,12 @@ const keyOf = (label: string): string => label.toLowerCase().replace(/\s+/g, ' '
 /** The definitions a link (not an image: it is shown as text) refers to, as `[text][label]`, `[label][]` or `[label]`. */
 function labelsLinkedTo(renderer: Marked, source: string): Set<string> {
   const used = new Set<string>();
+  // An image is shown as the text written, so a `[label]` inside its alt text is text too, not a use. The walk meets
+  // the image before what is inside it.
+  const insideAnImage = new Set<Token>();
   renderer.walkTokens(renderer.lexer(source), (token: Token) => {
-    if (token.type !== 'link') return;
+    if (token.type === 'image') renderer.walkTokens((token as Tokens.Image).tokens ?? [], (inner: Token) => void insideAnImage.add(inner));
+    if (token.type !== 'link' || insideAnImage.has(token)) return;
     const raw = (token as Tokens.Link).raw;
     // An inline link carries its address, an autolink starts with `<` or a bare address: only a reference has none.
     if (!raw.startsWith('[') || /\]\([\s\S]*\)$/.test(raw)) return;
