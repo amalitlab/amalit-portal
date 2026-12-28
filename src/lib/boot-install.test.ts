@@ -41,7 +41,7 @@ describe('portal#1754 the own-property lookup keeps the legitimate copy', () => 
   });
 });
 describe('all typed compile refusals', () => {
-  it.each(['BOOT_PROMPT_COMPILE_NOT_PERMITTED', 'BOOT_PROMPT_TARGET_RETIRED', 'BOOT_PROMPT_NO_SOURCE', 'BOOT_PROMPT_SOURCE_INVALID', 'BOOT_PROMPT_NODE_TYPE', 'BOOT_PROMPT_GRANT_REQUIRED', 'BOOT_PROMPT_COMPILE_LIMIT_EXCEEDED', ...['MALFORMED', 'UNAVAILABLE', 'RETIRED', 'REVISION_UNAVAILABLE', 'SOURCE_DISALLOWED', 'CYCLE', 'TOO_DEEP'].map(tail => `BOOT_PROMPT_INCLUDE_${tail}`)])('%s is fixed copy with no target leak', code => {
+  it.each(['BOOT_PROMPT_COMPILE_NOT_PERMITTED', 'BOOT_PROMPT_TARGET_RETIRED', 'BOOT_PROMPT_NO_SOURCE', 'BOOT_PROMPT_SOURCE_INVALID', 'BOOT_PROMPT_NODE_TYPE', 'BOOT_PROMPT_GRANT_REQUIRED', 'BOOT_PROMPT_COMPILE_LIMIT_EXCEEDED', ...['MALFORMED', 'UNAVAILABLE', 'RETIRED', 'REVISION_UNAVAILABLE', 'SOURCE_DISALLOWED', 'CYCLE', 'TOO_DEEP', 'LITERAL_TEMPLATE'].map(tail => `BOOT_PROMPT_INCLUDE_${tail}`)])('%s is fixed copy with no target leak', code => {
     for (const level of ['App', 'worker'] as const) {
       const text = compileRefusalText(code, 12, undefined, level);
       expect(text).toContain('Nothing changed.');
