@@ -288,3 +288,39 @@ describe('portal#3690 (5) an empty-string handle is no handle', () => {
     expect(await run({ ...good, confirm: '' })).toMatchObject({ status: 400 });
   });
 });
+
+describe('9. the admin\'s own row offers no deletion (QAHZ a: self-deletion stays at /app/account)', () => {
+  const OWN = { ...TARGET, id: 'admin-1', handle: 'root', urn: 'hrn:user:root' };
+  const load = async (user: { id: string; roles: string[] } | null, search = '') => {
+    const l = (await import('./+page.server')).load as (e: unknown) => Promise<Record<string, unknown>>;
+    return l({ params: { id: 'admin-1' }, locals: { user, token: 'tok' }, url: new URL(`http://localhost/app/user/admin-1${search}`) });
+  };
+  beforeEach(() => {
+    profile = { user: OWN };
+    mockRequest.mockImplementation(async (q: string) => (q === USER_PROFILE_QUERY ? profile : q === ADMIN_DELETE_USER_MUTATION ? mutation() : { heldWorkers: { items: [], total: 0 } }));
+  });
+  it('the loader does not offer the action on the admin\'s own account, nor arm it from the return URL', async () => {
+    expect(await load(ADMIN)).toMatchObject({ canAdminDelete: false, reauthDelete: false });
+    expect((await load(ADMIN, '?reauth=delete')).reauthDelete).toBe(false);
+  });
+  it('another account is still offered it (the pin is about the own row, not the view)', async () => {
+    profile = { user: TARGET };
+    const l = (await import('./+page.server')).load as (e: unknown) => Promise<Record<string, unknown>>;
+    expect((await l({ params: { id: 'user-9' }, locals: { user: ADMIN, token: 'tok' }, url: new URL('http://localhost/app/user/user-9') })).canAdminDelete).toBe(true);
+  });
+  it('a forged post for the own row is refused before anything is sent, and points at the account page', async () => {
+    const r = await run({ reason: 'x', confirm: 'root', userId: 'admin-1' }, ADMIN, 'admin-1');
+    expect(r).toMatchObject({ status: 403 });
+    expect(r.data.adminDelete.error).toContain('/app/account');
+    expect(calls(ADMIN_DELETE_USER_MUTATION)).toHaveLength(0);
+  });
+  it('the refusal does not depend on the reason or the typed handle being right', async () => {
+    for (const fields of [{ reason: '', confirm: '', userId: '' }, { reason: 'abuse report 4411', confirm: 'root', userId: 'admin-1' }]) {
+      expect(await run(fields, ADMIN, 'admin-1')).toMatchObject({ status: 403 });
+    }
+    expect(calls(ADMIN_DELETE_USER_MUTATION)).toHaveLength(0);
+  });
+  it('a non-admin still gets the uniform 404 for the admin\'s row, not this refusal', async () => {
+    expect(await run(good, { id: 'u2', roles: [] }, 'admin-1')).toMatchObject({ status: 404 });
+  });
+});
