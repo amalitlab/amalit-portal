@@ -76,6 +76,7 @@
     // #1470 + portal#1528: reset Turnstile after any submit, and SAY when the
     // submit failed before an ActionResult came back (edge page, network, CSRF).
     onSubmit: emailFailure.onSubmit,
+    onResult: emailFailure.onResult,
     onUpdated: emailFailure.onUpdated,
     onError: emailFailure.onError,
   });

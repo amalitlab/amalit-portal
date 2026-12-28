@@ -1,3 +1,4 @@
+import { redirect as kitRedirect } from '@sveltejs/kit';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { expectDistinctFormIds } from '$lib/test/expectDistinctFormIds';
 import { Kind, parse, type SelectionSetNode } from 'graphql';
@@ -139,7 +140,22 @@ describe('invite sendEmail action Turnstile token (#1470)', () => {
   });
 });
 
+/** What the helper throws: kit's own redirect. */
+function redirect(status: 303): unknown {
+  try {
+    kitRedirect(status, 'https://api.example.test/auth/email/code');
+  } catch (e) {
+    return e;
+  }
+}
+
 describe('invite sendEmail action', () => {
+  // The helper throws a redirect for the store reviewers' address; swallowing it would say "check your email".
+  it('lets the redirect to the code page through', async () => {
+    mockStartBoundMagicLink.mockRejectedValueOnce(redirect(303));
+    await expect(runSendEmail({ email: 'review@example.test' })).rejects.toMatchObject({ status: 303, location: 'https://api.example.test/auth/email/code' });
+  });
+
   it('rejects an empty email before starting the magic-link flow', async () => {
     const result = await runSendEmail({ email: '' });
 

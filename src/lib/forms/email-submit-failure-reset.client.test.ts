@@ -26,3 +26,24 @@ describe('emailSubmitFailure resets the bot check after every answered submit', 
     expect(resetCheck).not.toHaveBeenCalled();
   });
 });
+
+describe('emailSubmitFailure leaves the portal itself for another origin', () => {
+  const run = (result: { type: string; location?: string }) => {
+    const cancel = vi.fn();
+    const go = vi.fn();
+    emailSubmitFailure({ providers: [], resetCheck: vi.fn() }).onResult({ result, cancel }, go);
+    return { cancel, go };
+  };
+
+  it('goes to the address it was given and stops kit from following it', () => {
+    const { cancel, go } = run({ type: 'redirect', location: 'https://api.example.test/auth/email/code?client_state=n' });
+    expect(go).toHaveBeenCalledExactlyOnceWith('https://api.example.test/auth/email/code?client_state=n');
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([{ type: 'redirect', location: '/app/dashboard' }, { type: 'success' }, { type: 'failure' }])('leaves %j alone', (result) => {
+    const { cancel, go } = run(result);
+    expect(go).not.toHaveBeenCalled();
+    expect(cancel).not.toHaveBeenCalled();
+  });
+});
