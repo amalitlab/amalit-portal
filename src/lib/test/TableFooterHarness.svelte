@@ -10,6 +10,8 @@
   import { createSvelteTable } from '$lib/table/createSvelteTable.svelte';
   import type { PortalColumnDef } from '$lib/table/features';
 
+  let { pageSize = 20 }: { pageSize?: number } = $props();
+
   interface Row { id: string; name: string }
   const rows: Row[] = Array.from({ length: 25 }, (_, i) => ({ id: `r${i}`, name: `Row ${i}` }));
   const columns: PortalColumnDef<Row>[] = [
@@ -21,7 +23,7 @@
     data: rows,
     columns,
     // The Apps tab's page size (20), so 25 rows paginate the same way.
-    initialState: { pagination: { pageIndex: 0, pageSize: 20 } },
+    initialState: { pagination: { pageIndex: 0, pageSize } },
   });
   let globalFilter = $state('');
 </script>
