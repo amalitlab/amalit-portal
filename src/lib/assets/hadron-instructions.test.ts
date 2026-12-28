@@ -1,6 +1,6 @@
 /**
  * #986: the agent instructions the App page hands out must describe the hosted
- * MCP's real `hadron_start_session`. The asset said it took
+ * MCP's real `amalit_start_session`. The asset said it took
  * `(level: basic/guided/learn)`: the hosted tool has no `level` argument (levels
  * live only in hadron-client's `.hadron/config.json`), so an agent passed an
  * argument the server ignores and believed it had set a guided level.
@@ -12,7 +12,7 @@ import instructions from './hadron-instructions.md?raw';
 // no arguments, which the no-level check above already covers.)
 const startSessionRows = instructions
   .split('\n')
-  .filter((l) => l.startsWith('| `hadron_start_session`'));
+  .filter((l) => l.startsWith('| `amalit_start_session`'));
 
 describe('hadron-instructions.md (#986)', () => {
   it('claims no level argument anywhere', () => {
@@ -37,9 +37,9 @@ describe('hadron-instructions.md sends team workers to the CLI (#1496)', () => {
   const sentences = instructions.split(/(?<=[.!?])\s+|\n\s*\n/);
 
   it('keeps the session tools an agent still has', () => {
-    expect(instructions).toMatch(/`hadron_start_session`/);
-    expect(instructions).toMatch(/`hadron_whoami`/);
-    expect(instructions).toMatch(/`hadron_end_session`/);
+    expect(instructions).toMatch(/`amalit_start_session`/);
+    expect(instructions).toMatch(/`amalit_whoami`/);
+    expect(instructions).toMatch(/`amalit_end_session`/);
   });
 
   it('drops the worker resume claim', () => {
