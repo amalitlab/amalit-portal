@@ -11,9 +11,24 @@ import { HOSTED_MCP_TOOLS } from './hosted-mcp-tools';
 
 const named = [...new Set(instructions.match(/\b(?:hadron|amalit)_[a-z_]+\b/g) ?? [])];
 
+// portal#3717: the floor under `named` is what the instructions teach, not a constant. The tool tables list one tool per row, and the
+// tools an agent must be taught to start, recover, read and write are pinned here, so a dropped row fails the check instead of
+// still clearing an arbitrary "more than five".
+const TAUGHT: readonly string[] = [
+  'amalit_start_session', 'amalit_whoami', 'amalit_end_session',
+  'amalit_get_node', 'amalit_get_next_node', 'amalit_find_nodes', 'amalit_list_nodes', 'amalit_set_active_memory',
+  'amalit_create_node', 'amalit_create_parent_node', 'amalit_update_node', 'amalit_move_node',
+];
+const tableTools = instructions
+  .split('\n')
+  .map((l) => /^\|\s*`((?:hadron|amalit)_[a-z_]+)`/.exec(l)?.[1])
+  .filter((n): n is string => !!n);
+
 describe('hadron-instructions.md names only registered MCP tools (#1116)', () => {
-  it('names some tools at all, so the check below is not vacuous', () => {
-    expect(named.length).toBeGreaterThan(5);
+  it('names every tool it teaches, and at least as many as its tables have rows', () => {
+    expect(tableTools.length).toBeGreaterThanOrEqual(TAUGHT.length);
+    expect(named.length).toBeGreaterThanOrEqual(tableTools.length);
+    expect(TAUGHT.filter((n) => !named.includes(n))).toEqual([]);
   });
 
   it('every tool it names is registered on the server', () => {
@@ -22,8 +37,8 @@ describe('hadron-instructions.md names only registered MCP tools (#1116)', () =>
 
   // portal#3556 item 3: the server registers amalit_* from amalit-server#4534 step 4; a hadron_* name is only a translated alias.
   it('names every tool by its amalit_* spelling, never the hadron_* alias', () => {
-    // `named` reads both prefixes, so a hadron_* name left in the text is found, not skipped; the count keeps `every` from being vacuous.
-    expect(named.length).toBeGreaterThan(5);
+    // `named` reads both prefixes, so a hadron_* name left in the text is found, not skipped; the floor keeps `every` from being vacuous.
+    expect(named.length).toBeGreaterThanOrEqual(TAUGHT.length);
     expect(named.filter((n) => n.startsWith('hadron_'))).toEqual([]);
     expect(named.every((n) => n.startsWith('amalit_'))).toBe(true);
   });
