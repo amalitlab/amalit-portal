@@ -154,6 +154,17 @@ describe('the Parts view', () => {
     expect(m.target.querySelector('[data-testid=boot-bulk-row]')).not.toBeNull();
   });
 
+  it('Close closes the view when the form answer is a plain object, as SvelteKit passes it (QA: a $state copy of it never equals the original)', async () => {
+    // Not through reactiveProps: that wraps the answer in a proxy already, which hid this once.
+    const plain = { parts: { state: 'none', nodeId: 'na' } };
+    const m = mountComponent(Page as never, { data: { rows: [row('a')], complete: true, signing: false, signedNodes: {}, maxSelected: 100, changesServed: true, changes: { na: 'changed' } }, form: plain } as never);
+    mounted.push(m); await tick(4);
+    expect(m.target.querySelector('[data-testid=boot-bulk-parts]')).not.toBeNull();
+    (m.target.querySelector('[data-testid=boot-bulk-parts-close]') as HTMLElement).click();
+    flushSync(); await tick(3);
+    expect(m.target.querySelector('[data-testid=boot-bulk-parts]')).toBeNull();
+  });
+
   it.each([
     ['none', 'boot-bulk-parts-none', 'The server has no parts to show for this prompt.'],
     ['too-large', 'boot-bulk-parts-too-large', 'too many parts to list here'],

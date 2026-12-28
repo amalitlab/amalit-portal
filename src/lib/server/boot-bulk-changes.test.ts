@@ -122,6 +122,13 @@ describe('readRowChanges: a server without the field, and a read that fails', ()
     expect(calls).toHaveLength(1);
   });
 
+  it('an error with no GraphQL code or message at all (a dropped connection) is a failed read, never "not served"', async () => {
+    answer = () => Object.assign(new Error(''), { response: { status: 502 } });
+    const r = await readRowChanges(client, ['n1']);
+    expect(r.served).toBe(true);
+    expect(r.changes.get('n1')).toBe('unknown');
+  });
+
   it('a validation failure that does not name the field is a failed read, not "not served"', async () => {
     answer = () => gqlError('GRAPHQL_VALIDATION_FAILED', 'Variable "$nodeRefs" got invalid value');
     const r = await readRowChanges(client, ['n1']);
@@ -220,6 +227,15 @@ describe('readPartsOf', () => {
     expect((await readPartsOf(client, 'n1')).view).toEqual({ state: 'failed', nodeId: 'n1' });
     answer = (refs) => [{ nodeId: refs[0], revNo: 1, change: 'CHANGED' }];
     expect((await readPartsOf(client, 'n1')).view).toEqual({ state: 'failed', nodeId: 'n1' });
+  });
+
+  it('a part with a kind or parent the page cannot read is a failed read too, not coerced', async () => {
+    answer = (refs) => [{ nodeId: refs[0], revNo: 1, change: 'CHANGED', parts: [{ order: 0, parent: null, kind: 7, nodeId: 'p0', revNo: 1, change: 'CHANGED' }] }];
+    expect((await readPartsOf(client, 'n1')).view.state).toBe('failed');
+    answer = (refs) => [{ nodeId: refs[0], revNo: 1, change: 'CHANGED', parts: [{ order: 0, parent: 'zero', kind: 'source', nodeId: 'p0', revNo: 1, change: 'CHANGED' }] }];
+    expect((await readPartsOf(client, 'n1')).view.state).toBe('failed');
+    answer = (refs) => [{ nodeId: refs[0], revNo: 1, change: 'CHANGED', parts: [{ order: 0, kind: 'source', nodeId: 'p0', revNo: 1, change: 'CHANGED' }] }];
+    expect((await readPartsOf(client, 'n1')).view.state).toBe('parts');
   });
 
   it('a revision the server did not give stays null, never 0', async () => {

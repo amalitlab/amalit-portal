@@ -507,7 +507,7 @@ export async function readPartsOf(client: BulkClient, nodeId: string): Promise<{
 
   type RawPart = { order?: unknown; parent?: unknown; kind?: unknown; nodeId?: unknown; revNo?: unknown; change?: unknown };
   // An answer the page cannot read whole is a failed read, never a shorter list of parts: a dropped part could have been the changed one.
-  if (!Array.isArray(entry.parts) || (entry.parts as RawPart[]).some((p) => !p || typeof p.order !== 'number' || typeof p.nodeId !== 'string')) {
+  if (!Array.isArray(entry.parts) || (entry.parts as RawPart[]).some((p) => !p || typeof p.order !== 'number' || typeof p.nodeId !== 'string' || typeof p.kind !== 'string' || (p.parent != null && typeof p.parent !== 'number'))) {
     return { served: true, view: { state: 'failed', nodeId } };
   }
   const raw = entry.parts as RawPart[];
@@ -527,7 +527,7 @@ export async function readPartsOf(client: BulkClient, nodeId: string): Promise<{
     .map((p) => ({
       order: p.order as number,
       parent: typeof p.parent === 'number' ? p.parent : null,
-      kind: typeof p.kind === 'string' ? p.kind : '',
+      kind: p.kind as string,
       revNo: typeof p.revNo === 'number' ? p.revNo : null,
       change: partChangeOf(typeof p.change === 'string' ? p.change : null),
       node: nodes.get(p.nodeId as string) ?? null,

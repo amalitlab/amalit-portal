@@ -45,7 +45,8 @@
   // A row left out is not asked about, so it has no value even if an entry for its id were present.
   const changeOf = (r: BulkRow): PartChange | null => (r.compiled && !r.leftOut ? (changes[r.compiled.id] ?? null) : null);
   const partsAnswer = $derived((form as { parts?: PartsView } | null)?.parts ?? null);
-  let closedParts = $state<PartsView | null>(null);
+  // Raw on purpose: a deep $state would store a proxy of the answer, which never equals the answer it was copied from.
+  let closedParts = $state.raw<PartsView | null>(null);
   const partsView = $derived(partsAnswer && partsAnswer !== closedParts ? partsAnswer : null);
   const partsOwner = $derived(partsView ? rows.find((r) => r.compiled?.id === partsView.nodeId) ?? null : null);
   let partsHeading = $state<HTMLElement | null>(null);

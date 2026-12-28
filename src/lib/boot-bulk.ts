@@ -138,8 +138,7 @@ export interface PartState {
   /** The `order` of the part that includes this one; null for a top-level part. */
   parent: number | null;
   kind: string;
-  /** No node id: the page never needs it, and a part the person cannot read should not hand its id to the browser. */
-  /** Null when the server gave none: the page shows no revision rather than inventing one. */
+  /** There is no node id here on purpose: the page never needs it, and a part the person cannot read should not hand its id to the browser. Null revision: the server gave none, and the page shows none rather than inventing one. */
   revNo: number | null;
   change: PartChange;
   /** What the page itself read for this part's node; absent when it could not read it (the server says nothing more about those). */
