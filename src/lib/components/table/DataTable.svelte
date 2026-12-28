@@ -244,6 +244,13 @@
   const phoneEndColumnWidth = $derived(endColumn ? PHONE_END_COLUMN_PX : undefined);
 
   const pageSize = $derived(table.atoms.pagination.get().pageSize);
+  // portal#3718: a `<select>` whose value matches none of its options shows an empty box, so the size the table is on is always one of
+  // them. Many tables open at 25, 5 or 200, which the usual sizes do not include. The size the table opened at stays offered after
+  // another is picked, so the person can go back to it. Only a real count is offered, never 0, NaN or a show-all sentinel.
+  const openedAt = untrack(() => pageSize);
+  const pageSizeOptions = $derived(
+    [...new Set([10, 20, 50, 100, openedAt, pageSize])].filter((n) => Number.isFinite(n) && n > 0).sort((a, b) => a - b),
+  );
   const pageIndex = $derived(table.atoms.pagination.get().pageIndex);
   const pageCount = $derived(table.getPageCount());
 
@@ -386,7 +393,7 @@
     {#if showPageSize}<select value={pageSize} onchange={(e) => table.setPageSize(Number((e.target as HTMLSelectElement).value))}
       aria-label={tableStrings.rowsPerPage()}
       class="rounded-lg border border-zinc-300 !bg-zinc-100 px-2 py-1.5 text-sm text-zinc-900 dark:border-zinc-700 dark:!bg-zinc-800 dark:text-white">
-      {#each [10, 20, 50, 100] as size}
+      {#each pageSizeOptions as size (size)}
         <option value={size}>{tableStrings.perPage(size)}</option>
       {/each}
     </select>{/if}
