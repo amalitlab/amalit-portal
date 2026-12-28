@@ -146,6 +146,17 @@ describe('a link definition no link refers to is shown, wherever it sits', () =>
     expect(html).toContain('UNUSED');
   });
 
+  it('several unused definitions in a row all show, not only the first', () => {
+    const html = show('x\n\n[a]: https://a.example "ONE"\n[b]: https://b.example "TWO"\n[c]: https://c.example "THREE"\n');
+    for (const word of ['ONE', 'TWO', 'THREE']) expect(html).toContain(word);
+  });
+
+  it('an unused definition whose title is HTML shows it as text', () => {
+    const html = show('x\n\n[a]: https://a.example "<script>alert(1)</script>"\n');
+    expect(html).toContain('&#60;script&#62;alert(1)&#60;/script&#62;');
+    expect(html).not.toMatch(/<script/i);
+  });
+
   it('matches a label without regard to case or spacing', () => {
     const html = show('see [Some  Label]\n\n[some label]: https://example.com/s');
     expect(html).toContain('<a href="https://example.com/s">');
