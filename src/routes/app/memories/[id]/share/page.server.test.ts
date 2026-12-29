@@ -68,6 +68,20 @@ function formOf(result: unknown) {
 }
 
 describe('share load()', () => {
+  // portal#3737 (blind P2): the page's Share note is keyed on `isEncrypted`, and the render tests inject it, so
+  // these two pin the loader half: the query asks for it and the loader hands it through untouched.
+  it('hands the memory\'s isEncrypted through to the page data', async () => {
+    mockRequest.mockResolvedValueOnce({ memory: memory({ shares: [], isEncrypted: true }) });
+    const { load } = await importMod();
+    const res = (await load(loadEv())) as { shareMemory: { isEncrypted: boolean } };
+    expect(res.shareMemory.isEncrypted).toBe(true);
+  });
+
+  it('the share query selects isEncrypted on the memory', async () => {
+    const q = await import('$lib/server/queries');
+    expect(q.MEMORY_SHARES_QUERY).toMatch(/memory\(ref: \$ref\) \{[^}]*\bisEncrypted\b/s);
+  });
+
   it('returns the shares the server gave it', async () => {
     mockRequest.mockResolvedValueOnce({ memory: memory({ shares: [share()] }) });
     const { load } = await importMod();

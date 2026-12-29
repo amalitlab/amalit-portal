@@ -347,9 +347,11 @@
       <!-- Shown rather than hiding the tab, so the reason has somewhere to
            live. `shareable` is the server's derived signal (#766) — the portal
            does not re-derive it from `class`, which would go stale the moment
-           the server widened the rule. `class` only picks the wording. -->
+           the server widened the rule. `class` and `isEncrypted` only pick the wording. -->
       <div class="rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
-        {#if memory.class === 'private'}
+        {#if memory.isEncrypted}
+          {t('memory-share.not-shareable-encrypted', 'This memory is encrypted, so it cannot be shared with individual people.')}
+        {:else if memory.class === 'private'}
           {t('memory-share.not-shareable-private', 'Private memories cannot be shared.')}
         {:else}
           {t(

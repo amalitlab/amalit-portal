@@ -77,6 +77,10 @@ export function terminalReasonLabel(reason: string): string {
     case 'draft_held': return t('worker.terminal.reason.draft-held', 'Draft typed, message held');
     case 'multiple_terminals': return t('worker.terminal.reason.multiple-terminals', 'More than one terminal found');
     case 'no_screen': return t('worker.terminal.reason.no-screen', 'No screen to read');
+    case 'account_mismatch': return t('worker.terminal.reason.account-mismatch', 'Signed in to a different account');
+    case 'login_required': return t('worker.terminal.reason.login-required', 'Waiting at a login screen');
+    case 'permission_prompt': return t('worker.terminal.reason.permission-prompt', 'Waiting for a permission answer');
+    case 'trust_folder': return t('worker.terminal.reason.trust-folder', 'Waiting for a folder trust answer');
     // The refreshed schema added it (hadron-cli#3880): a hold, not a fault, so the label says what is held and why, not that something broke.
     case 'plan_mode': return t('worker.terminal.reason.plan-mode', 'In plan mode, messages held');
     default: return t('worker.terminal.reason.unknown', 'Other reason');

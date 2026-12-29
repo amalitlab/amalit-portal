@@ -51,6 +51,8 @@ type ShareMemory = {
   urn: string;
   class: string | null;
   userId: string | null;
+  /** `Memory.isEncrypted`: only picks the wording of the not-shareable note; `shareable` stays the signal. */
+  isEncrypted: boolean;
   shareable: boolean;
   /** `Memory.canSeeShares` (#2927): the server's answer to "may this caller read the share list?". */
   canSeeShares: boolean;
