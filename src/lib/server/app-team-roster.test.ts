@@ -130,7 +130,7 @@ describe('terminal status (portal#1492)', () => {
       request: vi.fn(async (q: string, v?: Record<string, unknown>) => {
         if (q.includes('hostSetup') || q.includes('hostSweepRuns')) {
           if (hostFail) throw gqlErr('FORBIDDEN');
-          return q.includes('hostSetup') ? { hostSetup: { source: 'SERVER', assignments: [{ hostId: 'h1', workerId: 'w1' }] } } : { hostSweepRuns: [] };
+          return q.includes('hostSetup') ? { hostSetup: { source: 'SERVER', assignments: [{ hostId: 'h1', workerId: 'w1' }] } } : { hostSweepRunsPage: { total: 0 } };
         }
         return { teamRoster: { workers } };
       }),

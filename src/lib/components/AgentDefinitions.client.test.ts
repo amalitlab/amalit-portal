@@ -41,7 +41,7 @@ describe('Agent definition grids', () => {
 
 it('renders the contributor list refusal as readable feedback, separately from a successful empty list', async () => {
   const error = new ClientError({ status: 200, body: '{}', headers: new Headers(), errors: [new GraphQLError('AGENT_NOT_FOUND: Agent contributor-agent-id', { extensions: { code: 'AGENT_NOT_FOUND' } })] }, { query: 'query Fixture { __typename }' });
-  const request = vi.fn().mockResolvedValueOnce({ agent: { extendsAgentId: null } }).mockRejectedValueOnce(error).mockResolvedValueOnce({ agentProcessList: [] });
+  const request = vi.fn().mockResolvedValueOnce({ agent: { extendsAgentId: null } }).mockRejectedValueOnce(error).mockResolvedValueOnce({ agentProcessListPage: { items: [], total: 0, hasMore: false } });
   const result = await loadAgentInheritance({ request } as never, 'contributor-agent-id');
   const root = await mount({ agentId: 'contributor-agent-id', read: result.tasks });
   expect(root.querySelector('[role="alert"]')?.textContent).toBe('Tasks are unavailable. The Agent may be unavailable or you may not have access to its task list.');

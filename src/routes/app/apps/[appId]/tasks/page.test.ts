@@ -546,7 +546,7 @@ describe('task handles', () => {
     expect(support).toContain('Viewing as Mike: changes are switched off in a support session.');
   });
 
-  // portal#1414 (gate: Xanthos 6512531270): the server answers agentTaskTree(AT0) with
+  // portal#1414 (gate: Xanthos 6512531270): the server answers agentTaskTreePage(AT0) with
   // null by design (AT0 is not a tree root). That is neutral on AT0 only; any other
   // null (a race with deletion or revoked access) and any failed read keep the alert.
   const subtasks = (html: string) => html.slice(html.indexOf('id="subtasks"'), html.indexOf('</section>', html.indexOf('id="subtasks"')));

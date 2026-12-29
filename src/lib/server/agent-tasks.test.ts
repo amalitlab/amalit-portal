@@ -5,7 +5,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GraphQLClient } from 'graphql-request';
-import { AGENT_TASK_DETAIL_QUERY, APP_PEOPLE_QUERY, AGENT_ALARMS_QUERY, AGENT_ALARMS_IN_EFFECT_QUERY, AGENT_TASK_ANCESTOR_QUERY, AGENT_TASK_EVENTS_QUERY, AGENT_TASK_REF_QUERY, AGENT_TASKS_BOARD_QUERY, TASK_ALARMS_IN_EFFECT_QUERY, PULL_REQUEST_READINESS_QUERY, TASK_REVIEW_EVENTS_QUERY, TEAM_ROSTER_QUERY, TEAM_ROSTER_PEOPLE_QUERY } from '$lib/server/queries';
+import { AGENT_TASK_TREE_QUERY, AGENT_TASK_DETAIL_QUERY, APP_PEOPLE_QUERY, AGENT_ALARMS_QUERY, AGENT_ALARMS_IN_EFFECT_QUERY, AGENT_TASK_ANCESTOR_QUERY, AGENT_TASK_EVENTS_QUERY, AGENT_TASK_REF_QUERY, AGENT_TASKS_BOARD_QUERY, TASK_ALARMS_IN_EFFECT_QUERY, PULL_REQUEST_READINESS_QUERY, TASK_REVIEW_EVENTS_QUERY, TEAM_ROSTER_QUERY, TEAM_ROSTER_PEOPLE_QUERY } from '$lib/server/queries';
 import { loadWriteCandidates, ALARMS_PAGE_SIZE, BOARD_PAGE_SIZE, HISTORY_LIMIT, loadAlarms, loadAncestors, loadBoard, loadHistory, loadReview, loadRoster, loadTree, loadTaskAlarmsInEffect, TASK_ALARMS_PAGE_SIZE, TASK_ALARMS_MAX_PAGES, hydrateTaskRefs, canonicalTaskId, HYDRATE_CONCURRENCY } from './agent-tasks';
 import { selectsFieldPath } from '$lib/test/graphql-selection';
 
@@ -116,10 +116,50 @@ describe('loadBoard', () => {
   });
 });
 
-describe('loadTree', () => {
+describe('loadTree (portal#3735: agentTaskTreePage)', () => {
+  /** A server holding a tree of `n` tasks below the root: the root first, then the rest in the page's own order. */
+  const serveTree = (n: number) =>
+    request.mockImplementation(async (_q: string, v: { limit: number; offset: number }) => {
+      const take = Math.min(v.limit, Math.max(0, n - v.offset));
+      const items = Array.from({ length: take }, (_, i) => ({ id: v.offset + i === 0 ? 't1' : `s${v.offset + i}`, parentTaskId: v.offset + i === 0 ? null : 't1' }));
+      return { agentTaskTreePage: { items, total: n, hasMore: v.offset + take < n } };
+    });
+
   it('null from the server is a missing root, not a failure', async () => {
-    request.mockResolvedValueOnce({ agentTaskTree: null });
+    request.mockResolvedValueOnce({ agentTaskTreePage: null });
     expect(await loadTree(client, 't1')).toEqual({ kind: 'ok', value: null });
+  });
+
+  it('reads the page field, with the real total, at the page cap', async () => {
+    serveTree(3);
+    await loadTree(client, 't1');
+    expect(AGENT_TASK_TREE_QUERY).toContain('agentTaskTreePage(root: $root, limit: $limit, offset: $offset)');
+    expect(AGENT_TASK_TREE_QUERY).not.toMatch(/agentTaskTree\(/);
+    expect(AGENT_TASK_TREE_QUERY).toMatch(/items\s*{\s*\.\.\.AgentTaskRowFields/);
+    expect(request.mock.calls[0]).toEqual([AGENT_TASK_TREE_QUERY, { root: 't1', limit: 200, offset: 0 }]);
+  });
+
+  // The acceptance of #3735: the old field cut a tree at 1000; the page reaches every task.
+  it.each([[1], [201], [1000], [1001], [2400]])('a tree of %i tasks renders fully, root first', async (n) => {
+    serveTree(n);
+    const r = await loadTree(client, 't1');
+    expect(r.kind).toBe('ok');
+    const rows = r.kind === 'ok' && r.value ? r.value.rows : [];
+    expect(rows).toHaveLength(n);
+    expect(rows[0].id).toBe('t1');
+    expect(r.kind === 'ok' && r.value).not.toHaveProperty('capped');
+    expect(new Set(rows.map((x) => x.id)).size).toBe(n);
+  });
+
+  it('a page that fails is a failed read, never a shorter tree', async () => {
+    request.mockResolvedValueOnce({ agentTaskTreePage: { items: Array.from({ length: 200 }, (_, i) => ({ id: `s${i}`, parentTaskId: 't1' })), total: 450, hasMore: true } });
+    request.mockRejectedValueOnce(new Error('ECONNREFUSED'));
+    expect(await loadTree(client, 't1')).toEqual({ kind: 'failed' });
+  });
+
+  it('a refused read is the same answer the old field gave', async () => {
+    request.mockRejectedValueOnce(gqlError('APP_NOT_FOUND'));
+    expect(await loadTree(client, 't1')).toEqual({ kind: 'not-participant' });
   });
 });
 

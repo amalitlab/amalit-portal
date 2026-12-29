@@ -364,7 +364,7 @@ describe('task loader', () => {
     request.mockImplementation(async (q: string) => {
       if (q === AGENT_TASKS_APP_QUERY) return { app };
       if (q === AGENT_TASK_DETAIL_QUERY) return { agentTask: detail({ properties: own }) };
-      if (q === AGENT_TASK_TREE_QUERY) return { agentTaskTree: [detail()] };
+      if (q === AGENT_TASK_TREE_QUERY) return { agentTaskTreePage: { items: [detail()], total: 1, hasMore: false } };
       if (q === AGENT_TASK_EVENTS_QUERY) return { agentTeamEvents: [] };
       return { agentTask: null };
     });
@@ -386,7 +386,7 @@ describe('task loader', () => {
     request.mockImplementation(async (q: string) => {
       if (q === AGENT_TASKS_APP_QUERY) return { app };
       if (q === AGENT_TASK_DETAIL_QUERY) return { agentTask: detail() };
-      if (q === AGENT_TASK_TREE_QUERY) return { agentTaskTree: [detail()] };
+      if (q === AGENT_TASK_TREE_QUERY) return { agentTaskTreePage: { items: [detail()], total: 1, hasMore: false } };
       if (q === AGENT_TASK_EVENTS_QUERY) throw new Error('down');
       throw new Error(`unexpected ${q.slice(0, 40)}`);
     });
@@ -472,7 +472,7 @@ describe('task loader: Review section (portal#1697)', () => {
     request.mockImplementation(async (q: string) => {
       if (q === AGENT_TASKS_APP_QUERY) return { app };
       if (q === AGENT_TASK_DETAIL_QUERY) return { agentTask: detail({ handle: 'AT3.405' }) };
-      if (q === AGENT_TASK_TREE_QUERY) return { agentTaskTree: [detail()] };
+      if (q === AGENT_TASK_TREE_QUERY) return { agentTaskTreePage: { items: [detail()], total: 1, hasMore: false } };
       if (q === AGENT_TASK_EVENTS_QUERY) return { agentTeamEvents: [] };
       if (q === TASK_REVIEW_EVENTS_QUERY) return { agentTeamEvents: [{ id: 'e1', type: 'pr.frozen', payload: { head: H } }] };
       if (q === PULL_REQUEST_READINESS_QUERY) return read();

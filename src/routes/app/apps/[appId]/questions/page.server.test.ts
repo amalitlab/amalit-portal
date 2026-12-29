@@ -25,7 +25,7 @@ function serve(over: Over = {}) {
   request.mockImplementation(async (q: string) => {
     if (q === AGENT_TASKS_APP_QUERY) { if (over.appError) throw over.appError; return { app }; }
     if (q === APP_QUESTIONS_QUERY) { if (over.questionsError) throw over.questionsError; return { questions: over.questions ?? { total: 0, items: [] } }; }
-    if (q === APP_QUESTION_LOGS_QUERY) { if (over.logsError) throw over.logsError; return { questionLogs: over.logs ?? [{ id: 'l1', urn: 'hrn:node:acme.com:team:questions', name: 'Questions', memoryId: 'm1', prefix: 'Q' }] }; }
+    if (q === APP_QUESTION_LOGS_QUERY) { if (over.logsError) throw over.logsError; const logs = (over.logs ?? [{ id: 'l1', urn: 'hrn:node:acme.com:team:questions', name: 'Questions', memoryId: 'm1', prefix: 'Q' }]) as unknown[]; return { questionLogsPage: { items: logs, total: logs.length, hasMore: false } }; }
     if (q === APP_MEMORY_SCOPE_QUERY) { if (over.scopeError) throw over.scopeError; return { appMemoryScope: { items: over.scope ?? [{ memoryId: 'm1', memoryUrn: 'hrn:mem:acme.com:m1', name: 'Team notes', class: 'app', viewerCanWrite: true, sources: [{ kind: 'APP_MEMORY', agentId: null }] }], total: 1 } }; }
     if (q === TEAM_ROSTER_QUERY) return { teamRoster: { workers: [] } };
     if (q === APP_PEOPLE_QUERY) return { app: { id: 'app-1', members: over.members === undefined ? [member('u1', 'Ada'), member('u2', 'Bob')] : over.members } };
@@ -223,11 +223,14 @@ describe('the assignee choices', () => {
 
 describe('the selection set', () => {
   it('pins the fields the page reads', () => {
-    expect(selectsFieldPath(APP_QUESTION_LOGS_QUERY, 'AppQuestionLogs', ['questionLogs', 'defaultDeciders', 'name'])).toBe(true);
-    expect(selectsFieldPath(APP_QUESTION_LOGS_QUERY, 'AppQuestionLogs', ['questionLogs', 'portalUrl'])).toBe(true);
+    expect(selectsFieldPath(APP_QUESTION_LOGS_QUERY, 'AppQuestionLogs', ['questionLogsPage', 'items', 'defaultDeciders', 'name'])).toBe(true);
+    expect(selectsFieldPath(APP_QUESTION_LOGS_QUERY, 'AppQuestionLogs', ['questionLogsPage', 'items', 'portalUrl'])).toBe(true);
     for (const path of ['questions.total', 'questions.items.portalUrl', 'questions.items.effectiveAssignee.name', 'questions.items.askedBy.worker.urn', 'questions.items.answer.key']) {
       expect(selectsFieldPath(APP_QUESTIONS_QUERY, 'AppQuestions', path.split('.')), path).toBe(true);
     }
-    expect(selectsFieldPath(APP_QUESTION_LOGS_QUERY, 'AppQuestionLogs', ['questionLogs', 'id'])).toBe(true);
+    expect(selectsFieldPath(APP_QUESTION_LOGS_QUERY, 'AppQuestionLogs', ['questionLogsPage', 'items', 'id'])).toBe(true);
+    // portal#3735: the page's own count and end marker, so a list over 200 is read to the end.
+    expect(selectsFieldPath(APP_QUESTION_LOGS_QUERY, 'AppQuestionLogs', ['questionLogsPage', 'total'])).toBe(true);
+    expect(selectsFieldPath(APP_QUESTION_LOGS_QUERY, 'AppQuestionLogs', ['questionLogsPage', 'hasMore'])).toBe(true);
   });
 });

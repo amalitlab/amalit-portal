@@ -43,7 +43,7 @@ beforeEach(() => {
     if (q === IMPERSONATED_IDENTITY_QUERY) return { me: { name: 'Ada', handle: null } };
     if (q === AGENT_TASKS_APP_QUERY) return { app };
     if (q === AGENT_TASK_DETAIL_QUERY) return { agentTask: task };
-    if (q === AGENT_TASK_TREE_QUERY) return { agentTaskTree: [{ id: 't1', parentTaskId: 'p1', status: 'STARTED' }] };
+    if (q === AGENT_TASK_TREE_QUERY) return { agentTaskTreePage: { items: [{ id: 't1', parentTaskId: 'p1', status: 'STARTED' }], total: 1, hasMore: false } };
     if (q === AGENT_TASK_ANCESTOR_QUERY) return { agentTask: { id: 'p1', handle: 'AT1', title: 'Parent', parentTaskId: null } };
     throw new Error('a deferred section read ran at first load');
   });

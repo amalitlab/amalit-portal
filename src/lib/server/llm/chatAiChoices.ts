@@ -52,3 +52,8 @@ export function chatAiChoiceOptions(
     unavailableReason: unavailableReason(row, configs),
   }));
 }
+
+/** portal#3735 — stub; the page read lands with the implementation commit. */
+export async function readChatAiConfigChoices(_client: { request: (...a: never[]) => Promise<unknown> }, _appRef: string): Promise<ChatAiChoiceRow[] | null> {
+  throw new Error('not implemented');
+}
