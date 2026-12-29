@@ -1950,6 +1950,22 @@ export const DELETE_MEMORY_MUTATION = /* GraphQL */ `
   mutation DeleteMemory($ref: ID!) { deleteMemory(ref: $ref) }
 `;
 
+
+// #3736 part 2: convert a plaintext private or personal memory to encrypted. One-way: there is no decryptMemory.
+//
+// The operation takes only the memory ref. The passphrase or data key travels beside it in the
+// x-amalit-memory-keys header, never as a field (hrn:node:hadronmemory.com:specs:cor:sec:040:04), and the server
+// counts it only when encryptMemory is the operation's sole root field, so this document must never grow a
+// second one. The selection is narrow because every node was just rewritten as ciphertext.
+export const ENCRYPT_MEMORY_MUTATION = /* GraphQL */ `
+  mutation EncryptMemory($memoryRef: ID!) {
+    encryptMemory(memoryRef: $memoryRef) {
+      id
+      isEncrypted
+    }
+  }
+`;
+
 // portal#1346: the "Vector index health" panel. validateMemory has NO check
 // filter: it runs every check over the whole memory and `limit` caps the
 // combined findings, so the portal keeps EMBED_FAILED client-side. Read-only,

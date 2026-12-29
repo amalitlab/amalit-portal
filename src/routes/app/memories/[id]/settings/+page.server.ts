@@ -5,12 +5,14 @@ import { message, setError, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
 import { fetchAllItems } from '$lib/server/paginate';
-import { extractGqlError, extractGqlErrorCode } from '$lib/gql-error';
+import { extractGqlError, extractGqlErrorCode, isDefiniteRefusal } from '$lib/gql-error';
+import { encryptMemoryStrings } from '$lib/i18n/encrypt-memory-strings';
 import { requireNonConsumer } from '$lib/server/guards';
 import { t } from '$lib/i18n/t';
 import {
   UPDATE_MEMORY_MUTATION,
   DELETE_MEMORY_MUTATION,
+  ENCRYPT_MEMORY_MUTATION,
   RETRY_FAILED_EMBEDDINGS_MUTATION,
   VALIDATE_MEMORY_QUERY,
   ORGANIZATIONS_QUERY,
@@ -30,6 +32,7 @@ import type { Memory, Organization } from '$lib/types';
 import type { Actions, PageServerLoad } from './$types';
 import {
   deleteMemorySchema,
+  encryptMemorySchema,
   memorySchemaSettingsSchema,
   marketplaceListingSchema,
   memorySettingsSchema,
@@ -46,12 +49,53 @@ const marketplaceListingFormAdapter = zod4(marketplaceListingSchema);
 const memorySchemaSettingsFormAdapter = zod4(memorySchemaSettingsSchema);
 const deleteMemoryFormAdapter = zod4(deleteMemorySchema);
 const retryFailedEmbeddingsFormAdapter = zod4(retryFailedEmbeddingsSchema);
+const encryptMemoryFormAdapter = zod4(encryptMemorySchema);
 type MemorySettingsForm = Infer<typeof memorySettingsSchema, 'zod4'>;
 type VectorIndexSettingsForm = Infer<typeof vectorIndexSettingsSchema, 'zod4'>;
 type MarketplaceListingForm = Infer<typeof marketplaceListingSchema, 'zod4'>;
 type MemorySchemaSettingsForm = Infer<typeof memorySchemaSettingsSchema, 'zod4'>;
 type DeleteMemoryForm = Infer<typeof deleteMemorySchema, 'zod4'>;
 type RetryFailedEmbeddingsForm = Infer<typeof retryFailedEmbeddingsSchema, 'zod4'>;
+type EncryptMemoryForm = Infer<typeof encryptMemorySchema, 'zod4'>;
+
+/**
+ * Blank the secret fields before a form goes back over the wire.
+ *
+ * superforms returns `form.data` to the client on EVERY path (success,
+ * `fail(400)` and `message(..., { status: 500 })` alike), so a passphrase
+ * submitted to a form that then fails would live in the page's form store for
+ * the rest of the session. The secret exists for the length of the action.
+ * Mutates and returns the same object, because superforms' callers hold that
+ * reference.
+ */
+function scrubSecrets<T extends { data: EncryptMemoryForm }>(form: T): T {
+  form.data.passphrase = '';
+  form.data.passphraseConfirm = '';
+  form.data.dataKey = '';
+  // The returned form is applied after the client's own clear, so the confirmation is reset here too: a person
+  // confirms again for every attempt at an irreversible act.
+  form.data.confirmIrreversible = false;
+  return form;
+}
+
+// The server's own refusals, shown as returned. FORBIDDEN and BAD_USER_INPUT
+// (owner-only, class, already encrypted, the vector index) are framework codes
+// extractGqlError already shows; these are the ones #6909 added.
+const ENCRYPT_REFUSALS = ['MEMORY_HAS_GIT_MIRROR', 'MEMORY_HAS_SHARES'] as const;
+
+/**
+ * The header's JSON with every non-ASCII code unit (and DEL) written as \uXXXX. fetch refuses a header value above U+00FF
+ * before sending anything, and the Latin-1 range would reach the server as single bytes; JSON.parse restores the
+ * exact string from the escapes either way.
+ */
+function asciiJson(value: unknown): string {
+  return JSON.stringify(value).replace(/[\u007f-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+}
+
+function refusalStatus(e: unknown): 400 | 403 | 409 {
+  const code = extractGqlErrorCode(e);
+  return code === 'FORBIDDEN' ? 403 : code === 'MEMORY_HAS_GIT_MIRROR' || code === 'MEMORY_HAS_SHARES' ? 409 : 400;
+}
 
 export type MemoryOwnerTransferPreview = {
   memoryId: string;
@@ -189,7 +233,7 @@ export const load: PageServerLoad = async ({ locals, parent, params }) => {
         return null;
       })
     : null;
-  const [form, vectorForm, marketplaceForm, schemaForm, deleteForm, retryEmbedsForm] = await Promise.all([
+  const [form, vectorForm, marketplaceForm, schemaForm, deleteForm, retryEmbedsForm, encryptForm] = await Promise.all([
     // #1909: memory-bound id, stamped here and in `?/update` from the SAME
     // route param, so a late result from memory A cannot match memory B's
     // live form (hrn:node:hadronmemory.com:hadron-portal:review:superforms-late-result-crosses-entity-navigation).
@@ -243,12 +287,13 @@ export const load: PageServerLoad = async ({ locals, parent, params }) => {
       { errors: false },
     ),
     superValidate<RetryFailedEmbeddingsForm>({}, retryFailedEmbeddingsFormAdapter, { errors: false }),
+    superValidate<EncryptMemoryForm>({}, encryptMemoryFormAdapter, { errors: false, id: `encryptMemory:${params.id}` }),
   ]);
   const roleConfigAvailable = await rulebookAvailable(gqlClient(locals.token), params.id).catch(() => false);
   const vectorIndex = await readVectorIndex(locals.token, params.id);
   // portal#3727: the value in effect, `null` when it cannot be read (the control is then not offered, rather than claiming a value).
   const authoredImages = await loadAuthoredImageSetting(gqlClient(locals.token), params.id);
-  return { authoredImages, roleConfigAvailable, allOrgs, owner, ownerUserId, transferCanDelete: transferAccess?.canDelete ?? false, transferGrants: transferAccess?.grants ?? [], vectorIndex, form, vectorForm, marketplaceForm, schemaForm, deleteForm, retryEmbedsForm };
+  return { authoredImages, roleConfigAvailable, allOrgs, owner, ownerUserId, transferCanDelete: transferAccess?.canDelete ?? false, transferGrants: transferAccess?.grants ?? [], vectorIndex, form, vectorForm, marketplaceForm, schemaForm, deleteForm, retryEmbedsForm, encryptForm };
 };
 
 export const actions: Actions = {
@@ -675,6 +720,56 @@ export const actions: Actions = {
       }
       return message(form, { type: 'error', text }, { status: 500 });
     }
+  },
+
+  // #3736 part 2: encrypt a private or personal memory. One-way, and the portal
+  // keeps nothing afterwards: no unlock, no remembered key (Holger, QAOO = B).
+  encrypt: async ({ request, params, locals }) => {
+    const form = await superValidate<EncryptMemoryForm>(await request.formData(), encryptMemoryFormAdapter, {
+      id: `encryptMemory:${params.id}`,
+    });
+    // Scrubbed on EVERY return path, this one included: the form goes back to
+    // the client, and an invalid submit would otherwise return the passphrase.
+    if (!form.valid) return fail(400, { form: scrubSecrets(form) });
+
+    // Exactly the one secret `mode` names: a value left in the other field must
+    // not ride along. It goes in the header, never in the operation.
+    const entry =
+      form.data.mode === 'passphrase'
+        ? { memory: params.id, passphrase: form.data.passphrase }
+        : { memory: params.id, dataKey: form.data.dataKey };
+
+    // The outcome is unconfirmed: the page stops offering the form, because a second submit with another key
+    // while the first may commit would leave the memory under a key the person no longer holds.
+    const unconfirmed = (text: string) =>
+      message(scrubSecrets(form), { type: 'error', text, unconfirmed: true }, { status: 500 });
+
+    let encrypted: { isEncrypted?: boolean } | null | undefined;
+    try {
+      const result = await gqlClient(locals.token).request<{ encryptMemory?: { isEncrypted?: boolean } | null }>(
+        ENCRYPT_MEMORY_MUTATION,
+        { memoryRef: params.id },
+        { 'x-amalit-memory-keys': asciiJson([entry]) },
+      );
+      encrypted = result?.encryptMemory;
+    } catch (e: unknown) {
+      // A refusal the server wrote is shown as returned (owner-only, Git mirror, shares, already encrypted): the
+      // portal cannot know which rule fired. ENCRYPTION_INCOMPLETE is not a refusal: the server converts what it
+      // can and then stops, so part of the memory may be under this key. Anything else (a lost response, a fault)
+      // may have come after the commit. Never `Error.message`: graphql-request packs the request, header
+      // included, into it, which would echo the secret.
+      if (extractGqlErrorCode(e) === 'ENCRYPTION_INCOMPLETE') return unconfirmed(encryptMemoryStrings.incomplete());
+      if (isDefiniteRefusal(e, ENCRYPT_REFUSALS)) {
+        const text = extractGqlError(e, encryptMemoryStrings.outcomeUnknown(), ENCRYPT_REFUSALS, { transport: 'fallback' });
+        return message(scrubSecrets(form), { type: 'error', text }, { status: refusalStatus(e) });
+      }
+      // The memory id and the error code only: no message, no variables, no header.
+      console.error('[memory-encrypt] outcome unknown', { memory: params.id, code: extractGqlErrorCode(e) });
+      return unconfirmed(encryptMemoryStrings.outcomeUnknown());
+    }
+    // Success only when the server says the memory is encrypted.
+    if (encrypted?.isEncrypted !== true) return unconfirmed(encryptMemoryStrings.outcomeUnknown());
+    return message(scrubSecrets(form), { type: 'success', text: encryptMemoryStrings.done() });
   },
 
   delete: async ({ request, params, locals }) => {

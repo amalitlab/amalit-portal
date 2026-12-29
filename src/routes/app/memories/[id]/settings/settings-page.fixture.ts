@@ -17,6 +17,7 @@ import {
   marketplaceListingSchema,
   memorySchemaSettingsSchema,
   memorySettingsSchema,
+  encryptMemorySchema,
   retryFailedEmbeddingsSchema,
   vectorIndexSettingsSchema,
 } from './schema';
@@ -82,7 +83,7 @@ export function settingsGraph(overrides: Partial<Memory> = {}): Memory {
  * and the stamps must follow the URL, not the row.
  */
 export async function settingsForms(graph: Memory, formVectorIndexEnabled = graph.vectorIndexEnabled, ref = graph.id) {
-  const [form, vectorForm, marketplaceForm, schemaForm, deleteForm, retryEmbedsForm] = await Promise.all([
+  const [form, vectorForm, marketplaceForm, schemaForm, deleteForm, retryEmbedsForm, encryptForm] = await Promise.all([
     superValidate({}, zod4(memorySettingsSchema), { errors: false, id: `updateMemorySettings:${ref}` }),
     // Seeded from the graph exactly as the route's load seeds it — the
     // chunk fields' visibility gates on the form's embeddingSource
@@ -116,6 +117,7 @@ export async function settingsForms(graph: Memory, formVectorIndexEnabled = grap
     ),
     superValidate({ organizationId: 'org-1' }, zod4(deleteMemorySchema), { errors: false }),
     superValidate({}, zod4(retryFailedEmbeddingsSchema), { errors: false }),
+    superValidate({}, zod4(encryptMemorySchema), { errors: false }),
   ]);
-  return { form, vectorForm, marketplaceForm, schemaForm, deleteForm, retryEmbedsForm };
+  return { form, vectorForm, marketplaceForm, schemaForm, deleteForm, retryEmbedsForm, encryptForm };
 }

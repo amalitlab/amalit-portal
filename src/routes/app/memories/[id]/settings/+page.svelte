@@ -20,6 +20,7 @@
   import { makeGlobalFilterFn } from '$lib/table/global-filter';
   import { t } from '$lib/i18n/t';
   import { deleteMemoryStrings } from '$lib/i18n/delete-memory-strings';
+  import { encryptMemoryStrings } from '$lib/i18n/encrypt-memory-strings';
   import { scopedActionError, scopedActionSuccess } from '$lib/forms/scoped-message';
   import { postFailureOnError, postFailureText, unconfirmedPostText, type MessageSink } from '$lib/forms/post-failure';
   import { get } from 'svelte/store';
@@ -38,7 +39,9 @@
   import type { PageData, ActionData } from './$types';
   import type { MemoryOwnerTransferPreview } from './+page.server';
   import {
+    PASSPHRASE_MIN,
     deleteMemorySchema,
+    encryptMemorySchema,
     memorySchemaSettingsSchema,
     memorySettingsSchema,
     retryFailedEmbeddingsSchema,
@@ -50,6 +53,8 @@
   type MemorySchemaSettingsForm = Infer<typeof memorySchemaSettingsSchema, 'zod4'>;
   type DeleteMemoryForm = Infer<typeof deleteMemorySchema, 'zod4'>;
   type RetryFailedEmbeddingsForm = Infer<typeof retryFailedEmbeddingsSchema, 'zod4'>;
+  type EncryptMemoryForm = Infer<typeof encryptMemorySchema, 'zod4'>;
+  type EncryptMemorySuperform = SuperValidated<EncryptMemoryForm, App.Superforms.Message, EncryptMemoryForm>;
   type MemorySettingsSuperform = SuperValidated<MemorySettingsForm, App.Superforms.Message, MemorySettingsForm>;
   type VectorIndexSettingsSuperform = SuperValidated<VectorIndexSettingsForm, App.Superforms.Message, VectorIndexSettingsForm>;
   type MemorySchemaSettingsSuperform = SuperValidated<MemorySchemaSettingsForm, App.Superforms.Message, MemorySchemaSettingsForm>;
@@ -606,6 +611,95 @@
   const imagesNow = $derived(form?.authoredImagesSaved ?? data.authoredImages ?? null);
   const imagesError = $derived(form?.authoredImagesError ?? null);
   const imagesSaved = $derived(form?.authoredImagesSaved != null);
+
+  // ── Encryption (#3736) ────────────────────────────────────
+  const initialEncryptForm = untrack(() => {
+    const submitted = submittedForm<EncryptMemoryForm>(form, 'encryptMemory');
+    // Only this memory's own submission may seed the form.
+    return (submitted && submitted.id === data.encryptForm.id ? submitted : null) as EncryptMemorySuperform | null ?? data.encryptForm;
+  });
+  const {
+    form: encryptForm,
+    formId: encryptFormId,
+    errors: encryptErrors,
+    message: encryptMessage,
+    submitting: encryptSubmitting,
+    enhance: encryptEnhance,
+  } = superForm<EncryptMemoryForm, App.Superforms.Message, EncryptMemoryForm>(initialEncryptForm, {
+    validators: zod4Client(encryptMemorySchema),
+    clearOnSubmit: 'errors-and-message',
+    // Every node was just rewritten as ciphertext, so the whole page data is stale.
+    invalidateAll: true,
+    onSubmit: () => {
+      encryptSentFor = g.id;
+      delete encryptUnknownFor[g.id];
+    },
+    // A late result for another memory neither writes state nor clears what is typed here.
+    onResult: ({ result }) => {
+      if (!resultIsForForm(result, $encryptFormId)) return;
+      clearSecretFields();
+    },
+    // No answer reached the page, so the outcome of the request sent from `encryptSentFor` is unknown. That
+    // memory keeps the state (also when the person has navigated away and comes back); another memory's form is
+    // left alone. onResult never fires on a transport failure, and a custom onError replaces superforms' own.
+    onError: () => {
+      if (!encryptSentFor) return;
+      encryptUnknownFor[encryptSentFor] = encryptMemoryStrings.outcomeUnknown();
+      if (encryptSentFor === g.id) clearSecretFields();
+    },
+  });
+
+  // Which memory the in-flight encrypt was sent from, and the memories whose last attempt has no known outcome.
+  let encryptSentFor = '';
+  let encryptUnknownFor = $state<Record<string, string>>({});
+  // A transport failure produces no action data for `encryptError` to read.
+  const encryptTransportError = $derived(encryptUnknownFor[g.id] ?? null);
+
+  // The page is reused across [id] navigations: re-stamp the form id, and drop what was typed and any message,
+  // so a passphrase or a late result for memory A cannot show on memory B.
+  let encryptStamp = untrack(() => data.encryptForm.id);
+  $effect(() => {
+    const stamp = data.encryptForm.id;
+    if (stamp === encryptStamp) return;
+    encryptStamp = stamp;
+    untrack(() => {
+      encryptFormId.set(stamp);
+      clearSecretFields();
+      encryptMessage.set(undefined);
+    });
+  });
+
+  // Once the outcome is unknown the form is withdrawn: a second submit with another key while the first may
+  // commit would leave the memory under a key the person no longer holds.
+  const encryptUnconfirmed = $derived(encryptTransportError !== null || $encryptMessage?.unconfirmed === true);
+
+  function clearSecretFields() {
+    $encryptForm.passphrase = '';
+    $encryptForm.passphraseConfirm = '';
+    $encryptForm.dataKey = '';
+    // The confirmation is for one attempt: after a refusal the person confirms again.
+    $encryptForm.confirmIrreversible = false;
+  }
+
+  // Derived from the form, so the disclosure cannot disagree with the rendered input.
+  const showDataKeyPath = $derived($encryptForm.mode === 'dataKey');
+
+  const encryptError = $derived(scopedActionError<EncryptMemoryForm>(form, 'encryptMemory', $encryptMessage));
+  const encryptSuccess = $derived(scopedActionSuccess<EncryptMemoryForm>(form, 'encryptMemory', $encryptMessage));
+
+  // private and personal are the encryptable classes (hrn:node:hadronmemory.com:specs:cor:sec:040:02, #6909), and
+  // encryption is one-way, so a memory offers this exactly once.
+  // `encryptMemory` is OWNER-only, and this page is reachable by org admins
+  // (see `canDelete` above), so without `ownerIsViewer` the form would be
+  // offered to someone whose submit can only be refused (@codex on #884).
+  // Presentation only — the server is the trust boundary — but an invitation
+  // that cannot be accepted is worse than no invitation.
+  const encryptable = $derived((g.class === 'private' || g.class === 'personal') && !g.isEncrypted && ownerIsViewer);
+
+  // The server refuses to encrypt an indexed memory unless the inversion disclosure was acknowledged, and that
+  // acknowledgement can only be recorded on an already encrypted memory. So the index is turned off first, which
+  // also deletes the vectors built from the readable content.
+  const encryptBlockedByIndex = $derived(encryptable && (g.vectorIndexEnabled ?? false));
 
   // ── Property schema (#588 / server #725) ────────────────────────────
   const initialSchemaForm = untrack(() => submittedForm<MemorySchemaSettingsForm>(form, 'updateSchema') as MemorySchemaSettingsSuperform | null ?? data.schemaForm);
@@ -1662,6 +1756,218 @@
       {/if}
     </section>
   {/if}
+
+  <section class="max-w-lg">
+    <h2 class="mb-4 font-semibold text-zinc-900 dark:text-white">
+      {t('memory.encrypt.heading', 'Encryption')}
+    </h2>
+
+    {#if g.isEncrypted}
+      <p class="rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200">
+        {t(
+          'memory.encrypt.already',
+          'This memory is encrypted. Node content, abstracts and data are stored as ciphertext, and the server cannot read them without your key.',
+        )}
+      </p>
+    {:else if g.class !== 'private' && g.class !== 'personal'}
+      <p class="text-sm text-zinc-600 dark:text-zinc-400">
+        {t(
+          'memory.encrypt.class-not-eligible',
+          'Only private and personal memories can be encrypted. This is a {kind} memory.',
+          { kind: g.class ?? 'shared' },
+        )}
+      </p>
+    {:else if !ownerIsViewer}
+      <p class="text-sm text-zinc-600 dark:text-zinc-400">
+        {t(
+          'memory.encrypt.owner-only',
+          'Only this memory’s owner can encrypt it.',
+        )}
+      </p>
+    {:else}
+      <p class="mb-3 text-sm text-zinc-600 dark:text-zinc-400">
+        {t(
+          'memory.encrypt.intro',
+          'Encrypting rewrites every node’s content, abstract and data as ciphertext, using a key the server never stores.',
+        )}
+      </p>
+      <p class="mb-4 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+        {t(
+          'memory.encrypt.one-way',
+          'This cannot be undone, and we cannot recover your key. If you lose it, the content of this memory is gone. Once it is encrypted, the portal cannot open it.',
+        )}
+      </p>
+
+      {#if encryptBlockedByIndex}
+        <p class="rounded-md border border-zinc-200 bg-zinc-50 px-3 py-2 text-sm text-zinc-700 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300">
+          {t(
+            'memory.encrypt.disable-index-first',
+            'Turn off the vector index above before encrypting. Disabling it deletes the stored vectors, which is what keeps embeddings built from the readable content from outliving the encryption.',
+          )}
+        </p>
+      {:else if !encryptUnconfirmed}
+        <form method="POST" action="?/encrypt" use:encryptEnhance class="space-y-4">
+          <input type="hidden" name="_kind" value="encryptMemory" />
+          <input type="hidden" name="mode" value={$encryptForm.mode} />
+
+          <div id="encrypt-key-fields" class="space-y-4">
+          {#if $encryptForm.mode === 'passphrase'}
+            <div>
+              <label for="encrypt-passphrase" class="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                {t('memory.encrypt.passphrase', 'Passphrase')}
+              </label>
+              <input
+                id="encrypt-passphrase"
+                name="passphrase"
+                type="password"
+                autocomplete="new-password"
+                spellcheck="false"
+                bind:value={$encryptForm.passphrase}
+                aria-invalid={$encryptErrors.passphrase ? 'true' : undefined}
+                aria-describedby={$encryptErrors.passphrase
+                  ? 'encrypt-passphrase-error encrypt-passphrase-hint'
+                  : 'encrypt-passphrase-hint'}
+                class={inputClass}
+              />
+              <p id="encrypt-passphrase-hint" class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                {t('memory.encrypt.passphrase-hint', 'At least {min} characters. Store it somewhere you will still have it next year.', { min: PASSPHRASE_MIN })}
+              </p>
+              {#if $encryptErrors.passphrase}
+                <p id="encrypt-passphrase-error" class="mt-1 text-xs text-red-600 dark:text-red-400">{$encryptErrors.passphrase}</p>
+              {/if}
+            </div>
+
+            <div>
+              <label for="encrypt-passphrase-confirm" class="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                {t('memory.encrypt.passphrase-confirm', 'Repeat passphrase')}
+              </label>
+              <input
+                id="encrypt-passphrase-confirm"
+                name="passphraseConfirm"
+                type="password"
+                autocomplete="new-password"
+                spellcheck="false"
+                bind:value={$encryptForm.passphraseConfirm}
+                aria-invalid={$encryptErrors.passphraseConfirm ? 'true' : undefined}
+                aria-describedby={$encryptErrors.passphraseConfirm ? 'encrypt-passphrase-confirm-error' : undefined}
+                class={inputClass}
+              />
+              {#if $encryptErrors.passphraseConfirm}
+                <p id="encrypt-passphrase-confirm-error" class="mt-1 text-xs text-red-600 dark:text-red-400">{$encryptErrors.passphraseConfirm}</p>
+              {/if}
+            </div>
+          {:else}
+            <div>
+              <label for="encrypt-data-key" class="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                {t('memory.encrypt.data-key', 'Data key')}
+              </label>
+              <input
+                id="encrypt-data-key"
+                name="dataKey"
+                type="password"
+                autocomplete="new-password"
+                spellcheck="false"
+                bind:value={$encryptForm.dataKey}
+                aria-invalid={$encryptErrors.dataKey ? 'true' : undefined}
+                aria-describedby={$encryptErrors.dataKey
+                  ? 'encrypt-data-key-error encrypt-data-key-hint'
+                  : 'encrypt-data-key-hint'}
+                class={inputClass}
+              />
+              <p id="encrypt-data-key-hint" class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                {t('memory.encrypt.data-key-hint', 'Base64, decoding to exactly 32 bytes.')}
+              </p>
+              {#if $encryptErrors.dataKey}
+                <p id="encrypt-data-key-error" class="mt-1 text-xs text-red-600 dark:text-red-400">{$encryptErrors.dataKey}</p>
+              {/if}
+            </div>
+          {/if}
+          </div>
+
+          <label class="flex items-start gap-2 text-sm text-zinc-700 dark:text-zinc-300">
+            <input
+              type="checkbox"
+              name="confirmIrreversible"
+              value="true"
+              bind:checked={$encryptForm.confirmIrreversible}
+              aria-invalid={$encryptErrors.confirmIrreversible ? 'true' : undefined}
+              aria-describedby={$encryptErrors.confirmIrreversible ? 'encrypt-confirm-error' : undefined}
+              class="mt-0.5 h-4 w-4 rounded border-zinc-300 text-indigo-600 focus:ring-indigo-500 dark:border-zinc-600 dark:bg-zinc-900"
+            />
+            <span>
+              {t(
+                'memory.encrypt.confirm',
+                'I understand this cannot be undone and that the content cannot be recovered without this key.',
+              )}
+            </span>
+          </label>
+          {#if $encryptErrors.confirmIrreversible}
+            <p id="encrypt-confirm-error" class="text-xs text-red-600 dark:text-red-400">{$encryptErrors.confirmIrreversible}</p>
+          {/if}
+
+          <div class="flex flex-wrap items-center gap-3">
+            <button
+              type="submit"
+              disabled={$encryptSubmitting}
+              class="rounded-lg bg-amber-500 px-4 py-2 text-sm font-medium text-white hover:bg-amber-600 disabled:opacity-50"
+            >
+              {$encryptSubmitting
+                ? t('memory.encrypt.submitting', 'Encrypting…')
+                : t('memory.encrypt.submit', 'Encrypt')}
+            </button>
+            <button
+              type="button"
+              onclick={() => {
+                // Set the one source of truth; `showDataKeyPath` follows.
+                $encryptForm.mode = showDataKeyPath ? 'passphrase' : 'dataKey';
+                // Switching paths discards whatever was typed into the other
+                // one, so a secret cannot ride along in a field the submit no
+                // longer names.
+                clearSecretFields();
+              }}
+              aria-expanded={showDataKeyPath}
+              aria-controls="encrypt-key-fields"
+              class="text-xs text-indigo-600 underline hover:text-indigo-500 dark:text-indigo-400"
+            >
+              {showDataKeyPath
+                ? t('memory.encrypt.use-passphrase', 'Use a passphrase instead')
+                : t('memory.encrypt.use-data-key', 'I have a data key')}
+            </button>
+          </div>
+        </form>
+      {/if}
+
+      {#if encryptTransportError}
+        <p role="alert" class="mt-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+          {encryptTransportError}
+        </p>
+      {/if}
+
+      {#if encryptError}
+        <p role="alert" class="mt-3 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
+          {encryptError}
+        </p>
+      {/if}
+
+      {#if encryptUnconfirmed}
+        <button
+          type="button"
+          onclick={() => window.location.reload()}
+          class="mt-3 rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-900"
+        >
+          {t('memory.encrypt.reload', 'Reload')}
+        </button>
+      {/if}
+    {/if}
+
+    <LiveRegion>
+      {#if encryptSuccess}
+        <p class="mt-3 rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300">
+          {encryptSuccess}
+        </p>
+      {/if}
+    </LiveRegion>
+  </section>
 
   <!-- Spec 013: Danger zone — soft-delete affordance for authorized users.
        Server-side authz is the trust boundary; the {#if canDelete} hide is
