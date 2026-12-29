@@ -210,7 +210,8 @@ describe('#668 Sharing tab — the three states are distinguishable', () => {
   it('an ENCRYPTED personal memory says it is encrypted, and withholds the grant form', async () => {
     const html = await renderShare({ shares: [], shareable: false, isEncrypted: true });
     expect(html).toContain(ENCRYPTED_NOTE);
-    expect(html).not.toContain(NOT_SHAREABLE);
+    // NOT_SHAREABLE is a substring of the encrypted note too, so pin the generic explanation by its tail.
+    expect(html).not.toContain('Direct sharing is available for personal memories');
     expect(html).not.toContain(ADD_FORM);
   });
 

@@ -5082,6 +5082,7 @@ export const MEMORY_SHARES_QUERY = /* GraphQL */ `
       urn
       class
       userId
+      isEncrypted
       shareable
       canSeeShares
       shares {
