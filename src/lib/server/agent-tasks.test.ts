@@ -151,6 +151,17 @@ describe('loadTree (portal#3735: agentTaskTreePage)', () => {
     expect(new Set(rows.map((x) => x.id)).size).toBe(n);
   });
 
+  // A task created between two reads shifts the next page by one, so page two repeats page one's last row. SubtaskTree keys its rows by id.
+  it('a row that comes back on the second page is kept once', async () => {
+    const row = (i: number) => ({ id: i === 0 ? 't1' : `s${i}`, parentTaskId: i === 0 ? null : 't1' });
+    request.mockResolvedValueOnce({ agentTaskTreePage: { items: Array.from({ length: 200 }, (_, i) => row(i)), total: 201, hasMore: true } });
+    request.mockResolvedValueOnce({ agentTaskTreePage: { items: [row(199), row(200)], total: 201, hasMore: false } });
+    const r = await loadTree(client, 't1');
+    const rows = r.kind === 'ok' && r.value ? r.value.rows : [];
+    expect(rows).toHaveLength(201);
+    expect(new Set(rows.map((x) => x.id)).size).toBe(201);
+  });
+
   it('a page that fails is a failed read, never a shorter tree', async () => {
     request.mockResolvedValueOnce({ agentTaskTreePage: { items: Array.from({ length: 200 }, (_, i) => ({ id: `s${i}`, parentTaskId: 't1' })), total: 450, hasMore: true } });
     request.mockRejectedValueOnce(new Error('ECONNREFUSED'));

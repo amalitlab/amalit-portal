@@ -94,12 +94,12 @@
    */
   const openChildren = $derived.by(() => {
     // Uma's P3-2 on #1135: a failed tree read can't be counted; the panel says so.
-    if (data.tree.kind !== 'ok' || !data.tree.value) return { count: 0, capped: false, unknown: data.tree.kind !== 'ok' };
+    if (data.tree.kind !== 'ok' || !data.tree.value) return { count: 0, unknown: data.tree.kind !== 'ok' };
     const count = data.tree.value.rows.filter(
       (r) => r.parentTaskId === task.id && (r.status === 'PENDING' || r.status === 'STARTED'),
     ).length;
     // portal#3735: the tree is read to its end, so the count is exact, never "at least".
-    return { count, capped: false };
+    return { count };
   });
 
   const parent = $derived(data.ancestors.length ? data.ancestors[data.ancestors.length - 1] : null);

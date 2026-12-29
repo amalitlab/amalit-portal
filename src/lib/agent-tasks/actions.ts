@@ -74,11 +74,11 @@ export function taskActionLabel(a: TaskAction): string {
  * open (pending or started) DIRECT children and leaves them as they are, and
  * asks a worker assignee to end its open session when the task closes it
  * (hrn:node:hadronmemory.com:specs:cor:agt:050:10). `openChildren` comes from the subtask tree the page
- * already loads; a capped tree says "at least".
+ * already loads, read to its end (portal#3735), so the count is exact.
  */
 export function cancelConsequences(
   task: Pick<AgentTaskRow, 'status' | 'assignee'> & { closeSessionWhenDone: boolean },
-  openChildren: { count: number; capped: boolean; unknown?: boolean },
+  openChildren: { count: number; unknown?: boolean },
 ): string[] {
   const lines = [t('app.tasks.write.cancel.final', 'A cancelled task can’t be reopened.')];
   const who = task.assignee ? partyName(task.assignee) : null;
@@ -91,8 +91,6 @@ export function cancelConsequences(
   if (openChildren.unknown) {
     // Uma's P3-2 on #1135: the tree read failed, so the page can't count. The fact holds either way.
     lines.push(t('app.tasks.write.cancel.children-unknown', 'We couldn’t check for open subtasks. They aren’t cancelled either way.'));
-  } else if (openChildren.capped) {
-    lines.push(t('app.tasks.write.cancel.children-capped', 'At least {n} open subtasks aren’t cancelled. They stay as they are.', { n: openChildren.count }));
   } else if (openChildren.count === 1) {
     lines.push(t('app.tasks.write.cancel.children-one', 'Its 1 open subtask isn’t cancelled. It stays as it is.'));
   } else if (openChildren.count > 1) {

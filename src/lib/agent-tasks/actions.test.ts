@@ -57,35 +57,34 @@ describe('Edit details (portal#1357)', () => {
 
 describe('cancelConsequences', () => {
   it('always says a cancelled task can’t be reopened, and nothing else for a plain backlog task', () => {
-    expect(cancelConsequences(task({ status: 'BACKLOG', assignee: null }), { count: 0, capped: false })).toEqual([
+    expect(cancelConsequences(task({ status: 'BACKLOG', assignee: null }), { count: 0 })).toEqual([
       'A cancelled task can’t be reopened.',
     ]);
   });
 
   it('a started task names its assignee, who can no longer work on it', () => {
-    expect(cancelConsequences(task({ status: 'STARTED' }), { count: 0, capped: false })).toContain('Dara can no longer work on it.');
-    expect(cancelConsequences(task({ status: 'PENDING' }), { count: 0, capped: false }).join(' ')).not.toContain('can no longer work');
+    expect(cancelConsequences(task({ status: 'STARTED' }), { count: 0 })).toContain('Dara can no longer work on it.');
+    expect(cancelConsequences(task({ status: 'PENDING' }), { count: 0 }).join(' ')).not.toContain('can no longer work');
   });
 
   it('a worker assignee is asked to end its session only when the task closes it', () => {
     const line = 'Dara will be asked to end its session, if it has one open.';
-    expect(cancelConsequences(task({ closeSessionWhenDone: true }), { count: 0, capped: false })).toContain(line);
-    expect(cancelConsequences(task({ closeSessionWhenDone: false }), { count: 0, capped: false })).not.toContain(line);
+    expect(cancelConsequences(task({ closeSessionWhenDone: true }), { count: 0 })).toContain(line);
+    expect(cancelConsequences(task({ closeSessionWhenDone: false }), { count: 0 })).not.toContain(line);
     // a person assignee has no session for the platform to end
-    expect(cancelConsequences(task({ closeSessionWhenDone: true, assignee: holger }), { count: 0, capped: false }).join(' '))
+    expect(cancelConsequences(task({ closeSessionWhenDone: true, assignee: holger }), { count: 0 }).join(' '))
       .not.toContain('end its session');
   });
 
-  it('open subtasks are said to stay open, counted, and "at least" when the tree read was capped', () => {
-    expect(cancelConsequences(task(), { count: 2, capped: false })).toContain('Its 2 open subtasks aren’t cancelled. They stay as they are.');
-    expect(cancelConsequences(task(), { count: 1, capped: false })).toContain('Its 1 open subtask isn’t cancelled. It stays as it is.');
-    expect(cancelConsequences(task(), { count: 2, capped: true })).toContain('At least 2 open subtasks aren’t cancelled. They stay as they are.');
-    expect(cancelConsequences(task(), { count: 0, capped: false }).join(' ')).not.toContain('subtask');
+  it('open subtasks are said to stay open, counted (the tree is read to its end, portal#3735)', () => {
+    expect(cancelConsequences(task(), { count: 2 })).toContain('Its 2 open subtasks aren’t cancelled. They stay as they are.');
+    expect(cancelConsequences(task(), { count: 1 })).toContain('Its 1 open subtask isn’t cancelled. It stays as it is.');
+    expect(cancelConsequences(task(), { count: 0 }).join(' ')).not.toContain('subtask');
   });
 
   // Uma's P3-2: when the tree read failed, the page can't count, and says so.
   it('says it couldn’t check when the subtask count is unknown', () => {
-    expect(cancelConsequences(task(), { count: 0, capped: false, unknown: true })).toContain(
+    expect(cancelConsequences(task(), { count: 0, unknown: true })).toContain(
       'We couldn’t check for open subtasks. They aren’t cancelled either way.',
     );
   });

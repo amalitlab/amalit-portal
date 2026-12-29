@@ -34,6 +34,22 @@ describe('readAllOffsetPages', () => {
     expect(read.mock.calls).toEqual([[200, 0], [200, 200], [200, 400]]);
   });
 
+  // The next offset is the rows READ, not the page size: a short page that still says hasMore must not skip rows.
+  it('advances the offset by the rows a short page returned', async () => {
+    const read = vi.fn(async (_l: number, offset: number) =>
+      offset === 0 ? { items: rows(150), total: 170, hasMore: true } : { items: rows(20, 150), total: 170, hasMore: false });
+    const got = await readAllOffsetPages(read);
+    expect(read.mock.calls).toEqual([[200, 0], [200, 150]]);
+    expect(got?.items.map((r) => r.id)).toEqual(rows(170).map((r) => r.id));
+    expect(got?.total).toBe(170);
+  });
+
+  it('returns the total of the last page it read', async () => {
+    const read = async (_l: number, offset: number) =>
+      offset === 0 ? { items: rows(200), total: 201, hasMore: true } : { items: rows(2, 200), total: 202, hasMore: false };
+    expect((await readAllOffsetPages(read))?.total).toBe(202);
+  });
+
   it('a null first page is a missing list, not an empty one', async () => {
     expect(await readAllOffsetPages(async () => null)).toBeNull();
   });

@@ -57,7 +57,7 @@
      * with a retry, never as an empty list.
      */
     loadPickers: () => Promise<PickersRead>;
-    openChildren: { count: number; capped: boolean; unknown?: boolean };
+    openChildren: { count: number; unknown?: boolean };
     created?: boolean;
     /** portal#1571: the signed-in user's id; Hand back is offered only to the started task's own assignee. */
     viewerId?: string | null;
