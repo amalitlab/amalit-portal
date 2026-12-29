@@ -673,6 +673,8 @@
     $encryptForm.passphrase = '';
     $encryptForm.passphraseConfirm = '';
     $encryptForm.dataKey = '';
+    // The confirmation is for one attempt: after a refusal the person confirms again.
+    $encryptForm.confirmIrreversible = false;
   }
 
   // Derived from the form, so the disclosure cannot disagree with the rendered input.

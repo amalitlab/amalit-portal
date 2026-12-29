@@ -285,4 +285,20 @@ describe('#884 — the encrypt form clears its secrets on both callbacks', () =>
       mounted.unmount();
     }
   });
+
+  // A confirmation left ticked after a refusal would pre-confirm the next, irreversible, attempt.
+  it('unticks the confirmation when a result arrives', async () => {
+    const { mounted, options } = await mountSettings();
+    try {
+      const box = mounted.target.querySelector<HTMLInputElement>('input[name="confirmIrreversible"]')!;
+      box.click();
+      flushSync();
+      expect(box.checked).toBe(true);
+      (options!.onResult as (arg: unknown) => void)({ result: { type: 'failure', status: 403 } });
+      flushSync();
+      expect(mounted.target.querySelector<HTMLInputElement>('input[name="confirmIrreversible"]')!.checked).toBe(false);
+    } finally {
+      mounted.unmount();
+    }
+  });
 });
