@@ -679,7 +679,7 @@
   const encryptError = $derived(scopedActionError<EncryptMemoryForm>(form, 'encryptMemory', $encryptMessage));
   const encryptSuccess = $derived(scopedActionSuccess<EncryptMemoryForm>(form, 'encryptMemory', $encryptMessage));
 
-  // private and personal are the encryptable classes (cor:sec:040:02, #6909), and
+  // private and personal are the encryptable classes (hrn:node:hadronmemory.com:specs:cor:sec:040:02, #6909), and
   // encryption is one-way, so a memory offers this exactly once.
   // `encryptMemory` is OWNER-only, and this page is reachable by org admins
   // (see `canDelete` above), so without `ownerIsViewer` the form would be
