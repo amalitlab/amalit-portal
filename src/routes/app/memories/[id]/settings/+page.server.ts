@@ -78,7 +78,21 @@ function scrubSecrets<T extends { data: EncryptMemoryForm }>(form: T): T {
 // The server's own refusals, shown as returned. FORBIDDEN and BAD_USER_INPUT
 // (owner-only, class, already encrypted, the vector index) are framework codes
 // extractGqlError already shows; these are the ones #6909 added.
-const ENCRYPT_REFUSALS = ['MEMORY_HAS_GIT_MIRROR', 'MEMORY_HAS_SHARES', 'ENCRYPTION_INCOMPLETE'] as const;
+const ENCRYPT_REFUSALS = ['MEMORY_HAS_GIT_MIRROR', 'MEMORY_HAS_SHARES'] as const;
+
+/**
+ * The header's JSON with every non-ASCII code unit written as \uXXXX. fetch refuses a header value above U+00FF
+ * before sending anything, and the Latin-1 range would reach the server as single bytes; JSON.parse restores the
+ * exact string from the escapes either way.
+ */
+function asciiJson(value: unknown): string {
+  return JSON.stringify(value).replace(/[\u0080-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+}
+
+function refusalStatus(e: unknown): 400 | 403 | 409 {
+  const code = extractGqlErrorCode(e);
+  return code === 'FORBIDDEN' ? 403 : code === 'MEMORY_HAS_GIT_MIRROR' || code === 'MEMORY_HAS_SHARES' ? 409 : 400;
+}
 
 export type MemoryOwnerTransferPreview = {
   memoryId: string;
@@ -270,7 +284,7 @@ export const load: PageServerLoad = async ({ locals, parent, params }) => {
       { errors: false },
     ),
     superValidate<RetryFailedEmbeddingsForm>({}, retryFailedEmbeddingsFormAdapter, { errors: false }),
-    superValidate<EncryptMemoryForm>({}, encryptMemoryFormAdapter, { errors: false }),
+    superValidate<EncryptMemoryForm>({}, encryptMemoryFormAdapter, { errors: false, id: `encryptMemory:${params.id}` }),
   ]);
   const roleConfigAvailable = await rulebookAvailable(gqlClient(locals.token), params.id).catch(() => false);
   const vectorIndex = await readVectorIndex(locals.token, params.id);
@@ -708,7 +722,9 @@ export const actions: Actions = {
   // #3736 part 2: encrypt a private or personal memory. One-way, and the portal
   // keeps nothing afterwards: no unlock, no remembered key (Holger, QAOO = B).
   encrypt: async ({ request, params, locals }) => {
-    const form = await superValidate<EncryptMemoryForm>(await request.formData(), encryptMemoryFormAdapter);
+    const form = await superValidate<EncryptMemoryForm>(await request.formData(), encryptMemoryFormAdapter, {
+      id: `encryptMemory:${params.id}`,
+    });
     // Scrubbed on EVERY return path, this one included: the form goes back to
     // the client, and an invalid submit would otherwise return the passphrase.
     if (!form.valid) return fail(400, { form: scrubSecrets(form) });
@@ -720,24 +736,36 @@ export const actions: Actions = {
         ? { memory: params.id, passphrase: form.data.passphrase }
         : { memory: params.id, dataKey: form.data.dataKey };
 
+    // The outcome is unconfirmed: the page stops offering the form, because a second submit with another key
+    // while the first may commit would leave the memory under a key the person no longer holds.
+    const unconfirmed = (text: string) =>
+      message(scrubSecrets(form), { type: 'error', text, unconfirmed: true }, { status: 500 });
+
+    let encrypted: { isEncrypted?: boolean } | null | undefined;
     try {
-      await gqlClient(locals.token).request(
+      const result = await gqlClient(locals.token).request<{ encryptMemory?: { isEncrypted?: boolean } | null }>(
         ENCRYPT_MEMORY_MUTATION,
         { memoryRef: params.id },
-        { 'x-amalit-memory-keys': JSON.stringify([entry]) },
+        { 'x-amalit-memory-keys': asciiJson([entry]) },
       );
+      encrypted = result?.encryptMemory;
     } catch (e: unknown) {
-      // A refusal the server wrote is shown as returned (owner-only, Git mirror,
-      // shares, already encrypted): the portal cannot know which rule fired.
-      // Anything else (a lost response, a fault) may have come AFTER the commit,
-      // and on an operation with no undo the honest answer is that we do not
-      // know. Never `Error.message`: graphql-request packs the request, header
+      // A refusal the server wrote is shown as returned (owner-only, Git mirror, shares, already encrypted): the
+      // portal cannot know which rule fired. ENCRYPTION_INCOMPLETE is not a refusal: the server converts what it
+      // can and then stops, so part of the memory may be under this key. Anything else (a lost response, a fault)
+      // may have come after the commit. Never `Error.message`: graphql-request packs the request, header
       // included, into it, which would echo the secret.
-      const text = isDefiniteRefusal(e, ENCRYPT_REFUSALS)
-        ? extractGqlError(e, encryptMemoryStrings.outcomeUnknown(), ENCRYPT_REFUSALS, { transport: 'fallback' })
-        : encryptMemoryStrings.outcomeUnknown();
-      return message(scrubSecrets(form), { type: 'error', text }, { status: 500 });
+      if (extractGqlErrorCode(e) === 'ENCRYPTION_INCOMPLETE') return unconfirmed(encryptMemoryStrings.incomplete());
+      if (isDefiniteRefusal(e, ENCRYPT_REFUSALS)) {
+        const text = extractGqlError(e, encryptMemoryStrings.outcomeUnknown(), ENCRYPT_REFUSALS, { transport: 'fallback' });
+        return message(scrubSecrets(form), { type: 'error', text }, { status: refusalStatus(e) });
+      }
+      // The memory id and the error code only: no message, no variables, no header.
+      console.error('[memory-encrypt] outcome unknown', { memory: params.id, code: extractGqlErrorCode(e) });
+      return unconfirmed(encryptMemoryStrings.outcomeUnknown());
     }
+    // Success only when the server says the memory is encrypted.
+    if (encrypted?.isEncrypted !== true) return unconfirmed(encryptMemoryStrings.outcomeUnknown());
     return message(scrubSecrets(form), { type: 'success', text: encryptMemoryStrings.done() });
   },
 

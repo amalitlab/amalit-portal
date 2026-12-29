@@ -212,8 +212,11 @@ describe('#884 — the encrypt form clears its secrets on both callbacks', () =>
       (options![hook] as (arg: unknown) => void)({ result: { type: 'failure', status: 500 } });
       flushSync();
 
-      expect(fieldValue(mounted.target, 'passphrase')).toBe('');
-      expect(fieldValue(mounted.target, 'passphraseConfirm')).toBe('');
+      // onResult leaves the form up, emptied. onError withdraws it (the outcome is unknown), so the
+      // inputs are gone: either way no secret is left in the DOM.
+      const expected = hook === 'onResult' ? '' : undefined;
+      expect(fieldValue(mounted.target, 'passphrase')).toBe(expected);
+      expect(fieldValue(mounted.target, 'passphraseConfirm')).toBe(expected);
     } finally {
       mounted.unmount();
     }
@@ -233,7 +236,7 @@ describe('#884 — the encrypt form clears its secrets on both callbacks', () =>
       (options![hook] as (arg: unknown) => void)({ result: { type: 'failure', status: 500 } });
       flushSync();
 
-      expect(fieldValue(mounted.target, 'dataKey')).toBe('');
+      expect(fieldValue(mounted.target, 'dataKey')).toBe(hook === 'onResult' ? '' : undefined);
     } finally {
       mounted.unmount();
     }
@@ -259,8 +262,25 @@ describe('#884 — the encrypt form clears its secrets on both callbacks', () =>
       expect(mounted.target.textContent).toContain('we cannot tell you whether the encryption completed');
       // It tells the user how to find out, because we genuinely do not know.
       expect(mounted.target.textContent).toContain('Reload this page');
-      // And the secret is still gone.
-      expect(fieldValue(mounted.target, 'passphrase')).toBe('');
+      // The secret is gone and the form is withdrawn, so a second key cannot be entered.
+      expect(fieldValue(mounted.target, 'passphrase')).toBeUndefined();
+      expect(mounted.target.querySelector('button[type="submit"][disabled], form[action="?/encrypt"]')).toBeNull();
+    } finally {
+      mounted.unmount();
+    }
+  });
+
+  // A late result for another memory must not touch what is typed here (the page is reused across [id]).
+  // The pair: an own result (no form stamp to disagree with) does clear, as above.
+  it('ignores a late result stamped for another memory', async () => {
+    const { mounted, options } = await mountSettings();
+    try {
+      fill(mounted.target, 'passphrase', SECRET);
+      (options!.onResult as (arg: unknown) => void)({
+        result: { type: 'success', status: 200, data: { form: { id: 'encryptMemory:some-other-memory' } } },
+      });
+      flushSync();
+      expect(fieldValue(mounted.target, 'passphrase')).toBe(SECRET);
     } finally {
       mounted.unmount();
     }

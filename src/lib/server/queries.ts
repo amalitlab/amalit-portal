@@ -1951,16 +1951,12 @@ export const DELETE_MEMORY_MUTATION = /* GraphQL */ `
 `;
 
 
-// #3736 part 2: convert a plaintext private or personal memory to encrypted.
+// #3736 part 2: convert a plaintext private or personal memory to encrypted. One-way: there is no decryptMemory.
 //
-// The operation takes ONLY the memory ref. The passphrase or data key travels
-// beside it in the x-amalit-memory-keys header (hrn:node:hadronmemory.com:specs:cor:sec:040:04: a key is never a
-// field on a query or a mutation), and the server counts it only when
-// encryptMemory is the operation's sole root field, so this document selects
-// nothing else and must never grow a second root field.
-//
-// One-way: there is no decryptMemory. The selection is narrow on purpose: every
-// node was just rewritten as ciphertext, and invalidateAll re-reads the rest.
+// The operation takes only the memory ref. The passphrase or data key travels beside it in the
+// x-amalit-memory-keys header, never as a field (hrn:node:hadronmemory.com:specs:cor:sec:040:04), and the server
+// counts it only when encryptMemory is the operation's sole root field, so this document must never grow a
+// second one. The selection is narrow because every node was just rewritten as ciphertext.
 export const ENCRYPT_MEMORY_MUTATION = /* GraphQL */ `
   mutation EncryptMemory($memoryRef: ID!) {
     encryptMemory(memoryRef: $memoryRef) {

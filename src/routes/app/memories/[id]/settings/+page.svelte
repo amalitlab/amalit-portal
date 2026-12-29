@@ -613,9 +613,14 @@
   const imagesSaved = $derived(form?.authoredImagesSaved != null);
 
   // ── Encryption (#3736) ────────────────────────────────────
-  const initialEncryptForm = untrack(() => submittedForm<EncryptMemoryForm>(form, 'encryptMemory') as EncryptMemorySuperform | null ?? data.encryptForm);
+  const initialEncryptForm = untrack(() => {
+    const submitted = submittedForm<EncryptMemoryForm>(form, 'encryptMemory');
+    // Only this memory's own submission may seed the form.
+    return (submitted && submitted.id === data.encryptForm.id ? submitted : null) as EncryptMemorySuperform | null ?? data.encryptForm;
+  });
   const {
     form: encryptForm,
+    formId: encryptFormId,
     errors: encryptErrors,
     message: encryptMessage,
     submitting: encryptSubmitting,
@@ -623,44 +628,46 @@
   } = superForm<EncryptMemoryForm, App.Superforms.Message, EncryptMemoryForm>(initialEncryptForm, {
     validators: zod4Client(encryptMemorySchema),
     clearOnSubmit: 'errors-and-message',
-    // Unlike the re-drive button above, this one DOES want the full
-    // invalidation the layout pays for: every node's content and data has just
-    // been rewritten as ciphertext, so anything this page or its siblings hold
-    // is stale in the most literal way. Once per memory, forever.
+    // Every node was just rewritten as ciphertext, so the whole page data is stale.
     invalidateAll: true,
-    // The client half of the server's scrub, from BOTH callbacks. `onResult`
-    // fires only once SvelteKit has an action result to deserialize, so a
-    // transport failure never reaches it — that path is `onError`, and an
-    // earlier version of this comment claimed network failures were covered
-    // while only registering `onResult` (@copilot on #884). One helper, two
-    // registrations, so they cannot drift again.
     onSubmit: () => {
       encryptTransportError = null;
     },
-    onResult: () => {
+    // A late result for another memory neither writes state nor clears what is typed here.
+    onResult: ({ result }) => {
+      if (!resultIsForForm(result, $encryptFormId)) return;
       clearSecretFields();
       encryptTransportError = null;
     },
+    // No answer reached the page, so the outcome is unknown: clear the secret and say so. onResult never fires on
+    // a transport failure, and a custom onError replaces superforms' own handling.
     onError: () => {
-      // A custom `onError` REPLACES superforms' default error handling, so a
-      // handler that only cleared left the user with a silently emptied form
-      // and no message at all (@codex on #884) — on the one operation in this
-      // repo that cannot be undone or retried into the same state.
-      //
-      // It cannot go through `scopedActionError`: that returns null unless
-      // ACTION DATA came back with a matching `_kind`, and a transport failure
-      // has none. Hence a separate piece of state rather than the message
-      // store.
       clearSecretFields();
-      // Shared with the server action, which reaches the identical ambiguity
-      // on the portal→GraphQL hop. One sentence, one place.
       encryptTransportError = encryptMemoryStrings.outcomeUnknown();
     },
   });
 
-  // Set by `onError` only. Separate from `encryptError`, which is derived from
-  // action data that a transport failure never produces.
+  // Set by `onError` only: a transport failure produces no action data for `encryptError` to read.
   let encryptTransportError = $state<string | null>(null);
+
+  // The page is reused across [id] navigations: re-stamp the form id, and drop what was typed and any message,
+  // so a passphrase or a late result for memory A cannot show on memory B.
+  let encryptStamp = untrack(() => data.encryptForm.id);
+  $effect(() => {
+    const stamp = data.encryptForm.id;
+    if (stamp === encryptStamp) return;
+    encryptStamp = stamp;
+    untrack(() => {
+      encryptFormId.set(stamp);
+      clearSecretFields();
+      encryptMessage.set(undefined);
+      encryptTransportError = null;
+    });
+  });
+
+  // Once the outcome is unknown the form is withdrawn: a second submit with another key while the first may
+  // commit would leave the memory under a key the person no longer holds.
+  const encryptUnconfirmed = $derived(encryptTransportError !== null || $encryptMessage?.unconfirmed === true);
 
   function clearSecretFields() {
     $encryptForm.passphrase = '';
@@ -668,12 +675,7 @@
     $encryptForm.dataKey = '';
   }
 
-  // DERIVED from the form, not a second source of truth (@copilot's overview
-  // on #884: "can expose inconsistent disclosure state when initialized in
-  // data-key mode"). As separate `$state` it started false while a form
-  // returned with `mode: 'dataKey'` rendered the data-key input — so
-  // `aria-expanded` said collapsed over an expanded disclosure, and only for
-  // the user who had just submitted that path.
+  // Derived from the form, so the disclosure cannot disagree with the rendered input.
   const showDataKeyPath = $derived($encryptForm.mode === 'dataKey');
 
   const encryptError = $derived(scopedActionError<EncryptMemoryForm>(form, 'encryptMemory', $encryptMessage));
@@ -688,17 +690,9 @@
   // that cannot be accepted is worse than no invitation.
   const encryptable = $derived((g.class === 'private' || g.class === 'personal') && !g.isEncrypted && ownerIsViewer);
 
-  // The server refuses to encrypt while the vector index is enabled without the
-  // FR-026 ack — and that ack CANNOT be set on a plaintext memory: updateMemory
-  // only writes vectorIndexEncryptedAckAt when the memory is already encrypted
-  // (hadron-server resolvers.mutation.memory.ts:783). So there is exactly one
-  // route, and this is not a preference we are steering: disable the index,
-  // then encrypt. Reported to the server owner as a chicken-and-egg rather than
-  // worked around here.
-  //
-  // It is also the route that leaves nothing behind: disabling the index
-  // DELETES the stored vectors, so no embedding derived from the plaintext
-  // survives the conversion.
+  // The server refuses to encrypt an indexed memory unless the inversion disclosure was acknowledged, and that
+  // acknowledgement can only be recorded on an already encrypted memory. So the index is turned off first, which
+  // also deletes the vectors built from the readable content.
   const encryptBlockedByIndex = $derived(encryptable && (g.vectorIndexEnabled ?? false));
 
   // ── Property schema (#588 / server #725) ────────────────────────────
@@ -1805,7 +1799,7 @@
             'Turn off the vector index above before encrypting. Disabling it deletes the stored vectors, which is what keeps embeddings built from the readable content from outliving the encryption.',
           )}
         </p>
-      {:else}
+      {:else if !encryptUnconfirmed}
         <form method="POST" action="?/encrypt" use:encryptEnhance class="space-y-4">
           <input type="hidden" name="_kind" value="encryptMemory" />
           <input type="hidden" name="mode" value={$encryptForm.mode} />

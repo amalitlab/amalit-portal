@@ -47,8 +47,11 @@ function returned(result: unknown) {
   const form = r.data?.form ?? r.form;
   return { data: form?.data ?? {}, message: form?.message };
 }
-function refusal(message: string, code: string) {
-  return Object.assign(new Error('request failed'), { response: { errors: [{ message, extensions: { code } }] }, request: { query: 'q', variables: {} } });
+function refusal(message: string, code: string, extensions: Record<string, unknown> = {}) {
+  return Object.assign(new Error('request failed'), { response: { errors: [{ message, extensions: { code, ...extensions } }] }, request: { query: 'q', variables: {} } });
+}
+function statusOf(result: unknown) {
+  return (result as { status?: number }).status;
 }
 
 describe('the encryptMemory operation', () => {
@@ -150,5 +153,68 @@ describe('what the person is told', () => {
     expect(message?.type).toBe('success');
     expect(message?.text).toContain('cannot recover');
     expect(message?.text).toContain('portal cannot open');
+  });
+});
+
+describe('a passphrase with characters outside Latin-1', () => {
+  // fetch rejects a header value above U+00FF before sending anything, which the
+  // catch would report as "cannot tell whether it completed" though nothing was sent.
+  it.each(['pässword with € and 日本語 and 😀', 'ordinary ascii passphrase'])('puts only ASCII in the header and restores %s exactly', async (pass) => {
+    mockRequest.mockResolvedValueOnce({ encryptMemory: { id: 'm', isEncrypted: true } });
+    await (await importActions()).encrypt(encryptEv({ ...passFields, passphrase: pass, passphraseConfirm: pass }));
+    const value: string = mockRequest.mock.calls[0]![2]['x-amalit-memory-keys'];
+    expect(value).toMatch(/^[\x20-\x7e]*$/);
+    expect(JSON.parse(value)).toEqual([{ memory: 'mem-id-abc', passphrase: pass }]);
+  });
+});
+
+describe('an outcome we cannot be sure of', () => {
+  it('marks a lost response unconfirmed, so the page stops offering the form', async () => {
+    mockRequest.mockRejectedValueOnce(new Error('socket hang up'));
+    const message = returned(await (await importActions()).encrypt(encryptEv(passFields))).message as { unconfirmed?: true } | undefined;
+    expect(message?.unconfirmed).toBe(true);
+  });
+
+  it('treats ENCRYPTION_INCOMPLETE as possibly part done: keep the key, not a refusal', async () => {
+    mockRequest.mockRejectedValueOnce(refusal('Encryption is incomplete.', 'ENCRYPTION_INCOMPLETE', { progressCommitted: true, retryable: false }));
+    const result = await (await importActions()).encrypt(encryptEv(passFields));
+    const message = returned(result).message as { text?: string; unconfirmed?: true } | undefined;
+    expect(message?.unconfirmed).toBe(true);
+    expect(message?.text).toContain('Keep the key');
+    expect(message?.text).toContain('may already be encrypted');
+    expect(statusOf(result)).toBe(500);
+  });
+
+  it('does not report success when the answer does not say the memory is encrypted', async () => {
+    mockRequest.mockResolvedValueOnce({ encryptMemory: { id: 'm', isEncrypted: false } });
+    const message = returned(await (await importActions()).encrypt(encryptEv(passFields))).message as { type?: string; unconfirmed?: true } | undefined;
+    expect(message?.type).toBe('error');
+    expect(message?.unconfirmed).toBe(true);
+  });
+});
+
+describe('statuses, form id and the log', () => {
+  it('answers a definite refusal with a 4xx and an unknown outcome with a 500', async () => {
+    mockRequest.mockRejectedValueOnce(refusal('Only the memory owner may encrypt it.', 'FORBIDDEN'));
+    expect(statusOf(await (await importActions()).encrypt(encryptEv(passFields)))).toBe(403);
+    mockRequest.mockRejectedValueOnce(new Error('socket hang up'));
+    expect(statusOf(await (await importActions()).encrypt(encryptEv(passFields)))).toBe(500);
+  });
+
+  it('stamps the returned form with the memory it was for', async () => {
+    mockRequest.mockResolvedValueOnce({ encryptMemory: { id: 'm', isEncrypted: true } });
+    const result = await (await importActions()).encrypt(encryptEv(passFields, 'mem-zzz'));
+    const form = ((result as { data?: { form?: { id?: string } }; form?: { id?: string } }).data?.form ?? (result as { form?: { id?: string } }).form);
+    expect(form?.id).toBe('encryptMemory:mem-zzz');
+  });
+
+  it('logs the memory and the error code when the outcome is unknown, never the secret', async () => {
+    const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    mockRequest.mockRejectedValueOnce(Object.assign(new Error(`boom ${PASS}`), { response: { status: 502 }, request: { query: 'q', variables: {} } }));
+    await (await importActions()).encrypt(encryptEv(passFields, 'mem-log'));
+    const logged = JSON.stringify(spy.mock.calls);
+    expect(logged).toContain('mem-log');
+    expect(logged).not.toContain(PASS);
+    spy.mockRestore();
   });
 });

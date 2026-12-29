@@ -91,6 +91,8 @@ async function renderSettings(opts: {
    * (@copilot on #884, on a test of mine that claimed to cover it).
    */
   mode?: 'passphrase' | 'dataKey';
+  /** The action answered, but the outcome is unknown: the page must stop offering the form. */
+  unconfirmed?: boolean;
 }) {
   const graph: Memory = {
     id: 'mem-1',
@@ -169,7 +171,9 @@ async function renderSettings(opts: {
         retryEmbedsForm,
         encryptForm,
       } as never,
-      form: null as never,
+      form: (opts.unconfirmed
+        ? { form: { ...encryptForm, message: { type: 'error', text: 'The outcome is not known.', unconfirmed: true } } }
+        : null) as never,
     },
   }).body;
 }
@@ -351,5 +355,17 @@ describe('#884 — review fixes', () => {
     expect(button, 'the disclosure button should render').toBeDefined();
     expect(button).toContain(`aria-expanded="${expected}"`);
     expect(html).toContain('id="encrypt-key-fields"');
+  });
+});
+
+describe('#3738 — after an outcome nobody can confirm', () => {
+  it('withdraws the form and shows why, so a second key cannot be entered while the first may commit', async () => {
+    const html = await renderSettings({ memoryClass: 'private', unconfirmed: true });
+    expect(html).not.toContain(SUBMIT);
+    expect(html).toContain('The outcome is not known.');
+  });
+
+  it('keeps the form when nothing is unconfirmed', async () => {
+    expect(await renderSettings({ memoryClass: 'private' })).toContain(SUBMIT);
   });
 });
