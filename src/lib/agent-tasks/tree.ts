@@ -1,12 +1,12 @@
 import type { AgentTaskRow } from './types';
 
 /**
- * portal#1052 — `agentTaskTree(root)` returns the root first, then every task
+ * portal#1052, portal#3735 — `agentTaskTreePage(root)` returns the root first, then every task
  * below it by depth and creation. This nests the rows under their parents and
  * keeps that order within each level. The root itself is not a node: the
  * result is its children.
  *
- * A row whose parent isn't in the set (the server bounds a tree at 1000 rows)
+ * A row whose parent isn't in the set (a tree read from a changing list)
  * is dropped rather than promoted to the top, which would misplace it.
  */
 export interface SubtaskNode {

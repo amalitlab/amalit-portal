@@ -2,6 +2,7 @@ import { ClientError, type GraphQLClient } from 'graphql-request';
 import type { AgentBaseRead, DefinitionEntry, DefinitionRead } from '$lib/agent-inheritance';
 import { extractGqlError, extractGqlErrorCode } from '$lib/gql-error';
 import { t } from '$lib/i18n/t';
+import { readAllOffsetPages, type OffsetPage } from '$lib/server/offset-pages';
 
 export const AGENT_BASE_QUERY = /* GraphQL */ `
   query AgentBase($ref: ID!) { agent(ref: $ref) { extendsAgentId } }
@@ -10,13 +11,21 @@ export const BASE_AGENT_IDENTITY_QUERY = /* GraphQL */ `
   query BaseAgentIdentity($ref: ID!) { agent(ref: $ref) { id name urn } }
 `;
 export const AGENT_TASK_LIST_QUERY = /* GraphQL */ `
-  query AgentTaskList($ref: ID!) {
-    agentTaskList(ref: $ref) { trigger node { id memoryId loc name urn inheritedFrom { agentId agentUrn } } }
+  query AgentTaskList($ref: ID!, $limit: Int, $offset: Int) {
+    agentTaskListPage(ref: $ref, limit: $limit, offset: $offset) {
+      items { trigger node { id memoryId loc name urn inheritedFrom { agentId agentUrn } } }
+      total
+      hasMore
+    }
   }
 `;
 export const AGENT_PROCESS_LIST_QUERY = /* GraphQL */ `
-  query AgentProcessList($ref: ID!) {
-    agentProcessList(ref: $ref) { trigger kind node { id memoryId loc name urn inheritedFrom { agentId agentUrn } } }
+  query AgentProcessList($ref: ID!, $limit: Int, $offset: Int) {
+    agentProcessListPage(ref: $ref, limit: $limit, offset: $offset) {
+      items { trigger kind node { id memoryId loc name urn inheritedFrom { agentId agentUrn } } }
+      total
+      hasMore
+    }
   }
 `;
 export const AGENT_DEFINITION_QUERY = /* GraphQL */ `
@@ -29,23 +38,27 @@ export const AGENT_DEFINITION_QUERY = /* GraphQL */ `
 
 export async function loadAgentInheritance(client: GraphQLClient, ref: string) {
   const basePromise = client.request<{ agent: { extendsAgentId: string | null } | null }>(AGENT_BASE_QUERY, { ref });
-  async function list(query: string, key: 'agentTaskList' | 'agentProcessList'): Promise<DefinitionRead> {
+  async function list(query: string, key: 'agentTaskListPage' | 'agentProcessListPage'): Promise<DefinitionRead> {
     try {
-      const result = await client.request<Record<typeof key, DefinitionEntry[]>>(query, { ref });
-      return { items: result[key], error: null };
+      // portal#3735: read to the end; a page that fails fails the list (below), never a shorter one.
+      const all = await readAllOffsetPages<DefinitionEntry>(async (limit, offset) => {
+        const result = await client.request<Record<typeof key, OffsetPage<DefinitionEntry>>>(query, { ref, limit, offset });
+        return result[key];
+      });
+      return { items: all?.items ?? [], error: null };
     } catch (e) {
       // AGENT_NOT_FOUND also conceals a refused list read. Do not infer a
       // role requirement, Agent existence, or an empty list from that code.
       const code = e instanceof ClientError ? extractGqlErrorCode(e) : null;
       const refused = code === 'AGENT_NOT_FOUND' || code === 'FORBIDDEN';
-      const message = key === 'agentTaskList'
+      const message = key === 'agentTaskListPage'
         ? t('agent.tasks.unavailable', 'Tasks are unavailable. The Agent may be unavailable or you may not have access to its task list.')
         : t('agent.processes.unavailable', 'Processes are unavailable. The Agent may be unavailable or you may not have access to its process list.');
       return { items: null, error: refused ? message : extractGqlError(e, t('agent.definitions.failed', 'Could not load definitions')) };
     }
   }
-  const tasksPromise = list(AGENT_TASK_LIST_QUERY, 'agentTaskList');
-  const processesPromise = list(AGENT_PROCESS_LIST_QUERY, 'agentProcessList');
+  const tasksPromise = list(AGENT_TASK_LIST_QUERY, 'agentTaskListPage');
+  const processesPromise = list(AGENT_PROCESS_LIST_QUERY, 'agentProcessListPage');
   let base: AgentBaseRead;
   try {
     const { agent } = await basePromise;

@@ -1,6 +1,7 @@
 import type { GraphQLClient } from 'graphql-request';
 import { extractGqlErrorCode } from '$lib/gql-error';
 import { APP_QUESTIONS_QUERY, APP_QUESTION_LOGS_QUERY } from '$lib/server/queries';
+import { readAllOffsetPages, type OffsetPage } from '$lib/server/offset-pages';
 
 /**
  * portal#2235 — the App's Questions reads. Each says one of three things, so the view never confuses them
@@ -60,8 +61,10 @@ export async function readAppQuestions(
 
 export async function readAppQuestionLogs(client: GraphQLClient, appRef: string): Promise<QuestionsRead<QuestionLogRow[]>> {
   try {
-    const r = await client.request<{ questionLogs: QuestionLogRow[] }>(APP_QUESTION_LOGS_QUERY, { appRef });
-    return { kind: 'ok', value: r.questionLogs };
+    // portal#3735: every log, to the end of the page field; the old field refused a list past its cap.
+    const all = await readAllOffsetPages<QuestionLogRow>(async (limit, offset) =>
+      (await client.request<{ questionLogsPage: OffsetPage<QuestionLogRow> }>(APP_QUESTION_LOGS_QUERY, { appRef, limit, offset })).questionLogsPage);
+    return { kind: 'ok', value: all?.items ?? [] };
   } catch (e) {
     return classify(e, `question logs read for ${appRef}`);
   }

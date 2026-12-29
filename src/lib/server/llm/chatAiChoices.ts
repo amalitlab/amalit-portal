@@ -9,7 +9,11 @@
  * never hidden (the issue's ask 3). Fields are copied one by one, so nothing
  * from the config read (key preview, endpoint, params) can ride along.
  */
+import type { GraphQLClient } from 'graphql-request';
 import { runtimeUnavailableReason, type ChatAiChoiceOption } from '$lib/chat-ai-choice';
+import { extractGqlErrorCode as chatbotErrorCode } from '$lib/gql-error';
+import { CHAT_AI_CONFIG_CHOICES_QUERY } from '$lib/server/queries';
+import { readAllOffsetPages, type OffsetPage } from '$lib/server/offset-pages';
 
 /** One entry of `chatAiConfigChoices`, as selected. */
 export type ChatAiChoiceRow = {
@@ -53,7 +57,18 @@ export function chatAiChoiceOptions(
   }));
 }
 
-/** portal#3735 — stub; the page read lands with the implementation commit. */
-export async function readChatAiConfigChoices(_client: { request: (...a: never[]) => Promise<unknown> }, _appRef: string): Promise<ChatAiChoiceRow[] | null> {
-  throw new Error('not implemented');
+/**
+ * portal#3735: what a chat of the App may choose its AI config from, read through `chatAiConfigChoicesPage` to the end. `null` when the
+ * list could not be read (the viewer is not a member, or any page failed): no dropdown, the chat runs `default`, as before. A page that
+ * fails gives null, never a shorter dropdown.
+ */
+export async function readChatAiConfigChoices(client: GraphQLClient, appRef: string): Promise<ChatAiChoiceRow[] | null> {
+  try {
+    const all = await readAllOffsetPages<ChatAiChoiceRow>(async (limit, offset) =>
+      (await client.request<{ chatAiConfigChoicesPage: OffsetPage<ChatAiChoiceRow> }>(CHAT_AI_CONFIG_CHOICES_QUERY, { appRef, limit, offset })).chatAiConfigChoicesPage);
+    return all?.items ?? [];
+  } catch (e) {
+    console.warn(`[chat-ai-choices] list failed for ${appRef}:`, chatbotErrorCode(e) ?? 'error');
+    return null;
+  }
 }

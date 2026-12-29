@@ -9,6 +9,7 @@ import { extractGqlError } from '$lib/gql-error';
 import { DASHBOARD_LAYOUT_QUERY, DASHBOARD_QUERY, SET_DASHBOARD_WIDGETS_MUTATION } from '$lib/server/queries';
 import { WIDGET_TYPE_FROM_SERVER, WIDGET_TYPE_TO_SERVER } from '$lib/dashboard/widgets/types';
 import { lookupOwn } from '$lib/lookup';
+import { readAllOffsetPages, type OffsetPage } from '$lib/server/offset-pages';
 import type { WidgetDataMap, WidgetPlacement, WidgetType } from '$lib/dashboard/widgets/types';
 import { DEFAULT_PLACEMENTS } from '$lib/dashboard/widgets/defaults';
 import type { Actions, PageServerLoad } from './$types';
@@ -55,17 +56,24 @@ export const load: PageServerLoad = ({ locals }) => {
       return { placements: placements.length ? placements : DEFAULT_PLACEMENTS, loadFailed: false };
     })
     .catch(() => ({ placements: DEFAULT_PLACEMENTS, loadFailed: true }));
-  const widgetData = client.request<{
-    memories: { total: number };
-    agents: { total: number };
-    dashboardWidgetData: ServerWidgetData[];
-  }>(DASHBOARD_QUERY).then(data => {
+  // portal#3735: the widget data is read to the end of the page field. The two counts ride on every page (limit 0, cheap); the first page's
+  // are the fallbacks, as they were.
+  let counts: { memories: { total: number }; agents: { total: number } } | null = null;
+  const widgetData = readAllOffsetPages<ServerWidgetData>(async (limit, offset) => {
+    const data = await client.request<{
+      memories: { total: number };
+      agents: { total: number };
+      dashboardWidgetDataPage: OffsetPage<ServerWidgetData>;
+    }>(DASHBOARD_QUERY, { limit, offset });
+    counts ??= { memories: data.memories, agents: data.agents };
+    return data.dashboardWidgetDataPage;
+  }, { key: (w) => w.widgetId }).then(all => {
     const widgets: WidgetDataMap = {};
-    for (const d of data.dashboardWidgetData) {
+    for (const d of all?.items ?? []) {
       if (lookupOwn(WIDGET_TYPE_FROM_SERVER, d.type)) widgets[d.widgetId] = d.data;
     }
-    if (!widgets['memory-stats']) widgets['memory-stats'] = { memoryCount: data.memories.total };
-    if (!widgets['agent-stats']) widgets['agent-stats'] = { agentCount: data.agents.total };
+    if (!widgets['memory-stats']) widgets['memory-stats'] = { memoryCount: counts!.memories.total };
+    if (!widgets['agent-stats']) widgets['agent-stats'] = { agentCount: counts!.agents.total };
     return { data: widgets, loadFailed: false };
   }).catch(() => ({ data: {} as WidgetDataMap, loadFailed: true }));
   return { dashboard, widgetData };

@@ -90,7 +90,7 @@
   /**
    * portal#1090: cancelling counts the task's open (pending or started) DIRECT
    * children and leaves them as they are; the confirmation says how many, from
-   * the tree the page already loaded ("at least" when that read was capped).
+   * the tree the page already loaded (read to its end, portal#3735).
    */
   const openChildren = $derived.by(() => {
     // Uma's P3-2 on #1135: a failed tree read can't be counted; the panel says so.
@@ -98,7 +98,8 @@
     const count = data.tree.value.rows.filter(
       (r) => r.parentTaskId === task.id && (r.status === 'PENDING' || r.status === 'STARTED'),
     ).length;
-    return { count, capped: data.tree.value.capped };
+    // portal#3735: the tree is read to its end, so the count is exact, never "at least".
+    return { count, capped: false };
   });
 
   const parent = $derived(data.ancestors.length ? data.ancestors[data.ancestors.length - 1] : null);
@@ -370,14 +371,6 @@
 
   <section id="subtasks" class="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900" aria-labelledby="subtasks-heading">
     <h2 id="subtasks-heading" class="mb-2 text-sm font-semibold text-zinc-900 dark:text-white">{t('app.tasks.subtasks', 'Subtasks')}</h2>
-    <!-- The cap note's region sits above the tree's own states, so it exists whatever the tree read says. -->
-    <LiveRegion>
-      {#if data.tree.kind === 'ok' && data.tree.value?.capped}
-        <p class="mb-2 text-xs text-amber-800 dark:text-amber-300">
-          {t('app.tasks.tree.capped', 'Showing the first 1000 tasks in this tree; deeper or later subtasks may not be shown.')}
-        </p>
-      {/if}
-    </LiveRegion>
     {#if data.tree.kind === 'ok' && data.tree.value}
       <SubtaskTree rows={data.tree.value.rows} rootId={task.id} {basePath} />
     {:else if data.tree.kind === 'not-participant'}

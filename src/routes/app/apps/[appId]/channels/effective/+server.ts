@@ -1,6 +1,7 @@
 import { json } from '@sveltejs/kit';
 import { gqlClient } from '$lib/server/api';
 import { ATTENDEE_REGISTER_QUERY } from '$lib/server/queries';
+import { readAllOffsetPages, type OffsetPage } from '$lib/server/offset-pages';
 import { effectiveRows, type RegisterViewRow } from '$lib/register-view';
 import type { RequestHandler } from './$types';
 
@@ -24,10 +25,13 @@ export const GET: RequestHandler = async ({ params, url, locals }) => {
   }
   const vars = kind === 'worker' ? { workerRef: attendee } : { agentRef: attendee, appRef: params.appId };
   try {
-    const r = await gqlClient(locals.token).request<{ attendeeRegister: RegisterViewRow[] }>(ATTENDEE_REGISTER_QUERY, vars);
-    return json({ loadFailed: false, rows: effectiveRows(r.attendeeRegister, kind), loadedAt: new Date().toISOString() });
+    // portal#3735: every row, to the end of the page field. A page that fails is a failed read, not a shorter register.
+    const client = gqlClient(locals.token);
+    const all = await readAllOffsetPages<RegisterViewRow>(async (limit, offset) =>
+      (await client.request<{ attendeeRegisterPage: OffsetPage<RegisterViewRow> }>(ATTENDEE_REGISTER_QUERY, { ...vars, limit, offset })).attendeeRegisterPage);
+    return json({ loadFailed: false, rows: effectiveRows(all?.items ?? [], kind), loadedAt: new Date().toISOString() });
   } catch (e) {
-    console.warn(`[app-channels] attendeeRegister failed for ${kind} ${attendee}:`, e);
+    console.warn(`[app-channels] attendeeRegisterPage failed for ${kind} ${attendee}:`, e);
     // A failed read is not an empty register; the page says which.
     return json({ loadFailed: true, reason: 'fetch-failed' }, { status: 502 });
   }

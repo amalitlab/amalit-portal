@@ -2848,14 +2848,18 @@ export const RESOLVE_AI_SERVICE_CONFIGS_QUERY = /* GraphQL */ `
  * params or endpoint. Any App member; anyone else gets APP_NOT_FOUND.
  */
 export const CHAT_AI_CONFIG_CHOICES_QUERY = /* GraphQL */ `
-  query ChatAiConfigChoices($appRef: ID!) {
-    chatAiConfigChoices(appRef: $appRef) {
-      value
-      name
-      provider
-      model
-      isDefault
-      isAppChatbotConfig
+  query ChatAiConfigChoices($appRef: ID!, $limit: Int, $offset: Int) {
+    chatAiConfigChoicesPage(appRef: $appRef, limit: $limit, offset: $offset) {
+      items {
+        value
+        name
+        provider
+        model
+        isDefault
+        isAppChatbotConfig
+      }
+      total
+      hasMore
     }
   }
 `;
@@ -5225,12 +5229,12 @@ export const DASHBOARD_LAYOUT_QUERY = /* GraphQL */ `
 
 // Counts seed defaults; configured data remains server-owned and batched.
 export const DASHBOARD_QUERY = /* GraphQL */ `
-  query Dashboard {
+  query Dashboard($limit: Int, $offset: Int) {
     # #1176 — the same slice as PERSONAL_MEMORIES_QUERY, and it has to stay
     # the same: this count and that list are the same claim on two pages.
     #
     # But this count is only the loader's FALLBACK. The dashboard loader does
-    # "if (!widgetData['memory-stats'])", and the server's dashboardWidgetData
+    # "if (!widgetData['memory-stats'])", and the server's dashboardWidgetDataPage
     # supplies it whenever present — so on a normal account the number a user
     # sees does NOT come from here. Measured at the time of this change: the
     # widget rendered 87 against a "My memories" list of 4, because the server's
@@ -5247,10 +5251,14 @@ export const DASHBOARD_QUERY = /* GraphQL */ `
     agents(limit: 0) {
       total
     }
-    dashboardWidgetData {
-      widgetId
-      type
-      data
+    dashboardWidgetDataPage(limit: $limit, offset: $offset) {
+      items {
+        widgetId
+        type
+        data
+      }
+      total
+      hasMore
     }
   }
 `;
@@ -6253,16 +6261,20 @@ export const DELETE_REGISTER_ENTRY_MUTATION = /* GraphQL */ `
 // describe the ATTENDEE. Viewer visibility separately gates hostMemoryUrn;
 // the portal words standing only when that host memory is visible.
 export const ATTENDEE_REGISTER_QUERY = /* GraphQL */ `
-  query AttendeeRegister($workerRef: ID, $agentRef: ID, $appRef: ID) {
-    attendeeRegister(workerRef: $workerRef, agentRef: $agentRef, appRef: $appRef) {
-      namedBy
-      lastSeenSeq
-      canRead
-      canPost
-      disclosure
-      attendeeUrn
-      entry { id ownerType role mentionOnly installDefault }
-      channel { id name loc hostMemoryUrn lastSeq lastMessageAt deleted }
+  query AttendeeRegister($workerRef: ID, $agentRef: ID, $appRef: ID, $limit: Int, $offset: Int) {
+    attendeeRegisterPage(workerRef: $workerRef, agentRef: $agentRef, appRef: $appRef, limit: $limit, offset: $offset) {
+      items {
+        namedBy
+        lastSeenSeq
+        canRead
+        canPost
+        disclosure
+        attendeeUrn
+        entry { id ownerType role mentionOnly installDefault }
+        channel { id name loc hostMemoryUrn lastSeq lastMessageAt deleted }
+      }
+      total
+      hasMore
     }
   }
 `;
@@ -6483,8 +6495,8 @@ export const AGENT_TASK_CLONE_PARENT_QUERY = /* GraphQL */ `
 
 export const AGENT_TASK_TREE_QUERY = /* GraphQL */ `
   ${AGENT_TASK_ROW_FIELDS}
-  query AgentTaskTree($root: ID!) {
-    agentTaskTree(root: $root) { ...AgentTaskRowFields }
+  query AgentTaskTree($root: ID!, $limit: Int, $offset: Int) {
+    agentTaskTreePage(root: $root, limit: $limit, offset: $offset) { items { ...AgentTaskRowFields } total hasMore }
   }
 `;
 
@@ -7133,10 +7145,10 @@ export const APP_TERMINAL_HOST_LISTS_QUERY = /* GraphQL */ `
   }
 `;
 
-// portal#3290 — whether the server recorded any sweep run for one host (newest one is enough).
+// portal#3290, portal#3735 — whether the server recorded any sweep run for one host: the count alone (`limit: 0`), no row is read.
 export const HOST_SWEEP_RUN_EXISTS_QUERY = /* GraphQL */ `
   query HostSweepRunExists($appRef: String!, $hostId: String!) {
-    hostSweepRuns(appRef: $appRef, hostId: $hostId, limit: 1) { id }
+    hostSweepRunsPage(appRef: $appRef, hostId: $hostId, limit: 0) { total }
   }
 `;
 
@@ -7296,8 +7308,12 @@ export const APP_QUESTIONS_QUERY = /* GraphQL */ `
 `;
 
 export const APP_QUESTION_LOGS_QUERY = /* GraphQL */ `
-  query AppQuestionLogs($appRef: ID) {
-    questionLogs(appRef: $appRef) { id urn name memoryId prefix portalUrl revSeq defaultDeciders { id name handle } eligibleDeciders { id name handle } }
+  query AppQuestionLogs($appRef: ID, $limit: Int, $offset: Int) {
+    questionLogsPage(appRef: $appRef, limit: $limit, offset: $offset) {
+      items { id urn name memoryId prefix portalUrl revSeq defaultDeciders { id name handle } eligibleDeciders { id name handle } }
+      total
+      hasMore
+    }
   }
 `;
 

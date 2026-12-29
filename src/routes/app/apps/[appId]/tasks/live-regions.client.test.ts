@@ -20,10 +20,10 @@ const task = (over: Record<string, unknown> = {}) => ({
   description: null, requirements: null, createdBy: null, createdByRunId: null, assignedAt: null, assignedBy: null, startedAt: null,
   finishedAt: null, cancelledAt: null, closeSessionWhenDone: false, result: null, sessionEndRequest: null, ...over,
 });
-const tree = (capped: boolean) => ({ kind: 'ok', value: { rows: [task()], capped } });
+const tree = () => ({ kind: 'ok', value: { rows: [task()] } });
 const data = (over: Record<string, unknown> = {}) => ({
   app, task: task(), ancestors: [], ancestorsTruncated: false, canWrite: true, impersonating: null, created: false, viewerId: 'u1',
-  tree: tree(false), ...over,
+  tree: tree(), ...over,
 });
 
 beforeEach(() => {
@@ -34,15 +34,14 @@ const mounted: Mounted<Record<string, unknown>>[] = [];
 afterEach(() => { while (mounted.length) mounted.pop()!.unmount(); vi.unstubAllGlobals(); });
 
 describe('task page cap notes', () => {
-  it('the subtree is capped at 1000 tasks', async () => {
+  // portal#3735: the tree is read to its end (agentTaskTreePage), so there is no first-1000 note to announce.
+  it('a tree has no cap note', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ kind: 'failed' }) })));
     const props = reactiveProps<Record<string, unknown>>({ data: data() });
     const m = mountComponent(TaskPage as never, props as never) as Mounted<Record<string, unknown>>;
     mounted.push(m);
     await tick(8);
-    const d = props.data as Record<string, unknown>;
-    await expectLiveRegionLifecycle({ root: m.target, text: 'Showing the first 1000 tasks in this tree', settle: () => tick(2),
-      appear: () => { props.data = { ...d, tree: tree(true) }; }, disappear: () => { props.data = { ...d, tree: tree(false) }; } });
+    expect(m.target.textContent).not.toContain('Showing the first 1000 tasks');
   });
 
   it('the history is capped at 1000 events', async () => {

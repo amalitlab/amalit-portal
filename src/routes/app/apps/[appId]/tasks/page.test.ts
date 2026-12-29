@@ -365,9 +365,8 @@ describe('task page', () => {
     expect(html).not.toContain('No subtasks');
   });
 
-  it('hedges the capped tree notice, and shows no notice without the cap (#1770)', () => {
-    const capped = taskPage({ tree: { kind: 'ok', value: { rows: [detail()], capped: true } } });
-    expect(capped).toContain('Showing the first 1000 tasks in this tree; deeper or later subtasks may not be shown.');
+  // portal#3735: the tree is read to its end, so no tree notice hedges a first-1000 cut any more.
+  it('shows no capped tree notice', () => {
     expect(taskPage()).not.toContain('Showing the first 1000 tasks in this tree');
   });
 

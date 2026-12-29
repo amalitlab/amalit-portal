@@ -37,7 +37,7 @@ export async function loadAppHosts(client: GraphQLClient, appRef: string): Promi
  * readers already pass; never throws and carries no server text.
  *
  * Anything that fails or is refused is `unknown`, which the badge reads as "keep today's label": a
- * guess here would hide a live worker or call a dead host healthy. `hostSweepRuns` answers
+ * guess here would hide a live worker or call a dead host healthy. `hostSweepRunsPage` answers
  * HOST_NOT_FOUND for a host with neither a registration nor a run, which is "no run recorded", not a
  * failure of the view.
  */
@@ -81,10 +81,11 @@ export async function loadTerminalHostContext(client: GraphQLClient, appRef: str
     Promise.all(
       hostIds.map(async (hostId): Promise<[string, 'ran' | 'none' | 'unknown']> => {
         try {
-          const r = await client.request<{ hostSweepRuns: { id: string }[] }>(HOST_SWEEP_RUN_EXISTS_QUERY, { appRef, hostId });
-          // Anything but a list is a malformed answer: unknown, never a run list.
-          if (!Array.isArray(r.hostSweepRuns)) return [hostId, 'unknown'];
-          return [hostId, r.hostSweepRuns.length > 0 ? 'ran' : 'none'];
+          const r = await client.request<{ hostSweepRunsPage: { total: number } }>(HOST_SWEEP_RUN_EXISTS_QUERY, { appRef, hostId });
+          // portal#3735: a count (`limit: 0`), not a row. Anything but a count is a malformed answer: unknown, never "none".
+          const total = r.hostSweepRunsPage?.total;
+          if (typeof total !== 'number' || !Number.isInteger(total) || total < 0) return [hostId, 'unknown'];
+          return [hostId, total > 0 ? 'ran' : 'none'];
         } catch (e) {
           const code = extractGqlErrorCode(e);
           if (code === 'HOST_NOT_FOUND') return [hostId, 'none'];
