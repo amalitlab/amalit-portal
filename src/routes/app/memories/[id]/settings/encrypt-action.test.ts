@@ -59,6 +59,8 @@ describe('the encryptMemory operation', () => {
     expect(ENCRYPT_MEMORY_MUTATION).toMatch(/mutation EncryptMemory\(\$memoryRef: ID!\)/);
     expect(ENCRYPT_MEMORY_MUTATION).toContain('encryptMemory(memoryRef: $memoryRef)');
     expect(ENCRYPT_MEMORY_MUTATION).not.toMatch(/passphrase|dataKey/i);
+    // The action reports success only when this comes back true, so it must be selected.
+    expect(ENCRYPT_MEMORY_MUTATION).toMatch(/encryptMemory\(memoryRef: \$memoryRef\) \{[^}]*\bisEncrypted\b/);
     expect(ENCRYPT_MEMORY_MUTATION.match(/encryptMemory\(/g)).toHaveLength(1);
   });
 });
@@ -132,6 +134,7 @@ describe('what the person is told', () => {
     const text = returned(await (await importActions()).encrypt(encryptEv(passFields))).message?.text ?? '';
     expect(text).toContain('we cannot tell you whether the encryption completed');
     expect(text).toContain('do not discard the key');
+    expect(text).toContain('use the same key');
     expect(text).not.toContain('nothing changed');
   });
 
@@ -159,7 +162,7 @@ describe('what the person is told', () => {
 describe('a passphrase with characters outside Latin-1', () => {
   // fetch rejects a header value above U+00FF before sending anything, which the
   // catch would report as "cannot tell whether it completed" though nothing was sent.
-  it.each(['pässword with € and 日本語 and 😀', 'ordinary ascii passphrase'])('puts only ASCII in the header and restores %s exactly', async (pass) => {
+  it.each(['pässword with € and 日本語 and 😀', 'ordinary ascii passphrase', 'has a \u007f delete character'])('puts only ASCII in the header and restores %s exactly', async (pass) => {
     mockRequest.mockResolvedValueOnce({ encryptMemory: { id: 'm', isEncrypted: true } });
     await (await importActions()).encrypt(encryptEv({ ...passFields, passphrase: pass, passphraseConfirm: pass }));
     const value: string = mockRequest.mock.calls[0]![2]['x-amalit-memory-keys'];
@@ -181,6 +184,7 @@ describe('an outcome we cannot be sure of', () => {
     const message = returned(result).message as { text?: string; unconfirmed?: true } | undefined;
     expect(message?.unconfirmed).toBe(true);
     expect(message?.text).toContain('Keep the key');
+    expect(message?.text).toContain('do not use a different one');
     expect(message?.text).toContain('may already be encrypted');
     expect(statusOf(result)).toBe(500);
   });

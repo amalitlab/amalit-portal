@@ -363,6 +363,8 @@ describe('#3738 — after an outcome nobody can confirm', () => {
     const html = await renderSettings({ memoryClass: 'private', unconfirmed: true });
     expect(html).not.toContain(SUBMIT);
     expect(html).toContain('The outcome is not known.');
+    // With the form gone, reloading is the next step: a button, not a browser control to find.
+    expect(html).toMatch(/<button[^>]*>Reload<\/button>/);
   });
 
   it('keeps the form when nothing is unconfirmed', async () => {

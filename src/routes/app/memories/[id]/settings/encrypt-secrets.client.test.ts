@@ -209,6 +209,7 @@ describe('#884 — the encrypt form clears its secrets on both callbacks', () =>
       fill(mounted.target, 'passphrase', SECRET);
       fill(mounted.target, 'passphraseConfirm', SECRET);
 
+      if (hook === 'onError') (options!.onSubmit as () => void)();
       (options![hook] as (arg: unknown) => void)({ result: { type: 'failure', status: 500 } });
       flushSync();
 
@@ -233,6 +234,7 @@ describe('#884 — the encrypt form clears its secrets on both callbacks', () =>
     try {
       fill(mounted.target, 'dataKey', 'QUJDREVGR0hJSktMTU5PUFFSU1RVVldYWVowMTIzNDU=');
 
+      if (hook === 'onError') (options!.onSubmit as () => void)();
       (options![hook] as (arg: unknown) => void)({ result: { type: 'failure', status: 500 } });
       flushSync();
 
@@ -256,6 +258,7 @@ describe('#884 — the encrypt form clears its secrets on both callbacks', () =>
       // handler rather than about markup that is always present.
       expect(mounted.target.textContent).not.toContain('we cannot tell you');
 
+      (options!.onSubmit as () => void)();
       (options!.onError as (arg: unknown) => void)({ result: { type: 'error', status: 500 } });
       flushSync();
 
@@ -297,6 +300,20 @@ describe('#884 — the encrypt form clears its secrets on both callbacks', () =>
       (options!.onResult as (arg: unknown) => void)({ result: { type: 'failure', status: 403 } });
       flushSync();
       expect(mounted.target.querySelector<HTMLInputElement>('input[name="confirmIrreversible"]')!.checked).toBe(false);
+    } finally {
+      mounted.unmount();
+    }
+  });
+
+  // A transport failure that lands after navigating to another memory must not withdraw that memory's form.
+  it('does not withdraw the form of a memory the failed request was not for', async () => {
+    const { mounted, options } = await mountSettings();
+    try {
+      fill(mounted.target, 'passphrase', SECRET);
+      // No submit was made from this memory: the failure belongs to a request sent elsewhere.
+      (options!.onError as (arg: unknown) => void)({ result: { type: 'error', status: 500 } });
+      flushSync();
+      expect(fieldValue(mounted.target, 'passphrase')).toBe(SECRET);
     } finally {
       mounted.unmount();
     }

@@ -17,14 +17,14 @@ export const encryptMemoryStrings = {
   outcomeUnknown: (): string =>
     t(
       'memory.encrypt.outcome-unknown',
-      'The connection failed before we heard back, so we cannot tell you whether the encryption completed. Keep the key you entered. Reload this page: if it says this memory is encrypted, it worked and that key is the key. If it still says plaintext, the request may simply not have finished yet — re-check in a minute, and do not discard the key until you have a definite answer.',
+      'The connection failed before we heard back, so we cannot tell you whether the encryption completed. Keep the key you entered. Reload this page: if it says this memory is encrypted, it worked and that key is the key. If it still says plaintext, the request may simply not have finished yet, so re-check in a minute, and do not discard the key until you have a definite answer. If you encrypt again, use the same key.',
     ),
 
   /** The server converted what it could and stopped: some of this memory may already be encrypted. */
   incomplete: (): string =>
     t(
       'memory.encrypt.incomplete',
-      'Part of this memory may already be encrypted with the key you entered. Keep the key. Reload this page to see where it stands, and do not discard the key until you have a definite answer.',
+      'Part of this memory may already be encrypted with the key you entered. Keep the key and do not use a different one. Reload this page to see where it stands, and do not discard the key until this page says the memory is encrypted.',
     ),
 
   /** The server said it is done. The two facts a person must carry away. */

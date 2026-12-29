@@ -631,24 +631,29 @@
     // Every node was just rewritten as ciphertext, so the whole page data is stale.
     invalidateAll: true,
     onSubmit: () => {
-      encryptTransportError = null;
+      encryptSentFor = g.id;
+      delete encryptUnknownFor[g.id];
     },
     // A late result for another memory neither writes state nor clears what is typed here.
     onResult: ({ result }) => {
       if (!resultIsForForm(result, $encryptFormId)) return;
       clearSecretFields();
-      encryptTransportError = null;
     },
-    // No answer reached the page, so the outcome is unknown: clear the secret and say so. onResult never fires on
-    // a transport failure, and a custom onError replaces superforms' own handling.
+    // No answer reached the page, so the outcome of the request sent from `encryptSentFor` is unknown. That
+    // memory keeps the state (also when the person has navigated away and comes back); another memory's form is
+    // left alone. onResult never fires on a transport failure, and a custom onError replaces superforms' own.
     onError: () => {
-      clearSecretFields();
-      encryptTransportError = encryptMemoryStrings.outcomeUnknown();
+      if (!encryptSentFor) return;
+      encryptUnknownFor[encryptSentFor] = encryptMemoryStrings.outcomeUnknown();
+      if (encryptSentFor === g.id) clearSecretFields();
     },
   });
 
-  // Set by `onError` only: a transport failure produces no action data for `encryptError` to read.
-  let encryptTransportError = $state<string | null>(null);
+  // Which memory the in-flight encrypt was sent from, and the memories whose last attempt has no known outcome.
+  let encryptSentFor = '';
+  let encryptUnknownFor = $state<Record<string, string>>({});
+  // A transport failure produces no action data for `encryptError` to read.
+  const encryptTransportError = $derived(encryptUnknownFor[g.id] ?? null);
 
   // The page is reused across [id] navigations: re-stamp the form id, and drop what was typed and any message,
   // so a passphrase or a late result for memory A cannot show on memory B.
@@ -661,7 +666,6 @@
       encryptFormId.set(stamp);
       clearSecretFields();
       encryptMessage.set(undefined);
-      encryptTransportError = null;
     });
   });
 
@@ -1943,6 +1947,16 @@
         <p role="alert" class="mt-3 rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300">
           {encryptError}
         </p>
+      {/if}
+
+      {#if encryptUnconfirmed}
+        <button
+          type="button"
+          onclick={() => window.location.reload()}
+          class="mt-3 rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-900"
+        >
+          {t('memory.encrypt.reload', 'Reload')}
+        </button>
       {/if}
     {/if}
 

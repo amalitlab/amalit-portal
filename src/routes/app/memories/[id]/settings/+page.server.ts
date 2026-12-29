@@ -81,12 +81,12 @@ function scrubSecrets<T extends { data: EncryptMemoryForm }>(form: T): T {
 const ENCRYPT_REFUSALS = ['MEMORY_HAS_GIT_MIRROR', 'MEMORY_HAS_SHARES'] as const;
 
 /**
- * The header's JSON with every non-ASCII code unit written as \uXXXX. fetch refuses a header value above U+00FF
+ * The header's JSON with every non-ASCII code unit (and DEL) written as \uXXXX. fetch refuses a header value above U+00FF
  * before sending anything, and the Latin-1 range would reach the server as single bytes; JSON.parse restores the
  * exact string from the escapes either way.
  */
 function asciiJson(value: unknown): string {
-  return JSON.stringify(value).replace(/[\u0080-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+  return JSON.stringify(value).replace(/[\u007f-\uffff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
 }
 
 function refusalStatus(e: unknown): 400 | 403 | 409 {
