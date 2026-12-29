@@ -72,6 +72,9 @@ function scrubSecrets<T extends { data: EncryptMemoryForm }>(form: T): T {
   form.data.passphrase = '';
   form.data.passphraseConfirm = '';
   form.data.dataKey = '';
+  // The returned form is applied after the client's own clear, so the confirmation is reset here too: a person
+  // confirms again for every attempt at an irreversible act.
+  form.data.confirmIrreversible = false;
   return form;
 }
 

@@ -110,6 +110,8 @@ describe('what comes back to the browser', () => {
     expect(data.passphrase).toBe('');
     expect(data.passphraseConfirm).toBe('');
     expect(data.dataKey).toBe('');
+    // The returned form is applied after the client's own clear, so a ticked confirmation here survives a refusal.
+    expect(data.confirmIrreversible).toBe(false);
     const wire = JSON.stringify(result);
     expect(wire).not.toContain(PASS);
     expect(wire).not.toContain(KEY);
