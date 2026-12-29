@@ -1,4 +1,4 @@
-# Exported from hadron-server 2463219b5a9294e1fa259dbf07c2bb60e89b8a80 (2463219b5a9294e1fa259dbf07c2bb60e89b8a80, 2026-12-28T12:38:05Z) by pnpm gql:schema — do not edit.
+# Exported from hadron-server df350cbbad22b5d6433a6050f57bdf16815f42f1 (origin/main, 2026-12-29T13:22:08Z) by pnpm gql:schema — do not edit.
 """
 issue #323: one reason a subject has (or would have) access to a resource.
 """
@@ -2346,7 +2346,7 @@ type AgentTeamEvent {
   id: ID!
 
   """
-  A dark-worker alarm's payload carries its reason (overdue, wake-unacked) and window for every reader; its evidence (lastCheckedAt, oldestWakeAgeSeconds) only for a reader of the worker's internals.
+  A dark-worker alarm's payload carries its reason (overdue, wake-unacked or terminal-locked: the terminal has been reported locked past the window) and window for every reader; its evidence (lastCheckedAt, oldestWakeAgeSeconds, and for terminal-locked the coded terminalReason and lockedSince) only for a reader of the worker's internals.
   """
   payload: JSON!
 
@@ -4951,6 +4951,15 @@ enum BootPromptSigningPreviewState {
   UNSIGNED_STOPS
 }
 
+"""
+#8881 (hrn:node:hadronmemory.com:specs:cor:agt:040:07) — whose choice a worker's boot-prompt pointer is. OWN: a person
+set it on that worker. APP: the App-level pointer, written to every worker of the App and Agent whose source is not OWN.
+"""
+enum BootPromptSource {
+  APP
+  OWN
+}
+
 type CalendarAttendee {
   address: String!
   name: String
@@ -5178,6 +5187,15 @@ type Channel {
   loc: String!
 
   """
+  #8888 (#6382 C4): who belongs to this Channel, oldest first. The gate is the host memory's read gate, the one that
+  lets you read the Channel. Removed rows are left out, and so is a Worker whose Agent is not installed and licensed
+  in its App. While an encrypted host memory is closed this refuses SESSION_EXPIRED, as every other read of the
+  Channel does; the field is null with that error, so a list of Channels still answers. `after` is the
+  `endCursor` of the page before; a page can be shorter than `first` when rows are left out.
+  """
+  members(after: String, first: Int = 50): ChannelMemberConnection
+
+  """
   #2509: this memory's record, exactly as Query.memory answers it to the
   caller, or null when the caller may not read that record (or it is
   deleted). Seeing this channel does not grant its memory's record, so use
@@ -5200,10 +5218,77 @@ input ChannelFilter {
 }
 
 """
-What kind of feed a Channel is. CHAT today; BLOCKERS / TASKS when built.
+What kind of feed a Channel is. CHAT is a team channel; AGENT_CHAT a chatbot chat (#8890), which the team-channel surface never returns.
 """
 enum ChannelKind {
+  AGENT_CHAT
   CHAT
+}
+
+"""
+#8888 (#6382 C4): one participant of one Channel, a person or a Worker. Membership never grants reading or
+writing: the host memory's gates still decide both. `canPost` is false for a person who could
+only read the host memory when they joined or were added; a post needs an active membership AND the memory's
+write gate. `active` false is a paused member.
+"""
+type ChannelMember {
+  active: Boolean!
+  canPost: Boolean!
+  channel: Channel!
+  createdAt: DateTime!
+  id: ID!
+
+  """
+  The read mark: the highest seq this member has seen. The member's own only; null on anyone else's row.
+  """
+  lastSeenSeq: Int
+
+  """
+  The member's own notification setting; null on anyone else's row. A writer may still set another member's.
+  """
+  notify: ChannelNotify
+
+  """Set for a person member; null for a Worker."""
+  user: ChannelMemberUser
+
+  """Set for a Worker member; null for a person."""
+  worker: ChannelMemberWorker
+}
+
+type ChannelMemberConnection {
+  """Pass as `after` for the next page; null when there is none."""
+  endCursor: String
+  hasNextPage: Boolean!
+  items: [ChannelMember!]!
+}
+
+"""
+#8888 (#6382 C4): a person as a Channel member shows to the other members: the handle and the display name, and
+nothing else (#552). A member may belong to another tenant.
+"""
+type ChannelMemberUser {
+  """The person's name, or the handle when there is none."""
+  displayName: String!
+  handle: String!
+}
+
+"""
+#8888 (#6382 C4): a Worker as a Channel member. A projection, never the Worker type, whose fields hand out its
+working state. `agent` is null unless you may read that Agent.
+"""
+type ChannelMemberWorker {
+  agent: Agent
+  displayName: String!
+  id: ID!
+  name: String
+  runBy: WorkerRunner!
+}
+
+"""#8888: how much of a Channel's traffic wakes a member."""
+enum ChannelNotify {
+  ALL
+  MENTIONS
+  NONE
 }
 
 """
@@ -8269,7 +8354,7 @@ type GrantSigningRequest {
   lastRefusedAt: DateTime
 
   """
-  The payload version the signer signs: amalit-grant-signature-v1. It also verifies as the earlier hadron-grant-signature-v1; a row keeps the tag it was signed with, so a request or signature made before the change reports hadron-grant-signature-v1.
+  The payload version the signer signs: amalit-grant-signature-v2, whose bytes add the attempt line (amalit-server#8365, hrn:node:hadronmemory.com:specs:cor:acl:140:09 v2). It also verifies as the earlier amalit-grant-signature-v1 and hadron-grant-signature-v1; a row keeps the tag it was signed with, so a request or signature made before a change reports the tag of its time. Read the tag from here, never from a constant.
   """
   payloadVersion: String!
   requestedBy: SigningRequester!
@@ -8689,11 +8774,12 @@ type HostLaunchConsent {
 
 """
 #1709 — one typed operation issued to one host (hrn:node:hadronmemory.com:specs:cor:agt:070:02, :03). type is one of
-worktree.create, worker.start, worker.deliver, worker.end, worktree.remove, worker.reset-context; args are its typed
+worktree.create, worker.start, worker.deliver, worker.end, worktree.remove, worker.reset-context, worker.relaunch; args are its typed
 arguments (ids and name tokens only, never a command): worktree.create {workerId, repo, baseBranch, branchName,
 label}; worker.start {workerId, worktree, family, taskId?}; worker.deliver {workerId, sessionId, eventId}; worker.end
 {workerId, sessionId}; worktree.remove {workerId, worktree}; worker.reset-context {workerId, sessionId, taskId,
-resetId} (#2162). The per-type arguments are #1709's design, Proposed.
+resetId} (#2162); worker.relaunch {workerId, sessionId} (amalit-server#8997). The per-type arguments are #1709's
+design, Proposed.
 """
 type HostOperation {
   appId: ID!
@@ -8722,13 +8808,15 @@ type HostOperation {
   agent the host starts (it redeems it at startSession with its holder's own token). Short-lived; never stored in clear
   and never shown again. #1928: while it is live, a re-collection leaves the start out of the answer; once it expires,
   the next collection revokes it and delivers the start with a fresh one; once redeemed, the start is delivered with
-  null here, so a restarted host can still report it. Null everywhere else.
+  null here, so a restarted host can still report it. amalit-server#8997: a relaunch operation carries its relaunch grant
+  here the same way, for the relaunched agent to redeem with redeemRelaunchGrant. Null everywhere else.
   """
   launchGrant: String
 
   """
   A success's typed result, by type: {worktree} for worktree.create, {sessionId} (the worker session the start's grant
-  bound) for worker.start, {handoff} (a boolean: whether a handoff was written) for worker.end. Null for worker.deliver,
+  bound) for worker.start, {sessionId} (the session whose credential the grant replaced) for worker.relaunch, {handoff}
+  (a boolean: whether a handoff was written) for worker.end. Null for worker.deliver,
   worktree.remove and worker.reset-context, for a failure, and until the operation finishes.
   """
   result: JSON
@@ -8773,7 +8861,7 @@ enum HostOperationStatus {
 """
 type HostRegistration {
   """
-  #2162 — the capability-gated operation types this host declared it performs (hrn:node:hadronmemory.com:specs:cor:agt:070:01, Proposed): worker.reset-context. A host is never issued one it did not declare.
+  #2162 — the capability-gated operation types this host declared it performs (hrn:node:hadronmemory.com:specs:cor:agt:070:01, Proposed): today the context reset and (amalit-server#8997) the relaunch. A host is never issued one it did not declare.
   """
   capabilities: [String!]!
 
@@ -9679,7 +9767,7 @@ type Memory {
   authoredRemoteImages: MemoryRemoteImages
 
   """
-  #5688: Whether the deleteMemory authorization admits this caller, including the system-memory refusal. Live Channels and question records can still prevent deletion. Null if the Memory is unreadable or evaluation fails.
+  #5688: Whether the deleteMemory authorization admits this caller, including the system-memory refusal. Question records can still prevent deletion (a memory's Channels are deleted with it, #8892). Null if the Memory is unreadable or evaluation fails.
   """
   canDelete: Boolean
 
@@ -9827,7 +9915,8 @@ type Memory {
   """
   #766 — derived shareability signal: true iff this memory can be shared
   with an individual user via MemoryShare, i.e. class = 'personal'
-  (spec 023 FR-018). Lets the CLI and portal surface or gate the share
+  (spec 023 FR-018) and, since #6909, not encrypted (an encrypted memory
+  is not shared yet, hrn:node:hadronmemory.com:specs:cor:sec:040:02). Lets the CLI and portal surface or gate the share
   action before a createMemoryShare attempt rather than discovering
   InvalidMemoryClassForShareError at execution time.
   """
@@ -10858,6 +10947,13 @@ type Mutation {
 
   """Install an Agent and report visible install grant requests (#5525)."""
   addAgentToAppWithGrantReport(agentRef: ID!, appRef: ID!, trainingMode: Boolean): AddAgentToAppWithGrantReportPayload!
+
+  """
+  #8888 (#6382 C4): add a person (`userRef`) or a Worker (`workerRef`), exactly one, to a Channel. You must be
+  able to write the host memory. A person must be able to read it, and is added with `canPost` false if they can
+  only read it. In a private memory only Workers, or the owner, may be added (CHANNEL_MEMBER_PRIVATE_MEMORY).
+  """
+  addChannelMember(canPost: Boolean, channelRef: ID!, notify: ChannelNotify, userRef: ID, workerRef: ID): ChannelMember!
 
   """
   023-app-shape US4 — add a team member to a group-class Memory.
@@ -12033,7 +12129,7 @@ type Mutation {
   createMcpServer(enabled: Boolean, headers: JSON, name: String!, orgRef: ID!, slug: String!, toolAllowlist: [String!], url: String!): McpServer!
 
   """
-  Create a free-standing memory. orgRef accepts an organization's ID or URN.
+  Create a free-standing memory. orgRef accepts an organization's id, slug or hrn:org:<slug> URN.
   With orgRef, the default is knowledge-class with ORGANIZATION visibility;
   knowledge/group creation requires the org's memory.create grant. Omitting
   orgRef (or passing null) creates a user-owned memory in the authenticated
@@ -12610,7 +12706,7 @@ type Mutation {
   """
   User invitations (org ADMIN or platform ADMIN).
   
-  Accepts the entity's ID or URN.
+  orgRef accepts an organization's id, slug or hrn:org:<slug> URN.
   
   Limits (#2984): expiresInDays is a whole number from 1 to 10 and maxActivations from 2 to 1000; omitted or
   null means 10 days and two activations. 0, negatives, an explicit 1 for maxActivations and larger values are refused as BAD_USER_INPUT
@@ -12713,7 +12809,9 @@ type Mutation {
 
   """
   Soft-delete a saved chat and all its messages. Requires current write access
-  to its host memory.
+  to its host memory. A delete that races a turn, or whose scope (the rows, their
+  role or isRunnable) changed under the chat-root lock, fails closed with
+  CHAT_TURN_BUSY (retryable: true) and deletes nothing; delete again.
   """
   deleteChat(chatId: String!): Boolean!
 
@@ -12867,7 +12965,7 @@ type Mutation {
   """
   Soft-delete an Organization.
   
-  Accepts the entity's ID or URN.
+  ref accepts an organization's id, slug or hrn:org:<slug> URN.
   """
   deleteOrganization(ref: ID!): Boolean!
 
@@ -13067,14 +13165,27 @@ type Mutation {
   emailUpdateDraft(bodyHtml: String!, connectionRef: ID!, draftId: ID!): Boolean!
 
   """
-  Convert a plaintext PRIVATE memory to encrypted (spec 041, caller-held
-  keys). Exactly one of dataKey (base64, 32 bytes) / passphrase (scrypt-
+  Convert a plaintext PRIVATE or PERSONAL memory to encrypted (spec 041,
+  caller-held keys; hrn:node:hadronmemory.com:specs:cor:sec:040:02, #6909).
+  knowledge, group, app and system memories are refused (BAD_USER_INPUT).
+  Exactly one of dataKey (base64, 32 bytes) / passphrase (scrypt-
   derived; salt + params stored on the memory, the key itself never).
   First encryption requires the strict owner. The owning App key may only
   complete already-encrypted private memory using its existing dataKey and
   matching verifier; impersonation and sibling Apps grant no authority. Live and
   historical node fields are converted in bounded locked passes. One-way
   without the key: the server cannot recover the content.
+  
+  What is encrypted: node content, abstract and data, and their revisions.
+  Not encrypted: node names and the other node fields, and attachments: an
+  attachment's bytes and its file name and type stay readable at rest.
+  
+  #6909: a memory with a share (live or ended) is refused, MEMORY_HAS_SHARES
+  (an encrypted memory is not shared yet: remove the shares first), and a
+  personal memory with a Git mirror binding is refused, MEMORY_HAS_GIT_MIRROR
+  (the mirror keeps what it already pushed: remove the binding first). While
+  the owner holds the key of an encrypted personal memory, only the owner
+  acting as themselves is served it; any other reader reads it locked.
   
   A chat-engine state whose stored envelope fails authentication is never
   treated as plaintext and is never repaired. The conversion still converts
@@ -13437,7 +13548,10 @@ type Mutation {
   holder, the worker it reports to directly (not further up the chain), or whoever manages the App (else HOST_OPERATION_NOT_PERMITTED). worker.start:
   whoever manages the App only, with an optional taskId, for a held worker with no live session and no start in
   flight, in a worktree and family the live host registers for it (WORKER_NOT_HELD, WORKER_LIVE,
-  WORKER_START_PENDING). worker.end: whoever manages the App only (else HOST_OPERATION_NOT_PERMITTED), naming an open
+  WORKER_START_PENDING). amalit-server#8997: worker.relaunch: whoever manages the App only (else
+  HOST_OPERATION_NOT_PERMITTED), naming an open session of the worker that this host launched (else
+  BAD_HOST_OPERATION_ARGS), to a host that declared the worker.relaunch capability (else HOST_OPERATION_NOT_ISSUABLE),
+  with no relaunch of that session in flight (else WORKER_RELAUNCH_PENDING). worker.end: whoever manages the App only (else HOST_OPERATION_NOT_PERMITTED), naming an open
   session of the worker on a host that registers it (else BAD_HOST_OPERATION_ARGS). worker.deliver is the one type
   not issued yet, HOST_OPERATION_NOT_ISSUABLE until a host has a delivery path for it (hadron-cli#829).
   worker.reset-context is HOST_OPERATION_NOT_ISSUABLE here: the platform issues it when a task ends (#2162). An App key
@@ -13504,6 +13618,15 @@ type Mutation {
   Accepts the entity's ID or URN.
   """
   joinApp(appRef: ID!): JoinAppPayload!
+
+  """
+  #8888 (#6382 C4), #9244: join a Channel yourself. Only someone who may write the host memory joins; one who
+  can only read it is refused (CHANNEL_MEMBER_WRITE_REQUIRED), and one who cannot read it gets CHANNEL_NOT_FOUND.
+  A Worker never joins by itself (CHANNEL_MEMBER_WORKER_CANNOT_JOIN). In a private memory only its owner joins.
+  Joining again is a no-op that returns the row; after leaving or a removal by anyone, it restores the row and
+  keeps the read mark.
+  """
+  joinChannel(channelRef: ID!): ChannelMember!
   joinWaitingList(email: String!, requestedFeatures: String): Boolean!
 
   """
@@ -13535,6 +13658,11 @@ type Mutation {
   leaveApp(appRef: ID!, instruction: ActInstructionInput): LeaveAppPayload!
 
   """
+  #8888: leave a Channel. NOT_CHANNEL_MEMBER when you are not a member. The row keeps your read mark.
+  """
+  leaveChannel(channelRef: ID!): Boolean!
+
+  """
   #2022 (hrn:node:hadronmemory.com:specs:cor:agt:090:05, :06) — lift a stop signal. Whoever manages the App, any; a host key, a HALT on its own host.
   Lifting one never ends another. changed is false when it had already ended. Refusals as setTeamStopSignal.
   #3321: the App-manager arm also admits the manager's held worker on an instruction (hrn:node:hadronmemory.com:specs:cor:dmo:050:12), recorded as one app.manager-act event, ids only.
@@ -13549,7 +13677,7 @@ type Mutation {
   """
   Link a GitHub App installation to an organization (org ADMIN or platform ADMIN).
   
-  Accepts the entity's ID or URN.
+  orgRef accepts an organization's id, slug or hrn:org:<slug> URN.
   """
   linkGithubApp(installationId: Int!, orgRef: ID!): Organization!
 
@@ -14040,6 +14168,25 @@ type Mutation {
   redeemLaunchGrant(input: RedeemLaunchGrantInput!): Session!
 
   """
+  amalit-server#8997 (S6 of #1880) — a host relaunches an open session it launched: the agent it starts again redeems the
+  worker.relaunch operation's grant here, and is answered the session with a new credential (Session.credential, once).
+  No bearer: the grant is the only credential (REDEEM_TAKES_NO_BEARER otherwise). LAUNCH_REDEEM_UNAVAILABLE while worker
+  session credentials are off.
+  
+  The grant is single-use and bound to its session and its host: one that is unknown, used, revoked or expired, another
+  host's, or another session's is LAUNCH_GRANT_INVALID, the same answer each time. The session's live credential ends
+  (rotated) and the new one is issued as relaunch; it descends from the holder's live permission for this host, so
+  withdrawing that permission ends it.
+  
+  RELAUNCH_REFUSED with a reason, which also fails the operation: host-permission-withdrawn (no live permission of the
+  holder for this host, or the credential descends from an earlier one), not-host-launched, holder-may-not-hold (the
+  holder lost the App, even if access came back, or it was installed again), hold-changed (the worker changed hands),
+  session-ended, session-expired, session-rebound, session-deleted, worker-retired, holder-deleted,
+  issued-before-switch-on (bind the worker again), session-dormant, no-credential.
+  """
+  redeemRelaunchGrant(input: RedeemRelaunchGrantInput!): Session!
+
+  """
   App key management — revoke all active keys for an App and mint a
   fresh one. Only whoever manages the App, as themselves
   (hrn:node:hadronmemory.com:specs:cor:dmo:050:05; hrn:node:hadronmemory.com:specs:cor:acl:010:01).
@@ -14101,6 +14248,26 @@ type Mutation {
   does not mean nothing was written.
   """
   reinstallAppWithGrantReport(ref: ID!): ReinstallAppWithGrantReportPayload!
+
+  """
+  #8997 (S6 of #1880; kept across restarts, and issued again only if it was lost): issue the credential of your
+  own open worker session again, because it was lost (the startSession answer that carried it never arrived, or the
+  process that kept it no longer has it). A rotation in one transaction: the old credential ends (rotated) and is
+  refused from then on; the new one is answered once on Session.credential and descends from the login you ask with, so
+  revoking that login ends it. The session goes on as it was.
+  
+  A person act (worker-credential.reissue): asked with your own login. A worker session credential (its own session's or
+  another's), an impersonation, a run or an App key is refused FORBIDDEN: the old credential never earns a new one.
+  Another person's session, and one that does not exist: SESSION_NOT_FOUND.
+  
+  Lost, not ended: CREDENTIAL_NOT_REISSUED with a reason when the credential ended for good, and the worker binds again:
+  holder-may-not-hold (you lost the App, even if access came back, or it was uninstalled), hold-changed (the worker
+  changed hands, even back to you), session-ended, session-expired, session-rebound, worker-retired, holder-deleted,
+  issued-before-switch-on; session-dormant (never woken, hrn:node:hadronmemory.com:specs:cor:agt:020:13); host-launched (its relaunch grant asks, not
+  your login); no-credential (nothing to issue again). A credential that ended only because the login it descended from
+  was withdrawn is issued again to a login that is good.
+  """
+  reissueSessionCredential(sessionId: ID!): Session!
 
   """
   #6054: the assignee rejects a pending or started task to backlog, clearing its assignment and leaving it out of
@@ -14236,7 +14403,7 @@ type Mutation {
   FR-015 — re-attaches automatically if the user later rejoins the same
   App.
   
-  Accepts the entity's ID or URN.
+  appRef takes an App's id or URN; userRef takes a user's id, handle or hrn:user:<handle> URN (an email is refused).
   """
   removeAppMember(
     """#764 — the App as an id / URN."""
@@ -14252,6 +14419,11 @@ type Mutation {
     """
     userRef: ID!
   ): Boolean!
+
+  """
+  #8888: remove a member row: your own, or anyone's if you can write the host memory. The row keeps its read mark.
+  """
+  removeChannelMember(memberId: ID!): Boolean!
 
   """
   hadron-server#6049 - deleteEdge's door (same authorization, same refusals), answering the source node's edge-set marker as the delete's own transaction left it.
@@ -15520,6 +15692,9 @@ type Mutation {
   organization), these moves are refused FORBIDDEN, also by dryRun: a move to themselves; a move to an organization they
   are a current member of, at any role; and a move that leaves the memory a group memory, including a group memory
   moved with no targetClass. Moving a memory for someone else works as before.
+  #9197 (hrn:node:hadronmemory.com:specs:cor:dmo:060:01): a transfer turns the memory's authored remote images OFF, whatever
+  their old value and the target class (the new manager can turn them on again); dryRun lists it as the dependent
+  "Remote images" (handling REMOVE; count 0 when the stored value is already off, 1 otherwise, a never-set memory included).
   """
   transferMemoryOwnership(dryRun: Boolean = false, expectedNewUrn: String, memoryRef: ID!, orgRef: ID, resetGroupMembers: Boolean = false, targetClass: MemoryClass, userRef: ID): MemoryOwnerTransferPreview!
 
@@ -15568,7 +15743,7 @@ type Mutation {
   """
   Remove all GitHub App config from an organization.
   
-  Accepts the entity's ID or URN.
+  orgRef accepts an organization's id, slug or hrn:org:<slug> URN.
   """
   unlinkGithubApp(orgRef: ID!): Organization!
 
@@ -15800,6 +15975,12 @@ type Mutation {
   Spec 049 Phase 4 — rename / re-describe a Channel whose host memory you may write. ref: its id or its address (Channel.chatRootUrn, #1171).
   """
   updateChannel(input: UpdateChannelInput!, ref: ID!): Channel!
+
+  """
+  #8888 (#6382 C4): change a member row. The member (a person, on their own row) or anyone who can write the host
+  memory may; a person who cannot write it cannot set their own `canPost` to true.
+  """
+  updateChannelMember(active: Boolean, canPost: Boolean, memberId: ID!, notify: ChannelNotify): ChannelMember!
 
   """
   Rename a saved chat with current write access to its host memory.
@@ -16088,7 +16269,7 @@ type Mutation {
   """
   Set GitHub App credentials for an organization (encrypted at rest).
   
-  Accepts the entity's ID or URN.
+  orgRef accepts an organization's id, slug or hrn:org:<slug> URN.
   """
   updateOrgGithubApp(appId: String!, orgRef: ID!, privateKey: String!): Organization!
 
@@ -16118,7 +16299,7 @@ type Mutation {
   """
   Update an Organization.
   
-  Accepts the entity's ID or URN.
+  ref accepts an organization's id, slug or hrn:org:<slug> URN.
   """
   updateOrganization(listedOnMarketplace: Boolean, name: String, policy: JSON, ref: ID!, urn: String): Organization!
 
@@ -20847,6 +21028,18 @@ type Query {
   myApp: App
 
   """
+  #8888 (#6382 C4): your own member row in a Channel, or null when you are not a member. A Worker session answers
+  with its Worker's row. A Channel you cannot read answers as a missing one.
+  """
+  myChannelMembership(channelRef: ID!): ChannelMember
+
+  """
+  #8888 (#6382 C4): your memberships, oldest first, in Channels you can still read. `appRef` narrows to Channels
+  hosted in that App's memories. Channels in a closed encrypted memory are left out.
+  """
+  myChannels(after: String, appRef: ID, first: Int = 50): ChannelMemberConnection!
+
+  """
   The caller's saved chats with an Agent, newest first: chats in the caller's own memory for the Agent, in the
   team spaces of Apps the caller is a member of, and in the groups and personal or private memories the caller
   reads. A chat is listed under the Agent a turn would answer it with: the chat's recorded Agent while its home memory has an App, else the memory's shared or personal
@@ -22927,6 +23120,15 @@ input RedeemLaunchGrantInput {
   workerRef: String
 }
 
+"""
+amalit-server#8997 — redeemRelaunchGrant's input: the grant, the host that relaunches, and the session it is bound to.
+"""
+input RedeemRelaunchGrantInput {
+  hostId: String!
+  relaunchGrant: String!
+  sessionId: ID!
+}
+
 input RegisterContextResetRecoveryInput {
   appRef: String!
 
@@ -23040,7 +23242,7 @@ input RegisterHostInput {
   appRef: String!
 
   """
-  #2162 — the capability-gated operation types this host performs, in full at every refresh: worker.reset-context. Omitted means none. Anything else is BAD_HOST_REGISTRATION.
+  #2162 — the capability-gated operation types this host performs, in full at every refresh: today the context reset and (amalit-server#8997) the relaunch, by their operation type names. Omitted means none. Anything else is BAD_HOST_REGISTRATION.
   """
   capabilities: [String!]
   label: String!
@@ -23498,6 +23700,17 @@ input ResumeSessionInput {
   rule: BAD_USER_INPUT, before any claim is spent.
   """
   accountLabel: String
+
+  """
+  #8997 (S6 of #1880; issued again only if it was lost): the session credential was lost (the answer that carried it
+  never arrived, or the process that kept it no longer has it). On a RESUMED session it is issued again, by a rotation:
+  the old credential is refused from then on, and the new one is answered once on Session.credential. A session this
+  redemption STARTS gets a new credential anyway. Omitted or false: a plain resume, which never touches the credential.
+  A person act, as reissueSessionCredential: a worker session credential, an impersonation or a run is refused FORBIDDEN
+  before any claim is read or spent. A credential that ended for good refuses CREDENTIAL_NOT_REISSUED after the resume,
+  which stands.
+  """
+  credentialLost: Boolean
 
   """
   What the next session is about, when the redemption starts one (its plan).
@@ -24567,10 +24780,10 @@ type Session {
   #1880 — this session's credential, a bearer scoped to this one session (the draft rule
   hrn:node:hadronmemory.com:hadron-dev-team-shared:spec-drafts:aut:020:worker-session-credential, not yet cited).
   Returned ONCE: only on the answer of the startSession (or resumeSession STARTED) that bound a worker the caller
-  holds, or of the redeemLaunchGrant that bound one on its holder's behalf (amalit-server#8996); null on every other
-  read, and for a session with no worker, a session launched with the holder's own token, or a bind with no person
-  behind it. The server keeps only its hash. Accepted only while the server accepts session credentials: see
-  credentialAccepted.
+  holds, of the redeemLaunchGrant that bound one on its holder's behalf (amalit-server#8996), or (#8997) of the
+  reissueSessionCredential, or resumeSession with credentialLost, that issued it again; null on every other read, and
+  for a session with no worker, a session launched with the holder's own token, or a bind with no person behind it. The
+  server keeps only its hash. Accepted only while the server accepts session credentials: see credentialAccepted.
   """
   credential: String
 
@@ -25170,8 +25383,9 @@ input SetWorkerLeaveAloneInput {
   answer to the call that set it). When the worker is marked and the "at" of its mark is another, the clear is refused with
   WORKER_LEAVE_ALONE_CHANGED and nothing changes. A worker already unmarked answers unchanged. Omitted, a clear
   removes whatever mark is there; an explicit null is the same as omitting it. Sent with leaveAlone: true it is
-  BAD_USER_INPUT. A mark that replaces a mark always gets a later "at". Limit: the "at" has millisecond precision, so
-  a mark, a clear and a new mark inside one millisecond share an "at", and a clear naming the first removes the last.
+  BAD_USER_INPUT. A mark that replaces a mark always gets a later "at". Limit: the "at" has millisecond precision, and
+  clearing resets it, so a later mark can reuse an earlier "at" within the same millisecond or after a clock step back.
+  A same-millisecond sequence may also yield different values. A stale clear removes the new mark when the values match.
   """
   expectedLeaveAloneAt: DateTime
   leaveAlone: Boolean!
@@ -26720,6 +26934,15 @@ type TeamRoster {
   asOf: DateTime!
 
   """
+  #9337 (hrn:node:hadronmemory.com:specs:cor:agt:060:04, Proposed): workers free now and in total, by the tier matching
+  uses. Always four rows, in the order low, mid, high, null, zero ones included. A worker with no bound session is counted
+  by its last-used model, or its host assignment's when it has none recorded, so it can count under a tier its own row
+  does not show. A worker no live host can launch counts under null and is never free. A task's own run settings are not
+  considered. Read under the roster's own gate.
+  """
+  freeByTier: [TeamRosterTierCount!]!
+
+  """
   #7038: the people holding open tasks of the App, the one whose oldest open task is oldest first (ties by user id), at most 50.
   Returned only to a reader who may read the App's tasks (hrn:node:hadronmemory.com:specs:cor:agt:050:21); any other reader gets an
   empty list and a null peopleTotal, so the answer discloses nothing.
@@ -27004,6 +27227,27 @@ type TeamRosterTaskSummary {
   id: ID!
   status: AgentTaskStatus!
   title: String!
+}
+
+"""
+#9337 — one row of TeamRoster.freeByTier: a model tier, the workers free now under it, and all workers under it.
+"""
+type TeamRosterTierCount {
+  """
+  Workers under this tier that are free for work now (hrn:node:hadronmemory.com:specs:cor:agt:060:05).
+  """
+  free: Int!
+
+  """
+  low, mid or high; null is the row of workers with no model reported, or one the platform cannot place. Such a worker
+  is matched only to tasks with no minimum tier.
+  """
+  tier: String
+
+  """
+  All workers of the roster under this tier: the totals of the four rows add up to the roster's rows.
+  """
+  total: Int!
 }
 
 enum TeamSpecForm {
@@ -28387,20 +28631,28 @@ type Worker {
   availability: WorkerAvailability
 
   """
-  #2045 — the canonical URN of the compiled boot prompt this worker's pointer names now
-  (set for customised workers only). Null when no pointer is set OR when the caller may not see it (WORKING-STATE
-  field, behind the worker read gate): null is not proof that no pointer exists.
+  #2045 — the canonical URN of the compiled boot prompt this worker's pointer names now: its own, or (#8881) the App's
+  pointer an App-level compile wrote to it (see bootPromptSource). Null when no pointer is set OR when the caller may not
+  see it (WORKING-STATE field, behind the worker read gate): null is not proof that no pointer exists.
   """
   bootPromptRef: String
 
   """
   #2708 — what this worker's NEXT bind would be served now (hrn:node:hadronmemory.com:specs:cor:agt:040:10): its own
-  pointer, else the install's, else the Agent's. Computed by the resolver the bind itself uses, so the bind is refused
+  pointer, else the App's (held by its workers since #8881), else the Agent's. Computed by the resolver the bind itself uses, so the bind is refused
   exactly when refusal is set and records exactly the revision served names. Only the boot prompt is judged: a bind
   can still be refused for other reasons (a retired worker, a held worker). Null when the caller may not see it (same
   gate as bootPromptRef, WORKING-STATE), which is judged before anything is resolved.
   """
   bootPromptServe: BootPromptServeOutcome
+
+  """
+  #8881 (hrn:node:hadronmemory.com:specs:cor:agt:040:07) — whose choice this worker's pointer is: OWN (a person set it on
+  this worker; an App-level compile keeps it) or APP (the App-level pointer, which every App-level compile and
+  setAppAgentBootPrompt write to each worker of the App and Agent whose source is not OWN). Null when no pointer is set
+  or the caller may not see it. Same gate as bootPromptRef.
+  """
+  bootPromptSource: BootPromptSource
 
   """
   #2045 — whether the pointer's target is deleted (soft or hard): true / false, and null when no pointer is set
@@ -29186,6 +29438,10 @@ enum WorkerTerminalPrompt {
 #2771 — why a terminal is locked or dark: a closed code (hadron-cli#1187), never text from the screen.
 """
 enum WorkerTerminalReason {
+  """
+  #9208: the session belongs to another account and the terminal shows that dialog. Reported with status locked, it counts towards the dark-worker alarm (terminal-locked), as do login_required, permission_prompt, trust_folder, menu_or_question, and unrecognized with prompt unknown.
+  """
+  account_mismatch
   bare_shell
 
   """
@@ -29193,6 +29449,9 @@ enum WorkerTerminalReason {
   """
   draft_held
   guardrail_triggered
+
+  """#9208: the agent is at a login dialog."""
+  login_required
   menu_or_question
   model_at_capacity
 
@@ -29209,6 +29468,9 @@ enum WorkerTerminalReason {
   no_terminal
   no_turn_for_due_ticker
 
+  """#9208: the agent waits at a permission prompt."""
+  permission_prompt
+
   """
   #6513 (hadron-cli#3880): the host is holding delivery to a Claude Code session held in plan mode. This is a hold, not a fault: the roster shows why the worker is not getting messages, and nothing alarms. Like every reason, it is accepted with locked or dark.
   """
@@ -29216,6 +29478,9 @@ enum WorkerTerminalReason {
   rate_limited
   shed_staged_not_relaunched
   token_budget_exhausted
+
+  """#9208: the agent asks whether to trust the folder."""
+  trust_folder
   unrecognized
 }
 
