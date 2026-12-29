@@ -64,7 +64,7 @@ async function renderSettings(opts: {
 }) {
   const graph = settingsGraph({ vectorIndexEnabled: opts.savedVectorIndexEnabled, ...opts.graphOverrides });
 
-  const { form, vectorForm, marketplaceForm, schemaForm, deleteForm, retryEmbedsForm } =
+  const { form, vectorForm, marketplaceForm, schemaForm, deleteForm, retryEmbedsForm, encryptForm } =
     await settingsForms(graph, opts.formVectorIndexEnabled ?? opts.savedVectorIndexEnabled);
 
   // `graph` above is typed as a full `Memory` deliberately — it is what this
@@ -98,6 +98,7 @@ async function renderSettings(opts: {
         schemaForm,
         deleteForm,
         retryEmbedsForm,
+        encryptForm,
       } as never,
       form: (opts.actionData ?? null) as never,
     },

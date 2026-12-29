@@ -52,7 +52,7 @@ async function renderCard(opts: {
 }) {
   const graph = settingsGraph({ visibility: 'PUBLIC', ...opts.graphOverrides });
 
-  const { form, vectorForm, marketplaceForm, schemaForm, deleteForm, retryEmbedsForm } = await settingsForms(graph);
+  const { form, vectorForm, marketplaceForm, schemaForm, deleteForm, retryEmbedsForm, encryptForm } = await settingsForms(graph);
 
   // The envelope cast follows `retry-embeds-gate.test.ts`: `PageData` is the
   // whole inherited layout chain, none of which this card touches beyond
@@ -75,6 +75,7 @@ async function renderCard(opts: {
         schemaForm,
         deleteForm,
         retryEmbedsForm,
+        encryptForm,
       } as never,
       form: null as never,
     },
