@@ -78,8 +78,12 @@ describe('loadTerminalHostContext', () => {
   });
 
   it('a malformed sweep answer is unknown, never a run list', async () => {
-    const c = client({ setup: { hostSetup: { source: 'SERVER', assignments: [] } }, sweep: { a: { hostSweepRuns: 'bad' }, b: { hostSweepRuns: {} }, c: { hostSweepRuns: null }, d: { hostSweepRunsPage: { total: 1 } } } });
-    expect((await loadTerminalHostContext(c, 'app', ['a', 'b', 'c', 'd', 'e', 'f'])).sweep).toEqual({ a: 'unknown', b: 'unknown', c: 'unknown', d: 'ran', e: 'unknown', f: 'unknown' });
+    const c = client({ setup: { hostSetup: { source: 'SERVER', assignments: [] } }, sweep: {
+      a: { hostSweepRunsPage: 'bad' }, b: { hostSweepRunsPage: {} }, c: { hostSweepRunsPage: null }, d: { hostSweepRunsPage: { total: 1 } },
+      e: { hostSweepRunsPage: { total: '3' } }, f: { hostSweepRunsPage: { total: -1 } }, g: { hostSweepRunsPage: { total: 1.5 } }, h: { hostSweepRunsPage: { total: null } },
+      i: { hostSweepRuns: [{ id: 'r' }] },
+    } });
+    expect((await loadTerminalHostContext(c, 'app', ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'])).sweep).toEqual({ a: 'unknown', b: 'unknown', c: 'unknown', d: 'ran', e: 'unknown', f: 'unknown', g: 'unknown', h: 'unknown', i: 'unknown' });
   });
 
   it('a worker id like "constructor" does not break the assignment read', async () => {
