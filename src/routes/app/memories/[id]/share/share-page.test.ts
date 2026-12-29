@@ -70,6 +70,8 @@ const STRANGER = { id: 'someone-else', handle: 'ada', roles: [] as string[] };
 async function renderShare(opts: {
   shares: ReturnType<typeof share>[];
   shareable?: boolean;
+  /** `Memory.isEncrypted`. Default: plaintext. */
+  isEncrypted?: boolean;
   memoryClass?: string | null;
   /** Who is looking. Defaults to the memory's principal. */
   user?: { id: string; handle: string; roles: string[] };
@@ -88,6 +90,7 @@ async function renderShare(opts: {
     id: 'mem-1', name: 'Notes', urn: 'ama:mem:acme.com:notes',
     class: opts.memoryClass === undefined ? 'personal' : opts.memoryClass, userId: 'owner-1',
     shareable: opts.shareable ?? true,
+    isEncrypted: opts.isEncrypted ?? false,
     canSeeShares: opts.canSeeShares === undefined
       ? (opts.user ?? OWNER).id === 'owner-1' && !opts.impersonating
       : opts.canSeeShares,
@@ -197,6 +200,34 @@ describe('#668 Sharing tab — the three states are distinguishable', () => {
   it('the class only picks the wording; a shareable private-class payload still follows the server signal', async () => {
     const html = await renderShare({ shares: [], shareable: true, memoryClass: 'private' });
     expect(html).not.toContain('Private memories cannot be shared.');
+    expect(html).toContain(ADD_FORM);
+  });
+
+  // portal#3736 / amalit-server#6909: an encrypted personal memory is not shareable, and the reason is the
+  // encryption, not its class. `shareable` stays the server's signal; `isEncrypted` only picks the wording.
+  const ENCRYPTED_NOTE = 'This memory is encrypted, so it cannot be shared with individual people.';
+
+  it('an ENCRYPTED personal memory says it is encrypted, and withholds the grant form', async () => {
+    const html = await renderShare({ shares: [], shareable: false, isEncrypted: true });
+    expect(html).toContain(ENCRYPTED_NOTE);
+    expect(html).not.toContain(NOT_SHAREABLE);
+    expect(html).not.toContain(ADD_FORM);
+  });
+
+  it('encryption wins the wording over a private class too', async () => {
+    const html = await renderShare({ shares: [], shareable: false, isEncrypted: true, memoryClass: 'private' });
+    expect(html).toContain(ENCRYPTED_NOTE);
+    expect(html).not.toContain('Private memories cannot be shared.');
+  });
+
+  it('a plaintext non-shareable memory never says it is encrypted', async () => {
+    const html = await renderShare({ shares: [], shareable: false, isEncrypted: false });
+    expect(html).not.toContain(ENCRYPTED_NOTE);
+  });
+
+  it('a shareable memory follows the server signal even if the payload says encrypted', async () => {
+    const html = await renderShare({ shares: [], shareable: true, isEncrypted: true });
+    expect(html).not.toContain(ENCRYPTED_NOTE);
     expect(html).toContain(ADD_FORM);
   });
 
