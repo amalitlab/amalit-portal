@@ -24,7 +24,7 @@
     <a
       href="/auth/signout"
       data-sveltekit-reload
-      class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-500 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
+      class="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600"
     >{s.signOut()}</a>
     <!-- The public contact form: it sends no credential, so it works while the account is suspended. -->
     <a
