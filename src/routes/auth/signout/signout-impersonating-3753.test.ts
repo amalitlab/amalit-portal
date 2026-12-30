@@ -20,7 +20,14 @@ it('both cookies are deleted, the redirect is to /, and the next page load asks 
     ['hadron_token', 'admin-session'],
     ['hadron_impersonation', 'imp-token'],
   ]);
-  const cookies = { get: (n: string) => jar.get(n), delete: (n: string) => void jar.delete(n) };
+  const deletedWith: Array<[string, unknown]> = [];
+  const cookies = {
+    get: (n: string) => jar.get(n),
+    delete: (n: string, opts?: unknown) => {
+      deletedWith.push([n, opts]);
+      jar.delete(n);
+    },
+  };
 
   const { load: signOut } = await import('./+page.server');
   let thrown: { status?: number; location?: string } | null = null;
@@ -31,6 +38,8 @@ it('both cookies are deleted, the redirect is to /, and the next page load asks 
   }
   expect(thrown).toMatchObject({ status: 303, location: '/' });
   expect([...jar.keys()]).toEqual([]);
+  // The path decides which cookie is removed: both are set on '/'.
+  expect(deletedWith).toEqual(expect.arrayContaining([['hadron_token', { path: '/' }], ['hadron_impersonation', { path: '/' }]]));
 
   mockRequest.mockClear();
   const { load: root } = await import('../../+layout.server');

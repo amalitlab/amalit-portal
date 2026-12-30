@@ -1,9 +1,7 @@
 import { ClientError } from 'graphql-request';
 import { redirect } from '@sveltejs/kit';
 import { t } from '$lib/i18n/t';
-import { suspendedAccountStrings } from '$lib/i18n/suspended-account-strings';
-import { ACCOUNT_SUSPENDED } from '$lib/suspension-code';
-import { isAccountSuspended } from '$lib/suspension';
+import { isAccountSuspended, suspendedErrorBody } from '$lib/suspension';
 
 import { validRequestId } from '$lib/error-request-id';
 // Existing platform/framework wire codes (hrn:node:hadronmemory.com:specs:cor:api:260:01 and the portal's
@@ -125,7 +123,7 @@ export function takenMemoryUrnText(e: unknown): string | null {
 /** Explicit loader error body: do not put ids in titles, URLs or logs. */
 export function gqlErrorBody(e: unknown, fallback: string): App.Error {
   // portal#3753: a loader that turns its failure into an error body shows the suspended page for this one.
-  if (isAccountSuspended(e)) return { message: suspendedAccountStrings.heading(), code: ACCOUNT_SUSPENDED };
+  if (isAccountSuspended(e)) return suspendedErrorBody();
   const failure = classifyGqlError(e);
   if (failure.kind === 'internal') return { message: internalErrorText(), requestId: failure.requestId };
   return { message: failure.kind === 'graphql' ? internalErrorText() : fallback };

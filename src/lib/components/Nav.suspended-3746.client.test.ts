@@ -9,8 +9,8 @@ afterEach(() => { m?.unmount(); m = null; });
 
 const dave = { githubUsername: 'dave', email: null, name: 'Dave', avatarUrl: null };
 
-function mountAt(pathname: string, error: unknown) {
-  page.update((p) => ({ ...p, url: new URL(`http://localhost${pathname}`), status: error ? 403 : 200, error: error as never, data: { suspended: true } }));
+function mountAt(pathname: string, error: unknown, data: Record<string, unknown> = { suspended: true }) {
+  page.update((p) => ({ ...p, url: new URL(`http://localhost${pathname}`), status: error ? 403 : 200, error: error as never, data }));
   m = mountComponent(Nav as never, { user: dave } as never) as Mounted<Record<string, unknown>>;
   return m;
 }
@@ -53,4 +53,14 @@ it('suspended with the code on the page: the nav carries none (the page has its 
   m = mountComponent(Nav as never, { user: null, suspended: true } as never) as Mounted<Record<string, unknown>>;
   await tick(2);
   expect(signOuts()).toBe(0);
+});
+
+it('the page data does not decide it: the code on the page keeps the nav quiet with suspended false and true alike', async () => {
+  for (const data of [{ suspended: false }, { suspended: true }]) {
+    page.update((p) => ({ ...p, url: new URL('http://localhost/app/dashboard'), status: 403, error: { message: 'x', code: 'ACCOUNT_SUSPENDED' } as never, data }));
+    m = mountComponent(Nav as never, { user: null, suspended: true } as never) as Mounted<Record<string, unknown>>;
+    await tick(2);
+    expect(signOuts()).toBe(0);
+    m.unmount(); m = null;
+  }
 });

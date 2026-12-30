@@ -4,7 +4,15 @@
  * goes on to the dashboard, so the address never traps anyone.
  */
 import { error, isRedirect } from '@sveltejs/kit';
-import { expect, it } from 'vitest';
+import { GraphQLError } from 'graphql';
+import { ClientError } from 'graphql-request';
+import { expect, it, vi } from 'vitest';
+
+const suspendedRefusal = new ClientError(
+  { status: 403, headers: new Headers(), body: '', errors: [new GraphQLError('refused', { extensions: { code: 'ACCOUNT_SUSPENDED' } })] },
+  { query: 'q' },
+);
+vi.mock('$lib/server/api', () => ({ gqlClient: () => ({ request: async () => { throw suspendedRefusal; } }) }));
 import { load } from './+page.server';
 
 async function run(parent: () => Promise<unknown>) {
@@ -24,4 +32,17 @@ it('after the lift the layout answers and this page goes on to the dashboard', a
   const out = await run(async () => ({}));
   expect(isRedirect(out)).toBe(true);
   expect(out).toMatchObject({ status: 303, location: '/app/dashboard' });
+});
+
+it('with the REAL app layout as its parent: a suspended credential gets the layout\'s 403 with the code, not a redirect', async () => {
+  const { load: appLayout } = await import('../+layout.server');
+  const ev = {
+    locals: { user: { id: 'user-1', roles: ['user'], githubUsername: 'gh' }, token: 't', impersonation: null },
+    url: new URL('http://localhost/app/suspended'),
+    params: {},
+    cookies: { get: () => undefined, set: () => {}, delete: () => {} },
+    parent: async () => ({ user: { id: 'user-1' } }),
+  };
+  const out = await run(async () => appLayout(ev as never));
+  expect(out).toMatchObject({ status: 403, body: { code: 'ACCOUNT_SUSPENDED' } });
 });

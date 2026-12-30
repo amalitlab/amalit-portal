@@ -1,8 +1,7 @@
 import { takeNodeAdvice } from '$lib/server/node-advice';
 import { error, redirect } from '@sveltejs/kit';
 import { gqlClient } from '$lib/server/api';
-import { ACCOUNT_SUSPENDED, isAccountSuspended } from '$lib/suspension';
-import { suspendedAccountStrings } from '$lib/i18n/suspended-account-strings';
+import { isAccountSuspended, suspendedErrorBody } from '$lib/suspension';
 import { fetchAllItems } from '$lib/server/paginate';
 import { ORGANIZATIONS_NAV_QUERY, ME_QUERY } from '$lib/server/queries';
 import { filterToMemberOrgs, resolveActiveOrg } from '$lib/server/active-org';
@@ -114,7 +113,7 @@ export const load: LayoutServerLoad = async ({ locals, url, params, cookies, par
   // code: the error boundaries render the page from it, no cookie is dropped (a reload after the lift brings the app
   // back), and it is raised before the signed-out bounce below, which would send the person to /signin and loop.
   if (suspended || root.suspended) {
-    error(403, { message: suspendedAccountStrings.heading(), code: ACCOUNT_SUSPENDED });
+    error(403, suspendedErrorBody());
   }
   if (!root.user) {
     redirect(

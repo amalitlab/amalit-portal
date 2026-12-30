@@ -53,14 +53,14 @@ describe('extractGqlError on the server: ACCOUNT_SUSPENDED (#3753)', () => {
 
 describe('gqlErrorBody: ACCOUNT_SUSPENDED (#3753)', () => {
   it('carries the code and the page heading, nothing of the server prose', () => {
-    expect(gqlErrorBody(refusal(403, 'ACCOUNT_SUSPENDED'), 'Could not load')).toEqual({
+    expect(gqlErrorBody(refusal(403, 'ACCOUNT_SUSPENDED'), 'Could not load')).toStrictEqual({
       message: 'Your account is suspended',
       code: 'ACCOUNT_SUSPENDED',
     });
   });
 
   it('another failure keeps the envelope without a code', () => {
-    expect(gqlErrorBody(refusal(403, 'FORBIDDEN'), 'Could not load')).toEqual({ message: internalErrorText() });
-    expect(gqlErrorBody(refusal(503), 'Could not load')).toEqual({ message: 'Could not load' });
+    expect(gqlErrorBody(refusal(403, 'FORBIDDEN'), 'Could not load')).toStrictEqual({ message: internalErrorText() });
+    expect(gqlErrorBody(refusal(503), 'Could not load')).toStrictEqual({ message: 'Could not load' });
   });
 });
