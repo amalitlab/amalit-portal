@@ -1,4 +1,5 @@
 import { captureNodeAdvice } from './node-advice';
+import { noteSuspended } from './suspended-request';
 import { GraphQLClient } from 'graphql-request';
 import { env } from '$env/dynamic/private';
 
@@ -13,7 +14,11 @@ export function gqlClient(token?: string | null, signal?: AbortSignal): GraphQLC
     // #1647: fetch's default 'follow' re-sends method and body on 307/308, delivering a mutation twice.
     redirect: 'error',
     ...(signal ? { signal } : {}),
-    responseMiddleware: captureNodeAdvice,
+    // portal#3755: both read the response before graphql-request drops it; neither can change the outcome.
+    responseMiddleware: (response) => {
+      captureNodeAdvice(response);
+      noteSuspended(response);
+    },
     headers: token ? { Authorization: `Bearer ${token}` } : {},
   });
 }

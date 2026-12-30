@@ -1,6 +1,7 @@
 <script lang="ts">
   import '../app.css';
   import NavigationFeedback from '$lib/components/NavigationFeedback.svelte';
+  import { installSuspendedFetchGuard } from '$lib/suspended-fetch';
   import Nav from '$lib/components/Nav.svelte';
   import { onMount } from 'svelte';
   import { dropApproveRefusalOnLeave, settleApproveRefusalForDocument } from '$lib/approve-refusal-marker';
@@ -24,12 +25,17 @@
   const dark = $derived(resolveDark(theme, systemDark));
 
   onMount(() => {
+    // portal#3755: a fetch the server answers as a suspended person's refusal goes to the suspended page, once.
+    const uninstallSuspendedGuard = installSuspendedFetchGuard(window);
     theme = readStoredTheme(localStorage);
     const query = window.matchMedia('(prefers-color-scheme: dark)');
     systemDark = query.matches;
     const follow = (e: MediaQueryListEvent) => (systemDark = e.matches);
     query.addEventListener('change', follow);
-    return () => query.removeEventListener('change', follow);
+    return () => {
+      query.removeEventListener('change', follow);
+      uninstallSuspendedGuard();
+    };
   });
 
   $effect(() => {

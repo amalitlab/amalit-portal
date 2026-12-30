@@ -1,5 +1,6 @@
 import { ClientError } from 'graphql-request';
 import { nodeAdviceHandle } from '$lib/server/node-advice';
+import { suspendedRequestHandle } from '$lib/server/suspended-request';
 import { isAccountSuspended, suspendedErrorBody } from '$lib/suspension';
 import { classifyGqlError, gqlErrorBody, internalErrorText } from '$lib/gql-error';
 import type { HandleServerError, Handle } from '@sveltejs/kit';
@@ -143,7 +144,7 @@ const securityHeaders: Handle = async ({ event, resolve }) => {
 };
 
 // #974: sessionActionGuard reads what authHandle decided, so it runs right after.
-export const handle: Handle = sequence(authHandle, sessionActionGuard, nodeAdviceHandle, runtimeCsp, securityHeaders);
+export const handle: Handle = sequence(authHandle, sessionActionGuard, suspendedRequestHandle, nodeAdviceHandle, runtimeCsp, securityHeaders);
 
 export const handleError: HandleServerError = ({ error, status, message }) => {
   // portal#3746: a loader whose request was refused ACCOUNT_SUSPENDED lands on the suspended page (the error
