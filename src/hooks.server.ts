@@ -1,7 +1,6 @@
 import { ClientError } from 'graphql-request';
 import { nodeAdviceHandle } from '$lib/server/node-advice';
-import { ACCOUNT_SUSPENDED, isAccountSuspended } from '$lib/suspension';
-import { suspendedAccountStrings } from '$lib/i18n/suspended-account-strings';
+import { isAccountSuspended, suspendedErrorBody } from '$lib/suspension';
 import { classifyGqlError, gqlErrorBody, internalErrorText } from '$lib/gql-error';
 import type { HandleServerError, Handle } from '@sveltejs/kit';
 import { sequence } from '@sveltejs/kit/hooks';
@@ -152,7 +151,7 @@ export const handleError: HandleServerError = ({ error, status, message }) => {
   if (isAccountSuspended(error)) {
     // Kept visible to operators like every other refusal here; never the query, variables or the server's prose.
     console.error('[portal] request refused: account suspended', { status });
-    return { message: suspendedAccountStrings.heading(), code: ACCOUNT_SUSPENDED };
+    return suspendedErrorBody();
   }
   // Defining this hook replaces SvelteKit's default error logger. Keep the
   // original exception server-side; never attach request URLs, cookies or form data.
