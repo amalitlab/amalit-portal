@@ -68,6 +68,8 @@ it('no module outside $lib/server/api.ts constructs a GraphQLClient (it would sk
 
 it('hooks.server puts the choke point inside `handle`, and the root layout installs the client guard', () => {
   const hooks = readFileSync(join('src', 'hooks.server.ts'), 'utf8');
-  expect(hooks).toMatch(/export const handle[^=]*=\s*sequence\([^)]*\bsuspendedRequestHandle\b[^)]*\)/);
+  const handleStatement = hooks.match(/export const handle\b[\s\S]*?;\n/)?.[0] ?? '';
+  expect(handleStatement).toMatch(/sequence\(/);
+  expect(handleStatement).toMatch(/\bsuspendedRequestHandle\b/);
   expect(readFileSync(join('src', 'routes', '+layout.svelte'), 'utf8')).toMatch(/installSuspendedFetchGuard\(\s*window\s*\)/);
 });

@@ -16,7 +16,7 @@ type Init = { method?: string; path?: string; headers?: Record<string, string> }
 async function run(init: Init, answer: () => Response, noted: boolean | 'other' = true): Promise<Response> {
   const url = new URL(`http://localhost${init.path ?? '/app/orgs/new'}`);
   const request = new Request(url, { method: init.method ?? 'POST', headers: init.headers, ...(init.method === 'GET' ? {} : { body: 'x=1' }) });
-  const event = { request, url, locals: {}, route: { id: url.pathname } };
+  const event = { request, url, locals: {}, route: { id: url.pathname }, isDataRequest: init.path?.endsWith('/__data.json') ?? false };
   return suspendedRequestHandle({
     event: event as never,
     resolve: async () => {
@@ -94,6 +94,39 @@ describe('what is never converted', () => {
   it('a request with no note is untouched at any failure (an anonymous route never notes)', async () => {
     const res = await run({ path: '/contact', headers: NOJS }, () => new Response('failed', { status: 500 }), false);
     expect(res.status).toBe(500);
+  });
+});
+
+describe('review rows (#3755 seats)', () => {
+  it('a SvelteKit data request (client-side navigation) keeps Kit\'s own answer: the layouts and handleError redirect it', async () => {
+    const res = await run({ path: '/app/dashboard/__data.json', method: 'GET', headers: { accept: '*/*' } }, () => new Response('{"type":"error"}', { status: 500 }));
+    expect(res.status).toBe(500);
+    expect(res.headers.get('x-account-suspended')).toBeNull();
+  });
+  it('a trailing slash does not skip an exclusion', async () => {
+    const res = await run({ path: '/app/impersonation/stop/', headers: ENHANCED }, () => actionJson('failure'));
+    expect(await res.json()).toMatchObject({ type: 'failure' });
+  });
+  it('two requests at once do not share the note: only the one that was refused converts', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const mk = (path: string) => new URL(`http://localhost${path}`);
+    const call = (path: string, refused: boolean) => {
+      const url = mk(path);
+      return suspendedRequestHandle({
+        event: { request: new Request(url, { method: 'POST', headers: ENHANCED, body: 'x=1' }), url, locals: {}, route: { id: path }, isDataRequest: false } as never,
+        resolve: async () => {
+          if (refused) noteSuspended(refusal());
+          await gate;
+          return actionJson('failure');
+        },
+      });
+    };
+    const a = call('/app/orgs/new', true);
+    const b = call('/app/agents/new', false);
+    release();
+    expect(await (await a).json()).toMatchObject({ type: 'redirect' });
+    expect(await (await b).json()).toMatchObject({ type: 'failure' });
   });
 });
 
