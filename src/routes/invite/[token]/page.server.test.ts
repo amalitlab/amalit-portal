@@ -110,6 +110,29 @@ describe('invite load()', () => {
     expect(result).toMatchObject({ invitation: null, isSignedIn: false, slug: 'invite-token' });
   });
 
+  it('says the lookup was refused for too many requests, with the wait, and still returns no invitation (portal#3743)', async () => {
+    mockRequest.mockRejectedValueOnce(
+      Object.assign(new Error('refused'), { response: { errors: [{ message: 'Too many', extensions: { code: 'RATE_LIMITED', retryAfterSeconds: 700 } }] } }),
+    );
+
+    const { load } = await importMod();
+    const result = await load(loadEvent());
+
+    expect(result).toMatchObject({
+      invitation: null,
+      rateLimited: 'Too many tries from your connection. Please try again in 12 minutes.',
+    });
+  });
+
+  it('any other failed lookup has no rate-limit text (portal#3743)', async () => {
+    mockRequest.mockRejectedValueOnce(new Error('not found'));
+
+    const { load } = await importMod();
+    const result = await load(loadEvent());
+
+    expect(result).toMatchObject({ invitation: null, rateLimited: null });
+  });
+
   it('carries the providers the capabilities read reports (portal#3457)', async () => {
     mockRequest.mockResolvedValueOnce({ invitation: fakeInvitation });
     const { load } = await importMod();
