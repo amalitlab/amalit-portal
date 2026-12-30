@@ -1,7 +1,7 @@
 /**
  * How a Worker's name is rendered (#974, `hrn:node:hadronmemory.com:specs:cor:agt:020:02` v0.0.3).
  *
- * A Worker name is unique per App, case-insensitively, forever — so it is
+ * A Worker name is unique per App among live Workers, case-insensitively — so it is
  * unambiguous *inside* an App and ambiguous everywhere else. That gives exactly
  * two renderings, and picking between them is a property of the SURFACE, not of
  * the worker:

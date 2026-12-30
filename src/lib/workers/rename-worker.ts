@@ -36,7 +36,7 @@ export function renameWorkerRefusal(code: string | null, definite = false): Rena
     case 'WORKER_NAME_REQUIRED':
       return known(400, 'required', 'A worker needs a name. Type the new name.');
     case 'WORKER_NAME_TAKEN':
-      return known(409, 'taken', 'That name is already taken in this App. Worker names are reserved permanently, including for retired workers. Pick another.');
+      return known(409, 'taken', 'That name is already taken by a live worker in this App. Pick another.');
     case 'WORKER_NAME_CONFUSABLE':
       return known(409, 'confusable', 'That name looks too much like another worker’s name in this App. Pick another.');
     case 'WORKER_NAME_RESERVED':

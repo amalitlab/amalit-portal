@@ -50,7 +50,7 @@ describe('P2: the confirmation shows the history, and cancel sends nothing', () 
     expect(document.querySelector('[data-testid="rename-count-sessions"]')?.textContent).toBe('12');
     expect(document.querySelector('[data-testid="rename-count-chat-messages"]')?.textContent).toBe('340');
     expect(document.querySelector('[data-testid="rename-count-work-records"]')?.textContent).toBe('7');
-    expect(dialog()!.textContent).toContain('The URN and slug stay as they are. Old chat messages and work records keep the old name.');
+    expect(dialog()!.textContent).toContain('the old URN no longer resolves');
     expect(dialog()!.textContent!.replace(/\s+/g, '')).toContain('ama:worker:hadronmemory.com:team:dara');
     expect(dialog()!.textContent).not.toMatch(/mention/i);
   });

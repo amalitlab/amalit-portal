@@ -1617,9 +1617,10 @@ describe('castWorker action', () => {
     expect(result.status).toBe(500);
     expect(result.data.form.message.type).toBe('error');
     expect(result.data.form.message.text).toContain('already taken');
-    // The permanence of the reservation is the non-obvious part — a user who
-    // isn't told it will just try the retired worker's name again.
-    expect(result.data.form.message.text).toContain('reserved permanently');
+    // Server #8884: a name is held only while its worker is live, so the refusal
+    // says a live worker has it and never claims retired workers keep names.
+    expect(result.data.form.message.text).toContain('by a live worker');
+    expect(result.data.form.message.text).not.toMatch(/reserved|permanent/i);
   });
 
   // #760: WORKER_NAME_REQUIRED had NO mapping — it replaced
@@ -1720,7 +1721,7 @@ describe('castWorker action', () => {
 });
 
 describe('retireWorker action', () => {
-  it('retires a worker and says the name stays reserved', async () => {
+  it('retires a worker and says the name is free again', async () => {
     mockRequest.mockResolvedValueOnce({});
     const result = await runAction('retireWorker', { workerId: 'worker-1' });
     expect(mockRequest.mock.calls[0]).toEqual([
@@ -1728,7 +1729,7 @@ describe('retireWorker action', () => {
       { workerRef: 'worker-1' },
     ]);
     expect((result as { form: { message: { text: string } } }).form.message.text)
-      .toContain('name stays reserved');
+      .toContain('Its name is free again.');
   });
 
   it('rejects a missing worker id before the mutation', async () => {
@@ -1766,7 +1767,7 @@ describe('retireWorker action', () => {
 // #756 / hadron-server#1050 — releasing a HELD name. The tests exist to hold
 // apart two operations the issue originally proposed merging: releasing leaves
 // the worker ACTIVE and its name allocated, while retiring ends the casting and
-// reserves the name forever.
+// frees the name.
 describe('releaseWorker action', () => {
   /**
    * #823 — run the action against a `ReleaseWorkerPayload` and return the
@@ -1883,7 +1884,7 @@ describe('releaseWorker action', () => {
 
   it('calls releaseWorker, never retireWorker', async () => {
     // Guards the collision #756 proposed: a "Release" button wired to
-    // retireWorker would end the casting and reserve the name forever, which is
+    // retireWorker would end the casting and free the name, which is
     // unrecoverable and looks like a success.
     await release({ releasedFrom: HELD_BY });
     expect(mockRequest.mock.calls[0][0]).toBe(RELEASE_WORKER_MUTATION);

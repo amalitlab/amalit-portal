@@ -91,7 +91,7 @@ describe('renameWorker: the call', () => {
   });
 
   const cases: Array<[string, number, RegExp]> = [
-    ['WORKER_NAME_TAKEN', 409, /already taken/i],
+    ['WORKER_NAME_TAKEN', 409, /already taken by a live worker/i],
     ['WORKER_NAME_RESERVED', 400, /reserved/i],
     ['WORKER_NAME_RESERVED_TEAM_PREFIX', 400, /reserved/i],
     ['WORKER_NAME_CONFUSABLE', 409, /looks too much like/i],

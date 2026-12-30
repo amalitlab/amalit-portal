@@ -457,7 +457,7 @@ const CAST_WORKER_ERRORS: Record<string, () => string> = {
   FORBIDDEN: STAFFING_FORBIDDEN,
   WORKER_NAME_TAKEN: () => t(
     'app.staff.error.name-taken',
-    'That name is already taken in this App. Worker names are reserved permanently, including for retired workers — pick another.',
+    'That name is already taken by a live worker in this App. Pick another.',
   ),
   WORKER_AGENT_NOT_INSTALLED: () => t(
     'app.staff.error.agent-not-installed',
@@ -893,8 +893,8 @@ export async function _loadAppPage(
           .catch(() => null)
       : Promise.resolve(null),
     // #974: the App's STAFF — its Workers. includeRetired because a retired
-    // worker still holds its name forever, so hiding it turns the eventual
-    // WORKER_NAME_TAKEN into a mystery. Coerced to null (never []) on failure:
+    // worker stays on the roster for its history, so hiding it would hide that
+    // history. Coerced to null (never []) on failure:
     // "couldn't load the staff" and "this App has no staff yet" are different
     // statements and the empty state must not tell the second lie
     // (hrn:node:hadronmemory.com:hadron-portal:review:no-silent-loader-catch).
@@ -1818,7 +1818,7 @@ export const actions: Actions = {
     }
   },
 
-  // Retiring ends the casting but reserves the name FOREVER — it is not a
+  // Retiring ends the casting and frees the name (amalit-server#8884) — it is not a
   // delete, and the row stays visible in the staff list.
   retireWorker: async ({ request, locals }) => {
     const form = await superValidate<RetireWorkerForm>(
@@ -1833,7 +1833,7 @@ export const actions: Actions = {
       });
       return message(form, {
         type: 'success',
-        text: t('app.staff.retire.success', 'Worker retired. Its name stays reserved.'),
+        text: t('app.staff.retire.success', 'Worker retired. Its name is free again.'),
       });
     } catch (e: unknown) {
       logAppActionTransportFailure('retire', e);
@@ -1854,7 +1854,7 @@ export const actions: Actions = {
 
   // #756 / hadron-server#1050 — release a HELD name so somebody else can hold
   // it. Deliberately a SEPARATE action from retireWorker rather than a mode of
-  // it: retiring ends the casting and keeps the name reserved forever, while
+  // it: retiring ends the casting and frees the name, while
   // releasing leaves the worker active and touches neither its name allocation
   // nor its history. The issue asked to rename Retire to Release; these are two
   // operations that differ on whether the name ever becomes available again, so
