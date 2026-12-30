@@ -153,12 +153,13 @@ describe('loadTree (portal#3735: agentTaskTreePage)', () => {
 
   // A task created between two reads shifts the next page by one, so page two repeats page one's last row. SubtaskTree keys its rows by id.
   it('a row that comes back on the second page is kept once', async () => {
-    const row = (i: number) => ({ id: i === 0 ? 't1' : `s${i}`, parentTaskId: i === 0 ? null : 't1' });
+    const row = (i: number, title = 'first') => ({ id: i === 0 ? 't1' : `s${i}`, parentTaskId: i === 0 ? null : 't1', title });
     request.mockResolvedValueOnce({ agentTaskTreePage: { items: Array.from({ length: 200 }, (_, i) => row(i)), total: 201, hasMore: true } });
-    request.mockResolvedValueOnce({ agentTaskTreePage: { items: [row(199), row(200)], total: 201, hasMore: false } });
+    request.mockResolvedValueOnce({ agentTaskTreePage: { items: [row(199, 'second'), row(200, 'second')], total: 201, hasMore: false } });
     const r = await loadTree(client, 't1');
     const rows = r.kind === 'ok' && r.value ? r.value.rows : [];
     expect(rows).toHaveLength(201);
+    expect((rows.find((x) => x.id === 's199') as { title?: string } | undefined)?.title).toBe('first');
     expect(new Set(rows.map((x) => x.id)).size).toBe(201);
   });
 
