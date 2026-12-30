@@ -2,7 +2,7 @@
   import ErrorPage from '$lib/components/ErrorPage.svelte';
   import SuspendedAccount from '$lib/components/SuspendedAccount.svelte';
   import { page } from '$app/stores';
-  import { ACCOUNT_SUSPENDED } from '$lib/suspension';
+  import { ACCOUNT_SUSPENDED } from '$lib/suspension-code';
   import ApproveRefusalNote from '$lib/components/ApproveRefusalNote.svelte';
   import ApplyRefreshFailedNote from '$lib/components/tickers/ApplyRefreshFailedNote.svelte';
   import TickerRefreshFailedNote from '$lib/components/tickers/TickerRefreshFailedNote.svelte';

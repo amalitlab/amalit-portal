@@ -5,7 +5,8 @@
   import CommandBar from './CommandBar.svelte';
   import ThemeMenu from './ThemeMenu.svelte';
   import type { ThemePreference } from '$lib/theme';
-  import { ACCOUNT_SUSPENDED } from '$lib/suspension';
+  import { ACCOUNT_SUSPENDED } from '$lib/suspension-code';
+  import { suspendedAccountStrings } from '$lib/i18n/suspended-account-strings';
 
   interface Props {
     user?: { githubUsername: string | null; email: string | null; name: string | null; avatarUrl: string | null } | null;
@@ -107,7 +108,18 @@
       </div>
 
       {#if unavailable}
-        <!-- portal#3746: no account action here; the suspended page carries Sign out. -->
+        <!-- portal#3746: no Sign in, no Dashboard. On a public route nothing replaces the page, so the nav itself
+             carries Sign out; beside the suspended page (an error is shown) that page's own button does. -->
+        {#if suspended && !$page.error}
+          <a
+            href="/auth/signout"
+            data-sveltekit-reload
+            class="ml-2 rounded-md px-4 py-1.5 text-sm font-medium transition"
+            style="background: #ffb703; color: #023047;"
+          >
+            {suspendedAccountStrings.signOut()}
+          </a>
+        {/if}
       {:else if user && !showCommandBar}
         <a
           href="/app/dashboard"

@@ -9,7 +9,7 @@ describe('SuspendedAccount (#3746)', () => {
   it('names the situation in one heading', () => {
     const body = html();
     expect(body.match(/<h1\b/g)?.length).toBe(1);
-    expect(body).toMatch(/<h1[^>]*>\s*Your account is suspended on this server\s*<\/h1>/);
+    expect(body).toMatch(/<h1[^>]*>\s*Your account is suspended\s*<\/h1>/);
   });
 
   it('says nothing was deleted and that it comes back after the lift', () => {

@@ -1,10 +1,8 @@
 import { ClientError } from 'graphql-request';
 
-/**
- * portal#3746: the code the server answers every request of a suspended person with (amalit-server#9623, spec
- * `hrn:node:hadronmemory.com:specs:cor:urn:010:06` "Suspending a person"), together with HTTP 403.
- */
-export const ACCOUNT_SUSPENDED = 'ACCOUNT_SUSPENDED';
+import { ACCOUNT_SUSPENDED } from './suspension-code';
+
+export { ACCOUNT_SUSPENDED };
 
 /**
  * True when the server refused a request of this credential with the code ACCOUNT_SUSPENDED.

@@ -16,7 +16,6 @@
   <div class="space-y-3 text-sm leading-relaxed text-zinc-600 dark:text-zinc-400">
     <p>{s.nothingDeleted()}</p>
     <p>{s.comesBack()}</p>
-    <p>{s.askSupport()}</p>
   </div>
 
   <div class="mt-8 flex flex-wrap items-center justify-center gap-3">

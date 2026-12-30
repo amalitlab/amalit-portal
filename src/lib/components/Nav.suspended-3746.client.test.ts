@@ -21,6 +21,18 @@ it('with the suspended error code on the page, the signed-in nav offers no Dashb
   expect(m!.target.textContent).not.toContain('Dashboard');
 });
 
+it('on an app route the command bar is gone with the code, and present without it (control)', async () => {
+  mountAt('/app/dashboard', { message: 'x', code: 'ACCOUNT_SUSPENDED' });
+  await tick(2);
+  const without = m!.target.querySelectorAll('[role="combobox"]').length;
+  m!.unmount(); m = null;
+  mountAt('/app/dashboard', null);
+  await tick(2);
+  const withIt = m!.target.querySelectorAll('[role="combobox"]').length;
+  expect(without).toBe(0);
+  expect(withIt).toBeGreaterThan(0);
+});
+
 it('without the code the same nav still offers Dashboard', async () => {
   mountAt('/public', null);
   await tick(2);

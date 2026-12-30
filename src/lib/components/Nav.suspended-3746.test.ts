@@ -13,6 +13,14 @@ describe('nav beside the suspended page (#3746)', () => {
     expect(body({ user: null, suspended: true })).not.toMatch(/>\s*Sign in\s*</);
   });
 
+  it('suspended on a public route (no error page replaces it): the nav itself offers Sign out, as a full-page link', () => {
+    expect(body({ user: null, suspended: true })).toMatch(/<a[^>]*href="\/auth\/signout"[^>]*data-sveltekit-reload[^>]*>\s*Sign out\s*</);
+  });
+
+  it('not suspended: no Sign out in the nav', () => {
+    expect(body({ user: null })).not.toContain('/auth/signout');
+  });
+
   it('signed in and suspended: no Dashboard button', () => {
     const html = body({ user: { githubUsername: 'dave', email: null, name: 'Dave', avatarUrl: null }, suspended: true });
     expect(html).not.toMatch(/>\s*Dashboard\s*</);

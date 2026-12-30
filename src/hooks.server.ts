@@ -149,7 +149,11 @@ export const handle: Handle = sequence(authHandle, sessionActionGuard, nodeAdvic
 export const handleError: HandleServerError = ({ error, status, message }) => {
   // portal#3746: a loader whose request was refused ACCOUNT_SUSPENDED lands on the suspended page (the error
   // boundaries read the code), not on "Something went wrong". Nothing of the server's answer is carried.
-  if (isAccountSuspended(error)) return { message: suspendedAccountStrings.heading(), code: ACCOUNT_SUSPENDED };
+  if (isAccountSuspended(error)) {
+    // Kept visible to operators like every other refusal here; never the query, variables or the server's prose.
+    console.error('[portal] request refused: account suspended', { status });
+    return { message: suspendedAccountStrings.heading(), code: ACCOUNT_SUSPENDED };
+  }
   // Defining this hook replaces SvelteKit's default error logger. Keep the
   // original exception server-side; never attach request URLs, cookies or form data.
   const failure = classifyGqlError(error);

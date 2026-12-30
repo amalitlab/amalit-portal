@@ -45,12 +45,13 @@ async function run(root: Record<string, unknown>) {
   return null;
 }
 
-const SUSPENDED_BODY = { message: 'Your account is suspended on this server', code: 'ACCOUNT_SUSPENDED' };
+const SUSPENDED_BODY = { message: 'Your account is suspended', code: 'ACCOUNT_SUSPENDED' };
 
 describe('app layout: ACCOUNT_SUSPENDED (#3746)', () => {
   it('the root layout said suspended: a 403 with the code, not the sign-in redirect', async () => {
-    mockMe.mockRejectedValue(refusal('ACCOUNT_SUSPENDED'));
-    mockOrgs.mockRejectedValue(refusal('ACCOUNT_SUSPENDED'));
+    // Both reads answer: only the root layout's flag can raise the 403 here.
+    mockMe.mockResolvedValue({ me: { id: 'user-1' } });
+    mockOrgs.mockResolvedValue({ organizations: [] });
     const thrown = await run({ user: null, suspended: true });
     expect(thrown).toMatchObject({ status: 403, body: expect.objectContaining({ code: 'ACCOUNT_SUSPENDED' }) });
     expect(thrown?.location).toBeUndefined();
@@ -84,7 +85,11 @@ describe('app layout: ACCOUNT_SUSPENDED (#3746)', () => {
     expect(thrown?.location).toContain('/signin');
   });
 
-  it('the body carries only the page copy and the code, nothing about who or why', () => {
-    expect(Object.keys(SUSPENDED_BODY).sort()).toEqual(['code', 'message']);
+  it('the thrown body carries only the page copy and the code, nothing about who or why', async () => {
+    mockMe.mockRejectedValue(refusal('ACCOUNT_SUSPENDED'));
+    mockOrgs.mockResolvedValue({ organizations: [] });
+    const thrown = await run({ user: { id: 'user-1' } });
+    expect(thrown?.body).toEqual(SUSPENDED_BODY);
+    expect(Object.keys(thrown?.body as object).sort()).toEqual(['code', 'message']);
   });
 });
