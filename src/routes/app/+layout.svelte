@@ -71,12 +71,13 @@
        UI bars); the `vh` line is the fallback. -->
   {#if menuOpen !== false}
     <!-- The sidebar is an accented panel: dark on a light page, a step lighter than the page on a dark one. The `dark` class
-         makes everything inside it take its dark styles in both modes; only the panel's own background follows the page. -->
+         makes everything inside it take its dark styles in both modes; only the panel's own background follows the page.
+         Square, flush with the window's left edge (Holger, 2026-12-30). -->
     <aside
       class={appShellNavClass(menuOpen)}
       style="height: calc(100vh - var(--nav-h, 3.5625rem) - 1rem); height: calc(100dvh - var(--nav-h, 3.5625rem) - 1rem);"
     >
-     <div class="dark flex min-h-0 flex-1 flex-col rounded-xl bg-zinc-900 p-3 text-zinc-300 shadow-lg [html.dark_&]:bg-zinc-800 [html.dark_&]:ring-1 [html.dark_&]:ring-white/10">
+     <div class="dark flex min-h-0 flex-1 flex-col bg-zinc-900 p-3 text-zinc-300 shadow-lg [html.dark_&]:bg-zinc-800 [html.dark_&]:ring-1 [html.dark_&]:ring-white/10">
       <div class="mb-3 flex items-center justify-end shrink-0">
         <button onclick={() => menuOpen = false} class="pointer-coarse:min-h-11 pointer-coarse:min-w-11 flex items-center justify-center rounded-lg p-1.5 text-zinc-400 transition hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400" title={t('app.layout.collapse-menu', 'Collapse menu')} aria-label={t('app.layout.collapse-menu', 'Collapse menu')}>
           <!-- A panel with its sidebar and an arrow pointing in: "fold the sidebar away". -->
@@ -158,7 +159,7 @@
   {#if menuOpen !== true}
     <button
       onclick={() => menuOpen = true}
-      class="pointer-coarse:min-h-11 pointer-coarse:min-w-11 -ml-2 -mr-2 flex items-center justify-center self-start rounded-lg p-1.5 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 sm:-ml-3 sm:-mr-4 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white {menuOpen ===
+      class="pointer-coarse:min-h-11 pointer-coarse:min-w-11 -ml-2 -mr-1 flex items-center justify-center self-start rounded-lg p-1.5 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 sm:-ml-3 sm:-mr-2 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white {menuOpen ===
       null
         ? 'sm:hidden'
         : ''}"

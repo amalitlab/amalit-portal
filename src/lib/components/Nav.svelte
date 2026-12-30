@@ -61,12 +61,20 @@
 
 <nav class="border-b {dark ? 'border-zinc-800 bg-zinc-950' : 'border-zinc-200 bg-white'}">
   <div class="flex items-center justify-between gap-4 px-4 py-3">
-    <!-- Logo -->
+    <!-- Logo: the wordmark from `sm` up (Holger, 2026-12-30), where the bar has room for it; the round mark on a phone, where
+         the bar also carries the menu toggle and the auth controls. -->
     <a href="/" class="shrink-0">
+      <img
+        src={dark ? '/img/amalit-workmark-dark.svg' : '/img/amalit-workmark.svg'}
+        alt={BRAND}
+        width="1500"
+        height="442"
+        class="hidden h-8 w-auto sm:block"
+      />
       <img
         src={dark ? '/img/amalit-mark-round-dark-128.png' : '/img/amalit-mark-round-128.png'}
         alt={BRAND}
-        class="h-8 w-auto"
+        class="h-8 w-auto sm:hidden"
       />
     </a>
 
