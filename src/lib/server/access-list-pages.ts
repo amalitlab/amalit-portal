@@ -221,38 +221,39 @@ export const AGENT_IMPORTS_PAGE_QUERY = /* GraphQL */ `
   }
 `;
 
-const orgVars = (ref: string): Vars => ({ ref });
+const refVars = (ref: string): Vars => ({ ref });
 
 export const readOrgMembers = <T = unknown>(c: GraphQLClient, ref: string) =>
-  readList<T>(c, ORG_MEMBERS_PAGE_QUERY, orgVars(ref), (d) => d?.organization?.membersPage, (r) => (r as { id: string }).id);
+  readList<T>(c, ORG_MEMBERS_PAGE_QUERY, refVars(ref), (d) => d?.organization?.membersPage, (r) => (r as { id: string }).id);
 export const readOrgMemories = <T = unknown>(c: GraphQLClient, ref: string) =>
-  readList<T>(c, ORG_MEMORIES_PAGE_QUERY, orgVars(ref), (d) => d?.organization?.memoriesPage, (r) => (r as { id: string }).id);
+  readList<T>(c, ORG_MEMORIES_PAGE_QUERY, refVars(ref), (d) => d?.organization?.memoriesPage, (r) => (r as { id: string }).id);
 export const readOrgSubscriptions = <T = unknown>(c: GraphQLClient, ref: string) =>
-  readList<T>(c, ORG_SUBSCRIPTIONS_PAGE_QUERY, orgVars(ref), (d) => d?.organization?.subscriptionsPage, (r) => (r as { id: string }).id);
+  readList<T>(c, ORG_SUBSCRIPTIONS_PAGE_QUERY, refVars(ref), (d) => d?.organization?.subscriptionsPage, (r) => (r as { id: string }).id);
 export const readOrgAgents = <T = unknown>(c: GraphQLClient, ref: string) =>
-  readList<T>(c, ORG_AGENTS_PAGE_QUERY, orgVars(ref), (d) => d?.organization?.agentsPage, (r) => (r as { id: string }).id);
+  readList<T>(c, ORG_AGENTS_PAGE_QUERY, refVars(ref), (d) => d?.organization?.agentsPage, (r) => (r as { id: string }).id);
 export const readOrgAgentGrants = <T = unknown>(c: GraphQLClient, ref: string) =>
-  readList<T>(c, ORG_AGENT_GRANTS_PAGE_QUERY, orgVars(ref), (d) => d?.organization?.agentOrgGrantsPage, (r) => (r as { agentId: string }).agentId);
+  readList<T>(c, ORG_AGENT_GRANTS_PAGE_QUERY, refVars(ref), (d) => d?.organization?.agentOrgGrantsPage, (r) => (r as { agentId: string }).agentId);
 export const readAppMembers = <T = unknown>(c: GraphQLClient, ref: string) =>
-  readList<T>(c, APP_MEMBERS_PAGE_QUERY, orgVars(ref), (d) => d?.app?.membersPage, (r) => (r as { userId: string }).userId);
+  readList<T>(c, APP_MEMBERS_PAGE_QUERY, refVars(ref), (d) => d?.app?.membersPage, (r) => (r as { userId: string }).userId);
 /** An App that cannot be read throws, so the caller can tell it from a list the server withholds (a null page: `null` here). */
 export const readAppAttachedMemories = <T = unknown>(c: GraphQLClient, ref: string) =>
   readList<T>(
     c,
     APP_ATTACHED_MEMORIES_PAGE_QUERY,
-    orgVars(ref),
+    refVars(ref),
     (d) => {
       if (!d?.app) throw new Error('the App could not be read');
       return d.app.attachedMemoriesPage;
     },
-    (r) => (r as { memory: { id: string } }).memory.id,
+    // No key: one memory can be linked by several people, so a memory id is not a row's identity, and the server's order
+    // (createdAt, memory id, attacher) is total, so a page never repeats a row.
   );
 export const readMemoryShares = <T = unknown>(c: GraphQLClient, ref: string) =>
-  readList<T>(c, MEMORY_SHARES_PAGE_QUERY, orgVars(ref), (d) => d?.memory?.sharesPage, (r) => (r as { grantee: { id: string } }).grantee.id);
+  readList<T>(c, MEMORY_SHARES_PAGE_QUERY, refVars(ref), (d) => d?.memory?.sharesPage, (r) => (r as { grantee: { id: string } }).grantee.id);
 export const readAgentMemoryItems = <T = unknown>(c: GraphQLClient, ref: string) =>
-  readList<T>(c, AGENT_MEMORY_ITEMS_PAGE_QUERY, orgVars(ref), (d) => d?.agent?.memoryItemsPage, (r) => (r as { id: string }).id);
+  readList<T>(c, AGENT_MEMORY_ITEMS_PAGE_QUERY, refVars(ref), (d) => d?.agent?.memoryItemsPage, (r) => (r as { id: string }).id);
 export const readAgentImports = <T = unknown>(c: GraphQLClient, ref: string) =>
-  readList<T>(c, AGENT_IMPORTS_PAGE_QUERY, orgVars(ref), (d) => d?.agent?.importsPage, (r) => (r as { importedAgentId: string }).importedAgentId);
+  readList<T>(c, AGENT_IMPORTS_PAGE_QUERY, refVars(ref), (d) => d?.agent?.importsPage, (r) => (r as { importedAgentId: string }).importedAgentId);
 
 /** The number of shares without a row; null when the memory could not be read. */
 export async function readMemorySharesTotal(client: GraphQLClient, ref: string): Promise<number | null> {

@@ -8,6 +8,7 @@ import {
   readMemoryShares,
   readMemorySharesTotal,
   readOrgAgentGrants,
+  readOrgAgents,
   readOrgMembers,
   readOrgMemories,
   readOrgSubscriptions,
@@ -21,6 +22,7 @@ const CASES: Case[] = [
   { name: 'Organization.members', parent: 'organization', field: 'membersPage', read: readOrgMembers, row: (i) => ({ id: `r${i}`, role: 'MEMBER', user: { id: `u${i}` } }) },
   { name: 'Organization.memories', parent: 'organization', field: 'memoriesPage', read: readOrgMemories, row: memory },
   { name: 'Organization.subscriptions', parent: 'organization', field: 'subscriptionsPage', read: readOrgSubscriptions, row: (i) => ({ id: `s${i}` }) },
+  { name: 'Organization.agents', parent: 'organization', field: 'agentsPage', read: readOrgAgents, row: (i) => ({ id: `a${i}`, name: `a${i}` }) },
   { name: 'Organization.agentOrgGrants', parent: 'organization', field: 'agentOrgGrantsPage', read: readOrgAgentGrants, row: (i) => ({ agentId: `a${i}` }) },
   { name: 'App.members', parent: 'app', field: 'membersPage', read: readAppMembers, row: (i) => ({ userId: `u${i}`, role: 'MEMBER' }) },
   { name: 'App.attachedMemories', parent: 'app', field: 'attachedMemoriesPage', read: readAppAttachedMemories, row: (i) => ({ active: true, memory: memory(i) }) },
@@ -77,6 +79,15 @@ describe('App.attachedMemories', () => {
     const attached = CASES.find((c) => c.name === 'App.attachedMemories')!;
     expect(await readAppAttachedMemories(server(attached, null).client, 'a')).toBeNull();
     expect(await readAppAttachedMemories(server(attached, 0).client, 'a')).toEqual([]);
+  });
+});
+
+describe('App.attachedMemories rows', () => {
+  it('keeps one memory linked by two people as two rows, across a page boundary', async () => {
+    const attached = CASES.find((c) => c.name === 'App.attachedMemories')!;
+    const dup = { ...attached, row: (i: number) => ({ active: true, memory: { id: `m${Math.floor(i / 2)}`, urn: 'u', name: 'n' }, attachedByHandle: `h${i}` }) };
+    const rows = await readAppAttachedMemories(server(dup, 250).client, 'a');
+    expect(rows).toHaveLength(250);
   });
 });
 
