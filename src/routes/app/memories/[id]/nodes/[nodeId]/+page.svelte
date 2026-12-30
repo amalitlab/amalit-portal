@@ -1522,8 +1522,10 @@
   // portal#1175: a comment is feedback, so the actions that treat it as a node to
   // grow, relocate, copy or promote are not offered; Edit only to its author.
   const COMMENT_HIDDEN_ACTIONS = new Set(['add-child', 'move', 'duplicate', 'convert-to-task']);
+  // A question likewise: it lives in its log, so it is not grown, relocated, copied or promoted by hand.
   const menuActions = $derived<NodeMenuAction[]>(allMenuActions.filter((a) =>
-    !isComment || (!COMMENT_HIDDEN_ACTIONS.has(a.id) && (a.id !== 'edit' || canEditContent))));
+    (!isComment || (!COMMENT_HIDDEN_ACTIONS.has(a.id) && (a.id !== 'edit' || canEditContent)))
+    && (!isQuestion || !COMMENT_HIDDEN_ACTIONS.has(a.id))));
 
   let duplicateForm = $state<HTMLFormElement | null>(null);
   let convertForm = $state<HTMLFormElement | null>(null);
@@ -2741,10 +2743,20 @@
   const isQuestion = $derived(node.role === 'question');
   // portal#2665: on a question page whose card is showing, the approve result renders inside the card, not here.
   // Only when the card will show its Approval block (a withdrawn question has none): else the page row keeps the refusal.
-  const approveInCard = $derived(isQuestion && data.question?.kind === 'ok' && !!cardApproval && APPROVABLE_STATES.includes(data.question.value.state));
+  const approveInCard = $derived(isQuestion && data.question?.kind === 'ok' && !!cardApproval && data.question.value.tier === 'APPROVED' && APPROVABLE_STATES.includes(data.question.value.state));
   const pageApproveError = $derived(approveInCard ? null : approveActionError);
   const pageApproveSuccess = $derived(approveInCard ? null : approveActionSuccess);
   const questionResult = $derived(questionResultOf(form));
+  // After an answer goes through, open the next unanswered question in the log (the load the answer re-ran already counts this one
+  // as answered). Once per result: the same result object never navigates twice, and Undo or Withdraw never navigate.
+  let advancedFor: unknown = null;
+  $effect(() => {
+    const r = questionResult;
+    const target = data.questionNav?.advance;
+    if (!r || r === advancedFor || r.kind !== 'answerQuestion' || r.ok !== true || !target) return;
+    advancedFor = r;
+    void goto(target.href);
+  });
   // portal#1175: what the server says about this comment (`Node.asComment`).
   // Null when it was not returned; then the viewer is not treated as the author
   // and there is no target to link, never a guess. The server stays the
@@ -3153,6 +3165,9 @@
   let reordering = $state(false);
 
   type NodeTab = 'chat' | 'info' | 'content' | 'discussion' | 'abstract' | 'data' | 'properties' | 'flow' | 'children' | 'references' | 'history' | 'settings';
+  // A question is authored and changed through its own actions, so the sections for writing a node by hand are not offered on it.
+  // Revisions stays: a question's revisions take labels (hrn:node:hadronmemory.com:specs:cor:dmo:140:04).
+  const QUESTION_HIDDEN_TABS = new Set<NodeTab>(['abstract', 'flow', 'references', 'settings']);
 
   // A `team-chat` node is readable two ways: as a chat (bubbles, composer) and
   // as an ordinary node. The Chat tab is the same thread the standalone
@@ -3185,7 +3200,7 @@
           'references',
           'history',
           'settings',
-        ],
+        ].filter((tab) => !isQuestion || !QUESTION_HIDDEN_TABS.has(tab as NodeTab)) as NodeTab[],
   );
 
   function defaultTab(): NodeTab {
@@ -3195,7 +3210,7 @@
     // Chat first for a chat node — the thread is the node. Otherwise Content
     // when present, else the Children list for a pure container node, else
     // Content (its empty-state authoring surface).
-    return isChat ? 'chat' : hasContent ? 'content' : hasChildren ? 'children' : 'content';
+    return isChat ? 'chat' : isQuestion || hasContent ? 'content' : hasChildren ? 'children' : 'content';
   }
 
   let activeTab = $state<NodeTab>(defaultTab());
@@ -3554,16 +3569,6 @@
       {/if}
       {#if node.description}
         <p class="mt-1 text-sm text-zinc-700 dark:text-zinc-300">{node.description}</p>
-      {/if}
-      {#if isQuestion}
-        <!-- portal#2234: the question card, above the node's content. A failed read is said so, never an empty card. -->
-        <div class="mt-3">
-          {#if data.question?.kind === 'ok'}
-            <QuestionCard question={data.question.value} canAct={data.question.value.viewerMayAnswer} result={questionResult} approval={cardApproval ? { view: cardApproval, pending: !approvalState, submitting: $approveSubmitting, enhance: approveEnhance, error: approveActionError, success: approveActionSuccess } : null} />
-          {:else}
-            <p role="alert" data-testid="question-read-failed" class="rounded border border-red-300 p-2 text-sm text-red-800 dark:border-red-800 dark:text-red-200">{t('question.card.read-failed', 'This question could not be loaded. Reload the page to try again.')}</p>
-          {/if}
-        </div>
       {/if}
       <!--
         #489 part 4: the App a chat belongs to. A reader arriving from a shared
@@ -4049,7 +4054,7 @@
         ...(!isComment ? [{ id: 'references', label: t('node.tabs.references', 'Edges') }] : []),
         ...(!isComment ? [{ id: 'history', label: t('node.tabs.history', 'Revisions') }] : []),
         ...(!isComment ? [{ id: 'settings', label: t('node.tabs.settings', 'Settings') }] : [])
-      ]} active={activeTab} label={t('node.tabs-label', 'Node sections')} onselect={(id) => activeTab = id as typeof activeTab}>
+      ].filter((tab) => availableTabs.includes(tab.id as NodeTab))} active={activeTab} label={t('node.tabs-label', 'Node sections')} onselect={(id) => activeTab = id as typeof activeTab}>
         {#snippet itemLabel(tab)}
           {#if tab.id === 'chat'}{t('node.tabs.chat', 'Chat')}
           {#if chatMessages.length}<span class="ml-1 rounded-full bg-zinc-200 px-1.5 text-xs dark:bg-zinc-800">{chatMessages.length}</span>{/if}
@@ -4135,6 +4140,52 @@
 
     <!-- ═══ CONTENT TAB ═══ -->
     {#if activeTab === 'content'}
+      {#if isQuestion}
+        <!-- A question is a node that renders as its question: Rendered is the card in place of the content body. Source is the
+             body as stored, read-only: a question's text is changed through its own actions (answer, amend, withdraw), and an
+             edit here would make the server read it as changed outside the platform. -->
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex overflow-hidden rounded-md border border-zinc-300 dark:border-zinc-700">
+            <button
+              aria-pressed={!showSource}
+              class="px-2 py-1 text-xs {!showSource ? 'bg-zinc-200 text-zinc-900 dark:bg-zinc-700 dark:text-white' : 'text-zinc-500'}"
+              onclick={() => showSource = false}
+            >Rendered</button>
+            <button
+              aria-pressed={showSource}
+              class="px-2 py-1 text-xs {showSource ? 'bg-zinc-200 text-zinc-900 dark:bg-zinc-700 dark:text-white' : 'text-zinc-500'}"
+              onclick={() => showSource = true}
+            >Source</button>
+          </div>
+          {#if data.questionNav}
+            {@const nav = data.questionNav}
+            <nav aria-label={t('question.nav.label', 'Unanswered questions in this log')} data-testid="question-nav" class="flex items-center gap-2 text-sm">
+              {#if nav.prev}
+                <a href={nav.prev.href} rel="prev" title={nav.prev.title} class="rounded-md border border-zinc-300 px-2.5 py-1 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800">← {t('question.nav.previous', 'Previous')}</a>
+              {:else}
+                <span aria-hidden="true" class="rounded-md border border-zinc-200 px-2.5 py-1 text-zinc-300 dark:border-zinc-800 dark:text-zinc-600">← {t('question.nav.previous', 'Previous')}</span>
+              {/if}
+              <span class="tabular-nums text-zinc-500 dark:text-zinc-400">{nav.position != null
+                ? t('question.nav.position-open', '{position} of {total} unanswered', { position: nav.position, total: nav.total })
+                : t('question.nav.total-open', '{total} unanswered', { total: nav.total })}</span>
+              {#if nav.next}
+                <a href={nav.next.href} rel="next" title={nav.next.title} class="rounded-md border border-zinc-300 px-2.5 py-1 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800">{t('question.nav.next', 'Next')} →</a>
+              {:else}
+                <span aria-hidden="true" class="rounded-md border border-zinc-200 px-2.5 py-1 text-zinc-300 dark:border-zinc-800 dark:text-zinc-600">{t('question.nav.next', 'Next')} →</span>
+              {/if}
+            </nav>
+          {/if}
+        </div>
+        <div class="mt-3">
+          {#if showSource}
+            <pre data-testid="question-source" class="overflow-x-auto whitespace-pre-wrap rounded-lg border border-zinc-200 bg-zinc-50 p-3 font-mono text-xs text-zinc-700 dark:border-zinc-800 dark:bg-zinc-950 dark:text-zinc-300">{node.content ?? ''}</pre>
+          {:else if data.question?.kind === 'ok'}
+            <QuestionCard question={data.question.value} canAct={data.question.value.viewerMayAnswer} result={questionResult} approval={cardApproval ? { view: cardApproval, pending: !approvalState, submitting: $approveSubmitting, enhance: approveEnhance, error: approveActionError, success: approveActionSuccess } : null} />
+          {:else}
+            <p role="alert" data-testid="question-read-failed" class="rounded border border-red-300 p-2 text-sm text-red-800 dark:border-red-800 dark:text-red-200">{t('question.card.read-failed', 'This question could not be loaded. Reload the page to try again.')}</p>
+          {/if}
+        </div>
+      {:else}
       {#if isCompiledPrompt}
         <CompiledPromptSources nodeId={node.id} revision={node.revision} owner={compiledPromptOwner(data.graph)} />
       {/if}
@@ -4261,6 +4312,7 @@
           >{createNodeStrings.contentEmptyCta()}</button>
           {/if}
         </div>
+      {/if}
       {/if}
     {/if}
 

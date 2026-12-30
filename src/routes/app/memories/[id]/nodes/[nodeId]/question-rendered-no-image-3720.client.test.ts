@@ -1,8 +1,8 @@
 /**
- * portal#3720: a question node's Content > Rendered panel (and its Abstract, and the draft Preview) shows an author's image as the
+ * portal#3720: a question node's Abstract (and the draft Preview) shows an author's image as the
  * text written and makes no image request: an `<img>` is a request to whatever address a worker typed, so on text any worker can
  * write it is a tracking beacon. The node's kind decides (role `question`), never what its text says; every other kind keeps the
- * node renderer.
+ * node renderer. A question's Content tab renders the question card in place of the body, so the body is not drawn there at all.
  *
  * Mounts the REAL node page with data from the REAL loader, as content-preview.client.test.ts does.
  */
@@ -81,13 +81,31 @@ const authored = (t: HTMLElement) => [...t.querySelectorAll('.authored-html')].m
 const buttonNamed = (t: HTMLElement, label: string) => Array.from(t.querySelectorAll('button')).find((b) => b.textContent?.trim() === label);
 
 describe('a question node renders no image (#3720)', () => {
-  it('the Rendered content has no <img> and no remote source, and shows both images as the text written', async () => {
+  it('the Content tab renders the question in place of the body, so the body and its images are not drawn at all', async () => {
     const { target } = await mountPage('question');
     expect(requests(target).filter((h) => h.includes('tracker.example'))).toEqual([]);
-    expect(authored(target)).toContain(`![remote](${REMOTE})`);
-    expect(authored(target)).toContain(RAW);
+    // The question takes the body's place (this stub's question read fails, so the failed-read alert stands where the card would
+    // be) and no authored body is drawn.
+    expect(authored(target)).not.toContain('Before.');
+    expect(target.querySelector('[data-testid="question-read-failed"]')).not.toBeNull();
+  });
+
+  it("the question's Source is the stored body as plain text, read-only: no content editor, no image", async () => {
+    const { target } = await mountPage('question');
+    buttonNamed(target, 'Source')!.click();
+    flushSync();
+    for (let i = 0; i < 5; i++) await tick();
+    flushSync();
+    expect(target.querySelector('[data-testid="question-source"]')!.textContent).toBe(BODY);
+    expect(target.querySelector('#node-content-editor')).toBeNull();
+    expect(requests(target).filter((h) => h.includes('tracker.example'))).toEqual([]);
+  });
+
+  it('an ordinary node keeps its Rendered body in the same place', async () => {
+    const { target } = await mountPage(null);
+    expect(buttonNamed(target, 'Rendered')).toBeDefined();
     expect(authored(target)).toContain('Before.');
-    expect(authored(target)).toContain('After.');
+    expect(target.querySelector('[data-testid="question-read-failed"]')).toBeNull();
   });
 
   it('the Abstract, rendered the same way, makes no image request either', async () => {

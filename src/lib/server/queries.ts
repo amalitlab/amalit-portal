@@ -7136,6 +7136,21 @@ export const QUESTION_BY_REF_QUERY = /* GraphQL */ `
   }
 `;
 
+/**
+ * The questions of one log, oldest ask first, for the question page's Previous / Next through the unanswered ones. Only what a
+ * link needs: the code and title to name it, the node it renders on, and the state that says whether it is still open. The whole
+ * log, not `state: OPEN`, so the page can place an answered question among the open ones. One bounded page; a log longer than the
+ * page shows no Next past it.
+ */
+export const QUESTION_LOG_SIBLINGS_QUERY = /* GraphQL */ `
+  query QuestionLogSiblings($logRef: ID!, $limit: Int) {
+    questions(logRef: $logRef, sort: ASKED_AT_ASC, limit: $limit) {
+      total
+      items { id code title state node { id memoryId } }
+    }
+  }
+`;
+
 export const ANSWER_QUESTION_MUTATION = /* GraphQL */ `
   ${QUESTION_CARD_FIELDS}
   mutation AnswerQuestion($ref: ID!, $input: AnswerQuestionInput!, $expectedRevision: Int!) {

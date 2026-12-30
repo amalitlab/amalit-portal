@@ -75,29 +75,35 @@
        until the user scrolled far enough for sticky to pull it up to `top-8`
        — exactly the "cut off until you scroll" symptom in #264. Subtracting
        8rem clears the Nav + top padding + a bottom gap so the widget is fully
-       visible at scroll 0, in the stuck state, and at every scroll between.
+       visible at scroll 0 (now 7.25rem: the accented panel ends a few pixels above the window's bottom edge
+       rather than ~20px, per Holger's review 2026-12-30), in the stuck state, and at every scroll between.
        `dvh` tracks the visible viewport (mobile UI bars); the `vh` line is a
        fallback for browsers without `dvh` support. The offset is a CSS var so
        it's stated once (cf. --memory-browser-h in MemoryBrowser.svelte);
        min==max height collapses to a plain `height`. -->
   {#if menuOpen !== false}
+    <!-- The sidebar is an accented panel: dark on a light page, a step lighter than the page on a dark one. The `dark` class
+         makes everything inside it take its dark styles in both modes; only the panel's own background follows the page. -->
     <aside
       class={appShellNavClass(menuOpen)}
-      style="--sidebar-offset: 8rem; height: calc(100vh - var(--sidebar-offset)); height: calc(100dvh - var(--sidebar-offset));"
+      style="--sidebar-offset: 7.25rem; height: calc(100vh - var(--sidebar-offset)); height: calc(100dvh - var(--sidebar-offset));"
     >
-      <div class="mb-4 flex items-center justify-end shrink-0">
-        <button onclick={() => menuOpen = false} class="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300" title={t('app.layout.collapse-menu', 'Collapse menu')}>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+     <div class="dark flex min-h-0 flex-1 flex-col rounded-xl bg-zinc-900 p-3 text-zinc-300 shadow-lg [html.dark_&]:bg-zinc-800 [html.dark_&]:ring-1 [html.dark_&]:ring-white/10">
+      <div class="mb-3 flex items-center justify-end shrink-0">
+        <button onclick={() => menuOpen = false} class="pointer-coarse:min-h-11 pointer-coarse:min-w-11 flex items-center justify-center rounded-lg p-1.5 text-zinc-400 transition hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400" title={t('app.layout.collapse-menu', 'Collapse menu')} aria-label={t('app.layout.collapse-menu', 'Collapse menu')}>
+          <!-- A panel with its sidebar and an arrow pointing in: "fold the sidebar away". -->
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/><path d="M16 9.5 13.5 12l2.5 2.5"/></svg>
         </button>
       </div>
       <nav class="flex flex-1 min-h-0 flex-col gap-1 overflow-y-auto">
       {#each navItems as item}
         <a
           href={item.href}
-          class="rounded-md px-3 py-2 text-sm transition
+          aria-current={isActive(item.href, item.match, $page.url.pathname) ? 'page' : undefined}
+          class="rounded-lg px-3 py-2 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400
             {isActive(item.href, item.match, $page.url.pathname)
-              ? 'bg-zinc-100 font-medium text-zinc-900 dark:bg-zinc-800 dark:text-white'
-              : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-white'}"
+              ? 'bg-gradient-to-r from-indigo-500 to-sky-500 font-medium text-white shadow-md shadow-indigo-950/40'
+              : 'text-zinc-300 hover:bg-white/10 hover:text-white'}"
         >
           {item.label}
         </a>
@@ -106,7 +112,7 @@
            name is static; the OrgSwitcher renders a "Switch" button beside it,
            only when the user belongs to more than one org. -->
       {#if !data.isConsumerMode && data.activeOrg}
-        <hr class="mt-2 mb-0 border-zinc-200 dark:border-zinc-800" />
+        <hr class="mt-2 mb-0 border-white/10" />
         <div class="px-3 pb-2 pt-1 text-[10px] font-semibold uppercase leading-none tracking-wider text-zinc-400 dark:text-zinc-500">
           {t('app.layout.organization-section', 'Organization')}
         </div>
@@ -136,15 +142,15 @@
       <!-- #327: bottom block is now just the avatar + user name, linking to the
            account page. The active-org line moved up under the nav items. -->
       <div class="shrink-0 pt-4">
-        <hr class="mb-0 border-zinc-200 dark:border-zinc-800" />
+        <hr class="mb-0 border-white/10" />
         <div class="px-3 pb-2 pt-1 text-[10px] font-semibold uppercase leading-none tracking-wider text-zinc-400 dark:text-zinc-500">
           {t('app.layout.user-account-section', 'User Account')}
         </div>
         <a href="/app/account" aria-label={t('app.layout.account', 'Account')}
-          class="flex items-center gap-3 rounded-md px-3 py-2 transition hover:bg-zinc-100 dark:hover:bg-zinc-900
+          class="flex items-center gap-3 rounded-lg px-3 py-2 transition hover:bg-white/10
             {$page.url.pathname.startsWith('/app/account')
-              ? 'text-zinc-900 dark:text-white'
-              : 'text-zinc-500 dark:text-zinc-400'}">
+              ? 'text-white'
+              : 'text-zinc-300'}">
           {#if data.user.avatarUrl}
             <img src={data.user.avatarUrl} alt="" class="h-8 w-8 shrink-0 rounded-full" />
           {:else}
@@ -153,6 +159,7 @@
           <AccountHandleLine handle={data.user.handle} active={$page.url.pathname.startsWith('/app/account')} />
         </a>
       </div>
+     </div>
   </aside>
   {/if}
   <!-- The expand affordance is the complement of the aside above, and the two
@@ -163,13 +170,16 @@
   {#if menuOpen !== true}
     <button
       onclick={() => menuOpen = true}
-      class="self-start rounded-md border border-zinc-200 p-2 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600 dark:border-zinc-800 dark:hover:bg-zinc-800 dark:hover:text-zinc-300 {menuOpen ===
+      class="pointer-coarse:min-h-11 pointer-coarse:min-w-11 -ml-2 -mr-2 flex items-center justify-center self-start rounded-lg p-1.5 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 sm:-ml-3 sm:-mr-4 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white {menuOpen ===
       null
         ? 'sm:hidden'
         : ''}"
       title={t('app.layout.expand-menu', 'Expand menu')}
+      aria-label={t('app.layout.expand-menu', 'Expand menu')}
     >
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+      <!-- The collapse button's panel icon, its arrow pointing out: "unfold the sidebar". The negative margins take back most of
+           the row's gutter and gap, so the folded state leaves little empty space beside the content. -->
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/><path d="M13.5 9.5 16 12l-2.5 2.5"/></svg>
     </button>
   {/if}
 

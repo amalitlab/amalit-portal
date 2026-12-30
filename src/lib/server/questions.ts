@@ -4,7 +4,7 @@ import { extractGqlError, extractGqlErrorCode } from '$lib/gql-error';
 import { signinRedirectFor } from '$lib/server/session-action-guard';
 import { parseExpectedRevision } from '$lib/node-revision';
 import { questionRefusal, refusalNeedsReload } from '$lib/questions/refusal';
-import { ANSWER_QUESTION_MUTATION, QUESTION_BY_REF_QUERY, RETRACT_QUESTION_ANSWER_MUTATION, WITHDRAW_QUESTION_MUTATION } from '$lib/server/queries';
+import { ANSWER_QUESTION_MUTATION, QUESTION_BY_REF_QUERY, QUESTION_LOG_SIBLINGS_QUERY, RETRACT_QUESTION_ANSWER_MUTATION, WITHDRAW_QUESTION_MUTATION } from '$lib/server/queries';
 import type { QuestionCardData, QuestionCardView } from '$lib/questions/types';
 import type { TaskRead } from '$lib/agent-tasks/types';
 import { t } from '$lib/i18n/t';
@@ -24,6 +24,46 @@ export async function loadQuestion(
   } catch (e) {
     console.warn('[question-card] read failed:', e);
     return { kind: 'failed' };
+  }
+}
+
+/** One neighbour in the question log: enough to link to its page and name it. */
+export type QuestionNeighbour = { code: string; title: string; href: string };
+/**
+ * Where a question sits among its log's UNANSWERED questions, for the page's Previous / Next. `position` is its place among them,
+ * or null when it is answered (or withdrawn) itself; `total` counts them; `prev` / `next` are the nearest open ones before and after
+ * it in the log; `advance` is where the page goes once this one is answered: the next open one, else the first.
+ */
+export type QuestionNav = { position: number | null; total: number; prev: QuestionNeighbour | null; next: QuestionNeighbour | null; advance: QuestionNeighbour | null };
+
+/** The page a question renders on: its node, in its memory. */
+const questionHref = (n: { id: string; memoryId: string }) => `/app/memories/${n.memoryId}/nodes/${n.id}`;
+
+/**
+ * The question's place among its log's unanswered questions (oldest ask first). Navigation is a convenience: a failed read, or a
+ * question not found in the page give null, and the page then shows no Previous / Next rather than a wrong one. So does a log with
+ * nothing open besides this question.
+ */
+export async function loadQuestionNav(client: GraphQLClient, logRef: string, nodeId: string): Promise<QuestionNav | null> {
+  try {
+    type Row = { id: string; code: string; title: string; state: string; node: { id: string; memoryId: string } | null };
+    type Linked = Row & { node: { id: string; memoryId: string } };
+    const r = await client.request<{ questions: { total: number; items: Row[] } }>(QUESTION_LOG_SIBLINGS_QUERY, { logRef, limit: 200 });
+    const items = r.questions.items.filter((q): q is Linked => q.node != null);
+    const i = items.findIndex((q) => q.node.id === nodeId);
+    if (i < 0) return null;
+    const isOpen = (q: Linked) => q.state === 'OPEN';
+    const open = items.filter(isOpen);
+    const others = open.filter((q) => q.node.id !== nodeId);
+    if (others.length === 0) return null;
+    const near = (q: Linked | undefined): QuestionNeighbour | null => (q ? { code: q.code, title: q.title, href: questionHref(q.node) } : null);
+    const prev = near(items.slice(0, i).reverse().find(isOpen));
+    const next = near(items.slice(i + 1).find(isOpen));
+    const at = open.findIndex((q) => q.node.id === nodeId);
+    return { position: at < 0 ? null : at + 1, total: open.length, prev, next, advance: next ?? near(others[0]) };
+  } catch (e) {
+    console.warn('[question-nav] read failed:', e);
+    return null;
   }
 }
 
