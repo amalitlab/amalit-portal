@@ -46,7 +46,7 @@ function toPlacements(widgets: ServerWidget[]): WidgetPlacement[] {
     });
 }
 
-export const load: PageServerLoad = ({ locals }) => {
+export const load: PageServerLoad = async ({ locals, parent }) => {
   const client = gqlClient(locals.token);
   // Both promises are returned immediately. Attach failure handling now so a
   // rejection before the streamed await block subscribes cannot be unhandled.
@@ -76,6 +76,15 @@ export const load: PageServerLoad = ({ locals }) => {
     if (!widgets['agent-stats']) widgets['agent-stats'] = { agentCount: counts!.agents.total };
     return { data: widgets, loadFailed: false };
   }).catch(() => ({ data: {} as WidgetDataMap, loadFailed: true }));
+  // portal#3752: a suspended person's response must answer 403, like every other /app page. This load returns promises
+  // for SvelteKit to stream; once a load's data holds one, kit answers the response without the status it rendered
+  // (render.js builds the streamed Response without `status`), so the suspended page was served with HTTP 200. The app
+  // layout is what resolves the suspension (it throws the 403 that carries the code). Awaiting `parent()` re-throws that
+  // refusal from this load BEFORE it returns, so no streamed data is ever registered and the status stays 403. The two
+  // requests above are already started, so this adds no waterfall and no request: the render waits for that same layout
+  // before it renders the page anyway. A person who is not suspended streams as before. The promises already carry a
+  // catch, so abandoning them on a refusal leaves nothing unhandled.
+  await parent();
   return { dashboard, widgetData };
 };
 

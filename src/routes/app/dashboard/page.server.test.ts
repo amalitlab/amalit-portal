@@ -29,7 +29,7 @@ async function importLoad() {
 }
 
 function ev() {
-  return { locals: { token: 't' } } as unknown as Parameters<Awaited<ReturnType<typeof importLoad>>>[0];
+  return { locals: { token: 't' }, parent: async () => ({}) } as unknown as Parameters<Awaited<ReturnType<typeof importLoad>>>[0];
 }
 
 async function runLoad() {
