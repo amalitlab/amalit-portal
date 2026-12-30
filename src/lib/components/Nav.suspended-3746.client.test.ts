@@ -10,7 +10,7 @@ afterEach(() => { m?.unmount(); m = null; });
 const dave = { githubUsername: 'dave', email: null, name: 'Dave', avatarUrl: null };
 
 function mountAt(pathname: string, error: unknown) {
-  page.update((p) => ({ ...p, url: new URL(`http://localhost${pathname}`), status: error ? 403 : 200, error: error as never, data: {} }));
+  page.update((p) => ({ ...p, url: new URL(`http://localhost${pathname}`), status: error ? 403 : 200, error: error as never, data: { suspended: true } }));
   m = mountComponent(Nav as never, { user: dave } as never) as Mounted<Record<string, unknown>>;
   return m;
 }
@@ -49,7 +49,7 @@ it('suspended on another error page (a 404): the nav carries the one Sign out', 
 });
 
 it('suspended with the code on the page: the nav carries none (the page has its own)', async () => {
-  page.update((p) => ({ ...p, url: new URL('http://localhost/app/dashboard'), status: 403, error: { message: 'x', code: 'ACCOUNT_SUSPENDED' } as never, data: {} }));
+  page.update((p) => ({ ...p, url: new URL('http://localhost/app/dashboard'), status: 403, error: { message: 'x', code: 'ACCOUNT_SUSPENDED' } as never, data: { suspended: true } }));
   m = mountComponent(Nav as never, { user: null, suspended: true } as never) as Mounted<Record<string, unknown>>;
   await tick(2);
   expect(signOuts()).toBe(0);
