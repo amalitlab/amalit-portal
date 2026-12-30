@@ -1,5 +1,7 @@
 import { ClientError } from 'graphql-request';
 import { nodeAdviceHandle } from '$lib/server/node-advice';
+import { ACCOUNT_SUSPENDED, isAccountSuspended } from '$lib/suspension';
+import { suspendedAccountStrings } from '$lib/i18n/suspended-account-strings';
 import { classifyGqlError, gqlErrorBody, internalErrorText } from '$lib/gql-error';
 import type { HandleServerError, Handle } from '@sveltejs/kit';
 import { sequence } from '@sveltejs/kit/hooks';
@@ -145,6 +147,9 @@ const securityHeaders: Handle = async ({ event, resolve }) => {
 export const handle: Handle = sequence(authHandle, sessionActionGuard, nodeAdviceHandle, runtimeCsp, securityHeaders);
 
 export const handleError: HandleServerError = ({ error, status, message }) => {
+  // portal#3746: a loader whose request was refused ACCOUNT_SUSPENDED lands on the suspended page (the error
+  // boundaries read the code), not on "Something went wrong". Nothing of the server's answer is carried.
+  if (isAccountSuspended(error)) return { message: suspendedAccountStrings.heading(), code: ACCOUNT_SUSPENDED };
   // Defining this hook replaces SvelteKit's default error logger. Keep the
   // original exception server-side; never attach request URLs, cookies or form data.
   const failure = classifyGqlError(error);

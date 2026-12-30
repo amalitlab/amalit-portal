@@ -1,5 +1,8 @@
 <script lang="ts">
   import ErrorPage from '$lib/components/ErrorPage.svelte';
+  import SuspendedAccount from '$lib/components/SuspendedAccount.svelte';
+  import { page } from '$app/stores';
+  import { ACCOUNT_SUSPENDED } from '$lib/suspension';
   import ApproveRefusalNote from '$lib/components/ApproveRefusalNote.svelte';
   import ApplyRefreshFailedNote from '$lib/components/tickers/ApplyRefreshFailedNote.svelte';
   import TickerRefreshFailedNote from '$lib/components/tickers/TickerRefreshFailedNote.svelte';
@@ -13,8 +16,13 @@
      which node kit fails; the note shows only on a worker route, for the viewer and worker whose marker is live.
      portal#1497: the ticker note rides the same way — a ticker route's failed LAYOUT load lands here —
      and no-ops off ticker routes. -->
-<ErrorPage homeHref="/app/dashboard" homeLabel={t('app.error.dashboard', 'Go to dashboard')}>
-  <ApproveRefusalNote />
-  <ApplyRefreshFailedNote />
-  <TickerRefreshFailedNote />
-</ErrorPage>
+{#if $page.error?.code === ACCOUNT_SUSPENDED}
+  <!-- portal#3746: the server refused this credential's request as ACCOUNT_SUSPENDED: one page, not an error card. -->
+  <SuspendedAccount />
+{:else}
+  <ErrorPage homeHref="/app/dashboard" homeLabel={t('app.error.dashboard', 'Go to dashboard')}>
+    <ApproveRefusalNote />
+    <ApplyRefreshFailedNote />
+    <TickerRefreshFailedNote />
+  </ErrorPage>
+{/if}
