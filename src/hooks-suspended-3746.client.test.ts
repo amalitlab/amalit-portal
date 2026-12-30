@@ -26,5 +26,5 @@ it('another GraphQL code keeps the generic envelope and gets no code', async () 
   vi.spyOn(console, 'error').mockImplementation(() => {});
   const result = await handleError({ error: refusal(403, 'FORBIDDEN'), status: 500, message: 'Internal Error', event: {} as never });
   expect(result).not.toHaveProperty('code');
-  expect(result.message).not.toBe('Your account is suspended');
+  expect((result as { message: string }).message).not.toBe('Your account is suspended');
 });
