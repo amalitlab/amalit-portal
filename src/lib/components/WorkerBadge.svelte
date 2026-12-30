@@ -23,7 +23,7 @@
     retired = false,
     size = 'sm',
   }: {
-    /** A retired worker keeps its name reserved but no longer works. */
+    /** A retired worker no longer works; its name is free for another worker and its URN still resolves. */
     retired?: boolean;
     size?: 'sm' | 'xs';
   } = $props();

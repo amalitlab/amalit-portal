@@ -457,7 +457,7 @@ const CAST_WORKER_ERRORS: Record<string, () => string> = {
   FORBIDDEN: STAFFING_FORBIDDEN,
   WORKER_NAME_TAKEN: () => t(
     'app.staff.error.name-taken',
-    'That name is already taken by a live worker in this App — pick another.',
+    'That name is already taken by a live worker in this App. Pick another.',
   ),
   WORKER_AGENT_NOT_INSTALLED: () => t(
     'app.staff.error.agent-not-installed',
@@ -893,8 +893,8 @@ export async function _loadAppPage(
           .catch(() => null)
       : Promise.resolve(null),
     // #974: the App's STAFF — its Workers. includeRetired because a retired
-    // worker stays on the roster for its history (its name is free, but its
-    // URN still resolves), so hiding it would hide that history. Coerced to null (never []) on failure:
+    // worker stays on the roster for its history, so hiding it would hide that
+    // history. Coerced to null (never []) on failure:
     // "couldn't load the staff" and "this App has no staff yet" are different
     // statements and the empty state must not tell the second lie
     // (hrn:node:hadronmemory.com:hadron-portal:review:no-silent-loader-catch).
@@ -1818,7 +1818,7 @@ export const actions: Actions = {
     }
   },
 
-  // Retiring ends the casting and frees the name (server #8884) — it is not a
+  // Retiring ends the casting and frees the name (amalit-server#8884) — it is not a
   // delete, and the row stays visible in the staff list.
   retireWorker: async ({ request, locals }) => {
     const form = await superValidate<RetireWorkerForm>(

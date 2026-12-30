@@ -2620,16 +2620,15 @@
   // rendering this whole page.
   const releaseWorkerNotice = $derived(releaseNotice($releaseWorkerMessage));
 
-  // Retire is confirmed because it is one-way in the sense that matters: the
-  // casting ends and the NAME is free again (server #8884), so another worker
-  // can take it. Say that in the prompt rather than asking a bare "are you
-  // sure?".
+  // Retire is confirmed because it has no undo: the casting ends and the NAME is
+  // free again (amalit-server#8884), so another worker can take it. Say that in
+  // the prompt rather than asking a bare "are you sure?".
   let retireForm = $state<HTMLFormElement>();
   async function retireWorkerNamed(workerId: string, workerName: string) {
     if ($retireWorkerSubmitting) return;
     const prompt = t(
       'app.staff.retire.confirm',
-      'Retire this worker? Its work history stays, and its name becomes free for another worker in this App:',
+      'Retire this worker? There is no undo. Its work history stays, and its name becomes free for another worker in this App:',
     );
     if (!confirm(`${prompt} ${workerName}`)) return;
     retireWorkerForm.update((current) => ({ ...current, workerId }), { taint: false });
@@ -3947,7 +3946,7 @@
               <p id="castNameError" role="alert" class="mt-1 text-xs text-red-600 dark:text-red-400">{castWorkerNameError}</p>
             {:else}
               <p id="castNameHelp" class="mt-1 text-xs text-zinc-400">
-                {t('app.staff.field.name.help', 'Choose the name this worker signs its work with. It must be unique among this App’s live workers, and retiring a worker frees its name. Casting does not hold it: a name becomes someone’s when they first bind it.')}
+                {t('app.staff.field.name.help', 'Choose the name this worker signs its work with. It must be unique among this App’s live workers, and retiring a worker frees its name. A name is taken only once a worker binds it.')}
               </p>
             {/if}
           </div>

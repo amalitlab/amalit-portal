@@ -216,10 +216,10 @@
 
   // Retire is one-way in the sense that matters
   // (hrn:node:hadronmemory.com:specs:cor:agt:020:02): the casting
-  // ends and the name is free for another worker (server #8884), and retirement also ends the
+  // ends and the name is free for another worker (amalit-server#8884), and retirement also ends the
   // worker's tickers, subscriptions and held grants
   // (hrn:node:hadronmemory.com:specs:cor:acl:140:03). The
-  // roster's confirm (app.staff.retire.confirm) states the permanence; this
+  // roster's confirm (app.staff.retire.confirm) says there is no undo; this
   // page's confirm extends it with the two consequences a manager cannot
   // undo or see coming. Native confirm() — focus-trapping and Escape-safe
   // for free — exactly as the App roster's Retire does.

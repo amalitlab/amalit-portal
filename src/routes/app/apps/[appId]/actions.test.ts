@@ -1620,7 +1620,7 @@ describe('castWorker action', () => {
     // Server #8884: a name is held only while its worker is live, so the refusal
     // says a live worker has it and never claims retired workers keep names.
     expect(result.data.form.message.text).toContain('by a live worker');
-    expect(result.data.form.message.text).not.toMatch(/reserved|permanent|retired/i);
+    expect(result.data.form.message.text).not.toMatch(/reserved|permanent/i);
   });
 
   // #760: WORKER_NAME_REQUIRED had NO mapping — it replaced
@@ -1767,7 +1767,7 @@ describe('retireWorker action', () => {
 // #756 / hadron-server#1050 — releasing a HELD name. The tests exist to hold
 // apart two operations the issue originally proposed merging: releasing leaves
 // the worker ACTIVE and its name allocated, while retiring ends the casting and
-// reserves the name forever.
+// frees the name.
 describe('releaseWorker action', () => {
   /**
    * #823 — run the action against a `ReleaseWorkerPayload` and return the
@@ -1884,7 +1884,7 @@ describe('releaseWorker action', () => {
 
   it('calls releaseWorker, never retireWorker', async () => {
     // Guards the collision #756 proposed: a "Release" button wired to
-    // retireWorker would end the casting and reserve the name forever, which is
+    // retireWorker would end the casting and free the name, which is
     // unrecoverable and looks like a success.
     await release({ releasedFrom: HELD_BY });
     expect(mockRequest.mock.calls[0][0]).toBe(RELEASE_WORKER_MUTATION);

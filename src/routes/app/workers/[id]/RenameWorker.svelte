@@ -62,7 +62,7 @@
     <input id="worker-rename-name" name="name" bind:this={input} bind:value={typed} autocomplete="off"
       aria-invalid={isNameRefusal(refusal) ? 'true' : undefined} aria-describedby={refusal ? 'worker-rename-error' : 'worker-rename-help'}
       class="w-full rounded-md border border-zinc-300 bg-white px-3 py-1.5 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-900 dark:text-white" />
-    <p id="worker-rename-help" class="text-xs text-zinc-500 dark:text-zinc-400">{t('worker.rename.help', 'A new name gives this worker a new slug and URN, and the old URN stops resolving. Mentions of the old name still reach this worker until another worker takes it.')}</p>
+    <p id="worker-rename-help" class="text-xs text-zinc-500 dark:text-zinc-400">{t('worker.rename.help', 'A different name gives this worker a new slug and URN, and the old URN stops resolving. A change of capitals alone keeps both.')}</p>
     {#if refusal}
       <p id="worker-rename-error" role="alert" class="rounded-md border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-300" data-testid="rename-refusal">
         {refusal.message}{#if refusal.code}<code class="mt-1 block text-xs" data-testid="rename-refusal-code">{refusal.code}</code>{/if}
