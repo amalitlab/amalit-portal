@@ -95,8 +95,9 @@
     {#if !inv}
       {#if data.rateLimited}
         <div class="text-center">
-          <h1 class="text-xl font-bold text-zinc-900 dark:text-white">Please wait a moment</h1>
+          <h1 class="text-xl font-bold text-zinc-900 dark:text-white">Please try again later</h1>
           <p role="alert" class="mt-2 text-sm text-zinc-600 dark:text-zinc-400">{data.rateLimited}</p>
+          <p class="mt-2 text-sm text-zinc-600 dark:text-zinc-400">Your invitation link is not the problem. Open it again after that time.</p>
           <a href="/" class="mt-6 inline-block rounded-lg bg-amber-500 px-4 py-2 text-sm font-medium text-white hover:bg-amber-600">Go home</a>
         </div>
       {:else}

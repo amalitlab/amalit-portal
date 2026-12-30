@@ -17,7 +17,7 @@ const inviteEmailFormAdapter = zod4(inviteEmailSchema);
 type AcceptInvitationForm = Infer<typeof acceptInvitationSchema, 'zod4'>;
 type InviteEmailForm = Infer<typeof inviteEmailSchema, 'zod4'>;
 
-export const load: PageServerLoad = async ({ params, locals }) => {
+export const load: PageServerLoad = async ({ params, locals, setHeaders }) => {
   const slug = params.token;
 
   // Fetch invitation details (public — no auth required to view)
@@ -30,6 +30,9 @@ export const load: PageServerLoad = async ({ params, locals }) => {
     invitation = data.invitation;
   } catch (e) {
     rateLimited = rateLimitedText(e);
+    // portal#3745: this answer is about one address's recent requests, not about the link; no shared cache may keep it
+    // and show it to another visitor. It stays a 200 with data (the page is a state, not an error).
+    if (rateLimited) setHeaders({ 'cache-control': 'no-store' });
   }
 
   return {
