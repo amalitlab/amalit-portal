@@ -40,11 +40,10 @@
     theme = next;
     writeStoredTheme(localStorage, next);
   }
-  // The top bar's height, measured; drives `--nav-h` (the shared frame's sticky offset). Measured once at mount, then kept
-  // current where ResizeObserver exists (a wrapped bar on a narrow window); without it the first measurement stands.
-  let navHeight = $state(0);
+  // The top bar's height, measured into the frame's `--nav-h` (the shared frame's sticky offset). Measured once at mount, then
+  // kept current where ResizeObserver exists (a wrapped bar on a narrow window); without it the first measurement stands.
   function trackHeight(node: HTMLElement) {
-    const measure = () => (navHeight = node.offsetHeight);
+    const measure = () => node.parentElement?.style.setProperty('--nav-h', `${node.offsetHeight}px`);
     measure();
     if (typeof ResizeObserver === 'undefined') return;
     const observer = new ResizeObserver(measure);
@@ -58,7 +57,7 @@
 <!-- The shared frame: the top bar stays put, and `--nav-h` is its measured height, so the app sidebar and anything else that
      sticks below it can sit right under it. Before the first measurement (the server's HTML) the default is the bar's
      one-line height. -->
-<div class="min-h-screen {dark ? 'bg-zinc-950 text-zinc-100' : 'bg-zinc-50 text-zinc-900'}" style="--nav-h: {navHeight > 0 ? `${navHeight}px` : '3.5625rem'};">
+<div class="min-h-screen {dark ? 'bg-zinc-950 text-zinc-100' : 'bg-zinc-50 text-zinc-900'}" style="--nav-h: 3.5625rem;">
   <div class="sticky top-0 z-40" use:trackHeight>
     <Nav user={data.user} {dark} {theme} onSetTheme={setTheme} />
   </div>
