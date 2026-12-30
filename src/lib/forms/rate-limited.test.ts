@@ -39,7 +39,6 @@ describe('rateLimitedText (portal#3743)', () => {
   });
 
   it('never carries the server message', () => {
-    expect(rateLimitedText(refusal('RATE_LIMITED', { retryAfterSeconds: 60 }))).not.toContain('Too many requests from 10.0.0.1');
     const e = Object.assign(new Error('x'), { response: { errors: [{ message: 'Too many requests from 10.0.0.1', extensions: { code: 'RATE_LIMITED', retryAfterSeconds: 60 } }] } });
     expect(rateLimitedText(e)).not.toContain('10.0.0.1');
   });

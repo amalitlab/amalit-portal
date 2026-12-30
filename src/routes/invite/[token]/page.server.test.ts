@@ -41,10 +41,11 @@ async function importMod() {
   return import('./+page.server');
 }
 
-function loadEvent(opts: { token?: string; user?: unknown; authToken?: string } = {}) {
+function loadEvent(opts: { token?: string; user?: unknown; authToken?: string; setHeaders?: (h: Record<string, string>) => void } = {}) {
   return {
     params: { token: opts.token ?? 'invite-token' },
     locals: { user: opts.user ?? null, token: opts.authToken },
+    setHeaders: opts.setHeaders ?? (() => {}),
   } as unknown as Parameters<Awaited<ReturnType<typeof importMod>>['load']>[0];
 }
 
@@ -122,6 +123,32 @@ describe('invite load()', () => {
       invitation: null,
       rateLimited: 'Too many tries from your connection. Please try again in 12 minutes.',
     });
+  });
+
+  it('the refusal is sent with cache-control no-store, and still as data (portal#3745)', async () => {
+    mockRequest.mockRejectedValueOnce(
+      Object.assign(new Error('refused'), { response: { errors: [{ message: 'Too many', extensions: { code: 'RATE_LIMITED', retryAfterSeconds: 60 } }] } }),
+    );
+    const setHeaders = vi.fn();
+
+    const { load } = await importMod();
+    const result = await load(loadEvent({ setHeaders }));
+
+    expect(setHeaders).toHaveBeenCalledTimes(1);
+    expect(setHeaders).toHaveBeenCalledWith({ 'cache-control': 'no-store' });
+    expect(result).toMatchObject({ invitation: null, rateLimited: expect.any(String) });
+  });
+
+  it('a found invitation and a plain not-found set no cache header (portal#3745)', async () => {
+    const setHeaders = vi.fn();
+    const { load } = await importMod();
+
+    mockRequest.mockResolvedValueOnce({ invitation: fakeInvitation });
+    await load(loadEvent({ setHeaders }));
+    mockRequest.mockRejectedValueOnce(new Error('not found'));
+    await load(loadEvent({ setHeaders }));
+
+    expect(setHeaders).not.toHaveBeenCalled();
   });
 
   it('any other failed lookup has no rate-limit text (portal#3743)', async () => {

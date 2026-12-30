@@ -40,6 +40,18 @@ describe('invite page when the lookup was refused for too many requests', () => 
     expect(html).not.toContain('may be invalid or expired');
   });
 
+  it('says to try again later, not "a moment", and that the link is fine (portal#3745)', async () => {
+    const html = await renderInvite({ rateLimited: WAIT });
+    expect(html).toContain('Please try again later');
+    expect(html).not.toContain('Please wait a moment');
+    expect(html).toContain('Your invitation link is not the problem. Open it again after that time.');
+  });
+
+  it('a lookup that found nothing does not say the link is fine (portal#3745)', async () => {
+    const html = await renderInvite({ rateLimited: null });
+    expect(html).not.toContain('Your invitation link is not the problem');
+  });
+
   it('announces it as an alert, and keeps a way home', async () => {
     const html = await renderInvite({ rateLimited: WAIT });
     expect(html).toMatch(/role="alert"|aria-live/);
