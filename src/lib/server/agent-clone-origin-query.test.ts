@@ -13,7 +13,7 @@ const operation = (doc: string) => doc.slice(doc.indexOf('query Agent') >= 0 ? d
 
 describe('#1335 clonedFromAgentRef selection', () => {
   it('is selected by the detail query, beside the shared fragment', () => {
-    expect(operation(AGENT_QUERY)).toMatch(/agent\(ref: \$ref\) \{[^}]*\.\.\.AgentFields[^}]*clonedFromAgentRef[^}]*\}/);
+    expect(operation(AGENT_QUERY)).toMatch(/agent\(ref: \$ref\) \{[^}]*\.\.\.AgentBaseFields[^}]*clonedFromAgentRef[^}]*\}/);
   });
 
   it('is NOT in the shared fragment, the update mutation or the clone mutation', () => {

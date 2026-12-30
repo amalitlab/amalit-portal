@@ -7,12 +7,13 @@ import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
 import { loadOrgDetail } from '$lib/server/org-detail';
 import { fetchAllItems } from '$lib/server/paginate';
+import { readOrgAgentGrants, readOrgAgents } from '$lib/server/access-list-pages';
+import type { Agent } from '$lib/types';
 import { extractGqlError } from '$lib/gql-error';
 import { requireNonConsumer } from '$lib/server/guards';
 import { t } from '$lib/i18n/t';
 import {
   ORG_APP_INSTALLS_QUERY,
-  ORG_AGENT_GRANTS_QUERY,
   PUBLIC_AGENTS_QUERY,
   REVOKE_AGENT_ORG_GRANT_MUTATION,
   ORG_AGENTS_TAB_QUERY,
@@ -78,7 +79,9 @@ export const load: PageServerLoad = async ({ params, locals, parent }) => {
   // it governs every org page, and the answer has to account for a non-member,
   // for whom a 500 would be worse than the 404 they get today.
   // #845: the layout carries chrome only; this tab needs the full org.
-  const org = await loadOrgDetail(locals.token, params.id, ORG_AGENTS_TAB_QUERY);
+  const orgScalars = await loadOrgDetail(locals.token, params.id, ORG_AGENTS_TAB_QUERY);
+  // portal#3741: the org's agents are read whole through `agentsPage`.
+  const org = { ...orgScalars, agents: (await readOrgAgents<Agent>(client, params.id)) ?? [] };
   const [apps, grantsData, publicAgents] = await Promise.all([
     // Which agents are already installed as an App → { agentId: { appId, appName } }.
     // Non-fatal: on failure the "Open" affordance simply doesn't render.
@@ -89,11 +92,9 @@ export const load: PageServerLoad = async ({ params, locals, parent }) => {
     // returns [] for non-admins (no error), so a thrown error here is a real
     // transport failure — coerce to null so the tab shows "unavailable"
     // rather than a false "no subscriptions" (hrn:node:hadronmemory.com:hadron-portal:review:no-silent-loader-catch).
-    client
-      .request<{ organization: { agentOrgGrants: AgentGrant[] } | null }>(
-        ORG_AGENT_GRANTS_QUERY, { ref: params.id },
-      )
-      .then((r) => r.organization?.agentOrgGrants ?? [])
+    // portal#3741: read whole through `agentOrgGrantsPage`, to the end.
+    readOrgAgentGrants<AgentGrant>(client, params.id)
+      .then((rows) => rows ?? [])
       .catch((e) => {
         console.warn(`[org-agents] grants fetch failed for ${params.id}:`, e);
         return null;

@@ -4,6 +4,7 @@ import type { Infer } from 'sveltekit-superforms/adapters';
 import { message, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
+import { readMemoryShares } from '$lib/server/access-list-pages';
 import { extractGqlError, extractGqlErrorCode } from '$lib/gql-error';
 import { t } from '$lib/i18n/t';
 import {
@@ -66,11 +67,15 @@ export const load: PageServerLoad = async ({ params, locals }) => {
   // degrade into "this memory is shared with nobody", which is a claim about
   // the world rather than about the request
   // (hrn:node:hadronmemory.com:hadron-portal:review:no-silent-loader-catch).
-  const data = await gqlClient(locals.token).request<{ memory: ShareMemory | null }>(
+  const client = gqlClient(locals.token);
+  const data = await client.request<{ memory: ShareMemory | null }>(
     MEMORY_SHARES_QUERY,
     { ref: params.id },
   );
   if (!data.memory) throw error(404, 'Memory not found');
+  // portal#3741: the roster is read whole through `sharesPage`, 200 a page to the end. A page that fails fails the load, as the
+  // list did: never a shorter roster, which would read as "nobody has access".
+  const shares = (await readMemoryShares<MemoryShareRow>(client, data.memory.id)) ?? [];
 
   const [createForm, roleForm, endForm, revokeForm] = await Promise.all([
     superValidate<CreateShareForm>({ granteeRef: '', role: 'reader' }, createShareFormAdapter, { errors: false }),
@@ -86,7 +91,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
     // access" OR "you may not see this", indistinguishably (@codex P1 on #839).
     // The page must not read it as the first: `canSeeShares`/`canEditShares` decide which
     // it is, from facts on the entity, before the list is rendered at all.
-    shares: data.memory.shares ?? [],
+    shares,
     createForm,
     roleForm,
     endForm,
@@ -104,12 +109,15 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 //
 // Resolving through the same query the page already ran gives the canonical id
 // and costs no extra round trip.
-async function loadShareMemory(token: string | null | undefined, ref: string): Promise<ShareMemory> {
-  const data = await gqlClient(token).request<{ memory: ShareMemory | null }>(
+async function loadShareMemory(token: string | null | undefined, ref: string, opts: { withShares?: boolean } = {}): Promise<ShareMemory> {
+  const client = gqlClient(token);
+  const data = await client.request<{ memory: ShareMemory | null }>(
     MEMORY_SHARES_QUERY,
     { ref },
   );
   if (!data.memory) throw error(404, 'Memory not found');
+  // portal#3741: only the one action that looks a share up reads the roster, whole, through `sharesPage`.
+  if (opts.withShares) return { ...data.memory, shares: (await readMemoryShares<MemoryShareRow>(client, data.memory.id)) ?? [] };
   return data.memory;
 }
 
@@ -166,7 +174,7 @@ export const actions: Actions = {
     const form = await superValidate<UpdateShareEndForm>(await request.formData(), updateShareEndFormAdapter);
     if (!form.valid) return fail(400, { form });
     try {
-      const memory = await loadShareMemory(locals.token, params.id);
+      const memory = await loadShareMemory(locals.token, params.id, { withShares: true });
       const current = (memory.shares ?? []).find((s) => s.grantee.id === form.data.granteeRef || sameUrn(s.grantee.urn, form.data.granteeRef));
       if (!current) {
         // Gone since the page was loaded (revoked elsewhere): nothing is written, and no role is guessed.

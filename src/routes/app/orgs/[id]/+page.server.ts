@@ -3,6 +3,8 @@ import { message, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
 import { loadOrgDetail } from '$lib/server/org-detail';
+import { readOrgSubscriptions } from '$lib/server/access-list-pages';
+import type { MemorySubscription } from '$lib/types';
 import { loadOrgSigningSwitch, setOrgSigning } from '$lib/server/org-boot-prompt-signing';
 import { extractGqlError, extractGqlErrorCode } from '$lib/gql-error';
 import { nameTakenStrings } from '$lib/i18n/name-taken-strings';
@@ -38,10 +40,13 @@ export const load: PageServerLoad = async ({ params, locals }) => {
   // the org and never folded into ORG_PROFILE_QUERY. Every non-admin gets
   // FORBIDDEN from the server, which is `hidden` (the section is absent); an
   // outage is `failed`. It never throws, so it cannot take the tab down.
-  const [org, signing] = await Promise.all([
+  const [orgScalars, signing] = await Promise.all([
     loadOrgDetail(locals.token, params.id, ORG_PROFILE_QUERY),
     loadOrgSigningSwitch(gqlClient(locals.token), params.id),
   ]);
+  // portal#3741: the "Subscribed memories" grid is read whole through `subscriptionsPage`, once the org is known to exist.
+  const subscriptions = await readOrgSubscriptions<MemorySubscription>(gqlClient(locals.token), params.id);
+  const org = { ...orgScalars, subscriptions: subscriptions ?? [] };
   const form = await superValidate(
     { name: org.name ?? '', urn: parseDisplayUrn(org.urn, 'org').bareValue },
     orgProfileFormAdapter,

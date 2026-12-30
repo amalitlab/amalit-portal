@@ -5,7 +5,8 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parse, Kind, type FragmentDefinitionNode, type SelectionSetNode } from 'graphql';
-import { APP_QUERY, APP_DETAIL_ORG_QUERY, APP_ORG_MEMBERS_QUERY, APP_MEMBERS_QUERY, SELF_CAN_MANAGE_QUERY } from '$lib/server/queries';
+import { APP_QUERY, APP_DETAIL_ORG_QUERY, APP_ORG_MEMBERS_QUERY, SELF_CAN_MANAGE_QUERY } from '$lib/server/queries';
+import { APP_MEMBERS_PAGE_QUERY } from '$lib/server/access-list-pages';
 
 const mockRequest = vi.fn();
 vi.mock('$lib/server/api', () => ({ gqlClient: () => ({ request: mockRequest }) }));
@@ -35,7 +36,7 @@ beforeEach(() => {
   // the loader treats as "none".
   mockRequest.mockImplementation(async (query: string) => {
     if (query === APP_QUERY) return { app: APP };
-    if (query === APP_MEMBERS_QUERY) return { app: { members: [] } };
+    if (query === APP_MEMBERS_PAGE_QUERY) return { app: { membersPage: { items: [], total: 0, hasMore: false } } };
     if (query === SELF_CAN_MANAGE_QUERY) return { effectiveAccess: { canManage: true } };
     return { appNodesPage: { items: [], total: 0, hasMore: false } };
   });
@@ -45,7 +46,7 @@ beforeEach(() => {
 async function loadAs(canManage: boolean) {
   mockRequest.mockImplementation(async (query: string) => {
     if (query === APP_QUERY) return { app: APP };
-    if (query === APP_MEMBERS_QUERY) return { app: { members: [] } };
+    if (query === APP_MEMBERS_PAGE_QUERY) return { app: { membersPage: { items: [], total: 0, hasMore: false } } };
     if (query === SELF_CAN_MANAGE_QUERY) return { effectiveAccess: { canManage } };
     return { appNodesPage: { items: [], total: 0, hasMore: false } };
   });
@@ -97,7 +98,7 @@ it('org-App loader lists the whole scope, class included, from one read', async 
       if (query === APP_QUERY) return { app: { ...APP, organizationId: 'org-1' } };
       if (query === APP_DETAIL_ORG_QUERY) return { organization: { id: 'org-1', name: 'Org', urn: 'hrn:org:example.com' } };
       if (query === APP_ORG_MEMBERS_QUERY) return { organization: { id: 'org-1', members: [] } };
-      if (query === APP_MEMBERS_QUERY) return { app: { members: [] } };
+      if (query === APP_MEMBERS_PAGE_QUERY) return { app: { membersPage: { items: [], total: 0, hasMore: false } } };
       if (query === SELF_CAN_MANAGE_QUERY) return { effectiveAccess: { canManage: true } };
       return { appNodesPage: { items: [], total: 0, hasMore: false } };
     });
@@ -143,7 +144,7 @@ describe('canCreateMemory follows APP_ORG_MEMBERS_QUERY member selection (portal
       if (query === APP_QUERY) return { app: { ...APP, organizationId: 'org-1' } };
       if (query === APP_DETAIL_ORG_QUERY) return { organization: { id: 'org-1', name: 'Org', urn: 'hrn:org:example.com' } };
       if (query === APP_ORG_MEMBERS_QUERY) return { organization: { id: 'org-1', members: [{ id: 'mem-1', role, user: { id: 'user-1' } }, { id: 'mem-2', role: 'OWNER', user: { id: 'someone-else' } }] } };
-      if (query === APP_MEMBERS_QUERY) return { app: { members: [] } };
+      if (query === APP_MEMBERS_PAGE_QUERY) return { app: { membersPage: { items: [], total: 0, hasMore: false } } };
       if (query === SELF_CAN_MANAGE_QUERY) return { effectiveAccess: { canManage: true } };
       return { appNodesPage: { items: [], total: 0, hasMore: false } };
     });

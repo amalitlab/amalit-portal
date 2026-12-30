@@ -52,6 +52,9 @@ const memory = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+// portal#3741: the roster comes through `sharesPage`, a second read after the memory itself.
+const sharesReply = (items: unknown[] = []) => ({ memory: { id: 'mem-1', sharesPage: { items, total: items.length, hasMore: false } } });
+
 const share = (over: Record<string, unknown> = {}) => ({
   role: 'reader',
   createdAt: '1789430400000',
@@ -71,7 +74,7 @@ describe('share load()', () => {
   // portal#3737 (blind P2): the page's Share note is keyed on `isEncrypted`, and the render tests inject it, so
   // these two pin the loader half: the query asks for it and the loader hands it through untouched.
   it('hands the memory\'s isEncrypted through to the page data', async () => {
-    mockRequest.mockResolvedValueOnce({ memory: memory({ shares: [], isEncrypted: true }) });
+    mockRequest.mockResolvedValueOnce({ memory: memory({ isEncrypted: true }) }).mockResolvedValueOnce(sharesReply());
     const { load } = await importMod();
     const res = (await load(loadEv())) as { shareMemory: { isEncrypted: boolean } };
     expect(res.shareMemory.isEncrypted).toBe(true);
@@ -83,7 +86,7 @@ describe('share load()', () => {
   });
 
   it('returns the shares the server gave it', async () => {
-    mockRequest.mockResolvedValueOnce({ memory: memory({ shares: [share()] }) });
+    mockRequest.mockResolvedValueOnce({ memory: memory() }).mockResolvedValueOnce(sharesReply([share()]));
     const { load } = await importMod();
 
     const res = (await load(loadEv())) as { shares: unknown[] | null; shareMemory: { shareable: boolean } };
@@ -98,7 +101,7 @@ describe('share load()', () => {
     // `[]` to unauthorized callers, so the LIST cannot carry entitlement. The
     // page derives it from `userId` instead, so the loader must pass it
     // through — dropping it would silently make everyone unentitled.
-    mockRequest.mockResolvedValueOnce({ memory: memory({ shares: [] }) });
+    mockRequest.mockResolvedValueOnce({ memory: memory() }).mockResolvedValueOnce(sharesReply());
     const { load } = await importMod();
 
     const res = (await load(loadEv())) as { shareMemory: { userId: string | null }; shares: unknown[] };
@@ -297,7 +300,8 @@ describe('#3342 end time — updateShareEnd', () => {
   const FUTURE = '2030-06-15T09:30:00.000Z';
   const call = async (fields: Record<string, string>, shares: unknown[] = [share({ role: 'writer' })]) => {
     mockRequest
-      .mockResolvedValueOnce({ memory: memory({ id: 'mem-canonical', shares }) })
+      .mockResolvedValueOnce({ memory: memory({ id: 'mem-canonical' }) })
+      .mockResolvedValueOnce(sharesReply(shares))
       .mockResolvedValueOnce({ updateMemoryShareRole: { memoryShare: { role: 'writer' } } });
     const { actions } = await importMod();
     return actions.updateShareEnd(ev({ _kind: 'updateShareEnd', granteeRef: 'u-2', ...fields }));
@@ -305,37 +309,37 @@ describe('#3342 end time — updateShareEnd', () => {
 
   it('sets or renews: a future instant, with the role the share has now', async () => {
     await call({ endsAt: FUTURE });
-    const [, vars] = mockRequest.mock.calls[1]! as [unknown, Record<string, unknown>];
+    const [, vars] = mockRequest.mock.calls[2]! as [unknown, Record<string, unknown>];
     expect(vars).toEqual({ memoryRef: 'mem-canonical', granteeRef: 'u-2', role: 'writer', endsAt: FUTURE });
   });
 
   it('reads the role from the loaded share, never from the form: a role changed in another tab is not reverted (#3459)', async () => {
     await call({ endsAt: FUTURE, role: 'reader' }, [share({ role: 'writer' })]);
-    const [, vars] = mockRequest.mock.calls[1]! as [unknown, Record<string, unknown>];
+    const [, vars] = mockRequest.mock.calls[2]! as [unknown, Record<string, unknown>];
     expect(vars).toHaveProperty('role', 'writer');
     mockRequest.mockReset();
     await call({ clear: 'true', role: 'writer' }, [share({ role: 'reader' })]);
-    const [, clearVars] = mockRequest.mock.calls[1]! as [unknown, Record<string, unknown>];
+    const [, clearVars] = mockRequest.mock.calls[2]! as [unknown, Record<string, unknown>];
     expect(clearVars).toHaveProperty('role', 'reader');
   });
 
   it.each(['ama', 'urn'])('finds the share by a grantee URN spelled in the %s scheme (portal#3577)', async (scheme) => {
     await call({ endsAt: FUTURE, granteeRef: `${scheme}:user:ada` });
-    const [, vars] = mockRequest.mock.calls[1]! as [unknown, Record<string, unknown>];
+    const [, vars] = mockRequest.mock.calls[2]! as [unknown, Record<string, unknown>];
     // The write names the grantee the form named, and the role of the share found under that spelling (portal#3585).
     expect(vars).toMatchObject({ memoryRef: 'mem-canonical', granteeRef: `${scheme}:user:ada`, role: 'writer' });
   });
 
   it('finds the share by the grantee’s URN too, and refuses when the memory has no shares list (#3459)', async () => {
     await call({ endsAt: FUTURE, granteeRef: 'hrn:user:ada' });
-    const [, vars] = mockRequest.mock.calls[1]! as [unknown, Record<string, unknown>];
+    const [, vars] = mockRequest.mock.calls[2]! as [unknown, Record<string, unknown>];
     expect(vars).toMatchObject({ memoryRef: 'mem-canonical', granteeRef: 'hrn:user:ada', role: 'writer' });
     mockRequest.mockReset();
-    mockRequest.mockResolvedValueOnce({ memory: { ...memory(), shares: undefined } });
+    mockRequest.mockResolvedValueOnce({ memory: memory() }).mockResolvedValueOnce({ memory: { id: 'mem-1', sharesPage: null } });
     const { actions } = await importMod();
     const result = (await actions.updateShareEnd(ev({ _kind: 'updateShareEnd', granteeRef: 'u-2', endsAt: FUTURE }))) as { status?: number };
     expect(result.status).toBe(404);
-    expect(mockRequest).toHaveBeenCalledTimes(1);
+    expect(mockRequest).toHaveBeenCalledTimes(2);
   });
 
   it('lets the portal’s own 404 for a missing memory through, not a 500 about the end time (#3459)', async () => {
@@ -352,19 +356,19 @@ describe('#3342 end time — updateShareEnd', () => {
 
   it('refuses a grantee that is not among the memory’s shares, writing nothing (#3459)', async () => {
     const result = (await call({ endsAt: FUTURE, granteeRef: 'u-9' })) as { status?: number };
-    expect(mockRequest).toHaveBeenCalledTimes(1);
+    expect(mockRequest).toHaveBeenCalledTimes(2);
     expect(result.status).toBe(404);
   });
 
   it('clears only on an explicit clear, and then sends null, not an omission', async () => {
     await call({ clear: 'true' });
-    const [, vars] = mockRequest.mock.calls[1]! as [unknown, Record<string, unknown>];
+    const [, vars] = mockRequest.mock.calls[2]! as [unknown, Record<string, unknown>];
     expect(vars).toHaveProperty('endsAt', null);
   });
 
   it('Clear wins over the time the form was seeded with: an untouched form pressed on Clear still clears', async () => {
     await call({ endsAt: FUTURE, clear: 'true' });
-    const [, vars] = mockRequest.mock.calls[1]! as [unknown, Record<string, unknown>];
+    const [, vars] = mockRequest.mock.calls[2]! as [unknown, Record<string, unknown>];
     expect(vars).toHaveProperty('endsAt', null);
   });
 
@@ -414,8 +418,8 @@ describe('#3342 end time — updateShareEnd', () => {
 
 describe('#3342 end time — documents', () => {
   it('the list reads endsAt and ended', async () => {
-    const q = await import('$lib/server/queries');
-    expect(q.MEMORY_SHARES_QUERY).toMatch(/shares \{[^}]*\bendsAt\b[^}]*\bended\b/s);
+    const q = await import('$lib/server/access-list-pages');
+    expect(q.MEMORY_SHARES_PAGE_QUERY).toMatch(/items \{[^}]*\bendsAt\b[^}]*\bended\b/s);
   });
 
   it('create takes an optional DateTime endsAt', async () => {

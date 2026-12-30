@@ -1,3 +1,4 @@
+import { AGENT_MEMORY_ITEMS_PAGE_QUERY, AGENT_IMPORTS_PAGE_QUERY } from '$lib/server/access-list-pages';
 import { AGENT_EXTENSIONS_QUERY, AGENT_SYSTEM_MEMORY_IDENTITY_QUERY } from '$lib/server/agent-profile';
 import { TESTER_OWNED_AGENT_IDS_QUERY } from '$lib/server/agent-tester/link-eligibility';
 import { SELF_AGENT_MANAGE_QUERY, AGENT_INDEX_REFS_QUERY } from '$lib/server/agent-inheritance-write';
@@ -153,6 +154,12 @@ function routeMock(opts: {
     if (query === AGENT_QUERY) {
       if (opts.agent?.error !== undefined) throw opts.agent.error;
       return opts.agent?.data ?? { agent: null };
+    }
+    // portal#3741: the memory items and the bundled agents come through their page siblings, served from the same fixture agent.
+    if (query === AGENT_MEMORY_ITEMS_PAGE_QUERY || query === AGENT_IMPORTS_PAGE_QUERY) {
+      const field = query === AGENT_MEMORY_ITEMS_PAGE_QUERY ? 'memoryItems' : 'imports';
+      const rows = ((opts.agent?.data as { agent?: Record<string, unknown[] | undefined> } | undefined)?.agent?.[field]) ?? [];
+      return { agent: { id: 'x', [`${field}Page`]: { items: rows, total: rows.length, hasMore: false } } };
     }
     // portal#3063: the Agent's ONE organization, and the Agents it lists, are read
     // by ref. A caller who is not in that organization gets the typed FORBIDDEN
@@ -1495,7 +1502,7 @@ describe('/app/agents/[id] loader — portal#3158 pin 8', () => {
     // portal#3194: the whole request list, page setup included, with repeats. Order is not a contract.
     const documents = mockRequest.mock.calls.map(([q]) => q as string);
     expect(documents.map(operationName).sort()).toEqual([
-      'Agent', 'AgentApps', 'AgentAppsInstallState', 'AgentBase', 'AgentBootPointer', 'AgentExtensions', 'AgentOwnedApps', 'AgentOwnedAppsInstallState', 'AgentProcessList',
+      'Agent', 'AgentApps', 'AgentAppsInstallState', 'AgentBase', 'AgentBootPointer', 'AgentExtensions', 'AgentImportsPage', 'AgentMemoryItemsPage', 'AgentOwnedApps', 'AgentOwnedAppsInstallState', 'AgentProcessList',
       'AgentRegisterDefaults', 'AgentResetContext', 'AgentSystemMemoryIdentity', 'AgentTaskList', 'AgentTickerTemplates',
       'AiServiceConfigs', 'BootCompiled', 'BootSource', 'BootSourceApproval', 'MyAgents', 'PersonalMemoriesLite',
     ]);

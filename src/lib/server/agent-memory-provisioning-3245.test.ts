@@ -7,6 +7,8 @@ describe('Agent query after memory provisioning removal (#3245)', () => {
     const fields: string[] = [];
     visit(parse(AGENT_QUERY), { Field(node) { fields.push(node.name.value); } });
     expect(fields).not.toContain('memoryProvisioning');
-    expect(fields).toEqual(expect.arrayContaining(['installationPolicy', 'maxMembers', 'memberRoles', 'imports', 'appCount']));
+    expect(fields).toEqual(expect.arrayContaining(['installationPolicy', 'maxMembers', 'memberRoles', 'appCount']));
+    // portal#3741: the bundled agents are read through importsPage, not selected here.
+    expect(fields).not.toContain('imports');
   });
 });

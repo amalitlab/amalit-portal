@@ -198,9 +198,9 @@ describe('personal memory access (#1848)', () => {
   const pa = async (e: Parameters<typeof load>[0]) => ((await load(e)) as { personalAccess: string | null }).personalAccess;
 
   it('owner with no shares is owner-only; with shares is owner-shared, roster never returned', async () => {
-    mockRequest.mockResolvedValueOnce({ memory: { shares: [] } });
+    mockRequest.mockResolvedValueOnce({ memory: { id: 'm', sharesPage: { total: 0 } } });
     expect(await pa(pev('u1', 'u1'))).toBe('owner-only');
-    mockRequest.mockResolvedValueOnce({ memory: { shares: [{ grantee: { email: 'x@y' } }] } });
+    mockRequest.mockResolvedValueOnce({ memory: { id: 'm', sharesPage: { total: 1 } } });
     const data = await load(pev('u1', 'u1'));
     expect((data as { personalAccess: string }).personalAccess).toBe('owner-shared');
     expect(JSON.stringify(data)).not.toContain('x@y');

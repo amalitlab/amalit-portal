@@ -9,11 +9,11 @@ import { expectDistinctFormIds } from '$lib/test/expectDistinctFormIds';
 import {
   ORG_AGENTS_TAB_QUERY,
   ORG_APP_INSTALLS_QUERY,
-  ORG_AGENT_GRANTS_QUERY,
   PUBLIC_AGENTS_QUERY,
   CREATE_AGENT_ORG_GRANT_WITH_REPORT_MUTATION,
   REVOKE_AGENT_ORG_GRANT_MUTATION,
 } from '$lib/server/queries';
+import { ORG_AGENTS_PAGE_QUERY, ORG_AGENT_GRANTS_PAGE_QUERY } from '$lib/server/access-list-pages';
 
 const mockRequest = vi.fn();
 vi.mock('$lib/server/api', () => ({
@@ -52,9 +52,11 @@ function route(opts: { grants?: unknown[]; grantsError?: boolean; publicAgents?:
       return { organization: { id: ORG_ID, name: 'Org', agents: [] } };
     }
     if (query === ORG_APP_INSTALLS_QUERY) return { apps: { items: [], total: 0 } };
-    if (query === ORG_AGENT_GRANTS_QUERY) {
+    if (query === ORG_AGENTS_PAGE_QUERY) return { organization: { id: ORG_ID, agentsPage: { items: [], total: 0, hasMore: false } } };
+    if (query === ORG_AGENT_GRANTS_PAGE_QUERY) {
       if (opts.grantsError) throw new Error('boom');
-      return { organization: { agentOrgGrants: opts.grants ?? [] } };
+      const items = opts.grants ?? [];
+      return { organization: { id: ORG_ID, agentOrgGrantsPage: { items, total: items.length, hasMore: false } } };
     }
     if (query === PUBLIC_AGENTS_QUERY) {
       const items = opts.publicAgents ?? [];

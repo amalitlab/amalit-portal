@@ -72,6 +72,16 @@ function ev(opts: { orgId?: string; userId?: string; tab?: string; org?: unknown
   } as unknown as Parameters<Awaited<ReturnType<typeof importLoad>>>[0];
 }
 
+// portal#3741: the memories and subscriptions come through their page siblings, served here from the same fake org.
+import { ORG_MEMORIES_PAGE_QUERY, ORG_SUBSCRIPTIONS_PAGE_QUERY } from '$lib/server/access-list-pages';
+function memoriesPage(items: unknown[]) {
+  return { organization: { id: 'org-1', memoriesPage: { items, total: items.length, hasMore: false } } };
+}
+function pageOf(field: string, org: Record<string, unknown[] | undefined>, key: 'memories' | 'subscriptions') {
+  const items = org[key] ?? [];
+  return { organization: { id: 'org-1', [field]: { items, total: items.length, hasMore: false } } };
+}
+
 const fakeOrg = {
   id: 'org-1', name: 'Acme', urn: 'urn:org:acme',
   members: [], memories: [], agents: [], subscriptions: [],
@@ -88,6 +98,8 @@ function routeMock(
     // #845: the loader fetches the org itself, so this is where a test injects
     // one — not through parent(), which now carries chrome only.
     if (query === ORG_MEMORIES_TAB_QUERY) return { organization: org ?? fakeOrg };
+    if (query === ORG_MEMORIES_PAGE_QUERY) return pageOf('memoriesPage', (org ?? fakeOrg) as { memories?: unknown[] }, 'memories');
+    if (query === ORG_SUBSCRIPTIONS_PAGE_QUERY) return pageOf('subscriptionsPage', (org ?? fakeOrg) as { subscriptions?: unknown[] }, 'subscriptions');
     if (query === ORG_SYSTEM_MEMORIES_QUERY) {
       return { memories: { items: systemMemories, total: systemMemories.length } };
     }
@@ -120,6 +132,8 @@ describe('memories-list load() — personalMemories (spec 034)', () => {
   it('memories() failure degrades to an empty personalMemories list (no throw)', async () => {
     mockRequest.mockImplementation(async (query: string) => {
       if (query === ORG_MEMORIES_TAB_QUERY) return { organization: fakeOrg };
+      if (query === ORG_MEMORIES_PAGE_QUERY) return pageOf('memoriesPage', (fakeOrg) as { memories?: unknown[] }, 'memories');
+      if (query === ORG_SUBSCRIPTIONS_PAGE_QUERY) return pageOf('subscriptionsPage', (fakeOrg) as { subscriptions?: unknown[] }, 'subscriptions');
       if (query === ORG_SYSTEM_MEMORIES_QUERY) return { memories: { items: [], total: 0 } };
       if (query === PUBLIC_MEMORIES_QUERY) return { memories: { items: [], total: 0 } };
       if (query === MEMORIES_QUERY) throw new Error('boom');
@@ -240,6 +254,8 @@ describe('memories-list load() — system rows stay inside this org (#2140)', ()
   it('a failed system read still degrades to empty slices without throwing', async () => {
     mockRequest.mockImplementation(async (query: string) => {
       if (query === ORG_MEMORIES_TAB_QUERY) return { organization: fakeOrg };
+      if (query === ORG_MEMORIES_PAGE_QUERY) return pageOf('memoriesPage', (fakeOrg) as { memories?: unknown[] }, 'memories');
+      if (query === ORG_SUBSCRIPTIONS_PAGE_QUERY) return pageOf('subscriptionsPage', (fakeOrg) as { subscriptions?: unknown[] }, 'subscriptions');
       if (query === ORG_SYSTEM_MEMORIES_QUERY) throw new Error('boom');
       if (query === PUBLIC_MEMORIES_QUERY) return { memories: { items: [], total: 0 } };
       if (query === MEMORIES_QUERY) return { memories: { items: [], total: 0 } };
@@ -334,6 +350,8 @@ describe('memories-list load() — degraded reads log (portal#2175)', () => {
   it('an uncoded plain-Error failure logs the read name, the org, and the error class name', async () => {
     mockRequest.mockImplementation(async (query: string) => {
       if (query === ORG_MEMORIES_TAB_QUERY) return { organization: fakeOrg };
+      if (query === ORG_MEMORIES_PAGE_QUERY) return pageOf('memoriesPage', (fakeOrg) as { memories?: unknown[] }, 'memories');
+      if (query === ORG_SUBSCRIPTIONS_PAGE_QUERY) return pageOf('subscriptionsPage', (fakeOrg) as { subscriptions?: unknown[] }, 'subscriptions');
       if (query === ORG_SYSTEM_MEMORIES_QUERY) return { memories: { items: [], total: 0 } };
       if (query === OWN_SYSTEM_MEMORY_IDS_QUERY) return { memories: { items: [], total: 0 } };
       if (query === PUBLIC_MEMORIES_QUERY) return { memories: { items: [], total: 0 } };
@@ -367,6 +385,8 @@ describe('memories-list load() — degraded reads log (portal#2175)', () => {
   it('a codeless ClientError logs ClientError, not the inherited Error name', async () => {
     mockRequest.mockImplementation(async (query: string) => {
       if (query === ORG_MEMORIES_TAB_QUERY) return { organization: fakeOrg };
+      if (query === ORG_MEMORIES_PAGE_QUERY) return pageOf('memoriesPage', (fakeOrg) as { memories?: unknown[] }, 'memories');
+      if (query === ORG_SUBSCRIPTIONS_PAGE_QUERY) return pageOf('subscriptionsPage', (fakeOrg) as { subscriptions?: unknown[] }, 'subscriptions');
       if (query === ORG_SYSTEM_MEMORIES_QUERY) return { memories: { items: [], total: 0 } };
       if (query === OWN_SYSTEM_MEMORY_IDS_QUERY) return { memories: { items: [], total: 0 } };
       if (query === PUBLIC_MEMORIES_QUERY) return { memories: { items: [], total: 0 } };
@@ -410,6 +430,8 @@ describe('memories-list load() — degraded reads log (portal#2175)', () => {
       warn.mockClear();
       mockRequest.mockImplementation(async (query: string) => {
         if (query === ORG_MEMORIES_TAB_QUERY) return { organization: fakeOrg };
+        if (query === ORG_MEMORIES_PAGE_QUERY) return pageOf('memoriesPage', (fakeOrg) as { memories?: unknown[] }, 'memories');
+        if (query === ORG_SUBSCRIPTIONS_PAGE_QUERY) return pageOf('subscriptionsPage', (fakeOrg) as { subscriptions?: unknown[] }, 'subscriptions');
         if (query === ORG_SYSTEM_MEMORIES_QUERY) return { memories: { items: [], total: 0 } };
         if (query === OWN_SYSTEM_MEMORY_IDS_QUERY) return { memories: { items: [], total: 0 } };
         if (query === PUBLIC_MEMORIES_QUERY) return { memories: { items: [], total: 0 } };
@@ -429,6 +451,8 @@ describe('memories-list load() — degraded reads log (portal#2175)', () => {
   it('a failed ownership read flags only the personal list it feeds', async () => {
     mockRequest.mockImplementation(async (query: string) => {
       if (query === ORG_MEMORIES_TAB_QUERY) return { organization: fakeOrg };
+      if (query === ORG_MEMORIES_PAGE_QUERY) return pageOf('memoriesPage', (fakeOrg) as { memories?: unknown[] }, 'memories');
+      if (query === ORG_SUBSCRIPTIONS_PAGE_QUERY) return pageOf('subscriptionsPage', (fakeOrg) as { subscriptions?: unknown[] }, 'subscriptions');
       if (query === ORG_SYSTEM_MEMORIES_QUERY) return { memories: { items: [], total: 0 } };
       if (query === OWN_SYSTEM_MEMORY_IDS_QUERY) throw new Error('ownership read down');
       if (query === PUBLIC_MEMORIES_QUERY) return { memories: { items: [], total: 0 } };
@@ -454,6 +478,8 @@ describe('memories-list load() — degraded reads log (portal#2175)', () => {
   it('a failed org-system read flags both lists it feeds', async () => {
     mockRequest.mockImplementation(async (query: string) => {
       if (query === ORG_MEMORIES_TAB_QUERY) return { organization: fakeOrg };
+      if (query === ORG_MEMORIES_PAGE_QUERY) return pageOf('memoriesPage', (fakeOrg) as { memories?: unknown[] }, 'memories');
+      if (query === ORG_SUBSCRIPTIONS_PAGE_QUERY) return pageOf('subscriptionsPage', (fakeOrg) as { subscriptions?: unknown[] }, 'subscriptions');
       if (query === ORG_SYSTEM_MEMORIES_QUERY) throw new Error('system read down');
       if (query === OWN_SYSTEM_MEMORY_IDS_QUERY) return { memories: { items: [], total: 0 } };
       if (query === PUBLIC_MEMORIES_QUERY) return { memories: { items: [], total: 0 } };
@@ -482,6 +508,8 @@ describe('memories-list load() — degraded reads log (portal#2175)', () => {
     };
     mockRequest.mockImplementation(async (query: string) => {
       if (query === ORG_MEMORIES_TAB_QUERY) return { organization: fakeOrg };
+      if (query === ORG_MEMORIES_PAGE_QUERY) return pageOf('memoriesPage', (fakeOrg) as { memories?: unknown[] }, 'memories');
+      if (query === ORG_SUBSCRIPTIONS_PAGE_QUERY) return pageOf('subscriptionsPage', (fakeOrg) as { subscriptions?: unknown[] }, 'subscriptions');
       if (query === ORG_SYSTEM_MEMORIES_QUERY) throw coded;
       if (query === OWN_SYSTEM_MEMORY_IDS_QUERY) throw coded;
       if (query === PUBLIC_MEMORIES_QUERY) throw coded;
@@ -615,15 +643,11 @@ describe('memories-list delete action', () => {
 
 describe('memories-list syncAll action', () => {
   it('syncs only source-backed memories and returns typed feedback', async () => {
-    mockRequest.mockResolvedValueOnce({
-      organization: {
-        memories: [
-          { id: 'mem-1', name: 'Git One', source: { type: 'git' } },
-          { id: 'mem-2', name: 'Database Only', source: null },
-          { id: 'mem-3', name: 'Git Two', source: { type: 'git' } },
-        ],
-      },
-    });
+    mockRequest.mockResolvedValueOnce(memoriesPage([
+      { id: 'mem-1', name: 'Git One', source: { type: 'git' } },
+      { id: 'mem-2', name: 'Database Only', source: null },
+      { id: 'mem-3', name: 'Git Two', source: { type: 'git' } },
+    ]));
     // The real SYNC_MEMORY_MUTATION response carries MemoryFields' syncStatus.
     mockRequest.mockResolvedValueOnce({ syncMemory: { id: 'mem-1', syncStatus: 'OK', lastSyncReport: null, lastSyncedAt: '2026-10-26T01:02:03.000Z' } });
     mockRequest.mockResolvedValueOnce({ syncMemory: { id: 'mem-3', syncStatus: 'OK', lastSyncReport: null, lastSyncedAt: '2026-10-26T01:02:03.000Z' } });
@@ -641,7 +665,7 @@ describe('memories-list syncAll action', () => {
       // The action fetches the memories SLICE too (#845): it runs before the
       // layout load so it has no parent(), but it has no business invoking
       // `exchangeConnections` either.
-      [ORG_MEMORIES_TAB_QUERY, { ref: 'org-1' }],
+      [ORG_MEMORIES_PAGE_QUERY, { ref: 'org-1', limit: 200, offset: 0 }],
       [SYNC_MEMORY_MUTATION, { ref: 'mem-1' }],
       [SYNC_MEMORY_MUTATION, { ref: 'mem-3' }],
     ]);
@@ -658,14 +682,10 @@ describe('memories-list syncAll action', () => {
   });
 
   it('returns typed aggregate sync errors', async () => {
-    mockRequest.mockResolvedValueOnce({
-      organization: {
-        memories: [
-          { id: 'mem-1', name: 'Git One', source: { type: 'git' } },
-          { id: 'mem-2', name: 'Git Two', source: { type: 'git' } },
-        ],
-      },
-    });
+    mockRequest.mockResolvedValueOnce(memoriesPage([
+      { id: 'mem-1', name: 'Git One', source: { type: 'git' } },
+      { id: 'mem-2', name: 'Git Two', source: { type: 'git' } },
+    ]));
     mockRequest.mockResolvedValueOnce({ syncMemory: { id: 'mem-1', syncStatus: 'OK', lastSyncReport: null, lastSyncedAt: '2026-10-26T01:02:03.000Z' } });
     mockRequest.mockRejectedValueOnce(new Error('nope'));
 
@@ -681,7 +701,7 @@ describe('memories-list syncAll action', () => {
   });
 
   it('never shows a credential from a member memory’s raw git error (#988, Gene on #989)', async () => {
-    mockRequest.mockResolvedValueOnce({ organization: { memories: [{ id: 'mem-1', name: 'Git One', source: { type: 'git' } }] } });
+    mockRequest.mockResolvedValueOnce(memoriesPage([{ id: 'mem-1', name: 'Git One', source: { type: 'git' } }]));
     mockRequest.mockRejectedValueOnce(new Error(
       'Command failed: git clone --branch nope -- https://x-access-token:ghs_ORGsecretORGsecret77@github.com/acme/r.git /tmp\nfatal: Remote branch nope not found',
     ));
@@ -692,7 +712,7 @@ describe('memories-list syncAll action', () => {
   });
 
   it('does not claim "all synced" when a sync came back unfinished (#988)', async () => {
-    mockRequest.mockResolvedValueOnce({ organization: { memories: [{ id: 'mem-1', name: 'Git One', source: { type: 'git' } }] } });
+    mockRequest.mockResolvedValueOnce(memoriesPage([{ id: 'mem-1', name: 'Git One', source: { type: 'git' } }]));
     mockRequest.mockResolvedValueOnce({ syncMemory: { id: 'mem-1', syncStatus: 'SYNCING' } });
     const result = (await runAction('syncAll', {})) as { form: { message: { text: string } } };
     expect(result.form.message.text).not.toBe('All memories synced.');
@@ -710,7 +730,7 @@ describe('memories-list syncAll action', () => {
     expect(result.status).toBe(500);
     expect(result.data.form.message).toEqual({ type: 'error', text: 'nope' });
     expect(mockRequest).toHaveBeenCalledTimes(1);
-    expect(mockRequest).toHaveBeenCalledWith(ORG_MEMORIES_TAB_QUERY, { ref: 'org-1' });
+    expect(mockRequest).toHaveBeenCalledWith(ORG_MEMORIES_PAGE_QUERY, { ref: 'org-1', limit: 200, offset: 0 });
   });
 });
 
@@ -903,7 +923,7 @@ describe('org memories load() — the org comes from THIS LOADER (#382 → #845)
 describe('syncAll stored report', () => {
   it.each(['partial', 'unknown', 'malformed', 'omitted'])('lists %s as notes, never all clean', async outcome => {
     const at = '2026-10-26T01:02:03.000Z';
-    mockRequest.mockResolvedValueOnce({ organization: { memories: [{ id: 'm', name: 'Docs', source: 'synthetic' }] } });
+    mockRequest.mockResolvedValueOnce(memoriesPage([{ id: 'm', name: 'Docs', source: 'synthetic' }]));
     mockRequest.mockResolvedValueOnce({ syncMemory: { syncStatus: 'OK', lastSyncedAt: at, ...(outcome === 'omitted' ? {} : { lastSyncReport: outcome === 'malformed' ? 'ghs_SECRET' : JSON.stringify({ version: 1, outcome, recordedAt: at, entries: [] }) }) } });
     const result = await runAction('syncAll') as { form: { message: { type: string; text: string } } };
     expect(result.form.message.type).toBe('success'); expect(result.form.message.text).toContain('Synced with notes: Docs');
@@ -912,7 +932,7 @@ describe('syncAll stored report', () => {
 });
 
 it('returned failed reports stay sanitized errors in syncAll', async () => {
-  mockRequest.mockResolvedValueOnce({ organization: { memories: [{ id: 'm', name: 'Docs', source: 'synthetic' }] } });
+  mockRequest.mockResolvedValueOnce(memoriesPage([{ id: 'm', name: 'Docs', source: 'synthetic' }]));
   mockRequest.mockResolvedValueOnce({ syncMemory: { syncStatus: 'ERROR', syncError: 'https://user:ghs_SECRET@github.com/a', lastSyncReport: JSON.stringify({ version: 1, outcome: 'failed', recordedAt: '2026-10-26T01:02:03.000Z', entries: [], code: 'SYNC_FAILED' }) } });
   const result = await runAction('syncAll') as { status: number; data: { form: { message: { type: string; text: string } } } };
   expect(result.status).toBe(500); expect(result.data.form.message.type).toBe('error'); expect(result.data.form.message.text).not.toContain('ghs_SECRET');
@@ -921,7 +941,7 @@ it('returned failed reports stay sanitized errors in syncAll', async () => {
 
 it('#1308 classifies each bulk result once', async () => {
   const raw = JSON.stringify({ version: 1, outcome: 'partial', recordedAt: '2026-10-26T01:02:03.000Z', entries: [] });
-  mockRequest.mockResolvedValueOnce({ organization: { memories: [{ id: 'm', name: 'Docs', source: 'synthetic' }] } });
+  mockRequest.mockResolvedValueOnce(memoriesPage([{ id: 'm', name: 'Docs', source: 'synthetic' }]));
   mockRequest.mockResolvedValueOnce({ syncMemory: { syncStatus: 'OK', lastSyncReport: raw } });
   const parsed = vi.spyOn(JSON, 'parse');
   try {
@@ -932,7 +952,7 @@ it('#1308 classifies each bulk result once', async () => {
 
 
 it('#1308 bulk OK without completion reports uncertainty, not failure to finish', async () => {
-  mockRequest.mockResolvedValueOnce({ organization: { memories: [{ id: 'm', name: 'Docs', source: 'synthetic' }] } });
+  mockRequest.mockResolvedValueOnce(memoriesPage([{ id: 'm', name: 'Docs', source: 'synthetic' }]));
   mockRequest.mockResolvedValueOnce({ syncMemory: { syncStatus: 'OK', lastSyncReport: null, lastSyncedAt: null } });
   const result = await runAction('syncAll') as { form: { message: { type: string; text: string } } };
   expect(result.form.message.text).toContain('Clean completed syncs are not confirmed for: Docs.');
@@ -942,14 +962,14 @@ it('#1308 bulk OK without completion reports uncertainty, not failure to finish'
 
 describe("syncAll refused for the owner's limit (#2569, door 20)", () => {
   it('names the memory with the server text, and answers 409 when every refusal is a limit', async () => {
-    mockRequest.mockResolvedValueOnce({ organization: { memories: [{ id: 'mem-1', name: 'Git One', source: { type: 'git' } }] } });
+    mockRequest.mockResolvedValueOnce(memoriesPage([{ id: 'mem-1', name: 'Git One', source: { type: 'git' } }]));
     mockRequest.mockRejectedValueOnce({ response: { errors: [{ message: 'This organization has reached its limit of 5 nodes.', extensions: { code: 'OWNER_LIMIT_REACHED', limitKey: 'nodes', ownerType: 'organization', callerCanManageOwner: true, ownerId: 'o1', limit: '5' } }] } });
     const result = (await runAction('syncAll', {})) as { status: number; data: { form: { message: { text: string } } } };
     expect(result.status).toBe(409);
     expect(result.data.form.message.text).toContain('Git One: This organization has reached its limit of 5 nodes.');
   });
   it('a stored limit marker in the sync result is worded in fixed copy and is also a 409', async () => {
-    mockRequest.mockResolvedValueOnce({ organization: { memories: [{ id: 'mem-1', name: 'Git One', source: { type: 'git' } }] } });
+    mockRequest.mockResolvedValueOnce(memoriesPage([{ id: 'mem-1', name: 'Git One', source: { type: 'git' } }]));
     mockRequest.mockResolvedValueOnce({ syncMemory: { id: 'mem-1', syncStatus: 'ERROR', syncError: 'The owner of this memory has reached a limit of their account.', lastSyncedAt: null,
       lastSyncReport: JSON.stringify({ version: 3, outcome: 'failed', recordedAt: '2026-10-26T01:02:03.000Z', entries: [], code: 'OWNER_LIMIT_REACHED' }) } });
     const result = (await runAction('syncAll', {})) as { status: number; data: { form: { message: { text: string } } } };
@@ -957,10 +977,10 @@ describe("syncAll refused for the owner's limit (#2569, door 20)", () => {
     expect(result.data.form.message.text).toContain('Git One: The sync was refused: the owner of this memory has reached a limit of their account.');
   });
   it('a mix of a limit refusal and another failure is 500, not 409', async () => {
-    mockRequest.mockResolvedValueOnce({ organization: { memories: [
+    mockRequest.mockResolvedValueOnce(memoriesPage([
       { id: 'mem-1', name: 'Git One', source: { type: 'git' } },
       { id: 'mem-2', name: 'Git Two', source: { type: 'git' } },
-    ] } });
+    ]));
     mockRequest.mockRejectedValueOnce({ response: { errors: [{ message: 'This organization has reached its limit of 5 nodes.', extensions: { code: 'OWNER_LIMIT_REACHED', limitKey: 'nodes', ownerType: 'organization', callerCanManageOwner: true, ownerId: 'o1', limit: '5' } }] } });
     mockRequest.mockRejectedValueOnce(new Error('nope'));
     const result = (await runAction('syncAll', {})) as { status: number; data: { form: { message: { text: string } } } };
@@ -973,14 +993,14 @@ describe("syncAll refused for the owner's limit (#2569, door 20)", () => {
     ['two limits then one other', ['limit', 'limit', 'other']],
   ])('mixed refusals (%s) are 500, and all-limit refusals are 409 whatever the count', async (_name, order) => {
     const limitErr = { response: { errors: [{ message: 'This organization has reached its limit of 5 nodes.', extensions: { code: 'OWNER_LIMIT_REACHED', limitKey: 'nodes', ownerType: 'organization', callerCanManageOwner: true, ownerId: 'o1', limit: '5' } }] } };
-    mockRequest.mockResolvedValueOnce({ organization: { memories: order.map((_, i) => ({ id: `mem-${i}`, name: `Git ${i}`, source: { type: 'git' } })) } });
+    mockRequest.mockResolvedValueOnce(memoriesPage(order.map((_, i) => ({ id: `mem-${i}`, name: `Git ${i}`, source: { type: 'git' } }))));
     for (const kind of order) mockRequest.mockRejectedValueOnce(kind === 'limit' ? limitErr : new Error('nope'));
     const result = (await runAction('syncAll', {})) as { status: number };
     expect(result.status).toBe(500);
   });
   it('two limit refusals are 409', async () => {
     const limitErr = { response: { errors: [{ message: 'm', extensions: { code: 'OWNER_LIMIT_REACHED', limitKey: 'nodes', ownerType: 'organization', callerCanManageOwner: false } }] } };
-    mockRequest.mockResolvedValueOnce({ organization: { memories: [0, 1].map((i) => ({ id: `mem-${i}`, name: `Git ${i}`, source: { type: 'git' } })) } });
+    mockRequest.mockResolvedValueOnce(memoriesPage([0, 1].map((i) => ({ id: `mem-${i}`, name: `Git ${i}`, source: { type: 'git' } }))));
     mockRequest.mockRejectedValueOnce(limitErr).mockRejectedValueOnce(limitErr);
     expect(((await runAction('syncAll', {})) as { status: number }).status).toBe(409);
   });
@@ -991,7 +1011,7 @@ describe('memories-list load(): Delete comes from the server per row (portal#285
     routeMock([]);
     const load = await importLoad();
     await load(ev());
-    expect(ORG_MEMORIES_TAB_QUERY).toMatch(/memories\s*{\s*\.\.\.MemoryFields\s*canDelete\b/);
+    expect(ORG_MEMORIES_PAGE_QUERY).toMatch(/items\s*{\s*\.\.\.MemoryFields\s*canDelete\b/);
     const queries = mockRequest.mock.calls.map(([q]) => q as string);
     expect(queries.some((q) => /OrgViewerRole/.test(q))).toBe(false);
   });
