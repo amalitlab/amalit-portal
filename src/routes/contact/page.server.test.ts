@@ -116,3 +116,46 @@ describe('contact action', () => {
     });
   });
 });
+
+describe('contact action: the server refuses for too many requests (portal#3743)', () => {
+  const refused = (extensions: Record<string, unknown>) =>
+    Object.assign(new Error('refused'), { response: { errors: [{ message: 'Too many requests', extensions: { code: 'RATE_LIMITED', ...extensions } }] } });
+  const fields = { name: 'Ada', email: 'ada@example.test', message: 'Hello Hadron' };
+
+  it('says so in plain words with the wait from retryAfterSeconds, as a 429', async () => {
+    mockRequest.mockRejectedValueOnce(refused({ retryAfterSeconds: 125 }));
+
+    const result = await runContact(fields);
+
+    expect(result).toMatchObject({ status: 429 });
+    expect(superFormFrom(result)?.message).toEqual({
+      type: 'error',
+      text: 'Too many tries from your connection. Please try again in 3 minutes.',
+    });
+  });
+
+  it('keeps what the visitor typed', async () => {
+    mockRequest.mockRejectedValueOnce(refused({ retryAfterSeconds: 60 }));
+
+    const result = await runContact(fields);
+
+    expect(superFormFrom(result)?.data).toEqual(fields);
+  });
+
+  it('says at least one minute when the hint is missing', async () => {
+    mockRequest.mockRejectedValueOnce(refused({}));
+
+    const result = await runContact(fields);
+
+    expect(superFormFrom(result)?.message).toMatchObject({ text: 'Too many tries from your connection. Please try again in 1 minute.' });
+  });
+
+  it('any other error keeps today\'s message and status', async () => {
+    mockRequest.mockRejectedValueOnce(Object.assign(new Error('boom'), { response: { errors: [{ message: 'boom', extensions: { code: 'INTERNAL_SERVER_ERROR' } }] } }));
+
+    const result = await runContact(fields);
+
+    expect(result).toMatchObject({ status: 500 });
+    expect(superFormFrom(result)?.message).toEqual({ type: 'error', text: 'Failed to send message. Please try again.' });
+  });
+});

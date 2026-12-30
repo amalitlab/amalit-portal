@@ -1,5 +1,6 @@
 import { extractGqlError } from '$lib/gql-error';
 import { fail, redirect } from '@sveltejs/kit';
+import { rateLimitedText } from '$lib/forms/rate-limited';
 import type { Infer } from 'sveltekit-superforms/adapters';
 import { message, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
@@ -22,13 +23,18 @@ export const load: PageServerLoad = async ({ params, locals }) => {
   // Fetch invitation details (public — no auth required to view)
   const client = gqlClient(locals.token);
   let invitation = null;
+  // portal#3743 (amalit-server#9616): a lookup refused for too many requests is not "not found"; say so.
+  let rateLimited: string | null = null;
   try {
     const data = await client.request<{ invitation: unknown }>(INVITATION_QUERY, { slug });
     invitation = data.invitation;
-  } catch { /* ignore */ }
+  } catch (e) {
+    rateLimited = rateLimitedText(e);
+  }
 
   return {
     invitation,
+    rateLimited,
     isSignedIn: !!locals.user,
     slug,
     providers: await signInProviders(),
