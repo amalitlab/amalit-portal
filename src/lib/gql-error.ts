@@ -1,5 +1,9 @@
 import { ClientError } from 'graphql-request';
+import { redirect } from '@sveltejs/kit';
 import { t } from '$lib/i18n/t';
+import { suspendedAccountStrings } from '$lib/i18n/suspended-account-strings';
+import { ACCOUNT_SUSPENDED } from '$lib/suspension-code';
+import { isAccountSuspended } from '$lib/suspension';
 
 import { validRequestId } from '$lib/error-request-id';
 // Existing platform/framework wire codes (hrn:node:hadronmemory.com:specs:cor:api:260:01 and the portal's
@@ -63,7 +67,17 @@ export function isDefiniteRefusal(e: unknown, known: readonly string[] = []): bo
   return refusalCodes.includes(failure.code) || known.includes(failure.code);
 }
 export const internalErrorText = () => t('error.internal', 'Something went wrong on our side.');
+/** portal#3753: where a form action or a server load sends a suspended person. The app layout answers for the credential
+ * there (the same 403 with the code as on any /app page), and a reload after the lift goes on to the dashboard. */
+export const SUSPENDED_LANDING = '/app/suspended';
+
 export function extractGqlError(e: unknown, fallback: string, knownRefusals: readonly string[] = [], options: { transport?: 'fallback' } = {}): string {
+  // portal#3753: every action and server load reads a failed request through this helper, so one check here covers
+  // them: a suspended person is sent to the suspended page, not shown the action's generic failure. Only on the
+  // server: a component reads this helper while rendering and must not navigate. Custom client `onError` handlers
+  // swallow error results (`hrn:node:hadronmemory.com:hadron-portal:findings:custom-superform-onerror-swallows-error-results`),
+  // so the answer is a redirect, which Kit and superforms both follow, not an error result.
+  if (typeof window === 'undefined' && isAccountSuspended(e)) redirect(303, SUSPENDED_LANDING);
   const failure = classifyGqlError(e);
   if (failure.kind === 'internal') {
     return failure.requestId
@@ -110,6 +124,8 @@ export function takenMemoryUrnText(e: unknown): string | null {
 
 /** Explicit loader error body: do not put ids in titles, URLs or logs. */
 export function gqlErrorBody(e: unknown, fallback: string): App.Error {
+  // portal#3753: a loader that turns its failure into an error body shows the suspended page for this one.
+  if (isAccountSuspended(e)) return { message: suspendedAccountStrings.heading(), code: ACCOUNT_SUSPENDED };
   const failure = classifyGqlError(e);
   if (failure.kind === 'internal') return { message: internalErrorText(), requestId: failure.requestId };
   return { message: failure.kind === 'graphql' ? internalErrorText() : fallback };
