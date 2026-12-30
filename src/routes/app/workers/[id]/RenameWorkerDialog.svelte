@@ -92,7 +92,7 @@
           <dt>{row.label}</dt><dd class="text-right font-medium tabular-nums text-zinc-900 dark:text-white" data-testid="rename-count-{row.id}">{row.value}</dd>
         {/each}
       </dl>
-      <p>{t('worker.rename.dialog.stays', 'The URN and slug stay as they are. Old chat messages and work records keep the old name.')}</p>
+      <p>{t('worker.rename.dialog.stays', 'The slug and URN change with the name, and the old URN no longer resolves. Old chat messages and work records keep the old name.')}</p>
     </div>
     <form method="POST" {action} use:enhance={submit} class="mt-4">
       <input type="hidden" name="name" value={name} />

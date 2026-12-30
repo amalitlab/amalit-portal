@@ -487,7 +487,7 @@ export const actions: Actions = {
    * hrn:node:hadronmemory.com:specs:cor:acl:140:03) — retire THIS worker from
    * its own page, same mutation and same authority as the App roster's action.
    * The worker is the route's, never a posted field. Retirement is idempotent
-   * and has no undo: the name stays reserved forever, and the worker's
+   * and has no undo: the name becomes free for another worker, and the worker's
    * tickers, subscriptions and held grants end (the confirm the client shows
    * states all of this). The server decides who may; FORBIDDEN gets the
    * staffing copy the App roster uses. Keyed to the route's worker
@@ -501,7 +501,7 @@ export const actions: Actions = {
     }
     try {
       await gqlClient(locals.token).request(RETIRE_WORKER_MUTATION, { workerRef: params.id });
-      return { retireResult: { key: params.id, ok: true, message: t('worker.retire.success', 'Worker retired. Its name stays reserved.') } };
+      return { retireResult: { key: params.id, ok: true, message: t('worker.retire.success', 'Worker retired. Its name is free again.') } };
     } catch (e: unknown) {
       // Ruling hrn:node:hadronmemory.com:hadron-dev-team-shared:rulings:0247:
       // the closed transport record only — never any part of the exception,

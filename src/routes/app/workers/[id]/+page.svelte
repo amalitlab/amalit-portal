@@ -216,7 +216,7 @@
 
   // Retire is one-way in the sense that matters
   // (hrn:node:hadronmemory.com:specs:cor:agt:020:02): the casting
-  // ends and the name stays reserved FOREVER, and retirement also ends the
+  // ends and the name is free for another worker (server #8884), and retirement also ends the
   // worker's tickers, subscriptions and held grants
   // (hrn:node:hadronmemory.com:specs:cor:acl:140:03). The
   // roster's confirm (app.staff.retire.confirm) states the permanence; this
@@ -227,7 +227,7 @@
   function retireFromMenu() {
     const prompt = t(
       'worker.retire.confirm',
-      'Retire this worker? There is no undo: its name stays reserved in this App permanently, and its tickers, subscriptions and held grants end:',
+      'Retire this worker? There is no undo: its name becomes free for another worker in this App, and its tickers, subscriptions and held grants end:',
     );
     if (!confirm(`${prompt} ${worker.name}`)) return;
     retireForm?.requestSubmit();
@@ -312,7 +312,7 @@
     <p class="mt-3 max-w-2xl text-sm text-zinc-500">
       {t(
         'worker.description',
-        'A worker is a named identity doing attributable work — one of an App’s installed agents, cast under a name that is reserved for it permanently.',
+        'A worker is a named identity doing attributable work — one of an App’s installed agents, cast under a name that is unique among the App’s live workers.',
       )}
     </p>
   </div>
@@ -330,7 +330,7 @@
         >
           {t(
             'worker.retired.notice',
-            'This worker is retired: it takes no new worker sessions and signs nothing new. Its name stays reserved permanently, and the work already attributed to it still traces here.',
+            'This worker is retired: it takes no new worker sessions and signs nothing new. Its name is free for another worker, its URN still resolves, and the work already attributed to it still traces here.',
           )}
         </div>
       {/if}
