@@ -5,22 +5,31 @@
   import CommandBar from './CommandBar.svelte';
   import ThemeMenu from './ThemeMenu.svelte';
   import type { ThemePreference } from '$lib/theme';
+  import { ACCOUNT_SUSPENDED } from '$lib/suspension-code';
+  import { suspendedAccountStrings } from '$lib/i18n/suspended-account-strings';
 
   interface Props {
     user?: { githubUsername: string | null; email: string | null; name: string | null; avatarUrl: string | null } | null;
     dark?: boolean;
     theme?: ThemePreference;
     onSetTheme?: (preference: ThemePreference) => void;
+    /** portal#3746: the server refused this credential's requests as ACCOUNT_SUSPENDED (the root layout says so). */
+    suspended?: boolean;
   }
 
-  let { user, dark = true, theme = 'dark', onSetTheme }: Props = $props();
+  let { user, dark = true, theme = 'dark', onSetTheme, suspended = false }: Props = $props();
+
+  // portal#3746: beside the suspended page the app is unavailable, so the nav offers neither "Sign in" (the person
+  // is signed in; the page offers Sign out), nor "Dashboard", nor the command bar. The error code covers a suspension
+  // that starts after the root layout ran (a client-side navigation), which the root's flag cannot know.
+  const unavailable = $derived(suspended || $page.error?.code === ACCOUNT_SUSPENDED);
 
   // #320: the command bar only makes sense for a signed-in user inside the app
   // shell — every action targets an /app/* route. Hide it on the public
   // marketing pages (even when signed in) and whenever signed out. Match the
   // '/app/' prefix (with trailing slash) so sibling routes like /apps or
   // /approve don't match — every real app page lives under /app/.
-  const showCommandBar = $derived(!!user && $page.url.pathname.startsWith('/app/'));
+  const showCommandBar = $derived(!!user && !unavailable && $page.url.pathname.startsWith('/app/'));
 
   // #340: the "Dashboard" button only serves to get INTO the app shell. On /app
   // routes the sidebar already carries a Dashboard link, so it's redundant
@@ -98,7 +107,20 @@
         {/each}
       </div>
 
-      {#if user && !showCommandBar}
+      {#if unavailable}
+        <!-- portal#3746: no Sign in, no Dashboard. On a public route nothing replaces the page, so the nav itself
+             carries Sign out; beside the suspended page that page's own button does; any other error page (a 404) is not replaced, so the nav carries it. -->
+        {#if suspended && $page.error?.code !== ACCOUNT_SUSPENDED}
+          <a
+            href="/auth/signout"
+            data-sveltekit-reload
+            class="ml-2 rounded-md px-4 py-1.5 text-sm font-medium transition"
+            style="background: #ffb703; color: #023047;"
+          >
+            {suspendedAccountStrings.signOut()}
+          </a>
+        {/if}
+      {:else if user && !showCommandBar}
         <a
           href="/app/dashboard"
           class="ml-2 rounded-md px-4 py-1.5 text-sm font-medium transition"

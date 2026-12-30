@@ -1,6 +1,8 @@
 import { takeNodeAdvice } from '$lib/server/node-advice';
-import { redirect } from '@sveltejs/kit';
+import { error, redirect } from '@sveltejs/kit';
 import { gqlClient } from '$lib/server/api';
+import { ACCOUNT_SUSPENDED, isAccountSuspended } from '$lib/suspension';
+import { suspendedAccountStrings } from '$lib/i18n/suspended-account-strings';
 import { fetchAllItems } from '$lib/server/paginate';
 import { ORGANIZATIONS_NAV_QUERY, ME_QUERY } from '$lib/server/queries';
 import { filterToMemberOrgs, resolveActiveOrg } from '$lib/server/active-org';
@@ -56,6 +58,8 @@ export const load: LayoutServerLoad = async ({ locals, url, params, cookies, par
   // we must fetch them to render the sidebar avatar correctly.
   let meThrew = false;
   let orgsThrew = false;
+  // portal#3746: the server refused one of this layout's own requests as ACCOUNT_SUSPENDED.
+  let suspended = false;
   // `parent()` (the root layout's data) is awaited ALONGSIDE this layout's own
   // requests, so it costs no extra round trip; see the identity check below.
   const [orgs, meData, rootData] = await Promise.all([
@@ -65,6 +69,7 @@ export const load: LayoutServerLoad = async ({ locals, url, params, cookies, par
       // into consumer mode (Copilot review on #639). The error is a query/network
       // failure (no user-controlled data), so it's safe to log.
       .catch((e) => {
+        if (isAccountSuspended(e)) suspended = true;
         orgsThrew = true;
         console.error('[app-layout] organizations query threw — org context unavailable this load:', e);
         return [] as Organization[];
@@ -78,6 +83,7 @@ export const load: LayoutServerLoad = async ({ locals, url, params, cookies, par
       // which is otherwise invisible in a SvelteKit server load
       // (hrn:node:hadronmemory.com:hadron-portal:review:no-silent-loader-catch).
       .catch((e) => {
+        if (isAccountSuspended(e)) suspended = true;
         meThrew = true;
         console.error('[app-layout] `me` query threw — user handle will be blank (name/avatar fall back to the JWT):', e);
         return { me: null as UserSummary | null };
@@ -102,7 +108,14 @@ export const load: LayoutServerLoad = async ({ locals, url, params, cookies, par
   //    signed-out visitor.
   // #1120: transient root Me failures instead throw 503 through parent(),
   // preserving the cookie and bypassing these auth redirects entirely.
-  const root = rootData as { user?: unknown; sessionCleared?: boolean };
+  const root = rootData as { user?: unknown; sessionCleared?: boolean; suspended?: boolean };
+  // portal#3746: a suspended person gets the suspended page at every request, which this layout re-runs on each
+  // navigation, so a suspension that starts while a page is open lands here at the next one. A 403 that carries the
+  // code: the error boundaries render the page from it, no cookie is dropped (a reload after the lift brings the app
+  // back), and it is raised before the signed-out bounce below, which would send the person to /signin and loop.
+  if (suspended || root.suspended) {
+    error(403, { message: suspendedAccountStrings.heading(), code: ACCOUNT_SUSPENDED });
+  }
   if (!root.user) {
     redirect(
       303,
