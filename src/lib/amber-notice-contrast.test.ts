@@ -146,7 +146,7 @@ const REMAINING: Record<string, number> = {
   'src/routes/app/apps/[appId]/+page.svelte': 2,
   'src/routes/app/apps/[appId]/questions/+page.svelte': 1,
   'src/routes/app/apps/[appId]/tasks/+page.svelte': 3,
-  'src/routes/app/apps/[appId]/tasks/[taskId]/+page.svelte': 2,
+  'src/routes/app/apps/[appId]/tasks/[taskId]/+page.svelte': 1,
   'src/routes/app/memories/[id]/nodes/new/+page.svelte': 1,
   'src/routes/app/memories/[id]/nodes/[nodeId]/edges/[edgeId]/+page.svelte': 1,
   'src/routes/app/memories/[id]/nodes/[nodeId]/+page.svelte': 2,

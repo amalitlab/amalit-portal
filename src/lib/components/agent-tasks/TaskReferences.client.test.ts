@@ -39,7 +39,7 @@ afterEach(() => {
 async function openEdit(references: unknown[] = [], nodeMemories: unknown = { kind: 'ok', value: [{ id: 'm1', name: 'Team KB', urn: 'ama:mem:acme.com:team', visibility: null }] }) {
   const p = reactiveProps<Record<string, unknown>>({
     task: task(references), canWrite: true, impersonating: null, loadPickers: async () => ({ kind: 'ok' as const, value: { workers: [], people: [], roles: [], families: [] } }),
-    openChildren: { count: 0, capped: false }, appUrn: 'ama:app:acme.com:team',
+    openChildren: { count: 0 }, appUrn: 'ama:app:acme.com:team',
     // portal#1576: the NODE picker's memory stage (the page streams this).
     loadMemories: async () => (nodeMemories instanceof Promise ? await nodeMemories : nodeMemories) as never,
   });

@@ -365,9 +365,8 @@ describe('task page', () => {
     expect(html).not.toContain('No subtasks');
   });
 
-  it('hedges the capped tree notice, and shows no notice without the cap (#1770)', () => {
-    const capped = taskPage({ tree: { kind: 'ok', value: { rows: [detail()], capped: true } } });
-    expect(capped).toContain('Showing the first 1000 tasks in this tree; deeper or later subtasks may not be shown.');
+  // portal#3735: the tree is read to its end, so no tree notice hedges a first-1000 cut any more.
+  it('shows no capped tree notice', () => {
     expect(taskPage()).not.toContain('Showing the first 1000 tasks in this tree');
   });
 
@@ -546,7 +545,7 @@ describe('task handles', () => {
     expect(support).toContain('Viewing as Mike: changes are switched off in a support session.');
   });
 
-  // portal#1414 (gate: Xanthos 6512531270): the server answers agentTaskTree(AT0) with
+  // portal#1414 (gate: Xanthos 6512531270): the server answers agentTaskTreePage(AT0) with
   // null by design (AT0 is not a tree root). That is neutral on AT0 only; any other
   // null (a race with deletion or revoked access) and any failed read keep the alert.
   const subtasks = (html: string) => html.slice(html.indexOf('id="subtasks"'), html.indexOf('</section>', html.indexOf('id="subtasks"')));

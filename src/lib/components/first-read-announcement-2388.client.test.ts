@@ -84,7 +84,7 @@ describe('TaskActionBar pickers first read (#2388)', () => {
   ])('%s: the region is empty when the panel mounts, then says Loading…', async (_n, label, panelId) => {
     const loadPickers = vi.fn(() => new Promise<unknown>(() => {}));
     const m = mountComponent(TaskActionBar as never, {
-      task, canWrite: true, impersonating: null, loadPickers, loadMemories: async () => ({ kind: 'ok', value: [] }), openChildren: { count: 0, capped: false },
+      task, canWrite: true, impersonating: null, loadPickers, loadMemories: async () => ({ kind: 'ok', value: [] }), openChildren: { count: 0 },
     } as never) as Mounted<Record<string, unknown>>;
     mounted.push(m);
     await tick(2);

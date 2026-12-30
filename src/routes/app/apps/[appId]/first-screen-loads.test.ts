@@ -61,7 +61,7 @@ const h = vi.hoisted(() => {
       return { organization: { agents: [] } };
     },
     AppOrgAgentGrants: () => ({ organization: { agentOrgGrants: [] } }),
-    ChatAiConfigChoices: () => ({ chatAiConfigChoices: [] }),
+    ChatAiConfigChoices: () => ({ chatAiConfigChoicesPage: { items: [], total: 0, hasMore: false } }),
     ResolveAiServiceConfigs: () => ({ resolveAiServiceConfigs: [] }),
     AppChatbotAiConfig: () => ({ app: { chatbotAiConfigId: null } }),
     ChatTurnLimitMaximums: () => ({ chatTurnLimitMaximums: { inputChars: 8000 } }),

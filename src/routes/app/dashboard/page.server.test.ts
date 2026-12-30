@@ -55,7 +55,7 @@ describe('/app/dashboard loader (#629 / #636)', () => {
       memories: { total: 7 },
       agents: { total: 3 },
       dashboardWidgets: [],
-      dashboardWidgetData: [],
+      dashboardWidgetDataPage: { items: [], total: 0, hasMore: false },
     });
     const result = await runLoad();
     expect(result).toMatchObject({
@@ -70,7 +70,7 @@ describe('/app/dashboard loader (#629 / #636)', () => {
     });
   });
 
-  it('maps the server widget selection to placements and fans dashboardWidgetData out by widgetId (#797)', async () => {
+  it('maps the server widget selection to placements and fans dashboardWidgetDataPage out by widgetId (#797)', async () => {
     mockRequest.mockResolvedValue({
       memories: { total: 3 },
       agents: { total: 9 },
@@ -78,10 +78,10 @@ describe('/app/dashboard loader (#629 / #636)', () => {
         serverWidget({ id: 'row-a', type: 'AGENT_STATS', span: 6, rowSpan: 2, position: 0, config: { theme: 'x' } }),
         serverWidget({ id: 'row-b', type: 'MEMORY_STATS', span: 3, position: 1 }),
       ],
-      dashboardWidgetData: [
+      dashboardWidgetDataPage: { total: 2, hasMore: false, items: [
         { widgetId: 'row-a', type: 'AGENT_STATS', data: { agentCount: 9 } },
         { widgetId: 'row-b', type: 'MEMORY_STATS', data: { memoryCount: 3 } },
-      ],
+      ] },
     });
     const result = await runLoad();
     expect(result).toMatchObject({
@@ -97,6 +97,30 @@ describe('/app/dashboard loader (#629 / #636)', () => {
     });
   });
 
+  // portal#3735: the old field answered a page-sized slice; a dashboard with more widgets than the page cap shows every one's data.
+  it.each([[21], [200], [201], [450]])('reads the data of %i placements through repeated pages', async (n) => {
+    mockRequest.mockImplementation(async (_q: string, v?: { limit: number; offset: number }) => {
+      if (!v) return { dashboardWidgets: [] };
+      const take = Math.min(v.limit, Math.max(0, n - v.offset));
+      return {
+        memories: { total: 0 }, agents: { total: 0 }, dashboardWidgets: [],
+        dashboardWidgetDataPage: { items: Array.from({ length: take }, (_, i) => ({ widgetId: `w${v.offset + i}`, type: 'MEMORY_STATS', data: { memoryCount: v.offset + i } })), total: n, hasMore: v.offset + take < n },
+      };
+    });
+    const result = (await runLoad()) as { widgetData: Record<string, unknown> };
+    expect(Object.keys(result.widgetData).filter((k) => k.startsWith('w'))).toHaveLength(n);
+    expect(result.widgetData[`w${n - 1}`]).toEqual({ memoryCount: n - 1 });
+  });
+
+  it('a page that fails is a failed read, never the widgets so far', async () => {
+    mockRequest.mockImplementation(async (_q: string, v?: { limit: number; offset: number }) => {
+      if (!v) return { dashboardWidgets: [] };
+      if (v.offset > 0) throw new Error('boom');
+      return { memories: { total: 0 }, agents: { total: 0 }, dashboardWidgetDataPage: { items: Array.from({ length: 200 }, (_, i) => ({ widgetId: `w${i}`, type: 'MEMORY_STATS', data: {} })), total: 250, hasMore: true } };
+    });
+    expect(await runLoad()).toMatchObject({ loadFailed: true });
+  });
+
   it('orders placements by the server `position`, not array order', async () => {
     mockRequest.mockResolvedValue({
       memories: { total: 0 },
@@ -106,7 +130,7 @@ describe('/app/dashboard loader (#629 / #636)', () => {
         serverWidget({ id: 'w1', span: 6, position: 1 }),
         serverWidget({ id: 'w2', span: 3, position: 0 }),
       ],
-      dashboardWidgetData: [{ widgetId: 'w1', type: 'MEMORY_STATS', data: { memoryCount: 0 } }],
+      dashboardWidgetDataPage: { items: [{ widgetId: 'w1', type: 'MEMORY_STATS', data: { memoryCount: 0 } }], total: 1, hasMore: false },
     });
     const result = (await runLoad()) as { placements: Array<{ span: number }> };
     // position 0 (span 3) must come first.
@@ -118,7 +142,7 @@ describe('/app/dashboard loader (#629 / #636)', () => {
       memories: { total: 1 },
       agents: { total: 0 },
       dashboardWidgets: [serverWidget({ type: 'NOT_A_REAL_WIDGET' })],
-      dashboardWidgetData: [],
+      dashboardWidgetDataPage: { items: [], total: 0, hasMore: false },
     });
     const result = (await runLoad()) as { placements: Array<{ type: string }> };
     expect(result.placements.map((p) => p.type)).toEqual(['memory-stats', 'agent-stats']);
@@ -129,7 +153,7 @@ describe('/app/dashboard loader (#629 / #636)', () => {
       memories: { total: 0 },
       agents: { total: 0 },
       dashboardWidgets: [],
-      dashboardWidgetData: [],
+      dashboardWidgetDataPage: { items: [], total: 0, hasMore: false },
     });
     expect(await runLoad()).toMatchObject({ loadFailed: false });
   });

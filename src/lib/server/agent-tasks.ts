@@ -28,6 +28,7 @@ import { BOARD_PAGE_SIZE } from '$lib/agent-tasks/paging';
 import { NO_NARROW, narrowArgs, type BoardNarrow } from '$lib/agent-tasks/narrow';
 import type { AgentAlarm, AgentTaskRow, AgentTeamEvent, TaskRead, TaskRefs, TeamComposition, TeamRoster, WriteCandidates } from '$lib/agent-tasks/types';
 import { TASK_NOT_FOUND_MESSAGE } from '$lib/server/task-not-found';
+import { readAllOffsetPages, type OffsetPage } from '$lib/server/offset-pages';
 
 /**
  * portal#1052 — the Tasks views' reads.
@@ -96,18 +97,22 @@ export async function loadBoard(
   }
 }
 
-/** The server bounds a tree at this many rows. */
-export const TREE_LIMIT = 1000;
-
-/** A task and everything below it, the task first. `null` value: the root is missing or unreadable. */
+/**
+ * A task and everything below it, the task first, then by depth, creation time and id (`agentTaskTreePage`'s own order). `null` value: the
+ * root is missing or unreadable. portal#3735: the old `agentTaskTree` kept an arbitrary 1000 rows of a bigger tree; the page field reaches
+ * every task, so the tree is read to its end and there is no cap to announce. A page that fails fails the read, never a shorter tree.
+ */
 export async function loadTree(
   client: GraphQLClient,
   taskId: string,
-): Promise<TaskRead<{ rows: AgentTaskRow[]; capped: boolean } | null>> {
+): Promise<TaskRead<{ rows: AgentTaskRow[] } | null>> {
   try {
-    const r = await client.request<{ agentTaskTree: AgentTaskRow[] | null }>(AGENT_TASK_TREE_QUERY, { root: taskId });
-    if (!r.agentTaskTree) return { kind: 'ok', value: null };
-    return { kind: 'ok', value: { rows: r.agentTaskTree, capped: r.agentTaskTree.length >= TREE_LIMIT } };
+    const all = await readAllOffsetPages<AgentTaskRow>(
+      async (limit, offset) => (await client.request<{ agentTaskTreePage: OffsetPage<AgentTaskRow> | null }>(AGENT_TASK_TREE_QUERY, { root: taskId, limit, offset })).agentTaskTreePage,
+      { key: (row) => row.id },
+    );
+    if (!all) return { kind: 'ok', value: null };
+    return { kind: 'ok', value: { rows: all.items } };
   } catch (e) {
     return classify(e, `tree read for ${taskId}`);
   }

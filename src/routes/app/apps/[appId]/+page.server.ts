@@ -4,7 +4,7 @@ import { WORKLOG_SORT_COLUMNS, WORKLOG_SORT_PARAMS } from '$lib/table/server-sor
 import { APP_DISPLAY_PAGE_SIZE, appListOffset, appListNavigation } from './app-list-pages';
 import { loadAppRunsPage, loadAppRunsExtras } from '$lib/server/app-runs-page';
 import { flowPageSummaries } from '$lib/flow/flows';
-import { chatAiChoiceOptions, type ChatAiChoiceRow } from '$lib/server/llm/chatAiChoices';
+import { chatAiChoiceOptions, readChatAiConfigChoices, type ChatAiChoiceRow } from '$lib/server/llm/chatAiChoices';
 import { extractGqlErrorCode as chatbotErrorCode } from '$lib/gql-error';
 import { runAppFlow } from '$lib/server/run-app-flow';
 import { readChannelPage, postToChannel } from '$lib/server/channel-chat';
@@ -69,7 +69,6 @@ import {
   APP_CHANNELS_QUERY,
   AI_SERVICE_CONFIGS_QUERY,
   RESOLVE_AI_SERVICE_CONFIGS_QUERY,
-  CHAT_AI_CONFIG_CHOICES_QUERY,
   APP_CHATBOT_AI_CONFIG_QUERY,
   SET_APP_CHATBOT_AI_CONFIG_MUTATION,
   WORKERS_QUERY,
@@ -859,13 +858,7 @@ export async function _loadAppPage(
   // chatbot config. Each its own read, coerced on failure so neither can null the page: no list means no
   // dropdown (the chat runs `default`, as before); a failed setting read says so rather than showing "none".
   const aiChoiceRowsP: Promise<ChatAiChoiceRow[] | null> = app.agentId && wants('chatConfigs')
-    ? client
-        .request<{ chatAiConfigChoices: ChatAiChoiceRow[] }>(CHAT_AI_CONFIG_CHOICES_QUERY, { appRef: params.appId })
-        .then((r) => r.chatAiConfigChoices)
-        .catch((e) => {
-          console.warn(`[chat-ai-choices] list failed for ${params.appId}:`, chatbotErrorCode(e) ?? 'error');
-          return null;
-        })
+    ? readChatAiConfigChoices(client, params.appId)
     : Promise.resolve(null);
   const chatbotAiConfigP: Promise<{ ok: true; configId: string | null } | { ok: false }> = !wants('chatbotConfig')
     ? Promise.resolve({ ok: false as const })

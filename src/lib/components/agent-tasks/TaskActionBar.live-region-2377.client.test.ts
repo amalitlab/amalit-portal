@@ -38,7 +38,7 @@ describe.each([
     const answers: Array<(r: unknown) => void> = [];
     const loadPickers = vi.fn(() => new Promise<unknown>((r) => { answers.push(r); }));
     const m = mountComponent(TaskActionBar as never, {
-      task, canWrite: true, impersonating: null, loadPickers, loadMemories: async () => ({ kind: 'ok', value: [] }), openChildren: { count: 0, capped: false },
+      task, canWrite: true, impersonating: null, loadPickers, loadMemories: async () => ({ kind: 'ok', value: [] }), openChildren: { count: 0 },
     } as never) as Mounted<Record<string, unknown>>;
     mounted.push(m);
     await tick(2);
