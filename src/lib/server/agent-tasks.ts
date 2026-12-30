@@ -98,6 +98,7 @@ export async function loadBoard(
 }
 
 /**
+ * Pages are read serially, 200 rows each, so a 2400-task tree costs 12 requests.
  * A task and everything below it, the task first, then by depth, creation time and id (`agentTaskTreePage`'s own order). `null` value: the
  * root is missing or unreadable. portal#3735: the old `agentTaskTree` kept an arbitrary 1000 rows of a bigger tree; the page field reaches
  * every task, so the tree is read to its end and there is no cap to announce. A page that fails fails the read, never a shorter tree.

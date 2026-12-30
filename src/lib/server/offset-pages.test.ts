@@ -5,7 +5,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { OFFSET_MAX_PAGES, OFFSET_PAGE_SIZE, OffsetPagingError, readAllOffsetPages } from './offset-pages';
 
-const rows = (n: number, from = 0) => Array.from({ length: n }, (_, i) => ({ id: `r${from + i}` }));
+const rows = (n: number, from = 0) => Array.from({ length: n }, (_, i) => ({ id: `r${from + i}`, v: 'first' }));
 /** A server holding `n` rows: serves the page the way the field does (default cap 200, count-only at 0). */
 const serve = (n: number) =>
   vi.fn(async (limit: number, offset: number) => {
@@ -87,9 +87,26 @@ describe('readAllOffsetPages', () => {
   it('a row that comes back on a second page is kept once when a key is given', async () => {
     // A row created between two reads shifts the next page by one: the last row of page one comes again.
     const read = async (_l: number, offset: number) =>
+      offset === 0 ? { items: rows(200), total: 201, hasMore: true } : { items: rows(2, 199).map((r) => ({ ...r, v: 'second' })), total: 201, hasMore: false };
+    const got = await readAllOffsetPages(read, { key: (r) => r.id });
+    expect(got?.items).toHaveLength(201);
+    // the first copy wins: the repeated row's later content is dropped
+    expect(got?.items.find((r) => r.id === 'r199')?.v).toBe('first');
+    expect(got?.items.find((r) => r.id === 'r200')?.v).toBe('second');
+    expect(new Set(got?.items.map((r) => r.id)).size).toBe(201);
+  });
+
+  it('warns when the rows read differ from the total, and still returns them', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const read = async (_l: number, offset: number) =>
       offset === 0 ? { items: rows(200), total: 201, hasMore: true } : { items: rows(2, 199), total: 201, hasMore: false };
     const got = await readAllOffsetPages(read, { key: (r) => r.id });
     expect(got?.items).toHaveLength(201);
-    expect(new Set(got?.items.map((r) => r.id)).size).toBe(201);
+    expect(warn).not.toHaveBeenCalled();
+    const short = await readAllOffsetPages(async () => ({ items: rows(3), total: 5, hasMore: false }));
+    expect(short).toMatchObject({ total: 5 });
+    expect(short?.items).toHaveLength(3);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
   });
 });

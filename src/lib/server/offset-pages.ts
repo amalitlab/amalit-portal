@@ -19,7 +19,9 @@ export class OffsetPagingError extends Error {}
 export type OffsetPage<T> = { items: T[]; total: number; hasMore: boolean };
 
 /**
- * Every row of a paged list, with its real total. `null` when the FIRST page is null: a page field that answers null for a missing or
+ * Every row of a paged list, with its real total. The returned `total` is the LAST page's, read as the loop ends, and `items.length` can differ
+ * from it: `key` drops a row that came back twice, and a write between two reads moves the count. When they differ a warning is logged; the loop
+ * still ends on `hasMore` and is bounded by `OFFSET_MAX_PAGES`, never on the count. `null` when the FIRST page is null: a page field that answers null for a missing or
  * unreadable root (`agentTaskTreePage`) says "no such list", which is not an empty one.
  */
 export async function readAllOffsetPages<T>(
@@ -48,7 +50,10 @@ export async function readAllOffsetPages<T>(
       items.push(row);
     }
     total = page.total;
-    if (!page.hasMore) return { items, total };
+    if (!page.hasMore) {
+      if (items.length !== total) console.warn(`[offset-pages] read ${items.length} rows but the server counts ${total}`);
+      return { items, total };
+    }
     if (page.items.length === 0) throw new OffsetPagingError('the page has more but holds no rows');
     offset += page.items.length;
   }
