@@ -20,7 +20,8 @@ import {
   DELETE_MEMORY_SUBSCRIPTION_MUTATION,
   ORG_MEMORIES_TAB_QUERY,
 } from '$lib/server/queries';
-import type { Organization, Memory } from '$lib/types';
+import type { Memory, MemorySubscription } from '$lib/types';
+import { readOrgMemories, readOrgSubscriptions } from '$lib/server/access-list-pages';
 import type { Actions, PageServerLoad } from './$types';
 import {
   deleteOrgMemorySchema,
@@ -117,7 +118,13 @@ export const load: PageServerLoad = async ({ params, locals, parent, url }) => {
   // The ACTIONS below still fetch it themselves, and must: a form POST runs the
   // action BEFORE the layout load re-runs, so `parent()` is not available there.
   // #845: the layout carries chrome only; this tab needs the full org.
-  const org = await loadOrgDetail(locals.token, params.id, ORG_MEMORIES_TAB_QUERY);
+  const orgScalars = await loadOrgDetail(locals.token, params.id, ORG_MEMORIES_TAB_QUERY);
+  // portal#3741: the memories and the subscriptions are read whole through their page siblings, after the org itself is known to exist.
+  const [orgMemories, orgSubscriptions] = await Promise.all([
+    readOrgMemories<Memory>(client, params.id),
+    readOrgSubscriptions<MemorySubscription>(client, params.id),
+  ]);
+  const org = { ...orgScalars, memories: orgMemories ?? [], subscriptions: orgSubscriptions ?? [] };
   const { degradedRead, state: degradedReads } = degradedReadsTracker();
   const [systemRows, ownSystemIds, publicMemories, myMemories] = await Promise.all([
     // Feeds systemMemories AND personalMemories (ownSystemMemories below is
@@ -258,16 +265,15 @@ export const actions: Actions = {
     if (!form.valid) return fail(400, { form });
 
     const client = gqlClient(locals.token);
-    let data: { organization: Organization };
+    let memories: Memory[];
     try {
       // #845: the memories SLICE, not ORGANIZATION_QUERY. An action runs
       // before the layout load so it has no parent() to read, but the reason
       // for a narrow selection is the same one the loaders have — this action
       // syncs memories and has no business invoking `exchangeConnections`,
       // whose refusal would fail the sync with an unrelated error.
-      data = await client.request<{ organization: Organization }>(
-        ORG_MEMORIES_TAB_QUERY, { ref: params.id },
-      );
+      // portal#3741: the memories are read whole through `memoriesPage`; a page that fails fails the sync, never a shorter list.
+      memories = (await readOrgMemories<Memory>(client, params.id)) ?? [];
     } catch (e: unknown) {
       return message(
         form,
@@ -276,7 +282,6 @@ export const actions: Actions = {
       );
     }
 
-    const memories = data.organization.memories ?? [];
     // #988: a failure's text is the raw git error, which can carry
     // credentials (hadron-server#1578), so each is classified into fixed copy
     // and never shown. "All synced" is claimed only when every sync came back

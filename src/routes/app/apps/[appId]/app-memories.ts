@@ -1,3 +1,4 @@
+import { readAppAttachedMemories } from '$lib/server/access-list-pages';
 import type { AppScopedMemory } from '$lib/app-memory-scope';
 import type { Infer } from 'sveltekit-superforms';
 import { fail } from '@sveltejs/kit';
@@ -50,20 +51,19 @@ export function appMemoriesFromScope(scope: AppScopedMemory[] | null, appId: str
 }
 
 // The memories linked to this App with attachMemoryToApp: the scope has no row kind for them, so they are read from the App.
-export const APP_ATTACHED_MEMORIES_QUERY = /* GraphQL */ `
-  query AppAttachedMemories($ref: ID!) {
-    app(ref: $ref) { attachedMemories { active memory { id urn name class } } }
-  }
-`;
 /** `'withheld'`: the server answered `null` (a plain member is not shown them), which is not "none linked" (portal#2859). */
 export type AttachedMemories = AppMemoryRow[] | null | 'withheld';
-/** Null means unavailable, never "none linked"; 'withheld' means the server does not show them to this caller. */
+/**
+ * Null means unavailable, never "none linked"; 'withheld' means the server does not show them to this caller. portal#3741: read whole through
+ * `attachedMemoriesPage`, 200 a page to the end; a null page is withheld, an App that cannot be read or a page that fails is unavailable.
+ */
 export async function readAttachedMemories(client: ReturnType<typeof gqlClient>, appId: string): Promise<AttachedMemories> {
   try {
-    const data = await withTimeout(client.request<{ app: { attachedMemories: { active: boolean; memory: { id: string; urn: string; name: string; class: string } }[] | null } | null }>(APP_ATTACHED_MEMORIES_QUERY, { ref: appId }), OPTIONAL_LIST_TIMEOUT_MS, null);
-    if (!data?.app) return null;
-    if (data.app.attachedMemories === null) return 'withheld';
-    return data.app.attachedMemories.map(({ active, memory: m }) => ({ id: m.id, urn: m.urn, name: m.name, class: m.class, appId: null, link: { active } }));
+    type Linked = { active: boolean; memory: { id: string; urn: string; name: string; class: string } };
+    const rows = await withTimeout(readAppAttachedMemories<Linked>(client, appId), OPTIONAL_LIST_TIMEOUT_MS, 'timeout' as const);
+    if (rows === 'timeout') return null;
+    if (rows === null) return 'withheld';
+    return rows.map(({ active, memory: m }) => ({ id: m.id, urn: m.urn, name: m.name, class: m.class, appId: null, link: { active } }));
   } catch { return null; }
 }
 /**

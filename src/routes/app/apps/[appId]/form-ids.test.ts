@@ -4,7 +4,8 @@
  * hashed to one id and shared one client store.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { APP_QUERY, APP_MEMBERS_QUERY, SELF_CAN_MANAGE_QUERY } from '$lib/server/queries';
+import { APP_QUERY, SELF_CAN_MANAGE_QUERY } from '$lib/server/queries';
+import { APP_MEMBERS_PAGE_QUERY } from '$lib/server/access-list-pages';
 import { expectDistinctFormIds, formIdsOf } from '$lib/test/expectDistinctFormIds';
 
 const mockRequest = vi.fn();
@@ -35,7 +36,7 @@ beforeEach(() => {
   // the loader treats as "none".
   mockRequest.mockImplementation(async (query: string) => {
     if (query === APP_QUERY) return { app: APP };
-    if (query === APP_MEMBERS_QUERY) return { app: { members: [] } };
+    if (query === APP_MEMBERS_PAGE_QUERY) return { app: { membersPage: { items: [], total: 0, hasMore: false } } };
     if (query === SELF_CAN_MANAGE_QUERY) return { effectiveAccess: { canManage: true } };
     return { appNodesPage: { items: [], total: 0, hasMore: false } };
   });

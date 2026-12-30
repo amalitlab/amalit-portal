@@ -23,6 +23,7 @@ import { appKeyRefusal } from '$lib/server/app-key-refusal';
 import { appKeyCreateRefusal, loadKeyIssue } from '$lib/server/app-key-issue';
 import { agentToolsRefusal } from './agent-tools-refusal';
 import { gqlClient } from '$lib/server/api';
+import { readAppMembers } from '$lib/server/access-list-pages';
 import { loadChatTurnLimitMaximums, saveChatTurnLimits } from '$lib/server/chat-turn-limits';
 import { logAppActionTransportFailure } from '$lib/server/app-action-transport-diagnostic';
 import { readAppInstallMarks } from '$lib/server/app-install-marks';
@@ -50,7 +51,6 @@ import {
   UPDATE_APP_CHAT_TURN_LIMITS_MUTATION,
   UPDATE_TEAM_DARK_WINDOW_MUTATION,
   SET_SATURATION_ALARM_WAKE_ROLES_MUTATION,
-  APP_MEMBERS_QUERY,
   SELF_CAN_MANAGE_QUERY,
   SET_APP_AGENT_BOOT_PROMPT_MUTATION,
   MY_AGENTS_QUERY,
@@ -711,11 +711,12 @@ export async function _loadAppPage(
     // with no members, so the tab can say so instead of showing "No members yet."
     // Bounded: a request that HANGS would otherwise hold every tab of the page.
     !wants('members') ? Promise.resolve(null) : withTimeout(
-      client
-        .request<{ app: { members: AppMember[] | null } | null }>(APP_MEMBERS_QUERY, { ref: params.appId })
-        // portal#1148: `members: null` is WITHHELD (hadron-server#2089), distinct from a
-        // failed fetch (null here) and from a real [] (a known-empty roster).
-        .then((r) => (r.app === null ? null : r.app.members === null ? ('withheld' as const) : r.app.members)),
+      // portal#3741: read whole through `membersPage`, 200 a page to the end.
+      readAppMembers<AppMember>(client, params.appId)
+        // portal#1148: a null page is WITHHELD (hadron-server#2089), distinct from a
+        // failed fetch (null here) and from a real [] (a known-empty roster). An App that cannot be read at all
+        // is the page's own 404 above, so it needs no state of its own here.
+        .then((rows) => (rows === null ? ('withheld' as const) : rows)),
       OPTIONAL_LIST_TIMEOUT_MS,
       null,
     ).catch((e) => {

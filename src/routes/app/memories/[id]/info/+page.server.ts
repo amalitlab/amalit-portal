@@ -3,7 +3,8 @@ import { gqlClient } from '$lib/server/api';
 import { t } from '$lib/i18n/t';
 import { VALIDATION_LIMIT, validationFailure, validationReportView } from '$lib/memory-validation';
 import type { ValidateMemoryResult } from '$lib/vector-health';
-import { MEMORY_OWNER_PUBLIC_ORG_QUERY, MEMORY_SHARES_QUERY, VALIDATE_MEMORY_QUERY } from '$lib/server/queries';
+import { MEMORY_OWNER_PUBLIC_ORG_QUERY, VALIDATE_MEMORY_QUERY } from '$lib/server/queries';
+import { readMemorySharesTotal } from '$lib/server/access-list-pages';
 import type { Organization } from '$lib/types';
 import { memoryOwnerOrgUrn } from '$lib/urn/memory-owner-attribution';
 import { parseUrn } from '$lib/urn/parse-urn';
@@ -87,11 +88,9 @@ export const load: PageServerLoad = async ({ parent, locals, params }) => {
       // `shares` is owner-only, so ask only the owner. Only a count is kept:
       // the roster itself never reaches the Info page.
       try {
-        const result = await gqlClient(locals.token).request<{ memory: { shares: unknown[] | null } | null }>(
-          MEMORY_SHARES_QUERY,
-          { ref: graph.id },
-        );
-        personalAccess = result.memory?.shares ? (result.memory.shares.length > 0 ? 'owner-shared' : 'owner-only') : 'unknown';
+        // portal#3741: the count alone (`sharesPage(limit: 0)`), no row.
+        const total = await readMemorySharesTotal(gqlClient(locals.token), graph.id);
+        personalAccess = total === null ? 'unknown' : total > 0 ? 'owner-shared' : 'owner-only';
       } catch {
         personalAccess = 'unknown';
       }

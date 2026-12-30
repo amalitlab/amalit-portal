@@ -15,7 +15,8 @@ import {
   ORG_MEMBERS_TAB_QUERY,
 } from '$lib/server/queries';
 import { INVITE_EXPIRES_IN_DAYS, INVITE_MAX_ACTIVATIONS } from '$lib/invite-limits';
-import type { Organization } from '$lib/types';
+import type { OrgMember, Organization } from '$lib/types';
+import { readOrgMembers } from '$lib/server/access-list-pages';
 import type { Actions, PageServerLoad } from './$types';
 import {
   addOrgMemberSchema,
@@ -64,9 +65,11 @@ export const load: PageServerLoad = async ({ params, locals, parent }) => {
   // The "Add existing user" picker searches on demand via /api/users/search —
   // we deliberately no longer bulk-load every user (with their emails) into the
   // page just to populate a dropdown (#414 privacy).
-  const orgData = await client.request<{ organization: Organization }>(ORG_MEMBERS_TAB_QUERY, {
-    ref: params.id,
-  });
+  // portal#3741: the roster is read whole through `membersPage`, 200 a page to the end; the org's own scalars are their own read.
+  const [orgData, members] = await Promise.all([
+    client.request<{ organization: Organization }>(ORG_MEMBERS_TAB_QUERY, { ref: params.id }),
+    readOrgMembers<OrgMember>(client, params.id),
+  ]);
   const [addForm, updateForm, removeForm, inviteForm, leaveForm, impersonateForm] =
     await Promise.all([
       superValidate({}, addOrgMemberFormAdapter, { errors: false, id: 'addOrgMember' }),
@@ -77,7 +80,7 @@ export const load: PageServerLoad = async ({ params, locals, parent }) => {
       superValidate({}, impersonateMemberFormAdapter, { errors: false, id: 'impersonateMember' }),
     ]);
   return {
-    org: orgData.organization,
+    org: orgData.organization ? { ...orgData.organization, members: members ?? [] } : orgData.organization,
     currentUserId: locals.user?.id ?? null,
     isImpersonating: locals.impersonation !== null,
     isPlatformAdmin: sessionIsPlatformAdmin(locals.user?.roles),

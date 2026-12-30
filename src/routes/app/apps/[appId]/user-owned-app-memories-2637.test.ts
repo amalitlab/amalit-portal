@@ -4,9 +4,11 @@
  * reads it through the App"); these pins say the portal adds nothing of its own on that case: it offers what the server lists
  * for the viewer, filters nothing by organization, and shows exactly the scope and links the server returned to that viewer.
  */
+import { APP_ATTACHED_MEMORIES_PAGE_QUERY } from '$lib/server/access-list-pages';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { APP_QUERY, APP_MEMBERS_QUERY, SELF_CAN_MANAGE_QUERY } from '$lib/server/queries';
-import { APP_MEMORY_SCOPE_QUERY, APP_ATTACHED_MEMORIES_QUERY, APP_USER_MEMORY_CLASSES_QUERY, ATTACHABLE_MEMORIES_QUERY, ATTACH_MEMORY_TO_APP_MUTATION } from './app-memories';
+import { APP_QUERY, SELF_CAN_MANAGE_QUERY } from '$lib/server/queries';
+import { APP_MEMBERS_PAGE_QUERY } from '$lib/server/access-list-pages';
+import { APP_MEMORY_SCOPE_QUERY, APP_USER_MEMORY_CLASSES_QUERY, ATTACHABLE_MEMORIES_QUERY, ATTACH_MEMORY_TO_APP_MUTATION } from './app-memories';
 
 const { mockRequest, mockFetchAllItems } = vi.hoisted(() => ({ mockRequest: vi.fn(), mockFetchAllItems: vi.fn() }));
 vi.mock('$lib/server/api', () => ({ gqlClient: () => ({ request: mockRequest }) }));
@@ -32,9 +34,9 @@ afterEach(() => { while (consoleSpies.length) consoleSpies.pop()!.mockRestore();
 async function loadAs(opts: { userId: string; canManage: boolean; scope: ReturnType<typeof scopeRow>[]; linked?: { active: boolean; memory: { id: string; urn: string; name: string; class: string } }[]; classes?: string[] }) {
   mockRequest.mockImplementation(async (query: string) => {
     if (query === APP_QUERY) return { app: appFor(opts.canManage) };
-    if (query === APP_MEMBERS_QUERY) return { app: { members: [] } };
+    if (query === APP_MEMBERS_PAGE_QUERY) return { app: { membersPage: { items: [], total: 0, hasMore: false } } };
     if (query === SELF_CAN_MANAGE_QUERY) return { effectiveAccess: { canManage: opts.canManage } };
-    if (query === APP_ATTACHED_MEMORIES_QUERY) return { app: { attachedMemories: opts.linked ?? [] } };
+    if (query === APP_ATTACHED_MEMORIES_PAGE_QUERY) { const items = opts.linked ?? []; return { app: { id: 'a', attachedMemoriesPage: { items, total: items.length, hasMore: false } } }; }
     if (query === APP_USER_MEMORY_CLASSES_QUERY) return { app: { viewerAppUserMemoryClasses: opts.classes ?? [] } };
     return { appNodesPage: { items: [], total: 0, hasMore: false } };
   });

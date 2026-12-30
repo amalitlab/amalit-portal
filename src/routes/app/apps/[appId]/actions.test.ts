@@ -22,7 +22,6 @@ import {
   CREATE_TEAM_CHAT_MESSAGE_MUTATION,
   APP_KEYS_QUERY,
   APP_VIEWER_MANAGES_QUERY,
-  APP_MEMBERS_QUERY,
   CAST_WORKER_MUTATION,
   CREATE_APP_KEY_MUTATION,
   DELETE_APP_MUTATION,
@@ -42,6 +41,7 @@ import {
   APP_CHAT_ROOTS_PAGE_QUERY,
   UPDATE_APP_MUTATION,
 } from '$lib/server/queries';
+import { APP_MEMBERS_PAGE_QUERY } from '$lib/server/access-list-pages';
 import { TEAM_STOP_SIGNALS_QUERY } from '$lib/server/stop-signals';
 
 const mockRequest = vi.fn();
@@ -175,7 +175,7 @@ describe('load', () => {
         return Promise.resolve({ organization: { id: 'org-1', agentOrgGrants: [] } });
       }
       if (query === AI_SERVICE_CONFIGS_QUERY) return Promise.resolve({ aiServiceConfigs: { items: [], total: 0 } });
-      if (query === APP_MEMBERS_QUERY) return Promise.resolve({ app: { members: [] } });
+      if (query === APP_MEMBERS_PAGE_QUERY) return Promise.resolve({ app: { membersPage: { items: [], total: 0, hasMore: false } } });
       if (query === APP_NODES_PAGE_QUERY) return Promise.resolve({ appNodesPage: { items: [], total: 0, hasMore: false } });
       // #744: chat-root discovery for the Chats selector. Shares the appNodes
       // resolver but is its own document, so the strict mock needs it by name.
@@ -233,7 +233,7 @@ describe('load', () => {
       if (query === APP_ORG_AGENTS_QUERY) return Promise.resolve({ organization: { id: 'org-1', agents: [{ id: 'agent-1', name: 'Agent One', urn: 'agent:one' }] } });
       if (query === APP_ORG_AGENT_GRANTS_QUERY) return Promise.resolve({ organization: { id: 'org-1', agentOrgGrants: [] } });
       if (query === AI_SERVICE_CONFIGS_QUERY) return Promise.resolve({ aiServiceConfigs: { items: [], total: 0 } });
-      if (query === APP_MEMBERS_QUERY) return Promise.resolve({ app: { members: [] } });
+      if (query === APP_MEMBERS_PAGE_QUERY) return Promise.resolve({ app: { membersPage: { items: [], total: 0, hasMore: false } } });
       if (query === APP_NODES_PAGE_QUERY) return Promise.resolve({ appNodesPage: { items: [], total: 0, hasMore: false } });
       if (query === APP_CHAT_ROOTS_PAGE_QUERY) return Promise.resolve({ appNodesPage: { items: [], total: 0, hasMore: false } });
       if (query === TEAM_CHAT_MESSAGES_QUERY) return Promise.resolve({ teamChatMessages: { items: [], total: 0 } });
@@ -295,7 +295,7 @@ describe('load', () => {
           },
         });
       }
-      if (query === APP_MEMBERS_QUERY) return Promise.resolve({ app: { members: [] } });
+      if (query === APP_MEMBERS_PAGE_QUERY) return Promise.resolve({ app: { membersPage: { items: [], total: 0, hasMore: false } } });
       if (query === APP_NODES_PAGE_QUERY) return Promise.resolve({ appNodesPage: { items: [], total: 0, hasMore: false } });
       if (query === TEAM_CHAT_MESSAGES_QUERY) {
         return Promise.resolve({ teamChatMessages: { items: [], total: 0 } });
@@ -345,7 +345,7 @@ describe('load', () => {
           },
         });
       }
-      if (query === APP_MEMBERS_QUERY) return Promise.resolve({ app: { members: [] } });
+      if (query === APP_MEMBERS_PAGE_QUERY) return Promise.resolve({ app: { membersPage: { items: [], total: 0, hasMore: false } } });
       if (query === APP_NODES_PAGE_QUERY) return Promise.resolve({ appNodesPage: { items: [], total: 0, hasMore: false } });
       if (query === TEAM_CHAT_MESSAGES_QUERY) {
         return Promise.resolve({ teamChatMessages: { items: [], total: 0 } });
@@ -382,7 +382,7 @@ describe('load', () => {
   it('reports a failed team chat fetch as an error flag, not as an empty chat', async () => {
     mockRequest.mockImplementation((query) => {
       if (query === APP_QUERY) return Promise.resolve({ app: baseApp() });
-      if (query === APP_MEMBERS_QUERY) return Promise.resolve({ app: { members: [] } });
+      if (query === APP_MEMBERS_PAGE_QUERY) return Promise.resolve({ app: { membersPage: { items: [], total: 0, hasMore: false } } });
       if (query === APP_NODES_PAGE_QUERY) return Promise.resolve({ appNodesPage: { items: [], total: 0, hasMore: false } });
       if (query === TEAM_CHAT_MESSAGES_QUERY) return Promise.reject(new Error('chat exploded'));
       return Promise.resolve({ resolveAiServiceConfigs: [] });
@@ -416,7 +416,7 @@ describe('load', () => {
   it('reports a genuinely empty team chat with no error flag', async () => {
     mockRequest.mockImplementation((query) => {
       if (query === APP_QUERY) return Promise.resolve({ app: baseApp() });
-      if (query === APP_MEMBERS_QUERY) return Promise.resolve({ app: { members: [] } });
+      if (query === APP_MEMBERS_PAGE_QUERY) return Promise.resolve({ app: { membersPage: { items: [], total: 0, hasMore: false } } });
       if (query === APP_NODES_PAGE_QUERY) return Promise.resolve({ appNodesPage: { items: [], total: 0, hasMore: false } });
       if (query === TEAM_CHAT_MESSAGES_QUERY) {
         return Promise.resolve({ teamChatMessages: { items: [], total: 0 } });
@@ -458,7 +458,7 @@ describe('load', () => {
     async function loadWith(search: string, chat: (vars: Record<string, unknown>) => Promise<unknown>) {
       mockRequest.mockImplementation((query, vars) => {
         if (query === APP_QUERY) return Promise.resolve({ app: baseApp() });
-        if (query === APP_MEMBERS_QUERY) return Promise.resolve({ app: { members: [] } });
+        if (query === APP_MEMBERS_PAGE_QUERY) return Promise.resolve({ app: { membersPage: { items: [], total: 0, hasMore: false } } });
         if (query === APP_NODES_PAGE_QUERY) return Promise.resolve({ appNodesPage: { items: [], total: 0, hasMore: false } });
         if (query === TEAM_CHAT_MESSAGES_QUERY) return chat(vars as Record<string, unknown>);
         if (query === TEAM_WORK_ITEMS_QUERY) return Promise.resolve({ teamWorkItems: { items: [], total: 0 } });
@@ -542,7 +542,7 @@ describe('load', () => {
   it('carries the server total through, not the fetched count', async () => {
     mockRequest.mockImplementation((query) => {
       if (query === APP_QUERY) return Promise.resolve({ app: baseApp() });
-      if (query === APP_MEMBERS_QUERY) return Promise.resolve({ app: { members: [] } });
+      if (query === APP_MEMBERS_PAGE_QUERY) return Promise.resolve({ app: { membersPage: { items: [], total: 0, hasMore: false } } });
       if (query === APP_NODES_PAGE_QUERY) return Promise.resolve({ appNodesPage: { items: [], total: 0, hasMore: false } });
       if (query === TEAM_CHAT_MESSAGES_QUERY) {
         return Promise.resolve({
@@ -577,7 +577,7 @@ describe('load', () => {
   it('reads the team chat by appRef, never by walking appNodes', async () => {
     mockRequest.mockImplementation((query) => {
       if (query === APP_QUERY) return Promise.resolve({ app: baseApp() });
-      if (query === APP_MEMBERS_QUERY) return Promise.resolve({ app: { members: [] } });
+      if (query === APP_MEMBERS_PAGE_QUERY) return Promise.resolve({ app: { membersPage: { items: [], total: 0, hasMore: false } } });
       if (query === APP_NODES_PAGE_QUERY) return Promise.resolve({ appNodesPage: { items: [], total: 0, hasMore: false } });
       if (query === TEAM_CHAT_MESSAGES_QUERY) {
         return Promise.resolve({ teamChatMessages: { items: [], total: 0 } });
@@ -2116,7 +2116,7 @@ describe('worklog loading (#733)', () => {
     const chatRoots = Array.isArray(configuredChatRoots) || configuredChatRoots instanceof Error ? configuredChatRoots : undefined;
     mockRequest.mockImplementation((query) => {
       if (query === APP_QUERY) return Promise.resolve({ app: baseApp() });
-      if (query === APP_MEMBERS_QUERY) return Promise.resolve({ app: { members: [] } });
+      if (query === APP_MEMBERS_PAGE_QUERY) return Promise.resolve({ app: { membersPage: { items: [], total: 0, hasMore: false } } });
       if (query === APP_NODES_PAGE_QUERY) return Promise.resolve({ appNodesPage: { items: [], total: 0, hasMore: false } });
       if (query === APP_CHAT_ROOTS_PAGE_QUERY) {
         if (chatRoots instanceof Error) return Promise.reject(chatRoots);
@@ -2275,7 +2275,7 @@ describe('team chat tail paging (#1536)', () => {
   function stubChat(page: { items: unknown[]; total: number }) {
     mockRequest.mockImplementation((query) => {
       if (query === APP_QUERY) return Promise.resolve({ app: baseApp() });
-      if (query === APP_MEMBERS_QUERY) return Promise.resolve({ app: { members: [] } });
+      if (query === APP_MEMBERS_PAGE_QUERY) return Promise.resolve({ app: { membersPage: { items: [], total: 0, hasMore: false } } });
       if (query === APP_NODES_PAGE_QUERY) return Promise.resolve({ appNodesPage: { items: [], total: 0, hasMore: false } });
       if (query === TEAM_CHAT_MESSAGES_QUERY) {
         return Promise.resolve({ teamChatMessages: page });
@@ -2335,7 +2335,7 @@ describe('canManageApp (#1106)', () => {
   function stub(manage: { canManage: boolean } | Error) {
     mockRequest.mockImplementation((query, vars) => {
       if (query === APP_QUERY) return Promise.resolve({ app: baseApp({ urn: 'hrn:app:acme.com:demo' }) });
-      if (query === APP_MEMBERS_QUERY) return Promise.resolve({ app: { members: [] } });
+      if (query === APP_MEMBERS_PAGE_QUERY) return Promise.resolve({ app: { membersPage: { items: [], total: 0, hasMore: false } } });
       if (query === APP_NODES_PAGE_QUERY) return Promise.resolve({ appNodesPage: { items: [], total: 0, hasMore: false } });
       if (query === TEAM_CHAT_MESSAGES_QUERY) return Promise.resolve({ teamChatMessages: { items: [], total: 0 } });
       if (query === SELF_CAN_MANAGE_QUERY) {
@@ -2438,7 +2438,7 @@ describe('#851 — the App-detail org lookup classifies its failures', () => {
         }
         return Promise.resolve({ organization: { id: 'org-1', agentOrgGrants: [] } });
       }
-      if (query === APP_MEMBERS_QUERY) return Promise.resolve({ app: { members: [] } });
+      if (query === APP_MEMBERS_PAGE_QUERY) return Promise.resolve({ app: { membersPage: { items: [], total: 0, hasMore: false } } });
       if (query === APP_NODES_PAGE_QUERY) return Promise.resolve({ appNodesPage: { items: [], total: 0, hasMore: false } });
       if (query === APP_CHAT_ROOTS_PAGE_QUERY) return Promise.resolve({ appNodesPage: { items: [], total: 0, hasMore: false } });
       if (query === TEAM_CHAT_MESSAGES_QUERY) {
@@ -2625,7 +2625,7 @@ describe('#851 — the App-detail org lookup classifies its failures', () => {
         stubOrg({ resolve: { organization: ORG } }, {}, { resolve: never });
         const base = mockRequest.getMockImplementation()!;
         mockRequest.mockImplementation((query, ...rest) =>
-          query === APP_MEMBERS_QUERY ? never : base(query, ...rest),
+          query === APP_MEMBERS_PAGE_QUERY ? never : base(query, ...rest),
         );
         // portal#2240: the picker is the Agents tab's read and the roster the
         // Human Team tab's, so each is opened on its own tab; the bound holds
@@ -2718,7 +2718,7 @@ describe('load: key inventory (portal#1068)', () => {
         return keysRead(vars as { limit?: number; after?: string });
       }
       if (query === APP_VIEWER_MANAGES_QUERY) return managesRead();
-      if (query === APP_MEMBERS_QUERY) return Promise.resolve({ app: { members: [] } });
+      if (query === APP_MEMBERS_PAGE_QUERY) return Promise.resolve({ app: { membersPage: { items: [], total: 0, hasMore: false } } });
       if (query === APP_NODES_PAGE_QUERY) return Promise.resolve({ appNodesPage: { items: [], total: 0, hasMore: false } });
       if (query === TEAM_CHAT_MESSAGES_QUERY) return Promise.resolve({ teamChatMessages: { items: [], total: 0 } });
       if (query === TEAM_WORK_ITEMS_QUERY) return Promise.resolve({ teamWorkItems: { items: [], total: 0 } });
@@ -2845,7 +2845,7 @@ describe('load: Human Team roster states (portal#1148)', () => {
           },
         });
       }
-      if (query === APP_MEMBERS_QUERY) return membersRead();
+      if (query === APP_MEMBERS_PAGE_QUERY) return membersRead();
       if (query === APP_NODES_PAGE_QUERY) return Promise.resolve({ appNodesPage: { items: [], total: 0, hasMore: false } });
       if (query === TEAM_CHAT_MESSAGES_QUERY) return Promise.resolve({ teamChatMessages: { items: [], total: 0 } });
       if (query === TEAM_WORK_ITEMS_QUERY) return Promise.resolve({ teamWorkItems: { items: [], total: 0 } });
@@ -2861,11 +2861,11 @@ describe('load: Human Team roster states (portal#1148)', () => {
     } as unknown as Parameters<typeof load>[0])) as { members: unknown[]; membersError: boolean; membersWithheld: boolean };
   }
   it('members: null is withheld — not an error, not an empty roster', async () => {
-    const r = await loadMembers(() => Promise.resolve({ app: { members: null } }));
+    const r = await loadMembers(() => Promise.resolve({ app: { membersPage: null } }));
     expect(r).toMatchObject({ members: [], membersError: false, membersWithheld: true });
   });
   it('known-empty control: members: [] is neither withheld nor an error', async () => {
-    const r = await loadMembers(() => Promise.resolve({ app: { members: [] } }));
+    const r = await loadMembers(() => Promise.resolve({ app: { membersPage: { items: [], total: 0, hasMore: false } } }));
     expect(r).toMatchObject({ members: [], membersError: false, membersWithheld: false });
   });
   it('a failed fetch is an error, not withheld', async () => {
@@ -2873,7 +2873,7 @@ describe('load: Human Team roster states (portal#1148)', () => {
     expect(r).toMatchObject({ members: [], membersError: true, membersWithheld: false });
   });
   it('real members come through', async () => {
-    const r = await loadMembers(() => Promise.resolve({ app: { members: [{ userId: 'u1', appId: 'app-1', role: 'owner' }] } }));
+    const r = await loadMembers(() => Promise.resolve({ app: { membersPage: { items: [{ userId: 'u1', appId: 'app-1', role: 'owner' }], total: 1, hasMore: false } } }));
     expect(r).toMatchObject({ membersError: false, membersWithheld: false });
     expect(r.members).toHaveLength(1);
   });

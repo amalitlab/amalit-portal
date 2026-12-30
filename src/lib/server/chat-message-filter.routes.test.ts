@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { APP_CHAT_ROOTS_PAGE_QUERY, APP_NODES_PAGE_QUERY, APP_MEMBERS_QUERY, APP_QUERY, CREATE_NODE_MUTATION, LEGACY_THREAD_PROBE_QUERY, NODES_BY_LOC_PREFIX_QUERY, NODE_BY_ID_QUERY, SELF_CAN_MANAGE_QUERY } from './queries';
+import { APP_CHAT_ROOTS_PAGE_QUERY, APP_NODES_PAGE_QUERY, APP_QUERY, CREATE_NODE_MUTATION, LEGACY_THREAD_PROBE_QUERY, NODES_BY_LOC_PREFIX_QUERY, NODE_BY_ID_QUERY, SELF_CAN_MANAGE_QUERY } from './queries';
+import { APP_MEMBERS_PAGE_QUERY } from './access-list-pages';
 import { chatPostTarget, postChatMessage } from './team-chat';
 import { serveMemoryReads } from '$lib/test/serveMemoryReads';
 
@@ -22,7 +23,7 @@ beforeEach(() => {
     if (doc === NODE_BY_ID_QUERY) return { node: root };
     if (doc === LEGACY_THREAD_PROBE_QUERY) return { findNodes: { total: 1, hits: [{ node: { loc: `${loc}:messages:001-fixture`, nodeType: 'message' } }] } };
     if (doc === APP_QUERY) return { app: { id: 'app', name: 'Fixture', urn: 'hrn:app:fixture.test:fixture', organizationId: null, appType: 'CHATBOT', role: 'ADMIN', agentId: null, agent: null, createUserPermission: 'DENY', identifyUserMethod: 'USER_ID', sessionTimeoutSeconds: 3600, anonymousTtlDays: 14 } };
-    if (doc === APP_MEMBERS_QUERY) return { app: { members: [] } };
+    if (doc === APP_MEMBERS_PAGE_QUERY) return { app: { membersPage: { items: [], total: 0, hasMore: false } } };
     if (doc === SELF_CAN_MANAGE_QUERY) return { effectiveAccess: { canManage: true } };
     if (doc === APP_NODES_PAGE_QUERY) return { appNodesPage: { items: [], total: 0, hasMore: false } };
     if (doc === APP_CHAT_ROOTS_PAGE_QUERY) {

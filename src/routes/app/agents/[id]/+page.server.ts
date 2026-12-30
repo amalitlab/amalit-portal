@@ -30,6 +30,7 @@ import type { Infer } from 'sveltekit-superforms';
 import { message, setError, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
+import { readAgentImports, readAgentMemoryItems } from '$lib/server/access-list-pages';
 import { compileRefusalStatus, compileRefusalText } from '$lib/boot-compile';
 import { approvalRefusalStatus, approveRefusalText } from '$lib/node-approval';
 import { BOOT_SOURCE_LOC, readBootSource, readCompiled, readApprovedRevision } from '$lib/server/boot-source';
@@ -149,8 +150,17 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
     .catch((e: unknown) => {
       throw error(500, gqlErrorBody(e, 'Failed to load agent'));
     });
-  const agent = agentRes.agent;
-  if (!agent) throw error(404, 'Agent not found or no longer available');
+  const agentBase = agentRes.agent;
+  if (!agentBase) throw error(404, 'Agent not found or no longer available');
+  // portal#3741: the memory items and the bundled (imported) agents are read whole through `memoryItemsPage` and `importsPage`, 200 a page
+  // to the end. A page that fails is the page's own 500, as the agent read: never a shorter list.
+  const [memoryItems, imports] = await Promise.all([
+    readAgentMemoryItems<NonNullable<Agent['memoryItems']>[number]>(client, agentBase.id),
+    readAgentImports<NonNullable<Agent['imports']>[number]>(client, agentBase.id),
+  ]).catch((e: unknown) => {
+    throw error(500, gqlErrorBody(e, 'Failed to load agent'));
+  });
+  const agent: Agent = { ...agentBase, memoryItems: memoryItems ?? [], imports: imports ?? [] };
 
   // Org chrome only for an org-owned agent whose org the caller may read. A
   // user-owned agent (organizationId null) belongs to no org, and a readable

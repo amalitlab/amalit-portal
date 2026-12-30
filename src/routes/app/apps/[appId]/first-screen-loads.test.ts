@@ -52,7 +52,7 @@ const h = vi.hoisted(() => {
       return { organization: { id: 'o1', name: 'Acme', urn: 'hrn:org:acme.com' } };
     },
     AiServiceConfigs: () => ({ aiServiceConfigs: emptyPage }),
-    AppMembers: () => ({ app: { members: [] } }),
+    AppMembersPage: () => ({ app: { membersPage: { items: [], total: 0, hasMore: false } } }),
     MyAgents: () => ({ agents: emptyPage }),
     PublicAgents: () => ({ publicAgents: emptyPage }),
     MemberOrgIds: () => ({ organizations: { items: [], total: 0 } }),
@@ -82,9 +82,9 @@ const h = vi.hoisted(() => {
     AppInstallMarks: () => ({ app: { appAgents: [] } }),
     TeamStopSignals: () => ({ teamStopSignals: { signals: signals(), pageInfo: { hasNextPage: false, endCursor: null } } }),
     AppMemoryScope: () => ({ appMemoryScope: { items: [{ memoryId: 'm-scope', memoryUrn: 'hrn:mem:acme.com:scoped', name: 'Scoped', class: 'app', viewerCanWrite: true, sources: [{ kind: 'APP_MEMORY', agentId: null }] }], total: 1 } }),
-    AppAttachedMemories: () => {
+    AppAttachedMemoriesPage: () => {
       if (opts.attached === 'throws') throw new Error('attached read failed');
-      return { app: { attachedMemories: opts.attached === 'withheld' ? null : [] } };
+      return { app: { id: 'a', attachedMemoriesPage: opts.attached === 'withheld' ? null : { items: [], total: 0, hasMore: false } } };
     },
     AppUserMemoryClasses: () => ({ app: { viewerAppUserMemoryClasses: [] } }),
     AppMemories: () => ({ memories: { items: [], total: 0 } }),
@@ -174,21 +174,21 @@ const TAB_OPS: Record<string, string[]> = {
   // portal#2241: the frame's App read, plus the manage gate on its Edit in Settings link.
   profile: ['SelfCanManage'],
   // Team chat, chat list, author chips (staff), AI-config picker, writable memories.
-  chats: ['Workers', 'TeamChatMessages', 'AppChatRootsPage', 'AppChannels', 'ChatAiConfigChoices', 'ResolveAiServiceConfigs', 'AppMemoryScope', 'AppAttachedMemories'],
+  chats: ['Workers', 'TeamChatMessages', 'AppChatRootsPage', 'AppChannels', 'ChatAiConfigChoices', 'ResolveAiServiceConfigs', 'AppMemoryScope', 'AppAttachedMemoriesPage'],
   worklog: ['TeamWorkItems'],
   runs: ['AppRuns', 'AgentTasksApp', 'AppInstalledAgents', 'AppNodes', 'AppFlowsPage'],
   // The roster read is #2238's and stays as it landed there.
   staff: ['Workers', 'AppTeamRoster', 'AppInstallMarks'],
-  members: ['AppMembers'],
+  members: ['AppMembersPage'],
   // portal#3323: the Team tab's Hosts view reads the host-by-worker page and nothing else.
   hosts: ['HostWorkerView'],
   events: ['AppActivity'],
   usage: ['AppUsageAccounts'],
   agents: ['MyAgents', 'PublicAgents', 'MemberOrgIds', 'AppBootPointers', 'AppInstallMarks', 'SelfCanManage'],
-  memory: ['AppNodesPage', 'AppMemoryScope', 'AppAttachedMemories', 'AppUserMemoryClasses', 'SelfCanManage'],
+  memory: ['AppNodesPage', 'AppMemoryScope', 'AppAttachedMemoriesPage', 'AppUserMemoryClasses', 'SelfCanManage'],
   keys: ['AppKeys', 'AppKeyScopes'],
   'ai-configs': ['AiServiceConfigs', 'SelfCanManage'],
-  settings: ['Workers', 'AppChatbotAiConfig', 'AppSaturationAlarmWakeRoles', 'AppTeamHealth', 'ChatTurnLimitMaximums', 'ChatAiConfigChoices', 'ResolveAiServiceConfigs', 'SelfCanManage', 'AppMemoryScope', 'AppAttachedMemories'],
+  settings: ['Workers', 'AppChatbotAiConfig', 'AppSaturationAlarmWakeRoles', 'AppTeamHealth', 'ChatTurnLimitMaximums', 'ChatAiConfigChoices', 'ResolveAiServiceConfigs', 'SelfCanManage', 'AppMemoryScope', 'AppAttachedMemoriesPage'],
   'node-role-templates': ['RoleTemplates', 'AppViewerManages', 'ConfigMemoryChoices'],
   secrets: ['AppSecrets', 'SecretChangeRequestState'],
   tickers: ['AppTickers', 'AppTickerSettings', 'AppDeliverySettings'],
@@ -433,7 +433,7 @@ describe('portal#2973: the attached-memories read failing', () => {
   it('a tab that never reads the attached memories does not claim the read failed', async () => {
     const payload = await loadPage('?tab=profile');
     expect(payload.attachedMemoriesFailed ?? false).toBe(false);
-    expect(h.ops).not.toContain('AppAttachedMemories');
+    expect(h.ops).not.toContain('AppAttachedMemoriesPage');
   });
 
   it('the tab endpoint carries the failure to a reader who switches to the Memory tab', async () => {

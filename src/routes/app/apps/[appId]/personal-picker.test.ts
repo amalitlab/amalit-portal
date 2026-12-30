@@ -6,9 +6,10 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  APP_QUERY, APP_MEMBERS_QUERY, APP_NODES_PAGE_QUERY, APP_CHAT_ROOTS_PAGE_QUERY, TEAM_CHAT_MESSAGES_QUERY, TEAM_WORK_ITEMS_QUERY,
+  APP_QUERY, APP_NODES_PAGE_QUERY, APP_CHAT_ROOTS_PAGE_QUERY, TEAM_CHAT_MESSAGES_QUERY, TEAM_WORK_ITEMS_QUERY,
   MY_AGENTS_QUERY, PUBLIC_AGENTS_QUERY,
 } from '$lib/server/queries';
+import { APP_MEMBERS_PAGE_QUERY } from '$lib/server/access-list-pages';
 
 const mockRequest = vi.fn();
 const mockFetchAllItems = vi.fn();
@@ -32,7 +33,7 @@ const app = {
 function route(opts: { orgs?: string[] | Error; orgAgents?: Record<string, Agent[] | Error> }) {
   mockRequest.mockImplementation(async (query: string) => {
     if (query === APP_QUERY) return { app };
-    if (query === APP_MEMBERS_QUERY) return { app: { members: [] } };
+    if (query === APP_MEMBERS_PAGE_QUERY) return { app: { membersPage: { items: [], total: 0, hasMore: false } } };
     if (query === APP_NODES_PAGE_QUERY || query === APP_CHAT_ROOTS_PAGE_QUERY) {
       return { appNodesPage: { items: [], total: 0, hasMore: false } };
     }

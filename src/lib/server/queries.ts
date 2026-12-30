@@ -118,6 +118,35 @@ export const AGENT_FIELDS = /* GraphQL */ `
   }
 `;
 
+/**
+ * portal#3741: AgentFields without its two nested lists (`memoryItems`, `imports`), for the Agent page, which reads them whole through
+ * `memoryItemsPage` and `importsPage`. A test keeps this equal to AgentFields minus those two lists.
+ */
+export const AGENT_BASE_FIELDS = /* GraphQL */ `
+  fragment AgentBaseFields on Agent {
+    id
+    organizationId
+    urn
+    name
+    description
+
+    systemMemoryId
+    visibility
+    type
+    surfaces
+    personaRole
+    properties
+    # 036-ai-service-config: hasAiApiKey is the server shim for "the agent's
+    # 'default' config has a key" — kept for the Chat-tab readiness gate (any
+    # member can read it; the registry list itself is org-ADMIN gated).
+    hasAiApiKey
+    # 008-agent-installation: declarative knobs + installation count.
+    installationPolicy { maxMembers memberRoles }
+    appCount
+    createdAt
+  }
+`;
+
 export const APP_FIELDS = /* GraphQL */ `
   fragment AppFields on App {
     id
@@ -565,29 +594,6 @@ export const AGENT_PUBLIC_QUERY = /* GraphQL */ `
   }
 `;
 
-// #486 — the org's Agent subscriptions (AgentOrgGrant rows: the 008 Org↔Agent
-// license, auto-provisioned on first install). Kept OUT of ORGANIZATION_QUERY:
-// the field resolver is org-ADMIN gated (non-admins get []), and widening the
-// shared org payload has cross-route blast radius — see
-// `hrn:node:hadronmemory.com:hadron-portal:review:shared-layout-payload-consumers`.
-// AgentOrgGrant.agent lazily resolves server-side.
-export const ORG_AGENT_GRANTS_QUERY = /* GraphQL */ `
-  query OrgAgentGrants($ref: ID!) {
-    organization(ref: $ref) {
-      id
-      agentOrgGrants {
-        agentId
-        activatedAt
-        expiresAt
-        revokedAt
-        isActive
-        createdAt
-        agent { id urn name description organizationId }
-      }
-    }
-  }
-`;
-
 // portal#2979: the grant-requests report of the `*WithGrantReport` successors.
 const DOOR_GRANT_REPORT_FIELDS = /* GraphQL */ `
   fragment DoorGrantReportFields on InstallGrantRequestsReport {
@@ -968,13 +974,6 @@ export const ORG_MEMBERS_TAB_QUERY = /* GraphQL */ `
   query OrgMembersTab($ref: ID!) {
     organization(ref: $ref) {
       ...OrgFields
-      members {
-        id
-        role
-        canInvite
-        createdAt
-        user { id handle githubUsername name avatarUrl email }
-      }
     }
   }
 `;
@@ -1046,7 +1045,6 @@ export const SET_ORG_BOOT_PROMPT_SIGNING_MUTATION = /* GraphQL */ `
 
 export const ORG_PROFILE_QUERY = /* GraphQL */ `
   ${ORG_FIELDS}
-  ${MEMORY_FIELDS}
   query OrgProfile($ref: ID!) {
     organization(ref: $ref) {
       ...OrgFields
@@ -1057,52 +1055,24 @@ export const ORG_PROFILE_QUERY = /* GraphQL */ `
         createdAt
         user { id handle githubUsername name avatarUrl email }
       }
-      subscriptions {
-        id
-        role
-        activated
-        memory { ...MemoryFields organization { id name urn } }
-        organization { id name urn }
-      }
     }
   }
 `;
 
 export const ORG_MEMORIES_TAB_QUERY = /* GraphQL */ `
   ${ORG_FIELDS}
-  ${MEMORY_FIELDS}
   query OrgMemoriesTab($ref: ID!) {
     organization(ref: $ref) {
       ...OrgFields
-      memories {
-        ...MemoryFields
-        canDelete
-        subscriptions {
-          id
-          role
-          organization { id name urn }
-        }
-      }
-      subscriptions {
-        id
-        role
-        activated
-        memory { ...MemoryFields organization { id name urn } }
-        organization { id name urn }
-      }
     }
   }
 `;
 
 export const ORG_AGENTS_TAB_QUERY = /* GraphQL */ `
   ${ORG_FIELDS}
-  ${AGENT_FIELDS}
   query OrgAgentsTab($ref: ID!) {
     organization(ref: $ref) {
       ...OrgFields
-      agents {
-        ...AgentFields
-      }
     }
   }
 `;
@@ -1294,25 +1264,6 @@ export const APP_QUERY = /* GraphQL */ `
 export const SET_APP_SWEEP_MODE_MUTATION = /* GraphQL */ `
   mutation SetAppSweepMode($appRef: String!, $mode: SweepMode!) {
     setAppSweepMode(appRef: $appRef, mode: $mode) { sweepMode }
-  }
-`;
-
-// #1005: the App page's Human Team tab. The members ride their own small
-// query, not APP_QUERY, so a members resolver that refuses cannot null the page
-// (the loader reports that as `membersError`, distinct from "no members").
-export const APP_MEMBERS_QUERY = /* GraphQL */ `
-  query AppMembers($ref: ID!) {
-    app(ref: $ref) {
-      id
-      members {
-        appId
-        userId
-        role
-        createdAt
-        updatedAt
-        user { id handle githubUsername name avatarUrl email }
-      }
-    }
   }
 `;
 
@@ -2311,10 +2262,10 @@ export const CREATE_PERSONAL_AGENT_MUTATION = /* GraphQL */ `
 // #1335: clonedFromAgentRef is selected HERE and not in AGENT_FIELDS, which the
 // list and mutation documents spread, so only the detail page asks for it.
 export const AGENT_QUERY = /* GraphQL */ `
-  ${AGENT_FIELDS}
+  ${AGENT_BASE_FIELDS}
   query Agent($ref: ID!) {
     agent(ref: $ref) {
-      ...AgentFields
+      ...AgentBaseFields
       # portal#3491: whether the viewer owns a personal Agent decides if the usable-installs count is theirs to see (appCount is 0 for anyone else).
       ownerUserId
       clonedFromAgentRef
@@ -5105,15 +5056,6 @@ export const MEMORY_SHARES_QUERY = /* GraphQL */ `
       isEncrypted
       shareable
       canSeeShares
-      shares {
-        role
-        createdAt
-        updatedAt
-        endsAt
-        ended
-        grantee { id urn handle name email avatarUrl }
-        grantor { id urn handle name }
-      }
     }
   }
 `;
