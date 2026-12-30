@@ -39,7 +39,10 @@ export const suspendedRequestHandle: Handle = async ({ event, resolve }) => {
   const state: RequestState = { suspended: false };
   return requests.run(state, async () => {
     const response = await resolve(event);
-    if (!state.suspended || EXCLUDED.has(event.url.pathname)) return response;
+    // A SvelteKit data request (a client-side navigation) keeps Kit's own answer: the layouts and `handleError` send a
+    // suspended person on, and a JSON 403 there would not be Kit's data format. A late code on a streamed part is
+    // never converted either: `resolve` returns before a stream ends, so only a response that has begun as a failure is.
+    if (!state.suspended || event.isDataRequest || EXCLUDED.has(event.url.pathname.replace(/\/+$/, ''))) return response;
     const accept = event.request.headers.get('accept') ?? '';
     try {
       // An enhanced form action: Kit answers 200 with the action's result as JSON; only a failure or an error converts.

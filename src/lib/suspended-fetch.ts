@@ -5,17 +5,20 @@ export { SUSPENDED_HEADER };
 
 /**
  * portal#3755: the one shared client helper. A fetch answered with the suspended marker takes the person to the
- * suspended page, once; the caller still gets its response and falls to its own failure text for that instant.
+ * suspended page, one navigation at a time; the caller still gets its response and falls to its own failure text for that instant.
  * Installed once from the root layout. Returns the function that puts the original `fetch` back.
  */
 export function installSuspendedFetchGuard(win: Pick<Window, 'fetch'>): () => void {
   const original = win.fetch;
-  let navigated = false;
+  let pending = false;
   win.fetch = async (...args: Parameters<typeof fetch>) => {
     const response = await original.apply(win, args);
-    if (!navigated && response.status === 403 && response.headers.get(SUSPENDED_HEADER) === '1') {
-      navigated = true;
-      void goto('/app/suspended');
+    if (!pending && response.status === 403 && response.headers.get(SUSPENDED_HEADER) === '1' && globalThis.location?.pathname !== '/app/suspended') {
+      // One navigation at a time; a later refusal, once the person has left the suspended page, takes them back.
+      pending = true;
+      void goto('/app/suspended').finally(() => {
+        pending = false;
+      });
     }
     return response;
   };
