@@ -10,6 +10,14 @@ vi.mock('$env/dynamic/private', () => ({ env: {} }));
 import { gqlClient } from './api';
 import { suspendedRequestHandle } from './suspended-request';
 
+const ME_QUERY = /* GraphQL */ `
+  query Me {
+    me {
+      id
+    }
+  }
+`;
+
 afterEach(() => vi.unstubAllGlobals());
 
 const body = (code: string) => JSON.stringify({ errors: [{ message: 'refused', extensions: { code } }] });
@@ -23,7 +31,7 @@ async function handleWith(code: string, status: number) {
     event: { request: new Request(url, { method: 'POST', body: '{}', headers: { 'content-type': 'application/json' } }), url, locals: {}, route: { id: '/api/thing' } } as never,
     resolve: async () => {
       try {
-        await gqlClient('t').request('query Q { me { id } }');
+        await gqlClient('t').request(ME_QUERY);
       } catch {
         /* the endpoint's own catch swallows it, as 163 of them do */
       }
