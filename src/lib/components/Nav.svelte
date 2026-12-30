@@ -109,8 +109,8 @@
 
       {#if unavailable}
         <!-- portal#3746: no Sign in, no Dashboard. On a public route nothing replaces the page, so the nav itself
-             carries Sign out; beside the suspended page (an error is shown) that page's own button does. -->
-        {#if suspended && !$page.error}
+             carries Sign out; beside the suspended page that page's own button does; any other error page (a 404) is not replaced, so the nav carries it. -->
+        {#if suspended && $page.error?.code !== ACCOUNT_SUSPENDED}
           <a
             href="/auth/signout"
             data-sveltekit-reload

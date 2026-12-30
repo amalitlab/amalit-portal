@@ -38,3 +38,19 @@ it('without the code the same nav still offers Dashboard', async () => {
   await tick(2);
   expect(m!.target.textContent).toContain('Dashboard');
 });
+
+const signOuts = () => m!.target.querySelectorAll('a[href="/auth/signout"]').length;
+
+it('suspended on another error page (a 404): the nav carries the one Sign out', async () => {
+  page.update((p) => ({ ...p, url: new URL('http://localhost/nowhere'), status: 404, error: { message: 'Not found' } as never, data: { suspended: true } }));
+  m = mountComponent(Nav as never, { user: null, suspended: true } as never) as Mounted<Record<string, unknown>>;
+  await tick(2);
+  expect(signOuts()).toBe(1);
+});
+
+it('suspended with the code on the page: the nav carries none (the page has its own)', async () => {
+  page.update((p) => ({ ...p, url: new URL('http://localhost/app/dashboard'), status: 403, error: { message: 'x', code: 'ACCOUNT_SUSPENDED' } as never, data: {} }));
+  m = mountComponent(Nav as never, { user: null, suspended: true } as never) as Mounted<Record<string, unknown>>;
+  await tick(2);
+  expect(signOuts()).toBe(0);
+});

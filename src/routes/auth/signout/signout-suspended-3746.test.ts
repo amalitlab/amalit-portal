@@ -13,7 +13,7 @@ import { load } from './+page.server';
 
 it('every API call refused ACCOUNT_SUSPENDED: both cookies are still deleted and the person lands on /', async () => {
   const deleted: string[] = [];
-  const cookies = { get: (n: string) => (n === 'hadron_impersonation' ? 'imp-token' : undefined), delete: (n: string) => void deleted.push(n) };
+  const cookies = { get: (n: string) => (n === 'hadron_impersonation' ? 'imp-token' : n === 'hadron_token' ? 'session-token' : undefined), delete: (n: string) => void deleted.push(n) };
   let thrown: { status?: number; location?: string } | null = null;
   try {
     await load({ cookies } as never);

@@ -7,6 +7,7 @@ vi.mock('$lib/server/node-advice', () => ({ nodeAdviceHandle: vi.fn() }));
 vi.mock('$lib/server/session-action-guard', () => ({ sessionActionGuard: vi.fn() }));
 vi.mock('$lib/server/csp', () => ({ appendConnectSrc: vi.fn(), resolveAssetStorageOrigin: () => null }));
 
+import { internalErrorText } from '$lib/gql-error';
 import { handleError } from './hooks.server';
 
 afterEach(() => vi.restoreAllMocks());
@@ -26,5 +27,5 @@ it('another GraphQL code keeps the generic envelope and gets no code', async () 
   vi.spyOn(console, 'error').mockImplementation(() => {});
   const result = await handleError({ error: refusal(403, 'FORBIDDEN'), status: 500, message: 'Internal Error', event: {} as never });
   expect(result).not.toHaveProperty('code');
-  expect((result as { message: string }).message).not.toBe('Your account is suspended');
+  expect(result).toEqual({ message: internalErrorText() });
 });
