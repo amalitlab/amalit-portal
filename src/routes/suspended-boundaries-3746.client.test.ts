@@ -18,7 +18,7 @@ function show(Boundary: unknown, error: unknown, status: number) {
 for (const [name, Boundary] of [['root', RootError], ['app', AppError]] as const) {
   describe(`${name} boundary (#3746)`, () => {
     it('renders the suspended page for the code, and not the generic error card', async () => {
-      const m = show(Boundary, { message: 'Your account is suspended', code: 'ACCOUNT_SUSPENDED' }, 403);
+      const m = show(Boundary, { message: 'Your account is suspended on this server', code: 'ACCOUNT_SUSPENDED' }, 403);
       await tick(2);
       expect(m.target.querySelector('[data-testid="suspended-account"]')).not.toBeNull();
       expect(m.target.textContent).not.toMatch(/No access|Please try again|Something went wrong/);

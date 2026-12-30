@@ -45,7 +45,7 @@
 <NavigationFeedback />
 
 <div class="min-h-screen {dark ? 'bg-zinc-950 text-zinc-100' : 'bg-zinc-50 text-zinc-900'}">
-  <Nav user={data.user} {dark} {theme} onSetTheme={setTheme} />
+  <Nav user={data.user} suspended={'suspended' in data && data.suspended === true} {dark} {theme} onSetTheme={setTheme} />
   <main>
     {@render children()}
   </main>

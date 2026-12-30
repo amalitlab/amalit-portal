@@ -11,11 +11,11 @@ export const suspendedAccountStrings = {
   pageTitle: (): string => t('account.suspended.page-title', 'Account suspended'),
 
   /** The one heading. It is also the message of the error the layouts raise. */
-  heading: (): string => t('account.suspended.heading', 'Your account is suspended'),
+  heading: (): string => t('account.suspended.heading', 'Your account is suspended on this server'),
 
   /** What the person most needs to hear: nothing is lost. */
   nothingDeleted: (): string =>
-    t('account.suspended.nothing-deleted', 'Your account is suspended on this server. Nothing has been deleted.'),
+    t('account.suspended.nothing-deleted', 'Nothing has been deleted.'),
 
   /** What happens next, without a promise about when. */
   comesBack: (): string =>

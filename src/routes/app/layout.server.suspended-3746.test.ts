@@ -45,7 +45,7 @@ async function run(root: Record<string, unknown>) {
   return null;
 }
 
-const SUSPENDED_BODY = { message: 'Your account is suspended', code: 'ACCOUNT_SUSPENDED' };
+const SUSPENDED_BODY = { message: 'Your account is suspended on this server', code: 'ACCOUNT_SUSPENDED' };
 
 describe('app layout: ACCOUNT_SUSPENDED (#3746)', () => {
   it('the root layout said suspended: a 403 with the code, not the sign-in redirect', async () => {

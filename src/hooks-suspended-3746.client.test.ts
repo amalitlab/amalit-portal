@@ -17,7 +17,7 @@ const refusal = (status: number, code: string) =>
 it('answers the code and the page copy, never the server prose', async () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   const result = await handleError({ error: refusal(403, 'ACCOUNT_SUSPENDED'), status: 500, message: 'Internal Error', event: {} as never });
-  expect(result).toEqual({ message: 'Your account is suspended', code: 'ACCOUNT_SUSPENDED' });
+  expect(result).toEqual({ message: 'Your account is suspended on this server', code: 'ACCOUNT_SUSPENDED' });
 });
 
 it('another GraphQL code keeps the generic envelope and gets no code', async () => {
