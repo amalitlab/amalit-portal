@@ -129,12 +129,11 @@ describe('after an answer, the page opens the next unanswered question', () => {
 
 describe('a question page offers only the sections that apply to a question', () => {
   const tabNames = (t: HTMLElement) => [...t.querySelectorAll('[role=tab]')].map((b) => (b.textContent ?? '').trim().split(/\s/)[0]);
-  it('no Abstract, Flow, Edges or Settings; Revisions stays (its revisions take labels)', async () => {
+  it('no Abstract, Flow, Edges, Revisions or Settings (Holger, 2026-12-30)', async () => {
     serve({ ...QUESTION, tier: 'ANSWERED', state: 'OPEN', answered: false });
     const { target } = await mountPage(null);
     const names = tabNames(target);
     expect(names).toContain('Content');
-    expect(names).toContain('Revisions');
-    for (const hidden of ['Abstract', 'Flow', 'Edges', 'Settings']) expect(names).not.toContain(hidden);
+    for (const hidden of ['Abstract', 'Flow', 'Edges', 'Revisions', 'Settings']) expect(names).not.toContain(hidden);
   });
 });

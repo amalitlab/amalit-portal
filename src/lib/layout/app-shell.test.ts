@@ -8,8 +8,8 @@ describe('app shell shared with the AgentChat layout oracle', () => {
   it('preserves the three production class strings', async () => {
     const shell = await import('./app-shell');
     expect(shell.APP_SHELL_ROW).toBe('flex gap-4 px-4 py-8 sm:gap-8 sm:px-6');
-    expect(shell.appShellNavClass(null)).toBe('sticky top-8 self-start w-48 shrink-0 flex-col hidden sm:flex');
-    expect(shell.appShellNavClass(true)).toBe('sticky top-8 self-start w-48 shrink-0 flex-col flex');
+    expect(shell.appShellNavClass(null)).toBe('sticky top-[calc(var(--nav-h,3.5625rem)+0.5rem)] -mt-6 self-start w-48 shrink-0 flex-col hidden sm:flex');
+    expect(shell.appShellNavClass(true)).toBe('sticky top-[calc(var(--nav-h,3.5625rem)+0.5rem)] -mt-6 self-start w-48 shrink-0 flex-col flex');
     expect(shell.APP_SHELL_CONTENT).toBe('min-w-0 flex-1');
   });
 

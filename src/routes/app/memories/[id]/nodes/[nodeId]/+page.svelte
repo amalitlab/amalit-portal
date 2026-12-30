@@ -3166,8 +3166,9 @@
 
   type NodeTab = 'chat' | 'info' | 'content' | 'discussion' | 'abstract' | 'data' | 'properties' | 'flow' | 'children' | 'references' | 'history' | 'settings';
   // A question is authored and changed through its own actions, so the sections for writing a node by hand are not offered on it.
-  // Revisions stays: a question's revisions take labels (hrn:node:hadronmemory.com:specs:cor:dmo:140:04).
-  const QUESTION_HIDDEN_TABS = new Set<NodeTab>(['abstract', 'flow', 'references', 'settings']);
+  // Revisions too (Holger, 2026-12-30), although a question's revisions take labels (hrn:node:hadronmemory.com:specs:cor:dmo:140:04):
+  // labelling one is left to the CLI and MCP tools.
+  const QUESTION_HIDDEN_TABS = new Set<NodeTab>(['abstract', 'flow', 'references', 'history', 'settings']);
 
   // A `team-chat` node is readable two ways: as a chat (bubbles, composer) and
   // as an ordinary node. The Chat tab is the same thread the standalone

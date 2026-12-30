@@ -22,7 +22,7 @@
 </script>
 
 <!-- Always mounted: a live region that is inserted already holding its text is not reliably announced. -->
-<div bind:this={region} role="alert" data-boot-readback class="sticky top-2 z-10 max-w-3xl">
+<div bind:this={region} role="alert" data-boot-readback class="sticky top-[calc(var(--nav-h,3.5625rem)+0.5rem)] z-10 max-w-3xl">
   {#if $failed}
     <div class="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-700 shadow-sm dark:border-red-800 dark:bg-red-950 dark:text-red-300">
       <p class="min-w-0 flex-1 basis-64">{t('agent.boot.readback-failed', 'The refresh after your Approve didn’t complete, so this tab may be out of date.')}</p>

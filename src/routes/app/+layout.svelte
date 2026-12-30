@@ -63,30 +63,18 @@
      `px-6`/`gap-8` spent 80px of 375 on whitespace before the content column
      saw a single pixel. -->
 <div class={APP_SHELL_ROW}>
-  <!-- Sidebar — sticky, sized to the available height; the nav scrolls
-       internally (`flex-1 min-h-0 overflow-y-auto`) while the account block
-       stays pinned at the bottom (`shrink-0`) on long pages (#231/#245).
-
-       Height is `calc(100dvh - 8rem)`, NOT `- 4rem`. The sidebar sits BELOW
-       the top <Nav> header bar (~4rem) plus this row's 2rem top padding, so
-       at scroll 0 — before `position: sticky` engages — its top edge is ~6rem
-       down the viewport. With only 4rem subtracted, the bottom of the sidebar
-       (the account widget) landed ~2rem BELOW the viewport and was clipped
-       until the user scrolled far enough for sticky to pull it up to `top-8`
-       — exactly the "cut off until you scroll" symptom in #264. Subtracting
-       8rem clears the Nav + top padding + a bottom gap so the widget is fully
-       visible at scroll 0 (now 7.25rem: the accented panel ends a few pixels above the window's bottom edge
-       rather than ~20px, per Holger's review 2026-12-30), in the stuck state, and at every scroll between.
-       `dvh` tracks the visible viewport (mobile UI bars); the `vh` line is a
-       fallback for browsers without `dvh` support. The offset is a CSS var so
-       it's stated once (cf. --memory-browser-h in MemoryBrowser.svelte);
-       min==max height collapses to a plain `height`. -->
+  <!-- Sidebar — the shared frame (Holger, 2026-12-30): the top bar sticks (root layout, `--nav-h` is its measured height) and the
+       sidebar sticks half a rem below it, as tall as the window less the bar and half a rem top and bottom, so its account block
+       sits just above the window's bottom edge at every scroll position. This replaces the old `100dvh - 8rem` sizing, which
+       had to guess the bar's height and left a gap that grew once the page scrolled (#231/#245/#264). The nav scrolls inside
+       (`flex-1 min-h-0 overflow-y-auto`); the account block stays pinned (`shrink-0`). `dvh` tracks the visible viewport (mobile
+       UI bars); the `vh` line is the fallback. -->
   {#if menuOpen !== false}
     <!-- The sidebar is an accented panel: dark on a light page, a step lighter than the page on a dark one. The `dark` class
          makes everything inside it take its dark styles in both modes; only the panel's own background follows the page. -->
     <aside
       class={appShellNavClass(menuOpen)}
-      style="--sidebar-offset: 7.25rem; height: calc(100vh - var(--sidebar-offset)); height: calc(100dvh - var(--sidebar-offset));"
+      style="height: calc(100vh - var(--nav-h, 3.5625rem) - 1rem); height: calc(100dvh - var(--nav-h, 3.5625rem) - 1rem);"
     >
      <div class="dark flex min-h-0 flex-1 flex-col rounded-xl bg-zinc-900 p-3 text-zinc-300 shadow-lg [html.dark_&]:bg-zinc-800 [html.dark_&]:ring-1 [html.dark_&]:ring-white/10">
       <div class="mb-3 flex items-center justify-end shrink-0">
