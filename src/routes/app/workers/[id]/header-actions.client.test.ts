@@ -194,10 +194,10 @@ it('shows the retire banner only for a result keyed to this worker', () => {
     expect(statuses).not.toContain('Another worker’s reply.');
   } finally { foreign.unmount(); }
 
-  const ok = mountComponent(Page, { data: dataFor(worker()), form: { retireResult: { key: 'w-a', ok: true, message: 'Worker retired. Its name stays reserved.' } } } as never);
+  const ok = mountComponent(Page, { data: dataFor(worker()), form: { retireResult: { key: 'w-a', ok: true, message: 'Worker retired. Its name is free again.' } } } as never);
   try {
     flushSync();
-    expect(ok.target.querySelector('[role="status"]')?.textContent).toContain('Worker retired. Its name stays reserved.');
+    expect(ok.target.querySelector('[role="status"]')?.textContent).toContain('Worker retired. Its name is free again.');
   } finally { ok.unmount(); }
 
   const refused = mountComponent(Page, { data: dataFor(worker()), form: { retireResult: { key: 'w-a', ok: false, message: 'You don’t have permission to staff this App.' } } } as never);
@@ -212,18 +212,18 @@ it('shows the retire banner only for a result keyed to this worker', () => {
   // URN-spelled visit to this page.
   const urnSpelled = mountComponent(Page, {
     data: dataFor(worker(), { retireKey: 'hrn:worker:hadronmemory.com:team:w-a' }),
-    form: { retireResult: { key: 'hrn:worker:hadronmemory.com:team:w-a', ok: true, message: 'Worker retired. Its name stays reserved.' } },
+    form: { retireResult: { key: 'hrn:worker:hadronmemory.com:team:w-a', ok: true, message: 'Worker retired. Its name is free again.' } },
   } as never);
   try {
     flushSync();
-    expect(urnSpelled.target.querySelector('[role="status"]')?.textContent).toContain('Worker retired. Its name stays reserved.');
+    expect(urnSpelled.target.querySelector('[role="status"]')?.textContent).toContain('Worker retired. Its name is free again.');
   } finally { urnSpelled.unmount(); }
 });
 
 // portal#2379 (slice of portal#2344): the retire result lands in a region that was already mounted and
 // empty, a status when it worked and an alert when it was refused.
 it.each([
-  [true, 'status', 'Worker retired. Its name stays reserved.'],
+  [true, 'status', 'Worker retired. Its name is free again.'],
   [false, 'alert', 'You don’t have permission to staff this App.'],
 ] as const)('a retire result (ok=%s) lands in the %s region that was already mounted and empty', (ok, role, message) => {
   const props = reactiveProps<Record<string, unknown>>({ data: dataFor(worker()), form: null });
