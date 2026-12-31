@@ -1,5 +1,6 @@
 import { error, redirect } from '@sveltejs/kit';
 import { gqlClient } from '$lib/server/api';
+import { extractGqlErrorCode } from '$lib/gql-error';
 import { impersonationLabel } from '$lib/server/impersonation-label';
 import { signinRedirectFor } from '$lib/server/session-action-guard';
 import { PRIVATE_QUESTION_QUERY } from '$lib/server/queries';
@@ -19,6 +20,8 @@ import type { Actions, PageServerLoad } from './$types';
  *   (condition 3). A read that failed is a failure, never a missing question.
  * - The asker never answers: there is no answer action here (condition 2). Amend and withdraw are the server's to refuse after the first answer.
  */
+const MISSING = t('question.page.not-found', 'This question no longer exists, or you can no longer read it.');
+
 export const load: PageServerLoad = async ({ params, locals, url, setHeaders }) => {
   if (!locals.token) throw redirect(303, signinRedirectFor(url));
   setHeaders({ 'cache-control': 'private, no-store' });
@@ -26,12 +29,14 @@ export const load: PageServerLoad = async ({ params, locals, url, setHeaders }) 
   let read: { question: QuestionCardData | null };
   try {
     read = await gqlClient(locals.token).request<{ question: QuestionCardData | null }>(PRIVATE_QUESTION_QUERY, { ref: params.ref });
-  } catch {
+  } catch (e) {
+    // The server's own not-found, if it ever answers with the code instead of `null`, is the same 404 (condition 3).
+    if (extractGqlErrorCode(e) === 'QUESTION_NOT_FOUND') throw error(404, MISSING);
     // Not the error object: a failed read can carry what was asked for.
     console.warn('[private-question] read failed');
     return { question: null, failed: true, impersonating };
   }
-  if (!read.question) throw error(404, t('question.page.not-found', 'This question no longer exists, or you can no longer read it.'));
+  if (!read.question) throw error(404, MISSING);
   const question: QuestionCardView = { ...read.question, viewerId: locals.user?.id ?? null, impersonating: !!locals.impersonation };
   return { question, failed: false, impersonating };
 };

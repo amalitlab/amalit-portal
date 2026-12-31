@@ -15,8 +15,13 @@
 
   const question = $derived(data.question);
   const result = $derived(questionResultOf(form));
-  const changeable = $derived(!!question && question.state === 'OPEN' && !question.answered && !question.impersonating);
-  const settled = $derived(!!question && !changeable && question.state !== 'WITHDRAWN' && !question.impersonating);
+  // The asker of a private question: the one it was asked of is its only decider, so whoever is not a decider here is the asker. An
+  // ordinary question, or a decider who opens this page, gets the card and no change form.
+  const asker = $derived(!!question && question.private && !question.viewerIsDecider);
+  const changeable = $derived(asker && question!.state === 'OPEN' && !question!.answered && !question!.impersonating);
+  const settled = $derived(asker && question!.answered && !question!.impersonating);
+  const askedOf = $derived(question?.effectiveAssignee ?? question?.assignee ?? null);
+  const askedOfName = $derived(askedOf ? (askedOf.name ?? askedOf.handle ?? '') : '');
   const field = 'pointer-coarse:min-h-11 focus-visible:ring-2 focus-visible:ring-sky-500 w-full rounded border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900';
   const btn = 'pointer-coarse:min-h-11 focus-visible:ring-2 focus-visible:ring-sky-500 rounded border border-zinc-300 px-2 py-1 text-xs text-zinc-700 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800';
 </script>
@@ -26,12 +31,17 @@
 <div class="space-y-4">
   {#if data.failed || !question}
     <div role="alert" class="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
-      {t('question.page.load-failed', 'Couldn’t load this question. This is a loading failure, not a missing question. Reload to try again.')}
+      {t('question.page.load-failed', 'Couldn’t load this question. Reload to try again.')}
     </div>
   {:else}
     <h1 class="break-words text-xl font-bold text-zinc-900 dark:text-white">{question.title}</h1>
 
-    <QuestionCard {question} canAct={false} asker={true} {result} actionRef={question.id} />
+    <p class="text-sm text-zinc-600 dark:text-zinc-400"><a href="/app/questions" class="text-indigo-600 hover:underline dark:text-indigo-300">{t('question.page.back', 'Waiting on me')}</a></p>
+    {#if asker && askedOfName}
+      <p data-testid="question-private-note" class="text-sm text-zinc-600 dark:text-zinc-400">{t('question.page.private-note', 'Only you and {name} can read this question.', { name: askedOfName })}</p>
+    {/if}
+
+    <QuestionCard {question} canAct={false} {asker} {result} actionRef={question.id} />
 
     {#if changeable}
       <details data-testid="question-amend" class="rounded-lg border border-zinc-200 p-3 sm:p-4 dark:border-zinc-800">
