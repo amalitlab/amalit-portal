@@ -444,7 +444,7 @@ describe('account deleteAccount action: a passkey is asked for (portal#3312, had
   });
 });
 
-// portal#3766 (amalit-server#9719 / #9724, cor:aut:020:03): with both passkey switches on, a person with no live passkey who deletes
+// portal#3766 (amalit-server#9719 / #9724, hrn:node:hadronmemory.com:specs:cor:aut:020:03): with both passkey switches on, a person with no live passkey who deletes
 // their own account on a fresh sign-in is deleted IN the call: `deleteUser` answers `true`, nothing is staged, and nobody is asked to
 // register a passkey. The portal holds no switch and no passkey count, so the action must treat that answer as any direct success.
 describe('account deleteAccount action: the server deletes a person with no passkey in the call (portal#3766)', () => {
