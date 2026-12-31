@@ -172,8 +172,13 @@
     <p role="alert" class="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
       {asked.error}
       {#if asked.code === 'QUESTION_NO_DECIDERS'}
-        <!-- The App's own place for its deciders (portal#3756) is not built yet: the App's page, where its managers are. -->
-        <a data-testid="question-ask-deciders" href={appHref} class="font-medium underline">{t('app.questions.ask.open-app', 'Go to the App')}</a>
+        {#if manages}
+          <!-- portal#3756: a manager sets the App's deciders on this page; the link opens that form. -->
+          <a data-testid="question-ask-deciders" href="#app-deciders" onclick={() => (changing = true)} class="font-medium underline">{t('app.questions.ask.choose-deciders', 'Choose who decides')}</a>
+        {:else}
+          <!-- Anyone else cannot change them: the App's page, where its managers are. -->
+          <a data-testid="question-ask-deciders" href={appHref} class="font-medium underline">{t('app.questions.ask.open-app', 'Go to the App')}</a>
+        {/if}
       {:else if asked.code === 'QUESTION_LOG_AMBIGUOUS' && !askChoices && asked.memoryId}
         <!-- #3768 BLIND: the server named logs but none usable, so there is nothing to choose here: the shared memory holds them. -->
         <a data-testid="question-ask-memory" href={`/app/memories/${encodeURIComponent(asked.memoryId)}`} class="font-medium underline">{t('app.questions.ask.open-memory', 'Open the shared memory')}</a>
@@ -379,7 +384,7 @@
   {/if}
 
   {#if read?.kind !== 'not-participant' && appDeciders}
-    <section data-testid="app-deciders" aria-labelledby="app-deciders-title" class="space-y-2 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+    <section id="app-deciders" data-testid="app-deciders" aria-labelledby="app-deciders-title" class="space-y-2 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
       <h2 id="app-deciders-title" class="text-base font-semibold text-zinc-900 dark:text-white">{t('app.questions.deciders.title', 'Default deciders')}</h2>
       {#if appDeciders.kind === 'failed'}
         <p role="alert" class="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-300">{t('app.questions.deciders.load-failed', 'Couldn’t load the default deciders. Reload to try again.')}</p>
