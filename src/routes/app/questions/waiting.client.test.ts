@@ -100,6 +100,16 @@ describe('states', () => {
     expect(text(m)).not.toContain('Nothing is waiting');
     expect(m.target.querySelector('table')).toBeNull();
   });
+  it('in the others list a log too large to filter says nothing is shown, and does not speak of what waits on you (#3793)', async () => {
+    const m = await mount({ kind: 'too-large' }, { others: true });
+    const note = m.target.querySelector('[data-testid=waiting-too-large]')!.textContent!;
+    expect(note).toBe('Too many questions to list. Nothing is shown, which does not mean nothing is assigned to others.');
+    expect(note).not.toContain('waiting on you');
+  });
+  it('in the waiting list the too-large words are unchanged', async () => {
+    const m = await mount({ kind: 'too-large' });
+    expect(m.target.querySelector('[data-testid=waiting-too-large]')!.textContent).toBe('Too many questions to list. Nothing is shown, which does not mean nothing is waiting on you.');
+  });
   it('a failed read is an alert, never an empty list', async () => {
     const m = await mount({ kind: 'failed' });
     expect(m.target.querySelector('[role=alert]')!.textContent).toContain('Couldn’t load');
