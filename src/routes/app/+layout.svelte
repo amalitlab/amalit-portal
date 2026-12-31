@@ -64,7 +64,7 @@
      saw a single pixel. -->
 <div class={APP_SHELL_ROW}>
   <!-- Sidebar — the shared frame (Holger, 2026-12-30): the top bar sticks (root layout, `--nav-h` is its measured height) and the
-       sidebar sticks half a rem below it, as tall as the window less the bar and half a rem top and bottom, so its account block
+       sidebar sticks directly below it, as tall as the window less the bar and half a rem at the bottom, so its account block
        sits just above the window's bottom edge at every scroll position. This replaces the old `100dvh - 8rem` sizing, which
        had to guess the bar's height and left a gap that grew once the page scrolled (#231/#245/#264). The nav scrolls inside
        (`flex-1 min-h-0 overflow-y-auto`); the account block stays pinned (`shrink-0`). `dvh` tracks the visible viewport (mobile
@@ -75,7 +75,7 @@
          Square, flush with the window's left edge (Holger, 2026-12-30). -->
     <aside
       class={appShellNavClass(menuOpen)}
-      style="height: calc(100vh - var(--nav-h, 3.5625rem) - 1rem); height: calc(100dvh - var(--nav-h, 3.5625rem) - 1rem);"
+      style="height: calc(100vh - var(--nav-h, 3.5625rem) - 0.5rem); height: calc(100dvh - var(--nav-h, 3.5625rem) - 0.5rem);"
     >
      <div class="dark flex min-h-0 flex-1 flex-col bg-zinc-900 p-3 text-zinc-300 shadow-lg [html.dark_&]:bg-zinc-800 [html.dark_&]:ring-1 [html.dark_&]:ring-white/10">
       <div class="mb-3 flex items-center justify-end shrink-0">
@@ -97,27 +97,6 @@
           {item.label}
         </a>
       {/each}
-      <!-- #327: active-org block moved up here (under the nav items). The org
-           name is static; the OrgSwitcher renders a "Switch" button beside it,
-           only when the user belongs to more than one org. -->
-      {#if !data.isConsumerMode && data.activeOrg}
-        <hr class="mt-2 mb-0 border-white/10" />
-        <div class="px-3 pb-2 pt-1 text-[10px] font-semibold uppercase leading-none tracking-wider text-zinc-400 dark:text-zinc-500">
-          {t('app.layout.organization-section', 'Organization')}
-        </div>
-        <div class="px-3 py-1.5">
-          <a
-            href={`/app/orgs/${data.activeOrg.id}`}
-            class="block truncate text-sm font-medium text-zinc-700 transition hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-white"
-            data-testid="active-org-name"
-          >{data.activeOrg.name}</a>
-          {#if data.navOrgs.length > 1}
-            <div class="mt-1.5">
-              <OrgSwitcher activeOrg={data.activeOrg} orgs={data.navOrgs} />
-            </div>
-          {/if}
-        </div>
-      {/if}
     </nav>
       <!-- User avatar + name + active-org pinned to bottom. #264: the org
            name (and switcher, when present) sits directly below the user's
@@ -128,9 +107,28 @@
            The "Signed in as" label sits on its own row ABOVE the avatar/name
            row, so the avatar aligns with the name intrinsically (`items-center`)
            — no magic margin that would misalign if the localized label wraps. -->
-      <!-- #327: bottom block is now just the avatar + user name, linking to the
-           account page. The active-org line moved up under the nav items. -->
+      <!-- #327: the avatar + user name link to the account page; the active-org block sits above them (Holger, 2026-12-30). -->
       <div class="shrink-0 pt-4">
+        <!-- #327: the org name is static; the OrgSwitcher renders a "Switch" button beside it, only when the user belongs to
+             more than one org. Holger, 2026-12-30: the block sits in the pinned bottom block, directly above User Account. -->
+        {#if !data.isConsumerMode && data.activeOrg}
+          <hr class="mb-0 border-white/10" />
+          <div class="px-3 pb-2 pt-1 text-[10px] font-semibold uppercase leading-none tracking-wider text-zinc-400 dark:text-zinc-500">
+            {t('app.layout.organization-section', 'Organization')}
+          </div>
+          <div class="px-3 py-1.5">
+            <a
+              href={`/app/orgs/${data.activeOrg.id}`}
+              class="block truncate text-sm font-medium text-zinc-700 transition hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-white"
+              data-testid="active-org-name"
+            >{data.activeOrg.name}</a>
+            {#if data.navOrgs.length > 1}
+              <div class="mt-1.5">
+                <OrgSwitcher activeOrg={data.activeOrg} orgs={data.navOrgs} />
+              </div>
+            {/if}
+          </div>
+        {/if}
         <hr class="mb-0 border-white/10" />
         <div class="px-3 pb-2 pt-1 text-[10px] font-semibold uppercase leading-none tracking-wider text-zinc-400 dark:text-zinc-500">
           {t('app.layout.user-account-section', 'User Account')}
