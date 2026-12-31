@@ -49,13 +49,13 @@ const asks = () => request.mock.calls.filter((c) => c[0] === ASK_QUESTION_MUTATI
 const mutations = () => request.mock.calls.filter((c) => /^\s*mutation\b/.test(String(c[0])));
 const outcome = async (p: Promise<unknown>): Promise<{ returned?: any; thrown?: any }> => p.then((v) => ({ returned: v as any }), (e) => ({ thrown: e as any }));
 
-async function loadPage(locals: Record<string, unknown> = {}) {
+async function loadPage(locals: Record<string, unknown> = {}, search = '') {
   const { load } = await import('./+page.server');
   return (await load({
     params: { appId: 'app-1' },
     parent: async () => ({}),
     locals: { token: 'tok', user: { id: 'u1', name: 'Ada' }, impersonation: null, ...locals },
-    url: new URL('http://localhost/app/apps/app-1/questions'),
+    url: new URL(`http://localhost/app/apps/app-1/questions${search}`),
   } as never)) as Record<string, any>;
 }
 
@@ -106,12 +106,12 @@ describe('what the ask sends (condition 2)', () => {
     const r = await outcome(ask({ title: 'Ship on Friday?', background: 'The release is ready.' }));
     expect(asks()).toHaveLength(1);
     expect(asks()[0][1]).toEqual({ appRef: 'app-1', input: { title: 'Ship on Friday?', background: 'The release is ready.' } });
-    expect(r.thrown).toMatchObject({ status: 303, location: '/app/apps/app-1/questions' });
+    expect(r.thrown).toMatchObject({ status: 303, location: '/app/apps/app-1/questions?asked=1' });
   });
 
   it('keeps the view the person was on when it goes back (condition 5)', async () => {
     const r = await outcome(ask({ title: 'Ship?' }, {}, '?status=all&assignee=all'));
-    expect(r.thrown).toMatchObject({ status: 303, location: '/app/apps/app-1/questions?status=all&assignee=all' });
+    expect(r.thrown).toMatchObject({ status: 303, location: '/app/apps/app-1/questions?status=all&assignee=all&asked=1' });
   });
 
   it('asks in the chosen log by its URN in the shared memory: logRef only, never appRef', async () => {
@@ -163,14 +163,19 @@ describe('what the ask sends (condition 2)', () => {
 });
 
 describe('the server’s refusal, in words (conditions 3 and 4)', () => {
-  it.each(['QUESTION_FORBIDDEN', 'QUESTION_NO_DECIDERS', 'QUESTION_APP_NO_SHARED_MEMORY', 'QUESTION_LOG_EXISTS', 'QUESTION_LOG_NOT_FOUND'])(
+  // #3793: each expected text is written out here, so a change to the portal's own words fails this test rather than following it.
+  it.each([
+    ['QUESTION_FORBIDDEN', 403, 'You need write access to the App’s shared memory to ask here.'],
+    ['QUESTION_NO_DECIDERS', 409, 'No one is chosen to decide this App’s questions, and the App has no owner who could. A manager of the App must choose who decides first.'],
+    ['QUESTION_APP_NO_SHARED_MEMORY', 409, 'This App has no shared memory to hold its questions. A manager of the App must give it one first.'],
+    ['QUESTION_LOG_EXISTS', 409, 'The place for the App’s question log in its shared memory is already taken, so the first question cannot start one there. A manager of that memory must clear it first.'],
+    ['QUESTION_LOG_NOT_FOUND', 404, 'That couldn’t be found, or you can no longer read it.'],
+  ])(
     '%s is shown in the portal’s own words, with the values kept',
-    async (code) => {
+    async (code, status, text) => {
       s.askError = gqlError(code);
       const r = await outcome(ask({ title: 'Ship?', background: 'Why' }));
-      const known = askRefusal(code)!;
-      expect(known).not.toBeNull();
-      expect(r.returned).toMatchObject({ status: known.status, data: { ask: { error: known.text, code, values: { title: 'Ship?', background: 'Why' } } } });
+      expect(r.returned).toMatchObject({ status, data: { ask: { error: text, code, values: { title: 'Ship?', background: 'Why' } } } });
     },
   );
 
@@ -201,5 +206,29 @@ describe('the server’s refusal, in words (conditions 3 and 4)', () => {
     const r = await outcome(ask({ title: 'Ship?' }));
     expect(r.returned.status).toBe(500);
     expect(r.returned.data.ask.error).not.toContain('SOMETHING_NEW');
+  });
+});
+
+describe('#3793 item 4: what the ask answers in words', () => {
+  it('over-long Details has its own message, not the title’s, and keeps what was typed', async () => {
+    const background = 'x'.repeat(20_001);
+    const r = await outcome(ask({ title: 'Ship?', background }));
+    expect(asks()).toHaveLength(0);
+    expect(r.returned).toMatchObject({ status: 400, data: { ask: { error: 'The details are too long. Write at most 20,000 characters.', values: { title: 'Ship?', background } } } });
+  });
+  it('a title over 300 characters or with a line break keeps the title’s message', async () => {
+    for (const title of ['x'.repeat(301), 'one\ntwo']) {
+      const r = await outcome(ask({ title }));
+      expect(r.returned).toMatchObject({ status: 400, data: { ask: { error: 'Write the question on one line, in at most 300 characters.' } } });
+    }
+  });
+  it('a title and Details both too long names the title first', async () => {
+    const r = await outcome(ask({ title: 'x'.repeat(301), background: 'y'.repeat(20_001) }));
+    expect(r.returned.data.ask.error).toBe('Write the question on one line, in at most 300 characters.');
+  });
+  it('the page after a successful ask says so: the loader reads asked=1 as justAsked, and only that', async () => {
+    expect((await loadPage({}, '?asked=1')).justAsked).toBe(true);
+    expect((await loadPage()).justAsked).toBe(false);
+    expect((await loadPage({}, '?asked=2')).justAsked).toBe(false);
   });
 });

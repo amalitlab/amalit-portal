@@ -269,3 +269,47 @@ describe('a refusal is unchanged by the view query', () => {
     expect(r.returned.data.createLog.values).toEqual({ memoryId: 'm1', deciders: ['u1'] });
   });
 });
+
+describe('#3793 items 7 and 8: a failed read, in each shape it can take', () => {
+  const FAILS: [string, unknown][] = [
+    ['a network error', new Error('boom')],
+    ['a GraphQL error with a typed code', gqlError('FORBIDDEN')],
+    ['an App the server does not know', gqlError('APP_NOT_FOUND')],
+    ['a rejection that is not an Error', 'down'],
+    ['a rejection with nothing in it', undefined],
+  ];
+  const failing = (e: unknown) => {
+    const base = request.getMockImplementation()!;
+    request.mockImplementation(async (q: string, v: unknown) => { if (q === APP_QUESTION_DECIDERS_QUERY) throw e; return base(q, v); });
+  };
+  it.each(FAILS)('the read after %s is `failed`, never an empty list', async (_n, e) => {
+    const { readAppQuestionDeciders } = await import('$lib/server/app-question-deciders');
+    expect(await readAppQuestionDeciders({ request: async () => { throw e; } } as never, 'app-1')).toEqual({ kind: 'failed' });
+  });
+  it.each(FAILS)('a form with no deciders is a could-not-load after %s, and sends no create', async (_n, e) => {
+    failing(e);
+    const r = await submit({ memoryId: 'm1' });
+    expect(r).toMatchObject({ status: 503, data: { createLog: { error: 'Couldn’t load the App’s default deciders. Reload to try again.' } } });
+    expect(creates()).toHaveLength(0);
+  });
+  it('a form that went out while the page could not read the list, and the list now reads as none: says reload, and sends no create', async () => {
+    const r = await submit({ memoryId: 'm1', decidersUnread: '1' });
+    expect(r).toMatchObject({ status: 409, data: { createLog: { error: 'The page couldn’t load the App’s default deciders when it opened. Reload the page, then choose who decides.', values: { memoryId: 'm1' } } } });
+    expect(creates()).toHaveLength(0);
+  });
+  it('the same form with deciders named goes on with them', async () => {
+    await expect(submit({ memoryId: 'm1', decidersUnread: '1', deciders: ['u1'] })).rejects.toMatchObject({ status: 303 });
+    expect(creates()[0][1]).toMatchObject({ defaultDeciders: ['u1'] });
+  });
+  it('a form that never held the marker, with no one chosen, is still "choose at least one person"', async () => {
+    const r = await submit({ memoryId: 'm1' });
+    expect(r).toMatchObject({ status: 400, data: { createLog: { error: 'Choose a memory and at least one person who decides.' } } });
+  });
+  it('QUESTION_NO_DECIDERS after a failed read and no list: the form named deciders, the server still refuses, and the person is told in words', async () => {
+    failing(new Error('boom'));
+    createError = gqlError('QUESTION_NO_DECIDERS');
+    const r = await submit({ memoryId: 'm1', deciders: ['u1'] });
+    expect(creates()).toHaveLength(1);
+    expect(r).toMatchObject({ status: 409, data: { createLog: { error: 'No one is chosen to decide this App’s questions. Choose at least one person, or ask a manager of the App to choose who decides.', values: { memoryId: 'm1', deciders: ['u1'] } } } });
+  });
+});

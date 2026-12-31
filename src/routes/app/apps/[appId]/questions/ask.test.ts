@@ -49,22 +49,22 @@ describe('askOffered: the form is for whoever can write the App’s shared memor
   const row = (viewerCanWrite: boolean) => ({ memoryId: 'm1', viewerCanWrite });
 
   it('offered when the scope says the viewer can write the shared memory', () => {
-    expect(askOffered(shared, [row(true)])).toBe(true);
+    expect(askOffered({ kind: 'ok', memory: shared }, [row(true)])).toBe(true);
   });
   it('not offered when the scope says they cannot', () => {
-    expect(askOffered(shared, [row(false)])).toBe(false);
+    expect(askOffered({ kind: 'ok', memory: shared }, [row(false)])).toBe(false);
   });
   it('not offered when the shared memory is not in their scope at all', () => {
-    expect(askOffered(shared, [{ memoryId: 'other', viewerCanWrite: true }])).toBe(false);
+    expect(askOffered({ kind: 'ok', memory: shared }, [{ memoryId: 'other', viewerCanWrite: true }])).toBe(false);
   });
   it('not offered when the App has no shared memory the viewer can read', () => {
-    expect(askOffered(null, [row(true)])).toBe(false);
+    expect(askOffered({ kind: 'ok', memory: null }, [row(true)])).toBe(false);
   });
   it('offered when the scope could not be read: the server’s refusal is the gate, and says so in words', () => {
-    expect(askOffered(shared, null)).toBe(true);
+    expect(askOffered({ kind: 'ok', memory: shared }, null)).toBe(true);
   });
   it('offered when the shared memory read failed: a failed read is not “no shared memory”', () => {
-    expect(askOffered('failed', [row(false)])).toBe(true);
+    expect(askOffered({ kind: 'failed' }, [row(false)])).toBe(true);
   });
 });
 

@@ -15,7 +15,10 @@ export type AskMemory = { id: string; urn: string; name: string };
 export type AskFields = { title: string; background: string | null; logLoc: string | null };
 /** What the form hands back after a refusal: exactly what was typed, so nothing is lost. */
 export type AskValues = { title: string; background: string };
-export type AskParse = { ok: true; value: AskFields } | { ok: false; values: AskValues };
+/** `field` names what is wrong, the title first, so the refusal can say which (#3793). */
+export type AskParse = { ok: true; value: AskFields } | { ok: false; values: AskValues; field: 'title' | 'background' };
+/** The shared memory read, as a tagged answer: `memory: null` is the server saying there is none, `failed` is no answer at all (#3793). */
+export type AskMemoryRead = { kind: 'ok'; memory: AskMemory | null } | { kind: 'failed' };
 /** One log the server named in QUESTION_LOG_AMBIGUOUS. `urn` is its address in the App's shared memory, the one the re-ask sends, or null
  * when the shared memory could not be read. */
 export type AskChoice = { loc: string; name: string; urn: string | null };
@@ -32,9 +35,9 @@ export function parseAskForm(form: FormData): AskParse {
   const values = { title: rawTitle, background: rawBackground };
   const title = rawTitle.trim();
   // The server takes a title of one line; a pasted line break is refused here, in the same words, rather than by the server.
-  if (title === '' || /[\r\n]/.test(title) || chars(title) > ASK_TITLE_MAX) return { ok: false, values };
+  if (title === '' || /[\r\n]/.test(title) || chars(title) > ASK_TITLE_MAX) return { ok: false, values, field: 'title' };
   const background = rawBackground.trim();
-  if (chars(background) > ASK_BACKGROUND_MAX) return { ok: false, values };
+  if (chars(background) > ASK_BACKGROUND_MAX) return { ok: false, values, field: 'background' };
   const logLoc = field(form, 'logLoc').trim();
   return { ok: true, value: { title, background: background === '' ? null : background, logLoc: logLoc === '' ? null : logLoc } };
 }
@@ -44,13 +47,15 @@ export function parseAskForm(form: FormData): AskParse {
  * server's refusal stays the gate: with the scope or the shared memory unreadable the form is offered, and a refusal says why in words.
  */
 export function askOffered(
-  shared: AskMemory | null | 'failed',
+  shared: AskMemoryRead,
   scope: readonly { memoryId: string; viewerCanWrite: boolean }[] | null,
 ): boolean {
-  if (shared === null) return false;
   // A read that failed is not "no shared memory" (hrn:node:hadronmemory.com:hadron-portal:review:no-silent-loader-catch): offer the form.
-  if (shared === 'failed' || scope === null) return true;
-  return scope.some((m) => m.memoryId === shared.id && m.viewerCanWrite === true);
+  if (shared.kind === 'failed') return true;
+  const memory = shared.memory;
+  if (memory === null) return false;
+  if (scope === null) return true;
+  return scope.some((m) => m.memoryId === memory.id && m.viewerCanWrite === true);
 }
 
 /** A loc as the server names one: segments without spaces, joined by single colons. No `::`, so nothing reads as another memory. */
