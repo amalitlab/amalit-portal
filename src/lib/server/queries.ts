@@ -7277,9 +7277,30 @@ export const APP_QUESTION_LOGS_QUERY = /* GraphQL */ `
   }
 `;
 
+// portal#3756 (amalit-server#9655, #9576 part A): the App's ONE list of default question deciders, and whether the viewer manages
+// the App (the control is for managers; the server's refusal is the gate). `appQuestionDeciders` is null until a manager chooses.
+export const APP_QUESTION_DECIDERS_QUERY = /* GraphQL */ `
+  query AppQuestionDeciders($appRef: ID!, $ref: ID!) {
+    appQuestionDeciders(appRef: $appRef) { appId deciderIds deciders { id handle name urn } }
+    app(ref: $ref) { id viewerManages }
+  }
+`;
+
+export const SET_APP_QUESTION_DECIDERS_MUTATION = /* GraphQL */ `
+  mutation SetAppQuestionDeciders($appRef: ID!, $deciders: [ID!]!, $reason: String!) {
+    setAppQuestionDeciders(appRef: $appRef, deciders: $deciders, reason: $reason) { appId deciderIds }
+  }
+`;
+
+export const RENAME_QUESTION_LOG_MUTATION = /* GraphQL */ `
+  mutation RenameQuestionLog($logRef: ID!, $name: String!, $reason: String!, $expectedRevision: Int!) {
+    renameQuestionLog(logRef: $logRef, name: $name, reason: $reason, expectedRevision: $expectedRevision) { id name revSeq }
+  }
+`;
+
 // portal#2237 (Questions P4): set up an App's question log. The portal sends no `prefix`: the server's default applies.
 export const CREATE_QUESTION_LOG_MUTATION = /* GraphQL */ `
-  mutation CreateQuestionLog($memoryRef: ID!, $loc: String!, $name: String, $defaultDeciders: [ID!]!) {
+  mutation CreateQuestionLog($memoryRef: ID!, $loc: String!, $name: String, $defaultDeciders: [ID!]) {
     createQuestionLog(memoryRef: $memoryRef, loc: $loc, name: $name, defaultDeciders: $defaultDeciders) { id urn name prefix }
   }
 `;
