@@ -39,7 +39,7 @@ import { chatAuthorName, chatPostTarget, chatRootLocForMessage, chatSortKey, cha
 import { isCanonicalNodeType } from '$lib/node-types';
 import { outputFromNodeData, rowsFromNodeData, rowsToSpec } from '$lib/flow/extraction';
 import { t } from '$lib/i18n/t';
-import { answerQuestionAction, loadQuestion, retractQuestionAnswerAction, withdrawQuestionAction } from '$lib/server/questions';
+import { answerQuestionAction, loadQuestion, loadQuestionNav, retractQuestionAnswerAction, withdrawQuestionAction } from '$lib/server/questions';
 import type { MemoryNode, NodeEdgeRemoval, NodeRevision } from '$lib/types';
 import type { EdgeOutcome } from '$lib/edge-delta';
 import { readChildrenPage, type ChildRow } from '$lib/server/node-children';
@@ -609,10 +609,14 @@ export const load: PageServerLoad = async ({ params, locals, parent, url }) => {
   // portal#2234: a question node's card is read from its structured fields; a
   // failed read is reported as such, never as an empty card.
   const question = node.role === 'question' ? await loadQuestion(gqlClient(locals.token), node.id, { id: locals.user?.id ?? null, impersonating: locals.impersonation != null }) : null;
+  // The log is the question's parent node (its loc minus the code); Previous / Next walk the log's questions.
+  const questionLogId = node.role === 'question' ? ancestorByLoc.get(node.loc.split(':').slice(0, -1).join(':'))?.id ?? null : null;
+  const questionNav = questionLogId ? await loadQuestionNav(gqlClient(locals.token), questionLogId, node.id) : null;
 
   return {
     node,
     question,
+    questionNav,
     isChat,
     isChatMessage,
     openChat,

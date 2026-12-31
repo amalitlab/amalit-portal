@@ -73,6 +73,14 @@ export function normalizeViewName(name: string): string {
 }
 
 /**
+ * The remembered active id meaning "the built-in arrangement, chosen on purpose".
+ * Distinct from `null` (nothing chosen), which falls back to the saved default:
+ * without it, picking the "All" tab would not survive a reload whenever a saved
+ * view is the default (Holger, 2026-12-31: no way back to the default view).
+ */
+export const BUILT_IN_VIEW_ID = '__built-in__';
+
+/**
  * Pure resolution of which view to apply on open: remembered active → default →
  * none (built-in). Pure (no runes) so it is unit-testable directly.
  */
@@ -80,6 +88,8 @@ export function resolveInitialView(
   views: SavedViewRecord[],
   storedActiveId: string | null,
 ): SavedViewRecord | null {
+  // The user picked the built-in "All" tab last: it wins over a saved default.
+  if (storedActiveId === BUILT_IN_VIEW_ID) return null;
   return (
     (storedActiveId ? views.find((v) => v.id === storedActiveId) : undefined) ??
     views.find((v) => v.isDefault) ??

@@ -5,7 +5,10 @@
 
   #342: a secondary tab row splits the view into "Org Memories" (org +
   private/personal + system memories, in the grid) and "Subscriptions" (the
-  memories this org subscribes to, plus the subscribe form). #341: Storage,
+  memories this org subscribes to, plus the subscribe form). Holger,
+  2026-12-30: "My memories" moved in here: the caller's own org-less memories
+  join Personal, and "Shared with me" is a tab of its own. Every memory list
+  has a Type column (the memory's class) and a Type filter a saved view keeps. #341: Storage,
   Branch and Last-synced are hidden in the default column view (still
   toggleable via the column menu).
 -->
@@ -25,6 +28,9 @@
   import Urn from '$lib/components/Urn.svelte';
   import NodeActionsMenu from '$lib/components/NodeActionsMenu.svelte';
   import SelectMemory from '$lib/components/SelectMemory.svelte';
+  import ColumnValueFilter from '$lib/components/table/ColumnValueFilter.svelte';
+  import SharedWithMeList from '$lib/components/SharedWithMeList.svelte';
+  import { memoryClassLabel } from '$lib/memory-class-label';
   import { submittedForm } from '$lib/forms/submitted-form';
   import { t } from '$lib/i18n/t';
   import type { PageData, ActionData } from './$types';
@@ -51,7 +57,7 @@
   // Subscriptions. Personal Memories (to the left of Org Memories) was split out
   // now that memories can be owned by users directly. The initial tab honors the
   // loader's ?tab= hint (the create flow deep-links back to 'personal').
-  let subTab = $state<'personal' | 'org' | 'subscriptions'>(untrack(() => data.initialTab));
+  let subTab = $state<'personal' | 'org' | 'shared' | 'subscriptions'>(untrack(() => data.initialTab));
   const subscriptions = $derived(org.subscriptions ?? []);
 
   // Subscribe form: the memory <select> is replaced by the SelectMemory modal
@@ -164,6 +170,13 @@
     }
   });
 
+  // A Leave result (an error, or the no-JS confirm step) belongs to the "Shared with me" tab.
+  $effect(() => {
+    if (form && ('leaveError' in form || 'pendingLeaveId' in form)) {
+      subTab = 'shared';
+    }
+  });
+
   function setDeleteMemory(id: string) {
     deleteForm.update((current) => ({ ...current, id }), { taint: false });
   }
@@ -193,7 +206,7 @@
   }
 
   // 'personal' = the user-owned section (spans the personal + private memory
-  // classes); the class itself is carried in `badge` (Personal vs Private).
+  // classes); the class itself is carried in `kind` (Personal vs Private).
   type Section = 'org' | 'personal' | 'system';
 
   interface MemoryRow {
@@ -203,43 +216,16 @@
     section: Section;
     /** hadron-server#5688: the server's per-row answer; null (could not tell) still offers Delete. Only org rows carry it. */
     canDelete?: boolean | null;
-    /** Badge text: visibility (org), Personal/Private class, or system — the
-     *  colored chip that rendered per-section in the old card layout. */
-    badge: string;
+    /** The memory's class (knowledge, personal, private, system, …): the Type column and its filter. */
+    kind: string;
+    /** Visibility (PUBLIC, PRIVATE, …): its own column on the org grid, once the Type chip. */
+    visibility: string;
     storage: string | null; // git-backed / DB-only (org rows only)
     branch: string | null;
     lastSyncedAt: string | null;
-    // #397: spec-033 vector-index status, surfaced as a column. embeddingSource
-    // is only meaningful while the index is enabled.
-    vectorIndexEnabled: boolean;
-    embeddingSource: string | null;
-    /** Sortable/filterable summary of the two fields above. */
-    vectorIndex: string;
   }
 
-  // #397: human label for the spec-033 EmbeddingSource enum.
-  function embeddingSourceLabel(source: string | null): string {
-    switch (source) {
-      case 'abstract':
-        return t('org-memories.vector-index.source.abstract', 'Abstract');
-      case 'contentChunks':
-        return t('org-memories.vector-index.source.content-chunks', 'Content chunks');
-      case 'both':
-        return t('org-memories.vector-index.source.both', 'Abstract + content');
-      default:
-        return source ?? '';
-    }
-  }
-
-  // #397: summary string for sorting/global filtering on the vector-index column.
-  // Mirror the settings page: a null embeddingSource means the 'abstract' default
-  // while the index is enabled, so it gets a source label rather than rendering bare.
-  function vectorIndexSummary(enabled?: boolean | null, source?: string | null): string {
-    if (!enabled) return t('org-memories.vector-index.off', 'Off');
-    const label = embeddingSourceLabel(source ?? 'abstract');
-    const on = t('org-memories.vector-index.on', 'Enabled');
-    return label ? `${on} · ${label}` : on;
-  }
+  // Holger, 2026-12-30: no Vector index column on these lists (#397 had added it); a memory's settings page shows it.
 
   // #342: subscribed memories moved to their own sub-tab. #555: private/personal
   // memories moved to the "Personal Memories" tab, so the org grid now carries
@@ -251,26 +237,22 @@
       urn: g.urn,
       section: 'org' as const,
       canDelete: g.canDelete ?? null,
-      badge: g.visibility ?? '—',
+      kind: g.class ?? '',
+      visibility: g.visibility ?? '',
       storage: g.source ? 'git-backed' : 'DB-only',
       branch: g.readBranch,
       lastSyncedAt: g.lastSyncedAt,
-      vectorIndexEnabled: g.vectorIndexEnabled ?? false,
-      embeddingSource: g.embeddingSource ?? null,
-      vectorIndex: vectorIndexSummary(g.vectorIndexEnabled, g.embeddingSource),
     })),
     ...(data.systemMemories ?? []).map((g) => ({
       id: g.id,
       name: g.name,
       urn: g.urn,
       section: 'system' as const,
-      badge: 'system',
+      kind: g.class ?? 'system',
+      visibility: g.visibility ?? '',
       storage: null,
       branch: null,
       lastSyncedAt: null,
-      vectorIndexEnabled: g.vectorIndexEnabled ?? false,
-      embeddingSource: g.embeddingSource ?? null,
-      vectorIndex: vectorIndexSummary(g.vectorIndexEnabled, g.embeddingSource),
     })),
   ]);
 
@@ -282,26 +264,20 @@
       name: g.name,
       urn: g.urn,
       section: 'personal' as const,
-      // #2140: the caller's own org-less system memory lands here too.
-      badge: g.class === 'private' ? 'Private' : g.class === 'system' ? 'System' : 'Personal',
+      // #2140: the caller's own org-less system memory lands here too, and (Holger, 2026-12-30) every org-less memory
+      // the caller owns, whatever its class.
+      kind: g.class ?? '',
+      visibility: g.visibility ?? '',
       storage: null,
       branch: null,
       lastSyncedAt: null,
-      vectorIndexEnabled: g.vectorIndexEnabled ?? false,
-      embeddingSource: g.embeddingSource ?? null,
-      vectorIndex: vectorIndexSummary(g.vectorIndexEnabled, g.embeddingSource),
     })),
   );
 
-  // Badge chip colors — preserves the per-section palette of the old card
-  // layout (visibility green/zinc, personal amber, system purple).
-  function badgeClass(row: MemoryRow): string {
-    if (row.section === 'personal') return 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-300';
-    if (row.section === 'system') return 'bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300';
-    return row.badge === 'PUBLIC'
-      ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300'
-      : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400';
-  }
+  // Chip colors keep the old card layout's palette: the Type chip amber for the owner-only classes and purple for
+  // system, the Visibility chip green for PUBLIC. Written as literal ternaries in the markup, so the amber guard
+  // (scripts/amber-guard) can read every class they can produce.
+  const isOwnerOnlyClass = (kind: string) => kind === 'personal' || kind === 'private';
 
   // Epoch milliseconds (or null when absent/unparseable) so the Last-synced column
   // sorts by instant rather than by the raw wire string. The `DateTime` scalar only
@@ -325,8 +301,8 @@
   const columns: PortalColumnDef<MemoryRow>[] = [
     { accessorKey: 'name', header: t('org-memories.column.name', 'Name'), enableHiding: false, size: 200 }, // identity column
     { accessorKey: 'urn', header: t('org-memories.column.urn', 'URN'), size: 280 },
-    { accessorKey: 'badge', id: 'type', header: t('org-memories.column.type', 'Type'), size: 110 },
-    { accessorKey: 'vectorIndex', header: t('org-memories.column.vector-index', 'Vector index'), size: 150 },
+    { accessorKey: 'kind', id: 'type', header: t('org-memories.column.type', 'Type'), size: 110, filterFn: 'equalsString' },
+    { accessorKey: 'visibility', header: t('org-memories.column.visibility', 'Visibility'), size: 110 },
     { accessorKey: 'storage', header: t('org-memories.column.storage', 'Storage'), size: 100 },
     { accessorKey: 'branch', header: t('org-memories.column.branch', 'Branch'), size: 100 },
     { accessorFn: (row) => dateMs(row.lastSyncedAt), id: 'lastSyncedAt', header: t('org-memories.column.last-synced', 'Last synced'), size: 120 },
@@ -338,12 +314,13 @@
   const personalColumns: PortalColumnDef<MemoryRow>[] = [
     { accessorKey: 'name', header: t('org-memories.column.name', 'Name'), enableHiding: false, size: 200 },
     { accessorKey: 'urn', header: t('org-memories.column.urn', 'URN'), size: 280 },
-    { accessorKey: 'badge', id: 'type', header: t('org-memories.column.type', 'Type'), size: 110 },
-    { accessorKey: 'vectorIndex', header: t('org-memories.column.vector-index', 'Vector index'), size: 150 },
+    { accessorKey: 'kind', id: 'type', header: t('org-memories.column.type', 'Type'), size: 110, filterFn: 'equalsString' },
     { id: 'actions', header: t('org-memories.column.actions', 'Actions'), enableSorting: false, enableHiding: false, size: 80 },
   ];
 
   const fmt: Record<string, (v: unknown) => string> = {
+    // The search matches the Type chip's words ("Knowledge"), not the raw class.
+    type: (v) => memoryClassLabel(String(v ?? '')),
     storage: (v) => (v as string | null) ?? '—',
     branch: (v) => (v as string | null) ?? '—',
     lastSyncedAt: (v) => formatDate(v as number | null),
@@ -449,16 +426,15 @@
 <svelte:head><title>Memories · {org.name} · {BRAND}</title></svelte:head>
 
 <div class="space-y-4">
-  <!-- #364: section caption — the org H1 now lives on the Profile tab only. -->
-  <div>
-    <h1 class="text-lg font-semibold text-zinc-900 dark:text-white">Memories</h1>
-    <p class="mt-1 text-sm text-zinc-500">Your personal memories, the ones owned by this organization, and the ones it subscribes to.</p>
-  </div>
+  <!-- #364: section title — the org H1 now lives on the Profile tab only. Each tab says which memories it lists, just
+       above its list (Holger, 2026-12-30), so the page itself carries no caption. -->
+  <h1 class="text-lg font-semibold text-zinc-900 dark:text-white">Memories</h1>
 
   <!-- #342/#555: secondary tab row (Personal Memories / Org Memories / Subscriptions) -->
   <TabRow items={[
     { id: 'personal', label: t('org-memories.subtab.personal', 'Personal Memories'), badge: `(${personalRows.length})` },
     { id: 'org', label: t('org-memories.subtab.org', 'Org Memories') },
+    { id: 'shared', label: t('org-memories.subtab.shared', 'Shared with me'), badge: `(${(data.sharedMemories ?? []).length})` },
     { id: 'subscriptions', label: t('org-memories.subtab.subscriptions', 'Subscriptions'), badge: `(${subscriptions.length})` }
   ]} active={subTab} label={t('org-memories.tabs-label', 'Memory lists')} onselect={(id) => subTab = id as typeof subTab} />
   <div class="space-y-4" role="tabpanel" id="panel-{subTab}" aria-labelledby="tab-{subTab}" tabindex="0">
@@ -487,17 +463,9 @@
     {:else if cell.column.id === 'urn'}
       <Urn value={m.urn} type="memory" size={10} />
     {:else if cell.column.id === 'type'}
-      <span data-testid="row-type-badge" class="inline-block max-w-full rounded px-1.5 py-0.5 text-xs [overflow-wrap:anywhere] {badgeClass(m)}">{m.badge}</span>
-    {:else if cell.column.id === 'vectorIndex'}
-      {#if m.vectorIndexEnabled}
-        <div class="flex flex-col gap-0.5">
-          <span class="inline-block w-fit rounded px-1.5 py-0.5 text-xs bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300">{t('org-memories.vector-index.on', 'Enabled')}</span>
-          <!-- null source falls back to the 'abstract' default, matching the settings page. -->
-          <span class="text-xs text-zinc-500 dark:text-zinc-400">{embeddingSourceLabel(m.embeddingSource ?? 'abstract')}</span>
-        </div>
-      {:else}
-        <span class="inline-block rounded px-1.5 py-0.5 text-xs bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">{t('org-memories.vector-index.off', 'Off')}</span>
-      {/if}
+      {#if m.kind}<span data-testid="row-type-badge" class="inline-block max-w-full rounded px-1.5 py-0.5 text-xs [overflow-wrap:anywhere] {isOwnerOnlyClass(m.kind) ? 'bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-300' : m.kind === 'system' ? 'bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300' : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'}">{memoryClassLabel(m.kind)}</span>{/if}
+    {:else if cell.column.id === 'visibility'}
+      {#if m.visibility}<span class="inline-block max-w-full rounded px-1.5 py-0.5 text-xs [overflow-wrap:anywhere] {m.visibility === 'PUBLIC' ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300' : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'}">{m.visibility}</span>{/if}
     {:else if cell.column.id === 'actions'}
       <NodeActionsMenu
         actions={[
@@ -540,6 +508,7 @@
   {/snippet}
 
   {#if subTab === 'personal'}
+    <p data-testid="tab-intro" class="text-sm text-zinc-600 dark:text-zinc-400">{t('org-memories.intro.personal', 'Memories you own yourself: your personal and private memories in this organization, and your memories that belong to no organization.')}</p>
     <!-- #555: Personal Memories — the caller's own personal memories (the
          personal + private classes) in this org. The create link preselects the
          personal class so the "new" page defaults to it. -->
@@ -564,7 +533,12 @@
         searchAriaLabel={t('org-memories.search.aria-label', 'Search memories')}
         bind:globalFilter={personalGlobalFilter}
         cell={memoryCell}
-      />
+        srOnlyHeaders={['actions']}
+      >
+        {#snippet filters()}
+          <ColumnValueFilter table={personalTable} columnId="type" label={t('memories.filter.type', 'Type')} allLabel={t('memories.filter.all-types', 'All types')} optionLabel={memoryClassLabel} />
+        {/snippet}
+      </DataTable>
     {/if}
 
     <!-- #556: keep the Add-memory affordance on this tab too (reviewer note) —
@@ -575,6 +549,7 @@
       </a>
     </div>
   {:else if subTab === 'org'}
+    <p data-testid="tab-intro" class="text-sm text-zinc-600 dark:text-zinc-400">{t('org-memories.intro.org', 'Memories owned by {org}, including its system memories.', { org: org.name })}</p>
     <!-- portal#2175 (FIT 6884373873 c): same trade as the personal tab — a
          failed system-rows read hides its rows but never reads as "no
          memories", and the alert sits above whatever rows the org read did
@@ -598,7 +573,12 @@
         searchAriaLabel={t('org-memories.search.aria-label', 'Search memories')}
         bind:globalFilter
         cell={memoryCell}
-      />
+        srOnlyHeaders={['actions']}
+      >
+        {#snippet filters()}
+          <ColumnValueFilter table={table} columnId="type" label={t('memories.filter.type', 'Type')} allLabel={t('memories.filter.all-types', 'All types')} optionLabel={memoryClassLabel} />
+        {/snippet}
+      </DataTable>
     {/if}
 
     <!-- #342: actions moved below the table -->
@@ -613,9 +593,20 @@
         </button>
       </form>
     </div>
+  {:else if subTab === 'shared'}
+    <p data-testid="tab-intro" class="text-sm text-zinc-600 dark:text-zinc-400">{t('org-memories.intro.shared', 'Memories other people have shared with you, with the access each one gives you.')}</p>
+    <SharedWithMeList
+      memories={data.sharedMemories ?? []}
+      loadFailed={data.sharedMemoriesDegraded === true}
+      impersonating={data.impersonating === true}
+      {form}
+      cancelHref="/app/orgs/{org.id}/memories?tab=shared"
+      listKey="orgs:memories:shared"
+    />
   {:else}
     <!-- #342: Subscriptions sub-tab — table of subscribed memories + the
          subscribe form. -->
+    <p data-testid="tab-intro" class="text-sm text-zinc-600 dark:text-zinc-400">{t('org-memories.intro.subscriptions', 'Memories owned elsewhere that {org} subscribes to.', { org: org.name })}</p>
     {#if subscriptions.length === 0}
       <p class="text-sm text-zinc-500">{t('org-memories.subscriptions.empty', 'Not subscribed to any memories yet.')}</p>
     {:else}
@@ -627,6 +618,7 @@
         bind:globalFilter={subscriptionFilter}
         rowAttrs={(s) => ({ 'data-testid': 'subscription-row', 'data-memory-id': s.memory.id })}
         cell={subscriptionCell}
+        srOnlyHeaders={['actions']}
       />
     {/if}
 

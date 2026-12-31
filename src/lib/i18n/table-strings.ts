@@ -49,7 +49,7 @@ export const tableStrings = {
   hideHeader: (): string => t('table.header.hide', 'Hide'),
 
   /** Tooltip on the dot shown while a search is narrowing the rows. */
-  headerActive: (): string => t('table.header.active', 'A search is narrowing these rows'),
+  headerActive: (): string => t('table.header.active', 'A search or filter is narrowing these rows'),
 
   /** Next-page button. */
   next: (): string => t('table.pagination.next', 'Next'),

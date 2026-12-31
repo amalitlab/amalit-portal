@@ -176,14 +176,13 @@ it('restores a saved view that names the retired Description column',async()=>{
 // above. A negative regex match can silently assert nothing the day the
 // error stops reaching this text (a different error surface, a toast outside
 // the tree, the render dropped). Mount with a setItem that throws, save a
-// view through the real strip (+ New view → prompt), and prove a storage
+// view through the real strip (+ New view → the inline name field), and prove a storage
 // failure surfaces as text the SAME shared regex matches in THIS component's
 // render tree — no testid or console.error hook needed.
 it('renders the storage-error family text when saving a view fails',async()=>{
  const initial=await superValidate({},zod4(createAppMemorySchema),{id:'createAppMemory:a',errors:false});
  const memories=[{id:'m1',urn:'ama:mem:acme.com:m1',name:'First',class:'app',appId:'a'}];
  const setItem=vi.spyOn(Storage.prototype,'setItem').mockImplementation(()=>{throw new Error('QuotaExceededError');});
- const prompt=vi.spyOn(window,'prompt').mockReturnValue('My view');
  let m:ReturnType<typeof mountComponent>|undefined;
  try{
  m=mountComponent(AppMemories as never,await listProps(memories));
@@ -191,6 +190,12 @@ it('renders the storage-error family text when saving a view fails',async()=>{
  const newView=[...m.target.querySelectorAll('button')].find(b=>b.textContent?.trim()===savedViewsStrings.newView());
  expect(newView).toBeDefined();
  newView!.click();
+ await tick(2);
+ const nameInput=m.target.querySelector<HTMLInputElement>('[data-testid="view-name-form"] input')!;
+ nameInput.value='My view';
+ nameInput.dispatchEvent(new Event('input',{bubbles:true}));
+ await tick(2);
+ m.target.querySelector<HTMLFormElement>('[data-testid="view-name-form"]')!.requestSubmit();
  await vi.waitFor(async()=>{
   await tick();
   expect(m!.target.textContent).toMatch(viewStorageErrorText);
@@ -198,7 +203,7 @@ it('renders the storage-error family text when saving a view fails',async()=>{
  // and specifically the write-failure message ViewTabs renders verbatim,
  // not some unrelated red text the regex happened to graze
  expect(m.target.textContent).toContain(viewStorageErrorMessages.saveFailed);
- }finally{m?.unmount();prompt.mockRestore();setItem.mockRestore();}
+ }finally{m?.unmount();setItem.mockRestore();}
 });
 
 // portal#2379: a failed create lands in the always-mounted alert region, not a status one.

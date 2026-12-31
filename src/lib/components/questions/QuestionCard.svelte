@@ -57,15 +57,13 @@
     : question.priority === 'LOW' ? t('question.card.priority.low', 'Low priority')
     : null,
   );
-  const showApproval = $derived(!!approval && APPROVABLE_STATES.includes(question.state));
+  // Only a question whose asker requires approval (the APPROVED tier) shows the block: on an ANSWERED-tier question the answer
+  // already settles it, and a SIGNED one needs a signature that an approval never replaces.
+  const showApproval = $derived(!!approval && question.tier === 'APPROVED' && APPROVABLE_STATES.includes(question.state));
   // Approve follows the decider, not `viewerMayAnswer`: that goes false once the answer history is full, while a
   // decider can still approve. The server refuses a non-decider (QUESTION_NOT_DECIDER) and an impersonated session.
   const mayApprove = $derived(showApproval && question.viewerIsDecider && !question.impersonating && question.answered && approval!.view.canApprove);
-  const approvalNote = $derived(
-    question.tier === 'APPROVED' ? t('question.card.approval.required', 'The asker requires your approval before it relies on this answer.')
-    : question.tier === 'SIGNED' ? t('question.card.approval.signed', 'This question needs a signature, which is not available yet. An approval does not replace it.')
-    : t('question.card.approval.optional', 'Optional. The answer already settles this question.'),
-  );
+  const approvalNote = $derived(t('question.card.approval.required', 'The asker requires your approval before it relies on this answer.'));
   // portal#2665 (hrn:node:hadronmemory.com:specs:cor:dmo:140:09, "the state shown is the worked-out state"): what the tier still asks for follows the
   // server's `state`, never the tier alone. An approved-tier question needs approval only while it is
   // ANSWERED_UNCONFIRMED or STALE (an edit brings the pill back); a signed-tier one needs its signature until DECIDED,
@@ -163,6 +161,8 @@
   const entryLine = (e: QuestionEntry) => [personLabel(e.by), when(e.at), e.via].filter(Boolean).join(' · ');
 
   const btn = 'pointer-coarse:min-h-11 focus-visible:ring-2 focus-visible:ring-sky-500 rounded border border-zinc-300 px-2 py-1 text-xs text-zinc-700 hover:bg-zinc-50 aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:bg-transparent dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800 dark:aria-disabled:hover:bg-transparent';
+  // An option's answer control: the one primary action on the card, so it reads as a button, not a link.
+  const choose = 'pointer-coarse:min-h-11 focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 rounded-md bg-sky-600 px-4 py-1.5 text-sm font-semibold text-white shadow-sm hover:bg-sky-700 aria-disabled:cursor-default aria-disabled:bg-zinc-300 aria-disabled:text-zinc-600 aria-disabled:shadow-none dark:bg-sky-500 dark:hover:bg-sky-600 dark:aria-disabled:bg-zinc-700 dark:aria-disabled:text-zinc-400';
   const field = 'pointer-coarse:min-h-11 focus-visible:ring-2 focus-visible:ring-sky-500 w-full rounded border border-zinc-300 bg-white px-2 py-1 text-sm dark:border-zinc-700 dark:bg-zinc-900';
 </script>
 
@@ -203,30 +203,49 @@
   {/if}
 
   {#if question.options.length > 0}
-    <ul class="mt-3 flex flex-col gap-2" data-testid="question-options">
-      {#each question.options as o (o.key)}
+    <h3 id="question-options-title" class="mt-4 text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+      {controls
+        ? t('question.card.options-choose', 'Choose one of {count} options', { count: question.options.length })
+        : t('question.card.options-count', '{count} options', { count: question.options.length })}
+    </h3>
+    <ol class="mt-2 flex flex-col gap-3" data-testid="question-options" aria-labelledby="question-options-title">
+      {#each question.options as o, i (o.key)}
         {@const standing = standingKey === o.key}
-        <li data-testid="question-option" data-key={o.key} class="min-w-0 rounded border border-zinc-200 p-2 dark:border-zinc-800">
-          <div class="flex flex-wrap items-center gap-2">
-            <span class="min-w-0 break-words text-sm font-medium"><span class="font-mono">{o.key}</span>: {o.label}</span>
-            {#if question.recommendation?.key === o.key}<span class="rounded-full bg-emerald-100 px-2 py-0.5 text-xs text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">{t('question.card.recommended', 'Recommended')}</span>{/if}
-            {#if standing}<span class="rounded-full bg-sky-100 px-2 py-0.5 text-xs text-sky-800 dark:bg-sky-950 dark:text-sky-300">{standingByViewer ? t('question.card.your-answer', 'Your answer') : t('question.card.answered-mark', 'Answered')}</span>{/if}
+        {@const recommended = question.recommendation?.key === o.key}
+        {@const reasons = [[t('question.card.why-choose', 'Why choose'), o.whyChoose], [t('question.card.why-not', 'Why not'), o.whyNot], [t('question.card.risks', 'Risks'), o.risks]].filter(([, text]) => !!text)}
+        <li data-testid="question-option" data-key={o.key} class="min-w-0 rounded-lg border bg-white p-3 shadow-sm sm:p-4 dark:bg-zinc-900 {standing ? 'border-sky-400 ring-1 ring-sky-400 dark:border-sky-600 dark:ring-sky-600' : recommended ? 'border-emerald-300 dark:border-emerald-800' : 'border-zinc-300 dark:border-zinc-700'}">
+          <div class="flex min-w-0 items-start gap-3">
+            <span aria-hidden="true" class="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-zinc-100 text-xs font-semibold tabular-nums text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">{i + 1}</span>
+            <div class="min-w-0 flex-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="min-w-0 break-words text-sm font-semibold text-zinc-900 dark:text-zinc-100">{o.label}</span>
+                <!-- The key is what a CLI or MCP answer names (`--option <key>`); shown only when the label does not already say it. -->
+                {#if o.key.toLowerCase() !== o.label.trim().toLowerCase()}<span data-testid="question-option-key" class="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-xs text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400">{o.key}</span>{/if}
+                {#if recommended}<span class="rounded-full bg-emerald-100 px-2 py-0.5 text-xs text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">{t('question.card.recommended', 'Recommended')}</span>{/if}
+                {#if standing}<span class="rounded-full bg-sky-100 px-2 py-0.5 text-xs text-sky-800 dark:bg-sky-950 dark:text-sky-300">{standingByViewer ? t('question.card.your-answer', 'Your answer') : t('question.card.answered-mark', 'Answered')}</span>{/if}
+              </div>
+              {#if recommended && question.recommendation?.reason}<div class="mt-1 text-sm text-emerald-800 dark:text-emerald-300"><QuestionMarkdown text={question.recommendation.reason} /></div>{/if}
+              {#if reasons.length > 0}
+                <dl class="mt-2 grid grid-cols-1 gap-x-4 gap-y-1 text-sm sm:grid-cols-[max-content_minmax(0,1fr)]">
+                  {#each reasons as [label, text] (label)}
+                    <dt class="font-medium text-zinc-500 dark:text-zinc-400">{label}</dt>
+                    <dd class="min-w-0 break-words text-zinc-800 dark:text-zinc-200"><QuestionMarkdown text={text ?? ''} /></dd>
+                  {/each}
+                </dl>
+              {/if}
+            </div>
           </div>
-          {#if question.recommendation?.key === o.key && question.recommendation.reason}<div class="mt-1 text-xs text-emerald-800 dark:text-emerald-300"><QuestionMarkdown text={question.recommendation.reason} /></div>{/if}
-          {#each [[t('question.card.why-choose', 'Why choose'), o.whyChoose], [t('question.card.why-not', 'Why not'), o.whyNot], [t('question.card.risks', 'Risks'), o.risks]] as [label, text] (label)}
-            {#if text}<div class="mt-1 text-xs"><span class="font-medium text-zinc-500">{label}</span>{' '}<QuestionMarkdown {text} /></div>{/if}
-          {/each}
           {#if controls}
-            <form method="POST" action="?/answerQuestion" use:enhance={guarded} class="mt-2">
+            <form method="POST" action="?/answerQuestion" use:enhance={guarded} class="mt-3 flex justify-end">
               <input type="hidden" name="optionKey" value={o.key} />
               {#if actionRef}<input type="hidden" name="ref" value={actionRef} />{/if}
               <input type="hidden" name="revision" value={question.revSeq} />
-              <button type="submit" class={btn} disabled={standing && !mounted} aria-disabled={focus.pending || standing ? 'true' : undefined}>{t('question.card.answer-option', 'Answer {key}', { key: o.key })}</button>
+              <button type="submit" class={choose} disabled={standing && !mounted} aria-disabled={focus.pending || standing ? 'true' : undefined} aria-label={t('question.card.choose-option', 'Choose {label}', { label: o.label })}>{t('question.card.choose', 'Choose')}</button>
             </form>
           {/if}
         </li>
       {/each}
-    </ul>
+    </ol>
     {#if !question.recommendation && question.noRecommendationReason}
       <div class="mt-2 text-xs text-zinc-600 dark:text-zinc-400"><span>{t('question.card.no-recommendation', 'No recommendation')}:</span>{' '}<QuestionMarkdown text={question.noRecommendationReason} /></div>
     {/if}
@@ -249,7 +268,7 @@
         <label class="text-xs font-medium" for="question-text-reason">{t('question.card.change-reason', 'Reason')}</label>
         <input id="question-text-reason" name="reason" type="text" class={field} />
       {/if}
-      <div><button type="submit" class={btn} aria-disabled={focus.ariaDisabled()}>{t('question.card.send-answer', 'Send answer')}</button></div>
+      <div class="flex justify-end"><button type="submit" class={choose} aria-disabled={focus.ariaDisabled()}>{t('question.card.send-answer', 'Send answer')}</button></div>
     </form>
   {/if}
 
@@ -328,7 +347,7 @@
 
   {#if withdraw && mayWithdraw && !withdrawn && !problem}
     <details class="mt-3" data-testid="question-withdraw">
-      <summary class="cursor-pointer text-xs pointer-coarse:min-h-11 pointer-coarse:flex pointer-coarse:items-center">{t('question.card.withdraw', 'Withdraw this question')}</summary>
+      <summary class="cursor-pointer text-sm font-semibold text-zinc-900 dark:text-zinc-100 pointer-coarse:min-h-11 pointer-coarse:flex pointer-coarse:items-center">{t('question.card.withdraw', 'Withdraw this question')}</summary>
       <form method="POST" action="?/withdrawQuestion" use:enhance={guarded} class="mt-2 flex flex-col gap-2">
         {#if actionRef}<input type="hidden" name="ref" value={actionRef} />{/if}
         <input type="hidden" name="revision" value={question.revSeq} />

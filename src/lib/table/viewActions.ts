@@ -5,7 +5,7 @@
 import type { PortalTable } from '$lib/table/features';
 import type { RowData } from '@tanstack/table-core';
 import { extractTableView, applyView, normalizeView, mergeMissingColumns, type SavedView } from './savedView';
-import { type ViewStore, type SavedViewRecord, ViewStorageError } from './viewStore';
+import { type ViewStore, type SavedViewRecord, ViewStorageError, BUILT_IN_VIEW_ID } from './viewStore';
 
 /** The list's current default column order — the definition order of its
  * leaf columns (no list ships a non-empty initial columnOrder). */
@@ -138,10 +138,30 @@ export async function removeAndResolve<T extends RowData>(
     await store.setActiveId(listKey, migrated.id);
     return { views, activeId: migrated.id };
   }
-  if ((table.options?.meta as { applyServerView?: unknown } | undefined)?.applyServerView) applyView(table, normalizeView(table.initialState));
-  else table.reset(); // restore the built-in arrangement (spec US4)
+  restoreBuiltIn(table);
   await store.setActiveId(listKey, null);
   return { views, activeId: null };
+}
+
+/** Put the list back in its built-in arrangement (spec US4): a server list
+ * re-queries through its applyServerView hook, a client list resets. */
+function restoreBuiltIn<T extends RowData>(table: PortalTable<T>): void {
+  if ((table.options?.meta as { applyServerView?: unknown } | undefined)?.applyServerView) applyView(table, normalizeView(table.initialState));
+  else table.reset();
+}
+
+/**
+ * Switch to the built-in "All" tab: the list's own arrangement, whatever views
+ * are saved. Remembered as BUILT_IN_VIEW_ID rather than null, so a saved
+ * default does not take over again on the next visit (Holger, 2026-12-31).
+ */
+export async function selectBuiltInView<T extends RowData>(
+  store: ViewStore,
+  table: PortalTable<T>,
+  listKey: string,
+): Promise<void> {
+  restoreBuiltIn(table);
+  await store.setActiveId(listKey, BUILT_IN_VIEW_ID);
 }
 
 /**

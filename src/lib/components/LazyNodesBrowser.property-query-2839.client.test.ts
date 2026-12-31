@@ -313,7 +313,6 @@ describe('Nodes tab property filter and sort (#2839)', () => {
 
   // BLIND F4: through the views strip itself, not a seeded record.
   it('a view saved from the strip restores the filter and sort after a remount', async () => {
-    vi.spyOn(window, 'prompt').mockReturnValue('Mine');
     const first = await mount(VIEWER);
     await applyRaw(first, WHERE);
     await applySort(first, 'funding');
@@ -322,6 +321,13 @@ describe('Nodes tab property filter and sort (#2839)', () => {
     await settle();
     expect(button('New view')).toBeTruthy();
     button('New view')!.click();
+    await settle();
+    // The name goes in the strip's inline field (Holger, 2026-12-30: window.prompt can be suppressed).
+    const nameInput = first.target.querySelector<HTMLInputElement>('[data-testid="view-name-form"] input')!;
+    nameInput.value = 'Mine';
+    nameInput.dispatchEvent(new Event('input', { bubbles: true }));
+    await settle();
+    first.target.querySelector<HTMLFormElement>('[data-testid="view-name-form"]')!.requestSubmit();
     await settle();
     mounted.pop()!.unmount();
     reads = [];

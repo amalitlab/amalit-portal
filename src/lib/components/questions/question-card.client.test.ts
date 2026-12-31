@@ -259,10 +259,11 @@ describe('question card', () => {
       const el = mountCard({ ...answered, state: 'STALE' }, true, null, view('SUPERSEDED', true));
       expect(approvalForm(el)).toBeDefined();
     });
-    it('explains each tier', () => {
-      const note = (tier: string) => mountCard({ ...answered, tier }, true, null, view('NOT_APPROVED', true)).querySelector('[data-testid=question-approval-note]')!.textContent;
-      expect(note('ANSWERED')).toBe('Optional. The answer already settles this question.');
-      expect(note('SIGNED')).toContain('needs a signature');
+    it('shows only on a question whose asker requires approval: an answered-tier answer settles it, and a signature is never an approval', () => {
+      const block = (tier: string) => mountCard({ ...answered, tier }, true, null, view('NOT_APPROVED', true)).querySelector('[data-testid=question-approval]');
+      expect(block('APPROVED')!.querySelector('[data-testid=question-approval-note]')!.textContent).toBe('The asker requires your approval before it relies on this answer.');
+      expect(block('ANSWERED')).toBeNull();
+      expect(block('SIGNED')).toBeNull();
     });
     describe('portal#2665: the tier pill follows the worked-out state', () => {
       const pillOrNull = (q: Partial<QuestionCardView>) => mountCard(q, true, null, null).querySelector<HTMLElement>('[data-testid=question-tier]');

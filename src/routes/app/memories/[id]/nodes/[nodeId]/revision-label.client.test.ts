@@ -111,9 +111,10 @@ describe('#534 — Edit label popup on the real node page', () => {
     expect(input(target)).toBeNull();
   });
 
-  // portal#2457 D5 / hrn:node:hadronmemory.com:specs:cor:dmo:140:04: labels may be set on a question's
-  // revisions, so the node being a question never disables or hides Edit label.
-  it('offers an enabled Edit label on a question node’s revision', async () => {
+  // portal#2457 D5 / hrn:node:hadronmemory.com:specs:cor:dmo:140:04: labels may be set on a question's revisions. Since Holger's
+  // review (2026-12-30) a question page has no Revisions tab at all, so a `?tab=history` link opens its Content instead; the label
+  // is set through the CLI or MCP tools. Edit label itself is untouched on every other node (the tests above).
+  it('a question node offers no Revisions tab, so no Edit label on its page', async () => {
     const { target, props } = await mountPage();
     served = { ...node('Q'), role: 'question' } as typeof served;
     setStubPage('http://localhost/app/memories/mem-A/nodes/Q', { id: 'mem-A', nodeId: 'Q' });
@@ -127,12 +128,8 @@ describe('#534 — Edit label popup on the real node page', () => {
       } as never)) as Record<string, unknown>),
     };
     await settle();
-    await click(target.querySelector('button[aria-label="Revision actions"]'));
-    const item = byText(target, '[role="menuitem"]', 'Edit label') as HTMLButtonElement;
-    expect(item).toBeTruthy();
-    expect(item.disabled).toBe(false);
-    await click(item);
-    expect(input(target)).not.toBeNull();
+    expect(target.querySelector('button[aria-label="Revision actions"]')).toBeNull();
+    expect([...target.querySelectorAll('[role=tab]')].some((t) => (t.textContent ?? '').trim().startsWith('Revisions'))).toBe(false);
   });
 
   // portal#2457 D1: a save in flight cannot be dismissed, so the only way a save

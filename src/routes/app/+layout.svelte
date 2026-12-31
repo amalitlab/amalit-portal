@@ -8,7 +8,7 @@
   import OrgSwitcher from '$lib/components/OrgSwitcher.svelte';
   import ImpersonationBanner from '$lib/components/ImpersonationBanner.svelte';
   import { impersonationName } from '$lib/impersonation-label';
-  import { buildNavItems } from '$lib/nav';
+  import { buildNavItems, type NavItem } from '$lib/nav';
   import { APP_SHELL_ROW, APP_SHELL_CONTENT, appShellNavClass } from '$lib/layout/app-shell';
   let { data, children }: { data: LayoutData; children: import('svelte').Snippet } = $props();
 
@@ -31,13 +31,14 @@
   // surfaces under the "Signed in as" block instead. The org switcher
   // (US2) is added in a follow-up component mount.
 
-  function isActive(href: string, match: 'exact' | 'prefix', pathname: string): boolean {
+  function isActive(item: NavItem, pathname: string): boolean {
+    const { href, match } = item;
     if (match === 'exact') {
       return pathname === href || pathname === href + '/';
     }
     // Use '/'-boundary prefix match so `/app/orgs/1` doesn't claim
     // `/app/orgs/10` as a sub-path. Per gemini-code-assist review on #210.
-    return pathname === href || pathname.startsWith(href + '/');
+    return [href, ...(item.alsoPrefix ?? [])].some((p) => pathname === p || pathname.startsWith(p + '/'));
   }
 
   // #740: three states, not two. `null` means "nobody has chosen — follow the
@@ -63,66 +64,42 @@
      `px-6`/`gap-8` spent 80px of 375 on whitespace before the content column
      saw a single pixel. -->
 <div class={APP_SHELL_ROW}>
-  <!-- Sidebar — sticky, sized to the available height; the nav scrolls
-       internally (`flex-1 min-h-0 overflow-y-auto`) while the account block
-       stays pinned at the bottom (`shrink-0`) on long pages (#231/#245).
-
-       Height is `calc(100dvh - 8rem)`, NOT `- 4rem`. The sidebar sits BELOW
-       the top <Nav> header bar (~4rem) plus this row's 2rem top padding, so
-       at scroll 0 — before `position: sticky` engages — its top edge is ~6rem
-       down the viewport. With only 4rem subtracted, the bottom of the sidebar
-       (the account widget) landed ~2rem BELOW the viewport and was clipped
-       until the user scrolled far enough for sticky to pull it up to `top-8`
-       — exactly the "cut off until you scroll" symptom in #264. Subtracting
-       8rem clears the Nav + top padding + a bottom gap so the widget is fully
-       visible at scroll 0, in the stuck state, and at every scroll between.
-       `dvh` tracks the visible viewport (mobile UI bars); the `vh` line is a
-       fallback for browsers without `dvh` support. The offset is a CSS var so
-       it's stated once (cf. --memory-browser-h in MemoryBrowser.svelte);
-       min==max height collapses to a plain `height`. -->
+  <!-- Sidebar — the shared frame (Holger, 2026-12-30): the top bar sticks (root layout, `--nav-h` is its measured height) and the
+       sidebar sticks directly below it, as tall as the window less the bar, so it reaches the window's bottom edge (Holger, 2026-12-30) and its account block
+       sits on it at every scroll position. This replaces the old `100dvh - 8rem` sizing, which
+       had to guess the bar's height and left a gap that grew once the page scrolled (#231/#245/#264). The nav scrolls inside
+       (`flex-1 min-h-0 overflow-y-auto`); the account block stays pinned (`shrink-0`). `dvh` tracks the visible viewport (mobile
+       UI bars); the `vh` line is the fallback. -->
   {#if menuOpen !== false}
+    <!-- The sidebar is an accented panel: dark on a light page, a step lighter than the page on a dark one. The `dark` class
+         makes everything inside it take its dark styles in both modes; only the panel's own background follows the page.
+         Square, flush with the window's left edge (Holger, 2026-12-30). -->
     <aside
       class={appShellNavClass(menuOpen)}
-      style="--sidebar-offset: 8rem; height: calc(100vh - var(--sidebar-offset)); height: calc(100dvh - var(--sidebar-offset));"
+      style="height: calc(100vh - var(--nav-h, 3.5625rem)); height: calc(100dvh - var(--nav-h, 3.5625rem));"
     >
-      <div class="mb-4 flex items-center justify-end shrink-0">
-        <button onclick={() => menuOpen = false} class="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-300" title={t('app.layout.collapse-menu', 'Collapse menu')}>
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>
+     <div class="dark flex min-h-0 flex-1 flex-col bg-zinc-900 p-3 text-zinc-300 shadow-lg [html.dark_&]:bg-zinc-800 [html.dark_&]:ring-1 [html.dark_&]:ring-white/10">
+      <div class="mb-3 flex items-center justify-end shrink-0">
+        <button onclick={() => menuOpen = false} class="pointer-coarse:min-h-11 pointer-coarse:min-w-11 flex items-center justify-center rounded-lg p-1.5 text-zinc-400 transition hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400" title={t('app.layout.collapse-menu', 'Collapse menu')} aria-label={t('app.layout.collapse-menu', 'Collapse menu')}>
+          <!-- A panel with its sidebar and an arrow pointing in: "fold the sidebar away". -->
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/><path d="M16 9.5 13.5 12l2.5 2.5"/></svg>
         </button>
       </div>
       <nav class="flex flex-1 min-h-0 flex-col gap-1 overflow-y-auto">
+      <!-- The current item carries the landing page's step-card accent (brand blue #219ebc, 3px) on its leading edge
+           (Holger, 2026-12-31). The others keep a transparent rule of the same width, so labels do not shift. -->
       {#each navItems as item}
         <a
           href={item.href}
-          class="rounded-md px-3 py-2 text-sm transition
-            {isActive(item.href, item.match, $page.url.pathname)
-              ? 'bg-zinc-100 font-medium text-zinc-900 dark:bg-zinc-800 dark:text-white'
-              : 'text-zinc-500 hover:bg-zinc-100 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-900 dark:hover:text-white'}"
+          aria-current={isActive(item, $page.url.pathname) ? 'page' : undefined}
+          class="rounded-lg border-l-[3px] px-3 py-2 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400
+            {isActive(item, $page.url.pathname)
+              ? 'border-[#219ebc] bg-white/10 font-medium text-white'
+              : 'border-transparent text-zinc-300 hover:bg-white/10 hover:text-white'}"
         >
           {item.label}
         </a>
       {/each}
-      <!-- #327: active-org block moved up here (under the nav items). The org
-           name is static; the OrgSwitcher renders a "Switch" button beside it,
-           only when the user belongs to more than one org. -->
-      {#if !data.isConsumerMode && data.activeOrg}
-        <hr class="mt-2 mb-0 border-zinc-200 dark:border-zinc-800" />
-        <div class="px-3 pb-2 pt-1 text-[10px] font-semibold uppercase leading-none tracking-wider text-zinc-400 dark:text-zinc-500">
-          {t('app.layout.organization-section', 'Organization')}
-        </div>
-        <div class="px-3 py-1.5">
-          <a
-            href={`/app/orgs/${data.activeOrg.id}`}
-            class="block truncate text-sm font-medium text-zinc-700 transition hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-white"
-            data-testid="active-org-name"
-          >{data.activeOrg.name}</a>
-          {#if data.navOrgs.length > 1}
-            <div class="mt-1.5">
-              <OrgSwitcher activeOrg={data.activeOrg} orgs={data.navOrgs} />
-            </div>
-          {/if}
-        </div>
-      {/if}
     </nav>
       <!-- User avatar + name + active-org pinned to bottom. #264: the org
            name (and switcher, when present) sits directly below the user's
@@ -133,18 +110,38 @@
            The "Signed in as" label sits on its own row ABOVE the avatar/name
            row, so the avatar aligns with the name intrinsically (`items-center`)
            — no magic margin that would misalign if the localized label wraps. -->
-      <!-- #327: bottom block is now just the avatar + user name, linking to the
-           account page. The active-org line moved up under the nav items. -->
+      <!-- #327: the avatar + user name link to the account page; the active-org block sits above them (Holger, 2026-12-30). -->
       <div class="shrink-0 pt-4">
-        <hr class="mb-0 border-zinc-200 dark:border-zinc-800" />
+        <!-- #327: the org name is static; the OrgSwitcher renders a "Switch" button beside it, only when the user belongs to
+             more than one org. Holger, 2026-12-30: the block sits in the pinned bottom block, directly above User Account. -->
+        {#if !data.isConsumerMode && data.activeOrg}
+          <hr class="mb-0 border-white/10" />
+          <div class="px-3 pb-2 pt-1 text-[10px] font-semibold uppercase leading-none tracking-wider text-zinc-400 dark:text-zinc-500">
+            {t('app.layout.organization-section', 'Organization')}
+          </div>
+          <!-- 10px below the org block, before the User Account rule (Holger, 2026-12-31). -->
+          <div class="mb-2.5 px-3 py-1.5">
+            <a
+              href={`/app/orgs/${data.activeOrg.id}`}
+              class="block truncate text-sm font-medium text-zinc-700 transition hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-white"
+              data-testid="active-org-name"
+            >{data.activeOrg.name}</a>
+            {#if data.navOrgs.length > 1}
+              <div class="mt-1.5">
+                <OrgSwitcher activeOrg={data.activeOrg} orgs={data.navOrgs} />
+              </div>
+            {/if}
+          </div>
+        {/if}
+        <hr class="mb-0 border-white/10" />
         <div class="px-3 pb-2 pt-1 text-[10px] font-semibold uppercase leading-none tracking-wider text-zinc-400 dark:text-zinc-500">
           {t('app.layout.user-account-section', 'User Account')}
         </div>
         <a href="/app/account" aria-label={t('app.layout.account', 'Account')}
-          class="flex items-center gap-3 rounded-md px-3 py-2 transition hover:bg-zinc-100 dark:hover:bg-zinc-900
+          class="flex items-center gap-3 rounded-lg px-3 py-2 transition hover:bg-white/10
             {$page.url.pathname.startsWith('/app/account')
-              ? 'text-zinc-900 dark:text-white'
-              : 'text-zinc-500 dark:text-zinc-400'}">
+              ? 'text-white'
+              : 'text-zinc-300'}">
           {#if data.user.avatarUrl}
             <img src={data.user.avatarUrl} alt="" class="h-8 w-8 shrink-0 rounded-full" />
           {:else}
@@ -153,6 +150,7 @@
           <AccountHandleLine handle={data.user.handle} active={$page.url.pathname.startsWith('/app/account')} />
         </a>
       </div>
+     </div>
   </aside>
   {/if}
   <!-- The expand affordance is the complement of the aside above, and the two
@@ -163,13 +161,16 @@
   {#if menuOpen !== true}
     <button
       onclick={() => menuOpen = true}
-      class="self-start rounded-md border border-zinc-200 p-2 text-zinc-400 hover:bg-zinc-100 hover:text-zinc-600 dark:border-zinc-800 dark:hover:bg-zinc-800 dark:hover:text-zinc-300 {menuOpen ===
+      class="pointer-coarse:min-h-11 pointer-coarse:min-w-11 -ml-2 -mr-1 flex items-center justify-center self-start rounded-lg p-1.5 text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 sm:-ml-3 sm:-mr-2 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-white {menuOpen ===
       null
         ? 'sm:hidden'
         : ''}"
       title={t('app.layout.expand-menu', 'Expand menu')}
+      aria-label={t('app.layout.expand-menu', 'Expand menu')}
     >
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+      <!-- The collapse button's panel icon, its arrow pointing out: "unfold the sidebar". The negative margins take back most of
+           the row's gutter and gap, so the folded state leaves little empty space beside the content. -->
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M9 4v16"/><path d="M13.5 9.5 16 12l-2.5 2.5"/></svg>
     </button>
   {/if}
 

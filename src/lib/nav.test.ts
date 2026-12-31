@@ -32,12 +32,25 @@ describe('buildNavItems', () => {
     );
   });
 
-  it('an org member keeps the direct org-scoped memories grid AND gets a personal "My memories" link', () => {
-    const items = hrefs({ activeOrgId: 'org-1', isConsumerMode: false });
-    // The org grid ("Memories") comes first…
-    expect(memoriesHref({ activeOrgId: 'org-1', isConsumerMode: false })).toBe('/app/orgs/org-1/memories');
-    // …and their personal (org-less) memories are reachable via "My memories".
-    expect(items).toContain('/app/memories');
+  it('an org member gets one "Memories" item, the org grid, which stays lit on a memory\'s own pages (Holger, 2026-12-30)', () => {
+    const items = buildNavItems({ activeOrgId: 'org-1', isConsumerMode: false });
+    const memories = items.filter((x) => x.label === 'Memories');
+    expect(memories).toEqual([
+      { href: '/app/orgs/org-1/memories', label: 'Memories', match: 'prefix', alsoPrefix: ['/app/memories'] },
+    ]);
+    // "My memories" moved into that page: no second item, and no link to the org-less list.
+    expect(items.map((x) => x.label)).not.toContain('My memories');
+    expect(items.map((x) => x.href)).not.toContain('/app/memories');
+  });
+
+  it('a user with no org page gets the org-less list under the same name, "Memories"', () => {
+    for (const data of [
+      { activeOrgId: 'personal-1', isConsumerMode: true },
+      { activeOrgId: null, isConsumerMode: false },
+    ]) {
+      const memories = buildNavItems(data).filter((x) => x.label === 'Memories' || x.label === 'My memories');
+      expect(memories).toEqual([{ href: '/app/memories', label: 'Memories', match: 'prefix' }]);
+    }
   });
 
   it('#647: consumer nav includes org-less Agents (/app/agents) and Apps (/app/apps)', () => {
@@ -63,9 +76,9 @@ describe('buildNavItems', () => {
     const items = hrefs({ activeOrgId: 'org-1', isConsumerMode: false });
     expect(items).toContain('/app/orgs/org-1/agents');
     expect(items).toContain('/app/orgs/org-1/apps');
-    // Dashboard, Search, Memories (org), My memories, Waiting on me, Files, Task Nodes,
+    // Dashboard, Search, Memories (org), Waiting on me, Files, Task Nodes,
     // Agents, Apps, App Runs.
-    expect(items).toHaveLength(10);
+    expect(items).toHaveLength(9);
   });
 
   it('App Runs sits directly below Apps and needs an active org', () => {
@@ -105,14 +118,15 @@ describe('buildNavItems', () => {
     expect(memoriesHref({ activeOrgId: undefined, isConsumerMode: true })).toBe('/app/memories');
   });
 
-  it('portal#3091: "Waiting on me" sits right after "My memories", for everyone', () => {
+  it('portal#3091: "Waiting on me" sits right after "Memories", for everyone', () => {
     for (const data of [
       { activeOrgId: 'org-1', isConsumerMode: false },
       { activeOrgId: 'personal-1', isConsumerMode: true },
       { activeOrgId: null, isConsumerMode: false },
     ]) {
       const items = buildNavItems(data);
-      const i = items.findIndex((x) => x.href === '/app/memories');
+      const i = items.findIndex((x) => x.label === 'Memories');
+      expect(i).toBeGreaterThan(-1);
       expect(items[i + 1]).toMatchObject({ href: '/app/questions', label: 'Waiting on me' });
     }
   });

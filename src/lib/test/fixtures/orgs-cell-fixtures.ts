@@ -87,8 +87,11 @@ async function mountMemories(target: HTMLElement, kind: keyof typeof MEMORY_TABS
   const instance = mount(MemoriesPage, { target, props: pageProps(MemoriesPage, data) });
   return checked(instance, async () => {
     await expectTab(target, kind, MEMORY_TABS[kind]);
+    // Holger, 2026-12-30: these lists dropped the Vector index column. Each tab is told apart by the columns only it has:
+    // the org grid's Visibility (Storage is hidden by default), the subscriptions' Role and From; the personal grid has none.
     if (kind === 'orgs-memories-subscriptions') await expectHeaders(target, kind, ['Role', 'From']);
-    else await expectHeaders(target, kind, ['Type', 'Vector index'], ['Role', 'From']);
+    else if (kind === 'orgs-memories-org') await expectHeaders(target, kind, ['Type', 'Visibility'], ['Role', 'From']);
+    else await expectHeaders(target, kind, ['Type'], ['Visibility', 'Role', 'From']);
   });
 }
 

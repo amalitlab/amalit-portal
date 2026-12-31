@@ -151,7 +151,8 @@ describe('the node page follows the memory switch (#3727)', () => {
   it('a question shows no image whatever the switch says', async () => {
     const { target } = await mountPage({ role: 'question', setting: ON });
     expect(requests(target)).toEqual([]);
-    expect(authored(target)).toContain(`![remote](${REMOTE})`);
+    // Its Content tab is the question card, not the body, so the authored image is not drawn even as text.
+    expect(authored(target)).not.toContain(`![remote](${REMOTE})`);
   });
 
   it('a compiled prompt shows no image whatever the switch says: its text includes other memories, and the page cannot tell it apart', async () => {
