@@ -116,7 +116,7 @@ describe('review fixes (BLIND P2, UX P2/P3)', () => {
     const f = m.target.querySelector<HTMLFormElement>('form[data-testid=question-log-setup]')!;
     expect(f.querySelector('input[name=deciders]')).toBeNull();
     expect(f.textContent).not.toContain('Choose at least one');
-    expect(f.textContent).toContain('The App’s default deciders decide.');
+    expect(f.textContent).toContain('The App’s default deciders decide. They need write access to the memory.');
   });
   it('with no App list yet the setup form still asks who decides', async () => {
     const m = await mount(noLog({ appDeciders: { kind: 'ok', deciders: null, viewerManages: true } }));
@@ -126,7 +126,7 @@ describe('review fixes (BLIND P2, UX P2/P3)', () => {
     const m = await mount(noLog({ appDeciders: { kind: 'failed' } }));
     const f = m.target.querySelector<HTMLFormElement>('form[data-testid=question-log-setup]')!;
     expect(f.querySelector('input[name=deciders]')).toBeNull();
-    expect(f.textContent).toContain('The App’s default deciders could not be loaded. If it has a list, it applies.');
+    expect(f.textContent).toContain('If it has a list, the new log takes it. If it has none, the log cannot be made until its managers set one.');
   });
   it('a refused save keeps the form open with what was typed and ticked', async () => {
     const m = await mount(base(), { appDeciders: { error: 'Choose between 1 and 20 people.', values: { deciders: ['u3'], reason: 'because' } } });
@@ -149,5 +149,81 @@ describe('review fixes (BLIND P2, UX P2/P3)', () => {
   it('each Rename button names its log for a screen reader', async () => {
     const m = await mount(base());
     expect(button(m.target.querySelector<HTMLElement>('[data-testid=question-log]')!, 'Rename')!.getAttribute('aria-label')).toBe('Rename Questions for Holger');
+  });
+});
+
+describe('the P3s left from the settings review (#3775)', () => {
+  const refusal = { appDeciders: { error: 'One of the people you chose cannot decide. Choose someone else.', values: { deciders: ['u3'], reason: 'because' } } };
+  const rename = (over: Record<string, unknown> = {}) => ({ renameLog: { logRef: 'l1', error: 'Someone else changed it. Save again to replace it.', conflict: true, values: { name: 'My name', reason: 'plain' }, ...over } });
+  const renameForm = (m: Mounted<any>) => m.target.querySelector<HTMLFormElement>('form[action^="?/renameLog"]');
+  const deciderForm = (m: Mounted<any>) => section(m)!.querySelector<HTMLFormElement>('form[action^="?/setAppDeciders"]');
+
+  describe('rename after a conflict', () => {
+    it('reopens with the revision the page has now and says what it is now called, and to save again', async () => {
+      const m = await mount(base({ logs: { kind: 'ok', value: [log({ name: 'Their name', revSeq: 9 })] } }), rename());
+      const f = renameForm(m)!;
+      expect(f.querySelector<HTMLInputElement>('input[name=revision]')!.value).toBe('9');
+      expect(f.querySelector<HTMLInputElement>('input[name=name]')!.value).toBe('My name');
+      const alert = m.target.querySelector('[data-testid=question-log] [role=alert]')!.textContent!;
+      expect(alert).toContain('it is now “Their name”');
+      expect(alert).toContain('Save again to replace it.');
+      expect(alert).not.toContain('Reload');
+    });
+    it('a refusal that is not a conflict shows the server’s words as they are', async () => {
+      const m = await mount(base(), rename({ conflict: false, error: 'Only a manager of that memory or an owner of this App can rename its question log.' }));
+      expect(m.target.querySelector('[data-testid=question-log] [role=alert]')!.textContent).toContain('Only a manager of that memory');
+    });
+  });
+
+  describe('Cancel puts the refusal away', () => {
+    it('the deciders form: refuse, cancel, reopen shows the saved ticks, no typed text and no error', async () => {
+      const m = await mount(base(), refusal);
+      expect(section(m)!.querySelector('[role=alert]')).not.toBeNull();
+      await press(button(deciderForm(m)!, 'Cancel')!);
+      expect(deciderForm(m)).toBeNull();
+      await press(button(section(m)!, 'Change')!);
+      const f = deciderForm(m)!;
+      expect([...f.querySelectorAll<HTMLInputElement>('input[name=deciders]')].map((b) => [b.value, b.checked])).toEqual([['u1', true], ['u2', true], ['u3', false]]);
+      expect(f.querySelector<HTMLInputElement>('[name=reason]')!.value).toBe('');
+      expect(section(m)!.querySelector('[role=alert]')).toBeNull();
+    });
+    it('the rename form: refuse, cancel, reopen shows the log’s own name and no error', async () => {
+      const m = await mount(base(), rename());
+      await press(button(renameForm(m)!, 'Cancel')!);
+      expect(renameForm(m)).toBeNull();
+      expect(m.target.querySelector('[data-testid=question-log] [role=alert]')).toBeNull();
+      await press(button(m.target.querySelector<HTMLElement>('[data-testid=question-log]')!, 'Rename')!);
+      expect(renameForm(m)!.querySelector<HTMLInputElement>('input[name=name]')!.value).toBe('Questions for Holger');
+      expect(renameForm(m)!.querySelector<HTMLInputElement>('input[name=reason]')!.value).toBe('');
+    });
+    it('a Cancel is not remembered past the page: the next refusal (a new POST renders the page afresh) shows', async () => {
+      const first = await mount(base(), refusal);
+      await press(button(deciderForm(first)!, 'Cancel')!);
+      const next = await mount(base(), { appDeciders: { error: 'Choose between 1 and 20 people.', values: { deciders: [], reason: '' } } });
+      expect(section(next)!.querySelector('[role=alert]')!.textContent).toContain('Choose between 1 and 20 people.');
+      expect(deciderForm(next)).not.toBeNull();
+    });
+  });
+
+  describe('a ticked person the form no longer offers', () => {
+    it('is said, once, and not as a checkbox: one person, then several', async () => {
+      const one = await mount(base(), { appDeciders: { error: 'x', values: { deciders: ['u1', 'gone'], reason: '' } } });
+      expect(section(one)!.querySelector('[data-testid=deciders-unavailable]')!.textContent).toContain('One person you chose is no longer available. Saving leaves them out.');
+      expect(section(one)!.querySelectorAll('input[name=deciders]').length).toBe(3);
+      const many = await mount(base(), { appDeciders: { error: 'x', values: { deciders: ['gone', 'also-gone'], reason: '' } } });
+      expect(section(many)!.querySelector('[data-testid=deciders-unavailable]')!.textContent).toContain('2 people you chose are no longer available.');
+    });
+    it('is not said when everyone ticked is still offered, and never shows an id', async () => {
+      const m = await mount(base(), refusal);
+      expect(section(m)!.querySelector('[data-testid=deciders-unavailable]')).toBeNull();
+      const gone = await mount(base(), { appDeciders: { error: 'x', values: { deciders: ['user-id-123'], reason: '' } } });
+      expect(gone.target.textContent).not.toContain('user-id-123');
+    });
+  });
+
+  it('the Change form says a person needs write access to a memory to decide in it', async () => {
+    const m = await mount(base());
+    await press(button(section(m)!, 'Change')!);
+    expect(deciderForm(m)!.textContent).toContain('A person needs write access to a memory to decide in it.');
   });
 });

@@ -170,6 +170,17 @@ describe('the guards come first', () => {
   });
 });
 
+describe('the App’s list cannot be read when the form is sent (#3775)', () => {
+  it('is a could-not-load refusal, not "choose a person", and sends no create', async () => {
+    const base = request.getMockImplementation()!;
+    request.mockImplementation(async (q: string, v: unknown) => { if (q === APP_QUESTION_DECIDERS_QUERY) throw new Error('boom'); return base(q, v); });
+    const r = await submit({ memoryId: 'm1' });
+    expect(r).toMatchObject({ status: 503, data: { createLog: { error: 'Couldn’t load the App’s default deciders. Reload to try again.', values: { memoryId: 'm1' } } } });
+    expect(JSON.stringify(r)).not.toContain('at least one person');
+    expect(creates()).toHaveLength(0);
+  });
+});
+
 describe('typed refusals (known codes only)', () => {
   it.each([
     ['QUESTION_FORBIDDEN', 403, 'Only a manager of that memory or an owner of this App can set up questions.'],

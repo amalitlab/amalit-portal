@@ -7,7 +7,7 @@ import { readAppQuestionLogs, readAppQuestions } from '$lib/server/app-questions
 import { CREATE_QUESTION_LOG_MUTATION, RENAME_QUESTION_LOG_MUTATION, SET_APP_QUESTION_DECIDERS_MUTATION } from '$lib/server/queries';
 import { readAppQuestionDeciders } from '$lib/server/app-question-deciders';
 import { signinRedirectFor } from '$lib/server/session-action-guard';
-import { questionLogRefusal, questionSettingsRefusal } from '$lib/questions/refusal';
+import { questionLogRefusal, questionRenameRefusal, questionSettingsRefusal } from '$lib/questions/refusal';
 import { t } from '$lib/i18n/t';
 import { readAppMemoryScope } from '../app-memories';
 import { parseQuestionsFilter, questionsHref, questionsNavigation, questionsServerArgs } from './filters';
@@ -120,7 +120,9 @@ export const actions: Actions = {
     const logRef = text(form, 'logRef');
     const name = text(form, 'name').trim();
     const reason = text(form, 'reason');
-    const bad = (status: number, error: string) => fail(status, { renameLog: { logRef, error, values: { name, reason } } });
+    // `conflict`: the revision the form held is stale. The page then reloads with the log as it is now, so the fresh revision and the
+    // other person's name are in the page, and the form keeps what was typed, to be saved again over it (portal#3775).
+    const bad = (status: number, error: string, conflict = false) => fail(status, { renameLog: { logRef, error, conflict, values: { name, reason } } });
     if (locals.impersonation) return bad(403, questionSettingsRefusal('QUESTION_IMPERSONATION_REFUSED')!.text);
     const revision = text(form, 'revision');
     if (name === '' || name.length > NAME_MAX || name.includes('\n')) {
@@ -131,8 +133,9 @@ export const actions: Actions = {
     try {
       await gqlClient(locals.token).request(RENAME_QUESTION_LOG_MUTATION, { logRef, name, reason, expectedRevision: Number(revision) });
     } catch (e) {
-      const known = questionSettingsRefusal(extractGqlErrorCode(e));
-      if (known) return bad(known.status, known.text);
+      const code = extractGqlErrorCode(e);
+      const known = questionRenameRefusal(code);
+      if (known) return bad(known.status, known.text, code === 'NODE_WRITE_CONFLICT');
       return bad(500, extractGqlError(e, t('app.questions.rename.failed', 'Not renamed. Try again.'), [], { transport: 'fallback' }));
     }
     return { renameLog: { ok: true, logRef } };
@@ -154,6 +157,8 @@ export const actions: Actions = {
     const [scope, candidates, appDeciders] = await Promise.all([readAppMemoryScope(client, params.appId), loadWriteCandidates(client, params.appId), readAppQuestionDeciders(client, params.appId)]);
     // portal#3756: once the App has its one list, the log takes it and the form names no deciders.
     const appWide = appDeciders.kind === 'ok' && appDeciders.deciders !== null;
+    // The form named no deciders while the list could not be read, so a failed re-read is a could-not-load, never "choose a person" (portal#3775).
+    if (appDeciders.kind === 'failed') return refuse(503, t('app.questions.setup.deciders-failed', 'Couldn’t load the App’s default deciders. Reload to try again.'), submittedOf(await request.formData()));
     const formData = await request.formData();
     const submitted = submittedOf(formData);
     // An unreadable scope is a load failure, never "no memory was offered": the person's choice may well be valid.

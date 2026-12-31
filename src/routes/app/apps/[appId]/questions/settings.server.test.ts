@@ -87,10 +87,17 @@ describe('renameLog', () => {
     expect(sent(RENAME_QUESTION_LOG_MUTATION)[0][1]).toEqual({ logRef: 'l1', name: 'Questions', reason: 'Plain name', expectedRevision: 4 });
     expect(r).toMatchObject({ renameLog: { ok: true, logRef: 'l1' } });
   });
-  it('a changed revision says someone changed it and to reload', async () => {
+  it('a changed revision says to save again, flags the conflict, and keeps what was typed (#3775)', async () => {
     request.mockRejectedValue(gqlError('NODE_WRITE_CONFLICT'));
     const r = await act('renameLog', form);
-    expect(r).toMatchObject({ status: 409, data: { renameLog: { logRef: 'l1', error: 'Someone changed it. Reload and try again.', values: { name: 'Questions', reason: 'Plain name' } } } });
+    expect(r).toMatchObject({ status: 409, data: { renameLog: { logRef: 'l1', conflict: true, error: 'Someone else changed it. Save again to replace it.', values: { name: 'Questions', reason: 'Plain name' } } } });
+    expect(JSON.stringify(r)).not.toContain('Reload and try again');
+  });
+  it('another refusal is not a conflict, and a person who may not rename is told who may (#3775)', async () => {
+    request.mockRejectedValue(gqlError('QUESTION_FORBIDDEN'));
+    const r = await act('renameLog', form);
+    expect(r).toMatchObject({ status: 403, data: { renameLog: { conflict: false, error: 'Only a manager of that memory or an owner of this App can rename its question log.' } } });
+    expect(JSON.stringify(r)).not.toContain('who decides');
   });
   it('asks for a one-line name of at most 300 characters, a reason and a revision before asking the server', async () => {
     for (const f of [{ ...form, name: '  ' }, { ...form, name: 'a\nb' }, { ...form, name: 'x'.repeat(301) }, { ...form, reason: '' }, { ...form, revision: 'abc' }]) {

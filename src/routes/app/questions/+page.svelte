@@ -276,7 +276,7 @@
       {/if}
       <!-- portal#3756: a question assigned to someone else is counted here, never dropped; the link lists them. -->
       {#if !inOthersList && assignedToOthers > 0}
-        <p><a data-testid="waiting-others-link" href="/app/questions?others=1" class="text-sky-700 underline hover:text-sky-800 dark:text-sky-400 dark:hover:text-sky-300">{t('waiting.others.count', '{n} assigned to others', { n: assignedToOthers })}</a></p>
+        <p><a data-testid="waiting-others-link" href="/app/questions?others=1" class="text-sky-700 underline hover:text-sky-800 dark:text-sky-400 dark:hover:text-sky-300">{assignedToOthers === 1 ? t('waiting.others.count-one', '1 assigned to someone else') : t('waiting.others.count', '{n} assigned to others', { n: assignedToOthers })}</a></p>
       {/if}
     {:else if data.waiting.kind === 'too-large'}
       <p data-testid="waiting-too-large" class="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">{t('waiting.too-large', 'Too many questions to list. Nothing is shown, which does not mean nothing is waiting on you.')}</p>
