@@ -20,7 +20,7 @@ import type { Actions, PageServerLoad } from './$types';
  *   (condition 3). A read that failed is a failure, never a missing question.
  * - The asker never answers: there is no answer action here (condition 2). Amend and withdraw are the server's to refuse after the first answer.
  */
-const MISSING = t('question.page.not-found', 'This question no longer exists, or you can no longer read it.');
+const missing = () => t('question.page.not-found', 'This question no longer exists, or you can no longer read it.');
 
 export const load: PageServerLoad = async ({ params, locals, url, setHeaders }) => {
   if (!locals.token) throw redirect(303, signinRedirectFor(url));
@@ -31,12 +31,12 @@ export const load: PageServerLoad = async ({ params, locals, url, setHeaders }) 
     read = await gqlClient(locals.token).request<{ question: QuestionCardData | null }>(PRIVATE_QUESTION_QUERY, { ref: params.ref });
   } catch (e) {
     // The server's own not-found, if it ever answers with the code instead of `null`, is the same 404 (condition 3).
-    if (extractGqlErrorCode(e) === 'QUESTION_NOT_FOUND') throw error(404, MISSING);
+    if (extractGqlErrorCode(e) === 'QUESTION_NOT_FOUND') throw error(404, missing());
     // Not the error object: a failed read can carry what was asked for.
     console.warn('[private-question] read failed');
     return { question: null, failed: true, impersonating };
   }
-  if (!read.question) throw error(404, MISSING);
+  if (!read.question) throw error(404, missing());
   const question: QuestionCardView = { ...read.question, viewerId: locals.user?.id ?? null, impersonating: !!locals.impersonation };
   return { question, failed: false, impersonating };
 };
