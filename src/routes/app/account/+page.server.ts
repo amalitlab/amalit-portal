@@ -34,7 +34,7 @@ function profileFormDefaults(user: UserSummary) {
   };
 }
 
-export const load: PageServerLoad = async ({ locals, url }) => {
+export const load: PageServerLoad = async ({ locals, url, parent }) => {
   // #1117: snapshot before the await. The root layout, loading in parallel,
   // used to null `locals.user` when its own `me` failed (it no longer does),
   // and reading it after the await built a fallback user with no id.
@@ -80,6 +80,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
   });
   // portal#3645: back from the fresh sign-in the delete action asked for. A fixed boolean, never the query value.
   // A server page sends its result back as a code from a closed set; nothing else reaches the page, and the list is re-read here anyway.
+  // portal#3752: this load swallows its own refused reads (`me` and the sign-in list fall back), so for a suspended person it reaches
+  // its return with the streamed answer above. Awaiting the layout here re-throws the layout's 403 first, so the page answers 403 like
+  // every other /app page instead of 200. The layout is awaited by the render anyway: no extra request, no wait the page did not have.
+  await parent();
   return { user, form, passkeysUrl, signIns, signInResult: resultFrom(url?.searchParams.get(RESULT_PARAM) ?? null), signInProvider: providerFrom(url?.searchParams.get(PROVIDER_PARAM) ?? null), reauthDelete: url?.searchParams.get('reauth') === 'delete' };
 };
 

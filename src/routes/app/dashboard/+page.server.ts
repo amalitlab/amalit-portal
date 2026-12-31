@@ -46,7 +46,7 @@ function toPlacements(widgets: ServerWidget[]): WidgetPlacement[] {
     });
 }
 
-export const load: PageServerLoad = ({ locals }) => {
+export const load: PageServerLoad = async ({ locals, parent }) => {
   const client = gqlClient(locals.token);
   // Both promises are returned immediately. Attach failure handling now so a
   // rejection before the streamed await block subscribes cannot be unhandled.
@@ -76,6 +76,11 @@ export const load: PageServerLoad = ({ locals }) => {
     if (!widgets['agent-stats']) widgets['agent-stats'] = { agentCount: counts!.agents.total };
     return { data: widgets, loadFailed: false };
   }).catch(() => ({ data: {} as WidgetDataMap, loadFailed: true }));
+  // portal#3752: a suspended person's page must answer 403 like every other /app page. A load that returns promises makes kit
+  // send the response without the status it rendered, so the app layout's refusal has to be re-thrown from here before the
+  // return: awaiting parent() does that. The two requests above are already in flight, so a person who is not suspended
+  // gets the same stream with no extra request and no wait the render did not already have.
+  await parent();
   return { dashboard, widgetData };
 };
 

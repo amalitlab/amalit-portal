@@ -394,8 +394,8 @@
     if (workers && app.id === appId && staff === basedOn) rosterRefresh = { basedOn, workers };
   }
   const staffError = $derived(tabData.staffError);
-  // Active first, then retired (a retired worker still holds its name forever,
-  // so it belongs in the list — just not at the top).
+  // Active first, then retired (a retired worker stays in the list for its history —
+  // just not at the top).
   const sortedStaff = $derived(
     [...(staff ?? [])].sort((a, b) => {
       if (!!a.retiredAt !== !!b.retiredAt) return a.retiredAt ? 1 : -1;
@@ -641,8 +641,8 @@
   // - Edit opens the worker page for its prompt pointer and signature templates.
   // - Release / Force-release only when a hold is actually KNOWN (#756/#1050):
   //   `none` is not "unheld" — the field is masked to null on a denied read.
-  // - Retire (danger) only for an active worker; a retired one keeps its
-  //   name forever and has nothing left to retire or release.
+  // - Retire (danger) only for an active worker; a retired one has
+  //   nothing left to retire or release.
   function rosterEntry(workerId: string) {
     return teamRoster?.kind === 'ok' ? teamRoster.byWorker[workerId] ?? null : null;
   }
@@ -2620,16 +2620,15 @@
   // rendering this whole page.
   const releaseWorkerNotice = $derived(releaseNotice($releaseWorkerMessage));
 
-  // Retire is confirmed because it is one-way in the sense that matters: the
-  // casting ends and the NAME stays reserved forever, so it can never be
-  // re-cast under the same name. Say that in the prompt rather than asking a
-  // bare "are you sure?".
+  // Retire is confirmed because it has no undo: the casting ends and the NAME is
+  // free again (amalit-server#8884), so another worker can take it. Say that in
+  // the prompt rather than asking a bare "are you sure?".
   let retireForm = $state<HTMLFormElement>();
   async function retireWorkerNamed(workerId: string, workerName: string) {
     if ($retireWorkerSubmitting) return;
     const prompt = t(
       'app.staff.retire.confirm',
-      'Retire this worker? Its work history stays, and its name stays reserved in this App permanently:',
+      'Retire this worker? There is no undo. Its work history stays, and its name becomes free for another worker in this App:',
     );
     if (!confirm(`${prompt} ${workerName}`)) return;
     retireWorkerForm.update((current) => ({ ...current, workerId }), { taint: false });
@@ -3947,7 +3946,7 @@
               <p id="castNameError" role="alert" class="mt-1 text-xs text-red-600 dark:text-red-400">{castWorkerNameError}</p>
             {:else}
               <p id="castNameHelp" class="mt-1 text-xs text-zinc-400">
-                {t('app.staff.field.name.help', 'Choose the name this worker signs its work with. It is reserved in this App permanently — retiring a worker never frees it, and casting does not hold it: a name becomes someone’s when they first bind it.')}
+                {t('app.staff.field.name.help', 'Choose the name this worker signs its work with. It must be unique among this App’s live workers, and retiring a worker frees its name. A name is taken only once a worker binds it.')}
               </p>
             {/if}
           </div>
@@ -4144,7 +4143,7 @@
              artifacts with (#735), the HOLD (#1050 — standing, and deliberately
              not the same question as "is a session bound right now"), and the
              retired state, which is struck through rather than hidden because a
-             retired worker holds its name forever.
+             retired worker's history still traces to it.
 
              Rows arrive pre-sorted active-first-then-name and TanStack starts
              unsorted, so that order is what renders until a reader sorts. -->

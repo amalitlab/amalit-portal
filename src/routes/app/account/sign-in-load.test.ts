@@ -9,7 +9,7 @@ vi.mock('$lib/server/signing-capability', () => ({ deploymentCapabilities: async
 beforeEach(() => { source.read = vi.fn(); });
 
 const load = async (locals: Record<string, unknown> = { token: 'tok', user: { id: 'u1' } }, query = '') =>
-  (await import('./+page.server')).load({ locals, url: new URL(`http://x/app/account${query}`) } as never) as Promise<{ signIns: unknown; signInResult: unknown; signInProvider: unknown }>;
+  (await import('./+page.server')).load({ locals, url: new URL(`http://x/app/account${query}`), parent: async () => ({}) } as never) as Promise<{ signIns: unknown; signInResult: unknown; signInProvider: unknown }>;
 const MINE = { signIns: [], hasEmail: true, connectable: ['GOOGLE'] };
 
 describe('account load: sign-in providers', () => {

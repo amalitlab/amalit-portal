@@ -1496,8 +1496,8 @@ export const HELD_WORKERS_QUERY = /* GraphQL */ `
 `;
 
 // The App's staff. Retired castings are hidden unless includeRetired — they
-// keep their name reserved forever, so showing them is how a reader
-// understands why a name cannot be reused.
+// are no longer working and their names are free, so showing them is how a
+// reader sees the App's history.
 export const WORKERS_QUERY = /* GraphQL */ `
   ${WORKER_FIELDS}
   query Workers($appRef: ID!, $includeRetired: Boolean, $limit: Int, $offset: Int) {
@@ -1579,7 +1579,7 @@ export const RETIRE_WORKER_MUTATION = /* GraphQL */ `
 
 // #1050 — free a HELD name so somebody else can hold it. NOT the same act as
 // retiring, and the portal must not blur them: retiring ends the casting and
-// keeps the name reserved forever, while releasing leaves the worker active and
+// frees the name, while releasing leaves the worker active and
 // touches neither its name allocation nor its history. Idempotent on an unheld
 // worker.
 //

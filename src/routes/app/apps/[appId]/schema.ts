@@ -171,7 +171,7 @@ export const retireWorkerSchema = z.object({
 
 // #756 / hadron-server#1050 — releasing a HELD name is a DIFFERENT act from
 // retiring, so it gets its own schema and action rather than a flag on the one
-// above. Retiring ends the casting and reserves the name forever; releasing
+// above. Retiring ends the casting and frees the name; releasing
 // frees the person's hold and leaves the worker active. Sharing a form between
 // them is how the two would start being described as one thing.
 export const releaseWorkerSchema = z.object({

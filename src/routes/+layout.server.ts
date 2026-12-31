@@ -1,6 +1,7 @@
 import { error, type Cookies } from '@sveltejs/kit';
 import { ClientError } from 'graphql-request';
 import { t } from '$lib/i18n/t';
+import { isAccountSuspended } from '$lib/suspension';
 import { gqlClient } from '$lib/server/api';
 import { AUTHENTICATION_STATUS_QUERY, ME_QUERY } from '$lib/server/queries';
 import type { LayoutServerLoad } from './$types';
@@ -34,6 +35,10 @@ export const load: LayoutServerLoad = async ({ locals, cookies }) => {
     }
     return { user: null };
   } catch (err) {
+    // portal#3746: the server refused this credential's request with ACCOUNT_SUSPENDED (amalit-server#9623). That is
+    // an answer about the person, not an outage and not a stale sign-in: say so, and keep every cookie, so a reload
+    // after the suspension is lifted brings the app back. `user` stays null: the portal shows no identity for it.
+    if (isAccountSuspended(err)) return { user: null, suspended: true as const };
     // #1120 (Eden, team #26952): only an explicit authentication refusal
     // proves the credential stale. An outage must not end a browser session.
     const authRefused = err instanceof ClientError && (
