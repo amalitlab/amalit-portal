@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { onMount, tick } from 'svelte';
+  import { replaceState } from '$app/navigation';
   import { BRAND } from '$lib/brand';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import Breadcrumb from '$lib/components/Breadcrumb.svelte';
@@ -118,6 +119,16 @@
     if (askSending) { e.preventDefault(); return; }
     askSending = true;
   };
+  // A page restored from the back-forward cache keeps this state and would come back with Ask disabled (#3794): reset it when the browser says so.
+  const onPageShow = (e: PageTransitionEvent) => { if (e.persisted) askSending = false; };
+  // The note is said once: the ask lands here with asked=1, and after the page has shown it the parameter is taken out of the address, so a
+  // reload or a bookmark does not repeat it (#3794). Kit's shallow replaceState moves the bar without a new load, so the note stays on screen.
+  onMount(() => {
+    if (!data.justAsked) return;
+    const url = new URL(window.location.href);
+    url.searchParams.delete('asked');
+    try { replaceState(url, {}); } catch { /* router not ready: the parameter stays until the next navigation */ }
+  });
   // A refused save reopens its form with what was typed (the action hands the values back).
   // portal#3775: Cancel puts the refusal away with the form it came from: reopening shows the saved values and no error. It is the form
   // object that is remembered, so the next refusal (a new object) shows again. `$state.raw` keeps it the very object, not a proxy of it.
@@ -316,6 +327,8 @@
     </form>
   {/if}
 {/snippet}
+
+<svelte:window onpageshow={onPageShow} />
 
 <svelte:head><title>{t('app.questions.head', 'Questions')} · {data.app.name} · {BRAND}</title></svelte:head>
 
