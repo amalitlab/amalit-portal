@@ -816,7 +816,6 @@ export const MEMORY_OWNER_PUBLIC_ORG_QUERY = /* GraphQL */ `
   }
 `;
 
-/** #1846: /app/u needs only the canonical id, never the profile's nested lists. */
 /**
  * portal#3778: the asker of a private question, from their link. Only the id and the flag: the route redirects and needs no text of the
  * question, so none is read. The server's `mayReadPrivateQuestion` decides whether anything comes back at all.
@@ -827,6 +826,7 @@ export const PRIVATE_QUESTION_ROUTE_QUERY = /* GraphQL */ `
   }
 `;
 
+/** #1846: /app/u needs only the canonical id, never the profile's nested lists. */
 export const PUBLIC_ORGANIZATION_ROUTE_QUERY = /* GraphQL */ `
   query PublicOrganizationRoute($ref: ID!) {
     publicOrganization(ref: $ref) { id }
