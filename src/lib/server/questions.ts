@@ -34,7 +34,7 @@ export type QuestionNeighbour = { code: string; title: string; href: string };
  * or null when it is answered (or withdrawn) itself; `total` counts them; `prev` / `next` are the nearest open ones before and after
  * it in the log; `advance` is where the page goes once this one is answered: the next open one, else the first.
  */
-export type QuestionNav = { position: number | null; total: number; prev: QuestionNeighbour | null; next: QuestionNeighbour | null; advance: QuestionNeighbour | null };
+export type QuestionNav = { position: number | null; total: number; more: boolean; prev: QuestionNeighbour | null; next: QuestionNeighbour | null; advance: QuestionNeighbour | null };
 
 /** The page a question renders on: its node, in its memory. */
 const questionHref = (n: { id: string; memoryId: string }) => `/app/memories/${n.memoryId}/nodes/${n.id}`;
@@ -60,7 +60,7 @@ export async function loadQuestionNav(client: GraphQLClient, logRef: string, nod
     const prev = near(items.slice(0, i).reverse().find(isOpen));
     const next = near(items.slice(i + 1).find(isOpen));
     const at = open.findIndex((q) => q.node.id === nodeId);
-    return { position: at < 0 ? null : at + 1, total: open.length, prev, next, advance: next ?? near(others[0]) };
+    return { position: at < 0 ? null : at + 1, total: open.length, more: false, prev, next, advance: next ?? near(others[0]) };
   } catch (e) {
     console.warn('[question-nav] read failed:', e);
     return null;
