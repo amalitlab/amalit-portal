@@ -115,7 +115,7 @@ export function questionRenameRefusal(code: string | null | undefined): Question
   switch (code) {
     case 'QUESTION_FORBIDDEN':
     case 'FORBIDDEN':
-      return { status: 403, text: t('question.rename.refusal.forbidden', 'Only a manager of that memory or an owner of this App can rename its question log.') };
+      return { status: 403, text: t('question.rename.refusal.forbidden', 'Only a manager of the log’s memory or an owner of this App can rename its question log.') };
     case 'NODE_WRITE_CONFLICT':
       return { status: 409, text: t('question.rename.refusal.conflict', 'Someone else changed it. Save again to replace it.') };
     default:

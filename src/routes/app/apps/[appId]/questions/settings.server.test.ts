@@ -96,7 +96,7 @@ describe('renameLog', () => {
   it('another refusal is not a conflict, and a person who may not rename is told who may (#3775)', async () => {
     request.mockRejectedValue(gqlError('QUESTION_FORBIDDEN'));
     const r = await act('renameLog', form);
-    expect(r).toMatchObject({ status: 403, data: { renameLog: { conflict: false, error: 'Only a manager of that memory or an owner of this App can rename its question log.' } } });
+    expect(r).toMatchObject({ status: 403, data: { renameLog: { conflict: false, error: 'Only a manager of the log’s memory or an owner of this App can rename its question log.' } } });
     expect(JSON.stringify(r)).not.toContain('who decides');
   });
   it('asks for a one-line name of at most 300 characters, a reason and a revision before asking the server', async () => {

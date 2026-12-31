@@ -116,7 +116,7 @@ describe('review fixes (BLIND P2, UX P2/P3)', () => {
     const f = m.target.querySelector<HTMLFormElement>('form[data-testid=question-log-setup]')!;
     expect(f.querySelector('input[name=deciders]')).toBeNull();
     expect(f.textContent).not.toContain('Choose at least one');
-    expect(f.textContent).toContain('The App’s default deciders decide. They need write access to the memory.');
+    expect(f.textContent).toContain('The App’s default deciders decide. Each needs write access to the memory.');
   });
   it('with no App list yet the setup form still asks who decides', async () => {
     const m = await mount(noLog({ appDeciders: { kind: 'ok', deciders: null, viewerManages: true } }));
@@ -126,7 +126,7 @@ describe('review fixes (BLIND P2, UX P2/P3)', () => {
     const m = await mount(noLog({ appDeciders: { kind: 'failed' } }));
     const f = m.target.querySelector<HTMLFormElement>('form[data-testid=question-log-setup]')!;
     expect(f.querySelector('input[name=deciders]')).toBeNull();
-    expect(f.textContent).toContain('If it has a list, the new log takes it. If it has none, the log cannot be made until its managers set one.');
+    expect(f.textContent).toContain('If it has a list, the new log takes it; if it has none, the log cannot be made until its managers set one.');
   });
   it('a refused save keeps the form open with what was typed and ticked', async () => {
     const m = await mount(base(), { appDeciders: { error: 'Choose between 1 and 20 people.', values: { deciders: ['u3'], reason: 'because' } } });
@@ -170,8 +170,8 @@ describe('the P3s left from the settings review (#3775)', () => {
       expect(alert).not.toContain('Reload');
     });
     it('a refusal that is not a conflict shows the server’s words as they are', async () => {
-      const m = await mount(base(), rename({ conflict: false, error: 'Only a manager of that memory or an owner of this App can rename its question log.' }));
-      expect(m.target.querySelector('[data-testid=question-log] [role=alert]')!.textContent).toContain('Only a manager of that memory');
+      const m = await mount(base(), rename({ conflict: false, error: 'Only a manager of the log’s memory or an owner of this App can rename its question log.' }));
+      expect(m.target.querySelector('[data-testid=question-log] [role=alert]')!.textContent).toContain('Only a manager of the log’s memory');
     });
   });
 
@@ -205,6 +205,25 @@ describe('the P3s left from the settings review (#3775)', () => {
     });
   });
 
+  describe('Cancel dismisses only its own refusal', () => {
+    it('cancelling another log’s rename form leaves this log’s refusal, and the deciders’, in place', async () => {
+      const two = base({ logs: { kind: 'ok', value: [log(), log({ id: 'l2', name: 'Second', urn: 'hrn:node:acme.com:team:second' })] } });
+      const m = await mount(two, rename());
+      expect(m.target.querySelectorAll('[data-testid=question-log] [role=alert]').length).toBe(1);
+      const second = [...m.target.querySelectorAll<HTMLElement>('[data-testid=question-log]')].find((n) => n.textContent!.includes('Second'))!;
+      await press(button(second, 'Rename')!);
+      await press(button(second, 'Cancel')!);
+      expect(m.target.querySelectorAll('[data-testid=question-log] [role=alert]').length).toBe(1);
+    });
+    it('cancelling a rename leaves the deciders’ refusal in place', async () => {
+      const m = await mount(base(), refusal);
+      await press(button(m.target.querySelector<HTMLElement>('[data-testid=question-log]')!, 'Rename')!);
+      await press(button(renameForm(m)!, 'Cancel')!);
+      expect(section(m)!.querySelector('[role=alert]')).not.toBeNull();
+      expect(deciderForm(m)).not.toBeNull();
+    });
+  });
+
   describe('a ticked person the form no longer offers', () => {
     it('is said, once, and not as a checkbox: one person, then several', async () => {
       const one = await mount(base(), { appDeciders: { error: 'x', values: { deciders: ['u1', 'gone'], reason: '' } } });
@@ -212,6 +231,14 @@ describe('the P3s left from the settings review (#3775)', () => {
       expect(section(one)!.querySelectorAll('input[name=deciders]').length).toBe(3);
       const many = await mount(base(), { appDeciders: { error: 'x', values: { deciders: ['gone', 'also-gone'], reason: '' } } });
       expect(section(many)!.querySelector('[data-testid=deciders-unavailable]')!.textContent).toContain('2 people you chose are no longer available.');
+    });
+    it('says the member list is the reason when it is withheld or failed, not that they are gone', async () => {
+      for (const people of [{ people: [], withheld: true, failed: false }, { people: [], withheld: false, failed: true }]) {
+        const m = await mount(base({ people }), { appDeciders: { error: 'x', values: { deciders: ['gone'], reason: '' } } });
+        const line = section(m)!.querySelector('[data-testid=deciders-unavailable]')!.textContent!;
+        expect(line).toContain('because the member list is not available');
+        expect(line).not.toContain('no longer available');
+      }
     });
     it('is not said when everyone ticked is still offered, and never shows an id', async () => {
       const m = await mount(base(), refusal);

@@ -179,6 +179,12 @@ describe('the App’s list cannot be read when the form is sent (#3775)', () => 
     expect(JSON.stringify(r)).not.toContain('at least one person');
     expect(creates()).toHaveLength(0);
   });
+  it('but a form that named deciders goes on with them: only the missing deciders field is a could-not-load', async () => {
+    const base = request.getMockImplementation()!;
+    request.mockImplementation(async (q: string, v: unknown) => { if (q === APP_QUESTION_DECIDERS_QUERY) throw new Error('boom'); return base(q, v); });
+    await expect(submit({ memoryId: 'm1', deciders: ['u1'] })).rejects.toMatchObject({ status: 303 });
+    expect(creates()).toHaveLength(1);
+  });
 });
 
 describe('typed refusals (known codes only)', () => {

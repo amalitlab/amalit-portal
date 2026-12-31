@@ -157,10 +157,13 @@ export const actions: Actions = {
     const [scope, candidates, appDeciders] = await Promise.all([readAppMemoryScope(client, params.appId), loadWriteCandidates(client, params.appId), readAppQuestionDeciders(client, params.appId)]);
     // portal#3756: once the App has its one list, the log takes it and the form names no deciders.
     const appWide = appDeciders.kind === 'ok' && appDeciders.deciders !== null;
-    // The form named no deciders while the list could not be read, so a failed re-read is a could-not-load, never "choose a person" (portal#3775).
-    if (appDeciders.kind === 'failed') return refuse(503, t('app.questions.setup.deciders-failed', 'Couldn’t load the App’s default deciders. Reload to try again.'), submittedOf(await request.formData()));
     const formData = await request.formData();
     const submitted = submittedOf(formData);
+    // A form that named no deciders because the list could not be read, when the re-read fails too, is a could-not-load, never "choose a
+    // person" (portal#3775). One that did name deciders (the page read no list) still goes on with them, as before.
+    if (appDeciders.kind === 'failed' && submitted.deciders.length === 0) {
+      return refuse(503, t('app.questions.setup.deciders-failed', 'Couldn’t load the App’s default deciders. Reload to try again.'), submitted);
+    }
     // An unreadable scope is a load failure, never "no memory was offered": the person's choice may well be valid.
     const offered = setupMemoryChoices(scope);
     if (offered === null) return refuse(503, t('app.questions.setup.memories-failed', 'Couldn’t load the App’s memories. Reload to try again.'), submitted);
