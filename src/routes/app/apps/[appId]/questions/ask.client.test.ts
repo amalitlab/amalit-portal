@@ -80,11 +80,29 @@ describe('a refusal, in words, beside the form', () => {
     expect(askForm(m)!.querySelector<HTMLTextAreaElement>('textarea[name=background]')!.value).toBe('Why');
   });
 
-  it('QUESTION_NO_DECIDERS links to the App, where its deciders are managed, never a dead link', async () => {
-    const m = await mount(noLog(), { ask: { error: 'No one decides this App’s questions yet.', code: 'QUESTION_NO_DECIDERS', values: { title: 'Ship?', background: '' } } });
+  const noDeciders = { ask: { error: 'No one decides this App’s questions yet.', code: 'QUESTION_NO_DECIDERS', values: { title: 'Ship?', background: '' } } };
+  const managed = (viewerManages: boolean) => ({ appDeciders: { kind: 'ok', appId: 'a1', deciders: null, viewerManages } });
+
+  it('QUESTION_NO_DECIDERS, for a manager of the App: links to the Default deciders section on this page and opens its form', async () => {
+    const m = await mount(noLog(managed(true)), noDeciders);
     const link = m.target.querySelector<HTMLAnchorElement>('a[data-testid=question-ask-deciders]')!;
-    expect(link).not.toBeNull();
-    expect(link.getAttribute('href')).toBe('/app/apps/a1');
+    expect(link.getAttribute('href')).toBe('#app-deciders');
+    expect(link.textContent?.trim()).toBe('Choose who decides');
+    const section = m.target.querySelector('#app-deciders')!;
+    expect(section).not.toBeNull();
+    expect(section.querySelector('form')).toBeNull();
+    link.click();
+    await tick(2);
+    expect(section.querySelector('form input[name=deciders]')).not.toBeNull();
+  });
+
+  it('QUESTION_NO_DECIDERS, for anyone else: no link into a section they cannot change; the App page, where its managers are', async () => {
+    for (const over of [managed(false), {}]) {
+      const m = await mount(noLog(over), noDeciders);
+      const link = m.target.querySelector<HTMLAnchorElement>('a[data-testid=question-ask-deciders]')!;
+      expect(link.getAttribute('href')).toBe('/app/apps/a1');
+      expect(link.textContent?.trim()).toBe('Go to the App');
+    }
   });
 });
 
