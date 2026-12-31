@@ -68,8 +68,8 @@ describe('the App’s default deciders', () => {
     expect(section(m)!.querySelector('[role=alert]')).not.toBeNull();
   });
   it('shows the server’s refusal where the form is', async () => {
-    const m = await mount(base(), { appDeciders: { error: 'Only whoever manages this App can change who decides.' } });
-    expect(section(m)!.querySelector('[role=alert]')!.textContent).toContain('Only whoever manages this App can change who decides.');
+    const m = await mount(base(), { appDeciders: { error: 'Only whoever manages this App, signed in as themselves, can change who decides.' } });
+    expect(section(m)!.querySelector('[role=alert]')!.textContent).toContain('Only whoever manages this App, signed in as themselves, can change who decides.');
   });
   it('the log lines no longer say to use the command line, which the server now refuses', async () => {
     const m = await mount(base());

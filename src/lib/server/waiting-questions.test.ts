@@ -46,6 +46,13 @@ describe('readWaitingQuestions', () => {
     expect(r.kind === 'ok' && r.assignedToOthers).toBe(4);
     expect(WAITING_QUESTIONS_QUERY).toMatch(/assignedToOthers\s*:\s*\$assignedToOthers/);
   });
+  it('shows exactly the rows the server returns: nothing re-filters awaitingMe on the client (#3769)', async () => {
+    // A row whose decider is not the viewer, and one with no deciders at all: the server judged them, the portal keeps both.
+    const rows = [q({ id: 'a', deciders: [{ id: 'someone-else' }] }), q({ id: 'b', deciders: [] }), q({ id: 'c' })];
+    request.mockResolvedValue({ questions: { total: 3, items: rows } });
+    const r = await readWaitingQuestions(client, viewer);
+    expect(r.kind === 'ok' && r.items.map((i) => i.id)).toEqual(['a', 'b', 'c']);
+  });
   it('a server that sends no count reads as none, never as a failure (#3756)', async () => {
     request.mockResolvedValue({ questions: { total: 1, items: [q()] } });
     const r = await readWaitingQuestions(client, viewer);
