@@ -6,7 +6,7 @@ vi.mock('$lib/server/api', () => ({ gqlClient: () => ({ request: async () => ({ 
 vi.mock('$lib/server/signing-capability', () => ({ deploymentCapabilities: async () => new Set<string>() }));
 
 const load = async (search: string) =>
-  (await import('./+page.server')).load({ locals: { token: 't', user: { id: 'u1' } }, url: new URL(`http://x/app/account${search}`) } as never) as Promise<Record<string, unknown>>;
+  (await import('./+page.server')).load({ locals: { token: 't', user: { id: 'u1' } }, url: new URL(`http://x/app/account${search}`), parent: async () => ({}) } as never) as Promise<Record<string, unknown>>;
 
 describe('account page server', () => {
   it('has no connect or disconnect action: the server pages do the act', async () => {

@@ -264,7 +264,7 @@ describe('account load — returning from a fresh sign-in (portal#3645)', () => 
   ])('%s -> reauthDelete %s', async (search, expected) => {
     mockRequest.mockResolvedValueOnce(me);
     const { load } = await import('./+page.server');
-    const out = (await load({ locals: { token: 't', user: { id: 'u1' } }, url: new URL(`http://localhost/app/account${search}`) } as never)) as { reauthDelete: boolean };
+    const out = (await load({ locals: { token: 't', user: { id: 'u1' } }, url: new URL(`http://localhost/app/account${search}`), parent: async () => ({}) } as never)) as { reauthDelete: boolean };
     expect(out.reauthDelete).toBe(expected);
   });
 });
@@ -277,7 +277,7 @@ describe('account load — the user URN (#998)', () => {
       me: { id: 'u1', handle: 'ada', urn: 'hrn:user:ada', githubUsername: null, name: 'Ada', avatarUrl: null, email: 'a@x.io', roles: [] },
     });
     const { load } = await import('./+page.server');
-    const out = (await load({ locals: { token: 't', user: { id: 'u1' } } } as never)) as { user: { urn?: string | null } };
+    const out = (await load({ locals: { token: 't', user: { id: 'u1' } }, parent: async () => ({}) } as never)) as { user: { urn?: string | null } };
     expect(out.user.urn).toBe('hrn:user:ada');
   });
 });
@@ -301,7 +301,7 @@ describe('account load: the root layout clears locals.user mid-load (#1117)', ()
       throw new Error('HTTP 500');
     });
     const { load } = await import('./+page.server');
-    const out = (await load({ locals } as never)) as { user: { id?: string; name?: string | null; handle: string | null } };
+    const out = (await load({ locals, parent: async () => ({}) } as never)) as { user: { id?: string; name?: string | null; handle: string | null } };
     expect(out.user).toMatchObject({ id: 'u1', name: 'Ada', handle: null });
   });
 });
@@ -342,7 +342,7 @@ describe('account load: the passkey-registration link (portal#1022)', () => {
   it('links to the server-hosted registration page while the switch is on', async () => {
     publicEnv.PUBLIC_SERVER_URL = 'https://server.example';
     const { load } = await import('./+page.server');
-    const out = (await load({ locals: { token: 't', user: { id: 'u1' } } } as never)) as { passkeysUrl: Promise<string | null> };
+    const out = (await load({ locals: { token: 't', user: { id: 'u1' } }, parent: async () => ({}) } as never)) as { passkeysUrl: Promise<string | null> };
     expect(await out.passkeysUrl).toBe('https://server.example/passkeys/register?return=account');
   });
 
@@ -352,7 +352,7 @@ describe('account load: the passkey-registration link (portal#1022)', () => {
   it('joins one path separator even when the configured base ends in a slash', async () => {
     publicEnv.PUBLIC_SERVER_URL = 'https://server.example/';
     const { load } = await import('./+page.server');
-    const out = (await load({ locals: { token: 't', user: { id: 'u1' } } } as never)) as { passkeysUrl: Promise<string | null> };
+    const out = (await load({ locals: { token: 't', user: { id: 'u1' } }, parent: async () => ({}) } as never)) as { passkeysUrl: Promise<string | null> };
     expect(await out.passkeysUrl).toBe('https://server.example/passkeys/register?return=account');
   });
 
@@ -363,20 +363,20 @@ describe('account load: the passkey-registration link (portal#1022)', () => {
   it('strips every trailing slash, not only one, before joining', async () => {
     publicEnv.PUBLIC_SERVER_URL = 'https://server.example//';
     const { load } = await import('./+page.server');
-    const out = (await load({ locals: { token: 't', user: { id: 'u1' } } } as never)) as { passkeysUrl: Promise<string | null> };
+    const out = (await load({ locals: { token: 't', user: { id: 'u1' } }, parent: async () => ({}) } as never)) as { passkeysUrl: Promise<string | null> };
     expect(await out.passkeysUrl).toBe('https://server.example/passkeys/register?return=account');
   });
 
   it('falls back to the local default base when the env var is unset', async () => {
     const { load } = await import('./+page.server');
-    const out = (await load({ locals: { token: 't', user: { id: 'u1' } } } as never)) as { passkeysUrl: Promise<string | null> };
+    const out = (await load({ locals: { token: 't', user: { id: 'u1' } }, parent: async () => ({}) } as never)) as { passkeysUrl: Promise<string | null> };
     expect(await out.passkeysUrl).toBe('http://localhost:4000/passkeys/register?return=account');
   });
 
   it('renders no link while registration is switched off', async () => {
     capabilities.mockResolvedValue(new Set(['node-signing']));
     const { load } = await import('./+page.server');
-    const out = (await load({ locals: { token: 't', user: { id: 'u1' } } } as never)) as { passkeysUrl: Promise<string | null> };
+    const out = (await load({ locals: { token: 't', user: { id: 'u1' } }, parent: async () => ({}) } as never)) as { passkeysUrl: Promise<string | null> };
     expect(await out.passkeysUrl).toBeNull();
   });
 
@@ -388,7 +388,7 @@ describe('account load: the passkey-registration link (portal#1022)', () => {
     capabilities.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
     const { load } = await import('./+page.server');
     let settled: string | null | undefined;
-    const out = (await load({ locals: { token: 't', user: { id: 'u1' } } } as never)) as { passkeysUrl: Promise<string | null> };
+    const out = (await load({ locals: { token: 't', user: { id: 'u1' } }, parent: async () => ({}) } as never)) as { passkeysUrl: Promise<string | null> };
     out.passkeysUrl.then((url) => { settled = url; });
     expect(settled).toBeUndefined(); // not resolved yet — and the page is already returned
     answer(new Set(['passkey-registration']));

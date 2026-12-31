@@ -25,6 +25,7 @@ function refusal(): unknown {
   } catch (e) {
     return e;
   }
+  throw new Error('error() did not throw');
 }
 
 describe('dashboard load: a suspended person (#3752)', () => {
@@ -75,7 +76,8 @@ describe('dashboard load: a person who is not suspended (#3752)', () => {
     const data = (await pending) as { dashboard: unknown; widgetData: unknown };
     expect(data.dashboard).toBeInstanceOf(Promise);
     expect(data.widgetData).toBeInstanceOf(Promise);
-    // And the load asked for nothing beyond those two.
+    // And, once it has settled, the load asked for nothing beyond those two (a chained request would show here).
+    await new Promise((resolve) => setTimeout(resolve, 20));
     expect(request).toHaveBeenCalledTimes(2);
   });
 });
