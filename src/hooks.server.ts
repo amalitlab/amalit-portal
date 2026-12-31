@@ -133,6 +133,12 @@ const securityHeaders: Handle = async ({ event, resolve }) => {
   response.headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   // Legacy companion to the CSP `frame-ancestors 'none'` directive.
   response.headers.set('X-Frame-Options', 'DENY');
+  // portal#3778: SvelteKit builds a thrown redirect() without the loader's setHeaders, so the route cannot keep the
+  // URN resolver's answer out of a cache (one URN goes to one question for one person). Everything under /app/u/ is
+  // per-reader and is never stored.
+  if (event.url.pathname.startsWith('/app/u/') && !response.headers.has('Cache-Control')) {
+    response.headers.set('Cache-Control', 'private, no-store');
+  }
   // HSTS is only honored by browsers over HTTPS, so it's safe to always send
   // outside dev. Gating on `dev` (not event.url.protocol) is required because
   // the prod edge terminates TLS at a reverse proxy — the internal protocol is

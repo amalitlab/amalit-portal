@@ -63,11 +63,9 @@ describe('the same link for the member and the asker (acceptance 1)', () => {
     expect(out.location).toBe('/app/questions/q-123');
   });
 
-  it('is a 303 that no cache may keep: never 301 or 308 (gate 1)', async () => {
+  it('is a 303, never 301 or 308 (gate 1; the no-store is pinned in hooks-resolver-nostore-3778.test.ts)', async () => {
     server(null, { id: 'q-123', private: true });
-    const out = await run(NODE);
-    expect(out.status).toBe(303);
-    expect(out.headers['cache-control']).toMatch(/no-store/);
+    expect((await run(NODE)).status).toBe(303);
   });
 
   it('does the same when the first read answers the server’s not-found code instead of null', async () => {
@@ -157,5 +155,31 @@ describe('the target (acceptance 6, gate 6)', () => {
     const out = await run(NODE);
     expect(out.status).toBe(404);
     expect(out.location).toBeUndefined();
+  });
+});
+
+describe('a second read the server rejects, and one that needs a sign-in', () => {
+  it.each(['BAD_USER_INPUT', 'GRAPHQL_VALIDATION_FAILED'])('%s is the same not-found as a URN that does not exist', async (code) => {
+    server(null, null);
+    const missing = await run(NODE);
+    server(null, gqlError(code));
+    const out = await run(NODE);
+    expect(out.status).toBe(404);
+    expect(JSON.stringify(out.body)).toBe(JSON.stringify(missing.body));
+  });
+
+  it.each(['UNAUTHENTICATED', 'SESSION_EXPIRED'])('%s sends the reader to sign in and back to this link, as the first read does', async (code) => {
+    server(null, gqlError(code));
+    const out = await run(NODE, { url: new URL(`http://localhost/app/u/${NODE}?tab=x`) });
+    expect(out.status).toBe(303);
+    expect(out.location).toMatch(/^\/signin\?redirect=/);
+    expect(decodeURIComponent(out.location!)).toContain('?tab=x');
+  });
+
+  it('a first read that errors with an unmapped code is a failure and makes no second read', async () => {
+    server(gqlError('INTERNAL_SERVER_ERROR'), { id: 'q-123', private: true });
+    const out = await run(NODE);
+    expect(out.status).toBeUndefined(); // neither a not-found nor a redirect: the error reaches the framework
+    expect(secondReads()).toEqual([]);
   });
 });

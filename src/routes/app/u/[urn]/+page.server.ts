@@ -89,7 +89,7 @@ async function publicOrganizationPath(urn: string, token: string | null | undefi
  * refusal or an ordinary question is null; a read that failed is thrown as a failure with a fixed text, never as "not found", and no
  * text of the question is logged (the error object can carry it).
  */
-async function privateQuestionPath(urn: string, locals: App.Locals): Promise<string | null> {
+async function privateQuestionPath(urn: string, locals: App.Locals, search: string): Promise<string | null> {
   if (!/^(?:ama|hrn|urn):node:/i.test(urn) || locals.impersonation) return null;
   let question: { id: string; private: boolean } | null;
   try {
@@ -97,7 +97,9 @@ async function privateQuestionPath(urn: string, locals: App.Locals): Promise<str
     question = read?.question ?? null;
   } catch (err) {
     const code = extractGqlErrorCode(err);
-    if (code === 'QUESTION_NOT_FOUND' || code === 'NOT_FOUND' || code === 'NODE_NOT_FOUND' || code === 'FORBIDDEN' || code === 'PERMISSION_DENIED') return null;
+    // The first read already accepted this URN, so a spelling the question read rejects names no question: the same not-found.
+    if (code === 'QUESTION_NOT_FOUND' || code === 'NOT_FOUND' || code === 'NODE_NOT_FOUND' || code === 'FORBIDDEN' || code === 'PERMISSION_DENIED' || code === 'BAD_USER_INPUT' || code === 'GRAPHQL_VALIDATION_FAILED') return null;
+    if (code === 'UNAUTHENTICATED' || code === 'SESSION_EXPIRED') redirect(303, `/signin?redirect=${encodeURIComponent(withQuery(`/app/u/${encodeUrnPathSegment(urn)}`, search))}`);
     console.warn('[urn-route] the private-question read failed');
     throw error(502, 'This link could not be opened just now. Try again.');
   }
@@ -105,16 +107,15 @@ async function privateQuestionPath(urn: string, locals: App.Locals): Promise<str
   return `/app/questions/${question.id}`;
 }
 
-/** The asker's redirect: a 303 that no cache may replay for someone else (never 301 or 308). */
-async function toAskerPage(urn: string, locals: App.Locals, parent: () => Promise<unknown>, setHeaders: (h: Record<string, string>) => void): Promise<void> {
-  const target = await privateQuestionPath(urn, locals);
+/** The asker's redirect: a 303, never 301 or 308. The `no-store` rides on hooks.server.ts, because a thrown redirect() carries no loader headers. */
+async function toAskerPage(urn: string, locals: App.Locals, parent: () => Promise<unknown>, search: string): Promise<void> {
+  const target = await privateQuestionPath(urn, locals, search);
   if (!target) return;
   await parent();
-  setHeaders({ 'cache-control': 'no-store' });
   redirect(303, target);
 }
 
-export const load: PageServerLoad = async ({ params, locals, url, parent, setHeaders }) => {
+export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
   const urn = normalizeUrn(params.urn);
   if (/^(?:ama|hrn|urn):appevent:/i.test(urn)) {
     const target = await appEventPath(urn, locals.token, url.search);
@@ -182,7 +183,7 @@ export const load: PageServerLoad = async ({ params, locals, url, parent, setHea
           await parent();
           redirect(307, withQuery(publicTarget, url.search));
         }
-        await toAskerPage(urn, locals, parent, setHeaders);
+        await toAskerPage(urn, locals, parent, url.search);
         throw error(404, notFoundMessage(urn));
       }
     }
@@ -200,7 +201,7 @@ export const load: PageServerLoad = async ({ params, locals, url, parent, setHea
       await parent();
       redirect(307, withQuery(publicTarget, url.search));
     }
-    await toAskerPage(urn, locals, parent, setHeaders);
+    await toAskerPage(urn, locals, parent, url.search);
     throw error(404, notFoundMessage(urn));
   }
 
