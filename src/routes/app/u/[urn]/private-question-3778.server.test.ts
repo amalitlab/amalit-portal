@@ -16,7 +16,7 @@ const warn = vi.spyOn(console, 'warn');
 const error = vi.spyOn(console, 'error');
 const log = vi.spyOn(console, 'log');
 
-const NODE = 'hrn:node:acme.com:alice-private:questions:Q7';
+const NODE = 'hrn:node:acme.com:alice-space:questions:Q7';
 const TITLE = 'Should I tell Dana about the layoff list?';
 beforeEach(() => {
   request.mockReset();
@@ -44,12 +44,16 @@ async function run(urn: string, over: Record<string, unknown> = {}): Promise<Out
 /** The server: `resolveUrn` answers `first`, `question(ref:)` answers `second`. Either is a value, or an Error to throw. */
 function server(first: unknown, second: unknown) {
   request.mockImplementation(async (doc: string) => {
-    const which = doc === RESOLVE_URN_QUERY ? first : second;
-    if (which instanceof Error) throw which;
-    return doc === RESOLVE_URN_QUERY ? { resolveUrn: which } : { question: which };
+    if (doc === RESOLVE_URN_QUERY) {
+      if (first instanceof Error) throw first;
+      return { resolveUrn: first };
+    }
+    if (!/PrivateQuestionRoute/.test(String(doc))) return { publicOrganization: null };
+    if (second instanceof Error) throw second;
+    return { question: second };
   });
 }
-const secondReads = () => request.mock.calls.filter((c) => c[0] !== RESOLVE_URN_QUERY);
+const secondReads = () => request.mock.calls.filter((c) => /PrivateQuestionRoute/.test(String(c[0])));
 const FOUND = { kind: 'node', id: 'n1', memoryId: 'm1', organizationId: null };
 
 describe('the same link for the member and the asker (acceptance 1)', () => {
