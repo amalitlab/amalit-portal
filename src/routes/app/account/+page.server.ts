@@ -11,7 +11,7 @@ import { PROVIDER_PARAM, RESULT_PARAM, providerFrom, resultFrom } from '$lib/sig
 import { accountProfileStrings } from '$lib/i18n/account-profile-strings';
 import { nameTakenStrings } from '$lib/i18n/name-taken-strings';
 import { DELETE_CONFIRMATION_TOKEN, deleteAccountStrings } from '$lib/i18n/delete-account-strings';
-import { extractGqlError, extractGqlErrorCode } from '$lib/gql-error';
+import { extractGqlError, extractGqlErrorCode, isOnlyGqlErrorCode } from '$lib/gql-error';
 import { freshSignInUrl, isFreshSignInRequired } from '$lib/fresh-sign-in';
 import { extractBlockingOrgs, type BlockingOrg } from '$lib/blocking-orgs';
 import { DELETE_USER_MUTATION, ME_QUERY, UPDATE_MY_PROFILE_MUTATION } from '$lib/server/queries';
@@ -173,11 +173,12 @@ export const actions: Actions = {
     try {
       await gqlClient(token).request(DELETE_USER_MUTATION);
     } catch (e: unknown) {
-      if (extractGqlErrorCode(e) !== 'PASSKEY_STATE_CHANGED') return refuse(e);
+      // portal#3795: only when the code is the whole answer (one error, no data), the same rule as the CLI's (amalit-cli#4749).
+      if (!isOnlyGqlErrorCode(e, 'PASSKEY_STATE_CHANGED')) return refuse(e);
       try {
         await gqlClient(token).request(DELETE_USER_MUTATION);
       } catch (again: unknown) {
-        if (extractGqlErrorCode(again) === 'PASSKEY_STATE_CHANGED') {
+        if (isOnlyGqlErrorCode(again, 'PASSKEY_STATE_CHANGED')) {
           return fail(409, { deleteError: deleteAccountStrings.errorPasskeysChanged(), blockingOrgs: [] as BlockingOrg[] });
         }
         return refuse(again);

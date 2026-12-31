@@ -134,6 +134,21 @@ export function extractGqlErrorCode(e: unknown): string | null {
   const code = firstError(e)?.extensions?.code;
   return typeof code === 'string' ? code : null;
 }
+/**
+ * portal#3795: whether `code` is the WHOLE answer: exactly one error, and no partial data. For a destructive call that may be sent
+ * again on one specific refusal, an answer that also carries another error, or some data, is not that refusal, so it is not re-sent
+ * (amalit-cli#4749's `OnlyErrorCodesAtRoot` is the same rule). Null data fields count as no data.
+ */
+export function isOnlyGqlErrorCode(e: unknown, code: string): boolean {
+  const response = (e as { response?: { errors?: unknown; data?: unknown } } | null | undefined)?.response;
+  const errors = response?.errors;
+  if (!Array.isArray(errors) || errors.length !== 1) return false;
+  const only = errors[0] as { extensions?: { code?: unknown } } | null;
+  if (!only || only.extensions?.code !== code) return false;
+  const data = response?.data;
+  if (data != null && typeof data === 'object' && Object.values(data).some((v) => v != null)) return false;
+  return data == null || typeof data === 'object';
+}
 export function extractGqlErrorExtensions(e: unknown): Record<string, unknown> | null {
   const ext = firstError(e)?.extensions;
   return ext && typeof ext === 'object' && !Array.isArray(ext) ? ext : null;

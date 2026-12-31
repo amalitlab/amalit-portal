@@ -573,3 +573,66 @@ describe('account deleteAccount action: PASSKEY_STATE_CHANGED is retried once (p
     expect(cookies.delete).not.toHaveBeenCalled();
   });
 });
+
+// portal#3795 (amalit-cli#4749's twin): the resend fires only when PASSKEY_STATE_CHANGED is the WHOLE answer: exactly one error, no
+// other error, no partial data. A destructive call is not re-sent on an answer that also says something else.
+describe('account deleteAccount action: the retry needs the code alone (portal#3795)', () => {
+  const err = (codes: string[], data?: unknown) => ({ response: { errors: codes.map((code) => ({ message: 'server words', extensions: { code } })), ...(data === undefined ? {} : { data }) }, request: {} });
+  const send = async () => {
+    const actions = await importActions();
+    const { ev, cookies } = deleteActionEv({ fields: { confirm: 'DELETE' } });
+    const out = await Promise.resolve(actions.deleteAccount(ev)).catch((e: unknown) => e);
+    return { out, cookies };
+  };
+
+  it('the code alone is retried once, and a success on the retry deletes', async () => {
+    mockRequest.mockRejectedValueOnce(err(['PASSKEY_STATE_CHANGED'])).mockResolvedValueOnce({ deleteUser: true });
+    const { out, cookies } = await send();
+    expect(mockRequest).toHaveBeenCalledTimes(2);
+    expect(out).toMatchObject({ status: 303, location: '/goodbye' });
+    expect(cookies.delete).toHaveBeenCalledTimes(1);
+  });
+
+  it('the code first and another error second is not retried, and is shown as an error, not as the try-again notice', async () => {
+    mockRequest.mockRejectedValue(err(['PASSKEY_STATE_CHANGED', 'SOMETHING_ELSE']));
+    const { out, cookies } = await send();
+    expect(mockRequest).toHaveBeenCalledTimes(1);
+    expect(out).toMatchObject({ status: 500 });
+    expect(JSON.stringify(out)).not.toContain('Try again');
+    expect(cookies.delete).not.toHaveBeenCalled();
+  });
+
+  it('another error first and the code second is not retried either', async () => {
+    mockRequest.mockRejectedValue(err(['SOMETHING_ELSE', 'PASSKEY_STATE_CHANGED']));
+    await send();
+    expect(mockRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it('the code with partial data is not retried', async () => {
+    mockRequest.mockRejectedValue(err(['PASSKEY_STATE_CHANGED'], { deleteUser: true }));
+    await send();
+    expect(mockRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it('the code with an empty data object (null fields) still counts as the code alone', async () => {
+    mockRequest.mockRejectedValueOnce(err(['PASSKEY_STATE_CHANGED'], { deleteUser: null })).mockResolvedValueOnce({ deleteUser: true });
+    await send();
+    expect(mockRequest).toHaveBeenCalledTimes(2);
+  });
+
+  it('the code twice is reported with the try-again notice, and no third request goes out', async () => {
+    mockRequest.mockRejectedValue(err(['PASSKEY_STATE_CHANGED']));
+    const { out, cookies } = await send();
+    expect(mockRequest).toHaveBeenCalledTimes(2);
+    expect(out).toMatchObject({ status: 409, data: { deleteError: expect.stringContaining('Try again') } });
+    expect(cookies.delete).not.toHaveBeenCalled();
+  });
+
+  it('a second answer that carries the code and another error is handled as a first call would, not as the notice', async () => {
+    mockRequest.mockRejectedValueOnce(err(['PASSKEY_STATE_CHANGED'])).mockRejectedValueOnce(err(['PASSKEY_STATE_CHANGED', 'SOMETHING_ELSE']));
+    const { out } = await send();
+    expect(mockRequest).toHaveBeenCalledTimes(2);
+    expect(JSON.stringify(out)).not.toContain('Try again');
+  });
+});
+
