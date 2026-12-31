@@ -19,6 +19,7 @@ describe('question nav label', () => {
 describe('question nav hint', () => {
   it('says what the plus means only when the log is longer than the page', () => {
     expect(questionNavHint({ more: false })).toBeUndefined();
-    expect(questionNavHint({ more: true })).toMatch(/more questions in this log than are listed here/i);
+    expect(questionNavHint({ more: true })).toBe('The real number may be higher than this one.');
+    expect(questionNavHint({ more: true })).not.toMatch(/listed here/i);
   });
 });

@@ -271,11 +271,51 @@ describe('the question nav read (#3763)', () => {
     expect(siblingCalls()).toHaveLength(1);
   });
 
-  it('a nav read that is slow does not change the card', async () => {
-    serveLogged(() => ({ question: QUESTION }), () => new Promise((r) => queueMicrotask(() => queueMicrotask(() => r(ok())))));
+  it('a nav read that is slow does not change the card: the load answers the card while the read is still held, then adds the nav', async () => {
+    let release!: (v: unknown) => void;
+    const held = new Promise((r) => { release = r; });
+    serveLogged(() => ({ question: QUESTION }), () => held);
     const { load } = await import('./+page.server');
+    try {
+      const loading = load(loadEvent());
+      await vi.waitFor(() => expect(siblingCalls()).toHaveLength(1));
+      // The read is asked and still unanswered: the load has not finished, so the card waits for the nav only at the return.
+      const early = await Promise.race([Promise.resolve(loading).then(() => 'done'), new Promise((r) => setTimeout(() => r('pending'), 20))]);
+      expect(early).toBe('pending');
+    } finally {
+      release(ok());
+    }
     const data = (await load(loadEvent())) as unknown as { question: { kind: string }; questionNav: { total: number } | null };
     expect(data.question.kind).toBe('ok');
     expect(data.questionNav).toMatchObject({ total: 2 });
+  });
+
+  it('a load that throws after the nav read has started leaves nothing unhandled, even when the read then rejects', async () => {
+    const unhandled: unknown[] = [];
+    const onUnhandled = (e: unknown) => unhandled.push(e);
+    process.on('unhandledRejection', onUnhandled);
+    try {
+      let rejectNav!: (e: unknown) => void;
+      const held = new Promise((_, rej) => { rejectNav = rej; });
+      mockRequest.mockImplementation(async (doc: string) => {
+        if (doc === NODE_BY_ID_QUERY || doc === NODE_QUERY) return { node: LOGGED };
+        if (doc === NODE_ANCESTORS_QUERY) return nodeBatch;
+        if (doc === QUESTION_LOG_SIBLINGS_QUERY) return held;
+        if (doc === QUESTION_BY_REF_QUERY) return { question: QUESTION };
+        if (doc === NODE_REVISIONS_PAGE_QUERY) return { nodeRevisionsPage: { items: [], total: 0, hasMore: false } };
+        return { memories: { items: [], total: 0 } };
+      });
+      const { load } = await import('./+page.server');
+      // The load fails after the nav read has been asked: reading who is looking (locals.user) is what throws, once the read is out.
+      const event = { ...(loadEvent() as object), locals: { token: 'tok', get user(): never { if (siblingCalls().length > 0) throw new Error('locals blew up'); return undefined as never; } } } as never;
+      const outcome = await Promise.resolve(load(event)).then(() => 'resolved', () => 'rejected');
+      expect(outcome).toBe('rejected');
+      expect(siblingCalls()).toHaveLength(1);
+      rejectNav(new Error('nav boom'));
+      await new Promise((r) => setTimeout(r, 30));
+      expect(unhandled).toEqual([]);
+    } finally {
+      process.off('unhandledRejection', onUnhandled);
+    }
   });
 });

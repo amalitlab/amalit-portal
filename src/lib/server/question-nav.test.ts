@@ -66,8 +66,10 @@ describe('a log longer than the page (#3763)', () => {
   });
   it('a question past the page, or a page of answered questions with more behind it, gets no nav and no wrong link', async () => {
     expect(await loadQuestionNav(clientWith(page(200), 500).client, 'log-1', 'n-300')).toBeNull();
+    // Exactly one page (200) of answered questions, with more behind it: the open question is not in the page, so there is no nav.
     const answered = Array.from({ length: 200 }, (_, i) => row(`D${i}`, `d-${i}`, 'DECIDED'));
-    expect(await loadQuestionNav(clientWith([...answered, row('QX', 'n-x')], 500).client, 'log-1', 'n-x')).toBeNull();
+    expect(answered).toHaveLength(200);
+    expect(await loadQuestionNav(clientWith(answered, 500).client, 'log-1', 'n-x')).toBeNull();
   });
   it('no link is ever wrong: Previous and Next stay inside the page', async () => {
     const nav = await loadQuestionNav(clientWith(page(200), 500).client, 'log-1', 'n-199');
