@@ -11,7 +11,6 @@
 
 <script lang="ts">
   import QuestionMarkdown from '$lib/components/questions/QuestionMarkdown.svelte';
-  import { onMount } from 'svelte';
   import { enhance } from '$app/forms';
   import { invalidateAll } from '$app/navigation';
   import type { SubmitFunction } from '@sveltejs/kit';
@@ -120,12 +119,6 @@
   // the answer lands focus is back on the pressed button, or on the card's heading when the write removed it.
   const focus = new RetryFocus();
   let section = $state<HTMLElement>();
-  // Until the card's script runs, a click posts the form natively and no check here sees it, so the standing answer
-  // keeps real `disabled` in the server's HTML. Once mounted it is `aria-disabled` only, so it can hold focus.
-  let mounted = $state(false);
-  onMount(() => {
-    mounted = true;
-  });
   const guarded: SubmitFunction = ({ cancel, submitter, formElement }) => {
     // One click, one request.
     if (focus.pending || submitter?.getAttribute('aria-disabled') === 'true') return cancel();
@@ -235,12 +228,14 @@
               {/if}
             </div>
           </div>
-          {#if controls}
+          <!-- portal#3764: the option that already stands has no Choose button, only its "Your answer" mark: a disabled button there
+               was low contrast and offered nothing. Where the pressed button goes away with the write, focus moves to the card heading. -->
+          {#if controls && !standing}
             <form method="POST" action="?/answerQuestion" use:enhance={guarded} class="mt-3 flex justify-end">
               <input type="hidden" name="optionKey" value={o.key} />
               {#if actionRef}<input type="hidden" name="ref" value={actionRef} />{/if}
               <input type="hidden" name="revision" value={question.revSeq} />
-              <button type="submit" class={choose} disabled={standing && !mounted} aria-disabled={focus.pending || standing ? 'true' : undefined} aria-label={t('question.card.choose-option', 'Choose {label}', { label: o.label })}>{t('question.card.choose', 'Choose')}</button>
+              <button type="submit" class={choose} aria-disabled={focus.pending ? 'true' : undefined} aria-label={t('question.card.choose-option', 'Choose {label}', { label: o.label })}>{t('question.card.choose', 'Choose')}</button>
             </form>
           {/if}
         </li>
