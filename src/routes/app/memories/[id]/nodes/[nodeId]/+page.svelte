@@ -4161,17 +4161,17 @@
           </div>
           {#if data.questionNav}
             {@const nav = data.questionNav}
-            <nav aria-label={t('question.nav.label', 'Unanswered questions in this log')} data-testid="question-nav" class="flex items-center gap-2 text-sm">
+            <nav aria-label={t('question.nav.label', 'Unanswered questions in this log')} data-testid="question-nav" class="flex flex-wrap items-center gap-2 text-sm">
               {#if nav.prev}
-                <a href={nav.prev.href} rel="prev" title={nav.prev.title} class="rounded-md border border-zinc-300 px-2.5 py-1 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800">← {t('question.nav.previous', 'Previous')}</a>
+                <a href={nav.prev.href} rel="prev" title={nav.prev.title} class="whitespace-nowrap rounded-md border border-zinc-300 px-2.5 py-1 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800">← {t('question.nav.previous', 'Previous')}</a>
               {:else}
-                <span aria-hidden="true" class="rounded-md border border-zinc-200 px-2.5 py-1 text-zinc-300 dark:border-zinc-800 dark:text-zinc-600">← {t('question.nav.previous', 'Previous')}</span>
+                <span aria-hidden="true" class="whitespace-nowrap rounded-md border border-zinc-200 px-2.5 py-1 text-zinc-300 dark:border-zinc-800 dark:text-zinc-600">← {t('question.nav.previous', 'Previous')}</span>
               {/if}
               <QuestionNavCount {nav} />
               {#if nav.next}
-                <a href={nav.next.href} rel="next" title={nav.next.title} class="rounded-md border border-zinc-300 px-2.5 py-1 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800">{t('question.nav.next', 'Next')} →</a>
+                <a href={nav.next.href} rel="next" title={nav.next.title} class="whitespace-nowrap rounded-md border border-zinc-300 px-2.5 py-1 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800">{t('question.nav.next', 'Next')} →</a>
               {:else}
-                <span aria-hidden="true" class="rounded-md border border-zinc-200 px-2.5 py-1 text-zinc-300 dark:border-zinc-800 dark:text-zinc-600">{t('question.nav.next', 'Next')} →</span>
+                <span aria-hidden="true" class="whitespace-nowrap rounded-md border border-zinc-200 px-2.5 py-1 text-zinc-300 dark:border-zinc-800 dark:text-zinc-600">{t('question.nav.next', 'Next')} →</span>
               {/if}
             </nav>
           {/if}

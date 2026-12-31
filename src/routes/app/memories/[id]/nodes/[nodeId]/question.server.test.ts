@@ -271,21 +271,23 @@ describe('the question nav read (#3763)', () => {
     expect(siblingCalls()).toHaveLength(1);
   });
 
-  it('a nav read that is slow does not change the card: the load answers the card while the read is still held, then adds the nav', async () => {
+  it('a nav read that is still held keeps the load pending, and when it returns the card and the nav arrive together', async () => {
     let release!: (v: unknown) => void;
     const held = new Promise((r) => { release = r; });
     serveLogged(() => ({ question: QUESTION }), () => held);
     const { load } = await import('./+page.server');
+    const loading = load(loadEvent());
+    let settled = false;
+    void Promise.resolve(loading).then(() => { settled = true; }, () => { settled = true; });
     try {
-      const loading = load(loadEvent());
       await vi.waitFor(() => expect(siblingCalls()).toHaveLength(1));
-      // The read is asked and still unanswered: the load has not finished, so the card waits for the nav only at the return.
-      const early = await Promise.race([Promise.resolve(loading).then(() => 'done'), new Promise((r) => setTimeout(() => r('pending'), 20))]);
-      expect(early).toBe('pending');
+      // The read is asked and still unanswered: the load has not finished, because it awaits the nav only at its return.
+      await new Promise((r) => setTimeout(r, 20));
+      expect(settled).toBe(false);
     } finally {
       release(ok());
     }
-    const data = (await load(loadEvent())) as unknown as { question: { kind: string }; questionNav: { total: number } | null };
+    const data = (await loading) as unknown as { question: { kind: string }; questionNav: { total: number } | null };
     expect(data.question.kind).toBe('ok');
     expect(data.questionNav).toMatchObject({ total: 2 });
   });
