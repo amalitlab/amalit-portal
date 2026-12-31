@@ -50,6 +50,27 @@ describe('the count on the question nav', () => {
   });
 });
 
+describe('what a reader gets (#3787 LOCAL)', () => {
+  it('the hint is exposed to a screen reader: neither it nor anything above it is aria-hidden or hidden', async () => {
+    const m = await mount({ position: 2, total: 200, more: true });
+    for (let el: Element | null = hint(m); el && el !== m.target.parentElement; el = el.parentElement) {
+      expect(el.getAttribute('aria-hidden'), el.tagName).not.toBe('true');
+      expect(el.hasAttribute('hidden'), el.tagName).toBe(false);
+    }
+  });
+  it('the hint is drawn under the count, not above it: the block stacks in source order (no reverse)', () => {
+    const markup = componentSource.split('</script>')[1] ?? '';
+    expect(markup).toMatch(/flex flex-col /);
+    expect(markup).not.toMatch(/flex-col-reverse|order-/);
+  });
+  it('the hint is as readable as the count: the same grey as the count in both themes, not a lighter one', () => {
+    const markup = componentSource.split('</script>')[1] ?? '';
+    const tone = (testid: string) => markup.split('\n').find((l) => l.includes(testid))?.match(/text-zinc-\d+ dark:text-zinc-\d+/)?.[0];
+    expect(tone('question-nav-hint')).toBeDefined();
+    expect(tone('question-nav-hint')).toBe(tone('question-nav-count'));
+  });
+});
+
 describe('the component keeps nothing that needs a screen reader check, an id or a lint exception', () => {
   it('has no random id, no tabindex and no svelte-ignore', () => {
     const markup = componentSource.split('</script>')[1] ?? '';
