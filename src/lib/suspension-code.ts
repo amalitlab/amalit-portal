@@ -6,3 +6,6 @@
  * boundaries) do not pull `graphql-request` into the browser bundle.
  */
 export const ACCOUNT_SUSPENDED = 'ACCOUNT_SUSPENDED';
+
+/** The marker the server puts on the JSON 403 it answers a suspended person's fetch with (portal#3755). */
+export const SUSPENDED_HEADER = 'x-account-suspended';
