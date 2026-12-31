@@ -4,7 +4,7 @@
  */
 import { flushSync } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
-import { mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
+import { mountComponent, tick, wait, type Mounted } from '$lib/test/mountComponent';
 import { navigationCalls, resetNavigationCalls } from '$lib/test/stubs/app-navigation';
 import pageSource from './+page.svelte?raw';
 import Page from './+page.svelte';
@@ -201,6 +201,9 @@ describe('#3794 LOCAL F2 and BLIND F1: the just-asked note is said once', () => 
     resetNavigationCalls();
     const m = await mount(base({ justAsked: true, logs: { kind: 'ok', value: [log()] } }));
     expect(m.target.querySelector('[data-testid=question-just-asked]')).not.toBeNull();
+    // Not in onMount: on a hard load Kit's router is not up yet and replaceState throws (#3794 LOCAL F2). It runs once the load has settled.
+    expect(navigationCalls.filter((c) => c.fn === 'replaceState')).toEqual([]);
+    await wait(120);
     const calls = navigationCalls.filter((c) => c.fn === 'replaceState');
     expect(calls).toHaveLength(1);
     const url = calls[0].args[0] as URL;
