@@ -21,3 +21,22 @@ describe('landing hero line break (#3764)', () => {
     expect(heading()).toBe('My memory. Secure. Any\u00a0AI.');
   });
 });
+
+/** portal#3771: the line under the headline speaks to one person, in the headline's voice ("My memory"). */
+const heroLine = () => {
+  const body = render(Page, { props: {} }).body.replace(/<!--.*?-->/g, '');
+  const p = /<\/h1>\s*<p[^>]*>([\s\S]*?)<\/p>/.exec(body);
+  expect(p).not.toBeNull();
+  return (p![1] as string).replace(/\s+/g, ' ').trim();
+};
+
+describe('landing hero voice (#3771)', () => {
+  it('the line under the headline speaks to one person: "me" and "my", not "your business" or "your team’s"', () => {
+    const line = heroLine();
+    expect(line).toBe('Make AI work for me — grounded in my knowledge, and locked to exactly what each person and agent should see.');
+    expect(line).not.toMatch(/\byour\b/i);
+  });
+  it('the headline itself is unchanged', () => {
+    expect(heading()).toBe('My memory. Secure. Any\u00a0AI.');
+  });
+});

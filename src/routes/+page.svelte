@@ -172,7 +172,7 @@
     My memory. Secure. Any&nbsp;AI.
   </h1>
   <p class="mx-auto mb-4 max-w-2xl text-lg text-zinc-600 dark:text-zinc-400">
-    Make AI work for your business — grounded in your team's knowledge, and locked to
+    Make AI work for me — grounded in my knowledge, and locked to
     exactly what each person and agent should see.
   </p>
 </section>
