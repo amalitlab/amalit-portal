@@ -2,7 +2,7 @@ import { BRAND } from '$lib/brand';
 import { error, redirect } from '@sveltejs/kit';
 import { ClientError } from 'graphql-request';
 import { gqlClient } from '$lib/server/api';
-import { AGENT_TASK_REF_QUERY, EVENT_APP_QUERY, PUBLIC_ORGANIZATION_ROUTE_QUERY, RESOLVE_URN_QUERY } from '$lib/server/queries';
+import { AGENT_TASK_REF_QUERY, EVENT_APP_QUERY, PRIVATE_QUESTION_ROUTE_QUERY, PUBLIC_ORGANIZATION_ROUTE_QUERY, RESOLVE_URN_QUERY } from '$lib/server/queries';
 import { appRefOfEventUrn } from '$lib/server/app-activity';
 import { EVENT_NOT_FOUND } from '$lib/activity/types';
 import { extractGqlErrorCode } from '$lib/gql-error';
@@ -81,6 +81,40 @@ async function publicOrganizationPath(urn: string, token: string | null | undefi
   return publicOrganization ? `/app/org/${publicOrganization.id}` : null;
 }
 
+/**
+ * portal#3778 (amalit-server#9642): a private question's link is its node's page, which its asker cannot open (`Question.node` is null for
+ * them). When the first read found nothing at a node's URN and the caller is not impersonating, ask `question(ref:)` with the same URN: the
+ * server returns the question only to someone `mayReadPrivateQuestion` allows, so the portal adds no check and keeps nothing. Returns the
+ * asker's page, built from the id the server returned and nothing else, or null, which is today's not-found. A server not-found, a
+ * refusal or an ordinary question is null; a read that failed is thrown as a failure with a fixed text, never as "not found", and no
+ * text of the question is logged (the error object can carry it).
+ */
+async function privateQuestionPath(urn: string, locals: App.Locals, search: string): Promise<string | null> {
+  if (!/^(?:ama|hrn|urn):node:/i.test(urn) || locals.impersonation) return null;
+  let question: { id: string; private: boolean } | null;
+  try {
+    const read = await gqlClient(locals.token).request<{ question: { id: string; private: boolean } | null } | undefined>(PRIVATE_QUESTION_ROUTE_QUERY, { ref: urn });
+    question = read?.question ?? null;
+  } catch (err) {
+    const code = extractGqlErrorCode(err);
+    // The first read already accepted this URN, so a spelling the question read rejects names no question: the same not-found.
+    if (code === 'QUESTION_NOT_FOUND' || code === 'NOT_FOUND' || code === 'NODE_NOT_FOUND' || code === 'FORBIDDEN' || code === 'PERMISSION_DENIED' || code === 'BAD_USER_INPUT' || code === 'GRAPHQL_VALIDATION_FAILED') return null;
+    if (code === 'UNAUTHENTICATED' || code === 'SESSION_EXPIRED') redirect(303, `/signin?redirect=${encodeURIComponent(withQuery(`/app/u/${encodeUrnPathSegment(urn)}`, search))}`);
+    console.warn('[urn-route] the private-question read failed');
+    throw error(502, 'This link could not be opened just now. Try again.');
+  }
+  if (!question || question.private !== true || !/^[A-Za-z0-9_-]+$/.test(question.id)) return null;
+  return `/app/questions/${question.id}`;
+}
+
+/** The asker's redirect: a 303, never 301 or 308. The `no-store` rides on hooks.server.ts, because a thrown redirect() carries no loader headers. */
+async function toAskerPage(urn: string, locals: App.Locals, parent: () => Promise<unknown>, search: string): Promise<void> {
+  const target = await privateQuestionPath(urn, locals, search);
+  if (!target) return;
+  await parent();
+  redirect(303, target);
+}
+
 export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
   const urn = normalizeUrn(params.urn);
   if (/^(?:ama|hrn|urn):appevent:/i.test(urn)) {
@@ -149,6 +183,7 @@ export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
           await parent();
           redirect(307, withQuery(publicTarget, url.search));
         }
+        await toAskerPage(urn, locals, parent, url.search);
         throw error(404, notFoundMessage(urn));
       }
     }
@@ -166,6 +201,7 @@ export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
       await parent();
       redirect(307, withQuery(publicTarget, url.search));
     }
+    await toAskerPage(urn, locals, parent, url.search);
     throw error(404, notFoundMessage(urn));
   }
 
