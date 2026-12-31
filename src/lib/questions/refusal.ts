@@ -92,6 +92,42 @@ export function questionLogRefusal(code: string | null | undefined): QuestionRef
 }
 
 /**
+ * portal#3761 — the refusals `askQuestion` can come back with when the App's first question is asked by App (amalit-server#9706), keyed
+ * by typed code, known codes only; the text is the portal's own. Who may ask is the server's to decide (write access to the App's shared
+ * memory), so QUESTION_FORBIDDEN is shown, not pre-empted. QUESTION_LOG_NOT_FOUND is how the server answers someone with no part in the
+ * App, so it reads exactly as any other miss: the portal adds no oracle the server withholds.
+ */
+export function askRefusal(code: string | null | undefined): QuestionRefusal | null {
+  switch (code) {
+    case 'QUESTION_FORBIDDEN':
+    case 'FORBIDDEN':
+      return { status: 403, text: t('question.ask.refusal.forbidden', 'You need write access to the App’s shared memory to ask here.') };
+    case 'QUESTION_IMPERSONATION_REFUSED':
+      return { status: 403, text: t('question.ask.refusal.impersonation', 'Questions cannot be asked while impersonating.') };
+    case 'QUESTION_NO_DECIDERS':
+      return { status: 409, text: t('question.ask.refusal.no-deciders', 'No one is chosen to decide this App’s questions, and the App has no owner who could. A manager of the App must choose who decides first.') };
+    case 'QUESTION_LOG_AMBIGUOUS':
+      return { status: 409, text: t('question.ask.refusal.ambiguous', 'This App already has other question logs. Choose the one to ask in.') };
+    case 'QUESTION_APP_NO_SHARED_MEMORY':
+      return { status: 409, text: t('question.ask.refusal.no-shared-memory', 'This App has no shared memory to hold its questions. A manager of the App must give it one first.') };
+    case 'QUESTION_LOG_EXISTS':
+      return { status: 409, text: t('question.ask.refusal.exists', 'The place for the App’s question log in its shared memory is already taken, so the first question cannot start one there. A manager of that memory must clear it first.') };
+    case 'QUESTION_LOG_ENCRYPTED':
+    case 'QUESTION_LOG_MIRRORED':
+    case 'QUESTION_LOG_SYSTEM_MEMORY':
+    case 'QUESTION_LOG_ANONYMOUS_MEMORY':
+      return { status: 400, text: t('question.ask.refusal.memory', 'The App’s shared memory cannot hold a question log.') };
+    case 'QUESTION_INVALID':
+      return { status: 400, text: t('question.ask.refusal.invalid', 'Write the question on one line, in at most 300 characters.') };
+    case 'QUESTION_LOG_NOT_FOUND':
+    case 'QUESTION_NOT_FOUND':
+      return { status: 404, text: t('question.ask.refusal.not-found', 'That couldn’t be found, or you can no longer read it.') };
+    default:
+      return null;
+  }
+}
+
+/**
  * portal#3756 (amalit-server#9655) — the refusals changing the App's default deciders and renaming a log come back with, known codes
  * only. The server decides who may (whoever manages the App), so QUESTION_FORBIDDEN is shown, not pre-empted.
  */

@@ -43,10 +43,28 @@ const views: Record<string, unknown> = {
   'empty-no-match': { app, filter: { ...filter, status: 'answered' }, viewerId: 'u1', impersonating: null, questions: ok([]), logs: { kind: 'ok', value: [LOG] }, setup: null, people, navigation: nav(0, 0) },
   failed: { app, filter, viewerId: 'u1', impersonating: null, questions: { kind: 'failed' }, logs: null, setup: null, people, navigation: null },
 };
+// portal#3761: the empty page as a writer of the App's shared memory sees it, with the first question to ask.
+const sharedMemory = { id: 'm1', name: memories[0].name, urn: memories[0].urn };
+views.ask = { ...(views['empty-no-log'] as Record<string, unknown>), ask: { memory: sharedMemory } };
+views['ask-no-deciders'] = views.ask;
+views['ask-ambiguous'] = views.ask;
+
+const typed = { title: 'Should the release wait for the migration to finish on every region before we announce it?', background: 'Two regions are still migrating.' };
+/** The action result each view carries, as the page does after a refused POST. */
+const forms: Record<string, unknown> = {
+  'setup-refused': { createLog: { error: 'One of the people you chose cannot write that memory, so they cannot decide there. Give them write access first, or leave them out.' } },
+  'ask-no-deciders': { ask: { error: 'No one is chosen to decide this App’s questions, and the App has no owner who could. A manager of the App must choose who decides first.', code: 'QUESTION_NO_DECIDERS', values: typed, choices: null } },
+  'ask-ambiguous': { ask: {
+    error: 'This App already has other question logs. Choose the one to ask in.', code: 'QUESTION_LOG_AMBIGUOUS', values: typed,
+    choices: [
+      { loc: 'decisions', name: 'Decisions', urn: 'ama:node:hadronmemory.com:team-notes-and-runbooks-with-a-rather-long-memory-name:decisions' },
+      { loc: 'release-questions-for-the-very-long-named-team', name: 'Release questions for the very long named team', urn: null },
+    ],
+  } },
+};
 
 export function mountQuestions(target: HTMLElement, view: string) {
-  if (!views[view === 'setup-refused' ? 'empty-no-log' : view]) throw new Error(`unknown view ${view}`);
-  // The refusal view carries an action result, as the page does after a refused POST.
-  const form = view === 'setup-refused' ? { createLog: { error: 'One of the people you chose cannot write that memory, so they cannot decide there. Give them write access first, or leave them out.' } } : null;
-  mount(QuestionsPage as never, { target, props: { data: views[view === 'setup-refused' ? 'empty-no-log' : view], form } as never });
+  const data = views[view === 'setup-refused' ? 'empty-no-log' : view];
+  if (!data) throw new Error(`unknown view ${view}`);
+  mount(QuestionsPage as never, { target, props: { data, form: forms[view] ?? null } as never });
 }

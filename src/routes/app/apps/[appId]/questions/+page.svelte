@@ -16,6 +16,7 @@
     SEARCH_MAX_LENGTH,
     SORT_KEYS,
     STATUS_FILTERS,
+    askActionHref,
     questionsHref,
     setupActionHref,
     type PriorityKey,
@@ -91,6 +92,11 @@
 
   const logs = $derived(data.logs?.kind === 'ok' ? data.logs.value : []);
   const setup = $derived(data.setup ?? null);
+  // portal#3761: the App's first question, asked by App, for whoever can write its shared memory. After a refusal the form keeps what
+  // was typed; QUESTION_LOG_AMBIGUOUS adds the logs to choose from, and the re-ask names the chosen one.
+  const ask = $derived(data.ask ?? null);
+  const asked = $derived(form?.ask ?? null);
+  const askChoices = $derived(asked?.choices && asked.choices.length > 0 ? asked.choices : null);
   // portal#3756: the App's one list of default deciders and whether the viewer manages the App; the server's refusal is the gate.
   const appDeciders = $derived(data.appDeciders ?? null);
   const manages = $derived(appDeciders?.kind === 'ok' && appDeciders.viewerManages === true && !data.impersonating);
@@ -169,6 +175,126 @@
     initialState: { pagination: { pageIndex: 0, pageSize: 50 } },
   });
 </script>
+
+{#snippet askSection()}
+<section aria-labelledby="questions-ask-title" class="space-y-3 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+  <h2 id="questions-ask-title" class="text-base font-semibold text-zinc-900 dark:text-white">{t('app.questions.ask.title', 'Ask the first question')}</h2>
+  {#if asked?.error}
+    <p role="alert" class="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
+      {asked.error}
+      {#if asked.code === 'QUESTION_NO_DECIDERS'}
+        {#if manages}
+          <!-- portal#3756: a manager sets the App's deciders on this page; the link opens that form. -->
+          <a data-testid="question-ask-deciders" href="#app-deciders" onclick={() => (changing = true)} class="font-medium underline">{t('app.questions.ask.choose-deciders', 'Choose who decides')}</a>
+        {:else}
+          <!-- Anyone else cannot change them: the App's page, where its managers are. -->
+          <a data-testid="question-ask-deciders" href={appHref} class="font-medium underline">{t('app.questions.ask.open-app', 'Go to the App')}</a>
+        {/if}
+      {:else if asked.code === 'QUESTION_LOG_AMBIGUOUS' && !askChoices && asked.memoryId}
+        <!-- #3768 BLIND: the server named logs but none usable, so there is nothing to choose here: the shared memory holds them. -->
+        <a data-testid="question-ask-memory" href={`/app/memories/${encodeURIComponent(asked.memoryId)}`} class="font-medium underline">{t('app.questions.ask.open-memory', 'Open the shared memory')}</a>
+      {/if}
+    </p>
+  {/if}
+  {#if data.impersonating}
+    <p class="text-sm text-amber-800 dark:text-amber-300">{t('question.ask.refusal.impersonation', 'Questions cannot be asked while impersonating.')}</p>
+  {:else}
+    <form method="POST" action={askActionHref(filter)} data-testid="question-ask" class="space-y-4">
+      <div class="min-w-0">
+        <label for="questions-ask-question" class="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('app.questions.ask.question', 'Question')}</label>
+        <input id="questions-ask-question" type="text" name="title" required value={asked?.values?.title ?? ''} autocomplete="off"
+          class="w-full min-w-0 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-white" />
+      </div>
+      <div class="min-w-0">
+        <label for="questions-ask-details" class="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('app.questions.ask.details', 'Details')}</label>
+        <textarea id="questions-ask-details" name="background" rows="4" value={asked?.values?.background ?? ''}
+          class="w-full min-w-0 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"></textarea>
+      </div>
+      {#if askChoices}
+        <!-- A choice inside the form, not a list to browse: the server names at most 20 logs, and the person picks one to ask in. -->
+        <fieldset class="min-w-0">
+          <legend class="mb-1 text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('app.questions.ask.log', 'Log')}</legend>
+          <div class="space-y-2">
+            {#each askChoices as c, i (c.loc)}
+              <div data-testid="question-ask-choice" class="flex items-start gap-2">
+                <input id="questions-ask-log-{i}" type="radio" name="logLoc" value={c.loc} required class="mt-0.5 h-4 w-4 shrink-0" />
+                <div class="min-w-0">
+                  <label for="questions-ask-log-{i}" class="[overflow-wrap:anywhere] text-sm text-zinc-900 dark:text-white">{c.name}</label>
+                  {#if c.urn}<div class="mt-1"><Urn value={c.urn} /></div>{/if}
+                </div>
+              </div>
+            {/each}
+          </div>
+        </fieldset>
+      {:else}
+        <p class="text-xs text-zinc-500 dark:text-zinc-400">{t('app.questions.ask.help', 'The first question starts this App’s question log, Questions. The App’s owners decide it, unless a manager of the App has chosen who decides.')}</p>
+      {/if}
+      <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">{askChoices ? t('app.questions.ask.submit-in-log', 'Ask in this log') : t('app.questions.ask.submit', 'Ask')}</button>
+    </form>
+  {/if}
+</section>
+{/snippet}
+
+{#snippet setupBody(setup: NonNullable<PageData['setup']>)}
+  {#if form?.createLog?.error}
+    <p role="alert" class="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-300">{form.createLog.error}</p>
+  {/if}
+  {#if data.impersonating}
+    <p class="text-sm text-amber-800 dark:text-amber-300">{t('app.questions.setup.impersonating', 'Questions cannot be set up while impersonating.')}</p>
+  {:else if setup.memories === null}
+    <p role="alert" class="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-300">{t('app.questions.setup.memories-failed', 'Couldn’t load the App’s memories. Reload to try again.')}</p>
+  {:else if setup.memories.length === 0}
+    <p class="text-sm text-zinc-600 dark:text-zinc-300">{t('app.questions.setup.no-memory', 'This App has no memory that can hold a question log.')}</p>
+  {:else}
+    <form method="POST" action={setupActionHref(filter)} data-testid="question-log-setup" class="space-y-4">
+      <div class="min-w-0">
+        {#if setup.memories.length === 1}
+          <span class="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('app.questions.setup.memory', 'Memory')}</span>
+          <input type="hidden" name="memoryId" value={setup.memories[0].id} />
+          <span class="[overflow-wrap:anywhere] text-sm text-zinc-900 dark:text-white">{setup.memories[0].name}</span>
+          <div class="mt-1"><Urn value={setup.memories[0].urn} /></div>
+        {:else}
+          <label for="questions-setup-memory" class="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('app.questions.setup.memory', 'Memory')}</label>
+          <select id="questions-setup-memory" name="memoryId" value={chosenMemory?.id} onchange={(e) => (pickedMemory = e.currentTarget.value)} class="w-full min-w-0 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-white">
+            {#each setup.memories as m (m.id)}<option value={m.id}>{m.name}</option>{/each}
+          </select>
+          {#if chosenMemory}<div class="mt-1"><Urn value={chosenMemory.urn} /></div>{/if}
+        {/if}
+      </div>
+      {#if appList !== null}
+        <p class="text-sm text-zinc-600 dark:text-zinc-300">{t('app.questions.setup.app-deciders', 'The App’s default deciders decide. Each needs write access to the memory.')}</p>
+      {:else if appDeciders?.kind === 'failed'}
+        <!-- No deciders field in this state, by design: with the list unread the form cannot tell whether to ask, so it says what follows either way. -->
+        <p class="text-sm text-zinc-600 dark:text-zinc-300">{t('app.questions.setup.app-deciders-failed', 'The App’s default deciders could not be loaded. Reload to try again. If it has a list, the new log takes it; if it has none, you will be asked who decides once it loads.')}</p>
+      {:else}
+      <fieldset class="min-w-0">
+        <legend class="mb-1 text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('app.questions.setup.deciders', 'Who decides')}</legend>
+        {#if setup.deciders.fixed}
+          {#each setup.deciders.people as p (p.id)}
+            <input type="hidden" name="deciders" value={p.id} />
+            <p class="text-sm text-zinc-900 dark:text-white">{personName(p)}</p>
+          {/each}
+        {:else}
+          <div class="space-y-1">
+            {#each setup.deciders.people as p (p.id)}
+              <div class="flex items-center gap-2">
+                <input id="questions-decider-{p.id}" type="checkbox" name="deciders" value={p.id} checked={submitted ? submitted.deciders.includes(p.id) : p.id === setup.viewer.id} class="h-4 w-4 shrink-0 rounded border-zinc-300" />
+                <label for="questions-decider-{p.id}" class="text-sm text-zinc-900 dark:text-white">{personName(p)}</label>
+              </div>
+            {/each}
+          </div>
+        {/if}
+        <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{setup.deciders.fixed
+          ? (setup.deciders.reason === 'failed'
+            ? t('app.questions.setup.deciders-help-failed', 'Only you are listed because the members could not be loaded. Reload to try again. You need write access to the memory.')
+            : t('app.questions.setup.deciders-help-withheld', 'Only you can be named here, because the member list is not shown to you. You need write access to the memory.'))
+          : t('app.questions.setup.deciders-help', 'Choose at least one. They need write access to the memory.')}</p>
+      </fieldset>
+      {/if}
+      <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">{t('app.questions.setup.submit', 'Create question log')}</button>
+    </form>
+  {/if}
+{/snippet}
 
 <svelte:head><title>{t('app.questions.head', 'Questions')} · {data.app.name} · {BRAND}</title></svelte:head>
 
@@ -254,7 +380,7 @@
       {:else if total > 0}
         <p data-empty="past-end">{t('app.questions.empty.past-end', 'No questions on this page.')} <a href={firstPageHref} class="text-indigo-600 hover:underline dark:text-indigo-300">{t('app.questions.empty.first-page', 'Go to the first page')}</a></p>
       {:else if data.logs?.kind === 'ok' && data.logs.value.length === 0}
-        <p data-empty="no-log">{t('app.questions.empty.no-log', 'This App has no question log yet, so its agents cannot ask questions.')}</p>
+        <p data-empty="no-log">{t('app.questions.empty.no-log', 'No questions have been asked in this App yet.')}</p>
       {:else if data.logs?.kind === 'ok' && everything}
         <p data-empty="none">{t('app.questions.empty.none', 'No questions have been asked yet.')}</p>
       {:else if data.logs?.kind === 'ok'}
@@ -263,8 +389,14 @@
     {/if}
   </LiveRegion>
 
+  {#if read?.kind !== 'not-participant' && asked && !ask}
+    <!-- portal#3761 (QA P3): the page changed under the form (a log made, the shared memory gone) and the ask was refused. The loader
+         no longer offers the form, but the refusal, what was typed and any logs to choose from still show, so the person can act. -->
+    {@render askSection()}
+  {/if}
+
   {#if read?.kind !== 'not-participant' && appDeciders}
-    <section data-testid="app-deciders" aria-labelledby="app-deciders-title" class="space-y-2 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+    <section id="app-deciders" data-testid="app-deciders" aria-labelledby="app-deciders-title" class="space-y-2 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
       <h2 id="app-deciders-title" class="text-base font-semibold text-zinc-900 dark:text-white">{t('app.questions.deciders.title', 'Default deciders')}</h2>
       {#if appDeciders.kind === 'failed'}
         <p role="alert" class="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-300">{t('app.questions.deciders.load-failed', 'Couldn’t load the default deciders. Reload to try again.')}</p>
@@ -352,67 +484,19 @@
         </div>
       {/each}
     </div>
+  {:else if read?.kind !== 'not-participant' && ask}
+    {@render askSection()}
+    {#if setup}
+      <!-- Setting the log up by hand stays: another memory, other deciders. Open when its own action just answered. -->
+      <details data-testid="question-log-setup-fold" open={form?.createLog ? true : undefined} class="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+        <summary class="cursor-pointer text-sm font-medium text-zinc-800 dark:text-zinc-200">{t('app.questions.setup.fold', 'Choose the memory and who decides instead')}</summary>
+        <div class="mt-3 space-y-3">{@render setupBody(setup)}</div>
+      </details>
+    {/if}
   {:else if read?.kind !== 'not-participant' && setup}
     <section aria-labelledby="questions-setup-title" class="space-y-3 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
       <h2 id="questions-setup-title" class="text-base font-semibold text-zinc-900 dark:text-white">{t('app.questions.setup.title', 'Set up questions for this App')}</h2>
-      {#if form?.createLog?.error}
-        <p role="alert" class="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-300">{form.createLog.error}</p>
-      {/if}
-      {#if data.impersonating}
-        <p class="text-sm text-amber-800 dark:text-amber-300">{t('app.questions.setup.impersonating', 'Questions cannot be set up while impersonating.')}</p>
-      {:else if setup.memories === null}
-        <p role="alert" class="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-300">{t('app.questions.setup.memories-failed', 'Couldn’t load the App’s memories. Reload to try again.')}</p>
-      {:else if setup.memories.length === 0}
-        <p class="text-sm text-zinc-600 dark:text-zinc-300">{t('app.questions.setup.no-memory', 'This App has no memory that can hold a question log.')}</p>
-      {:else}
-        <form method="POST" action={setupActionHref(filter)} data-testid="question-log-setup" class="space-y-4">
-          <div class="min-w-0">
-            {#if setup.memories.length === 1}
-              <span class="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('app.questions.setup.memory', 'Memory')}</span>
-              <input type="hidden" name="memoryId" value={setup.memories[0].id} />
-              <span class="[overflow-wrap:anywhere] text-sm text-zinc-900 dark:text-white">{setup.memories[0].name}</span>
-              <div class="mt-1"><Urn value={setup.memories[0].urn} /></div>
-            {:else}
-              <label for="questions-setup-memory" class="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('app.questions.setup.memory', 'Memory')}</label>
-              <select id="questions-setup-memory" name="memoryId" value={chosenMemory?.id} onchange={(e) => (pickedMemory = e.currentTarget.value)} class="w-full min-w-0 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-white">
-                {#each setup.memories as m (m.id)}<option value={m.id}>{m.name}</option>{/each}
-              </select>
-              {#if chosenMemory}<div class="mt-1"><Urn value={chosenMemory.urn} /></div>{/if}
-            {/if}
-          </div>
-          {#if appList !== null}
-            <p class="text-sm text-zinc-600 dark:text-zinc-300">{t('app.questions.setup.app-deciders', 'The App’s default deciders decide. Each needs write access to the memory.')}</p>
-          {:else if appDeciders?.kind === 'failed'}
-            <!-- No deciders field in this state, by design: with the list unread the form cannot tell whether to ask, so it says what follows either way. -->
-            <p class="text-sm text-zinc-600 dark:text-zinc-300">{t('app.questions.setup.app-deciders-failed', 'The App’s default deciders could not be loaded. Reload to try again. If it has a list, the new log takes it; if it has none, you will be asked who decides once it loads.')}</p>
-          {:else}
-          <fieldset class="min-w-0">
-            <legend class="mb-1 text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('app.questions.setup.deciders', 'Who decides')}</legend>
-            {#if setup.deciders.fixed}
-              {#each setup.deciders.people as p (p.id)}
-                <input type="hidden" name="deciders" value={p.id} />
-                <p class="text-sm text-zinc-900 dark:text-white">{personName(p)}</p>
-              {/each}
-            {:else}
-              <div class="space-y-1">
-                {#each setup.deciders.people as p (p.id)}
-                  <div class="flex items-center gap-2">
-                    <input id="questions-decider-{p.id}" type="checkbox" name="deciders" value={p.id} checked={submitted ? submitted.deciders.includes(p.id) : p.id === setup.viewer.id} class="h-4 w-4 shrink-0 rounded border-zinc-300" />
-                    <label for="questions-decider-{p.id}" class="text-sm text-zinc-900 dark:text-white">{personName(p)}</label>
-                  </div>
-                {/each}
-              </div>
-            {/if}
-            <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{setup.deciders.fixed
-              ? (setup.deciders.reason === 'failed'
-                ? t('app.questions.setup.deciders-help-failed', 'Only you are listed because the members could not be loaded. Reload to try again. You need write access to the memory.')
-                : t('app.questions.setup.deciders-help-withheld', 'Only you can be named here, because the member list is not shown to you. You need write access to the memory.'))
-              : t('app.questions.setup.deciders-help', 'Choose at least one. They need write access to the memory.')}</p>
-          </fieldset>
-          {/if}
-          <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">{t('app.questions.setup.submit', 'Create question log')}</button>
-        </form>
-      {/if}
+      {@render setupBody(setup)}
     </section>
   {/if}
 

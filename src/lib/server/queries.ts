@@ -7299,10 +7299,25 @@ export const APP_QUESTIONS_QUERY = /* GraphQL */ `
 export const APP_QUESTION_LOGS_QUERY = /* GraphQL */ `
   query AppQuestionLogs($appRef: ID, $limit: Int, $offset: Int) {
     questionLogsPage(appRef: $appRef, limit: $limit, offset: $offset) {
-      items { id urn name memoryId prefix portalUrl revSeq defaultDeciders { id name handle } eligibleDeciders { id name handle } }
+      items { id urn name loc memoryId prefix portalUrl revSeq defaultDeciders { id name handle } eligibleDeciders { id name handle } }
       total
       hasMore
     }
+  }
+`;
+
+// portal#3761 (amalit-server#9706): ask in a question log, or by App with exactly one of logRef and appRef. By App the question goes
+// to the log at "questions" in the App's shared memory, and the first one makes that log. The portal never sends both, nor neither.
+export const ASK_QUESTION_MUTATION = /* GraphQL */ `
+  mutation AskQuestion($logRef: ID, $appRef: ID, $input: AskQuestionInput!) {
+    askQuestion(logRef: $logRef, appRef: $appRef, input: $input) { id code urn portalUrl }
+  }
+`;
+
+// portal#3761: the App's shared memory, where an ask by App puts its log. Null when there is none or the viewer cannot read it.
+export const APP_QUESTIONS_SHARED_MEMORY_QUERY = /* GraphQL */ `
+  query AppQuestionsSharedMemory($ref: ID!) {
+    app(ref: $ref) { id sharedMemory { id urn name } }
   }
 `;
 
