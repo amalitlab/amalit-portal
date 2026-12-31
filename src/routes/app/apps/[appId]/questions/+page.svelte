@@ -384,7 +384,7 @@
             <p class="text-sm text-zinc-600 dark:text-zinc-300">{t('app.questions.setup.app-deciders', 'The App’s default deciders decide. Each needs write access to the memory.')}</p>
           {:else if appDeciders?.kind === 'failed'}
             <!-- No deciders field in this state, by design: with the list unread the form cannot tell whether to ask, so it says what follows either way. -->
-            <p class="text-sm text-zinc-600 dark:text-zinc-300">{t('app.questions.setup.app-deciders-failed', 'The App’s default deciders could not be loaded. Reload to try again. If it has a list, the new log takes it; if it has none, the log cannot be made until its managers set one.')}</p>
+            <p class="text-sm text-zinc-600 dark:text-zinc-300">{t('app.questions.setup.app-deciders-failed', 'The App’s default deciders could not be loaded. Reload to try again. If it has a list, the new log takes it; if it has none, you will be asked who decides once it loads.')}</p>
           {:else}
           <fieldset class="min-w-0">
             <legend class="mb-1 text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('app.questions.setup.deciders', 'Who decides')}</legend>
