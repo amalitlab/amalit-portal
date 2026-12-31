@@ -4,7 +4,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { APP_MEMORY_SCOPE_QUERY } from '../app-memories';
-import { APP_PEOPLE_QUERY, CREATE_QUESTION_LOG_MUTATION, TEAM_ROSTER_QUERY } from '$lib/server/queries';
+import { APP_PEOPLE_QUERY, APP_QUESTION_DECIDERS_QUERY, CREATE_QUESTION_LOG_MUTATION, TEAM_ROSTER_QUERY } from '$lib/server/queries';
 import { questionLogRefusal } from '$lib/questions/refusal';
 import { setupDeciderChoices, setupMemoryChoices } from './setup';
 
@@ -18,6 +18,7 @@ let scope: unknown[] = [];
 let members: unknown = [];
 let createError: unknown = null;
 let scopeError: unknown = null;
+let appList: unknown = null;
 
 beforeEach(() => {
   request.mockReset();
@@ -25,11 +26,13 @@ beforeEach(() => {
   scope = [scopeRow('m1', 'app'), scopeRow('m2', 'knowledge'), scopeRow('m3', 'personal'), scopeRow('m4', 'private'), scopeRow('m5', 'system'), scopeRow('m6', 'group', ['INHERITED_BASE'])];
   members = [member('u1', 'Ada'), member('u2', 'Bob')];
   createError = null;
+  appList = null;
   scopeError = null;
   request.mockImplementation(async (q: string) => {
     if (q === APP_MEMORY_SCOPE_QUERY) { if (scopeError) throw scopeError; return { appMemoryScope: { items: scope, total: scope.length } }; }
     if (q === TEAM_ROSTER_QUERY) return { teamRoster: { workers: [] } };
     if (q === APP_PEOPLE_QUERY) return { app: { id: 'app-1', members } };
+    if (q === APP_QUESTION_DECIDERS_QUERY) return { appQuestionDeciders: appList, app: { id: 'app-1', viewerManages: true } };
     if (q === CREATE_QUESTION_LOG_MUTATION) { if (createError) throw createError; return { createQuestionLog: { id: 'l1', urn: 'hrn:node:acme.com:m1:questions', name: 'Questions', prefix: 'D' } }; }
     throw new Error(`unexpected query ${q.slice(0, 40)}`);
   });
@@ -48,6 +51,30 @@ async function submit(fields: Record<string, string | string[]>, locals: Record<
   });
 }
 const outcome = async (p: Promise<unknown>): Promise<{ returned?: any; thrown?: any }> => p.then((v) => ({ returned: v as any }), (e) => ({ thrown: e as any }));
+
+describe('the App already has its one list of default deciders (portal#3756)', () => {
+  beforeEach(() => { appList = { appId: 'app-1', deciderIds: ['u2'], deciders: [{ id: 'u2', handle: 'bob', name: 'Bob', urn: null }] }; });
+  it('creates the log without naming deciders, so the server takes the App’s list, and needs none from the form', async () => {
+    const r = await outcome(submit({ memoryId: 'm1' }));
+    expect(creates()).toHaveLength(1);
+    expect(creates()[0][1]).toEqual({ memoryRef: 'm1', loc: 'questions', name: 'Questions' });
+    expect(r.thrown).toMatchObject({ status: 303 });
+  });
+  it('ignores deciders a crafted form names, never sending them', async () => {
+    await outcome(submit({ memoryId: 'm1', deciders: ['u1'] }));
+    expect(creates()[0][1]).not.toHaveProperty('defaultDeciders');
+  });
+  it('still checks the memory is one the form offered', async () => {
+    const r = await outcome(submit({ memoryId: 'm3' }));
+    expect(r.returned).toMatchObject({ status: 400 });
+    expect(creates()).toHaveLength(0);
+  });
+  it('shows the server’s App-wide refusal in plain words', async () => {
+    createError = gqlError('QUESTION_DECIDERS_ARE_APP_WIDE');
+    const r = await outcome(submit({ memoryId: 'm1' }));
+    expect(r.returned).toMatchObject({ status: 409, data: { createLog: { error: expect.stringContaining('whole App') } } });
+  });
+});
 
 describe('what the action sends', () => {
   it('creates the log at loc "questions", named "Questions", with the chosen deciders and no prefix, then redirects to the tab', async () => {

@@ -133,10 +133,6 @@ describe('UX seat findings (P2 x2, P3 x3)', () => {
     const m = await mount(noLog());
     for (const b of setupForm(m)!.querySelectorAll('input[type=checkbox]')) expect(b.className).toMatch(/shrink-0/);
   });
-  it('the set-deciders command is in code style', async () => {
-    const m = await mount(withLog());
-    expect([...m.target.querySelectorAll('code')].some((c) => c.textContent === 'amalit question log set-deciders')).toBe(true);
-  });
 });
 
 describe('portal#2664 follow-ups', () => {
@@ -176,14 +172,6 @@ describe('BLIND findings', () => {
     expect(form.textContent).not.toContain('acme.com:m1');
     expect(new FormData(form).get('memoryId')).toBe('m2');
   });
-  it('the set-deciders sentence is one translation unit, the command still in code (F2)', async () => {
-    const src = pageSource;
-    expect(src).not.toMatch(/<code[^>]*>amalit question log set-deciders<\/code>\./);
-    const m = await mount(withLog());
-    const p = [...m.target.querySelectorAll('p')].find((x) => x.textContent!.includes('set-deciders'))!;
-    expect(p.textContent!.replace(/\s+/g, ' ').trim()).toBe('To change who decides, use amalit question log set-deciders.');
-    expect(p.querySelector('code')?.textContent).toBe('amalit question log set-deciders');
-  });
   it('the impersonation sentence has one key, shared by the page and the action (F7)', async () => {
     const page = pageSource;
     const action = serverSource;
@@ -217,10 +205,6 @@ describe('the log lines (a log exists)', () => {
     expect(line.querySelector('a')?.getAttribute('href')).toBe(log().portalUrl);
   });
 
-  it('says how to change the deciders, in one short line', async () => {
-    const m = await mount(withLog());
-    expect(text(m)).toContain('To change who decides, use amalit question log set-deciders.');
-  });
 
   it('shows the log line above the list, with rows below', async () => {
     const row = { id: 'q1', urn: 'u', portalUrl: 'https://x/q1', code: 'Q-1', title: 'T', state: 'OPEN', answered: false, priority: 'HIGH', tier: null, askedAt: null, answeredAt: null, revSeq: 1, answer: null, effectiveAssignee: null, askedBy: null };

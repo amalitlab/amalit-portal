@@ -40,6 +40,23 @@ describe('readWaitingQuestions', () => {
     const r = await readWaitingQuestions(client, viewer);
     expect(r.kind === 'ok' && [r.items[0].appId, r.items[0].app]).toEqual(['a9', null]);
   });
+  it('carries how many open questions the caller decides are assigned to someone else, which the narrower list leaves out (#3756)', async () => {
+    request.mockResolvedValue({ questions: { total: 1, assignedToOthers: 4, items: [q()] } });
+    const r = await readWaitingQuestions(client, viewer);
+    expect(r.kind === 'ok' && r.assignedToOthers).toBe(4);
+    expect(WAITING_QUESTIONS_QUERY).toMatch(/assignedToOthers\s*:\s*\$assignedToOthers/);
+  });
+  it('a server that sends no count reads as none, never as a failure (#3756)', async () => {
+    request.mockResolvedValue({ questions: { total: 1, items: [q()] } });
+    const r = await readWaitingQuestions(client, viewer);
+    expect(r.kind === 'ok' && r.assignedToOthers).toBe(0);
+  });
+  it('lists the questions assigned to others when asked, with the same page and order (#3756)', async () => {
+    request.mockResolvedValue({ questions: { total: 4, assignedToOthers: 4, items: [q()] } });
+    const r = await readWaitingQuestions(client, viewer, { assignedToOthers: true });
+    expect(request).toHaveBeenCalledWith(WAITING_QUESTIONS_QUERY, { limit: WAITING_LIMIT, sort: 'PORTAL_DEFAULT', assignedToOthers: true });
+    expect(r.kind === 'ok' && r.total).toBe(4);
+  });
   it('a log too large to filter is its own outcome, never an empty list', async () => {
     request.mockRejectedValue(gqlError('QUESTION_LOG_TOO_LARGE_FOR_FILTER'));
     expect(await readWaitingQuestions(client, viewer)).toEqual({ kind: 'too-large' });

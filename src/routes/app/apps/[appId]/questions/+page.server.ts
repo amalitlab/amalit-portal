@@ -4,9 +4,10 @@ import { gqlClient } from '$lib/server/api';
 import { loadTasksApp, loadWriteCandidates } from '$lib/server/agent-tasks';
 import { extractGqlError, extractGqlErrorCode, extractGqlErrorExtensions } from '$lib/gql-error';
 import { readAppQuestionLogs, readAppQuestions } from '$lib/server/app-questions';
-import { APP_QUESTIONS_SHARED_MEMORY_QUERY, ASK_QUESTION_MUTATION, CREATE_QUESTION_LOG_MUTATION } from '$lib/server/queries';
+import { APP_QUESTIONS_SHARED_MEMORY_QUERY, ASK_QUESTION_MUTATION, CREATE_QUESTION_LOG_MUTATION, RENAME_QUESTION_LOG_MUTATION, SET_APP_QUESTION_DECIDERS_MUTATION } from '$lib/server/queries';
+import { readAppQuestionDeciders } from '$lib/server/app-question-deciders';
 import { signinRedirectFor } from '$lib/server/session-action-guard';
-import { askRefusal, questionLogRefusal } from '$lib/questions/refusal';
+import { askRefusal, questionLogRefusal, questionSettingsRefusal } from '$lib/questions/refusal';
 import { t } from '$lib/i18n/t';
 import { readAppMemoryScope } from '../app-memories';
 import { parseQuestionsFilter, questionsHref, questionsNavigation, questionsServerArgs } from './filters';
@@ -54,11 +55,13 @@ export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
 
   const viewer = viewerOf(locals);
   const basePath = `/app/apps/${app.id}/questions`;
-  const [questions, candidates, logs] = await Promise.all([
+  const [questions, candidates, logs, appDeciders] = await Promise.all([
     readAppQuestions(client, app.id, questionsServerArgs(filter, viewer.id)),
     loadWriteCandidates(client, app.id),
     // Every page: the log lines above the list say who decides, and an empty list needs to know whether there is a log at all.
     readAppQuestionLogs(client, app.id),
+    // portal#3756: the App's one list of default deciders, and whether the viewer manages the App.
+    readAppQuestionDeciders(client, app.id),
   ]);
   const people = { people: candidates.people, withheld: candidates.peopleWithheld === true, failed: candidates.peopleFailed === true };
 
@@ -82,6 +85,7 @@ export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
     viewerId: viewer.id,
     questions,
     logs,
+    appDeciders,
     // Only the people: `peopleWithheld` means the server withheld the member list, which is not an App with no members.
     people,
     setup,
@@ -98,6 +102,10 @@ const submittedOf = (form: FormData): Submitted => ({
   memoryId: typeof form.get('memoryId') === 'string' ? (form.get('memoryId') as string) : '',
   deciders: form.getAll('deciders').filter((v): v is string => typeof v === 'string'),
 });
+
+const DECIDERS_MAX = 20;
+const NAME_MAX = 300;
+const text = (form: FormData, key: string) => (typeof form.get(key) === 'string' ? (form.get(key) as string) : '');
 
 /**
  * portal#3761: a refused ask hands back what was typed, the code (so the page can link where it must) and, when ambiguous, the logs, and
@@ -163,6 +171,57 @@ export const actions: Actions = {
   },
 
   /**
+   * portal#3756: replace the App's one list of default deciders (1 to 20 people, with a reason). The server decides who may: it is the
+   * gate, and its refusal is shown. What the portal checks is only the bounds the server states.
+   */
+  setAppDeciders: async ({ request, params, locals, url }) => {
+    if (!locals.token) throw redirect(303, signinRedirectFor(url));
+    const form = await request.formData();
+    const deciders = [...new Set(form.getAll('deciders').filter((v): v is string => typeof v === 'string' && v !== ''))];
+    const reason = text(form, 'reason');
+    // A refusal hands back what was chosen and typed, so the form reopens with it instead of resetting.
+    const bad = (status: number, error: string) => fail(status, { appDeciders: { error, values: { deciders, reason } } });
+    if (locals.impersonation) return bad(403, questionSettingsRefusal('QUESTION_IMPERSONATION_REFUSED')!.text);
+    if (deciders.length < 1 || deciders.length > DECIDERS_MAX) {
+      return bad(400, t('app.questions.deciders.bounds', 'Choose between 1 and {max} people.', { max: DECIDERS_MAX }));
+    }
+    if (reason.trim() === '') return bad(400, t('app.questions.deciders.reason-needed', 'Say why you are changing it.'));
+    try {
+      await gqlClient(locals.token).request(SET_APP_QUESTION_DECIDERS_MUTATION, { appRef: params.appId, deciders, reason });
+    } catch (e) {
+      const known = questionSettingsRefusal(extractGqlErrorCode(e));
+      if (known) return bad(known.status, known.text);
+      return bad(500, extractGqlError(e, t('app.questions.deciders.failed', 'Not saved. Try again.'), [], { transport: 'fallback' }));
+    }
+    return { appDeciders: { ok: true } };
+  },
+
+  /** portal#3756: rename a log at the revision the page showed; a changed revision says so and asks for a reload. */
+  renameLog: async ({ request, locals, url }) => {
+    if (!locals.token) throw redirect(303, signinRedirectFor(url));
+    const form = await request.formData();
+    const logRef = text(form, 'logRef');
+    const name = text(form, 'name').trim();
+    const reason = text(form, 'reason');
+    const bad = (status: number, error: string) => fail(status, { renameLog: { logRef, error, values: { name, reason } } });
+    if (locals.impersonation) return bad(403, questionSettingsRefusal('QUESTION_IMPERSONATION_REFUSED')!.text);
+    const revision = text(form, 'revision');
+    if (name === '' || name.length > NAME_MAX || name.includes('\n')) {
+      return bad(400, t('app.questions.rename.name-invalid', 'Give it a name of one line, up to {max} characters.', { max: NAME_MAX }));
+    }
+    if (reason.trim() === '') return bad(400, t('app.questions.deciders.reason-needed', 'Say why you are changing it.'));
+    if (logRef === '' || !/^\d+$/.test(revision)) return bad(400, questionSettingsRefusal('QUESTION_INVALID')!.text);
+    try {
+      await gqlClient(locals.token).request(RENAME_QUESTION_LOG_MUTATION, { logRef, name, reason, expectedRevision: Number(revision) });
+    } catch (e) {
+      const known = questionSettingsRefusal(extractGqlErrorCode(e));
+      if (known) return bad(known.status, known.text);
+      return bad(500, extractGqlError(e, t('app.questions.rename.failed', 'Not renamed. Try again.'), [], { transport: 'fallback' }));
+    }
+    return { renameLog: { ok: true, logRef } };
+  },
+
+  /**
    * Set up the App's question log. The server decides who may (a manager of the memory, or an owner-role member of its App):
    * the portal does not guess, it shows the typed refusal. What it checks itself is that the memory and the deciders are ones the form
    * offered, so a crafted POST cannot name anything else.
@@ -175,17 +234,23 @@ export const actions: Actions = {
     const viewer = viewerOf(locals);
     if (!viewer.id) return refuse(400, t('question.log.refusal.invalid', 'Choose a memory and at least one person who decides.'));
     const client = gqlClient(locals.token);
-    const [scope, candidates] = await Promise.all([readAppMemoryScope(client, params.appId), loadWriteCandidates(client, params.appId)]);
+    const [scope, candidates, appDeciders] = await Promise.all([readAppMemoryScope(client, params.appId), loadWriteCandidates(client, params.appId), readAppQuestionDeciders(client, params.appId)]);
+    // portal#3756: once the App has its one list, the log takes it and the form names no deciders.
+    const appWide = appDeciders.kind === 'ok' && appDeciders.deciders !== null;
     const formData = await request.formData();
     const submitted = submittedOf(formData);
     // An unreadable scope is a load failure, never "no memory was offered": the person's choice may well be valid.
     const offered = setupMemoryChoices(scope);
     if (offered === null) return refuse(503, t('app.questions.setup.memories-failed', 'Couldn’t load the App’s memories. Reload to try again.'), submitted);
     const choices = setupDeciderChoices({ people: candidates.people, withheld: candidates.peopleWithheld === true, failed: candidates.peopleFailed === true }, { id: viewer.id, name: viewer.name });
-    const parsed = parseSetupForm(formData, offered, choices);
+    // With the App's own list the form names no deciders, so only the memory is checked.
+    const memoryId = formData.get('memoryId');
+    const parsed = appWide
+      ? (typeof memoryId === 'string' && offered.some((m) => m.id === memoryId) ? { ok: true as const, memoryRef: memoryId, deciders: [] as string[] } : { ok: false as const })
+      : parseSetupForm(formData, offered, choices);
     if (!parsed.ok) return refuse(400, t('question.log.refusal.invalid', 'Choose a memory and at least one person who decides.'), submitted);
     try {
-      await client.request(CREATE_QUESTION_LOG_MUTATION, { memoryRef: parsed.memoryRef, loc: LOG_LOC, name: LOG_NAME, defaultDeciders: parsed.deciders });
+      await client.request(CREATE_QUESTION_LOG_MUTATION, { memoryRef: parsed.memoryRef, loc: LOG_LOC, name: LOG_NAME, ...(appWide ? {} : { defaultDeciders: parsed.deciders }) });
     } catch (e) {
       const code = extractGqlErrorCode(e);
       const known = questionLogRefusal(code);

@@ -17,16 +17,23 @@ export type WaitingRow = QuestionCardView & { appId: string | null; app: Waiting
  * portal#3091: three outcomes, so the view never reads a refusal or a failure as "nothing is waiting"
  * (hrn:node:hadronmemory.com:hadron-portal:review:no-silent-loader-catch).
  */
-export type WaitingRead = { kind: 'ok'; items: WaitingRow[]; total: number } | { kind: 'too-large' } | { kind: 'failed' };
+export type WaitingRead = { kind: 'ok'; items: WaitingRow[]; total: number; assignedToOthers: number } | { kind: 'too-large' } | { kind: 'failed' };
 
 type Wire = QuestionCardData & { node: { memory: { id: string; appId: string | null; app: WaitingApp | null } | null } | null };
 
 export async function readWaitingQuestions(
   client: GraphQLClient,
   viewer: { id: string | null; impersonating: boolean },
+  // portal#3756: `assignedToOthers` lists the open questions the caller decides that are assigned to someone else, instead of the
+  // narrower list; the variable is sent only then.
+  opts: { assignedToOthers?: boolean } = {},
 ): Promise<WaitingRead> {
   try {
-    const r = await client.request<{ questions: { total: number; items: Wire[] } }>(WAITING_QUESTIONS_QUERY, { limit: WAITING_LIMIT, sort: 'PORTAL_DEFAULT' });
+    const r = await client.request<{ questions: { total: number; assignedToOthers?: number; items: Wire[] } }>(WAITING_QUESTIONS_QUERY, {
+      limit: WAITING_LIMIT,
+      sort: 'PORTAL_DEFAULT',
+      ...(opts.assignedToOthers ? { assignedToOthers: true } : {}),
+    });
     const items = r.questions.items.map(({ node, ...card }): WaitingRow => ({
       ...card,
       viewerId: viewer.id,
@@ -34,7 +41,7 @@ export async function readWaitingQuestions(
       appId: node?.memory?.appId ?? null,
       app: node?.memory?.app ?? null,
     }));
-    return { kind: 'ok', items, total: r.questions.total };
+    return { kind: 'ok', items, total: r.questions.total, assignedToOthers: r.questions.assignedToOthers ?? 0 };
   } catch (e) {
     if (extractGqlErrorCode(e) === 'QUESTION_LOG_TOO_LARGE_FOR_FILTER') return { kind: 'too-large' };
     console.warn('[waiting-questions] read failed:', e);
