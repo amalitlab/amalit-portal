@@ -162,6 +162,10 @@ jobs:
       - name: Check memory Usage toolbar phone layout
         run: pnpm test:usage-toolbar-layout
 
+      # portal#3770: a long saved-view name is cut inside the closed table header toggle (real Chromium).
+      - name: Check table view toggle layout
+        run: pnpm test:table-view-toggle-layout
+
       # portal#2564: a 64-character worker name wraps in the detail H1 instead of widening the page.
       - name: Check worker detail title row layout
         run: pnpm test:worker-title-row-layout

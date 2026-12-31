@@ -250,6 +250,13 @@ describe('the P3s left from the settings review (#3775)', () => {
     });
   });
 
+  it('a decider shows the person URN the server sent, as its Urn chip, and not one composed from the handle (#3785)', async () => {
+    const m = await mount(base({ appDeciders: { kind: 'ok', deciders: [{ id: 'u1', name: 'Ada', handle: 'ada', urn: 'hrn:user:acme.com:ada-lovelace' }], viewerManages: false } }));
+    const text = section(m)!.textContent!.replace(/\s+/g, '');
+    expect(text).toContain('hrn:user:acme.com:ada-lovelace');
+    expect(text).not.toMatch(/hrn:user:acme\.com:ada(?!-lovelace)/);
+  });
+
   it('a decider the server sends no URN for shows by name alone, with no empty chip (#3775)', async () => {
     const m = await mount(base({ appDeciders: { kind: 'ok', deciders: [{ ...person('u1', 'Ada'), urn: null }], viewerManages: false } }));
     expect(section(m)!.textContent).toContain('Ada');

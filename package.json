@@ -17,6 +17,7 @@
     "test:command-bar-hint": "node scripts/test-command-bar-hint-layout.mjs",
     "test:node-alert-layout": "node scripts/test-node-alert-layout.mjs",
     "test:usage-toolbar-layout": "node scripts/test-usage-toolbar-layout.mjs",
+    "test:table-view-toggle-layout": "node scripts/test-table-view-toggle-layout.mjs",
     "test:worker-title-row-layout": "node scripts/test-worker-title-row-layout.mjs",
     "test:org-integrations-row-layout": "node scripts/test-org-integrations-row-layout.mjs",
     "test:pending-change-unlinked-layout": "node scripts/test-pending-change-unlinked-layout.mjs",
