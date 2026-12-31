@@ -60,6 +60,13 @@ describe('the component keeps nothing that needs a screen reader check, an id or
 });
 
 describe('the node page uses it', () => {
+  it('lets the nav row wrap and keeps each button on one line, so a hint under the count cannot squeeze Previous / Next onto two lines on a phone', () => {
+    const nav = pageSource.match(/<nav[^>]*data-testid="question-nav"[^>]*>[\s\S]*?<\/nav>/)?.[0] ?? '';
+    expect(nav).toMatch(/class="flex flex-wrap items-center/);
+    const buttons = nav.match(/<(?:a|span)[^>]*class="rounded-md border[^"]*"/g) ?? [];
+    expect(buttons).toHaveLength(4);
+    for (const b of buttons) expect(b).toContain('whitespace-nowrap');
+  });
   it('shows the nav count through the component, and no longer through a title on a plain span', () => {
     expect(pageSource).toMatch(/<QuestionNavCount\s+\{nav\}\s*\/>/);
     expect(pageSource).not.toMatch(/title=\{questionNavHint/);
