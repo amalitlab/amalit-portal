@@ -5,6 +5,7 @@
 import { flushSync } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
 import { mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
+import { navigationCalls, resetNavigationCalls } from '$lib/test/stubs/app-navigation';
 import pageSource from './+page.svelte?raw';
 import Page from './+page.svelte';
 
@@ -175,5 +176,40 @@ describe('item 4: a key means one thing (#3793)', () => {
     for (const key of ['app.questions.rename.reason', 'app.questions.rename.save', 'app.questions.rename.cancel']) {
       expect(pageSource.split(`t('${key}'`).length - 1, key).toBe(1);
     }
+  });
+});
+
+describe('#3794 LOCAL F1 and BLIND F2: a page restored from the back-forward cache gets its Ask button back', () => {
+  const restore = (persisted: boolean) => window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted }));
+  it('a restored page (persisted) enables Ask again; an ordinary pageshow does not', async () => {
+    const m = await mount(base({ ask: { memory: shared } }));
+    const form = m.target.querySelector<HTMLFormElement>('form[data-testid=question-ask]')!;
+    const button = () => form.querySelector<HTMLButtonElement>('button[type=submit]')!;
+    form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); flushSync();
+    expect(button().disabled).toBe(true);
+    restore(false); flushSync();
+    expect(button().disabled).toBe(true);
+    restore(true); flushSync();
+    expect(button().disabled).toBe(false);
+  });
+});
+
+describe('#3794 LOCAL F2 and BLIND F1: the just-asked note is said once', () => {
+  afterEach(() => { window.history.replaceState(null, '', '/'); resetNavigationCalls(); });
+  it('after the page shows the note it takes asked=1 out of the address, so a reload or a bookmark does not repeat it', async () => {
+    window.history.replaceState(null, '', '/app/apps/a1/questions?status=all&asked=1');
+    resetNavigationCalls();
+    const m = await mount(base({ justAsked: true, logs: { kind: 'ok', value: [log()] } }));
+    expect(m.target.querySelector('[data-testid=question-just-asked]')).not.toBeNull();
+    const calls = navigationCalls.filter((c) => c.fn === 'replaceState');
+    expect(calls).toHaveLength(1);
+    const url = calls[0].args[0] as URL;
+    expect(url.searchParams.has('asked')).toBe(false);
+    expect(url.searchParams.get('status')).toBe('all');
+  });
+  it('a page that did not just ask touches the address not at all', async () => {
+    resetNavigationCalls();
+    await mount(base({ logs: { kind: 'ok', value: [log()] } }));
+    expect(navigationCalls.filter((c) => c.fn === 'replaceState')).toEqual([]);
   });
 });
