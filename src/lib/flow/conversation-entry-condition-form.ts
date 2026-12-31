@@ -3,17 +3,26 @@ import { z } from 'zod';
 import { t } from '$lib/i18n/t';
 import { parseConditionField } from './edge-form';
 import { isConversationLoc } from './conversation-canvas';
+import { VALUE_WORD_SCOPES, VALUE_WORD_SCOPES_UNAVAILABLE_AT_START } from '$lib/edge-conditions/known-variables';
 
 /**
  * The fact scopes a conversation's start condition may read (Q15). Kept here,
  * once, so widening the set later is a one-line change that the builder's
  * variable list and the client-side guard both follow.
  */
-export const ENTRY_CONDITION_SCOPES: readonly string[] = ['memory', 'agent'];
+export const ENTRY_CONDITION_SCOPES: readonly string[] = [
+  'memory',
+  'agent',
+  // portal#3751: the chatbot's value words that exist before a chat does (all but channel).
+  ...VALUE_WORD_SCOPES.filter((s) => !VALUE_WORD_SCOPES_UNAVAILABLE_AT_START.includes(s)),
+];
 
 /** Shown for both the server's SCOPE_NOT_AVAILABLE_AT_START and the client-side guard. */
 export const entryConditionScopeMessage = () =>
-  t('conversation.infoPanel.start.scopeNotAvailable', 'A start condition can use only memory and agent facts. Choose one of those.');
+  t(
+    'conversation.infoPanel.start.scopeNotAvailable',
+    "A start condition can use memory, agent, App, task and user values. A chat that hasn't started has no channel or chat values yet.",
+  );
 
 /** The first `var` path whose scope is not allowed, or null. Walks any JSONLogic shape. */
 export function entryConditionScopeViolation(condition: unknown): string | null {
