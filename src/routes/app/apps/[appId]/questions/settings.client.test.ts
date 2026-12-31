@@ -221,6 +221,12 @@ describe('the P3s left from the settings review (#3775)', () => {
     });
   });
 
+  it('a decider the server sends no URN for shows by name alone, with no empty chip (#3775)', async () => {
+    const m = await mount(base({ appDeciders: { kind: 'ok', deciders: [{ ...person('u1', 'Ada'), urn: null }], viewerManages: false } }));
+    expect(section(m)!.textContent).toContain('Ada');
+    expect(section(m)!.textContent).not.toContain('hrn:');
+  });
+
   it('the Change form says a person needs write access to a memory to decide in it', async () => {
     const m = await mount(base());
     await press(button(section(m)!, 'Change')!);
