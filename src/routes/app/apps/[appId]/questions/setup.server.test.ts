@@ -19,7 +19,6 @@ let members: unknown = [];
 let createError: unknown = null;
 let scopeError: unknown = null;
 let appList: unknown = null;
-let appListError: unknown = null;
 
 beforeEach(() => {
   request.mockReset();
@@ -28,13 +27,12 @@ beforeEach(() => {
   members = [member('u1', 'Ada'), member('u2', 'Bob')];
   createError = null;
   appList = null;
-  appListError = null;
   scopeError = null;
   request.mockImplementation(async (q: string) => {
     if (q === APP_MEMORY_SCOPE_QUERY) { if (scopeError) throw scopeError; return { appMemoryScope: { items: scope, total: scope.length } }; }
     if (q === TEAM_ROSTER_QUERY) return { teamRoster: { workers: [] } };
     if (q === APP_PEOPLE_QUERY) return { app: { id: 'app-1', members } };
-    if (q === APP_QUESTION_DECIDERS_QUERY) { if (appListError) throw appListError; return { appQuestionDeciders: appList, app: { id: 'app-1', viewerManages: true } }; }
+    if (q === APP_QUESTION_DECIDERS_QUERY) return { appQuestionDeciders: appList, app: { id: 'app-1', viewerManages: true } };
     if (q === CREATE_QUESTION_LOG_MUTATION) { if (createError) throw createError; return { createQuestionLog: { id: 'l1', urn: 'hrn:node:acme.com:m1:questions', name: 'Questions', prefix: 'D' } }; }
     throw new Error(`unexpected query ${q.slice(0, 40)}`);
   });
@@ -75,28 +73,6 @@ describe('the App already has its one list of default deciders (portal#3756)', (
     createError = gqlError('QUESTION_DECIDERS_ARE_APP_WIDE');
     const r = await outcome(submit({ memoryId: 'm1' }));
     expect(r.returned).toMatchObject({ status: 409, data: { createLog: { error: expect.stringContaining('whole App') } } });
-  });
-});
-
-describe('the App\u2019s list of default deciders could not be read (#3768 BLIND delta N2)', () => {
-  beforeEach(() => { appListError = new Error('boom'); });
-  it('the form named no deciders (it hid them): creates the log without naming any, so the server applies the App\u2019s list if it has one', async () => {
-    const r = await outcome(submit({ memoryId: 'm1' }));
-    expect(creates()).toHaveLength(1);
-    expect(creates()[0][1]).toEqual({ memoryRef: 'm1', loc: 'questions', name: 'Questions' });
-    expect(r.thrown).toMatchObject({ status: 303 });
-  });
-  it('still checks the memory is one the form offered', async () => {
-    const r = await outcome(submit({ memoryId: 'm3' }));
-    expect(r.returned).toMatchObject({ status: 400 });
-    expect(creates()).toHaveLength(0);
-  });
-  it('a form that did name deciders (the page read the App had no list) is checked and sent as before', async () => {
-    await outcome(submit({ memoryId: 'm1', deciders: ['u1'] }));
-    expect(creates()[0][1]).toMatchObject({ defaultDeciders: ['u1'] });
-    const r = await outcome(submit({ memoryId: 'm1', deciders: ['u-stranger'] }));
-    expect(r.returned).toMatchObject({ status: 400 });
-    expect(creates()).toHaveLength(1);
   });
 });
 
@@ -191,6 +167,24 @@ describe('the guards come first', () => {
     const r = await outcome(submit({ memoryId: 'm1', deciders: ['u1'] }, { impersonation: { by: 'staff' } }));
     expect(r.returned).toMatchObject({ status: 403 });
     expect(request).not.toHaveBeenCalled();
+  });
+});
+
+describe('the App’s list cannot be read when the form is sent (#3775)', () => {
+  it('is a could-not-load refusal, not "choose a person", and sends no create', async () => {
+    const base = request.getMockImplementation()!;
+    request.mockImplementation(async (q: string, v: unknown) => { if (q === APP_QUESTION_DECIDERS_QUERY) throw new Error('boom'); return base(q, v); });
+    const r = await submit({ memoryId: 'm1' });
+    expect(r).toMatchObject({ status: 503, data: { createLog: { error: 'Couldn’t load the App’s default deciders. Reload to try again.', values: { memoryId: 'm1' } } } });
+    expect(JSON.stringify(r)).not.toContain('at least one person');
+    expect(creates()).toHaveLength(0);
+  });
+  it('but a form that named deciders goes on with them: only the missing deciders field is a could-not-load', async () => {
+    const base = request.getMockImplementation()!;
+    request.mockImplementation(async (q: string, v: unknown) => { if (q === APP_QUESTION_DECIDERS_QUERY) throw new Error('boom'); return base(q, v); });
+    await expect(submit({ memoryId: 'm1', deciders: ['u1'] })).rejects.toMatchObject({ status: 303 });
+    expect(creates()).toHaveLength(1);
+    expect(creates()[0][1]).toMatchObject({ defaultDeciders: ['u1'] });
   });
 });
 

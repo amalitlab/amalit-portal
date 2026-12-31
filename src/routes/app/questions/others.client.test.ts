@@ -36,9 +36,9 @@ describe('waiting on me: the questions assigned to someone else', () => {
     expect(a?.textContent?.trim()).toBe('3 assigned to others');
     expect(a?.closest('[role=status]')).not.toBeNull();
   });
-  it('says one in the same words as many', async () => {
+  it('says one in the singular, and many as "n assigned to others" (#3775)', async () => {
     const m = await mount(ok([row()], 1));
-    expect(linkTo(m, '/app/questions?others=1')?.textContent?.trim()).toBe('1 assigned to others');
+    expect(linkTo(m, '/app/questions?others=1')?.textContent?.trim()).toBe('1 assigned to someone else');
   });
   it('shows the link on an empty list too, so a question nobody answers does not vanish', async () => {
     const m = await mount(ok([], 2));

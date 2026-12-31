@@ -102,10 +102,21 @@
   const manages = $derived(appDeciders?.kind === 'ok' && appDeciders.viewerManages === true && !data.impersonating);
   const appList = $derived(appDeciders?.kind === 'ok' ? appDeciders.deciders : null);
   // A refused save reopens its form with what was typed (the action hands the values back).
-  const refusedDeciders = $derived(form?.appDeciders && 'error' in form.appDeciders ? form.appDeciders : null);
-  const refusedRename = $derived(form?.renameLog && 'error' in form.renameLog ? form.renameLog : null);
+  // portal#3775: Cancel puts the refusal away with the form it came from: reopening shows the saved values and no error. It is the form
+  // object that is remembered, so the next refusal (a new object) shows again. `$state.raw` keeps it the very object, not a proxy of it.
+  // Each form dismisses only its own refusal: Cancel on one log's rename does not put away another log's, or the deciders'.
+  let dismissedDeciders = $state.raw<unknown>(null);
+  let dismissedRename = $state.raw<unknown>(null);
+  const refusedDeciders = $derived(form?.appDeciders && 'error' in form.appDeciders && dismissedDeciders !== form ? form.appDeciders : null);
+  const refusedRename = $derived(form?.renameLog && 'error' in form.renameLog && dismissedRename !== form ? form.renameLog : null);
+  // Whether each form starts open is read once, when the page is made: a refused save is a plain POST that renders the page afresh with
+  // `form` set, so the form opens on its refusal. Nothing re-seeds it after that; the buttons own it (and Cancel dismisses its own refusal too).
+  // svelte-ignore state_referenced_locally
   let changing = $state(refusedDeciders !== null);
+  // svelte-ignore state_referenced_locally
   let renaming = $state<string | null>(refusedRename?.logRef ?? null);
+  // People ticked in the refused save who the form no longer offers: shown as a line and left out by the next Save, never dropped unsaid.
+  const unavailableDeciders = $derived(refusedDeciders?.values ? refusedDeciders.values.deciders.filter((id) => !decidersChoices.some((c) => c.id === id)).length : 0);
   // Everyone who can be chosen: the App's people, plus anyone already on the list who is not among them.
   const decidersChoices = $derived.by(() => {
     const seen = new Set<string>();
@@ -251,9 +262,10 @@
         {/if}
       </div>
       {#if appList !== null}
-        <p class="text-sm text-zinc-600 dark:text-zinc-300">{t('app.questions.setup.app-deciders', 'The App’s default deciders decide.')}</p>
+        <p class="text-sm text-zinc-600 dark:text-zinc-300">{t('app.questions.setup.app-deciders', 'The App’s default deciders decide. Each needs write access to the memory.')}</p>
       {:else if appDeciders?.kind === 'failed'}
-        <p class="text-sm text-zinc-600 dark:text-zinc-300">{t('app.questions.setup.app-deciders-failed', 'The App’s default deciders could not be loaded. If it has a list, it applies.')}</p>
+        <!-- No deciders field in this state, by design: with the list unread the form cannot tell whether to ask, so it says what follows either way. -->
+        <p class="text-sm text-zinc-600 dark:text-zinc-300">{t('app.questions.setup.app-deciders-failed', 'The App’s default deciders could not be loaded. Reload to try again. If it has a list, the new log takes it; if it has none, you will be asked who decides once it loads.')}</p>
       {:else}
       <fieldset class="min-w-0">
         <legend class="mb-1 text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('app.questions.setup.deciders', 'Who decides')}</legend>
@@ -415,7 +427,12 @@
                   </div>
                 {/each}
               </div>
-              <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{t('app.questions.deciders.help', 'Choose between 1 and {max} people. Questions already asked keep theirs.', { max: 20 })}</p>
+              {#if unavailableDeciders > 0}
+                <p data-testid="deciders-unavailable" class="mt-1 text-sm text-amber-800 dark:text-amber-300">{data.people.withheld || data.people.failed
+                  ? (unavailableDeciders === 1 ? t('app.questions.deciders.unavailable-unknown-one', 'One person you chose is not shown, because the member list is not available. Saving leaves them out.') : t('app.questions.deciders.unavailable-unknown-many', '{n} people you chose are not shown, because the member list is not available. Saving leaves them out.', { n: unavailableDeciders }))
+                  : unavailableDeciders === 1 ? t('app.questions.deciders.unavailable-one', 'One person you chose is no longer available. Saving leaves them out.') : t('app.questions.deciders.unavailable-many', '{n} people you chose are no longer available. Saving leaves them out.', { n: unavailableDeciders })}</p>
+              {/if}
+              <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{t('app.questions.deciders.help', 'Choose between 1 and {max} people. Questions already asked keep theirs. A person needs write access to a memory to decide in it.', { max: 20 })}</p>
             </fieldset>
             <div>
               <label for="app-deciders-reason" class="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('app.questions.deciders.reason', 'Why')}</label>
@@ -423,7 +440,7 @@
             </div>
             <div class="flex gap-2">
               <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">{t('app.questions.deciders.save', 'Save')}</button>
-              <button type="button" onclick={() => (changing = false)} class="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-800">{t('app.questions.deciders.cancel', 'Cancel')}</button>
+              <button type="button" onclick={() => { changing = false; dismissedDeciders = form; }} class="rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-800">{t('app.questions.deciders.cancel', 'Cancel')}</button>
             </div>
           </form>
         {/if}
@@ -442,7 +459,7 @@
             <p class="mt-1 text-zinc-600 dark:text-zinc-300">{l.defaultDeciders.length > 0 ? t('app.questions.log.decided-by', 'Decided by: {names}', { names: l.defaultDeciders.map(personName).join(', ') }) : t('app.questions.log.no-deciders', 'No one is named to decide.')}</p>
           {/if}
           {#if refusedRename && refusedRename.logRef === l.id}
-            <p role="alert" class="mt-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-300">{refusedRename.error}</p>
+            <p role="alert" class="mt-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-300">{refusedRename.conflict ? t('app.questions.rename.conflict', 'Someone else changed it: it is now “{name}”. Save again to replace it.', { name: l.name }) : refusedRename.error}</p>
           {/if}
           {#if manages && renaming !== l.id}
             <button type="button" aria-label={t('app.questions.rename.open-named', 'Rename {name}', { name: l.name })} onclick={() => (renaming = l.id)} class="mt-2 rounded-lg border border-zinc-300 px-3 py-1 text-sm font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-800">{t('app.questions.rename.open', 'Rename')}</button>
@@ -460,7 +477,7 @@
               </div>
               <div class="flex gap-2">
                 <button type="submit" class="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700">{t('app.questions.deciders.save', 'Save')}</button>
-                <button type="button" onclick={() => (renaming = null)} class="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-800">{t('app.questions.deciders.cancel', 'Cancel')}</button>
+                <button type="button" onclick={() => { renaming = null; if (refusedRename?.logRef === l.id) dismissedRename = form; }} class="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-800">{t('app.questions.deciders.cancel', 'Cancel')}</button>
               </div>
             </form>
           {/if}
