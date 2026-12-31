@@ -60,13 +60,15 @@ describe('question card', () => {
     const el = mountCard({ viewerIsDecider: true, viewerMayAnswer: false }, false);
     expect(el.querySelector('[data-testid=question-not-allowed]')!.textContent).toContain('this session cannot answer');
   });
-  it('9: an answered question shows the answer, disables its button, offers undo, lists a retraction', () => {
+  it('9: an answered question shows the answer, drops that option\'s button, offers undo, lists a retraction', () => {
     const answer = { kind: 'ANSWER', key: 'A', text: null, reason: null, at: '2026-11-18T11:00:00Z', via: 'PORTAL', by: person('holger') };
     const retraction = { kind: 'RETRACTION', key: null, text: null, reason: 'misclick', at: '2026-11-18T10:30:00Z', via: 'PORTAL', by: person('holger') };
     const el = mountCard({ state: 'DECIDED', answered: true, answer, answers: [answer, retraction] });
     expect(el.querySelector('[data-testid=question-state]')!.textContent).toBe('Decided');
     expect(el.querySelector('[data-testid=question-answer]')!.textContent).toContain('A: Option A');
-    expect(el.querySelector('[data-key=A] button')!.getAttribute('aria-disabled')).toBe('true');
+    // portal#3764: the standing option has no Choose button, only its mark; the other option keeps its button.
+    expect(el.querySelector('[data-key=A] button')).toBeNull();
+    expect(el.querySelector('[data-key=A] form')).toBeNull();
     expect(el.querySelector('[data-key=B] button')!.getAttribute('aria-disabled')).toBeNull();
     const undo = el.querySelector<HTMLFormElement>('[data-testid=question-undo-form]')!;
     expect(undo.getAttribute('action')).toBe('?/retractQuestionAnswer');
@@ -371,6 +373,11 @@ function mount_(q: Partial<QuestionCardView>, actionRef: string | undefined) {
 describe('question card keeps keyboard focus across a write (portal#3111)', () => {
   const answer = { kind: 'ANSWER', key: 'A', text: null, reason: null, at: '2026-11-18T11:00:00Z', via: 'PORTAL', by: person('holger') };
   const answered: Partial<QuestionCardView> = { state: 'DECIDED', answered: true, revSeq: 8, answer, answers: [answer] };
+  // A re-read after the press in which the OTHER option stands: the pressed option A keeps its button, so these tests reach the focus
+  // logic (pointer slop, fragments, a stolen focus) that is about a button that survives the write. Where the pressed option itself
+  // comes to stand, its form goes away and focus moves to the heading (portal#3764): the 'Answer:' test below.
+  const answerB = { ...answer, key: 'B' };
+  const standingB: Partial<QuestionCardView> = { state: 'DECIDED', answered: true, revSeq: 8, answer: answerB, answers: [answerB] };
   const flush = async () => { await new Promise((r) => setTimeout(r, 0)); flushSync(); };
   function mountLive(q: Partial<QuestionCardView> = {}) {
     const props = reactiveProps<Record<string, unknown>>({ question: { ...base, ...q }, canAct: true, result: null, approval: null });
@@ -412,19 +419,19 @@ describe('question card keeps keyboard focus across a write (portal#3111)', () =
   const TEXT = '[data-testid=question-text-form]';
   const UNDO = '[data-testid=question-undo-form]';
 
-  it('once mounted the standing answer\'s button is `aria-disabled` only, so it can hold focus', () => {
+  it('the standing answer has no Choose button at all, so there is nothing disabled to read or to focus (#3764)', () => {
     const answer = { kind: 'ANSWER', key: 'A', text: null, reason: null, at: 'x', via: null, by: null };
-    const button = mountCard({ state: 'DECIDED', answered: true, answer, answers: [answer] }).querySelector<HTMLButtonElement>('[data-key=A] button')!;
-    expect(button.getAttribute('aria-disabled')).toBe('true');
-    expect(button.disabled).toBe(false);
+    const el = mountCard({ state: 'DECIDED', answered: true, answer, answers: [answer] });
+    expect(el.querySelector('[data-key=A] button')).toBeNull();
+    expect(el.querySelector('[data-key=A]')!.textContent).toMatch(/Your answer|Answered/);
+    expect([...el.querySelectorAll('button[disabled]')]).toEqual([]);
   });
-  it('Answer: the pressed button stays focusable while in flight, and focused once answered', async () => {
+  it('Answer: the pressed button stays focusable while in flight; once answered its form goes away (the option now stands), so focus moves to the card heading', async () => {
     const m = mountLive();
-    const { button, inFlight } = await press(m, OPTION_A, { next: answered });
+    const { inFlight } = await press(m, OPTION_A, { next: answered });
     expect(inFlight).toEqual({ focused: true, disabled: false, ariaDisabled: 'true' });
-    expect(document.activeElement).toBe(button);
-    expect(button.getAttribute('aria-disabled')).toBe('true');
-    expect(button.disabled).toBe(false);
+    expect(m.target.querySelector(OPTION_A)).toBeNull();
+    expect(document.activeElement).toBe(heading(m));
   });
   it('Send answer: focus stays on the button', async () => {
     const m = mountLive();
@@ -465,7 +472,7 @@ describe('question card keeps keyboard focus across a write (portal#3111)', () =
     const m = mountLive();
     const elsewhere = document.body.appendChild(document.createElement('button'));
     try {
-      await press(m, OPTION_A, { next: answered, meanwhile: () => elsewhere.focus() });
+      await press(m, OPTION_A, { next: standingB, meanwhile: () => elsewhere.focus() });
       expect(document.activeElement).toBe(elsewhere);
     } finally {
       elsewhere.remove();
@@ -475,7 +482,7 @@ describe('question card keeps keyboard focus across a write (portal#3111)', () =
     const m = mountLive();
     const doomed = document.body.appendChild(document.createElement('button'));
     try {
-      await press(m, OPTION_A, { next: answered, meanwhile: () => doomed.focus(), during: () => doomed.remove() });
+      await press(m, OPTION_A, { next: standingB, meanwhile: () => doomed.focus(), during: () => doomed.remove() });
       expect(document.activeElement).toBe(heading(m));
     } finally {
       doomed.remove();
@@ -485,7 +492,7 @@ describe('question card keeps keyboard focus across a write (portal#3111)', () =
     const m = mountLive();
     const other = document.body.appendChild(document.createElement('button'));
     try {
-      await press(m, OPTION_A, { next: answered, meanwhile: () => other.focus(), during: () => { other.disabled = true; } });
+      await press(m, OPTION_A, { next: standingB, meanwhile: () => other.focus(), during: () => { other.disabled = true; } });
       expect(document.activeElement).toBe(heading(m));
     } finally {
       other.remove();
@@ -504,7 +511,7 @@ describe('question card keeps keyboard focus across a write (portal#3111)', () =
   });
   it('a completed press on plain text is the reader leaving: focus stays where they put it (the body)', async () => {
     const m = mountLive();
-    await press(m, OPTION_A, { next: answered, meanwhile: () => {
+    await press(m, OPTION_A, { next: standingB, meanwhile: () => {
       document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
       document.body.dispatchEvent(new Event('pointerup', { bubbles: true }));
     } });
@@ -512,7 +519,7 @@ describe('question card keeps keyboard focus across a write (portal#3111)', () =
   });
   it('a touch scroll (pointerdown, then pointercancel) is not the reader leaving: focus returns to the pressed button', async () => {
     const m = mountLive();
-    const { button } = await press(m, OPTION_A, { next: answered, meanwhile: () => {
+    const { button } = await press(m, OPTION_A, { next: standingB, meanwhile: () => {
       document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
       document.body.dispatchEvent(new Event('pointercancel', { bubbles: true }));
     } });
@@ -521,18 +528,18 @@ describe('question card keeps keyboard focus across a write (portal#3111)', () =
   it('a press that travelled past the slop is a drag, not the reader leaving', async () => {
     const m = mountLive();
     const at = (type: string, x: number) => document.body.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { pointerId: 1, clientX: x, clientY: 0 }));
-    const { button } = await press(m, OPTION_A, { next: answered, meanwhile: () => { at('pointerdown', 0); at('pointerup', 80); } });
+    const { button } = await press(m, OPTION_A, { next: standingB, meanwhile: () => { at('pointerdown', 0); at('pointerup', 80); } });
     expect(document.activeElement).toBe(button);
   });
   it('a drag that went past the slop and came back is still a drag', async () => {
     const m = mountLive();
     const at = (type: string, x: number) => document.body.dispatchEvent(Object.assign(new Event(type, { bubbles: true }), { pointerId: 1, clientX: x, clientY: 0 }));
-    const { button } = await press(m, OPTION_A, { next: answered, meanwhile: () => { at('pointerdown', 0); at('pointermove', 80); at('pointerup', 2); } });
+    const { button } = await press(m, OPTION_A, { next: standingB, meanwhile: () => { at('pointerdown', 0); at('pointermove', 80); at('pointerup', 2); } });
     expect(document.activeElement).toBe(button);
   });
   it('a tap on the pressed control is not leaving either', async () => {
     const m = mountLive();
-    const { button } = await press(m, OPTION_A, { next: answered, meanwhile: () => {
+    const { button } = await press(m, OPTION_A, { next: standingB, meanwhile: () => {
       const b = $(m, `${OPTION_A} button`);
       b.dispatchEvent(new Event('pointerdown', { bubbles: true }));
       b.dispatchEvent(new Event('pointerup', { bubbles: true }));
@@ -562,13 +569,13 @@ describe('question card keeps keyboard focus across a write (portal#3111)', () =
       const m = mountLive();
       // Kit queues this when it applies the result.
       const stolen = { afterKit: () => { setTimeout(() => target.focus(), 0); } };
-      const { button } = await press(m, OPTION_A, { next: answered, ...stolen });
+      const { button } = await press(m, OPTION_A, { next: standingB, ...stolen });
       // The handoff waits one timer tick for kit's, and a press resolves before it.
       await flush(); await flush();
       expect(document.activeElement).toBe(button);
       // The element is replaced by another with the same id before kit's timer runs: still kit's, still ignored.
       const m3 = mountLive();
-      await press(m3, OPTION_A, { next: answered, afterKit: () => { setTimeout(() => {
+      await press(m3, OPTION_A, { next: standingB, afterKit: () => { setTimeout(() => {
         const next = document.createElement('div'); next.id = 'stale-target'; next.tabIndex = -1;
         target.replaceWith(next); next.focus();
       }, 0); } });
@@ -577,7 +584,7 @@ describe('question card keeps keyboard focus across a write (portal#3111)', () =
       document.getElementById('stale-target')?.replaceWith(target);
       // The reader Tabs onto the existing fragment element during the write: that move is theirs, URL unchanged.
       const m4 = mountLive();
-      await press(m4, OPTION_A, { next: answered, meanwhile: () => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })); target.focus(); }, ...stolen });
+      await press(m4, OPTION_A, { next: standingB, meanwhile: () => { document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true })); target.focus(); }, ...stolen });
       await flush(); await flush();
       expect(document.activeElement).toBe(target);
       // A press on the field's label hands focus to the field on the click: that is the reader's move too.
@@ -588,7 +595,7 @@ describe('question card keeps keyboard focus across a write (portal#3111)', () =
       target.id = 'kit-gone';
       try {
         const m6 = mountLive();
-        await press(m6, OPTION_A, { next: answered, meanwhile: () => { label.dispatchEvent(new Event('click', { bubbles: true })); field.focus(); }, afterKit: () => { setTimeout(() => field.focus(), 0); } });
+        await press(m6, OPTION_A, { next: standingB, meanwhile: () => { label.dispatchEvent(new Event('click', { bubbles: true })); field.focus(); }, afterKit: () => { setTimeout(() => field.focus(), 0); } });
         await flush(); await flush();
         expect(document.activeElement).toBe(field);
       } finally {
@@ -596,7 +603,7 @@ describe('question card keeps keyboard focus across a write (portal#3111)', () =
       }
       // An unrelated key typed just before kit's timer does not make kit's focus the reader's.
       const m5 = mountLive();
-      await press(m5, OPTION_A, { next: answered, meanwhile: () => {
+      await press(m5, OPTION_A, { next: standingB, meanwhile: () => {
         // Kit's timer is already queued when the reader types and presses elsewhere: it fires with those still "recent".
         setTimeout(() => target.focus(), 0);
         document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'a', bubbles: true }));
@@ -609,7 +616,7 @@ describe('question card keeps keyboard focus across a write (portal#3111)', () =
       const other = document.body.appendChild(document.createElement('button'));
       try {
         const m7 = mountLive();
-        await press(m7, OPTION_A, { next: answered, meanwhile: () => {
+        await press(m7, OPTION_A, { next: standingB, meanwhile: () => {
           setTimeout(() => target.focus(), 0);
           document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true }));
           other.focus();
@@ -619,7 +626,7 @@ describe('question card keeps keyboard focus across a write (portal#3111)', () =
       } finally { other.remove(); }
       // The reader followed the in-page link during the write: that move is theirs.
       const m2 = mountLive();
-      await press(m2, OPTION_A, { next: answered, meanwhile: () => { window.dispatchEvent(new Event('hashchange')); target.focus(); }, ...stolen });
+      await press(m2, OPTION_A, { next: standingB, meanwhile: () => { window.dispatchEvent(new Event('hashchange')); target.focus(); }, ...stolen });
       await flush(); await flush();
       expect(document.activeElement).toBe(target);
     } finally {
@@ -645,7 +652,7 @@ describe('question card keeps keyboard focus across a write (portal#3111)', () =
     expect((await second).cancelled).toBe(true);
     await (await first)({ type: 'success', status: 200, data: {} });
   });
-  it('one click sends one request: a second activation while in flight, or of the standing answer, is cancelled', async () => {
+  it('one click sends one request: a second activation while in flight is cancelled, and the standing answer has no form', async () => {
     const m = mountLive();
     const first = await beginEnhanced($<HTMLFormElement>(m, OPTION_A));
     flushSync();
@@ -656,7 +663,8 @@ describe('question card keeps keyboard focus across a write (portal#3111)', () =
     await flush();
     m.props.question = { ...base, ...answered };
     flushSync();
-    expect((await submitEnhanced($<HTMLFormElement>(m, OPTION_A))).cancelled).toBe(true);
+    // The standing answer has no form to submit any more (#3764); the text form still posts.
+    expect(m.target.querySelector(OPTION_A)).toBeNull();
     expect((await submitEnhanced($<HTMLFormElement>(m, TEXT))).cancelled).toBe(false);
   });
 });

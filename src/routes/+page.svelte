@@ -168,7 +168,8 @@
     class="mx-auto mb-10 hidden h-24 w-auto dark:block sm:h-28"
   />
   <h1 class="mb-6 text-5xl font-bold tracking-tight text-zinc-900 dark:text-white sm:text-6xl">
-    My memory. Secure. Any AI.
+    <!-- portal#3764: a no-break space keeps "Any AI." whole, so at 390px the line breaks before "Any", never before "AI.". -->
+    My memory. Secure. Any&nbsp;AI.
   </h1>
   <p class="mx-auto mb-4 max-w-2xl text-lg text-zinc-600 dark:text-zinc-400">
     Make AI work for your business — grounded in your team's knowledge, and locked to
