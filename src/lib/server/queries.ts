@@ -7126,6 +7126,7 @@ export const QUESTION_CARD_FIELDS = /* GraphQL */ `
     deciders { id handle name } assignee { id handle name } effectiveAssignee { id handle name }
     askedBy { user { id handle name } worker { id handle name } app { id handle name } }
     withdrawn { at reason }
+    private
   }
 `;
 
@@ -7162,6 +7163,24 @@ export const RETRACT_QUESTION_ANSWER_MUTATION = /* GraphQL */ `
   ${QUESTION_CARD_FIELDS}
   mutation RetractQuestionAnswer($ref: ID!, $expectedRevision: Int!, $reason: String, $via: QuestionAnswerVia) {
     retractQuestionAnswer(ref: $ref, expectedRevision: $expectedRevision, reason: $reason, via: $via) { ...QuestionCardFields }
+  }
+`;
+
+/**
+ * portal#3765: the asker's own read of a private question, by id, code or URN. It selects the card's fields and never `node`: for the asker the
+ * server answers `node: null` (the asker reads the question, not the memory), and the portal has no use for the node's text here.
+ */
+export const PRIVATE_QUESTION_QUERY = /* GraphQL */ `
+  ${QUESTION_CARD_FIELDS}
+  query PrivateQuestion($ref: ID!) {
+    question(ref: $ref) { ...QuestionCardFields }
+  }
+`;
+
+export const AMEND_QUESTION_MUTATION = /* GraphQL */ `
+  ${QUESTION_CARD_FIELDS}
+  mutation AmendQuestion($ref: ID!, $input: AmendQuestionInput!, $reason: String!, $expectedRevision: Int!) {
+    amendQuestion(ref: $ref, input: $input, reason: $reason, expectedRevision: $expectedRevision) { ...QuestionCardFields }
   }
 `;
 

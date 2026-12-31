@@ -11,7 +11,7 @@ const question: QuestionCardView = {
   neededBy: null, defaultAction: null, askedAt: null, answeredAt: null,
   options: ['A', 'B'].map((key) => ({ key, label: `Option ${key}`, whyChoose: null, whyNot: null, risks: null })),
   recommendation: null, noRecommendationReason: null, answer, answers: [answer], blocks: [], sources: [], specsTouched: [], specsMustChange: [],
-  viewerId: null, impersonating: false, deciders: [], assignee: null, effectiveAssignee: null, askedBy: null, withdrawn: null,
+  viewerId: null, impersonating: false, deciders: [], assignee: null, effectiveAssignee: null, askedBy: null, withdrawn: null, private: false,
 };
 
 /** One option's row of the server's HTML, from its `<li>` to the next. */

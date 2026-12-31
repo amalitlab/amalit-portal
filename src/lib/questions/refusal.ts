@@ -43,6 +43,10 @@ export function questionRefusal(code: string | null | undefined): QuestionRefusa
       return { status: 400, text: t('question.refusal.assignee', 'That person cannot be asked this. They must be a member of the App who can write this memory.') };
     case 'QUESTION_LOG_NOT_FOUND':
       return { status: 404, text: t('question.refusal.log-not-found', "This question's log no longer exists, or you can no longer read it.") };
+    case 'QUESTION_PRIVATE_ASKER_REFUSED':
+      return { status: 403, text: t('question.refusal.private-asker', 'Only a member of the App, or a worker acting for one, can ask a member privately. An App key, a run or an Agent session cannot.') };
+    case 'QUESTION_PRIVATE_UNAVAILABLE':
+      return { status: 409, text: t('question.refusal.private-unavailable', 'This member cannot be asked privately right now. Ask in the App’s shared log, or ask them to set up their space in the App first.') };
     case 'FORBIDDEN':
       return { status: 403, text: t('question.refusal.forbidden', 'You cannot do that on this question.') };
     default:

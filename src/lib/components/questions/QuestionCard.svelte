@@ -45,7 +45,7 @@
    * the Withdraw control out, for a surface that does not offer it (the list does not; the question's own page does).
    * portal#3109: `onsend` is told a write is going out, and the function it returns is called when that request is over.
    */
-  let { question, canAct, result = null, approval = null, actionRef = undefined, withdraw = true, onsend = undefined }: { question: QuestionCardView; canAct: boolean; result?: ActionResult; approval?: ApprovalProp | null; actionRef?: string; withdraw?: boolean; onsend?: () => () => void } = $props();
+  let { question, canAct, result = null, approval = null, actionRef = undefined, withdraw = true, asker = false, onsend = undefined }: { question: QuestionCardView; canAct: boolean; asker?: boolean; result?: ActionResult; approval?: ApprovalProp | null; actionRef?: string; withdraw?: boolean; onsend?: () => () => void } = $props();
 
   const STATE_LABEL = $derived<Record<string, string>>(questionStateLabels());
 
@@ -96,7 +96,9 @@
   //    access is refused by `retractQuestionAnswer` (QUESTION_NOT_DECIDER / QUESTION_FORBIDDEN).
   //  - The question title is the node page's `<h1>` (nodes/[nodeId]/+page.svelte), so the card
   //    heading names the section by code only.
-  const mayWithdraw = $derived((question.viewerIsDecider || viewerIsAsker) && !question.impersonating);
+  // portal#3765: `asker` is the question's own page saying the viewer asked it (a worker's holder is not `askedBy.user`). The asker may
+  // withdraw only until the first answer; the server holds the same line.
+  const mayWithdraw = $derived((question.viewerIsDecider || (question.private ? asker && !question.answered : viewerIsAsker)) && !question.impersonating);
   const standingByViewer = $derived(!!question.viewerId && question.answer?.by?.id === question.viewerId);
   const standingKey = $derived(question.answer && question.answer.kind === 'ANSWER' ? question.answer.key : null);
   const earlier = $derived(
@@ -169,6 +171,7 @@
     {#if tierPill}
       <span data-testid="question-tier" data-needed={tierPill.needed} class="rounded-full px-2 py-0.5 text-xs {tierPill.needed ? 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300' : 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300'}">{tierPill.text}</span>
     {/if}
+    {#if question.private}<span data-testid="question-private" class="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-medium text-violet-800 dark:bg-violet-950 dark:text-violet-300">{t('question.card.private', 'Private')}</span>{/if}
     {#if question.authorizes === true}<span class="rounded-full bg-violet-100 px-2 py-0.5 text-xs text-violet-800 dark:bg-violet-950 dark:text-violet-300">{t('question.card.authorizes-work', 'Authorizes work')}</span>{/if}
   </header>
 
