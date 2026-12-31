@@ -29,6 +29,9 @@
   // The server's `total` is exact, so more than one page exists only when it exceeds what came back.
   const total = $derived(data.waiting.kind === 'ok' ? data.waiting.total : 0);
   const capped = $derived(data.waiting.kind === 'ok' && data.waiting.total > data.waiting.items.length);
+  // portal#3756: the narrower list leaves out a question assigned to someone else and counts it; `?others=1` lists those.
+  const inOthersList = $derived(data.others === true);
+  const assignedToOthers = $derived(data.waiting.kind === 'ok' ? (data.waiting.assignedToOthers ?? 0) : 0);
 
   // The whole list, read successfully. A failed, too-large or capped read says nothing about a question it leaves out.
   const wholeList = (read: PageData['waiting']) => (read.kind === 'ok' && read.total <= read.items.length ? read.items : null);
@@ -215,7 +218,7 @@
 
   // The server sorts: no column sorts or searches this one page.
   const col = (c: PortalColumnDef<WaitingRow>): PortalColumnDef<WaitingRow> => ({ ...c, enableSorting: false, enableGlobalFilter: false });
-  const columns: PortalColumnDef<WaitingRow>[] = [
+  const baseColumns: PortalColumnDef<WaitingRow>[] = [
     col({ id: 'title', accessorFn: (r) => r.title, header: t('waiting.col.question', 'Question'), enableHiding: false, size: 340 }),
     col({ id: 'priority', accessorFn: (r) => r.priority ?? '', header: t('waiting.col.priority', 'Priority'), size: 110 }),
     col({ id: 'app', accessorFn: (r) => r.app?.name ?? '', header: t('waiting.col.app', 'App'), size: 170 }),
@@ -225,9 +228,14 @@
     col({ id: 'recommended', accessorFn: (r) => recommended(r), header: t('waiting.col.recommended', 'Recommended'), size: 200 }),
     col({ id: 'answer', accessorFn: () => '', header: t('waiting.col.answer', 'Answer'), enableHiding: false, size: 150 }),
   ];
-  const table = createSvelteTable<WaitingRow>({
+  // The list of questions assigned to others shows who each is assigned to, after who asked.
+  const columns = baseColumns;
+  const columnsOthers: PortalColumnDef<WaitingRow>[] = baseColumns.flatMap((c) => c.id === 'askedBy'
+    ? [c, col({ id: 'assignee', accessorFn: (r) => r.effectiveAssignee?.name ?? '', header: t('waiting.col.assigned-to', 'Assigned to'), size: 170 })]
+    : [c]);
+  const tableFor = (cols: PortalColumnDef<WaitingRow>[]) => createSvelteTable<WaitingRow>({
     get data() { return shown; },
-    columns,
+    columns: cols,
     getRowId: (r) => r.id,
     enableSorting: false,
     manualPagination: true,
@@ -238,12 +246,18 @@
     columnResizeMode: 'onChange',
     initialState: { pagination: { pageIndex: 0, pageSize: WAITING_LIMIT } },
   });
+  const waitingTable = tableFor(columns);
+  const othersTable = tableFor(columnsOthers);
+  const table = $derived(inOthersList ? othersTable : waitingTable);
 </script>
 
-<svelte:head><title>{t('waiting.head', 'Waiting on me')} · {BRAND}</title></svelte:head>
+<svelte:head><title>{inOthersList ? t('waiting.others.head', 'Assigned to others') : t('waiting.head', 'Waiting on me')} · {BRAND}</title></svelte:head>
 
 <div class="space-y-4">
-  <h1 bind:this={heading} tabindex="-1" class="rounded text-xl font-bold text-zinc-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-white">{t('waiting.title', 'Waiting on me')}</h1>
+  <h1 bind:this={heading} tabindex="-1" class="rounded text-xl font-bold text-zinc-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 dark:text-white">{inOthersList ? t('waiting.others.title', 'Assigned to others') : t('waiting.title', 'Waiting on me')}</h1>
+  {#if inOthersList}
+    <p class="text-sm"><a href="/app/questions" class="text-sky-700 underline hover:text-sky-800 dark:text-sky-400 dark:hover:text-sky-300">{t('waiting.others.back', 'Back to waiting on me')}</a></p>
+  {/if}
 
   <!-- One live region, always mounted: its text comes and goes inside it, so a change is announced once (portal#2344). -->
   <LiveRegion class="space-y-1 text-sm text-zinc-600 dark:text-zinc-300">
@@ -253,12 +267,16 @@
         {#if data.impersonating !== null}
           <p class="text-amber-800 dark:text-amber-300">{t('waiting.impersonating', 'Questions are not shown while viewing as {user}.', { user: data.impersonating })}</p>
         {:else}
-          <p data-testid="waiting-empty">{t('waiting.empty', 'Nothing is waiting on you.')}</p>
+          <p data-testid="waiting-empty">{inOthersList ? t('waiting.others.empty', 'Nothing is assigned to others.') : t('waiting.empty', 'Nothing is waiting on you.')}</p>
         {/if}
       {:else}
         <!-- Rows answered here stay on screen after the server stops counting them. -->
-        <p>{total === 0 ? t('waiting.count.none-left', 'Nothing else is waiting on you.') : total === 1 ? t('waiting.count.one', '1 question') : t('waiting.count.many', '{n} questions', { n: total })}</p>
+        <p>{total === 0 ? (inOthersList ? t('waiting.others.none-left', 'Nothing else is assigned to others.') : t('waiting.count.none-left', 'Nothing else is waiting on you.')) : total === 1 ? t('waiting.count.one', '1 question') : t('waiting.count.many', '{n} questions', { n: total })}</p>
         {#if capped}<p data-testid="waiting-capped">{t('waiting.capped', 'Showing the first {n} questions. There may be more.', { n: WAITING_LIMIT })}</p>{/if}
+      {/if}
+      <!-- portal#3756: a question assigned to someone else is counted here, never dropped; the link lists them. -->
+      {#if !inOthersList && assignedToOthers > 0}
+        <p><a data-testid="waiting-others-link" href="/app/questions?others=1" class="text-sky-700 underline hover:text-sky-800 dark:text-sky-400 dark:hover:text-sky-300">{t('waiting.others.count', '{n} assigned to others', { n: assignedToOthers })}</a></p>
       {/if}
     {:else if data.waiting.kind === 'too-large'}
       <p data-testid="waiting-too-large" class="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">{t('waiting.too-large', 'Too many questions to list. Nothing is shown, which does not mean nothing is waiting on you.')}</p>
@@ -276,7 +294,7 @@
     <div class="@container">
     <DataTable
       {table}
-      listKey="questions:waiting"
+      listKey={inOthersList ? 'questions:waiting-others' : 'questions:waiting'}
       showSearch={false}
       showFooter={false}
       searchPlaceholder=""
@@ -309,6 +327,8 @@
           {/if}
         {:else if c.column.id === 'askedBy'}
           {#if who}<span class="[overflow-wrap:anywhere]">{who.name}</span>{:else}<span class="text-zinc-500">—</span>{/if}
+        {:else if c.column.id === 'assignee'}
+          {#if row.effectiveAssignee}<span class="[overflow-wrap:anywhere]">{row.effectiveAssignee.name ?? row.effectiveAssignee.handle}</span>{:else}<span class="text-zinc-500">—</span>{/if}
         {:else if c.column.id === 'asked'}
           <span class="text-zinc-600 dark:text-zinc-400">{fmtRunTime(row.askedAt)}</span>
         {:else if c.column.id === 'neededBy'}
