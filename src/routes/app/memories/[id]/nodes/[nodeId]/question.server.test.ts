@@ -5,7 +5,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ClientError } from 'graphql-request';
-import { NODE_BY_ID_QUERY, NODE_QUERY, NODE_REVISIONS_PAGE_QUERY, QUESTION_BY_REF_QUERY, QUESTION_CARD_FIELDS } from '$lib/server/queries';
+import { NODE_ANCESTORS_QUERY, NODE_BY_ID_QUERY, NODE_QUERY, NODE_REVISIONS_PAGE_QUERY, QUESTION_BY_REF_QUERY, QUESTION_CARD_FIELDS, QUESTION_LOG_SIBLINGS_QUERY } from '$lib/server/queries';
 import { selectsFieldPath } from '$lib/test/graphql-selection';
 import { questionRefusal } from '$lib/questions/refusal';
 
@@ -189,4 +189,93 @@ describe('card query selection', () => {
     it(`selects ${path.join('.')}`, () => expect(selectsFieldPath(doc, 'QuestionCard', path)).toBe(true));
   }
   it('is built from the shared fragment', () => expect(doc).toContain(QUESTION_CARD_FIELDS));
+});
+
+describe('the question nav read (#3763)', () => {
+  const LOGGED = { ...NODE, loc: 'log:q1' };
+  const logRow = (code: string, id: string) => ({ id: `q-${code}`, code, title: code, state: 'OPEN', node: { id, memoryId: 'mem-A' } });
+  const nodeBatch = { nodeBatch: { nodes: [{ id: 'log-pk', loc: 'log', memoryId: 'mem-A', name: 'Log', nodeType: 'info', tags: [] }] } };
+  function serveLogged(question: () => Promise<unknown> | unknown, siblings: () => Promise<unknown> | unknown) {
+    mockRequest.mockImplementation(async (doc: string) => {
+      if (doc === NODE_BY_ID_QUERY || doc === NODE_QUERY) return { node: LOGGED };
+      if (doc === NODE_REVISIONS_PAGE_QUERY) return { nodeRevisionsPage: { items: [], total: 0, hasMore: false } };
+      if (doc === NODE_ANCESTORS_QUERY) return nodeBatch;
+      if (doc === QUESTION_BY_REF_QUERY) return question();
+      if (doc === QUESTION_LOG_SIBLINGS_QUERY) return siblings();
+      return { memories: { items: [], total: 0 } };
+    });
+  }
+  const siblingCalls = () => mockRequest.mock.calls.filter(([d]) => d === QUESTION_LOG_SIBLINGS_QUERY);
+  const ok = () => ({ questions: { total: 2, items: [logRow('Q1', 'leaf-pk'), logRow('Q2', 'n-2')] } });
+
+  it('starts together with the card read: it is asked while the card read is still pending', async () => {
+    let release!: (v: unknown) => void;
+    const held = new Promise((r) => { release = r; });
+    serveLogged(() => held, ok);
+    const { load } = await import('./+page.server');
+    const loading = load(loadEvent());
+    await vi.waitFor(() => expect(questionCalls()).toHaveLength(1));
+    await vi.waitFor(() => expect(siblingCalls()).toHaveLength(1));
+    release({ question: QUESTION });
+    const data = (await loading) as unknown as { questionNav: { total: number } | null };
+    expect(data.questionNav).toMatchObject({ total: 2 });
+  });
+
+  it('starts before the reads the card waits behind, not only with the card: it is asked while the authored-images read is pending', async () => {
+    let release!: (v: unknown) => void;
+    const held = new Promise((r) => { release = r; });
+    mockRequest.mockImplementation(async (doc: string) => {
+      if (doc === NODE_BY_ID_QUERY || doc === NODE_QUERY) return { node: LOGGED };
+      if (doc === NODE_REVISIONS_PAGE_QUERY) return { nodeRevisionsPage: { items: [], total: 0, hasMore: false } };
+      if (doc === NODE_ANCESTORS_QUERY) return nodeBatch;
+      if (doc === QUESTION_LOG_SIBLINGS_QUERY) return ok();
+      if (doc === QUESTION_BY_REF_QUERY) return { question: QUESTION };
+      if (/query MemoryAuthoredImages\b/.test(doc)) return held;
+      return { memories: { items: [], total: 0 } };
+    });
+    const { load } = await import('./+page.server');
+    const loading = load({ ...(loadEvent() as object), parent: vi.fn().mockResolvedValue({ graphNodes: [], graph: { urn: 'hrn:mem:acme.com:mem-a' }, isConsumerMode: false, activeOrgId: 'org-1' }) } as never);
+    await vi.waitFor(() => expect(siblingCalls()).toHaveLength(1));
+    release({ memory: null });
+    await loading;
+  });
+
+  it('a node that is not a question, or a question whose log is unknown, asks no sibling read', async () => {
+    mockRequest.mockImplementation(async (doc: string) => {
+      if (doc === NODE_BY_ID_QUERY || doc === NODE_QUERY) return { node: { ...LOGGED, role: 'spec' } };
+      if (doc === NODE_REVISIONS_PAGE_QUERY) return { nodeRevisionsPage: { items: [], total: 0, hasMore: false } };
+      if (doc === NODE_ANCESTORS_QUERY) return nodeBatch;
+      return { memories: { items: [], total: 0 } };
+    });
+    const { load } = await import('./+page.server');
+    await load(loadEvent());
+    expect(siblingCalls()).toHaveLength(0);
+    mockRequest.mockReset();
+    mockRequest.mockImplementation(async (doc: string) => {
+      if (doc === NODE_BY_ID_QUERY || doc === NODE_QUERY) return { node: LOGGED };
+      if (doc === NODE_REVISIONS_PAGE_QUERY) return { nodeRevisionsPage: { items: [], total: 0, hasMore: false } };
+      if (doc === NODE_ANCESTORS_QUERY) return { nodeBatch: { nodes: [] } };
+      if (doc === QUESTION_BY_REF_QUERY) return { question: QUESTION };
+      return { memories: { items: [], total: 0 } };
+    });
+    await load(loadEvent());
+    expect(siblingCalls()).toHaveLength(0);
+  });
+
+  it('a nav read that rejects leaves the page as it is: the card ok, no nav', async () => {
+    serveLogged(() => ({ question: QUESTION }), () => { throw new Error('boom'); });
+    const { load } = await import('./+page.server');
+    const data = (await load(loadEvent())) as unknown as { question: { kind: string }; questionNav: unknown };
+    expect(data.question.kind).toBe('ok');
+    expect(data.questionNav).toBeNull();
+    expect(siblingCalls()).toHaveLength(1);
+  });
+
+  it('a nav read that is slow does not change the card', async () => {
+    serveLogged(() => ({ question: QUESTION }), () => new Promise((r) => queueMicrotask(() => queueMicrotask(() => r(ok())))));
+    const { load } = await import('./+page.server');
+    const data = (await load(loadEvent())) as unknown as { question: { kind: string }; questionNav: { total: number } | null };
+    expect(data.question.kind).toBe('ok');
+    expect(data.questionNav).toMatchObject({ total: 2 });
+  });
 });

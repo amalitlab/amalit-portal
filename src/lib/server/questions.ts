@@ -33,8 +33,11 @@ export type QuestionNeighbour = { code: string; title: string; href: string };
  * Where a question sits among its log's UNANSWERED questions, for the page's Previous / Next. `position` is its place among them,
  * or null when it is answered (or withdrawn) itself; `total` counts them; `prev` / `next` are the nearest open ones before and after
  * it in the log; `advance` is where the page goes once this one is answered: the next open one, else the first.
+ * `more` is true when the log holds more questions than the one page read (#3763): then `total` is what the page holds, a floor and not the
+ * count, the label says so ("200+"), and Previous / Next / advance reach only the page, never a wrong question. So a question that sits past
+ * the page, or a page whose questions are all answered with more behind it, gets no nav at all (null) rather than a nav that points the wrong way.
  */
-export type QuestionNav = { position: number | null; total: number; prev: QuestionNeighbour | null; next: QuestionNeighbour | null; advance: QuestionNeighbour | null };
+export type QuestionNav = { position: number | null; total: number; more: boolean; prev: QuestionNeighbour | null; next: QuestionNeighbour | null; advance: QuestionNeighbour | null };
 
 /** The page a question renders on: its node, in its memory. */
 const questionHref = (n: { id: string; memoryId: string }) => `/app/memories/${n.memoryId}/nodes/${n.id}`;
@@ -42,7 +45,7 @@ const questionHref = (n: { id: string; memoryId: string }) => `/app/memories/${n
 /**
  * The question's place among its log's unanswered questions (oldest ask first). Navigation is a convenience: a failed read, or a
  * question not found in the page give null, and the page then shows no Previous / Next rather than a wrong one. So does a log with
- * nothing open besides this question.
+ * nothing open besides this question. Never rejects, so a caller may start it early and await it later.
  */
 export async function loadQuestionNav(client: GraphQLClient, logRef: string, nodeId: string): Promise<QuestionNav | null> {
   try {
@@ -60,7 +63,7 @@ export async function loadQuestionNav(client: GraphQLClient, logRef: string, nod
     const prev = near(items.slice(0, i).reverse().find(isOpen));
     const next = near(items.slice(i + 1).find(isOpen));
     const at = open.findIndex((q) => q.node.id === nodeId);
-    return { position: at < 0 ? null : at + 1, total: open.length, prev, next, advance: next ?? near(others[0]) };
+    return { position: at < 0 ? null : at + 1, total: open.length, more: r.questions.total > r.questions.items.length, prev, next, advance: next ?? near(others[0]) };
   } catch (e) {
     console.warn('[question-nav] read failed:', e);
     return null;
