@@ -366,6 +366,8 @@
           </div>
           {#if appList !== null}
             <p class="text-sm text-zinc-600 dark:text-zinc-300">{t('app.questions.setup.app-deciders', 'The App’s default deciders decide.')}</p>
+          {:else if appDeciders?.kind === 'failed'}
+            <p class="text-sm text-zinc-600 dark:text-zinc-300">{t('app.questions.setup.app-deciders-failed', 'The App’s default deciders could not be loaded. If it has a list, it applies.')}</p>
           {:else}
           <fieldset class="min-w-0">
             <legend class="mb-1 text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('app.questions.setup.deciders', 'Who decides')}</legend>

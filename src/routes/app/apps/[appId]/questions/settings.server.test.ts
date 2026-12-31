@@ -21,6 +21,11 @@ describe('readAppQuestionDeciders', () => {
     expect(request).toHaveBeenCalledWith(APP_QUESTION_DECIDERS_QUERY, { appRef: 'a1', ref: 'a1' });
     expect(r).toEqual({ kind: 'ok', deciders: [person('u1', 'Ada')], viewerManages: true });
   });
+  it('a person the server sends without a URN gets hrn:user:<handle>, and a handle-less one has none (#998)', async () => {
+    request.mockResolvedValue({ appQuestionDeciders: { appId: 'a1', deciderIds: ['u1', 'u2'], deciders: [{ id: 'u1', handle: 'ada', name: 'Ada', urn: null }, { id: 'u2', handle: null, name: 'Bob', urn: null }] }, app: { id: 'a1', viewerManages: false } });
+    const r = await readAppQuestionDeciders({ request } as never, 'a1');
+    expect(r.kind === 'ok' && r.deciders?.map((d) => d.urn)).toEqual(['hrn:user:ada', null]);
+  });
   it('null means the managers have not chosen a list yet, which is not an empty list', async () => {
     request.mockResolvedValue({ appQuestionDeciders: null, app: { id: 'a1', viewerManages: false } });
     expect(await readAppQuestionDeciders({ request } as never, 'a1')).toEqual({ kind: 'ok', deciders: null, viewerManages: false });

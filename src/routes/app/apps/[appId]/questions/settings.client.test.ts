@@ -122,6 +122,12 @@ describe('review fixes (BLIND P2, UX P2/P3)', () => {
     const m = await mount(noLog({ appDeciders: { kind: 'ok', deciders: null, viewerManages: true } }));
     expect(m.target.querySelector('form[data-testid=question-log-setup] input[name=deciders]')).not.toBeNull();
   });
+  it('a failed read of the App’s list is not "no list": the setup form asks no one and says the list, if there is one, applies', async () => {
+    const m = await mount(noLog({ appDeciders: { kind: 'failed' } }));
+    const f = m.target.querySelector<HTMLFormElement>('form[data-testid=question-log-setup]')!;
+    expect(f.querySelector('input[name=deciders]')).toBeNull();
+    expect(f.textContent).toContain('The App’s default deciders could not be loaded. If it has a list, it applies.');
+  });
   it('a refused save keeps the form open with what was typed and ticked', async () => {
     const m = await mount(base(), { appDeciders: { error: 'Choose between 1 and 20 people.', values: { deciders: ['u3'], reason: 'because' } } });
     const f = section(m)!.querySelector<HTMLFormElement>('form[action^="?/setAppDeciders"]')!;

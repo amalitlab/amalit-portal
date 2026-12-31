@@ -11,7 +11,9 @@ export type AppDecidersRead = { kind: 'ok'; deciders: AppDecider[] | null; viewe
 export async function readAppQuestionDeciders(client: Pick<GraphQLClient, 'request'>, appRef: string): Promise<AppDecidersRead> {
   try {
     const r = await client.request<{ appQuestionDeciders: { deciders: AppDecider[] } | null; app: { viewerManages: boolean } | null }>(APP_QUESTION_DECIDERS_QUERY, { appRef, ref: appRef });
-    return { kind: 'ok', deciders: r.appQuestionDeciders ? r.appQuestionDeciders.deciders : null, viewerManages: r.app?.viewerManages === true };
+    // The server sends no URN for a person (a CommentActorRef); a user's is hrn:user:<handle>, and a handle-less user has none (#998).
+    const withUrn = (d: AppDecider): AppDecider => ({ ...d, urn: d.urn ?? (d.handle ? `hrn:user:${d.handle}` : null) });
+    return { kind: 'ok', deciders: r.appQuestionDeciders ? r.appQuestionDeciders.deciders.map(withUrn) : null, viewerManages: r.app?.viewerManages === true };
   } catch (e) {
     console.warn(`app question deciders read for ${appRef} failed`, e instanceof Error ? e.message : e);
     return { kind: 'failed' };
