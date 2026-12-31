@@ -11,8 +11,9 @@ export type AppDecidersRead = { kind: 'ok'; deciders: AppDecider[] | null; viewe
 export async function readAppQuestionDeciders(client: Pick<GraphQLClient, 'request'>, appRef: string): Promise<AppDecidersRead> {
   try {
     const r = await client.request<{ appQuestionDeciders: { deciders: AppDecider[] } | null; app: { viewerManages: boolean } | null }>(APP_QUESTION_DECIDERS_QUERY, { appRef, ref: appRef });
-    // A person's URN is whatever the server sends (`urn` is null for a person today, as a CommentActorRef documents it for workers, agents
-    // and Apps only). The portal does not compose one from the handle (portal#3775); the `Urn` chip shows when the server sends it.
+    // A person's URN is whatever the server sends (amalit-server#9745: `CommentActorRef.urn`, built from the handle it returns, null when it has
+    // none). The portal does not compose one from the handle (portal#3775); the `Urn` chip shows when the server sends it, and a decider the
+    // server sends none for shows by name alone.
     return { kind: 'ok', deciders: r.appQuestionDeciders ? r.appQuestionDeciders.deciders : null, viewerManages: r.app?.viewerManages === true };
   } catch (e) {
     console.warn(`app question deciders read for ${appRef} failed`, e instanceof Error ? e.message : e);

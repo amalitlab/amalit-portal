@@ -26,6 +26,11 @@ describe('readAppQuestionDeciders', () => {
     const r = await readAppQuestionDeciders({ request } as never, 'a1');
     expect(r.kind === 'ok' && r.deciders?.map((d) => d.urn)).toEqual([null, 'hrn:user:acme.com:bob']);
   });
+  it('a person URN the server sends is passed through exactly as sent, even when it is not what the handle would compose (#3785)', async () => {
+    request.mockResolvedValue({ appQuestionDeciders: { appId: 'a1', deciderIds: ['u1'], deciders: [{ id: 'u1', handle: 'ada', name: 'Ada', urn: 'hrn:user:acme.com:ada-lovelace' }] }, app: { id: 'a1', viewerManages: true } });
+    const r = await readAppQuestionDeciders({ request } as never, 'a1');
+    expect(r.kind === 'ok' && r.deciders?.[0].urn).toBe('hrn:user:acme.com:ada-lovelace');
+  });
   it('null means the managers have not chosen a list yet, which is not an empty list', async () => {
     request.mockResolvedValue({ appQuestionDeciders: null, app: { id: 'a1', viewerManages: false } });
     expect(await readAppQuestionDeciders({ request } as never, 'a1')).toEqual({ kind: 'ok', deciders: null, viewerManages: false });
