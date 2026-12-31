@@ -81,6 +81,16 @@ describe('the asker’s page: load', () => {
     expect(JSON.stringify(a)).not.toMatch(/private/i);
   });
 
+  it('a server answer of QUESTION_NOT_FOUND is the same 404 as a null, not a loading failure (BLIND P2)', async () => {
+    const { load } = await import('./+page.server');
+    request.mockResolvedValue({ question: null });
+    const viaNull = await run(load, ev()).catch((x: unknown) => x);
+    request.mockRejectedValue(Object.assign(new Error('x'), { response: { errors: [{ message: 'm', extensions: { code: 'QUESTION_NOT_FOUND' } }] } }));
+    const viaCode = await run(load, ev()).catch((x: unknown) => x);
+    expect(viaCode).toMatchObject({ status: 404 });
+    expect(JSON.stringify({ ...(viaCode as object) })).toBe(JSON.stringify({ ...(viaNull as object) }));
+  });
+
   it('a failed read is a failure, not a missing question', async () => {
     request.mockRejectedValue(new Error('boom'));
     const { load } = await import('./+page.server');

@@ -64,4 +64,31 @@ describe('the asker’s page', () => {
     expect(m.target.querySelector('[role=alert]')).not.toBeNull();
     expect(text(m)).toMatch(/couldn’t load|could not load/i);
   });
+
+  it('offers Change only to the asker: a decider who opens the page is not offered it (LOCAL, BLIND P2)', async () => {
+    const m = await mount(q({ viewerIsDecider: true, viewerMayAnswer: true }));
+    expect(m.target.querySelector('form[action="?/amendQuestion"]')).toBeNull();
+  });
+
+  it('is for a private question: an ordinary one gets no Change form here', async () => {
+    const m = await mount(q({ private: false }));
+    expect(m.target.querySelector('form[action="?/amendQuestion"]')).toBeNull();
+  });
+
+  it('says it is settled only when it was answered, not for any other state that is not open (BLIND P2)', async () => {
+    const m = await mount(q({ state: 'STALE', answered: false }));
+    expect(m.target.querySelector('[data-testid=question-settled]')).toBeNull();
+  });
+
+  it('says in one line who can read it (UX P3)', async () => {
+    const m = await mount(q());
+    expect(m.target.querySelector('[data-testid=question-private-note]')!.textContent).toMatch(/only you and dana can read/i);
+  });
+
+  it('has a way back to Waiting on me, and the failed-read text is plain (UX P3)', async () => {
+    const m = await mount(q());
+    expect(m.target.querySelector('a[href="/app/questions"]')).not.toBeNull();
+    const f = await mount(null, { failed: true });
+    expect(text(f)).not.toMatch(/loading failure|missing question/i);
+  });
 });
