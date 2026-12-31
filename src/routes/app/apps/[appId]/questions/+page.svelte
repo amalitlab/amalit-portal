@@ -95,8 +95,11 @@
   const appDeciders = $derived(data.appDeciders ?? null);
   const manages = $derived(appDeciders?.kind === 'ok' && appDeciders.viewerManages === true && !data.impersonating);
   const appList = $derived(appDeciders?.kind === 'ok' ? appDeciders.deciders : null);
-  let changing = $state(false);
-  let renaming = $state<string | null>(null);
+  // A refused save reopens its form with what was typed (the action hands the values back).
+  const refusedDeciders = $derived(form?.appDeciders && 'error' in form.appDeciders ? form.appDeciders : null);
+  const refusedRename = $derived(form?.renameLog && 'error' in form.renameLog ? form.renameLog : null);
+  let changing = $state(refusedDeciders !== null);
+  let renaming = $state<string | null>(refusedRename?.logRef ?? null);
   // Everyone who can be chosen: the App's people, plus anyone already on the list who is not among them.
   const decidersChoices = $derived.by(() => {
     const seen = new Set<string>();
@@ -255,8 +258,8 @@
       {#if appDeciders.kind === 'failed'}
         <p role="alert" class="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-300">{t('app.questions.deciders.load-failed', 'Couldn’t load the default deciders. Reload to try again.')}</p>
       {:else}
-        {#if form?.appDeciders && 'error' in form.appDeciders}
-          <p role="alert" class="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-300">{form.appDeciders.error}</p>
+        {#if refusedDeciders}
+          <p role="alert" class="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-300">{refusedDeciders.error}</p>
         {/if}
         {#if appList === null}
           <p class="text-sm text-zinc-600 dark:text-zinc-300">{t('app.questions.deciders.none', 'No default deciders yet.')}</p>
@@ -276,7 +279,7 @@
               <div class="space-y-1">
                 {#each decidersChoices as p (p.id)}
                   <div class="flex items-center gap-2">
-                    <input id="app-decider-{p.id}" type="checkbox" name="deciders" value={p.id} checked={(appList ?? []).some((d) => d.id === p.id)} class="h-4 w-4 shrink-0 rounded border-zinc-300" />
+                    <input id="app-decider-{p.id}" type="checkbox" name="deciders" value={p.id} checked={refusedDeciders?.values ? refusedDeciders.values.deciders.includes(p.id) : (appList ?? []).some((d) => d.id === p.id)} class="h-4 w-4 shrink-0 rounded border-zinc-300" />
                     <label for="app-decider-{p.id}" class="text-sm text-zinc-900 dark:text-white">{personName(p)}</label>
                   </div>
                 {/each}
@@ -285,7 +288,7 @@
             </fieldset>
             <div>
               <label for="app-deciders-reason" class="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('app.questions.deciders.reason', 'Why')}</label>
-              <input id="app-deciders-reason" name="reason" required class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950 dark:text-white" />
+              <input id="app-deciders-reason" name="reason" value={refusedDeciders?.values?.reason ?? ''} required class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950 dark:text-white" />
             </div>
             <div class="flex gap-2">
               <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">{t('app.questions.deciders.save', 'Save')}</button>
@@ -307,22 +310,22 @@
           {#if appList === null}
             <p class="mt-1 text-zinc-600 dark:text-zinc-300">{l.defaultDeciders.length > 0 ? t('app.questions.log.decided-by', 'Decided by: {names}', { names: l.defaultDeciders.map(personName).join(', ') }) : t('app.questions.log.no-deciders', 'No one is named to decide.')}</p>
           {/if}
-          {#if form?.renameLog && 'error' in form.renameLog && form.renameLog.logRef === l.id}
-            <p role="alert" class="mt-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-300">{form.renameLog.error}</p>
+          {#if refusedRename && refusedRename.logRef === l.id}
+            <p role="alert" class="mt-2 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-300">{refusedRename.error}</p>
           {/if}
           {#if manages && renaming !== l.id}
-            <button type="button" onclick={() => (renaming = l.id)} class="mt-2 rounded-lg border border-zinc-300 px-3 py-1 text-sm font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-800">{t('app.questions.rename.open', 'Rename')}</button>
+            <button type="button" aria-label={t('app.questions.rename.open-named', 'Rename {name}', { name: l.name })} onclick={() => (renaming = l.id)} class="mt-2 rounded-lg border border-zinc-300 px-3 py-1 text-sm font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-800">{t('app.questions.rename.open', 'Rename')}</button>
           {:else if manages}
             <form method="POST" action={appActionHref('renameLog')} class="mt-2 space-y-2">
               <input type="hidden" name="logRef" value={l.id} />
               <input type="hidden" name="revision" value={l.revSeq} />
               <div>
                 <label for="rename-name-{l.id}" class="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('app.questions.rename.name', 'Name')}</label>
-                <input id="rename-name-{l.id}" name="name" value={l.name} required maxlength="300" class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950 dark:text-white" />
+                <input id="rename-name-{l.id}" name="name" value={refusedRename?.logRef === l.id ? refusedRename.values?.name ?? l.name : l.name} required maxlength="300" class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950 dark:text-white" />
               </div>
               <div>
                 <label for="rename-reason-{l.id}" class="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('app.questions.deciders.reason', 'Why')}</label>
-                <input id="rename-reason-{l.id}" name="reason" required class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950 dark:text-white" />
+                <input id="rename-reason-{l.id}" name="reason" value={refusedRename?.logRef === l.id ? refusedRename.values?.reason ?? '' : ''} required class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950 dark:text-white" />
               </div>
               <div class="flex gap-2">
                 <button type="submit" class="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700">{t('app.questions.deciders.save', 'Save')}</button>
@@ -361,6 +364,9 @@
               {#if chosenMemory}<div class="mt-1"><Urn value={chosenMemory.urn} /></div>{/if}
             {/if}
           </div>
+          {#if appList !== null}
+            <p class="text-sm text-zinc-600 dark:text-zinc-300">{t('app.questions.setup.app-deciders', 'The App’s default deciders decide.')}</p>
+          {:else}
           <fieldset class="min-w-0">
             <legend class="mb-1 text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('app.questions.setup.deciders', 'Who decides')}</legend>
             {#if setup.deciders.fixed}
@@ -384,6 +390,7 @@
                 : t('app.questions.setup.deciders-help-withheld', 'Only you can be named here, because the member list is not shown to you. You need write access to the memory.'))
               : t('app.questions.setup.deciders-help', 'Choose at least one. They need write access to the memory.')}</p>
           </fieldset>
+          {/if}
           <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">{t('app.questions.setup.submit', 'Create question log')}</button>
         </form>
       {/if}

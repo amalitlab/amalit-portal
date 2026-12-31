@@ -62,7 +62,7 @@ describe('setAppDeciders', () => {
   it('shows the server’s refusal for a caller who does not manage the App, in plain words', async () => {
     request.mockRejectedValue(gqlError('QUESTION_FORBIDDEN'));
     const r = await act('setAppDeciders', { deciders: ['u1'], reason: 'x' });
-    expect(r).toMatchObject({ status: 403, data: { appDeciders: { error: 'Only whoever manages this App can change who decides.' } } });
+    expect(r).toMatchObject({ status: 403, data: { appDeciders: { error: 'Only whoever manages this App can change who decides.', values: { deciders: ['u1'], reason: 'x' } } } });
   });
   it('is refused while impersonating, without a request', async () => {
     const r = await act('setAppDeciders', { deciders: ['u1'], reason: 'x' }, { impersonation: { id: 'u2' } });
@@ -85,7 +85,7 @@ describe('renameLog', () => {
   it('a changed revision says someone changed it and to reload', async () => {
     request.mockRejectedValue(gqlError('NODE_WRITE_CONFLICT'));
     const r = await act('renameLog', form);
-    expect(r).toMatchObject({ status: 409, data: { renameLog: { logRef: 'l1', error: 'Someone changed it. Reload and try again.' } } });
+    expect(r).toMatchObject({ status: 409, data: { renameLog: { logRef: 'l1', error: 'Someone changed it. Reload and try again.', values: { name: 'Questions', reason: 'Plain name' } } } });
   });
   it('asks for a one-line name of at most 300 characters, a reason and a revision before asking the server', async () => {
     for (const f of [{ ...form, name: '  ' }, { ...form, name: 'a\nb' }, { ...form, name: 'x'.repeat(301) }, { ...form, reason: '' }, { ...form, revision: 'abc' }]) {

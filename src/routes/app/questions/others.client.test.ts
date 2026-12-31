@@ -36,9 +36,9 @@ describe('waiting on me: the questions assigned to someone else', () => {
     expect(a?.textContent?.trim()).toBe('3 assigned to others');
     expect(a?.closest('[role=status]')).not.toBeNull();
   });
-  it('says one in the singular', async () => {
+  it('says one in the same words as many', async () => {
     const m = await mount(ok([row()], 1));
-    expect(linkTo(m, '/app/questions?others=1')?.textContent?.trim()).toBe('1 assigned to someone else');
+    expect(linkTo(m, '/app/questions?others=1')?.textContent?.trim()).toBe('1 assigned to others');
   });
   it('shows the link on an empty list too, so a question nobody answers does not vanish', async () => {
     const m = await mount(ok([], 2));
@@ -66,6 +66,11 @@ describe('the list of questions assigned to others', () => {
     expect(linkTo(m, '/app/questions?others=1')).toBeNull();
     const w = await mount(ok([row()], 2));
     expect([...w.target.querySelectorAll('thead th')].map((th) => th.textContent)).not.toContain('Assigned to');
+  });
+  it('a list emptied by answering says nothing else is assigned to others, not that nothing waits on you', async () => {
+    const m = await mount({ kind: 'ok', items: [row({ effectiveAssignee: person('u9', 'Bob') })], total: 0, assignedToOthers: 0 }, true);
+    expect(text(m)).toContain('Nothing else is assigned to others.');
+    expect(text(m)).not.toContain('waiting on you');
   });
   it('an empty one says nothing is assigned to others', async () => {
     const m = await mount(ok([], 0, 0), true);

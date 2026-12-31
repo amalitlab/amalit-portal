@@ -103,3 +103,39 @@ describe('renaming a log', () => {
     expect(m.target.querySelector('[data-testid=question-log] [role=alert]')).toBeNull();
   });
 });
+
+describe('review fixes (BLIND P2, UX P2/P3)', () => {
+  const memory = (id: string, name: string) => ({ id, name, urn: `hrn:mem:acme.com:${id}` });
+  const noLog = (over: Record<string, unknown> = {}) => base({
+    logs: { kind: 'ok', value: [] },
+    setup: { memories: [memory('m1', 'Team notes')], deciders: { people: [person('u1', 'Ada'), person('u2', 'Bob')], fixed: false }, viewer: person('u1', 'Ada') },
+    ...over,
+  });
+  it('once the App has its list the setup form asks no one to decide, and says the App’s list applies', async () => {
+    const m = await mount(noLog());
+    const f = m.target.querySelector<HTMLFormElement>('form[data-testid=question-log-setup]')!;
+    expect(f.querySelector('input[name=deciders]')).toBeNull();
+    expect(f.textContent).not.toContain('Choose at least one');
+    expect(f.textContent).toContain('The App’s default deciders decide.');
+  });
+  it('with no App list yet the setup form still asks who decides', async () => {
+    const m = await mount(noLog({ appDeciders: { kind: 'ok', deciders: null, viewerManages: true } }));
+    expect(m.target.querySelector('form[data-testid=question-log-setup] input[name=deciders]')).not.toBeNull();
+  });
+  it('a refused save keeps the form open with what was typed and ticked', async () => {
+    const m = await mount(base(), { appDeciders: { error: 'Choose between 1 and 20 people.', values: { deciders: ['u3'], reason: 'because' } } });
+    const f = section(m)!.querySelector<HTMLFormElement>('form[action^="?/setAppDeciders"]')!;
+    expect([...f.querySelectorAll<HTMLInputElement>('input[name=deciders]')].map((b) => [b.value, b.checked])).toEqual([['u1', false], ['u2', false], ['u3', true]]);
+    expect(f.querySelector<HTMLInputElement>('[name=reason]')!.value).toBe('because');
+  });
+  it('a refused rename keeps that log’s form open with the name and reason typed', async () => {
+    const m = await mount(base(), { renameLog: { logRef: 'l1', error: 'Someone changed it. Reload and try again.', values: { name: 'Questions', reason: 'plain' } } });
+    const f = m.target.querySelector<HTMLFormElement>('form[action^="?/renameLog"]')!;
+    expect(f.querySelector<HTMLInputElement>('input[name=name]')!.value).toBe('Questions');
+    expect(f.querySelector<HTMLInputElement>('input[name=reason]')!.value).toBe('plain');
+  });
+  it('each Rename button names its log for a screen reader', async () => {
+    const m = await mount(base());
+    expect(button(m.target.querySelector<HTMLElement>('[data-testid=question-log]')!, 'Rename')!.getAttribute('aria-label')).toBe('Rename Questions for Holger');
+  });
+});

@@ -93,11 +93,12 @@ export const actions: Actions = {
    */
   setAppDeciders: async ({ request, params, locals, url }) => {
     if (!locals.token) throw redirect(303, signinRedirectFor(url));
-    const bad = (status: number, error: string) => fail(status, { appDeciders: { error } });
-    if (locals.impersonation) return bad(403, questionSettingsRefusal('QUESTION_IMPERSONATION_REFUSED')!.text);
     const form = await request.formData();
     const deciders = [...new Set(form.getAll('deciders').filter((v): v is string => typeof v === 'string' && v !== ''))];
     const reason = text(form, 'reason');
+    // A refusal hands back what was chosen and typed, so the form reopens with it instead of resetting.
+    const bad = (status: number, error: string) => fail(status, { appDeciders: { error, values: { deciders, reason } } });
+    if (locals.impersonation) return bad(403, questionSettingsRefusal('QUESTION_IMPERSONATION_REFUSED')!.text);
     if (deciders.length < 1 || deciders.length > DECIDERS_MAX) {
       return bad(400, t('app.questions.deciders.bounds', 'Choose between 1 and {max} people.', { max: DECIDERS_MAX }));
     }
@@ -117,10 +118,10 @@ export const actions: Actions = {
     if (!locals.token) throw redirect(303, signinRedirectFor(url));
     const form = await request.formData();
     const logRef = text(form, 'logRef');
-    const bad = (status: number, error: string) => fail(status, { renameLog: { logRef, error } });
-    if (locals.impersonation) return bad(403, questionSettingsRefusal('QUESTION_IMPERSONATION_REFUSED')!.text);
     const name = text(form, 'name').trim();
     const reason = text(form, 'reason');
+    const bad = (status: number, error: string) => fail(status, { renameLog: { logRef, error, values: { name, reason } } });
+    if (locals.impersonation) return bad(403, questionSettingsRefusal('QUESTION_IMPERSONATION_REFUSED')!.text);
     const revision = text(form, 'revision');
     if (name === '' || name.length > NAME_MAX || name.includes('\n')) {
       return bad(400, t('app.questions.rename.name-invalid', 'Give it a name of one line, up to {max} characters.', { max: NAME_MAX }));
