@@ -62,6 +62,7 @@
   import NodeDiscussion from '$lib/components/NodeDiscussion.svelte';
   import QuestionCard, { APPROVABLE_STATES } from '$lib/components/questions/QuestionCard.svelte';
   import { questionResultOf } from '$lib/questions/action-kinds';
+  import { questionNavLabel } from '$lib/questions/nav-label';
   import { COMMENT_NODE_TYPE, discussionCount, isCommentableClass, openFeedbackCue, type CommentSummary, type Discussion } from '$lib/comments';
   import { approvalView, type NodeApprovalStatus, type NodeIntegrityCheck } from '$lib/node-approval';
   import { signaturesView, type NodeSignatureStatus } from '$lib/node-signatures';
@@ -4166,9 +4167,7 @@
               {:else}
                 <span aria-hidden="true" class="rounded-md border border-zinc-200 px-2.5 py-1 text-zinc-300 dark:border-zinc-800 dark:text-zinc-600">← {t('question.nav.previous', 'Previous')}</span>
               {/if}
-              <span class="tabular-nums text-zinc-500 dark:text-zinc-400">{nav.position != null
-                ? t('question.nav.position-open', '{position} of {total} unanswered', { position: nav.position, total: nav.total })
-                : t('question.nav.total-open', '{total} unanswered', { total: nav.total })}</span>
+              <span class="tabular-nums text-zinc-500 dark:text-zinc-400">{questionNavLabel(nav)}</span>
               {#if nav.next}
                 <a href={nav.next.href} rel="next" title={nav.next.title} class="rounded-md border border-zinc-300 px-2.5 py-1 text-zinc-700 hover:bg-zinc-100 dark:border-zinc-700 dark:text-zinc-300 dark:hover:bg-zinc-800">{t('question.nav.next', 'Next')} →</a>
               {:else}
