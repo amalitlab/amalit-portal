@@ -159,3 +159,14 @@ describe('item 7: a form that went out with no deciders field says so', () => {
     expect(ok.target.querySelector('input[name=decidersUnread]')).toBeNull();
   });
 });
+
+describe('item 4: a key means one thing (#3793)', () => {
+  it('the rename form has its own Why, Save and Cancel keys; the deciders form keeps its own, each used once', () => {
+    for (const key of ['app.questions.deciders.reason', 'app.questions.deciders.save', 'app.questions.deciders.cancel']) {
+      expect(pageSource.split(`t('${key}'`).length - 1, key).toBe(1);
+    }
+    for (const key of ['app.questions.rename.reason', 'app.questions.rename.save', 'app.questions.rename.cancel']) {
+      expect(pageSource.split(`t('${key}'`).length - 1, key).toBe(1);
+    }
+  });
+});

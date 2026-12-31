@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { tick } from 'svelte';
   import { BRAND } from '$lib/brand';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import Breadcrumb from '$lib/components/Breadcrumb.svelte';
@@ -101,6 +102,22 @@
   const appDeciders = $derived(data.appDeciders ?? null);
   const manages = $derived(appDeciders?.kind === 'ok' && appDeciders.viewerManages === true && !data.impersonating);
   const appList = $derived(appDeciders?.kind === 'ok' ? appDeciders.deciders : null);
+  // #3793: the Default deciders section and every link to it read this one condition, so a link to #app-deciders can never point at nothing.
+  const decidersShown = $derived(read?.kind !== 'not-participant' && appDeciders !== null);
+  let decidersForm = $state<HTMLFormElement | null>(null);
+  // Opens the deciders form and puts focus in it, for the link in a refusal and for the Set / Change button alike (#3793): the first person to
+  // tick, or the reason when there is no one to choose from. Focus waits for the form to be on the page.
+  async function openDeciders() {
+    changing = true;
+    await tick();
+    (decidersForm?.querySelector<HTMLElement>('input[name=deciders]') ?? decidersForm?.querySelector<HTMLElement>('#app-deciders-reason'))?.focus();
+  }
+  // A second click on Ask sends nothing: the first submit holds the form (#3793). The page is rendered afresh by the answer, which resets it.
+  let askSending = $state(false);
+  const onAskSubmit = (e: SubmitEvent) => {
+    if (askSending) { e.preventDefault(); return; }
+    askSending = true;
+  };
   // A refused save reopens its form with what was typed (the action hands the values back).
   // portal#3775: Cancel puts the refusal away with the form it came from: reopening shows the saved values and no error. It is the form
   // object that is remembered, so the next refusal (a new object) shows again. `$state.raw` keeps it the very object, not a proxy of it.
@@ -178,14 +195,14 @@
 
 {#snippet askSection()}
 <section aria-labelledby="questions-ask-title" class="space-y-3 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
-  <h2 id="questions-ask-title" class="text-base font-semibold text-zinc-900 dark:text-white">{t('app.questions.ask.title', 'Ask the first question')}</h2>
+  <h2 id="questions-ask-title" class="text-base font-semibold text-zinc-900 dark:text-white">{ask !== null ? t('app.questions.ask.title', 'Ask the first question') : t('app.questions.ask.title-log-exists', 'Ask a question')}</h2>
   {#if asked?.error}
     <p role="alert" class="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
       {asked.error}
       {#if asked.code === 'QUESTION_NO_DECIDERS'}
-        {#if manages}
+        {#if manages && decidersShown}
           <!-- portal#3756: a manager sets the App's deciders on this page; the link opens that form. -->
-          <a data-testid="question-ask-deciders" href="#app-deciders" onclick={() => (changing = true)} class="font-medium underline">{t('app.questions.ask.choose-deciders', 'Choose who decides')}</a>
+          <a data-testid="question-ask-deciders" href="#app-deciders" onclick={openDeciders} class="font-medium underline">{t('app.questions.ask.choose-deciders', 'Choose who decides')}</a>
         {:else}
           <!-- Anyone else cannot change them: the App's page, where its managers are. -->
           <a data-testid="question-ask-deciders" href={appHref} class="font-medium underline">{t('app.questions.ask.open-app', 'Go to the App')}</a>
@@ -199,7 +216,7 @@
   {#if data.impersonating}
     <p class="text-sm text-amber-800 dark:text-amber-300">{t('question.ask.refusal.impersonation', 'Questions cannot be asked while impersonating.')}</p>
   {:else}
-    <form method="POST" action={askActionHref(filter)} data-testid="question-ask" class="space-y-4">
+    <form method="POST" action={askActionHref(filter)} data-testid="question-ask" onsubmit={onAskSubmit} class="space-y-4">
       <div class="min-w-0">
         <label for="questions-ask-question" class="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('app.questions.ask.question', 'Question')}</label>
         <input id="questions-ask-question" type="text" name="title" required value={asked?.values?.title ?? ''} autocomplete="off"
@@ -226,10 +243,12 @@
             {/each}
           </div>
         </fieldset>
-      {:else}
+      {:else if ask !== null}
         <p class="text-xs text-zinc-500 dark:text-zinc-400">{t('app.questions.ask.help', 'The first question starts this App’s question log, Questions. The App’s owners decide it, unless a manager of the App has chosen who decides.')}</p>
+      {:else}
+        <p class="text-xs text-zinc-500 dark:text-zinc-400">{t('app.questions.ask.help-log-exists', 'The question goes in this App’s question log.')}</p>
       {/if}
-      <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">{askChoices ? t('app.questions.ask.submit-in-log', 'Ask in this log') : t('app.questions.ask.submit', 'Ask')}</button>
+      <button type="submit" disabled={askSending} class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60">{askChoices ? t('app.questions.ask.submit-in-log', 'Ask in this log') : t('app.questions.ask.submit', 'Ask')}</button>
     </form>
   {/if}
 </section>
@@ -264,7 +283,9 @@
       {#if appList !== null}
         <p class="text-sm text-zinc-600 dark:text-zinc-300">{t('app.questions.setup.app-deciders', 'The App’s default deciders decide. Each needs write access to the memory.')}</p>
       {:else if appDeciders?.kind === 'failed'}
-        <!-- No deciders field in this state, by design: with the list unread the form cannot tell whether to ask, so it says what follows either way. -->
+        <!-- No deciders field in this state, by design: with the list unread the form cannot tell whether to ask, so it says what follows either way.
+             The marker tells the action the field was withheld because of that, not because nobody was chosen (#3793). -->
+        <input type="hidden" name="decidersUnread" value="1" />
         <p class="text-sm text-zinc-600 dark:text-zinc-300">{t('app.questions.setup.app-deciders-failed', 'The App’s default deciders could not be loaded. Reload to try again. If it has a list, the new log takes it; if it has none, you will be asked who decides once it loads.')}</p>
       {:else}
       <fieldset class="min-w-0">
@@ -364,6 +385,17 @@
     </form>
   {/if}
 
+  {#if data.justAsked && read?.kind !== 'not-participant'}
+    <!-- #3793: the ask redirects here with asked=1. The view keeps its filter, so the new question may not be in the list: say so, and offer all. -->
+    <p data-testid="question-just-asked" role="status" class="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">
+      {t('app.questions.just-asked', 'Your question was asked.')}
+      {#if !everything}
+        {t('app.questions.just-asked-filtered', 'This list is filtered, so it may not show it.')}
+        <a href={clearHref} class="font-medium underline">{t('app.questions.just-asked-all', 'Show all questions')}</a>
+      {/if}
+    </p>
+  {/if}
+
   <!-- One live region, always mounted: its content (the count, an empty state, the not-participant note) comes and goes inside it, so a change is announced once (portal#2344). -->
   <LiveRegion class="space-y-1 text-sm text-zinc-600 dark:text-zinc-300">
     {#if read?.kind === 'not-participant'}
@@ -395,7 +427,7 @@
     {@render askSection()}
   {/if}
 
-  {#if read?.kind !== 'not-participant' && appDeciders}
+  {#if decidersShown}
     <section id="app-deciders" data-testid="app-deciders" aria-labelledby="app-deciders-title" class="space-y-2 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
       <h2 id="app-deciders-title" class="text-base font-semibold text-zinc-900 dark:text-white">{t('app.questions.deciders.title', 'Default deciders')}</h2>
       {#if appDeciders.kind === 'failed'}
@@ -414,9 +446,9 @@
           </ul>
         {/if}
         {#if manages && !changing}
-          <button type="button" onclick={() => (changing = true)} class="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-800">{appList === null ? t('app.questions.deciders.set', 'Set') : t('app.questions.deciders.change', 'Change')}</button>
+          <button type="button" onclick={openDeciders} class="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-800">{appList === null ? t('app.questions.deciders.set', 'Set') : t('app.questions.deciders.change', 'Change')}</button>
         {:else if manages}
-          <form method="POST" action={appActionHref('setAppDeciders')} class="space-y-3">
+          <form method="POST" action={appActionHref('setAppDeciders')} bind:this={decidersForm} class="space-y-3">
             <fieldset class="min-w-0">
               <legend class="mb-1 text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('app.questions.deciders.who', 'Who decides')}</legend>
               <div class="space-y-1">
@@ -455,7 +487,9 @@
         <div data-testid="question-log" class="rounded-lg border border-zinc-200 px-3 py-2 text-sm dark:border-zinc-800">
           {#if l.portalUrl}<a href={l.portalUrl} class="font-medium text-indigo-600 hover:underline dark:text-indigo-300">{l.name}</a>{:else}<span class="font-medium">{l.name}</span>{/if}
           <div class="mt-1"><Urn value={l.urn} /></div>
-          {#if appList === null}
+          {#if appDeciders?.kind === 'failed'}
+            <p class="mt-1 text-zinc-600 dark:text-zinc-300">{t('app.questions.log.deciders-failed', 'Who decides could not be loaded. Reload to try again.')}</p>
+          {:else if appList === null}
             <p class="mt-1 text-zinc-600 dark:text-zinc-300">{l.defaultDeciders.length > 0 ? t('app.questions.log.decided-by', 'Decided by: {names}', { names: l.defaultDeciders.map(personName).join(', ') }) : t('app.questions.log.no-deciders', 'No one is named to decide.')}</p>
           {/if}
           {#if refusedRename && refusedRename.logRef === l.id}
@@ -472,12 +506,12 @@
                 <input id="rename-name-{l.id}" name="name" value={refusedRename?.logRef === l.id ? refusedRename.values?.name ?? l.name : l.name} required maxlength="300" class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950 dark:text-white" />
               </div>
               <div>
-                <label for="rename-reason-{l.id}" class="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('app.questions.deciders.reason', 'Why')}</label>
+                <label for="rename-reason-{l.id}" class="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('app.questions.rename.reason', 'Why')}</label>
                 <input id="rename-reason-{l.id}" name="reason" value={refusedRename?.logRef === l.id ? refusedRename.values?.reason ?? '' : ''} required class="w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-950 dark:text-white" />
               </div>
               <div class="flex gap-2">
-                <button type="submit" class="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700">{t('app.questions.deciders.save', 'Save')}</button>
-                <button type="button" onclick={() => { renaming = null; if (refusedRename?.logRef === l.id) dismissedRename = form; }} class="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-800">{t('app.questions.deciders.cancel', 'Cancel')}</button>
+                <button type="submit" class="rounded-lg bg-indigo-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-indigo-700">{t('app.questions.rename.save', 'Save')}</button>
+                <button type="button" onclick={() => { renaming = null; if (refusedRename?.logRef === l.id) dismissedRename = form; }} class="rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-medium text-zinc-800 hover:bg-zinc-50 dark:border-zinc-700 dark:text-zinc-100 dark:hover:bg-zinc-800">{t('app.questions.rename.cancel', 'Cancel')}</button>
               </div>
             </form>
           {/if}

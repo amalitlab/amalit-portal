@@ -12,7 +12,7 @@ import { t } from '$lib/i18n/t';
 import { readAppMemoryScope } from '../app-memories';
 import { parseQuestionsFilter, questionsHref, questionsNavigation, questionsServerArgs } from './filters';
 import { LOG_LOC, LOG_NAME, parseSetupForm, setupDeciderChoices, setupMemoryChoices } from './setup';
-import { ambiguousChoices, askOffered, logRefIn, parseAskForm, type AskChoice, type AskMemory, type AskValues } from './ask';
+import { ASK_BACKGROUND_MAX, ambiguousChoices, askOffered, logRefIn, parseAskForm, type AskChoice, type AskMemory, type AskMemoryRead, type AskValues } from './ask';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
@@ -23,16 +23,16 @@ import type { Actions, PageServerLoad } from './$types';
 const viewerOf = (locals: App.Locals) => ({ id: locals.user?.id ?? null, name: locals.user?.name ?? locals.user?.email ?? null });
 
 /**
- * portal#3761: the App's shared memory, where an ask by App puts its log. `null` when the server answers there is none (or none the viewer
- * can read); `'failed'` when the read itself failed, which is not an answer.
+ * portal#3761: the App's shared memory, where an ask by App puts its log. `memory: null` when the server answers there is none (or none the
+ * viewer can read); `failed` when the read itself failed, which is not an answer (#3793: a tagged answer, not a string beside a null).
  */
-async function readAskMemory(client: ReturnType<typeof gqlClient>, appId: string): Promise<AskMemory | null | 'failed'> {
+async function readAskMemory(client: ReturnType<typeof gqlClient>, appId: string): Promise<AskMemoryRead> {
   try {
     const r = await client.request<{ app: { id: string; sharedMemory: AskMemory | null } | null }>(APP_QUESTIONS_SHARED_MEMORY_QUERY, { ref: appId });
-    return r.app?.sharedMemory ?? null;
+    return { kind: 'ok', memory: r.app?.sharedMemory ?? null };
   } catch (e) {
     console.warn(`[questions] shared memory read for ${appId} failed:`, e);
-    return 'failed';
+    return { kind: 'failed' };
   }
 }
 
@@ -77,7 +77,7 @@ export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
       }
     : null;
   // portal#3761: the first question, asked by App, for whoever can write the App's shared memory (the server's refusal is the gate).
-  const ask = empty && askOffered(sharedMemory, scope) ? { memory: sharedMemory === 'failed' ? null : sharedMemory } : null;
+  const ask = empty && sharedMemory && askOffered(sharedMemory, scope) ? { memory: sharedMemory.kind === 'ok' ? sharedMemory.memory : null } : null;
 
   return {
     app,
@@ -90,6 +90,8 @@ export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
     people,
     setup,
     ask,
+    // #3793: the page a successful ask lands on says so (and says when the filter may hide the question).
+    justAsked: url.searchParams.get('asked') === '1',
     navigation: questions.kind === 'ok' ? questionsNavigation(basePath, filter, questions.value.items.length, questions.value.total) : null,
     impersonating: await impersonationLabel(locals),
   };
@@ -130,6 +132,9 @@ export const actions: Actions = {
     const parsed = parseAskForm(formData);
     const values: AskValues = parsed.ok ? { title: String(formData.get('title') ?? ''), background: String(formData.get('background') ?? '') } : parsed.values;
     if (locals.impersonation) return refuseAsk(403, t('question.ask.refusal.impersonation', 'Questions cannot be asked while impersonating.'), values);
+    if (!parsed.ok && parsed.field === 'background') {
+      return refuseAsk(400, t('question.ask.refusal.details-too-long', 'The details are too long. Write at most {max} characters.', { max: ASK_BACKGROUND_MAX.toLocaleString('en-US') }), values);
+    }
     if (!parsed.ok) return refuseAsk(400, t('question.ask.refusal.invalid', 'Write the question on one line, in at most 300 characters.'), values);
     const client = gqlClient(locals.token);
 
@@ -137,9 +142,9 @@ export const actions: Actions = {
     if (parsed.value.logLoc !== null) {
       // #3768 BLIND: by the log's URN in the shared memory, not by the portal's own log read, which can omit a log the server counts.
       const shared = await readAskMemory(client, params.appId);
-      if (shared === 'failed') return refuseAsk(503, t('question.ask.refusal.log-unchecked', 'Couldn’t check that log. Reload the page and ask again.'), values);
-      if (shared === null) return refuseAskAs('QUESTION_APP_NO_SHARED_MEMORY', values);
-      logRef = logRefIn(shared.urn, parsed.value.logLoc);
+      if (shared.kind === 'failed') return refuseAsk(503, t('question.ask.refusal.log-unchecked', 'Couldn’t check that log. Reload the page and ask again.'), values);
+      if (shared.memory === null) return refuseAskAs('QUESTION_APP_NO_SHARED_MEMORY', values);
+      logRef = logRefIn(shared.memory.urn, parsed.value.logLoc);
       if (logRef === null) return refuseAskAs('QUESTION_LOG_NOT_FOUND', values);
     }
 
@@ -154,7 +159,7 @@ export const actions: Actions = {
       const known = askRefusal(code);
       if (known && code === 'QUESTION_LOG_AMBIGUOUS') {
         const read = await readAskMemory(client, params.appId);
-        const shared = read && read !== 'failed' ? read : null;
+        const shared = read.kind === 'ok' ? read.memory : null;
         const choices = ambiguousChoices(extractGqlErrorExtensions(e), shared?.urn ?? null);
         // #3768 BLIND: with no usable list, "Choose the one" would offer nothing to choose: say so, and point at the shared memory.
         if (choices.length === 0) {
@@ -166,8 +171,10 @@ export const actions: Actions = {
       if (known) return refuseAsk(known.status, known.text, values, { code });
       return refuseAsk(500, extractGqlError(e, t('question.ask.refusal.generic', 'The question could not be asked.'), [], { transport: 'fallback' }), values);
     }
-    // Back to the view the person was on (as the setup form does, portal#3334): the list now shows the question and its log.
-    throw redirect(303, questionsHref(`/app/apps/${params.appId}/questions`, parseQuestionsFilter(url.searchParams).filter));
+    // Back to the view the person was on (as the setup form does, portal#3334): the list now shows the question and its log. `asked=1` lets
+    // the page say it was asked, and that the view's filter may hide it (#3793); no link on the page carries it on.
+    const back = questionsHref(`/app/apps/${params.appId}/questions`, parseQuestionsFilter(url.searchParams).filter);
+    throw redirect(303, `${back}${back.includes('?') ? '&' : '?'}asked=1`);
   },
 
   /**
@@ -246,6 +253,11 @@ export const actions: Actions = {
     // person" (portal#3775). One that did name deciders (the page read no list) still goes on with them, as before.
     if (appDeciders.kind === 'failed' && submitted.deciders.length === 0) {
       return refuse(503, t('app.questions.setup.deciders-failed', 'Couldn’t load the App’s default deciders. Reload to try again.'), submitted);
+    }
+    // #3793: a form that went out while the PAGE could not read the list (no deciders field, a marker instead), and the list now reads as none:
+    // there is no field to fix and nothing was chosen, so say that, and that a reload brings the field. Not "choose a person", which it never offered.
+    if (formData.get('decidersUnread') === '1' && submitted.deciders.length === 0 && appDeciders.kind === 'ok' && appDeciders.deciders === null) {
+      return refuse(409, t('app.questions.setup.deciders-unread', 'The page couldn’t load the App’s default deciders when it opened. Reload the page, then choose who decides.'), submitted);
     }
     // An unreadable scope is a load failure, never "no memory was offered": the person's choice may well be valid.
     const offered = setupMemoryChoices(scope);

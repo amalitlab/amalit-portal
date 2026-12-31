@@ -77,6 +77,8 @@ export function questionLogRefusal(code: string | null | undefined): QuestionRef
       return { status: 400, text: t('question.log.refusal.decider', 'One of the people you chose cannot write that memory, so they cannot decide there. Give them write access first, or leave them out.') };
     case 'QUESTION_LOG_EXISTS':
       return { status: 409, text: t('question.log.refusal.exists', "That memory already has, or once had, a node at 'questions'. Choose another memory.") };
+    case 'QUESTION_NO_DECIDERS':
+      return { status: 409, text: t('question.log.refusal.no-deciders', 'No one is chosen to decide this App’s questions. Choose at least one person, or ask a manager of the App to choose who decides.') };
     case 'QUESTION_DECIDERS_ARE_APP_WIDE':
       return { status: 409, text: t('question.log.refusal.app-wide', 'The deciders are one list for the whole App. Change that list, not the log’s.') };
     case 'QUESTION_LOG_ENCRYPTED':
