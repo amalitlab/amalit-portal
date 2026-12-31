@@ -21,10 +21,10 @@ describe('readAppQuestionDeciders', () => {
     expect(request).toHaveBeenCalledWith(APP_QUESTION_DECIDERS_QUERY, { appRef: 'a1', ref: 'a1' });
     expect(r).toEqual({ kind: 'ok', deciders: [person('u1', 'Ada')], viewerManages: true });
   });
-  it('a person the server sends without a URN gets hrn:user:<handle>, and a handle-less one has none (#998)', async () => {
-    request.mockResolvedValue({ appQuestionDeciders: { appId: 'a1', deciderIds: ['u1', 'u2'], deciders: [{ id: 'u1', handle: 'ada', name: 'Ada', urn: null }, { id: 'u2', handle: null, name: 'Bob', urn: null }] }, app: { id: 'a1', viewerManages: false } });
+  it('a person the server sends without a URN has none: the portal composes no hrn:user:<handle> (#3775)', async () => {
+    request.mockResolvedValue({ appQuestionDeciders: { appId: 'a1', deciderIds: ['u1', 'u2'], deciders: [{ id: 'u1', handle: 'ada', name: 'Ada', urn: null }, { id: 'u2', handle: null, name: 'Bob', urn: 'hrn:user:acme.com:bob' }] }, app: { id: 'a1', viewerManages: true } });
     const r = await readAppQuestionDeciders({ request } as never, 'a1');
-    expect(r.kind === 'ok' && r.deciders?.map((d) => d.urn)).toEqual(['hrn:user:ada', null]);
+    expect(r.kind === 'ok' && r.deciders?.map((d) => d.urn)).toEqual([null, 'hrn:user:acme.com:bob']);
   });
   it('null means the managers have not chosen a list yet, which is not an empty list', async () => {
     request.mockResolvedValue({ appQuestionDeciders: null, app: { id: 'a1', viewerManages: false } });
@@ -87,10 +87,17 @@ describe('renameLog', () => {
     expect(sent(RENAME_QUESTION_LOG_MUTATION)[0][1]).toEqual({ logRef: 'l1', name: 'Questions', reason: 'Plain name', expectedRevision: 4 });
     expect(r).toMatchObject({ renameLog: { ok: true, logRef: 'l1' } });
   });
-  it('a changed revision says someone changed it and to reload', async () => {
+  it('a changed revision says to save again, flags the conflict, and keeps what was typed (#3775)', async () => {
     request.mockRejectedValue(gqlError('NODE_WRITE_CONFLICT'));
     const r = await act('renameLog', form);
-    expect(r).toMatchObject({ status: 409, data: { renameLog: { logRef: 'l1', error: 'Someone changed it. Reload and try again.', values: { name: 'Questions', reason: 'Plain name' } } } });
+    expect(r).toMatchObject({ status: 409, data: { renameLog: { logRef: 'l1', conflict: true, error: 'Someone else changed it. Save again to replace it.', values: { name: 'Questions', reason: 'Plain name' } } } });
+    expect(JSON.stringify(r)).not.toContain('Reload and try again');
+  });
+  it('another refusal is not a conflict, and a person who may not rename is told who may (#3775)', async () => {
+    request.mockRejectedValue(gqlError('QUESTION_FORBIDDEN'));
+    const r = await act('renameLog', form);
+    expect(r).toMatchObject({ status: 403, data: { renameLog: { conflict: false, error: 'Only a manager of the log’s memory or an owner of this App can rename its question log.' } } });
+    expect(JSON.stringify(r)).not.toContain('who decides');
   });
   it('asks for a one-line name of at most 300 characters, a reason and a revision before asking the server', async () => {
     for (const f of [{ ...form, name: '  ' }, { ...form, name: 'a\nb' }, { ...form, name: 'x'.repeat(301) }, { ...form, reason: '' }, { ...form, revision: 'abc' }]) {

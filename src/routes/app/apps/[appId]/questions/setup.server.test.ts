@@ -170,6 +170,24 @@ describe('the guards come first', () => {
   });
 });
 
+describe('the App’s list cannot be read when the form is sent (#3775)', () => {
+  it('is a could-not-load refusal, not "choose a person", and sends no create', async () => {
+    const base = request.getMockImplementation()!;
+    request.mockImplementation(async (q: string, v: unknown) => { if (q === APP_QUESTION_DECIDERS_QUERY) throw new Error('boom'); return base(q, v); });
+    const r = await submit({ memoryId: 'm1' });
+    expect(r).toMatchObject({ status: 503, data: { createLog: { error: 'Couldn’t load the App’s default deciders. Reload to try again.', values: { memoryId: 'm1' } } } });
+    expect(JSON.stringify(r)).not.toContain('at least one person');
+    expect(creates()).toHaveLength(0);
+  });
+  it('but a form that named deciders goes on with them: only the missing deciders field is a could-not-load', async () => {
+    const base = request.getMockImplementation()!;
+    request.mockImplementation(async (q: string, v: unknown) => { if (q === APP_QUESTION_DECIDERS_QUERY) throw new Error('boom'); return base(q, v); });
+    await expect(submit({ memoryId: 'm1', deciders: ['u1'] })).rejects.toMatchObject({ status: 303 });
+    expect(creates()).toHaveLength(1);
+    expect(creates()[0][1]).toMatchObject({ defaultDeciders: ['u1'] });
+  });
+});
+
 describe('typed refusals (known codes only)', () => {
   it.each([
     ['QUESTION_FORBIDDEN', 403, 'Only a manager of that memory or an owner of this App can set up questions, and only whoever manages this App can name its first deciders.'],

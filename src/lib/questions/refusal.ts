@@ -114,3 +114,20 @@ export function questionSettingsRefusal(code: string | null | undefined): Questi
       return null;
   }
 }
+
+/**
+ * portal#3775: renaming a question log. The same refusals as the App's settings, except the two that read wrongly for a rename: a person
+ * who may not rename is told who may (a manager of the memory or an owner of the App, as when setting questions up), and a stale revision
+ * says to save again, because the page has already reloaded with the current name and revision.
+ */
+export function questionRenameRefusal(code: string | null | undefined): QuestionRefusal | null {
+  switch (code) {
+    case 'QUESTION_FORBIDDEN':
+    case 'FORBIDDEN':
+      return { status: 403, text: t('question.rename.refusal.forbidden', 'Only a manager of the log’s memory or an owner of this App can rename its question log.') };
+    case 'NODE_WRITE_CONFLICT':
+      return { status: 409, text: t('question.rename.refusal.conflict', 'Someone else changed it. Save again to replace it.') };
+    default:
+      return questionSettingsRefusal(code);
+  }
+}
