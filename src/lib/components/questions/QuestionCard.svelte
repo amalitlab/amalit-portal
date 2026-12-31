@@ -11,7 +11,6 @@
 
 <script lang="ts">
   import QuestionMarkdown from '$lib/components/questions/QuestionMarkdown.svelte';
-  import { onMount } from 'svelte';
   import { enhance } from '$app/forms';
   import { invalidateAll } from '$app/navigation';
   import type { SubmitFunction } from '@sveltejs/kit';
@@ -46,7 +45,7 @@
    * the Withdraw control out, for a surface that does not offer it (the list does not; the question's own page does).
    * portal#3109: `onsend` is told a write is going out, and the function it returns is called when that request is over.
    */
-  let { question, canAct, result = null, approval = null, actionRef = undefined, withdraw = true, onsend = undefined }: { question: QuestionCardView; canAct: boolean; result?: ActionResult; approval?: ApprovalProp | null; actionRef?: string; withdraw?: boolean; onsend?: () => () => void } = $props();
+  let { question, canAct, result = null, approval = null, actionRef = undefined, withdraw = true, asker = false, onsend = undefined }: { question: QuestionCardView; canAct: boolean; asker?: boolean; result?: ActionResult; approval?: ApprovalProp | null; actionRef?: string; withdraw?: boolean; onsend?: () => () => void } = $props();
 
   const STATE_LABEL = $derived<Record<string, string>>(questionStateLabels());
 
@@ -97,7 +96,9 @@
   //    access is refused by `retractQuestionAnswer` (QUESTION_NOT_DECIDER / QUESTION_FORBIDDEN).
   //  - The question title is the node page's `<h1>` (nodes/[nodeId]/+page.svelte), so the card
   //    heading names the section by code only.
-  const mayWithdraw = $derived((question.viewerIsDecider || viewerIsAsker) && !question.impersonating);
+  // portal#3765: `asker` is the question's own page saying the viewer asked it (a worker's holder is not `askedBy.user`). The asker may
+  // withdraw only until the first answer; the server holds the same line.
+  const mayWithdraw = $derived((question.viewerIsDecider || (question.private ? asker && !question.answered : viewerIsAsker)) && !question.impersonating);
   const standingByViewer = $derived(!!question.viewerId && question.answer?.by?.id === question.viewerId);
   const standingKey = $derived(question.answer && question.answer.kind === 'ANSWER' ? question.answer.key : null);
   const earlier = $derived(
@@ -120,12 +121,6 @@
   // the answer lands focus is back on the pressed button, or on the card's heading when the write removed it.
   const focus = new RetryFocus();
   let section = $state<HTMLElement>();
-  // Until the card's script runs, a click posts the form natively and no check here sees it, so the standing answer
-  // keeps real `disabled` in the server's HTML. Once mounted it is `aria-disabled` only, so it can hold focus.
-  let mounted = $state(false);
-  onMount(() => {
-    mounted = true;
-  });
   const guarded: SubmitFunction = ({ cancel, submitter, formElement }) => {
     // One click, one request.
     if (focus.pending || submitter?.getAttribute('aria-disabled') === 'true') return cancel();
@@ -176,6 +171,7 @@
     {#if tierPill}
       <span data-testid="question-tier" data-needed={tierPill.needed} class="rounded-full px-2 py-0.5 text-xs {tierPill.needed ? 'bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300' : 'bg-zinc-100 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300'}">{tierPill.text}</span>
     {/if}
+    {#if question.private}<span data-testid="question-private" class="rounded-full bg-violet-100 px-2 py-0.5 text-xs font-medium text-violet-800 dark:bg-violet-950 dark:text-violet-300">{t('question.card.private', 'Private')}</span>{/if}
     {#if question.authorizes === true}<span class="rounded-full bg-violet-100 px-2 py-0.5 text-xs text-violet-800 dark:bg-violet-950 dark:text-violet-300">{t('question.card.authorizes-work', 'Authorizes work')}</span>{/if}
   </header>
 
@@ -235,12 +231,14 @@
               {/if}
             </div>
           </div>
-          {#if controls}
+          <!-- portal#3764: the option that already stands has no Choose button, only its "Your answer" mark: a disabled button there
+               was low contrast and offered nothing. Where the pressed button goes away with the write, focus moves to the card heading. -->
+          {#if controls && !standing}
             <form method="POST" action="?/answerQuestion" use:enhance={guarded} class="mt-3 flex justify-end">
               <input type="hidden" name="optionKey" value={o.key} />
               {#if actionRef}<input type="hidden" name="ref" value={actionRef} />{/if}
               <input type="hidden" name="revision" value={question.revSeq} />
-              <button type="submit" class={choose} disabled={standing && !mounted} aria-disabled={focus.pending || standing ? 'true' : undefined} aria-label={t('question.card.choose-option', 'Choose {label}', { label: o.label })}>{t('question.card.choose', 'Choose')}</button>
+              <button type="submit" class={choose} aria-disabled={focus.pending ? 'true' : undefined} aria-label={t('question.card.choose-option', 'Choose {label}', { label: o.label })}>{t('question.card.choose', 'Choose')}</button>
             </form>
           {/if}
         </li>

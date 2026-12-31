@@ -90,7 +90,7 @@ describe('the form (no log yet)', () => {
   it('no longer sends the reader to the CLI to create a log', async () => {
     const m = await mount(noLog());
     expect(text(m)).not.toContain('amalit question log create');
-    expect(text(m)).toContain('This App has no question log yet, so its agents cannot ask questions.');
+    expect(text(m)).toContain('No questions have been asked in this App yet.');
   });
 
   it('shows a refusal from the action, from the portal’s own text', async () => {

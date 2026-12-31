@@ -276,7 +276,7 @@
       {/if}
       <!-- portal#3756: a question assigned to someone else is counted here, never dropped; the link lists them. -->
       {#if !inOthersList && assignedToOthers > 0}
-        <p><a data-testid="waiting-others-link" href="/app/questions?others=1" class="text-sky-700 underline hover:text-sky-800 dark:text-sky-400 dark:hover:text-sky-300">{t('waiting.others.count', '{n} assigned to others', { n: assignedToOthers })}</a></p>
+        <p><a data-testid="waiting-others-link" href="/app/questions?others=1" class="text-sky-700 underline hover:text-sky-800 dark:text-sky-400 dark:hover:text-sky-300">{assignedToOthers === 1 ? t('waiting.others.count-one', '1 assigned to someone else') : t('waiting.others.count', '{n} assigned to others', { n: assignedToOthers })}</a></p>
       {/if}
     {:else if data.waiting.kind === 'too-large'}
       <p data-testid="waiting-too-large" class="rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">{t('waiting.too-large', 'Too many questions to list. Nothing is shown, which does not mean nothing is waiting on you.')}</p>
@@ -311,6 +311,7 @@
                scripts/test-waiting-on-me-layout.mjs fails if a title ends under the pinned cell. -->
           <div class="flex min-w-0 flex-col gap-0.5 max-sm:max-w-[calc(100cqw-var(--phone-end-w)-30px)]">
             {#if row.portalUrl}<a href={row.portalUrl} class="[overflow-wrap:anywhere] font-medium text-indigo-600 hover:underline dark:text-indigo-300">{row.title}</a>{:else}<span class="[overflow-wrap:anywhere] font-medium">{row.title}</span>{/if}
+            {#if row.private}<span data-testid="waiting-private" class="w-fit rounded-full bg-violet-100 px-2 py-0.5 text-xs font-medium text-violet-800 dark:bg-violet-950 dark:text-violet-300">{t('waiting.private', 'Private')}</span>{/if}
             {#if answeredHere[row.id]}<span class="text-xs font-medium text-emerald-700 dark:text-emerald-300">{answeredMark(row.state)}</span>{/if}
             {#if stopped[row.id]}<span data-testid="waiting-stopped" class="text-xs font-medium text-amber-800 dark:text-amber-300">{t('waiting.no-longer', 'No longer waiting')}</span>{:else if refusals[row.id]}<span data-testid="waiting-not-saved" class="text-xs font-medium text-red-700 dark:text-red-300">{t('waiting.not-saved', 'Not saved')}</span>{/if}
             {#if others(row).length > 0}<span class="text-xs text-zinc-600 dark:text-zinc-400">{t('waiting.shared-with', 'Shared with {names}', { names: others(row).map(personName).join(', ') })}</span>{/if}

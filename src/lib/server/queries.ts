@@ -816,6 +816,16 @@ export const MEMORY_OWNER_PUBLIC_ORG_QUERY = /* GraphQL */ `
   }
 `;
 
+/**
+ * portal#3778: the asker of a private question, from their link. Only the id and the flag: the route redirects and needs no text of the
+ * question, so none is read. The server's `mayReadPrivateQuestion` decides whether anything comes back at all.
+ */
+export const PRIVATE_QUESTION_ROUTE_QUERY = /* GraphQL */ `
+  query PrivateQuestionRoute($ref: ID!) {
+    question(ref: $ref) { id private }
+  }
+`;
+
 /** #1846: /app/u needs only the canonical id, never the profile's nested lists. */
 export const PUBLIC_ORGANIZATION_ROUTE_QUERY = /* GraphQL */ `
   query PublicOrganizationRoute($ref: ID!) {
@@ -7126,6 +7136,7 @@ export const QUESTION_CARD_FIELDS = /* GraphQL */ `
     deciders { id handle name } assignee { id handle name } effectiveAssignee { id handle name }
     askedBy { user { id handle name } worker { id handle name } app { id handle name } }
     withdrawn { at reason }
+    private
   }
 `;
 
@@ -7162,6 +7173,24 @@ export const RETRACT_QUESTION_ANSWER_MUTATION = /* GraphQL */ `
   ${QUESTION_CARD_FIELDS}
   mutation RetractQuestionAnswer($ref: ID!, $expectedRevision: Int!, $reason: String, $via: QuestionAnswerVia) {
     retractQuestionAnswer(ref: $ref, expectedRevision: $expectedRevision, reason: $reason, via: $via) { ...QuestionCardFields }
+  }
+`;
+
+/**
+ * portal#3765: the asker's own read of a private question, by id, code or URN. It selects the card's fields and never `node`: for the asker the
+ * server answers `node: null` (the asker reads the question, not the memory), and the portal has no use for the node's text here.
+ */
+export const PRIVATE_QUESTION_QUERY = /* GraphQL */ `
+  ${QUESTION_CARD_FIELDS}
+  query PrivateQuestion($ref: ID!) {
+    question(ref: $ref) { ...QuestionCardFields }
+  }
+`;
+
+export const AMEND_QUESTION_MUTATION = /* GraphQL */ `
+  ${QUESTION_CARD_FIELDS}
+  mutation AmendQuestion($ref: ID!, $input: AmendQuestionInput!, $reason: String!, $expectedRevision: Int!) {
+    amendQuestion(ref: $ref, input: $input, reason: $reason, expectedRevision: $expectedRevision) { ...QuestionCardFields }
   }
 `;
 
@@ -7270,10 +7299,25 @@ export const APP_QUESTIONS_QUERY = /* GraphQL */ `
 export const APP_QUESTION_LOGS_QUERY = /* GraphQL */ `
   query AppQuestionLogs($appRef: ID, $limit: Int, $offset: Int) {
     questionLogsPage(appRef: $appRef, limit: $limit, offset: $offset) {
-      items { id urn name memoryId prefix portalUrl revSeq defaultDeciders { id name handle } eligibleDeciders { id name handle } }
+      items { id urn name loc memoryId prefix portalUrl revSeq defaultDeciders { id name handle } eligibleDeciders { id name handle } }
       total
       hasMore
     }
+  }
+`;
+
+// portal#3761 (amalit-server#9706): ask in a question log, or by App with exactly one of logRef and appRef. By App the question goes
+// to the log at "questions" in the App's shared memory, and the first one makes that log. The portal never sends both, nor neither.
+export const ASK_QUESTION_MUTATION = /* GraphQL */ `
+  mutation AskQuestion($logRef: ID, $appRef: ID, $input: AskQuestionInput!) {
+    askQuestion(logRef: $logRef, appRef: $appRef, input: $input) { id code urn portalUrl }
+  }
+`;
+
+// portal#3761: the App's shared memory, where an ask by App puts its log. Null when there is none or the viewer cannot read it.
+export const APP_QUESTIONS_SHARED_MEMORY_QUERY = /* GraphQL */ `
+  query AppQuestionsSharedMemory($ref: ID!) {
+    app(ref: $ref) { id sharedMemory { id urn name } }
   }
 `;
 

@@ -35,7 +35,7 @@ export type QuestionListRow = {
 export type QuestionListPage = { total: number; items: QuestionListRow[] };
 export type QuestionLogPerson = { id: string; name: string | null; handle: string | null };
 export type QuestionLogRow = {
-  id: string; urn: string; name: string; memoryId: string; prefix: string;
+  id: string; urn: string; name: string; loc: string; memoryId: string; prefix: string;
   portalUrl: string | null; revSeq: number; defaultDeciders: QuestionLogPerson[]; eligibleDeciders: QuestionLogPerson[];
 };
 

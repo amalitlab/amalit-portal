@@ -221,6 +221,11 @@ export const load: PageServerLoad = async ({ params, locals, parent, url }) => {
     { memoryId: params.id, memoryUrn: graph?.urn ?? null },
   );
   const { byLoc: ancestorByLoc, known: ancestorsKnown } = await ancestorsPromise;
+  // portal#3763: a question's log is its parent node, known as soon as the ancestors are. Previous / Next start here, together with
+  // every read below, and are awaited where they are returned (`loadQuestionNav` never rejects, so a load that throws first leaves
+  // nothing unhandled).
+  const questionLogId = node.role === 'question' ? ancestorByLoc.get(node.loc.split(':').slice(0, -1).join(':'))?.id ?? null : null;
+  const questionNavPromise = questionLogId ? loadQuestionNav(gqlClient(locals.token), questionLogId, node.id) : Promise.resolve(null);
 
   // A memory whose URN the layout could not supply (a failed graph read) falls
   // back to the bare loc rather than rendering nothing — "couldn't qualify it"
@@ -609,9 +614,8 @@ export const load: PageServerLoad = async ({ params, locals, parent, url }) => {
   // portal#2234: a question node's card is read from its structured fields; a
   // failed read is reported as such, never as an empty card.
   const question = node.role === 'question' ? await loadQuestion(gqlClient(locals.token), node.id, { id: locals.user?.id ?? null, impersonating: locals.impersonation != null }) : null;
-  // The log is the question's parent node (its loc minus the code); Previous / Next walk the log's questions.
-  const questionLogId = node.role === 'question' ? ancestorByLoc.get(node.loc.split(':').slice(0, -1).join(':'))?.id ?? null : null;
-  const questionNav = questionLogId ? await loadQuestionNav(gqlClient(locals.token), questionLogId, node.id) : null;
+  // The log is the question's parent node (its loc minus the code); Previous / Next walk the log's questions (started above).
+  const questionNav = await questionNavPromise;
 
   return {
     node,
