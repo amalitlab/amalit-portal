@@ -134,6 +134,12 @@ describe('review fixes (BLIND P2, UX P2/P3)', () => {
     expect(f.querySelector<HTMLInputElement>('input[name=name]')!.value).toBe('Questions');
     expect(f.querySelector<HTMLInputElement>('input[name=reason]')!.value).toBe('plain');
   });
+  it('a log’s own "Decided by" line shows only while the App has no list, so the deciders are said once', async () => {
+    const withList = await mount(base());
+    expect(text(withList)).not.toContain('Decided by');
+    const without = await mount(base({ appDeciders: { kind: 'ok', deciders: null, viewerManages: true } }));
+    expect(text(without)).toContain('Decided by: Ada');
+  });
   it('each Rename button names its log for a screen reader', async () => {
     const m = await mount(base());
     expect(button(m.target.querySelector<HTMLElement>('[data-testid=question-log]')!, 'Rename')!.getAttribute('aria-label')).toBe('Rename Questions for Holger');
