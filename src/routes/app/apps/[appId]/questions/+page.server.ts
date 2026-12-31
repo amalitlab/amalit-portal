@@ -235,9 +235,11 @@ export const actions: Actions = {
     if (!viewer.id) return refuse(400, t('question.log.refusal.invalid', 'Choose a memory and at least one person who decides.'));
     const client = gqlClient(locals.token);
     const [scope, candidates, appDeciders] = await Promise.all([readAppMemoryScope(client, params.appId), loadWriteCandidates(client, params.appId), readAppQuestionDeciders(client, params.appId)]);
-    // portal#3756: once the App has its one list, the log takes it and the form names no deciders.
-    const appWide = appDeciders.kind === 'ok' && appDeciders.deciders !== null;
     const formData = await request.formData();
+    // portal#3756: once the App has its one list, the log takes it and the form names no deciders. When the list could not be read the
+    // form hides its deciders too ("If it has a list, it applies"), so a form that names none sends none and the server applies the
+    // App's list if there is one (#3768 BLIND delta N2). A form that does name deciders is checked as before.
+    const appWide = (appDeciders.kind === 'ok' && appDeciders.deciders !== null) || (appDeciders.kind !== 'ok' && formData.getAll('deciders').length === 0);
     const submitted = submittedOf(formData);
     // An unreadable scope is a load failure, never "no memory was offered": the person's choice may well be valid.
     const offered = setupMemoryChoices(scope);
