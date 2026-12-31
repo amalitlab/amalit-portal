@@ -16,7 +16,7 @@ const base: QuestionCardView = {
   options: [{ key: 'A', label: 'Option **A**', whyChoose: null, whyNot: null, risks: null }],
   recommendation: null, noRecommendationReason: null,
   answer: null, answers: [], blocks: [], sources: [], specsTouched: [], specsMustChange: [],
-  viewerId: null, impersonating: false, deciders: [person('holger')], assignee: null, effectiveAssignee: null, askedBy: { user: null, worker: person('marco'), app: null }, withdrawn: null,
+  viewerId: null, impersonating: false, deciders: [person('holger')], assignee: null, effectiveAssignee: null, askedBy: { user: null, worker: person('marco'), app: null }, withdrawn: null, private: false,
 };
 function mountCard(q: Partial<QuestionCardView>) {
   const m = mountComponent(QuestionCard as never, { question: { ...base, ...q }, canAct: true, result: null, approval: null } as never) as Mounted<Record<string, unknown>>;

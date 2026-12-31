@@ -67,7 +67,7 @@ describe('setAppDeciders', () => {
   it('shows the server’s refusal for a caller who does not manage the App, in plain words', async () => {
     request.mockRejectedValue(gqlError('QUESTION_FORBIDDEN'));
     const r = await act('setAppDeciders', { deciders: ['u1'], reason: 'x' });
-    expect(r).toMatchObject({ status: 403, data: { appDeciders: { error: 'Only whoever manages this App can change who decides.', values: { deciders: ['u1'], reason: 'x' } } } });
+    expect(r).toMatchObject({ status: 403, data: { appDeciders: { error: 'Only whoever manages this App, signed in as themselves, can change who decides.', values: { deciders: ['u1'], reason: 'x' } } } });
   });
   it('is refused while impersonating, without a request', async () => {
     const r = await act('setAppDeciders', { deciders: ['u1'], reason: 'x' }, { impersonation: { id: 'u2' } });

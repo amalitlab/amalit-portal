@@ -196,7 +196,7 @@ describe('the guards come first', () => {
 
 describe('typed refusals (known codes only)', () => {
   it.each([
-    ['QUESTION_FORBIDDEN', 403, 'Only a manager of that memory or an owner of this App can set up questions.'],
+    ['QUESTION_FORBIDDEN', 403, 'Only a manager of that memory or an owner of this App can set up questions, and only whoever manages this App can name its first deciders.'],
     ['QUESTION_DECIDER_NOT_ELIGIBLE', 400, 'One of the people you chose cannot write that memory, so they cannot decide there. Give them write access first, or leave them out.'],
     ['QUESTION_LOG_EXISTS', 409, "That memory already has, or once had, a node at 'questions'. Choose another memory."],
     ['QUESTION_LOG_ENCRYPTED', 400, 'An encrypted memory cannot hold a question log.'],

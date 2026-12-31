@@ -125,6 +125,7 @@
               href={`/app/orgs/${data.activeOrg.id}`}
               class="block truncate text-sm font-medium text-zinc-700 transition hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-white"
               data-testid="active-org-name"
+              title={data.activeOrg.name}
             >{data.activeOrg.name}</a>
             {#if data.navOrgs.length > 1}
               <div class="mt-1.5">

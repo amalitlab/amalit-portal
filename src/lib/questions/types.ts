@@ -46,6 +46,8 @@ export type QuestionCardData = {
   assignee: QuestionPerson | null;
   effectiveAssignee: QuestionPerson | null;
   askedBy: QuestionActor | null;
+  /** portal#3765 (amalit-server#9712): asked privately of one member, who is its only decider. */
+  private: boolean;
   withdrawn: { at: string; reason: string | null; by?: QuestionPerson | null } | null;
 };
 

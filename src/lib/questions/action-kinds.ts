@@ -1,5 +1,5 @@
-/** portal#2234: the three question form actions, shared by the page and its server module. */
-export const QUESTION_ACTION_KINDS: readonly string[] = ['answerQuestion', 'retractQuestionAnswer', 'withdrawQuestion'];
+/** portal#2234: the question form actions, shared by the page and its server module. */
+export const QUESTION_ACTION_KINDS: readonly string[] = ['answerQuestion', 'retractQuestionAnswer', 'withdrawQuestion', 'amendQuestion'];
 
 export type QuestionFormResult = { kind: string; ok?: boolean; error?: string; message?: string };
 

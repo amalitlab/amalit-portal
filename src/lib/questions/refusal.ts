@@ -36,8 +36,17 @@ export function questionRefusal(code: string | null | undefined): QuestionRefusa
       return { status: 404, text: t('question.refusal.not-found', 'This question no longer exists, or you can no longer read it.') };
     case 'QUESTION_FORBIDDEN':
       return { status: 403, text: t('question.refusal.forbidden', 'You cannot do that on this question.') };
+    // portal#3769 (amalit-server#9710): the server tells a non-manager NOT_MEMBER where it said CANNOT_WRITE, one message for both.
+    // The old code stays mapped for an older server. No question was made, so the card does not reload.
+    case 'QUESTION_ASSIGNEE_NOT_MEMBER':
+    case 'QUESTION_ASSIGNEE_CANNOT_WRITE':
+      return { status: 400, text: t('question.refusal.assignee', 'That person cannot be asked this. They must be a member of the App who can write this memory.') };
     case 'QUESTION_LOG_NOT_FOUND':
       return { status: 404, text: t('question.refusal.log-not-found', "This question's log no longer exists, or you can no longer read it.") };
+    case 'QUESTION_PRIVATE_ASKER_REFUSED':
+      return { status: 403, text: t('question.refusal.private-asker', 'Only a member of the App, or a worker acting for one, can ask a member privately. An App key, a run or an Agent session cannot.') };
+    case 'QUESTION_PRIVATE_UNAVAILABLE':
+      return { status: 409, text: t('question.refusal.private-unavailable', 'This member cannot be asked privately right now. Ask in the App’s shared log, or ask them to set up their space in the App first.') };
     case 'FORBIDDEN':
       return { status: 403, text: t('question.refusal.forbidden', 'You cannot do that on this question.') };
     default:
@@ -63,7 +72,7 @@ export function refusalNeedsReload(code: string | null | undefined): boolean {
 export function questionLogRefusal(code: string | null | undefined): QuestionRefusal | null {
   switch (code) {
     case 'QUESTION_FORBIDDEN':
-      return { status: 403, text: t('question.log.refusal.forbidden', 'Only a manager of that memory or an owner of this App can set up questions.') };
+      return { status: 403, text: t('question.log.refusal.forbidden', 'Only a manager of that memory or an owner of this App can set up questions, and only whoever manages this App can name its first deciders.') };
     case 'QUESTION_DECIDER_NOT_ELIGIBLE':
       return { status: 400, text: t('question.log.refusal.decider', 'One of the people you chose cannot write that memory, so they cannot decide there. Give them write access first, or leave them out.') };
     case 'QUESTION_LOG_EXISTS':
@@ -126,7 +135,7 @@ export function questionSettingsRefusal(code: string | null | undefined): Questi
   switch (code) {
     case 'QUESTION_FORBIDDEN':
     case 'FORBIDDEN':
-      return { status: 403, text: t('question.settings.refusal.forbidden', 'Only whoever manages this App can change who decides.') };
+      return { status: 403, text: t('question.settings.refusal.forbidden', 'Only whoever manages this App, signed in as themselves, can change who decides.') };
     case 'QUESTION_DECIDER_NOT_ELIGIBLE':
       return { status: 400, text: t('question.settings.refusal.not-eligible', 'One of the people you chose cannot decide. Choose someone else.') };
     case 'QUESTION_IMPERSONATION_REFUSED':
