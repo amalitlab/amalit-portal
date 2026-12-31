@@ -13,9 +13,13 @@ import type { Actions, PageServerLoad } from './$types';
  */
 export const load: PageServerLoad = async ({ locals, url }) => {
   if (!locals.token) throw redirect(303, signinRedirectFor(url));
-  const waiting = await readWaitingQuestions(gqlClient(locals.token), { id: locals.user?.id ?? null, impersonating: !!locals.impersonation });
+  // portal#3756: `?others=1` lists the open questions the caller decides that are assigned to someone else, which the narrower
+  // "waiting on me" list leaves out and counts.
+  const others = url.searchParams.get('others') === '1';
+  const waiting = await readWaitingQuestions(gqlClient(locals.token), { id: locals.user?.id ?? null, impersonating: !!locals.impersonation }, { assignedToOthers: others });
   return {
     waiting,
+    others,
     impersonating: await impersonationLabel(locals),
   };
 };

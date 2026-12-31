@@ -68,6 +68,8 @@ export function questionLogRefusal(code: string | null | undefined): QuestionRef
       return { status: 400, text: t('question.log.refusal.decider', 'One of the people you chose cannot write that memory, so they cannot decide there. Give them write access first, or leave them out.') };
     case 'QUESTION_LOG_EXISTS':
       return { status: 409, text: t('question.log.refusal.exists', "That memory already has, or once had, a node at 'questions'. Choose another memory.") };
+    case 'QUESTION_DECIDERS_ARE_APP_WIDE':
+      return { status: 409, text: t('question.log.refusal.app-wide', 'The deciders are one list for the whole App. Change that list, not the log’s.') };
     case 'QUESTION_LOG_ENCRYPTED':
       return { status: 400, text: t('question.log.refusal.encrypted', 'An encrypted memory cannot hold a question log.') };
     case 'QUESTION_LOG_MIRRORED':
@@ -75,6 +77,30 @@ export function questionLogRefusal(code: string | null | undefined): QuestionRef
     case 'QUESTION_LOG_SYSTEM_MEMORY':
     case 'QUESTION_LOG_ANONYMOUS_MEMORY':
       return { status: 400, text: t('question.log.refusal.not-own', 'That memory cannot hold a question log. Choose one of the App’s own memories.') };
+    default:
+      return null;
+  }
+}
+
+/**
+ * portal#3756 (amalit-server#9655) — the refusals changing the App's default deciders and renaming a log come back with, known codes
+ * only. The server decides who may (whoever manages the App), so QUESTION_FORBIDDEN is shown, not pre-empted.
+ */
+export function questionSettingsRefusal(code: string | null | undefined): QuestionRefusal | null {
+  switch (code) {
+    case 'QUESTION_FORBIDDEN':
+    case 'FORBIDDEN':
+      return { status: 403, text: t('question.settings.refusal.forbidden', 'Only whoever manages this App can change who decides.') };
+    case 'QUESTION_DECIDER_NOT_ELIGIBLE':
+      return { status: 400, text: t('question.settings.refusal.not-eligible', 'One of the people you chose cannot decide. Choose someone else.') };
+    case 'QUESTION_IMPERSONATION_REFUSED':
+      return { status: 403, text: t('question.settings.refusal.impersonation', 'This cannot be changed while impersonating.') };
+    case 'QUESTION_INVALID':
+      return { status: 400, text: t('question.settings.refusal.invalid', 'That could not be saved. Check what you entered.') };
+    case 'QUESTION_LOG_NOT_FOUND':
+      return { status: 404, text: t('question.settings.refusal.log-not-found', 'This question log no longer exists, or you can no longer read it.') };
+    case 'NODE_WRITE_CONFLICT':
+      return { status: 409, text: t('question.settings.refusal.conflict', 'Someone changed it. Reload and try again.') };
     default:
       return null;
   }
