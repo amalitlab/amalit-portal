@@ -486,3 +486,90 @@ describe('account deleteAccount action: the server deletes a person with no pass
     expect(cookies.delete).not.toHaveBeenCalled();
   });
 });
+
+// portal#3791 (amalit-server#9754): `deleteUser` for one's own account, with the passkey switches on, answers the retryable code
+// PASSKEY_STATE_CHANGED when a passkey that stopped the deletion was revoked again before the person could be asked for it. Nothing is
+// deleted or staged, so the same call sent again is judged afresh. The action sends it ONCE more, and never retries anything else: this
+// is a destructive call.
+describe('account deleteAccount action: PASSKEY_STATE_CHANGED is retried once (portal#3791)', () => {
+  const refusal = (code: string, extra: Record<string, unknown> = {}) => ({ response: { errors: [{ message: 'server words', extensions: { code, ...extra } }] }, request: {} });
+  const changed = () => refusal('PASSKEY_STATE_CHANGED');
+  const send = async () => {
+    const actions = await importActions();
+    const { ev, cookies } = deleteActionEv({ fields: { confirm: 'DELETE' } });
+    const out = await Promise.resolve(actions.deleteAccount(ev)).catch((e: unknown) => e);
+    return { out, cookies };
+  };
+
+  it('answers the code once, then succeeds: the same request goes again, the cookie is cleared, and the person lands on /goodbye', async () => {
+    mockRequest.mockRejectedValueOnce(changed()).mockResolvedValueOnce({ deleteUser: true });
+    const { out, cookies } = await send();
+    expect(out).toMatchObject({ status: 303, location: '/goodbye' });
+    expect(mockRequest).toHaveBeenCalledTimes(2);
+    expect(mockRequest.mock.calls[1]).toEqual(mockRequest.mock.calls[0]);
+    expect(cookies.delete).toHaveBeenCalledTimes(1);
+  });
+
+  it('answers the code twice: a plain try-again notice, the account stays, the cookie stays, and no third request is sent', async () => {
+    mockRequest.mockRejectedValueOnce(changed()).mockRejectedValueOnce(changed());
+    const { out, cookies } = await send();
+    expect(mockRequest).toHaveBeenCalledTimes(2);
+    expect(out).toMatchObject({ status: 409, data: { deleteError: expect.stringContaining('Try again') } });
+    expect(JSON.stringify(out)).not.toContain('server words');
+    expect(JSON.stringify(out)).not.toContain('deleteConfirmation');
+    expect(cookies.delete).not.toHaveBeenCalled();
+  });
+
+  it('the notice is plain: a plain verb, no parenthesised instruction', async () => {
+    mockRequest.mockRejectedValueOnce(changed()).mockRejectedValueOnce(changed());
+    const { out } = await send();
+    const text = (out as { data: { deleteError: string } }).data.deleteError;
+    expect(text).not.toMatch(/[()]/);
+    expect(text.length).toBeLessThan(200);
+  });
+
+  it('a success is never sent twice', async () => {
+    mockRequest.mockResolvedValueOnce({ deleteUser: true });
+    await send();
+    expect(mockRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['INTERNAL_SERVER_ERROR', 'SOLE_ORG_OWNER', 'PASSKEY_CONFIRMATION_REQUIRED', 'PASSKEY_REGISTRATION_REQUIRED', 'FRESH_SIGN_IN_REQUIRED', 'IMPERSONATION_READ_ONLY', 'ACT_CONFIRMATION_LIMIT'])('%s is never retried', async (code) => {
+    mockRequest.mockRejectedValue(refusal(code));
+    await send();
+    expect(mockRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it('a first refusal that is not the code, however it reads, is shown as today and sends nothing more', async () => {
+    mockRequest.mockRejectedValue(new Error('network down'));
+    const { out, cookies } = await send();
+    expect(mockRequest).toHaveBeenCalledTimes(1);
+    expect(out).toMatchObject({ status: 500 });
+    expect(cookies.delete).not.toHaveBeenCalled();
+  });
+
+  it('the retry that meets another refusal shows that refusal as today, and does not retry again', async () => {
+    mockRequest.mockRejectedValueOnce(changed()).mockRejectedValue(refusal('SOLE_ORG_OWNER'));
+    const { out, cookies } = await send();
+    expect(mockRequest).toHaveBeenCalledTimes(2);
+    expect(out).toMatchObject({ status: 409 });
+    expect(JSON.stringify(out)).not.toContain('Try again');
+    expect(cookies.delete).not.toHaveBeenCalled();
+  });
+
+  it('the retry that is asked for a passkey keeps the account and shows the passkey step', async () => {
+    mockRequest.mockRejectedValueOnce(changed()).mockRejectedValueOnce(refusal('PASSKEY_CONFIRMATION_REQUIRED'));
+    const { out, cookies } = await send();
+    expect(mockRequest).toHaveBeenCalledTimes(2);
+    expect(out).toMatchObject({ deleteConfirmation: { kind: 'no-request' } });
+    expect(cookies.delete).not.toHaveBeenCalled();
+  });
+
+  it('the retry that meets an older sign-in sends the person to sign in again, as the first call would', async () => {
+    mockRequest.mockRejectedValueOnce(changed()).mockRejectedValueOnce(refusal('FRESH_SIGN_IN_REQUIRED'));
+    const { out, cookies } = await send();
+    expect(out).toMatchObject({ status: 303 });
+    expect((out as { location: string }).location).not.toBe('/goodbye');
+    expect(cookies.delete).not.toHaveBeenCalled();
+  });
+});
