@@ -52,7 +52,10 @@ describe('the count on the question nav', () => {
 
 describe('the component keeps nothing that needs a screen reader check, an id or a lint exception', () => {
   it('has no random id, no tabindex and no svelte-ignore', () => {
-    expect(componentSource).not.toMatch(/Math\.random|tabindex|svelte-ignore|aria-describedby|sr-only/);
+    const markup = componentSource.split('</script>')[1] ?? '';
+    expect(componentSource).not.toMatch(/Math\.random|svelte-ignore|\$props\.id/);
+    expect(markup).not.toMatch(/tabindex|aria-describedby|sr-only|title=|\bid=/);
+    expect(markup).toContain('question-nav-hint');
   });
 });
 

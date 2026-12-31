@@ -3,19 +3,16 @@
   import type { QuestionNav } from '$lib/server/questions';
 
   /**
-   * portal#3779: the question nav's "k of N unanswered". Past the page the N is a floor ("N+"), and what the plus means is
-   * said where a keyboard, a touch screen and a screen reader reach it: the label takes focus and is described by a visually
-   * hidden text, not only by a `title`, which none of them reads.
+   * portal#3779 / #3784: the question nav's "k of N unanswered". Past the page the N is a floor ("N+"), and what the plus means is
+   * written under the count as plain visible text. Nothing has to be hovered, focused or tapped, so a sighted keyboard reader, a
+   * touch screen and a screen reader (which reads it in order, right after the count) all get it. It carries no `title`, no
+   * `tabindex`, no id and no hidden twin: a hint that only appears on an action needs each of them, and each one is a way to miss it.
    */
   let { nav }: { nav: Pick<QuestionNav, 'position' | 'total' | 'more'> } = $props();
   const hint = $derived(questionNavHint(nav));
-  const hintId = `question-nav-hint-${Math.random().toString(36).slice(2, 9)}`;
 </script>
 
-<span
-  data-testid="question-nav-count"
-  class="tabular-nums text-zinc-500 focus-visible:rounded focus-visible:outline focus-visible:outline-2 focus-visible:outline-sky-500 dark:text-zinc-400"
-  tabindex={hint ? 0 : undefined}
-  aria-describedby={hint ? hintId : undefined}
-  title={hint}
->{questionNavLabel(nav)}</span>{#if hint}<span id={hintId} class="sr-only">{hint}</span>{/if}
+<span class="flex flex-col items-start leading-tight">
+  <span data-testid="question-nav-count" class="tabular-nums text-zinc-500 dark:text-zinc-400">{questionNavLabel(nav)}</span>
+  {#if hint}<span data-testid="question-nav-hint" class="text-xs text-zinc-500 dark:text-zinc-400">{hint}</span>{/if}
+</span>
