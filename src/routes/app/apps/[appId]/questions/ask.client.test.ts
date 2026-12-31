@@ -122,6 +122,32 @@ describe('the ambiguous list', () => {
   });
 });
 
+describe('the ambiguous refusal with nothing to choose (#3768 BLIND)', () => {
+  const unlisted = (memoryId: string | null) => ({
+    ask: {
+      error: 'This App already has other question logs, but they couldn’t be listed here to choose from.', code: 'QUESTION_LOG_AMBIGUOUS',
+      values: { title: 'Ship?', background: 'Why' }, choices: [], memoryId,
+    },
+  });
+
+  it('offers no empty list and no “Ask in this log”, and links to the shared memory where the logs are', async () => {
+    const m = await mount(noLog(), unlisted('m1'));
+    const form = askForm(m)!;
+    expect(form.querySelector('fieldset')).toBeNull();
+    expect(form.querySelector('button[type=submit]')?.textContent?.trim()).not.toBe('Ask in this log');
+    const link = m.target.querySelector<HTMLAnchorElement>('a[data-testid=question-ask-memory]')!;
+    expect(link).not.toBeNull();
+    expect(link.getAttribute('href')).toBe('/app/memories/m1');
+    expect(form.querySelector<HTMLInputElement>('input[name=title]')!.value).toBe('Ship?');
+  });
+
+  it('with the shared memory unknown, offers no link rather than a dead one', async () => {
+    const m = await mount(noLog(), unlisted(null));
+    expect(m.target.querySelector('a[data-testid=question-ask-memory]')).toBeNull();
+    expect(text(m)).toContain('couldn’t be listed');
+  });
+});
+
 describe('a refusal that comes back after the page changed under the form (QA P3, AT0.20466.10.1.3)', () => {
   const log = { id: 'l2', urn: 'ama:node:acme.com:team:other-log', name: 'Other log', memoryId: 'm1', prefix: 'O', portalUrl: null, defaultDeciders: [], eligibleDeciders: [], revSeq: 1 };
   const ambiguous = { ask: { error: 'This App already has other question logs. Choose the one to ask in.', code: 'QUESTION_LOG_AMBIGUOUS', values: { title: 'Ship?', background: 'Why' }, choices: [{ loc: 'other-log', name: 'Other log', urn: log.urn }] } };

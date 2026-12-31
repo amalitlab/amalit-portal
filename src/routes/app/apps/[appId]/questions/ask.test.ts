@@ -3,7 +3,7 @@
  * appRef the ask names is pinned on the action (ask.server.test.ts), who is offered the form (condition 3) and the ambiguous list (condition 4).
  */
 import { describe, expect, it } from 'vitest';
-import { ASK_TITLE_MAX, ambiguousChoices, askOffered, parseAskForm } from './ask';
+import { ASK_TITLE_MAX, ambiguousChoices, askOffered, logRefIn, parseAskForm } from './ask';
 
 const form = (fields: Record<string, string>) => {
   const f = new FormData();
@@ -69,24 +69,16 @@ describe('askOffered: the form is for whoever can write the App’s shared memor
 });
 
 describe('ambiguousChoices: the logs QUESTION_LOG_AMBIGUOUS names', () => {
-  const logs = [
-    { id: 'l1', urn: 'ama:node:acme.com:team:decisions', name: 'Decisions', loc: 'decisions', memoryId: 'm1' },
-    { id: 'l2', urn: 'ama:node:acme.com:other:asks', name: 'Asks', loc: 'asks', memoryId: 'm2' },
-  ];
+  const memoryUrn = 'ama:mem:acme.com:team';
 
-  it('lists each named log with the URN of the matching log in the shared memory', () => {
+  it('lists each named log with its URN in the App’s shared memory: the address the re-ask sends', () => {
     const ext = { code: 'QUESTION_LOG_AMBIGUOUS', logs: [{ loc: 'decisions', name: 'Decisions' }] };
-    expect(ambiguousChoices(ext, logs, 'm1')).toEqual([{ loc: 'decisions', name: 'Decisions', urn: 'ama:node:acme.com:team:decisions' }]);
+    expect(ambiguousChoices(ext, memoryUrn)).toEqual([{ loc: 'decisions', name: 'Decisions', urn: 'hrn:node:acme.com:team:decisions' }]);
   });
 
-  it('never borrows a log from another memory with the same loc', () => {
-    const ext = { logs: [{ loc: 'asks', name: 'Asks' }] };
-    expect(ambiguousChoices(ext, logs, 'm1')).toEqual([{ loc: 'asks', name: 'Asks', urn: null }]);
-  });
-
-  it('keeps the server’s list when the log read failed: a URN is then absent, never invented', () => {
+  it('keeps the server’s list when the shared memory could not be read: a URN is then absent, never guessed', () => {
     const ext = { logs: [{ loc: 'decisions', name: 'Decisions' }] };
-    expect(ambiguousChoices(ext, null, 'm1')).toEqual([{ loc: 'decisions', name: 'Decisions', urn: null }]);
+    expect(ambiguousChoices(ext, null)).toEqual([{ loc: 'decisions', name: 'Decisions', urn: null }]);
   });
 
   it.each([
@@ -94,11 +86,25 @@ describe('ambiguousChoices: the logs QUESTION_LOG_AMBIGUOUS names', () => {
     ['no list', { code: 'QUESTION_LOG_AMBIGUOUS' }],
     ['a list that is not an array', { logs: 'decisions' }],
   ])('answers an empty list for %s', (_what, ext) => {
-    expect(ambiguousChoices(ext as Record<string, unknown> | null, logs, 'm1')).toEqual([]);
+    expect(ambiguousChoices(ext as Record<string, unknown> | null, memoryUrn)).toEqual([]);
   });
 
-  it('drops a malformed entry instead of rendering it', () => {
-    const ext = { logs: [{ loc: 'decisions', name: 'Decisions' }, { loc: 7 }, null, { name: 'No loc' }] };
-    expect(ambiguousChoices(ext, logs, 'm1').map((c) => c.loc)).toEqual(['decisions']);
+  it('drops a malformed entry instead of rendering it, and a loc that could not be a log’s', () => {
+    const ext = { logs: [{ loc: 'decisions', name: 'Decisions' }, { loc: 7 }, null, { name: 'No loc' }, { loc: 'a::b', name: 'Chain' }, { loc: 'a b', name: 'Space' }] };
+    expect(ambiguousChoices(ext, memoryUrn).map((c) => c.loc)).toEqual(['decisions']);
   });
+});
+
+describe('logRefIn: the chosen log, addressed inside the App’s shared memory', () => {
+  it('composes the log’s URN from the shared memory’s URN and the loc', () => {
+    expect(logRefIn('ama:mem:acme.com:team', 'decisions')).toBe('hrn:node:acme.com:team:decisions');
+    expect(logRefIn('ama:mem:acme.com:team', 'team:asks')).toBe('hrn:node:acme.com:team:team:asks');
+  });
+
+  it.each([['empty', ''], ['a space', 'a b'], ['an empty segment', 'a::b'], ['a leading colon', ':a'], ['a trailing colon', 'a:']])(
+    'refuses a loc with %s, so a crafted post cannot address anything outside the memory',
+    (_what, loc) => {
+      expect(logRefIn('ama:mem:acme.com:team', loc)).toBeNull();
+    },
+  );
 });

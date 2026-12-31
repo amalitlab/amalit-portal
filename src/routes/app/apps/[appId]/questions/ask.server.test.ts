@@ -114,26 +114,39 @@ describe('what the ask sends (condition 2)', () => {
     expect(r.thrown).toMatchObject({ status: 303, location: '/app/apps/app-1/questions?status=all&assignee=all' });
   });
 
-  it('asks in the chosen log by its id: logRef only, never appRef', async () => {
-    s.logs = [logRow(), logRow({ id: 'l9', loc: 'decisions', memoryId: 'm-other' })];
+  it('asks in the chosen log by its URN in the shared memory: logRef only, never appRef', async () => {
     await outcome(ask({ title: 'Ship?', logLoc: 'decisions' }));
     expect(asks()).toHaveLength(1);
-    expect(asks()[0][1]).toEqual({ logRef: 'l1', input: { title: 'Ship?' } });
+    expect(asks()[0][1]).toEqual({ logRef: 'hrn:node:acme.com:team:decisions', input: { title: 'Ship?' } });
   });
 
-  it('refuses a chosen log that is not one of the App’s logs in its shared memory, and asks nothing', async () => {
-    s.logs = [logRow({ memoryId: 'm-other' })];
-    const r = await outcome(ask({ title: 'Ship?', logLoc: 'decisions' }));
+  it('asks in the chosen log even when the App’s own log read does not list it: the server decides, not that read (#3768 BLIND)', async () => {
+    // The page offering the ask had an empty log read; the server counted a log it omits. Before, every re-ask was refused here.
+    s.logs = [];
+    await outcome(ask({ title: 'Ship?', logLoc: 'decisions' }));
+    expect(asks()[0][1]).toEqual({ logRef: 'hrn:node:acme.com:team:decisions', input: { title: 'Ship?' } });
+    expect(request.mock.calls.some((c) => c[0] === APP_QUESTION_LOGS_QUERY)).toBe(false);
+  });
+
+  it('refuses a chosen loc that could not be a log’s, and asks nothing', async () => {
+    const r = await outcome(ask({ title: 'Ship?', logLoc: 'a::b' }));
     expect(asks()).toHaveLength(0);
-    expect(r.returned).toMatchObject({ status: 409, data: { ask: { values: { title: 'Ship?' } } } });
+    expect(r.returned).toMatchObject({ status: 404, data: { ask: { values: { title: 'Ship?' } } } });
   });
 
-  it('when the App’s logs cannot be read, says the chosen log could not be checked, not that it is gone, and asks nothing', async () => {
-    s.logsError = new Error('network');
+  it('when the shared memory cannot be read, says the chosen log could not be checked, and asks nothing', async () => {
+    s.sharedError = new Error('network');
     const r = await outcome(ask({ title: 'Ship?', logLoc: 'decisions' }));
     expect(asks()).toHaveLength(0);
     expect(r.returned).toMatchObject({ status: 503 });
     expect(r.returned.data.ask.error).toContain('Couldn’t check');
+  });
+
+  it('when the App has no shared memory any more, says so, and asks nothing', async () => {
+    s.shared = null;
+    const r = await outcome(ask({ title: 'Ship?', logLoc: 'decisions' }));
+    expect(asks()).toHaveLength(0);
+    expect(r.returned).toMatchObject({ status: 409, data: { ask: { code: 'QUESTION_APP_NO_SHARED_MEMORY' } } });
   });
 
   it('refuses an invalid title with the values handed back, and asks nothing', async () => {
@@ -165,14 +178,22 @@ describe('the server’s refusal, in words (conditions 3 and 4)', () => {
     expect(askRefusal('QUESTION_LOG_NOT_FOUND')!.text).toBe(askRefusal('QUESTION_NOT_FOUND')!.text);
   });
 
-  it('QUESTION_LOG_AMBIGUOUS lists the logs to choose from, with their URNs from the App’s own log read', async () => {
+  it('QUESTION_LOG_AMBIGUOUS lists the logs to choose from, with their URNs in the shared memory', async () => {
     s.askError = gqlError('QUESTION_LOG_AMBIGUOUS', { logs: [{ loc: 'decisions', name: 'Decisions' }] });
-    s.logs = [logRow()];
     const r = await outcome(ask({ title: 'Ship?' }));
     expect(r.returned).toMatchObject({
       status: 409,
-      data: { ask: { code: 'QUESTION_LOG_AMBIGUOUS', choices: [{ loc: 'decisions', name: 'Decisions', urn: 'ama:node:acme.com:team:decisions' }], values: { title: 'Ship?' } } },
+      data: { ask: { code: 'QUESTION_LOG_AMBIGUOUS', choices: [{ loc: 'decisions', name: 'Decisions', urn: 'hrn:node:acme.com:team:decisions' }], values: { title: 'Ship?' } } },
     });
+    expect(r.returned.data.ask.error).toBe(askRefusal('QUESTION_LOG_AMBIGUOUS')!.text);
+  });
+
+  it('QUESTION_LOG_AMBIGUOUS with no usable list says there is none to choose, not “Choose”, and names the shared memory (#3768 BLIND)', async () => {
+    s.askError = gqlError('QUESTION_LOG_AMBIGUOUS');
+    const r = await outcome(ask({ title: 'Ship?' }));
+    expect(r.returned).toMatchObject({ status: 409, data: { ask: { code: 'QUESTION_LOG_AMBIGUOUS', choices: [], memoryId: 'm1', values: { title: 'Ship?' } } } });
+    expect(r.returned.data.ask.error).not.toBe(askRefusal('QUESTION_LOG_AMBIGUOUS')!.text);
+    expect(r.returned.data.ask.error).not.toMatch(/Choose/);
   });
 
   it('an unknown code falls back to the generic text, never the server’s message', async () => {
