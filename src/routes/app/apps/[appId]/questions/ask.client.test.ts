@@ -1,0 +1,121 @@
+/**
+ * portal#3761 — the App's empty Questions page on screen: the ask comes first, the refusals read in words, and the ambiguous list
+ * re-asks in the log the person picks.
+ */
+import { afterEach, describe, expect, it } from 'vitest';
+import { mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
+import Page from './+page.svelte';
+
+const mounted: Mounted<any>[] = [];
+afterEach(() => { while (mounted.length) mounted.pop()!.unmount(); });
+
+const person = (id: string, name: string) => ({ id, name, handle: name.toLowerCase() });
+const shared = { id: 'm1', urn: 'ama:mem:acme.com:team', name: 'Team' };
+const noLog = (over: Record<string, unknown> = {}) => ({
+  app: { id: 'a1', name: 'Team', urn: 'ama:app:acme.com:team', organizationId: null },
+  filter: { status: 'pending', assignee: { kind: 'me' }, sort: 'priority', priority: [], search: '', offset: 0 }, viewerId: 'u1', impersonating: null,
+  questions: { kind: 'ok', value: { total: 0, items: [] } }, logs: { kind: 'ok', value: [] },
+  people: { people: [person('u1', 'Ada')], withheld: false, failed: false },
+  navigation: { offset: 0, count: 0, total: 0, previousHref: null, nextHref: null },
+  setup: { memories: [{ id: 'm1', name: 'Team', urn: shared.urn }], deciders: { people: [person('u1', 'Ada')], fixed: false }, viewer: person('u1', 'Ada') },
+  ask: { memory: shared },
+  ...over,
+});
+async function mount(data: Record<string, unknown>, form: unknown = null) {
+  const m = mountComponent(Page as never, { data, form } as never) as Mounted<any>;
+  mounted.push(m); await tick(4); return m;
+}
+const askForm = (m: Mounted<any>) => m.target.querySelector<HTMLFormElement>('form[data-testid=question-ask]');
+const text = (m: Mounted<any>) => m.target.textContent!.replace(/\s+/g, ' ');
+
+describe('the empty page offers the first question', () => {
+  it('one titled form that posts to the askQuestion action, a labelled question field and a plain “Ask” button', async () => {
+    const m = await mount(noLog());
+    const form = askForm(m)!;
+    expect(form).not.toBeNull();
+    expect(form.method.toLowerCase()).toBe('post');
+    expect(form.getAttribute('action')).toBe('?/askQuestion');
+    const title = form.querySelector<HTMLInputElement>('input[name=title]')!;
+    expect(title.required).toBe(true);
+    expect(m.target.querySelector(`label[for="${title.id}"]`)?.textContent?.trim()).toBe('Question');
+    const details = form.querySelector<HTMLTextAreaElement>('textarea[name=background]')!;
+    expect(m.target.querySelector(`label[for="${details.id}"]`)?.textContent?.trim()).toBe('Details');
+    expect(form.querySelector('button[type=submit]')?.textContent?.trim()).toBe('Ask');
+    expect(text(m)).toContain('Ask the first question');
+  });
+
+  it('sends neither a log nor an App from the page: the action names the App, so the form carries no logLoc', async () => {
+    const m = await mount(noLog());
+    expect(askForm(m)!.querySelector('[name=logLoc]')).toBeNull();
+    expect(askForm(m)!.querySelector('[name=appRef]')).toBeNull();
+  });
+
+  it('keeps setting the log up by hand, folded below the ask', async () => {
+    const m = await mount(noLog());
+    const fold = m.target.querySelector<HTMLDetailsElement>('details[data-testid=question-log-setup-fold]')!;
+    expect(fold).not.toBeNull();
+    expect(fold.open).toBe(false);
+    expect(fold.querySelector('form[data-testid=question-log-setup]')).not.toBeNull();
+  });
+
+  it('without the ask (a non-writer), the setup form shows as before and there is no ask form', async () => {
+    const m = await mount(noLog({ ask: null }));
+    expect(askForm(m)).toBeNull();
+    expect(m.target.querySelector('details[data-testid=question-log-setup-fold]')).toBeNull();
+    expect(m.target.querySelector('form[data-testid=question-log-setup]')).not.toBeNull();
+  });
+
+  it('while impersonating, says questions cannot be asked and offers no form', async () => {
+    const m = await mount(noLog({ impersonating: 'Bob' }));
+    expect(askForm(m)).toBeNull();
+    expect(text(m)).toContain('Questions cannot be asked while impersonating.');
+  });
+});
+
+describe('a refusal, in words, beside the form', () => {
+  it('shows the text as an alert and keeps what was typed', async () => {
+    const m = await mount(noLog(), { ask: { error: 'You need write access to the App’s shared memory to ask here.', code: 'QUESTION_FORBIDDEN', values: { title: 'Ship?', background: 'Why' } } });
+    expect(askForm(m)!.closest('section')!.querySelector('[role=alert]')?.textContent).toContain('You need write access');
+    expect(askForm(m)!.querySelector<HTMLInputElement>('input[name=title]')!.value).toBe('Ship?');
+    expect(askForm(m)!.querySelector<HTMLTextAreaElement>('textarea[name=background]')!.value).toBe('Why');
+  });
+
+  it('QUESTION_NO_DECIDERS links to the App, where its deciders are managed, never a dead link', async () => {
+    const m = await mount(noLog(), { ask: { error: 'No one decides this App’s questions yet.', code: 'QUESTION_NO_DECIDERS', values: { title: 'Ship?', background: '' } } });
+    const link = m.target.querySelector<HTMLAnchorElement>('a[data-testid=question-ask-deciders]')!;
+    expect(link).not.toBeNull();
+    expect(link.getAttribute('href')).toBe('/app/apps/a1');
+  });
+});
+
+describe('the ambiguous list', () => {
+  const ambiguous = {
+    ask: {
+      error: 'This App has question logs, but none named Questions. Choose the log to ask in.', code: 'QUESTION_LOG_AMBIGUOUS',
+      values: { title: 'Ship?', background: 'Why' },
+      choices: [
+        { loc: 'decisions', name: 'Decisions', urn: 'ama:node:acme.com:team:decisions' },
+        { loc: 'asks', name: 'Asks', urn: null },
+      ],
+    },
+  };
+
+  it('offers each log as a labelled choice, name then URN, and re-asks with the chosen log and the same question', async () => {
+    const m = await mount(noLog(), ambiguous);
+    const form = askForm(m)!;
+    const radios = [...form.querySelectorAll<HTMLInputElement>('input[type=radio][name=logLoc]')];
+    expect(radios.map((r) => r.value)).toEqual(['decisions', 'asks']);
+    expect(radios.every((r) => r.required)).toBe(true);
+    for (const r of radios) expect(m.target.querySelector(`label[for="${r.id}"]`)).not.toBeNull();
+    expect(form.textContent).toContain('ama:node:acme.com:team:decisions');
+    expect(form.querySelector<HTMLInputElement>('input[name=title]')!.value).toBe('Ship?');
+    expect(form.querySelector('button[type=submit]')?.textContent?.trim()).toBe('Ask in this log');
+  });
+
+  it('a log with no URN shows none, never an empty chip', async () => {
+    const m = await mount(noLog(), ambiguous);
+    const choices = [...askForm(m)!.querySelectorAll('[data-testid=question-ask-choice]')];
+    expect(choices).toHaveLength(2);
+    expect(choices[1].textContent).not.toContain('ama:');
+  });
+});
