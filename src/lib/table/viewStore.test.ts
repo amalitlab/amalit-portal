@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { LocalStorageViewStore } from './localStorageViewStore';
-import { ViewStorageError, viewStorageErrorMessages } from './viewStore';
+import { ViewStorageError, viewStorageErrorMessages, resolveInitialView, BUILT_IN_VIEW_ID, type SavedViewRecord } from './viewStore';
 import { savedViewsStrings } from '$lib/i18n/saved-views-strings';
 import { viewStorageErrorText } from '$lib/test/viewStorageErrorText';
 import type { SavedView } from './savedView';
@@ -185,5 +185,19 @@ describe('LocalStorageViewStore', () => {
     // non-vacuous in the other direction: the regex is not so broad that any
     // red text would satisfy it
     expect('Could not load this App’s memories. Reload to try again.').not.toMatch(viewStorageErrorText);
+  });
+});
+
+describe('resolveInitialView and the built-in tab (Holger, 2026-12-31)', () => {
+  const rec = (id: string, isDefault: boolean): SavedViewRecord => ({
+    id, listKey: 'k', name: id, view: {} as SavedView, isDefault, createdAt: '', updatedAt: '',
+  });
+  const views = [rec('a', false), rec('d', true)];
+  it('a remembered built-in choice beats the saved default', () => {
+    expect(resolveInitialView(views, BUILT_IN_VIEW_ID)).toBeNull();
+  });
+  it('no remembered choice falls back to the default; a remembered view wins', () => {
+    expect(resolveInitialView(views, null)?.id).toBe('d');
+    expect(resolveInitialView(views, 'a')?.id).toBe('a');
   });
 });

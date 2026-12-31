@@ -86,14 +86,16 @@
         </button>
       </div>
       <nav class="flex flex-1 min-h-0 flex-col gap-1 overflow-y-auto">
+      <!-- The current item carries the landing page's step-card accent (brand blue #219ebc, 3px) on its leading edge
+           (Holger, 2026-12-31). The others keep a transparent rule of the same width, so labels do not shift. -->
       {#each navItems as item}
         <a
           href={item.href}
           aria-current={isActive(item, $page.url.pathname) ? 'page' : undefined}
-          class="rounded-lg px-3 py-2 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400
+          class="rounded-lg border-l-[3px] px-3 py-2 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400
             {isActive(item, $page.url.pathname)
-              ? 'bg-gradient-to-r from-indigo-500 to-sky-500 font-medium text-white shadow-md shadow-indigo-950/40'
-              : 'text-zinc-300 hover:bg-white/10 hover:text-white'}"
+              ? 'border-[#219ebc] bg-white/10 font-medium text-white'
+              : 'border-transparent text-zinc-300 hover:bg-white/10 hover:text-white'}"
         >
           {item.label}
         </a>
@@ -117,7 +119,8 @@
           <div class="px-3 pb-2 pt-1 text-[10px] font-semibold uppercase leading-none tracking-wider text-zinc-400 dark:text-zinc-500">
             {t('app.layout.organization-section', 'Organization')}
           </div>
-          <div class="px-3 py-1.5">
+          <!-- 10px below the org block, before the User Account rule (Holger, 2026-12-31). -->
+          <div class="mb-2.5 px-3 py-1.5">
             <a
               href={`/app/orgs/${data.activeOrg.id}`}
               class="block truncate text-sm font-medium text-zinc-700 transition hover:text-zinc-900 dark:text-zinc-300 dark:hover:text-white"

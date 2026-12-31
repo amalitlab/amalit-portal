@@ -6,7 +6,7 @@ import type { RowData } from '@tanstack/table-core';
 import { extractView, extractTableView, applyView, serializeView, mergeMissingColumns, restorableVisibility } from './savedView';
 import { type ViewStore, type SavedViewRecord, resolveInitialView } from './viewStore';
 import { localStorageViewStore } from './localStorageViewStore';
-import { createViewFrom, overwriteView, applyAndActivate, removeAndResolve, duplicateView, persistMergeBestEffort } from './viewActions';
+import { createViewFrom, overwriteView, applyAndActivate, removeAndResolve, duplicateView, persistMergeBestEffort, selectBuiltInView } from './viewActions';
 import { savedViewsStrings as s } from '$lib/i18n/saved-views-strings';
 
 export interface ViewController {
@@ -16,6 +16,8 @@ export interface ViewController {
   readonly isModified: boolean;
   init(): Promise<void>;
   select(id: string): Promise<void>;
+  /** Back to the list's built-in arrangement (the "All" tab). */
+  selectBuiltIn(): Promise<void>;
   saveAs(name: string): Promise<void>;
   save(): Promise<void>;
   reset(): void;
@@ -93,6 +95,11 @@ export function createViewController<T extends RowData>(args: {
     activeId = id;
   }
 
+  async function selectBuiltIn() {
+    activeId = null;
+    await selectBuiltInView(store, table, listKey);
+  }
+
   async function saveAs(name: string) {
     const record = await createViewFrom(store, table, listKey, name, views.length === 0);
     await refresh();
@@ -151,6 +158,7 @@ export function createViewController<T extends RowData>(args: {
     },
     init,
     select,
+    selectBuiltIn,
     saveAs,
     save,
     reset,

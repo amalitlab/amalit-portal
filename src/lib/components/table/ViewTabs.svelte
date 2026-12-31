@@ -184,6 +184,17 @@
 <div data-testid="view-tabs" class="flex flex-wrap items-center gap-2 {bordered ? 'border-b border-zinc-200 dark:border-zinc-800' : ''} {klass}">
   <!-- Scrollable tab strip -->
   <div data-testid="view-tabs-strip" class="flex min-w-[10rem] flex-1 items-center gap-1 overflow-x-auto">
+    <!-- The built-in tab is always first and always there: once any view is saved it is the only way back to the
+         list's own arrangement (Holger, 2026-12-31). It has no ▾ menu: nothing about it can be renamed or deleted. -->
+    {#if ctrl.activeId == null}
+      <div data-testid="view-tab-built-in" class="{tabBase} {activeTab}">
+        <span class="truncate">{s.builtIn()}</span>
+      </div>
+    {:else}
+      <button type="button" data-testid="view-tab-built-in" onclick={() => run(ctrl.selectBuiltIn())} class="{tabBase} {inactiveTab}">
+        <span class="truncate">{s.builtIn()}</span>
+      </button>
+    {/if}
     {#each sortedViews as v (v.id)}
       {#if v.id === ctrl.activeId}
         <div class="{tabBase} {activeTab}" title={v.name}>

@@ -10,6 +10,8 @@ import { t } from './t';
 
 export const savedViewsStrings = {
   viewsLabel: (): string => t('saved-views.label', 'View'),
+  /** The always-present first tab: the list's own arrangement, no saved view applied. */
+  builtIn: (): string => t('saved-views.built-in', 'All'),
   noViews: (): string => t('saved-views.empty', 'No saved views'),
   modifiedBadge: (): string => t('saved-views.badge.modified', 'Modified'),
   defaultBadge: (): string => t('saved-views.badge.default', 'Default'),
