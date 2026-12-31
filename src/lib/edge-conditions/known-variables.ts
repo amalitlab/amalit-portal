@@ -38,11 +38,11 @@ export const KNOWN_VARIABLES: ReadonlyArray<KnownVariable> = [
   // Agent
   { path: 'agent.config.confidence_threshold', label: 'Agent confidence threshold (0–1)' },
   { path: 'agent.subscription.expiresAt', label: "When the agent's subscription expires" },
-  // The chatbot's saved values: pick the word, then type the value's name after the dot.
-  { path: 'app.', label: 'A value saved for the App (type its name after the dot)' },
-  { path: 'task.', label: 'A value saved for the task (type its name after the dot)' },
-  { path: 'channel.', label: 'A value saved for the channel (type its name after the dot)' },
-  { path: 'user.', label: 'A value saved for the person (type its name after the dot)' },
+  // The chatbot's saved values: pick the word; the picker says to type the value's name after the dot.
+  { path: 'app.', label: 'A value saved for the App' },
+  { path: 'task.', label: 'A value saved for the task' },
+  { path: 'channel.', label: 'A value saved for the channel' },
+  { path: 'user.', label: 'A value saved for the user' },
   // Time builtins
   { path: 'now()', label: 'Current date and time (ISO timestamp)' },
   { path: 'today()', label: "Today's date (YYYY-MM-DD)" },

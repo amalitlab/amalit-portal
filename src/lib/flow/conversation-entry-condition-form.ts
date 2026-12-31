@@ -21,7 +21,7 @@ export const ENTRY_CONDITION_SCOPES: readonly string[] = [
 export const entryConditionScopeMessage = () =>
   t(
     'conversation.infoPanel.start.scopeNotAvailable',
-    "A start condition can use memory, agent, App, task and user values. A chat that hasn't started has no channel or chat values yet.",
+    "A start condition can use memory, agent, App, task and user values. A chat that hasn't started has no channel or chat values yet, so use one of the others.",
   );
 
 /** The first `var` path whose scope is not allowed, or null. Walks any JSONLogic shape. */

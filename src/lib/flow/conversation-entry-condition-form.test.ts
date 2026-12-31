@@ -41,7 +41,7 @@ describe('conversationEntryConditionSchema', () => {
   it('refuses an out-of-scope variable with the start-condition copy', () => {
     const r = conversationEntryConditionSchema.safeParse({ ...base, condition: JSON.stringify({ '>': [{ var: 'chat.message_count' }, 1] }) });
     expect(r.success).toBe(false);
-    expect(!r.success && r.error.issues[0].message).toBe("A start condition can use memory, agent, App, task and user values. A chat that hasn't started has no channel or chat values yet.");
+    expect(!r.success && r.error.issues[0].message).toBe("A start condition can use memory, agent, App, task and user values. A chat that hasn't started has no channel or chat values yet, so use one of the others.");
   });
 
   it('refuses a non-conversation loc', () => {
