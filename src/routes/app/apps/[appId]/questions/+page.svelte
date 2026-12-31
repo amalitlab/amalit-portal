@@ -158,6 +158,9 @@
       {#if asked.code === 'QUESTION_NO_DECIDERS'}
         <!-- The App's own place for its deciders (portal#3756) is not built yet: the App's page, where its managers are. -->
         <a data-testid="question-ask-deciders" href={appHref} class="font-medium underline">{t('app.questions.ask.open-app', 'Go to the App')}</a>
+      {:else if asked.code === 'QUESTION_LOG_AMBIGUOUS' && !askChoices && asked.memoryId}
+        <!-- #3768 BLIND: the server named logs but none usable, so there is nothing to choose here: the shared memory holds them. -->
+        <a data-testid="question-ask-memory" href={`/app/memories/${encodeURIComponent(asked.memoryId)}`} class="font-medium underline">{t('app.questions.ask.open-memory', 'Open the shared memory')}</a>
       {/if}
     </p>
   {/if}

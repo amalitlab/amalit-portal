@@ -117,14 +117,14 @@ describe('what the ask sends (condition 2)', () => {
   it('asks in the chosen log by its URN in the shared memory: logRef only, never appRef', async () => {
     await outcome(ask({ title: 'Ship?', logLoc: 'decisions' }));
     expect(asks()).toHaveLength(1);
-    expect(asks()[0][1]).toEqual({ logRef: 'hrn:node:acme.com:team:decisions', input: { title: 'Ship?' } });
+    expect(asks()[0][1]).toEqual({ logRef: 'ama:node:acme.com:team:decisions', input: { title: 'Ship?' } });
   });
 
   it('asks in the chosen log even when the App’s own log read does not list it: the server decides, not that read (#3768 BLIND)', async () => {
     // The page offering the ask had an empty log read; the server counted a log it omits. Before, every re-ask was refused here.
     s.logs = [];
     await outcome(ask({ title: 'Ship?', logLoc: 'decisions' }));
-    expect(asks()[0][1]).toEqual({ logRef: 'hrn:node:acme.com:team:decisions', input: { title: 'Ship?' } });
+    expect(asks()[0][1]).toEqual({ logRef: 'ama:node:acme.com:team:decisions', input: { title: 'Ship?' } });
     expect(request.mock.calls.some((c) => c[0] === APP_QUESTION_LOGS_QUERY)).toBe(false);
   });
 
@@ -183,7 +183,7 @@ describe('the server’s refusal, in words (conditions 3 and 4)', () => {
     const r = await outcome(ask({ title: 'Ship?' }));
     expect(r.returned).toMatchObject({
       status: 409,
-      data: { ask: { code: 'QUESTION_LOG_AMBIGUOUS', choices: [{ loc: 'decisions', name: 'Decisions', urn: 'hrn:node:acme.com:team:decisions' }], values: { title: 'Ship?' } } },
+      data: { ask: { code: 'QUESTION_LOG_AMBIGUOUS', choices: [{ loc: 'decisions', name: 'Decisions', urn: 'ama:node:acme.com:team:decisions' }], values: { title: 'Ship?' } } },
     });
     expect(r.returned.data.ask.error).toBe(askRefusal('QUESTION_LOG_AMBIGUOUS')!.text);
   });

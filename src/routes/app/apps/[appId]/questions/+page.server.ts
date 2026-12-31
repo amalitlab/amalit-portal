@@ -11,7 +11,7 @@ import { t } from '$lib/i18n/t';
 import { readAppMemoryScope } from '../app-memories';
 import { parseQuestionsFilter, questionsHref, questionsNavigation, questionsServerArgs } from './filters';
 import { LOG_LOC, LOG_NAME, parseSetupForm, setupDeciderChoices, setupMemoryChoices } from './setup';
-import { ambiguousChoices, askOffered, parseAskForm, type AskChoice, type AskMemory, type AskValues } from './ask';
+import { ambiguousChoices, askOffered, logRefIn, parseAskForm, type AskChoice, type AskMemory, type AskValues } from './ask';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
@@ -99,9 +99,16 @@ const submittedOf = (form: FormData): Submitted => ({
   deciders: form.getAll('deciders').filter((v): v is string => typeof v === 'string'),
 });
 
-/** portal#3761: a refused ask hands back what was typed, the code (so the page can link where it must) and, when ambiguous, the logs. */
-const refuseAsk = (status: number, error: string, values: AskValues, extra: { code?: string | null; choices?: AskChoice[] } = {}) =>
-  fail(status, { ask: { error, values, code: extra.code ?? null, choices: extra.choices ?? null } });
+/**
+ * portal#3761: a refused ask hands back what was typed, the code (so the page can link where it must) and, when ambiguous, the logs, and
+ * the shared memory to link to when the server named none usable.
+ */
+const refuseAsk = (status: number, error: string, values: AskValues, extra: { code?: string | null; choices?: AskChoice[]; memoryId?: string | null } = {}) =>
+  fail(status, { ask: { error, values, code: extra.code ?? null, choices: extra.choices ?? null, memoryId: extra.memoryId ?? null } });
+const refuseAskAs = (code: string, values: AskValues) => {
+  const known = askRefusal(code)!;
+  return refuseAsk(known.status, known.text, values, { code });
+};
 
 export const actions: Actions = {
   /**
@@ -118,30 +125,34 @@ export const actions: Actions = {
     if (!parsed.ok) return refuseAsk(400, t('question.ask.refusal.invalid', 'Write the question on one line, in at most 300 characters.'), values);
     const client = gqlClient(locals.token);
 
-    let logId: string | null = null;
+    let logRef: string | null = null;
     if (parsed.value.logLoc !== null) {
-      const [shared, logs] = await Promise.all([readAskMemory(client, params.appId), readAppQuestionLogs(client, params.appId)]);
-      if (shared === 'failed' || logs.kind !== 'ok') {
-        return refuseAsk(503, t('question.ask.refusal.log-unchecked', 'Couldn’t check that log. Reload the page and ask again.'), values);
-      }
-      const chosen = shared ? logs.value.find((l) => l.memoryId === shared.id && l.loc === parsed.value.logLoc) : undefined;
-      if (!chosen) return refuseAsk(409, t('question.ask.refusal.log-gone', 'That log is no longer one of this App’s. Reload the page and ask again.'), values);
-      logId = chosen.id;
+      // #3768 BLIND: by the log's URN in the shared memory, not by the portal's own log read, which can omit a log the server counts.
+      const shared = await readAskMemory(client, params.appId);
+      if (shared === 'failed') return refuseAsk(503, t('question.ask.refusal.log-unchecked', 'Couldn’t check that log. Reload the page and ask again.'), values);
+      if (shared === null) return refuseAskAs('QUESTION_APP_NO_SHARED_MEMORY', values);
+      logRef = logRefIn(shared.urn, parsed.value.logLoc);
+      if (logRef === null) return refuseAskAs('QUESTION_LOG_NOT_FOUND', values);
     }
 
     try {
       // Gate condition 2: exactly one of logRef and appRef. By App unless the person picked a log from the ambiguous list, and then by
-      // that log's id (found above in the App's own logs), never the App as well. Written out here so the input-key gate reads it.
+      // that log's URN in the shared memory (composed above), never the App as well. Written out here so the input-key gate reads it.
       const { title, background } = parsed.value;
       const input = { title, ...(background !== null ? { background } : {}) };
-      await client.request<unknown, { logRef?: string; appRef?: string; input: typeof input }>(ASK_QUESTION_MUTATION, { ...(logId !== null ? { logRef: logId } : { appRef: params.appId }), input });
+      await client.request<unknown, { logRef?: string; appRef?: string; input: typeof input }>(ASK_QUESTION_MUTATION, { ...(logRef !== null ? { logRef } : { appRef: params.appId }), input });
     } catch (e) {
       const code = extractGqlErrorCode(e);
       const known = askRefusal(code);
       if (known && code === 'QUESTION_LOG_AMBIGUOUS') {
-        const [shared, logs] = await Promise.all([readAskMemory(client, params.appId), readAppQuestionLogs(client, params.appId)]);
-        const sharedId = shared && shared !== 'failed' ? shared.id : '';
-        const choices = ambiguousChoices(extractGqlErrorExtensions(e), logs.kind === 'ok' ? logs.value : null, sharedId);
+        const read = await readAskMemory(client, params.appId);
+        const shared = read && read !== 'failed' ? read : null;
+        const choices = ambiguousChoices(extractGqlErrorExtensions(e), shared?.urn ?? null);
+        // #3768 BLIND: with no usable list, "Choose the one" would offer nothing to choose: say so, and point at the shared memory.
+        if (choices.length === 0) {
+          const text = t('question.ask.refusal.ambiguous-unlisted', 'This App already has other question logs, but they couldn’t be listed here to choose from.');
+          return refuseAsk(known.status, text, values, { code, choices, memoryId: shared?.id ?? null });
+        }
         return refuseAsk(known.status, known.text, values, { code, choices });
       }
       if (known) return refuseAsk(known.status, known.text, values, { code });

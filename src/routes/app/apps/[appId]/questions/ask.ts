@@ -9,12 +9,15 @@
 export const ASK_TITLE_MAX = 300;
 export const ASK_BACKGROUND_MAX = 20_000;
 
+import { composeNodeUrn } from '$lib/urn/compose-node-urn';
+
 export type AskMemory = { id: string; urn: string; name: string };
 export type AskFields = { title: string; background: string | null; logLoc: string | null };
 /** What the form hands back after a refusal: exactly what was typed, so nothing is lost. */
 export type AskValues = { title: string; background: string };
 export type AskParse = { ok: true; value: AskFields } | { ok: false; values: AskValues };
-/** One log the server named in QUESTION_LOG_AMBIGUOUS. `urn` is the App's own log read's, or null: never composed from a guess. */
+/** One log the server named in QUESTION_LOG_AMBIGUOUS. `urn` is its address in the App's shared memory, the one the re-ask sends, or null
+ * when the shared memory could not be read. */
 export type AskChoice = { loc: string; name: string; urn: string | null };
 
 const chars = (s: string) => [...s].length;
@@ -50,24 +53,32 @@ export function askOffered(
   return scope.some((m) => m.memoryId === shared.id && m.viewerCanWrite === true);
 }
 
+/** A loc as the server names one: segments without spaces, joined by single colons. No `::`, so nothing reads as another memory. */
+const LOC = /^[^\s:]+(?::[^\s:]+)*$/;
+
 /**
- * The logs a QUESTION_LOG_AMBIGUOUS refusal names (`extensions.logs`, each `{ loc, name }`), with the URN of the matching log in the
- * App's shared memory when the App's log read has it. A malformed entry is dropped, not rendered.
+ * #3768 BLIND: the log picked from the ambiguous list, addressed by its URN in the App's shared memory. Composed, not looked up in the
+ * portal's own log read: that read can omit a log the server counts (on the page that offers the ask it lists nothing), and then every
+ * re-ask was refused. Under the shared memory's URN the address cannot name a log anywhere else; the server decides whether it is a log
+ * the person may ask in (QUESTION_LOG_NOT_FOUND otherwise). Null for a loc that could not be a log's.
  */
-export function ambiguousChoices(
-  extensions: Record<string, unknown> | null,
-  logs: readonly { urn: string; loc: string; memoryId: string }[] | null,
-  sharedMemoryId: string,
-): AskChoice[] {
+export function logRefIn(memoryUrn: string, loc: string): string | null {
+  return LOC.test(loc) ? composeNodeUrn(memoryUrn, loc) : null;
+}
+
+/**
+ * The logs a QUESTION_LOG_AMBIGUOUS refusal names (`extensions.logs`, each `{ loc, name }`), each with the URN the re-ask will send.
+ * A malformed entry, or a loc that could not be a log's, is dropped, not rendered.
+ */
+export function ambiguousChoices(extensions: Record<string, unknown> | null, sharedMemoryUrn: string | null): AskChoice[] {
   const listed = extensions?.logs;
   if (!Array.isArray(listed)) return [];
   const choices: AskChoice[] = [];
   for (const entry of listed) {
     if (!entry || typeof entry !== 'object') continue;
     const { loc, name } = entry as { loc?: unknown; name?: unknown };
-    if (typeof loc !== 'string' || loc === '' || typeof name !== 'string') continue;
-    const match = logs?.find((l) => l.memoryId === sharedMemoryId && l.loc === loc) ?? null;
-    choices.push({ loc, name, urn: match?.urn ?? null });
+    if (typeof loc !== 'string' || !LOC.test(loc) || typeof name !== 'string') continue;
+    choices.push({ loc, name, urn: sharedMemoryUrn ? logRefIn(sharedMemoryUrn, loc) : null });
   }
   return choices;
 }

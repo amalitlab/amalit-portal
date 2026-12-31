@@ -73,7 +73,7 @@ describe('ambiguousChoices: the logs QUESTION_LOG_AMBIGUOUS names', () => {
 
   it('lists each named log with its URN in the App’s shared memory: the address the re-ask sends', () => {
     const ext = { code: 'QUESTION_LOG_AMBIGUOUS', logs: [{ loc: 'decisions', name: 'Decisions' }] };
-    expect(ambiguousChoices(ext, memoryUrn)).toEqual([{ loc: 'decisions', name: 'Decisions', urn: 'hrn:node:acme.com:team:decisions' }]);
+    expect(ambiguousChoices(ext, memoryUrn)).toEqual([{ loc: 'decisions', name: 'Decisions', urn: 'ama:node:acme.com:team:decisions' }]);
   });
 
   it('keeps the server’s list when the shared memory could not be read: a URN is then absent, never guessed', () => {
@@ -97,8 +97,8 @@ describe('ambiguousChoices: the logs QUESTION_LOG_AMBIGUOUS names', () => {
 
 describe('logRefIn: the chosen log, addressed inside the App’s shared memory', () => {
   it('composes the log’s URN from the shared memory’s URN and the loc', () => {
-    expect(logRefIn('ama:mem:acme.com:team', 'decisions')).toBe('hrn:node:acme.com:team:decisions');
-    expect(logRefIn('ama:mem:acme.com:team', 'team:asks')).toBe('hrn:node:acme.com:team:team:asks');
+    expect(logRefIn('ama:mem:acme.com:team', 'decisions')).toBe('ama:node:acme.com:team:decisions');
+    expect(logRefIn('ama:mem:acme.com:team', 'team:asks')).toBe('ama:node:acme.com:team:team:asks');
   });
 
   it.each([['empty', ''], ['a space', 'a b'], ['an empty segment', 'a::b'], ['a leading colon', ':a'], ['a trailing colon', 'a:']])(
