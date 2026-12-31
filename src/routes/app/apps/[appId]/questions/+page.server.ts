@@ -2,15 +2,16 @@ import { error, fail, redirect } from '@sveltejs/kit';
 import { impersonationLabel } from '$lib/server/impersonation-label';
 import { gqlClient } from '$lib/server/api';
 import { loadTasksApp, loadWriteCandidates } from '$lib/server/agent-tasks';
-import { extractGqlError, extractGqlErrorCode } from '$lib/gql-error';
+import { extractGqlError, extractGqlErrorCode, extractGqlErrorExtensions } from '$lib/gql-error';
 import { readAppQuestionLogs, readAppQuestions } from '$lib/server/app-questions';
-import { CREATE_QUESTION_LOG_MUTATION } from '$lib/server/queries';
+import { APP_QUESTIONS_SHARED_MEMORY_QUERY, ASK_QUESTION_MUTATION, CREATE_QUESTION_LOG_MUTATION } from '$lib/server/queries';
 import { signinRedirectFor } from '$lib/server/session-action-guard';
-import { questionLogRefusal } from '$lib/questions/refusal';
+import { askRefusal, questionLogRefusal } from '$lib/questions/refusal';
 import { t } from '$lib/i18n/t';
 import { readAppMemoryScope } from '../app-memories';
 import { parseQuestionsFilter, questionsHref, questionsNavigation, questionsServerArgs } from './filters';
 import { LOG_LOC, LOG_NAME, parseSetupForm, setupDeciderChoices, setupMemoryChoices } from './setup';
+import { ambiguousChoices, askOffered, parseAskForm, type AskChoice, type AskMemory, type AskValues } from './ask';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
@@ -19,6 +20,20 @@ import type { Actions, PageServerLoad } from './$types';
  * where the card answers it. portal#2237 (P4) adds the one write here: setting up the App's question log.
  */
 const viewerOf = (locals: App.Locals) => ({ id: locals.user?.id ?? null, name: locals.user?.name ?? locals.user?.email ?? null });
+
+/**
+ * portal#3761: the App's shared memory, where an ask by App puts its log. `null` when the server answers there is none (or none the viewer
+ * can read); `'failed'` when the read itself failed, which is not an answer.
+ */
+async function readAskMemory(client: ReturnType<typeof gqlClient>, appId: string): Promise<AskMemory | null | 'failed'> {
+  try {
+    const r = await client.request<{ app: { id: string; sharedMemory: AskMemory | null } | null }>(APP_QUESTIONS_SHARED_MEMORY_QUERY, { ref: appId });
+    return r.app?.sharedMemory ?? null;
+  } catch (e) {
+    console.warn(`[questions] shared memory read for ${appId} failed:`, e);
+    return 'failed';
+  }
+}
 
 export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
   const client = gqlClient(locals.token);
@@ -47,14 +62,19 @@ export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
   ]);
   const people = { people: candidates.people, withheld: candidates.peopleWithheld === true, failed: candidates.peopleFailed === true };
 
-  // The form is for an App with no log, so only then is the memory scope read.
-  const setup = logs.kind === 'ok' && logs.value.length === 0 && viewer.id
+  // The forms are for an App with no log, so only then are the memory scope and the shared memory read. Both are reads: opening the
+  // page never makes a log or a list of deciders (portal#3761, gate condition 1); only the ask does.
+  const empty = logs.kind === 'ok' && logs.value.length === 0 && viewer.id !== null;
+  const [scope, sharedMemory] = empty ? await Promise.all([readAppMemoryScope(client, app.id), readAskMemory(client, app.id)]) : [null, null];
+  const setup = empty && viewer.id
     ? {
-        memories: setupMemoryChoices(await readAppMemoryScope(client, app.id)),
+        memories: setupMemoryChoices(scope),
         deciders: setupDeciderChoices(people, { id: viewer.id, name: viewer.name }),
         viewer: { id: viewer.id, name: viewer.name, handle: null },
       }
     : null;
+  // portal#3761: the first question, asked by App, for whoever can write the App's shared memory (the server's refusal is the gate).
+  const ask = empty && askOffered(sharedMemory, scope) ? { memory: sharedMemory === 'failed' ? null : sharedMemory } : null;
 
   return {
     app,
@@ -65,6 +85,7 @@ export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
     // Only the people: `peopleWithheld` means the server withheld the member list, which is not an App with no members.
     people,
     setup,
+    ask,
     navigation: questions.kind === 'ok' ? questionsNavigation(basePath, filter, questions.value.items.length, questions.value.total) : null,
     impersonating: await impersonationLabel(locals),
   };
@@ -78,7 +99,58 @@ const submittedOf = (form: FormData): Submitted => ({
   deciders: form.getAll('deciders').filter((v): v is string => typeof v === 'string'),
 });
 
+/** portal#3761: a refused ask hands back what was typed, the code (so the page can link where it must) and, when ambiguous, the logs. */
+const refuseAsk = (status: number, error: string, values: AskValues, extra: { code?: string | null; choices?: AskChoice[] } = {}) =>
+  fail(status, { ask: { error, values, code: extra.code ?? null, choices: extra.choices ?? null } });
+
 export const actions: Actions = {
+  /**
+   * portal#3761 (amalit-server#9706): ask the App's first question. By App (`appRef`) from the empty page; by log (`logRef`) only when the
+   * person picked one from the ambiguous list, and then only a log the App's own read finds in its shared memory. The server decides who
+   * may ask and makes the log with the first question; every refusal is shown in the portal's own words.
+   */
+  askQuestion: async ({ request, params, locals, url }) => {
+    if (!locals.token) throw redirect(303, signinRedirectFor(url));
+    const formData = await request.formData();
+    const parsed = parseAskForm(formData);
+    const values: AskValues = parsed.ok ? { title: String(formData.get('title') ?? ''), background: String(formData.get('background') ?? '') } : parsed.values;
+    if (locals.impersonation) return refuseAsk(403, t('question.ask.refusal.impersonation', 'Questions cannot be asked while impersonating.'), values);
+    if (!parsed.ok) return refuseAsk(400, t('question.ask.refusal.invalid', 'Write the question on one line, in at most 300 characters.'), values);
+    const client = gqlClient(locals.token);
+
+    let logId: string | null = null;
+    if (parsed.value.logLoc !== null) {
+      const [shared, logs] = await Promise.all([readAskMemory(client, params.appId), readAppQuestionLogs(client, params.appId)]);
+      if (shared === 'failed' || logs.kind !== 'ok') {
+        return refuseAsk(503, t('question.ask.refusal.log-unchecked', 'Couldn’t check that log. Reload the page and ask again.'), values);
+      }
+      const chosen = shared ? logs.value.find((l) => l.memoryId === shared.id && l.loc === parsed.value.logLoc) : undefined;
+      if (!chosen) return refuseAsk(409, t('question.ask.refusal.log-gone', 'That log is no longer one of this App’s. Reload the page and ask again.'), values);
+      logId = chosen.id;
+    }
+
+    try {
+      // Gate condition 2: exactly one of logRef and appRef. By App unless the person picked a log from the ambiguous list, and then by
+      // that log's id (found above in the App's own logs), never the App as well. Written out here so the input-key gate reads it.
+      const { title, background } = parsed.value;
+      const input = { title, ...(background !== null ? { background } : {}) };
+      await client.request<unknown, { logRef?: string; appRef?: string; input: typeof input }>(ASK_QUESTION_MUTATION, { ...(logId !== null ? { logRef: logId } : { appRef: params.appId }), input });
+    } catch (e) {
+      const code = extractGqlErrorCode(e);
+      const known = askRefusal(code);
+      if (known && code === 'QUESTION_LOG_AMBIGUOUS') {
+        const [shared, logs] = await Promise.all([readAskMemory(client, params.appId), readAppQuestionLogs(client, params.appId)]);
+        const sharedId = shared && shared !== 'failed' ? shared.id : '';
+        const choices = ambiguousChoices(extractGqlErrorExtensions(e), logs.kind === 'ok' ? logs.value : null, sharedId);
+        return refuseAsk(known.status, known.text, values, { code, choices });
+      }
+      if (known) return refuseAsk(known.status, known.text, values, { code });
+      return refuseAsk(500, extractGqlError(e, t('question.ask.refusal.generic', 'The question could not be asked.'), [], { transport: 'fallback' }), values);
+    }
+    // Back to the view the person was on (as the setup form does, portal#3334): the list now shows the question and its log.
+    throw redirect(303, questionsHref(`/app/apps/${params.appId}/questions`, parseQuestionsFilter(url.searchParams).filter));
+  },
+
   /**
    * Set up the App's question log. The server decides who may (a manager of the memory, or an owner-role member of its App):
    * the portal does not guess, it shows the typed refusal. What it checks itself is that the memory and the deciders are ones the form

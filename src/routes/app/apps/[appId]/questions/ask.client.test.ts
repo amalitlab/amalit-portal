@@ -91,7 +91,7 @@ describe('a refusal, in words, beside the form', () => {
 describe('the ambiguous list', () => {
   const ambiguous = {
     ask: {
-      error: 'This App has question logs, but none named Questions. Choose the log to ask in.', code: 'QUESTION_LOG_AMBIGUOUS',
+      error: 'This App already has other question logs. Choose the one to ask in.', code: 'QUESTION_LOG_AMBIGUOUS',
       values: { title: 'Ship?', background: 'Why' },
       choices: [
         { loc: 'decisions', name: 'Decisions', urn: 'ama:node:acme.com:team:decisions' },
@@ -107,7 +107,8 @@ describe('the ambiguous list', () => {
     expect(radios.map((r) => r.value)).toEqual(['decisions', 'asks']);
     expect(radios.every((r) => r.required)).toBe(true);
     for (const r of radios) expect(m.target.querySelector(`label[for="${r.id}"]`)).not.toBeNull();
-    expect(form.textContent).toContain('ama:node:acme.com:team:decisions');
+    const chips = [...form.querySelectorAll('[data-testid=question-ask-choice] [title]')].map((e) => e.getAttribute('title'));
+    expect(chips).toContain('ama:node:acme.com:team:decisions');
     expect(form.querySelector<HTMLInputElement>('input[name=title]')!.value).toBe('Ship?');
     expect(form.querySelector('button[type=submit]')?.textContent?.trim()).toBe('Ask in this log');
   });
@@ -116,6 +117,7 @@ describe('the ambiguous list', () => {
     const m = await mount(noLog(), ambiguous);
     const choices = [...askForm(m)!.querySelectorAll('[data-testid=question-ask-choice]')];
     expect(choices).toHaveLength(2);
-    expect(choices[1].textContent).not.toContain('ama:');
+    expect(choices[0].querySelector('[title^="ama:"]')).not.toBeNull();
+    expect(choices[1].querySelector('[title^="ama:"]')).toBeNull();
   });
 });

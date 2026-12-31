@@ -1,9 +1,9 @@
 /**
  * portal#3761 — asking the App's first question by App (amalit-server#9706). The pure half: what the form accepts, which of logRef and
- * appRef the ask names (exactly one, gate condition 2), who is offered the form (condition 3) and the ambiguous list (condition 4).
+ * appRef the ask names is pinned on the action (ask.server.test.ts), who is offered the form (condition 3) and the ambiguous list (condition 4).
  */
 import { describe, expect, it } from 'vitest';
-import { ASK_TITLE_MAX, ambiguousChoices, askOffered, askVariables, parseAskForm } from './ask';
+import { ASK_TITLE_MAX, ambiguousChoices, askOffered, parseAskForm } from './ask';
 
 const form = (fields: Record<string, string>) => {
   const f = new FormData();
@@ -44,20 +44,6 @@ describe('parseAskForm', () => {
   });
 });
 
-describe('askVariables names exactly one of logRef and appRef', () => {
-  it('by App when no log was chosen', () => {
-    const v = askVariables('app-1', { title: 'Ship?', background: null, logLoc: null }, null);
-    expect(v).toEqual({ appRef: 'app-1', input: { title: 'Ship?' } });
-    expect(v).not.toHaveProperty('logRef');
-  });
-
-  it('by log when one was chosen, and never the App as well', () => {
-    const v = askVariables('app-1', { title: 'Ship?', background: 'Why', logLoc: 'decisions' }, 'log-9');
-    expect(v).toEqual({ logRef: 'log-9', input: { title: 'Ship?', background: 'Why' } });
-    expect(v).not.toHaveProperty('appRef');
-  });
-});
-
 describe('askOffered: the form is for whoever can write the App’s shared memory', () => {
   const shared = { id: 'm1', urn: 'ama:mem:acme.com:team', name: 'Team' };
   const row = (viewerCanWrite: boolean) => ({ memoryId: 'm1', viewerCanWrite });
@@ -76,6 +62,9 @@ describe('askOffered: the form is for whoever can write the App’s shared memor
   });
   it('offered when the scope could not be read: the server’s refusal is the gate, and says so in words', () => {
     expect(askOffered(shared, null)).toBe(true);
+  });
+  it('offered when the shared memory read failed: a failed read is not “no shared memory”', () => {
+    expect(askOffered('failed', [row(false)])).toBe(true);
   });
 });
 

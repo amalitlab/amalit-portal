@@ -10,7 +10,7 @@ import { chromium } from 'playwright';
 
 // The first import of the harness makes Vite re-optimize dependencies and reload the page; a setup that a reload interrupts starts again.
 const RELOADED = /Execution context was destroyed|navigation/i;
-const VIEWS = ['list', 'empty-no-log', 'setup-single', 'setup-withheld', 'setup-refused', 'empty-no-match', 'failed'];
+const VIEWS = ['list', 'empty-no-log', 'setup-single', 'setup-withheld', 'setup-refused', 'empty-no-match', 'failed', 'ask', 'ask-no-deciders', 'ask-ambiguous'];
 
 async function mountView(page, origin, css, width, view) {
   // Registered once per page, not once per retry.

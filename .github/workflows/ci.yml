@@ -174,6 +174,10 @@ jobs:
       - name: Check pending change unlinked hint layout
         run: pnpm test:pending-change-unlinked-layout
 
+      # portal#2235, portal#3761: the App's Questions page, its setup form and the first-question ask, at 390px and 1280px, light and dark.
+      - name: Check App Questions layout
+        run: pnpm test:questions-layout
+
       # portal#2092: all authoring actions and the lock stay reachable on phones.
       - name: Check Conversation Editor toolbar layout
         run: pnpm test:conversation-toolbar-layout

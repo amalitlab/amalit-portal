@@ -178,6 +178,15 @@ export function questionsNavigation(path: string, filter: QuestionsFilter, count
  * without this the POST lands on `?/createQuestionLog` alone. SvelteKit reads the action name from the first key.
  */
 export function setupActionHref(filter: QuestionsFilter): string {
+  return actionHref('createQuestionLog', filter);
+}
+
+/** portal#3761: the ask form's action, built the same way, so a refused ask re-renders the same view. */
+export function askActionHref(filter: QuestionsFilter): string {
+  return actionHref('askQuestion', filter);
+}
+
+function actionHref(action: string, filter: QuestionsFilter): string {
   const query = questionsHref('', filter).slice(1);
-  return query ? `?/createQuestionLog&${query}` : '?/createQuestionLog';
+  return query ? `?/${action}&${query}` : `?/${action}`;
 }

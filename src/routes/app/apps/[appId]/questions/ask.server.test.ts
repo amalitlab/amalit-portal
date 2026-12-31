@@ -25,19 +25,19 @@ const gqlError = (code: string, extra: Record<string, unknown> = {}) => ({ respo
 const scopeRow = (viewerCanWrite = true) => ({ memoryId: 'm1', memoryUrn: shared.urn, name: 'Team', class: 'app', viewerCanWrite, sources: [{ kind: 'TEAM_SPACE', agentId: null }] });
 const logRow = (over: Record<string, unknown> = {}) => ({ id: 'l1', urn: 'ama:node:acme.com:team:decisions', name: 'Decisions', loc: 'decisions', memoryId: 'm1', prefix: 'D', portalUrl: null, revSeq: 1, defaultDeciders: [], eligibleDeciders: [], ...over });
 
-type Serve = { logs: unknown[]; scope: unknown[]; shared: unknown; askError: unknown; logsError: unknown };
+type Serve = { logs: unknown[]; scope: unknown[]; shared: unknown; askError: unknown; logsError: unknown; sharedError: unknown };
 let s: Serve;
 
 beforeEach(() => {
   request.mockReset();
   vi.spyOn(console, 'warn').mockImplementation(() => {});
-  s = { logs: [], scope: [scopeRow()], shared, askError: null, logsError: null };
+  s = { logs: [], scope: [scopeRow()], shared, askError: null, logsError: null, sharedError: null };
   request.mockImplementation(async (q: string) => {
     if (q === AGENT_TASKS_APP_QUERY) return { app };
     if (q === APP_QUESTIONS_QUERY) return { questions: { total: 0, items: [] } };
     if (q === APP_QUESTION_LOGS_QUERY) { if (s.logsError) throw s.logsError; return { questionLogsPage: { items: s.logs, total: s.logs.length, hasMore: false } }; }
     if (q === APP_MEMORY_SCOPE_QUERY) return { appMemoryScope: { items: s.scope, total: s.scope.length } };
-    if (q === APP_QUESTIONS_SHARED_MEMORY_QUERY) return { app: { id: 'app-1', sharedMemory: s.shared } };
+    if (q === APP_QUESTIONS_SHARED_MEMORY_QUERY) { if (s.sharedError) throw s.sharedError; return { app: { id: 'app-1', sharedMemory: s.shared } }; }
     if (q === TEAM_ROSTER_QUERY) return { teamRoster: { workers: [] } };
     if (q === APP_PEOPLE_QUERY) return { app: { id: 'app-1', members: [] } };
     if (q === ASK_QUESTION_MUTATION) { if (s.askError) throw s.askError; return { askQuestion: { id: 'q1', code: 'Q-1', urn: 'ama:node:acme.com:team:questions:Q-1', portalUrl: null } }; }
@@ -88,6 +88,11 @@ describe('opening the empty page (condition 1)', () => {
     expect((await loadPage()).ask).toBeNull();
   });
 
+  it('offers the ask when the shared memory read failed: a failure is not “no shared memory” (no silent catch)', async () => {
+    s.sharedError = new Error('network');
+    expect((await loadPage()).ask).toEqual({ memory: null });
+  });
+
   it('does not read the shared memory at all once the App has a log', async () => {
     s.logs = [logRow({ loc: 'questions', name: 'Questions' })];
     const data = await loadPage();
@@ -121,6 +126,14 @@ describe('what the ask sends (condition 2)', () => {
     const r = await outcome(ask({ title: 'Ship?', logLoc: 'decisions' }));
     expect(asks()).toHaveLength(0);
     expect(r.returned).toMatchObject({ status: 409, data: { ask: { values: { title: 'Ship?' } } } });
+  });
+
+  it('when the App’s logs cannot be read, says the chosen log could not be checked, not that it is gone, and asks nothing', async () => {
+    s.logsError = new Error('network');
+    const r = await outcome(ask({ title: 'Ship?', logLoc: 'decisions' }));
+    expect(asks()).toHaveLength(0);
+    expect(r.returned).toMatchObject({ status: 503 });
+    expect(r.returned.data.ask.error).toContain('Couldn’t check');
   });
 
   it('refuses an invalid title with the values handed back, and asks nothing', async () => {
