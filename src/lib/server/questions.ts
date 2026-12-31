@@ -34,7 +34,8 @@ export type QuestionNeighbour = { code: string; title: string; href: string };
  * or null when it is answered (or withdrawn) itself; `total` counts them; `prev` / `next` are the nearest open ones before and after
  * it in the log; `advance` is where the page goes once this one is answered: the next open one, else the first.
  * `more` is true when the log holds more questions than the one page read (#3763): then `total` is what the page holds, a floor and not the
- * count, the label says so ("200+"), and Previous / Next / advance reach only the page, never a wrong question.
+ * count, the label says so ("200+"), and Previous / Next / advance reach only the page, never a wrong question. So a question that sits past
+ * the page, or a page whose questions are all answered with more behind it, gets no nav at all (null) rather than a nav that points the wrong way.
  */
 export type QuestionNav = { position: number | null; total: number; more: boolean; prev: QuestionNeighbour | null; next: QuestionNeighbour | null; advance: QuestionNeighbour | null };
 
