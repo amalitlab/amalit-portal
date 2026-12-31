@@ -141,6 +141,7 @@ describe('the asker’s page: actions (condition 2)', () => {
     const out = await actions.withdrawQuestion({ request: form({ ref: 'q1', revision: '2', reason: 'r' }), params: { ref: 'Q7' }, locals: { token: 't' }, url: new URL('http://localhost/app/questions/Q7') } as never);
     expect(out).toMatchObject({ status: 403 });
     expect((out as { data: { error: string } }).data.error).toMatch(/^Only one of this question’s deciders|^Only one of this question's deciders/);
-    expect(JSON.stringify(out)).not.toContain('QUESTION_NOT_DECIDER');
+    // The code rides along for the page's logic; what the person reads is the words.
+    expect((out as { data: { error: string } }).data.error).not.toMatch(/QUESTION_/);
   });
 });
