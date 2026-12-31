@@ -16,7 +16,7 @@ export function questionNavLabel(nav: Pick<QuestionNav, 'position' | 'total' | '
     : t('question.nav.total-open', '{total} unanswered', { total: nav.total });
 }
 
-/** What the plus means, for the label's tooltip: the questions beyond the page were not read, not absent. */
+/** What the plus means: the questions beyond the page were not read, not absent. Shown as a tooltip and read as the label's description. */
 export function questionNavHint(nav: Pick<QuestionNav, 'more'>): string | undefined {
-  return nav.more ? t('question.nav.more-hint', 'There are more questions in this log than are listed here.') : undefined;
+  return nav.more ? t('question.nav.more-hint', 'The real number may be higher than this one.') : undefined;
 }
