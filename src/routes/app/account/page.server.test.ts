@@ -443,3 +443,46 @@ describe('account deleteAccount action: a passkey is asked for (portal#3312, had
     expect(JSON.stringify(result)).not.toContain('deleteConfirmation');
   });
 });
+
+// portal#3766 (amalit-server#9719 / #9724, cor:aut:020:03): with both passkey switches on, a person with no live passkey who deletes
+// their own account on a fresh sign-in is deleted IN the call: `deleteUser` answers `true`, nothing is staged, and nobody is asked to
+// register a passkey. The portal holds no switch and no passkey count, so the action must treat that answer as any direct success.
+describe('account deleteAccount action: the server deletes a person with no passkey in the call (portal#3766)', () => {
+  it('clears the session cookie and goes to /goodbye, with no passkey step in what it throws', async () => {
+    mockRequest.mockResolvedValueOnce({ deleteUser: true });
+    const actions = await importActions();
+    const { ev, cookies } = deleteActionEv({ fields: { confirm: 'DELETE' } });
+    const thrown = await Promise.resolve(actions.deleteAccount(ev)).catch((e: unknown) => e);
+    expect(thrown).toMatchObject({ status: 303, location: '/goodbye' });
+    expect(JSON.stringify(thrown)).not.toContain('deleteConfirmation');
+    expect(JSON.stringify(thrown)).not.toContain('registration');
+    expect(cookies.delete).toHaveBeenCalledTimes(1);
+    expect(cookies.delete).toHaveBeenCalledWith('hadron_token', { path: '/' });
+  });
+
+  it('asks the server once, with no passkey argument, and never reads a passkey or register link first', async () => {
+    mockRequest.mockResolvedValueOnce({ deleteUser: true });
+    const actions = await importActions();
+    const { ev } = deleteActionEv({ fields: { confirm: 'DELETE' } });
+    await Promise.resolve(actions.deleteAccount(ev)).catch(() => {});
+    expect(mockRequest).toHaveBeenCalledTimes(1);
+    expect(mockRequest.mock.calls[0]).toHaveLength(1);
+    expect(String(mockRequest.mock.calls[0][0])).toContain('deleteUser');
+  });
+
+  it('keeps the "Register a passkey first" notice for the refusal that still uses it, so the direct path does not replace it', async () => {
+    mockRequest.mockRejectedValueOnce({ response: { errors: [{ message: 'server words', extensions: { code: 'PASSKEY_REGISTRATION_REQUIRED' } }] }, request: {} });
+    const actions = await importActions();
+    const { ev, cookies } = deleteActionEv({ fields: { confirm: 'DELETE' } });
+    expect(await actions.deleteAccount(ev)).toMatchObject({ deleteConfirmation: { kind: 'registration' } });
+    expect(cookies.delete).not.toHaveBeenCalled();
+  });
+
+  it('a typed confirmation that does not match asks the server nothing', async () => {
+    const actions = await importActions();
+    const { ev, cookies } = deleteActionEv({ fields: { confirm: 'delete me' } });
+    expect(await actions.deleteAccount(ev)).toMatchObject({ status: 400 });
+    expect(mockRequest).not.toHaveBeenCalled();
+    expect(cookies.delete).not.toHaveBeenCalled();
+  });
+});
