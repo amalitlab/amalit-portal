@@ -121,3 +121,30 @@ describe('the ambiguous list', () => {
     expect(choices[1].querySelector('[title^="ama:"]')).toBeNull();
   });
 });
+
+describe('a refusal that comes back after the page changed under the form (QA P3, AT0.20466.10.1.3)', () => {
+  const log = { id: 'l2', urn: 'ama:node:acme.com:team:other-log', name: 'Other log', memoryId: 'm1', prefix: 'O', portalUrl: null, defaultDeciders: [], eligibleDeciders: [], revSeq: 1 };
+  const ambiguous = { ask: { error: 'This App already has other question logs. Choose the one to ask in.', code: 'QUESTION_LOG_AMBIGUOUS', values: { title: 'Ship?', background: 'Why' }, choices: [{ loc: 'other-log', name: 'Other log', urn: log.urn }] } };
+
+  it('a log made after the page opened: the alert, the typed question and the choices still show, beside the logs', async () => {
+    const m = await mount(noLog({ logs: { kind: 'ok', value: [log] }, setup: null, ask: null }), ambiguous);
+    const form = askForm(m)!;
+    expect(form).not.toBeNull();
+    expect(form.closest('section')!.querySelector('[role=alert]')?.textContent).toContain('other question logs');
+    expect(form.querySelector<HTMLInputElement>('input[name=title]')!.value).toBe('Ship?');
+    expect([...form.querySelectorAll<HTMLInputElement>('input[type=radio][name=logLoc]')].map((r) => r.value)).toEqual(['other-log']);
+    expect(m.target.querySelector('[data-testid=question-log]')).not.toBeNull();
+  });
+
+  it('the shared memory gone after the page opened: the refusal still shows, above the setup form', async () => {
+    const m = await mount(noLog({ ask: null }), { ask: { error: 'This App has no shared memory to hold its questions.', code: 'QUESTION_APP_NO_SHARED_MEMORY', values: { title: 'Ship?', background: '' }, choices: null } });
+    expect(askForm(m)!.closest('section')!.querySelector('[role=alert]')?.textContent).toContain('no shared memory');
+    expect(m.target.querySelector('form[data-testid=question-log-setup]')).not.toBeNull();
+  });
+
+  it('with no refusal and no ask offered, there is still no ask form once a log exists', async () => {
+    const m = await mount(noLog({ logs: { kind: 'ok', value: [log] }, setup: null, ask: null }));
+    expect(askForm(m)).toBeNull();
+  });
+});
+

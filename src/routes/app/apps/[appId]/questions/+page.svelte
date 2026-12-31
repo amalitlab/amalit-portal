@@ -149,6 +149,57 @@
   });
 </script>
 
+{#snippet askSection()}
+<section aria-labelledby="questions-ask-title" class="space-y-3 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+  <h2 id="questions-ask-title" class="text-base font-semibold text-zinc-900 dark:text-white">{t('app.questions.ask.title', 'Ask the first question')}</h2>
+  {#if asked?.error}
+    <p role="alert" class="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
+      {asked.error}
+      {#if asked.code === 'QUESTION_NO_DECIDERS'}
+        <!-- The App's own place for its deciders (portal#3756) is not built yet: the App's page, where its managers are. -->
+        <a data-testid="question-ask-deciders" href={appHref} class="font-medium underline">{t('app.questions.ask.open-app', 'Go to the App')}</a>
+      {/if}
+    </p>
+  {/if}
+  {#if data.impersonating}
+    <p class="text-sm text-amber-800 dark:text-amber-300">{t('question.ask.refusal.impersonation', 'Questions cannot be asked while impersonating.')}</p>
+  {:else}
+    <form method="POST" action={askActionHref(filter)} data-testid="question-ask" class="space-y-4">
+      <div class="min-w-0">
+        <label for="questions-ask-question" class="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('app.questions.ask.question', 'Question')}</label>
+        <input id="questions-ask-question" type="text" name="title" required value={asked?.values?.title ?? ''} autocomplete="off"
+          class="w-full min-w-0 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-white" />
+      </div>
+      <div class="min-w-0">
+        <label for="questions-ask-details" class="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('app.questions.ask.details', 'Details')}</label>
+        <textarea id="questions-ask-details" name="background" rows="4" value={asked?.values?.background ?? ''}
+          class="w-full min-w-0 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"></textarea>
+      </div>
+      {#if askChoices}
+        <!-- A choice inside the form, not a list to browse: the server names at most 20 logs, and the person picks one to ask in. -->
+        <fieldset class="min-w-0">
+          <legend class="mb-1 text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('app.questions.ask.log', 'Log')}</legend>
+          <div class="space-y-2">
+            {#each askChoices as c, i (c.loc)}
+              <div data-testid="question-ask-choice" class="flex items-start gap-2">
+                <input id="questions-ask-log-{i}" type="radio" name="logLoc" value={c.loc} required class="mt-0.5 h-4 w-4 shrink-0" />
+                <div class="min-w-0">
+                  <label for="questions-ask-log-{i}" class="[overflow-wrap:anywhere] text-sm text-zinc-900 dark:text-white">{c.name}</label>
+                  {#if c.urn}<div class="mt-1"><Urn value={c.urn} /></div>{/if}
+                </div>
+              </div>
+            {/each}
+          </div>
+        </fieldset>
+      {:else}
+        <p class="text-xs text-zinc-500 dark:text-zinc-400">{t('app.questions.ask.help', 'The first question starts this App’s question log, Questions. The App’s owners decide it, unless a manager of the App has chosen who decides.')}</p>
+      {/if}
+      <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">{askChoices ? t('app.questions.ask.submit-in-log', 'Ask in this log') : t('app.questions.ask.submit', 'Ask')}</button>
+    </form>
+  {/if}
+</section>
+{/snippet}
+
 {#snippet setupBody(setup: NonNullable<PageData['setup']>)}
   {#if form?.createLog?.error}
     <p role="alert" class="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-300">{form.createLog.error}</p>
@@ -296,6 +347,12 @@
     {/if}
   </LiveRegion>
 
+  {#if read?.kind !== 'not-participant' && asked && !ask}
+    <!-- portal#3761 (QA P3): the page changed under the form (a log made, the shared memory gone) and the ask was refused. The loader
+         no longer offers the form, but the refusal, what was typed and any logs to choose from still show, so the person can act. -->
+    {@render askSection()}
+  {/if}
+
   {#if read?.kind !== 'not-participant' && logs.length > 0}
     <!-- The logs this App's agents ask into: each with its URN and who decides. Changing the deciders stays in the CLI. -->
     <div class="space-y-2">
@@ -309,54 +366,7 @@
       <p class="text-xs text-zinc-500 dark:text-zinc-400">{changeDecidersParts[0]}<code class="font-mono">amalit question log set-deciders</code>{changeDecidersParts[1] ?? ''}</p>
     </div>
   {:else if read?.kind !== 'not-participant' && ask}
-    <section aria-labelledby="questions-ask-title" class="space-y-3 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
-      <h2 id="questions-ask-title" class="text-base font-semibold text-zinc-900 dark:text-white">{t('app.questions.ask.title', 'Ask the first question')}</h2>
-      {#if asked?.error}
-        <p role="alert" class="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
-          {asked.error}
-          {#if asked.code === 'QUESTION_NO_DECIDERS'}
-            <!-- The App's own place for its deciders (portal#3756) is not built yet: the App's page, where its managers are. -->
-            <a data-testid="question-ask-deciders" href={appHref} class="font-medium underline">{t('app.questions.ask.open-app', 'Go to the App')}</a>
-          {/if}
-        </p>
-      {/if}
-      {#if data.impersonating}
-        <p class="text-sm text-amber-800 dark:text-amber-300">{t('question.ask.refusal.impersonation', 'Questions cannot be asked while impersonating.')}</p>
-      {:else}
-        <form method="POST" action={askActionHref(filter)} data-testid="question-ask" class="space-y-4">
-          <div class="min-w-0">
-            <label for="questions-ask-question" class="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('app.questions.ask.question', 'Question')}</label>
-            <input id="questions-ask-question" type="text" name="title" required value={asked?.values?.title ?? ''} autocomplete="off"
-              class="w-full min-w-0 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-white" />
-          </div>
-          <div class="min-w-0">
-            <label for="questions-ask-details" class="mb-1 block text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('app.questions.ask.details', 'Details')}</label>
-            <textarea id="questions-ask-details" name="background" rows="4" value={asked?.values?.background ?? ''}
-              class="w-full min-w-0 rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm dark:border-zinc-700 dark:bg-zinc-900 dark:text-white"></textarea>
-          </div>
-          {#if askChoices}
-            <!-- A choice inside the form, not a list to browse: the server names at most 20 logs, and the person picks one to ask in. -->
-            <fieldset class="min-w-0">
-              <legend class="mb-1 text-sm font-medium text-zinc-700 dark:text-zinc-300">{t('app.questions.ask.log', 'Log')}</legend>
-              <div class="space-y-2">
-                {#each askChoices as c, i (c.loc)}
-                  <div data-testid="question-ask-choice" class="flex items-start gap-2">
-                    <input id="questions-ask-log-{i}" type="radio" name="logLoc" value={c.loc} required class="mt-0.5 h-4 w-4 shrink-0" />
-                    <div class="min-w-0">
-                      <label for="questions-ask-log-{i}" class="[overflow-wrap:anywhere] text-sm text-zinc-900 dark:text-white">{c.name}</label>
-                      {#if c.urn}<div class="mt-1"><Urn value={c.urn} /></div>{/if}
-                    </div>
-                  </div>
-                {/each}
-              </div>
-            </fieldset>
-          {:else}
-            <p class="text-xs text-zinc-500 dark:text-zinc-400">{t('app.questions.ask.help', 'The first question starts this App’s question log, Questions. The App’s owners decide it, unless a manager of the App has chosen who decides.')}</p>
-          {/if}
-          <button type="submit" class="rounded-lg bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">{askChoices ? t('app.questions.ask.submit-in-log', 'Ask in this log') : t('app.questions.ask.submit', 'Ask')}</button>
-        </form>
-      {/if}
-    </section>
+    {@render askSection()}
     {#if setup}
       <!-- Setting the log up by hand stays: another memory, other deciders. Open when its own action just answered. -->
       <details data-testid="question-log-setup-fold" open={form?.createLog ? true : undefined} class="rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
