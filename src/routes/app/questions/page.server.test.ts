@@ -6,7 +6,7 @@ const request = vi.fn();
 vi.mock('$lib/server/api', () => ({ gqlClient: () => ({ request }) }));
 beforeEach(() => { request.mockReset(); vi.spyOn(console, 'warn').mockImplementation(() => {}); });
 
-const ev = (locals: Record<string, unknown> = { token: 't', user: { id: 'u1' } }) => ({ locals, url: new URL('http://localhost/app/questions') }) as never;
+const ev = (locals: Record<string, unknown> = { token: 't', user: { id: 'u1' } }, search = '') => ({ locals, url: new URL(`http://localhost/app/questions${search}`) }) as never;
 
 describe('/app/questions loader', () => {
   it('reads the awaiting questions as the signed-in caller and nothing else', async () => {
@@ -14,8 +14,22 @@ describe('/app/questions loader', () => {
     const { load } = await import('./+page.server');
     const data = (await load(ev())) as unknown as { waiting: unknown; impersonating: string | null };
     expect(request.mock.calls.map((c) => c[0])).toEqual([WAITING_QUESTIONS_QUERY]);
-    expect(data.waiting).toEqual({ kind: 'ok', items: [], total: 0 });
+    expect(data.waiting).toEqual({ kind: 'ok', items: [], total: 0, assignedToOthers: 0 });
     expect(data.impersonating).toBeNull();
+  });
+  it('?others=1 reads the questions assigned to someone else, and says so to the page (#3756)', async () => {
+    request.mockResolvedValue({ questions: { total: 2, assignedToOthers: 2, items: [] } });
+    const { load } = await import('./+page.server');
+    const data = (await load(ev(undefined, '?others=1'))) as unknown as { others: boolean };
+    expect(request.mock.calls[0][1]).toMatchObject({ assignedToOthers: true });
+    expect(data.others).toBe(true);
+  });
+  it('without ?others the list is the narrower awaiting-me one and sends no assignedToOthers (#3756)', async () => {
+    request.mockResolvedValue({ questions: { total: 0, assignedToOthers: 3, items: [] } });
+    const { load } = await import('./+page.server');
+    const data = (await load(ev())) as unknown as { others: boolean };
+    expect(request.mock.calls[0][1]).not.toHaveProperty('assignedToOthers');
+    expect(data.others).toBe(false);
   });
   it('signals an impersonated session so the page can say why the list is empty', async () => {
     request.mockResolvedValue({ questions: { total: 0, items: [] }, me: { name: 'Bob', handle: null } });

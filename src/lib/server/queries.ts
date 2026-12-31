@@ -7176,13 +7176,16 @@ export const WITHDRAW_QUESTION_MUTATION = /* GraphQL */ `
  * portal#3091: the OPEN questions the caller decides, across every memory they can read (`awaitingMe`; the server
  * returns nothing to an impersonated session). The card's fields, plus the memory's App, which the card does not carry:
  * `appId` says whether the memory belongs to one at all, `app` is null when the caller may not read that App.
+ * portal#3756 (amalit-server#9655): `awaitingMe` leaves out a question whose effective assignee is someone else and counts
+ * it in `assignedToOthers`; `assignedToOthers: true` lists those instead.
  * hrn:node:hadronmemory.com:specs:cor:dmo:140:09.
  */
 export const WAITING_QUESTIONS_QUERY = /* GraphQL */ `
   ${QUESTION_CARD_FIELDS}
-  query WaitingQuestions($limit: Int, $sort: QuestionSort) {
-    questions(awaitingMe: true, limit: $limit, sort: $sort) {
+  query WaitingQuestions($limit: Int, $sort: QuestionSort, $assignedToOthers: Boolean) {
+    questions(awaitingMe: true, assignedToOthers: $assignedToOthers, limit: $limit, sort: $sort) {
       total
+      assignedToOthers
       items {
         ...QuestionCardFields
         node { memory { id appId app { id name urn } } }
