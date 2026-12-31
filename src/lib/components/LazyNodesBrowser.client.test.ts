@@ -1147,12 +1147,14 @@ describe('saved views on the Nodes tab (#2705)', () => {
     const m = await mountAs('u1'); // no stored view: the plain first read
     await click(q(m, 'nodes-type-info') as unknown as HTMLButtonElement);
     expect(fetched).toEqual(['page?offset=0', 'page?offset=0&type=info']);
-    const prompt = vi.spyOn(window, 'prompt').mockReturnValue('My weekly');
-    try {
-      await click(btn(m, /^\+ New view$/));
-    } finally {
-      prompt.mockRestore(); // on failure too — a leaked spy poisons every later test
-    }
+    await click(btn(m, /^\+ New view$/));
+    // The name goes in the strip's inline field (Holger, 2026-12-30: window.prompt can be suppressed).
+    const nameInput = m.target.querySelector<HTMLInputElement>('[data-testid="view-name-form"] input')!;
+    nameInput.value = 'My weekly';
+    nameInput.dispatchEvent(new Event('input', { bubbles: true }));
+    await wait(5);
+    flushSync();
+    await click(m.target.querySelector<HTMLButtonElement>('[data-testid="view-name-form"] button[type="submit"]') ?? undefined);
     expect(text(m)).toContain('My weekly'); // the strip adopted it live
     const records = JSON.parse(window.localStorage.getItem(viewRecordsKey(nodesListKey('u1', MEM))) ?? '[]') as Array<{ name: string; view: { columnFilters: Array<{ id: string; value: unknown }> } }>;
     expect(records).toHaveLength(1);

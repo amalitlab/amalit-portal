@@ -18,6 +18,7 @@ export const savedViewsStrings = {
   saveAs: (): string => t('saved-views.action.save-as', 'Save as…'),
   saveCurrentAs: (): string => t('saved-views.action.save-current-as', 'Save current view as…'),
   reset: (): string => t('saved-views.action.reset', 'Reset'),
+  cancel: (): string => t('saved-views.action.cancel', 'Cancel'),
   rename: (): string => t('saved-views.action.rename', 'Rename'),
   remove: (): string => t('saved-views.action.delete', 'Delete'),
   setDefault: (): string => t('saved-views.action.set-default', 'Set as default'),

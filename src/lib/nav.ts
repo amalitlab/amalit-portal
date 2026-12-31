@@ -4,6 +4,8 @@ export interface NavItem {
   href: string;
   label: string;
   match: 'exact' | 'prefix';
+  /** More path prefixes (with the same '/'-boundary rule) under which the item is current. */
+  alsoPrefix?: string[];
 }
 
 /**
@@ -16,7 +18,7 @@ export interface NavItem {
  * #627 removes the personal org). Task Nodes and App Runs need an active org;
  * Agents and Apps only show for non-consumer (org) members.
  *
- * Order: Dashboard, Search, Memories…, [Agents, Apps, App Runs], Task Nodes,
+ * Order: Dashboard, Search, Memories, [Agents, Apps, App Runs], Task Nodes,
  * Files. App Runs stays immediately after Apps — it is that section's tail, not
  * a sibling — and Task Nodes + Files sit below the whole Apps group.
  *
@@ -49,15 +51,15 @@ export function buildNavItems(data: {
   items.push({ href: '/app/search', label: t('app.nav.search', 'Search'), match: 'prefix' });
   // Marketplace hidden for now (2026-07-24 maintainer request).
 
-  // Org members get their org's memories grid ("Memories"). EVERYONE also gets
-  // "My memories" → the org-less surface listing the personal (user-owned)
-  // memories they own directly — so an org member's personal memories aren't
-  // stranded (they used to have no route; /app/memories redirected them to the
-  // org grid). Consumers/org-less users have only "My memories" (no org grid).
+  // One "Memories" item (Holger, 2026-12-30: "My memories" moved into Memories). An org member's is the org grid, which
+  // now also lists their own org-less memories (Personal) and the ones shared with them; it stays lit on a memory's own
+  // pages (/app/memories/<id>/…), where "My memories" used to light up. Everyone else (consumers, and a user with no
+  // active org) gets the org-less /app/memories surface under the same name.
   if (activeOrgId && !isConsumerMode) {
-    items.push({ href: `/app/orgs/${activeOrgId}/memories`, label: t('app.nav.memories', 'Memories'), match: 'prefix' });
+    items.push({ href: `/app/orgs/${activeOrgId}/memories`, label: t('app.nav.memories', 'Memories'), match: 'prefix', alsoPrefix: ['/app/memories'] });
+  } else {
+    items.push({ href: '/app/memories', label: t('app.nav.memories', 'Memories'), match: 'prefix' });
   }
-  items.push({ href: '/app/memories', label: t('app.nav.my-memories', 'My memories'), match: 'prefix' });
   // portal#3091: the questions waiting on the caller, across Apps. No count badge: it would cost a read on every page.
   items.push({ href: '/app/questions', label: t('app.nav.waiting-on-me', 'Waiting on me'), match: 'prefix' });
 

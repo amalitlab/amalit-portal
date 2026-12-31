@@ -99,7 +99,7 @@ describe('text on filled chips and buttons (#3160 rows 1, 2, 3, 5, 12)', () => {
   // Measured 4.496:1 on all three real routes, a rounding step under the bar.
   it('row 10: the PUBLIC, Agent and completed-run chips', () => {
     const chips = [
-      site('src/routes/app/orgs/[id]/memories/+page.svelte', /row\.badge === 'PUBLIC'\s*\n\s*\? '([^']+)'/),
+      site('src/routes/app/orgs/[id]/memories/+page.svelte', /m\.visibility === 'PUBLIC' \? '([^']+)'/),
       site('src/routes/app/search/+page.svelte', /agent: \{ label: 'Agent', cls: '([^']+)'/),
       statusChipClass('COMPLETED'),
     ];

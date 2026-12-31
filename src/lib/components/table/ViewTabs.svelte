@@ -4,7 +4,7 @@
   // tab carries a ▾ menu (rename/duplicate/set-default/delete) rendered as a
   // fixed-position popover so it isn't clipped by the strip's overflow; Save /
   // Reset surface as prominent buttons when the view is modified.
-  import { onMount, untrack } from 'svelte';
+  import { onMount, tick, untrack } from 'svelte';
   import { consumeEscapeAtDialog, dialogEscapeFallback } from '$lib/a11y/dialog-escape';
   import type { PortalTable } from '$lib/table/features';
   import type { RowData } from '@tanstack/table-core';
@@ -106,17 +106,55 @@
     };
   });
 
-  function promptNewView() {
-    const name = window.prompt(s.namePrompt());
-    if (name && name.trim()) run(ctrl.saveAs(name));
+  // Naming a view happens in an inline field, not window.prompt() (Holger, 2026-12-30: "+ New view" did not respond).
+  // A browser may suppress native dialogs: an embedded one (Orca's), one that offered "prevent this page from creating
+  // more dialogs", a sandboxed frame. prompt() then returns null at once and the click does nothing at all.
+  let naming = $state<{ mode: 'new' } | { mode: 'rename'; id: string } | null>(null);
+  let nameValue = $state('');
+  let nameInput = $state<HTMLInputElement>();
+  let newViewButton = $state<HTMLButtonElement>();
+
+  async function startNaming(next: { mode: 'new' } | { mode: 'rename'; id: string }, initial: string) {
+    naming = next;
+    nameValue = initial;
+    await tick();
+    nameInput?.focus();
+    nameInput?.select();
+  }
+
+  function startNewView() {
+    void startNaming({ mode: 'new' }, '');
   }
 
   function renameActive() {
     menuOpen = false;
     const a = ctrl.activeView;
     if (!a) return;
-    const name = window.prompt(s.renamePrompt(), a.name);
-    if (name && name.trim()) run(ctrl.rename(a.id, name));
+    void startNaming({ mode: 'rename', id: a.id }, a.name);
+  }
+
+  async function endNaming() {
+    naming = null;
+    nameValue = '';
+    await tick();
+    newViewButton?.focus();
+  }
+
+  function submitName(e: SubmitEvent) {
+    e.preventDefault();
+    const name = nameValue.trim();
+    if (!naming || !name) return;
+    const current = naming;
+    void endNaming();
+    run(current.mode === 'new' ? ctrl.saveAs(name) : ctrl.rename(current.id, name));
+  }
+
+  function nameKeydown(e: KeyboardEvent) {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      void endNaming();
+    }
   }
 
   function deleteActive() {
@@ -189,11 +227,31 @@
       class="shrink-0 rounded-md bg-indigo-600 px-3 py-1 text-sm font-medium text-white hover:bg-indigo-700">{s.save()}</button>
   {/if}
 
-  <button
-    type="button"
-    onclick={promptNewView}
-    class="shrink-0 rounded-md px-3 py-1.5 text-sm font-medium text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
-  >{s.newView()}</button>
+  {#if naming}
+    <form data-testid="view-name-form" class="flex shrink-0 items-center gap-2" onsubmit={submitName}>
+      <input
+        bind:this={nameInput}
+        bind:value={nameValue}
+        onkeydown={nameKeydown}
+        type="text"
+        aria-label={naming.mode === 'new' ? s.namePrompt() : s.renamePrompt()}
+        placeholder={s.namePrompt()}
+        maxlength="80"
+        class="w-44 rounded-md border border-zinc-300 bg-white px-2.5 py-1 text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400"
+      />
+      <button type="submit" disabled={!nameValue.trim()}
+        class="rounded-md bg-indigo-600 px-3 py-1 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50">{s.save()}</button>
+      <button type="button" onclick={() => void endNaming()}
+        class="rounded-md px-2 py-1 text-sm text-zinc-500 hover:text-zinc-700 dark:text-zinc-400 dark:hover:text-zinc-200">{s.cancel()}</button>
+    </form>
+  {:else}
+    <button
+      bind:this={newViewButton}
+      type="button"
+      onclick={startNewView}
+      class="shrink-0 rounded-md px-3 py-1.5 text-sm font-medium text-zinc-500 hover:bg-zinc-100 hover:text-zinc-700 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-200"
+    >{s.newView()}</button>
+  {/if}
 
   {#if error}
     <span class="shrink-0 text-xs text-red-600 dark:text-red-400">{error}</span>

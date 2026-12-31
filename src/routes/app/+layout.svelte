@@ -8,7 +8,7 @@
   import OrgSwitcher from '$lib/components/OrgSwitcher.svelte';
   import ImpersonationBanner from '$lib/components/ImpersonationBanner.svelte';
   import { impersonationName } from '$lib/impersonation-label';
-  import { buildNavItems } from '$lib/nav';
+  import { buildNavItems, type NavItem } from '$lib/nav';
   import { APP_SHELL_ROW, APP_SHELL_CONTENT, appShellNavClass } from '$lib/layout/app-shell';
   let { data, children }: { data: LayoutData; children: import('svelte').Snippet } = $props();
 
@@ -31,13 +31,14 @@
   // surfaces under the "Signed in as" block instead. The org switcher
   // (US2) is added in a follow-up component mount.
 
-  function isActive(href: string, match: 'exact' | 'prefix', pathname: string): boolean {
+  function isActive(item: NavItem, pathname: string): boolean {
+    const { href, match } = item;
     if (match === 'exact') {
       return pathname === href || pathname === href + '/';
     }
     // Use '/'-boundary prefix match so `/app/orgs/1` doesn't claim
     // `/app/orgs/10` as a sub-path. Per gemini-code-assist review on #210.
-    return pathname === href || pathname.startsWith(href + '/');
+    return [href, ...(item.alsoPrefix ?? [])].some((p) => pathname === p || pathname.startsWith(p + '/'));
   }
 
   // #740: three states, not two. `null` means "nobody has chosen — follow the
@@ -64,8 +65,8 @@
      saw a single pixel. -->
 <div class={APP_SHELL_ROW}>
   <!-- Sidebar — the shared frame (Holger, 2026-12-30): the top bar sticks (root layout, `--nav-h` is its measured height) and the
-       sidebar sticks directly below it, as tall as the window less the bar and half a rem at the bottom, so its account block
-       sits just above the window's bottom edge at every scroll position. This replaces the old `100dvh - 8rem` sizing, which
+       sidebar sticks directly below it, as tall as the window less the bar, so it reaches the window's bottom edge (Holger, 2026-12-30) and its account block
+       sits on it at every scroll position. This replaces the old `100dvh - 8rem` sizing, which
        had to guess the bar's height and left a gap that grew once the page scrolled (#231/#245/#264). The nav scrolls inside
        (`flex-1 min-h-0 overflow-y-auto`); the account block stays pinned (`shrink-0`). `dvh` tracks the visible viewport (mobile
        UI bars); the `vh` line is the fallback. -->
@@ -75,7 +76,7 @@
          Square, flush with the window's left edge (Holger, 2026-12-30). -->
     <aside
       class={appShellNavClass(menuOpen)}
-      style="height: calc(100vh - var(--nav-h, 3.5625rem) - 0.5rem); height: calc(100dvh - var(--nav-h, 3.5625rem) - 0.5rem);"
+      style="height: calc(100vh - var(--nav-h, 3.5625rem)); height: calc(100dvh - var(--nav-h, 3.5625rem));"
     >
      <div class="dark flex min-h-0 flex-1 flex-col bg-zinc-900 p-3 text-zinc-300 shadow-lg [html.dark_&]:bg-zinc-800 [html.dark_&]:ring-1 [html.dark_&]:ring-white/10">
       <div class="mb-3 flex items-center justify-end shrink-0">
@@ -88,9 +89,9 @@
       {#each navItems as item}
         <a
           href={item.href}
-          aria-current={isActive(item.href, item.match, $page.url.pathname) ? 'page' : undefined}
+          aria-current={isActive(item, $page.url.pathname) ? 'page' : undefined}
           class="rounded-lg px-3 py-2 text-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400
-            {isActive(item.href, item.match, $page.url.pathname)
+            {isActive(item, $page.url.pathname)
               ? 'bg-gradient-to-r from-indigo-500 to-sky-500 font-medium text-white shadow-md shadow-indigo-950/40'
               : 'text-zinc-300 hover:bg-white/10 hover:text-white'}"
         >

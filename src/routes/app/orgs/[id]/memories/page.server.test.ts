@@ -20,6 +20,8 @@ import {
   MEMORIES_QUERY,
   CREATE_MEMORY_SUBSCRIPTION_MUTATION,
   SYNC_MEMORY_MUTATION,
+  PERSONAL_MEMORIES_QUERY,
+  SHARED_MEMORIES_QUERY,
 } from '$lib/server/queries';
 
 const mockRequest = vi.fn();
@@ -31,8 +33,23 @@ vi.mock('$lib/server/guards', () => ({
   requireNonConsumer: vi.fn().mockResolvedValue(undefined),
 }));
 
+// Holger, 2026-12-30: "My memories" moved into this page, so the loader also reads the caller's own org-less memories
+// (`ownedByMe`) and the ones shared with them. Every mock router answers those two reads from here; a test sets them.
+let ownedRows: unknown[] = [];
+let sharedRows: unknown[] | Error = [];
+function personalReads(query: string): unknown {
+  if (query === PERSONAL_MEMORIES_QUERY) return { memories: { items: ownedRows, total: ownedRows.length } };
+  if (query === SHARED_MEMORIES_QUERY) {
+    if (sharedRows instanceof Error) throw sharedRows;
+    return { memories: { items: sharedRows, total: sharedRows.length } };
+  }
+  return undefined;
+}
+
 beforeEach(() => {
   mockRequest.mockReset();
+  ownedRows = [];
+  sharedRows = [];
 });
 
 async function importLoad() {
@@ -111,6 +128,8 @@ function routeMock(
       return { memories: { items: publicMemories, total: publicMemories.length } };
     }
     if (query === MEMORIES_QUERY) return { memories: { items: myMemories, total: myMemories.length } };
+    const personal = personalReads(query);
+    if (personal) return personal;
     throw new Error('Unexpected query');
   });
 }
@@ -137,6 +156,8 @@ describe('memories-list load() — personalMemories (spec 034)', () => {
       if (query === ORG_SYSTEM_MEMORIES_QUERY) return { memories: { items: [], total: 0 } };
       if (query === PUBLIC_MEMORIES_QUERY) return { memories: { items: [], total: 0 } };
       if (query === MEMORIES_QUERY) throw new Error('boom');
+      const personal = personalReads(query);
+      if (personal) return personal;
       throw new Error('Unexpected query');
     });
     const load = await importLoad();
@@ -259,6 +280,8 @@ describe('memories-list load() — system rows stay inside this org (#2140)', ()
       if (query === ORG_SYSTEM_MEMORIES_QUERY) throw new Error('boom');
       if (query === PUBLIC_MEMORIES_QUERY) return { memories: { items: [], total: 0 } };
       if (query === MEMORIES_QUERY) return { memories: { items: [], total: 0 } };
+      const personal = personalReads(query);
+      if (personal) return personal;
       throw new Error('Unexpected query');
     });
     const load = await importLoad();
@@ -356,6 +379,8 @@ describe('memories-list load() — degraded reads log (portal#2175)', () => {
       if (query === OWN_SYSTEM_MEMORY_IDS_QUERY) return { memories: { items: [], total: 0 } };
       if (query === PUBLIC_MEMORIES_QUERY) return { memories: { items: [], total: 0 } };
       if (query === MEMORIES_QUERY) throw new Error('boom');
+      const personal = personalReads(query);
+      if (personal) return personal;
       throw new Error('Unexpected query');
     });
     const load = await importLoad();
@@ -397,6 +422,8 @@ describe('memories-list load() — degraded reads log (portal#2175)', () => {
           { status: 200, body: '{}', headers: new Headers(), errors: [new GraphQLError('nope')] },
           { query: 'query Fixture { __typename }' },
         );
+      const personal = personalReads(query);
+      if (personal) return personal;
       throw new Error('Unexpected query');
     });
     const load = await importLoad();
@@ -436,6 +463,8 @@ describe('memories-list load() — degraded reads log (portal#2175)', () => {
         if (query === OWN_SYSTEM_MEMORY_IDS_QUERY) return { memories: { items: [], total: 0 } };
         if (query === PUBLIC_MEMORIES_QUERY) return { memories: { items: [], total: 0 } };
         if (query === MEMORIES_QUERY) throw thrown;
+        const personal = personalReads(query);
+        if (personal) return personal;
         throw new Error('Unexpected query');
       });
       const load = await importLoad();
@@ -457,6 +486,8 @@ describe('memories-list load() — degraded reads log (portal#2175)', () => {
       if (query === OWN_SYSTEM_MEMORY_IDS_QUERY) throw new Error('ownership read down');
       if (query === PUBLIC_MEMORIES_QUERY) return { memories: { items: [], total: 0 } };
       if (query === MEMORIES_QUERY) return { memories: { items: [], total: 0 } };
+      const personal = personalReads(query);
+      if (personal) return personal;
       throw new Error('Unexpected query');
     });
     const load = await importLoad();
@@ -484,6 +515,8 @@ describe('memories-list load() — degraded reads log (portal#2175)', () => {
       if (query === OWN_SYSTEM_MEMORY_IDS_QUERY) return { memories: { items: [], total: 0 } };
       if (query === PUBLIC_MEMORIES_QUERY) return { memories: { items: [], total: 0 } };
       if (query === MEMORIES_QUERY) return { memories: { items: [], total: 0 } };
+      const personal = personalReads(query);
+      if (personal) return personal;
       throw new Error('Unexpected query');
     });
     const load = await importLoad();
@@ -514,6 +547,8 @@ describe('memories-list load() — degraded reads log (portal#2175)', () => {
       if (query === OWN_SYSTEM_MEMORY_IDS_QUERY) throw coded;
       if (query === PUBLIC_MEMORIES_QUERY) throw coded;
       if (query === MEMORIES_QUERY) throw coded;
+      const personal = personalReads(query);
+      if (personal) return personal;
       throw new Error('Unexpected query');
     });
     const load = await importLoad();
@@ -542,6 +577,93 @@ describe('memories-list load() — degraded reads log (portal#2175)', () => {
     const logged = JSON.stringify(warn.mock.calls);
     expect(logged).not.toContain('test-token');
     expect(logged).not.toContain('rejected');
+  });
+});
+
+describe('memories-list load() — "My memories" moved in (Holger, 2026-12-30)', () => {
+  type Lists = {
+    personalMemories: { id: string }[];
+    personalMemoriesDegraded: boolean;
+    sharedMemories: { id: string }[];
+    sharedMemoriesDegraded: boolean;
+    systemMemoriesDegraded: boolean;
+  };
+  const ids = (rows: { id: string }[]) => rows.map((r) => r.id);
+
+  it('the caller\'s own org-less memories join Personal, whatever their class, each listed once', async () => {
+    const diary = { id: 'p-diary', name: 'Diary', class: 'private', userId: 'u1', organizationId: 'org-1' };
+    const flow = { id: 'flow-lab', name: 'flow-lab-system', class: 'system', organizationId: null, appId: null, userId: null };
+    ownedRows = [
+      { id: 'k-notes', name: 'Notes', class: 'knowledge', organizationId: null, userId: null },
+      // Also reached through the own-system read: it lists once.
+      flow,
+    ];
+    routeMock([diary], [], undefined, [flow], ['flow-lab']);
+    const load = await importLoad();
+    const r = (await load(ev())) as unknown as Lists;
+    expect(ids(r.personalMemories)).toEqual(['p-diary', 'flow-lab', 'k-notes']);
+    expect(r.personalMemoriesDegraded).toBe(false);
+  });
+
+  it('a failed owned read flags Personal, never another list, and keeps the rows the other reads found', async () => {
+    const diary = { id: 'p-diary', name: 'Diary', class: 'private', userId: 'u1', organizationId: 'org-1' };
+    routeMock([diary]);
+    const base = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation(async (query: string, vars: unknown) => {
+      if (query === PERSONAL_MEMORIES_QUERY) throw new Error('boom');
+      return base(query, vars);
+    });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const load = await importLoad();
+      const r = (await load(ev())) as unknown as Lists;
+      expect(ids(r.personalMemories)).toEqual(['p-diary']);
+      expect(r.personalMemoriesDegraded).toBe(true);
+      expect(r.sharedMemoriesDegraded).toBe(false);
+      expect(r.systemMemoriesDegraded).toBe(false);
+      expect(warn).toHaveBeenCalledWith('[org-memories] owned memories read failed for org-1 (Error); rows hidden, fail-closed');
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('the memories shared with the caller come back for the Shared with me tab', async () => {
+    sharedRows = [
+      { id: 'sh1', name: 'Team notes', urn: 'ama:mem:x:team-notes', class: 'knowledge', myShare: { role: 'reader', grantor: { id: 'u2', handle: 'bo', name: null } } },
+    ];
+    routeMock([]);
+    const load = await importLoad();
+    const r = (await load(ev())) as unknown as Lists;
+    expect(ids(r.sharedMemories)).toEqual(['sh1']);
+    expect(r.sharedMemoriesDegraded).toBe(false);
+  });
+
+  it('a failed shared read flags only the Shared with me tab', async () => {
+    sharedRows = new Error('boom');
+    routeMock([]);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    try {
+      const load = await importLoad();
+      const r = (await load(ev())) as unknown as Lists;
+      expect(r.sharedMemories).toEqual([]);
+      expect(r.sharedMemoriesDegraded).toBe(true);
+      expect(r.personalMemoriesDegraded).toBe(false);
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it('honors ?tab=shared', async () => {
+    routeMock([]);
+    const load = await importLoad();
+    const r = (await load(ev({ tab: 'shared' }))) as unknown as { initialTab: string };
+    expect(r.initialTab).toBe('shared');
+  });
+
+  it('carries the Leave action the /app/memories page uses', async () => {
+    const page = await import('./+page.server');
+    const shared = await import('$lib/server/leave-share');
+    expect(page.actions.leaveShare).toBe(shared.leaveShareAction);
   });
 });
 

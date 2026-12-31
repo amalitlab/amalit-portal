@@ -31,6 +31,8 @@ import {
 } from './schema';
 import { gitFailureMessage } from '$lib/sync-error';
 import { limitRefusal } from '$lib/server/limit-refusal';
+import { fetchOwnedMemories, fetchSharedMemories, type SharedMemory } from '$lib/server/personal-memories';
+import { leaveShareAction } from '$lib/server/leave-share';
 
 type DeleteOrgMemoryForm = Infer<typeof deleteOrgMemorySchema, 'zod4'>;
 type OrgMemorySubscribeForm = Infer<typeof orgMemorySubscribeSchema, 'zod4'>;
@@ -66,12 +68,13 @@ const unsubscribeOrgMemoryFormAdapter = zod4(unsubscribeOrgMemorySchema);
 // The tracker is created PER LOAD, inside load(): the flags are request state,
 // and a module-level object would leak one request's degradation into a
 // concurrently running healthy load (SvelteKit runs loads concurrently).
-type DegradedReads = { systemMemories: boolean; personalMemories: boolean; availableMemories: boolean };
+type DegradedReads = { systemMemories: boolean; personalMemories: boolean; availableMemories: boolean; sharedMemories: boolean };
 function degradedReadsTracker() {
   const state: DegradedReads = {
     systemMemories: false,
     personalMemories: false,
     availableMemories: false,
+    sharedMemories: false,
   };
   const degradedRead = <T,>(orgId: string, what: string, fallback: T, feeds: (keyof DegradedReads)[]) =>
     (e: unknown): T => {
@@ -126,7 +129,7 @@ export const load: PageServerLoad = async ({ params, locals, parent, url }) => {
   ]);
   const org = { ...orgScalars, memories: orgMemories ?? [], subscriptions: orgSubscriptions ?? [] };
   const { degradedRead, state: degradedReads } = degradedReadsTracker();
-  const [systemRows, ownSystemIds, publicMemories, myMemories] = await Promise.all([
+  const [systemRows, ownSystemIds, publicMemories, myMemories, ownedMemories, sharedMemories] = await Promise.all([
     // Feeds systemMemories AND personalMemories (ownSystemMemories below is
     // cut from systemRows), so its failure degrades both tabs.
     fetchAllItems<Memory>(client, ORG_SYSTEM_MEMORIES_QUERY, 'memories', { orgRef: params.id })
@@ -141,6 +144,13 @@ export const load: PageServerLoad = async ({ params, locals, parent, url }) => {
       .catch(degradedRead(params.id, 'public memories', [] as Memory[], ['availableMemories'])),
     fetchAllItems<Memory>(client, MEMORIES_QUERY, 'memories')
       .catch(degradedRead(params.id, 'my memories', [] as Memory[], ['personalMemories'])),
+    // Holger, 2026-12-30: "My memories" moved into this page. Its two lists come with it: the caller's own org-less
+    // memories (`ownedByMe`, any class) join the Personal tab, and the memories other users shared with the caller get
+    // the "Shared with me" tab. Under impersonation the server answers both empty by design (#871).
+    fetchOwnedMemories(locals.token)
+      .catch(degradedRead(params.id, 'owned memories', [] as Memory[], ['personalMemories'])),
+    fetchSharedMemories(locals.token)
+      .catch(degradedRead(params.id, 'shared memories', [] as SharedMemory[], ['sharedMemories'])),
   ]);
   // Exclude memories already owned or subscribed to by this org
   const ownedIds = new Set((org.memories ?? []).map((m) => m.id));
@@ -186,14 +196,15 @@ export const load: PageServerLoad = async ({ params, locals, parent, url }) => {
       m.userId === locals.user.id &&
       (m.class === 'personal' || m.class === 'private'),
   );
-  const seen = new Set(ownPrivate.map((m) => m.id));
-  const personalMemories = ownPrivate.concat(ownSystemMemories.filter((m) => !seen.has(m.id)));
+  // The caller's own org-less memories (`ownedByMe`) follow, deduped the same way: an org-less system memory of theirs
+  // can arrive through both reads.
+  const personalMemories = uniqueById([...ownPrivate, ...ownSystemMemories, ...ownedMemories]);
   // #555/#556: the create flow deep-links back with ?tab= so a just-created
   // personal memory lands on the tab that actually shows it. Validate against
   // the known tabs; anything else falls back to the org grid.
   const tabParam = url.searchParams.get('tab');
-  const initialTab: 'personal' | 'org' | 'subscriptions' =
-    tabParam === 'personal' || tabParam === 'subscriptions' ? tabParam : 'org';
+  const initialTab: 'personal' | 'org' | 'shared' | 'subscriptions' =
+    tabParam === 'personal' || tabParam === 'shared' || tabParam === 'subscriptions' ? tabParam : 'org';
   const [subscribeForm, deleteForm, syncAllForm, unsubscribeForm] = await Promise.all([
     superValidate<OrgMemorySubscribeForm>(
       { memoryId: '', role: 'READER' },
@@ -229,6 +240,10 @@ export const load: PageServerLoad = async ({ params, locals, parent, url }) => {
     systemMemoriesDegraded: degradedReads.systemMemories,
     personalMemoriesDegraded: degradedReads.personalMemories,
     availableMemoriesDegraded: degradedReads.availableMemories,
+    sharedMemories: uniqueById(sharedMemories),
+    sharedMemoriesDegraded: degradedReads.sharedMemories,
+    // #871: a support session sees both personal lists empty by design; the tabs say so.
+    impersonating: locals.impersonation !== null && locals.impersonation !== undefined,
     initialTab,
     subscribeForm,
     deleteForm,
@@ -238,6 +253,9 @@ export const load: PageServerLoad = async ({ params, locals, parent, url }) => {
 };
 
 export const actions: Actions = {
+  // #649: the grantee leaves a memory shared with them (the "Shared with me" tab), as on /app/memories.
+  leaveShare: leaveShareAction,
+
   delete: async ({ request, locals }) => {
     const form = await superValidate<DeleteOrgMemoryForm>(
       await request.formData(),

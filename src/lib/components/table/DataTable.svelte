@@ -53,6 +53,8 @@
     rowClass,
     rowAttrs,
     footerStart,
+    filters,
+    srOnlyHeaders = [],
     cell,
   }: {
     table: PortalTable<T>;
@@ -105,12 +107,18 @@
     /** A control the list owns (e.g. "Add"), drawn in the footer just left of the page-size
      *  dropdown. Nothing renders when it is omitted, or when `showFooter` is off. */
     footerStart?: Snippet;
+    /** Filter controls the list owns (e.g. a ColumnValueFilter), drawn in the header after the search. A filter they set
+     *  rides in `columnFilters`, so a saved view keeps it, and it marks a folded header active like a search does. */
+    filters?: Snippet;
+    /** Column ids whose header text is read to a screen reader but not shown, e.g. a row-actions column whose ⋯ button
+     *  explains itself (Holger, 2026-12-30). The column keeps its accessible name. */
+    srOnlyHeaders?: string[];
     /** Renders every cell's content; receives the TanStack cell and
      *  `row.original`. */
     cell: Snippet<[PortalCell<T, unknown>, T]>;
   } = $props();
 
-  const active = $derived(globalFilter.trim() !== '');
+  const active = $derived(globalFilter.trim() !== '' || (table.atoms.columnFilters?.get()?.length ?? 0) > 0);
 
   /** The one bounded height, with the short-window floor. */
   const BOUNDED_MAX_HEIGHT = 'max(200px, 40vh)';
@@ -282,6 +290,7 @@
 <input type="text" placeholder={searchPlaceholder} aria-label={searchAriaLabel} bind:value={globalFilter}
     class="min-w-[10rem] max-w-sm rounded-lg border border-zinc-300 bg-white px-3 py-2 text-sm text-zinc-900 placeholder-zinc-500 focus:border-indigo-500 focus:outline-none dark:border-zinc-700 dark:bg-zinc-900 dark:text-white dark:placeholder-zinc-400" />
   {/if}
+  {@render filters?.()}
   <ViewTabs {table} {listKey} {initialColumnsOnly} bordered={false} class="min-w-[14rem] flex-1" />
   <ColumnToggle {table} />
   {/snippet}
@@ -316,7 +325,7 @@
               <div class="flex min-w-0 items-center gap-1">
                 {#if sortButtons && header.column.getCanSort()}
                   <button type="button" class="min-h-11 min-w-0 cursor-pointer truncate text-left hover:text-zinc-700 focus-visible:outline-2 focus-visible:outline-indigo-500 dark:hover:text-zinc-200" onclick={header.column.getToggleSortingHandler()}>{header.column.columnDef.header}</button>
-                {:else}<span class="min-w-0 truncate">{header.column.columnDef.header}</span>{/if}
+                {:else}<span class={srOnlyHeaders.includes(header.column.id) ? 'sr-only' : 'min-w-0 truncate'}>{header.column.columnDef.header}</span>{/if}
                 {#if header.column.getCanSort()}
                   <span class={header.column.getIsSorted() ? 'text-indigo-500' : 'text-zinc-300 dark:text-zinc-700'}>{sortIndicator(header.column.getIsSorted())}</span>
                 {/if}
