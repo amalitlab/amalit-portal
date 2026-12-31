@@ -12,6 +12,7 @@
   import { localStorageViewStore } from '$lib/table/localStorageViewStore';
   import { type ViewStore, ViewStorageError } from '$lib/table/viewStore';
   import { savedViewsStrings as s } from '$lib/i18n/saved-views-strings';
+  import { activeViewNameChannel } from './active-view-name.svelte';
 
   let {
     table,
@@ -49,6 +50,16 @@
   } = $props();
 
   const ctrl = untrack(() => createViewController({ table, listKey, store, initialColumnsOnly }));
+
+  // #3770: the frame's closed toggle names the applied view. Read from the controller, so a rename or a delete is
+  // followed and a stale name never stays; cleared when the strip goes away.
+  const viewName = activeViewNameChannel();
+  $effect(() => {
+    if (viewName) viewName.name = ctrl.activeView?.name ?? null;
+  });
+  $effect(() => () => {
+    if (viewName) viewName.name = null;
+  });
 
   // Default view first (GitHub puts the default leftmost); sort is stable for the rest.
   const sortedViews = $derived([...ctrl.views].sort((a, b) => Number(b.isDefault) - Number(a.isDefault)));

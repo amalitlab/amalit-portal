@@ -131,4 +131,10 @@ describe('TableFrame (#1021)', () => {
     expect(cls).toMatch(/(^|\s)rounded-lg(\s|$)/);
     expect(cls).not.toContain('rounded-t-lg');
   });
+
+  // #3783 (BLIND P2): a long view name is cut by `truncate` inside an inline-flex toggle, so the filter dot beside it must not be squeezed.
+  it('keeps the active-filter dot at its size: it does not shrink when the toggle is crowded', () => {
+    const { q } = mountFrame({ active: true });
+    expect(q('table-header-active').className).toMatch(/(^|\s)shrink-0(\s|$)/);
+  });
 });
