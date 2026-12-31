@@ -23,8 +23,10 @@ const card = (over: Record<string, unknown> = {}) => ({
 });
 const ev = (over: Record<string, unknown> = {}) => {
   const setHeaders = vi.fn();
-  return { params: { ref: 'Q7' }, locals: { token: 't', user: { id: 'u1' } }, url: new URL('http://localhost/app/questions/Q7'), setHeaders, ...over } as never as { setHeaders: ReturnType<typeof vi.fn> } & Record<string, never>;
+  return { params: { ref: 'Q7' }, locals: { token: 't', user: { id: 'u1' } }, url: new URL('http://localhost/app/questions/Q7'), setHeaders, ...over } as Record<string, unknown> & { setHeaders: ReturnType<typeof vi.fn> };
 };
+/** The loader as the tests call it: a bare event in, its data (or its throw) out. */
+const run = async (load: unknown, e: unknown): Promise<any> => (load as (e: unknown) => Promise<unknown>)(e);
 const form = (fields: Record<string, string>) => {
   const body = new FormData();
   for (const [k, v] of Object.entries(fields)) body.set(k, v);
@@ -36,7 +38,7 @@ describe('the asker’s page: load', () => {
     request.mockResolvedValue({ question: card() });
     const { load } = await import('./+page.server');
     const e = ev();
-    const data = (await load(e)) as { question: { title: string; private: boolean } };
+    const data = (await run(load, e)) as { question: { title: string; private: boolean } };
     expect(request).toHaveBeenCalledTimes(1);
     const [doc, vars] = request.mock.calls[0];
     expect(String(doc)).toMatch(/question\(ref: \$ref\)/);
@@ -50,20 +52,20 @@ describe('the asker’s page: load', () => {
     request.mockResolvedValue({ question: card() });
     const { load } = await import('./+page.server');
     const e = ev();
-    await load(e);
+    await run(load, e);
     expect(e.setHeaders).toHaveBeenCalledWith(expect.objectContaining({ 'cache-control': expect.stringMatching(/private/) }));
     expect(e.setHeaders.mock.calls[0][0]['cache-control']).toMatch(/no-store/);
     // a second person asking for the same ref gets what the server says to them, not what the first was shown
     request.mockResolvedValue({ question: null });
-    await expect(load(ev({ locals: { token: 'other', user: { id: 'u2' } } }))).rejects.toMatchObject({ status: 404 });
+    await expect(run(load, ev({ locals: { token: 'other', user: { id: 'u2' } } }))).rejects.toMatchObject({ status: 404 });
   });
 
   it('writes the question text to no log and no error report, on success or on failure (condition 4)', async () => {
     const { load } = await import('./+page.server');
     request.mockResolvedValue({ question: card() });
-    await load(ev());
+    await run(load, ev());
     request.mockRejectedValue(Object.assign(new Error(`failed on ${SECRET}`), { response: { errors: [{ message: SECRET }] } }));
-    const out = (await load(ev())) as { failed?: boolean };
+    const out = (await run(load, ev())) as { failed?: boolean };
     expect(out.failed).toBe(true);
     for (const s of [warn, error, log]) expect(JSON.stringify(s.mock.calls)).not.toContain('layoff');
   });
@@ -71,9 +73,9 @@ describe('the asker’s page: load', () => {
   it('answers a stranger’s null as any other missing question: 404 with the page’s one missing text (condition 3)', async () => {
     const { load } = await import('./+page.server');
     request.mockResolvedValue({ question: null });
-    const a = await load(ev()).catch((x: unknown) => x);
+    const a = await run(load, ev()).catch((x: unknown) => x);
     request.mockResolvedValue({ question: null });
-    const b = await load(ev({ params: { ref: 'hrn:node:acme.com:m:nothing' } })).catch((x: unknown) => x);
+    const b = await run(load, ev({ params: { ref: 'hrn:node:acme.com:m:nothing' } })).catch((x: unknown) => x);
     expect(a).toMatchObject({ status: 404 });
     expect(JSON.stringify(a)).toBe(JSON.stringify({ ...(b as object) }));
     expect(JSON.stringify(a)).not.toMatch(/private/i);
@@ -82,12 +84,12 @@ describe('the asker’s page: load', () => {
   it('a failed read is a failure, not a missing question', async () => {
     request.mockRejectedValue(new Error('boom'));
     const { load } = await import('./+page.server');
-    expect(await load(ev())).toMatchObject({ failed: true, question: null });
+    expect(await run(load, ev())).toMatchObject({ failed: true, question: null });
   });
 
   it('sends a visitor with no session to sign in', async () => {
     const { load } = await import('./+page.server');
-    await expect(load(ev({ locals: {} }))).rejects.toMatchObject({ status: 303 });
+    await expect(run(load, ev({ locals: {} }))).rejects.toMatchObject({ status: 303 });
     expect(request).not.toHaveBeenCalled();
   });
 });
