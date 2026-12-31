@@ -98,11 +98,11 @@ export const deleteAccountStrings = {
         'Transfer ownership of each one (or delete the organization) first.',
     ),
 
-  /** Action error fallback for other failures. */
-  /** portal#3791: the server said your passkeys changed under the deletion, twice. Nothing was deleted. */
+  /** portal#3791: the server said your passkeys changed under the deletion, twice. Nothing was deleted. Shown as a 409 (a conflict with the account's state), as the sole-organisation-owner refusal is. */
   errorPasskeysChanged: (): string =>
     t('account.danger-zone.error-passkeys-changed', 'Your passkeys changed while we were deleting your account. Nothing was deleted. Try again.'),
 
+  /** Action error fallback for other failures. */
   errorGeneric: (): string =>
     t('account.danger-zone.error-generic', 'Failed to delete account'),
 };
