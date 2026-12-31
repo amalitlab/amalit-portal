@@ -16,9 +16,12 @@ export function installSuspendedFetchGuard(win: Pick<Window, 'fetch'>): () => vo
     if (!pending && response.status === 403 && response.headers.get(SUSPENDED_HEADER) === '1' && globalThis.location?.pathname !== '/app/suspended') {
       // One navigation at a time; a later refusal, once the person has left the suspended page, takes them back.
       pending = true;
-      void goto('/app/suspended').finally(() => {
-        pending = false;
-      });
+      // A navigation that rejects must not surface as an unhandled rejection; the .finally still runs after the .catch (#3759).
+      void goto('/app/suspended')
+        .catch(() => {})
+        .finally(() => {
+          pending = false;
+        });
     }
     return response;
   };

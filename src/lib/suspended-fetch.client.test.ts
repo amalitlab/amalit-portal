@@ -4,6 +4,7 @@
  */
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { navigationCalls, navigationHooks, resetNavigationCalls } from '$lib/test/stubs/app-navigation';
+import { captureUnhandledRejections } from '$lib/test/mountComponent';
 import { SUSPENDED_HEADER, installSuspendedFetchGuard } from './suspended-fetch';
 
 let uninstall: (() => void) | null = null;
@@ -11,6 +12,7 @@ beforeEach(() => resetNavigationCalls());
 afterEach(() => {
   uninstall?.();
   uninstall = null;
+  window.history.replaceState({}, '', '/');
 });
 
 function install(answer: () => Response) {
@@ -68,4 +70,26 @@ it('uninstalling restores the original fetch', async () => {
   uninstall?.();
   uninstall = null;
   expect(win.fetch).not.toBe(patched);
+});
+
+it('a refusal while the person is already on /app/suspended starts no navigation (#3759)', async () => {
+  window.history.replaceState({}, '', '/app/suspended');
+  const win = install(suspended);
+  const res = await win.fetch('/api/a');
+  expect(res.status).toBe(403);
+  expect(navigationCalls.filter((c) => c.fn === 'goto')).toHaveLength(0);
+});
+
+it('a navigation that rejects is not an unhandled rejection, and the next refusal navigates again (#3759)', async () => {
+  navigationHooks.onGoto = () => Promise.reject(new Error('navigation failed'));
+  const win = install(suspended);
+  const unhandled = await captureUnhandledRejections(async () => {
+    await win.fetch('/api/a');
+    await new Promise((r) => setTimeout(r, 20));
+  });
+  expect(unhandled).toEqual([]);
+  // The pending flag was reset by the .finally that still runs after the .catch.
+  navigationHooks.onGoto = undefined;
+  await win.fetch('/api/b');
+  expect(navigationCalls.filter((c) => c.fn === 'goto')).toHaveLength(2);
 });
