@@ -86,7 +86,7 @@
       <path d="M3 5a1 1 0 0 1 1-1h12a1 1 0 0 1 .8 1.6L12 12v4a1 1 0 0 1-1.45.9l-2-1A1 1 0 0 1 8 15v-3L3.2 5.6A1 1 0 0 1 3 5Z" />
     </svg>
     {toggleLabel}{#if viewName}{' '}<span aria-hidden="true" class="shrink-0">·</span>{' '}<span data-testid="table-header-view" class="min-w-0 truncate">{viewName}</span>{/if}
-    {#if active}<span data-testid="table-header-active" class="h-1.5 w-1.5 shrink-0 rounded-full bg-indigo-500" title={tableStrings.headerActive()}></span>{/if}
+    {#if active}<span data-testid="table-header-active" class="shrink-0 h-1.5 w-1.5 rounded-full bg-indigo-500" title={tableStrings.headerActive()}></span>{/if}
   </button>
 
   <div
