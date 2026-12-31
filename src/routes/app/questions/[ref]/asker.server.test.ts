@@ -140,6 +140,7 @@ describe('the asker’s page: actions (condition 2)', () => {
     const { actions } = await import('./+page.server');
     const out = await actions.withdrawQuestion({ request: form({ ref: 'q1', revision: '2', reason: 'r' }), params: { ref: 'Q7' }, locals: { token: 't' }, url: new URL('http://localhost/app/questions/Q7') } as never);
     expect(out).toMatchObject({ status: 403 });
-    expect(JSON.stringify(out)).not.toContain('QUESTION_NOT_DECIDER_');
+    expect((out as { data: { error: string } }).data.error).toMatch(/^Only one of this question’s deciders|^Only one of this question's deciders/);
+    expect(JSON.stringify(out)).not.toContain('QUESTION_NOT_DECIDER');
   });
 });
