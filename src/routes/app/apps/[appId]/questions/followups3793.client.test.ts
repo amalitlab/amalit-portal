@@ -4,7 +4,7 @@
  */
 import { flushSync } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
-import { mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
+import { mountComponent, tick, wait, type Mounted } from '$lib/test/mountComponent';
 import pageSource from './+page.svelte?raw';
 import Page from './+page.svelte';
 
@@ -112,17 +112,25 @@ describe('item 4: a second click sends nothing', () => {
 
 describe('item 4: after an ask, the page says so, and says when the list may not show it', () => {
   const note = (m: Mounted<any>) => m.target.querySelector('[data-testid=question-just-asked]');
+  // The region is inserted empty and filled after the first paint (`deferFirst`), so a screen reader announces it: wait that frame out.
+  const mountAsked = async (over: Record<string, unknown>) => { const m = await mount(base({ justAsked: true, logs: { kind: 'ok', value: [log()] }, ...over })); await wait(80); return m; };
   it('is absent unless the ask just happened', async () => {
-    expect(note(await mount(base({ logs: { kind: 'ok', value: [log()] } })))).toBeNull();
+    const m = await mount(base({ logs: { kind: 'ok', value: [log()] } })); await wait(80);
+    expect(note(m)).toBeNull();
+  });
+  it('sits in a live region that is always mounted, not in a role=status of its own', async () => {
+    const m = await mountAsked({});
+    expect(note(m)!.closest('[role=status]')).not.toBeNull();
+    expect(note(m)!.getAttribute('role')).toBeNull();
   });
   it('says the question was asked, and with the default filter that the list may not show it, with a link to all of them', async () => {
-    const m = await mount(base({ justAsked: true, logs: { kind: 'ok', value: [log()] } }));
+    const m = await mountAsked({});
     expect(note(m)!.textContent).toContain('Your question was asked.');
     expect(note(m)!.textContent).toContain('This list is filtered, so it may not show it.');
     expect(note(m)!.querySelector('a')!.getAttribute('href')).toBe('/app/apps/a1/questions?status=all&assignee=all');
   });
   it('with nothing filtered it only says it was asked', async () => {
-    const m = await mount(base({ justAsked: true, filter: { ...FILTER, status: 'all', assignee: { kind: 'all' } }, logs: { kind: 'ok', value: [log()] } }));
+    const m = await mountAsked({ filter: { ...FILTER, status: 'all', assignee: { kind: 'all' } } });
     expect(note(m)!.textContent).toContain('Your question was asked.');
     expect(note(m)!.textContent).not.toContain('filtered');
     expect(note(m)!.querySelector('a')).toBeNull();

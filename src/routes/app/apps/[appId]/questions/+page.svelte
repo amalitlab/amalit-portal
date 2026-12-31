@@ -385,16 +385,19 @@
     </form>
   {/if}
 
-  {#if data.justAsked && read?.kind !== 'not-participant'}
-    <!-- #3793: the ask redirects here with asked=1. The view keeps its filter, so the new question may not be in the list: say so, and offer all. -->
-    <p data-testid="question-just-asked" role="status" class="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">
-      {t('app.questions.just-asked', 'Your question was asked.')}
-      {#if !everything}
-        {t('app.questions.just-asked-filtered', 'This list is filtered, so it may not show it.')}
-        <a href={clearHref} class="font-medium underline">{t('app.questions.just-asked-all', 'Show all questions')}</a>
-      {/if}
-    </p>
-  {/if}
+  <!-- #3793: the ask redirects here with asked=1. The view keeps its filter, so the new question may not be in the list: say so, and offer all.
+       A page that loads with the note in it: `deferFirst` inserts the region empty and fills it after the first paint, so it is announced. -->
+  <LiveRegion deferFirst>
+    {#if data.justAsked && read?.kind !== 'not-participant'}
+      <p data-testid="question-just-asked" class="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950 dark:text-emerald-200">
+        {t('app.questions.just-asked', 'Your question was asked.')}
+        {#if !everything}
+          {t('app.questions.just-asked-filtered', 'This list is filtered, so it may not show it.')}
+          <a href={clearHref} class="font-medium underline">{t('app.questions.just-asked-all', 'Show all questions')}</a>
+        {/if}
+      </p>
+    {/if}
+  </LiveRegion>
 
   <!-- One live region, always mounted: its content (the count, an empty state, the not-participant note) comes and goes inside it, so a change is announced once (portal#2344). -->
   <LiveRegion class="space-y-1 text-sm text-zinc-600 dark:text-zinc-300">
