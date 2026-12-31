@@ -297,7 +297,7 @@
               </div>
               {#if unavailableDeciders > 0}
                 <p data-testid="deciders-unavailable" class="mt-1 text-sm text-amber-800 dark:text-amber-300">{data.people.withheld || data.people.failed
-                  ? t('app.questions.deciders.unavailable-unknown', '{n} you chose are not shown, because the member list is not available. Saving leaves them out.', { n: unavailableDeciders })
+                  ? (unavailableDeciders === 1 ? t('app.questions.deciders.unavailable-unknown-one', 'One person you chose is not shown, because the member list is not available. Saving leaves them out.') : t('app.questions.deciders.unavailable-unknown-many', '{n} people you chose are not shown, because the member list is not available. Saving leaves them out.', { n: unavailableDeciders }))
                   : unavailableDeciders === 1 ? t('app.questions.deciders.unavailable-one', 'One person you chose is no longer available. Saving leaves them out.') : t('app.questions.deciders.unavailable-many', '{n} people you chose are no longer available. Saving leaves them out.', { n: unavailableDeciders })}</p>
               {/if}
               <p class="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{t('app.questions.deciders.help', 'Choose between 1 and {max} people. Questions already asked keep theirs. A person needs write access to a memory to decide in it.', { max: 20 })}</p>
@@ -383,6 +383,7 @@
           {#if appList !== null}
             <p class="text-sm text-zinc-600 dark:text-zinc-300">{t('app.questions.setup.app-deciders', 'The App’s default deciders decide. Each needs write access to the memory.')}</p>
           {:else if appDeciders?.kind === 'failed'}
+            <!-- No deciders field in this state, by design: with the list unread the form cannot tell whether to ask, so it says what follows either way. -->
             <p class="text-sm text-zinc-600 dark:text-zinc-300">{t('app.questions.setup.app-deciders-failed', 'The App’s default deciders could not be loaded. Reload to try again. If it has a list, the new log takes it; if it has none, the log cannot be made until its managers set one.')}</p>
           {:else}
           <fieldset class="min-w-0">

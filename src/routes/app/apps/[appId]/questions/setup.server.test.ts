@@ -184,6 +184,7 @@ describe('the App’s list cannot be read when the form is sent (#3775)', () => 
     request.mockImplementation(async (q: string, v: unknown) => { if (q === APP_QUESTION_DECIDERS_QUERY) throw new Error('boom'); return base(q, v); });
     await expect(submit({ memoryId: 'm1', deciders: ['u1'] })).rejects.toMatchObject({ status: 303 });
     expect(creates()).toHaveLength(1);
+    expect(creates()[0][1]).toMatchObject({ defaultDeciders: ['u1'] });
   });
 });
 

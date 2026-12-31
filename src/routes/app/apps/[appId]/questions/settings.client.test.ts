@@ -236,9 +236,11 @@ describe('the P3s left from the settings review (#3775)', () => {
       for (const people of [{ people: [], withheld: true, failed: false }, { people: [], withheld: false, failed: true }]) {
         const m = await mount(base({ people }), { appDeciders: { error: 'x', values: { deciders: ['gone'], reason: '' } } });
         const line = section(m)!.querySelector('[data-testid=deciders-unavailable]')!.textContent!;
-        expect(line).toContain('because the member list is not available');
+        expect(line).toContain('One person you chose is not shown, because the member list is not available');
         expect(line).not.toContain('no longer available');
       }
+      const many = await mount(base({ people: { people: [], withheld: true, failed: false } }), { appDeciders: { error: 'x', values: { deciders: ['gone', 'gone2'], reason: '' } } });
+      expect(section(many)!.querySelector('[data-testid=deciders-unavailable]')!.textContent).toContain('2 people you chose are not shown, because the member list is not available');
     });
     it('is not said when everyone ticked is still offered, and never shows an id', async () => {
       const m = await mount(base(), refusal);
