@@ -1,6 +1,6 @@
 /** portal#3763: the count never shows a number below the real one. A log past one page counts at least what the page holds, and says so. */
 import { describe, expect, it } from 'vitest';
-import { questionNavLabel } from './nav-label';
+import { questionNavHint, questionNavLabel } from './nav-label';
 
 describe('question nav label', () => {
   it('an exact count reads as it did', () => {
@@ -13,5 +13,12 @@ describe('question nav label', () => {
   });
   it('a page whose open questions are fewer than the page says the number it holds, with the plus', () => {
     expect(questionNavLabel({ position: 1, total: 120, more: true })).toBe('1 of 120+ unanswered');
+  });
+});
+
+describe('question nav hint', () => {
+  it('says what the plus means only when the log is longer than the page', () => {
+    expect(questionNavHint({ more: false })).toBeUndefined();
+    expect(questionNavHint({ more: true })).toMatch(/more questions in this log than are listed here/i);
   });
 });

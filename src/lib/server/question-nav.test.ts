@@ -60,6 +60,15 @@ describe('a log longer than the page (#3763)', () => {
     const items = [...page(100), ...Array.from({ length: 100 }, (_, i) => row(`D${i}`, `d-${i}`, 'DECIDED'))];
     expect(await loadQuestionNav(clientWith(items, 400).client, 'log-1', 'n-5')).toMatchObject({ more: true, total: 100 });
   });
+  it('a question in the middle of a page that is not the whole log still has its Next, Previous and advance (more never suppresses a link)', async () => {
+    const nav = await loadQuestionNav(clientWith(page(200), 500).client, 'log-1', 'n-5');
+    expect(nav).toMatchObject({ more: true, position: 6, prev: link('Q4', 'n-4'), next: link('Q6', 'n-6'), advance: link('Q6', 'n-6') });
+  });
+  it('a question past the page, or a page of answered questions with more behind it, gets no nav and no wrong link', async () => {
+    expect(await loadQuestionNav(clientWith(page(200), 500).client, 'log-1', 'n-300')).toBeNull();
+    const answered = Array.from({ length: 200 }, (_, i) => row(`D${i}`, `d-${i}`, 'DECIDED'));
+    expect(await loadQuestionNav(clientWith([...answered, row('QX', 'n-x')], 500).client, 'log-1', 'n-x')).toBeNull();
+  });
   it('no link is ever wrong: Previous and Next stay inside the page', async () => {
     const nav = await loadQuestionNav(clientWith(page(200), 500).client, 'log-1', 'n-199');
     expect(nav?.next).toBeNull();
@@ -67,4 +76,3 @@ describe('a log longer than the page (#3763)', () => {
     expect(nav?.advance).toEqual(link('Q0', 'n-0'));
   });
 });
-

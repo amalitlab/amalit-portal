@@ -11,3 +11,5 @@ export function questionNavLabel(nav: Pick<QuestionNav, 'position' | 'total' | '
     ? t('question.nav.position-open', '{position} of {total} unanswered', { position: nav.position, total })
     : t('question.nav.total-open', '{total} unanswered', { total });
 }
+
+export const questionNavHint = (_nav: Pick<QuestionNav, 'more'>): string | undefined => undefined; // STUB (red first)

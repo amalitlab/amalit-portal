@@ -221,6 +221,47 @@ describe('the question nav read (#3763)', () => {
     expect(data.questionNav).toMatchObject({ total: 2 });
   });
 
+  it('starts before the reads the card waits behind, not only with the card: it is asked while the authored-images read is pending', async () => {
+    let release!: (v: unknown) => void;
+    const held = new Promise((r) => { release = r; });
+    mockRequest.mockImplementation(async (doc: string) => {
+      if (doc === NODE_BY_ID_QUERY || doc === NODE_QUERY) return { node: LOGGED };
+      if (doc === NODE_REVISIONS_PAGE_QUERY) return { nodeRevisionsPage: { items: [], total: 0, hasMore: false } };
+      if (doc === NODE_ANCESTORS_QUERY) return nodeBatch;
+      if (doc === QUESTION_LOG_SIBLINGS_QUERY) return ok();
+      if (doc === QUESTION_BY_REF_QUERY) return { question: QUESTION };
+      if (/query MemoryAuthoredImages\b/.test(doc)) return held;
+      return { memories: { items: [], total: 0 } };
+    });
+    const { load } = await import('./+page.server');
+    const loading = load({ ...(loadEvent() as object), parent: vi.fn().mockResolvedValue({ graphNodes: [], graph: { urn: 'hrn:mem:acme.com:mem-a' }, isConsumerMode: false, activeOrgId: 'org-1' }) } as never);
+    await vi.waitFor(() => expect(siblingCalls()).toHaveLength(1));
+    release({ memory: null });
+    await loading;
+  });
+
+  it('a node that is not a question, or a question whose log is unknown, asks no sibling read', async () => {
+    mockRequest.mockImplementation(async (doc: string) => {
+      if (doc === NODE_BY_ID_QUERY || doc === NODE_QUERY) return { node: { ...LOGGED, role: 'spec' } };
+      if (doc === NODE_REVISIONS_PAGE_QUERY) return { nodeRevisionsPage: { items: [], total: 0, hasMore: false } };
+      if (doc === NODE_ANCESTORS_QUERY) return nodeBatch;
+      return { memories: { items: [], total: 0 } };
+    });
+    const { load } = await import('./+page.server');
+    await load(loadEvent());
+    expect(siblingCalls()).toHaveLength(0);
+    mockRequest.mockReset();
+    mockRequest.mockImplementation(async (doc: string) => {
+      if (doc === NODE_BY_ID_QUERY || doc === NODE_QUERY) return { node: LOGGED };
+      if (doc === NODE_REVISIONS_PAGE_QUERY) return { nodeRevisionsPage: { items: [], total: 0, hasMore: false } };
+      if (doc === NODE_ANCESTORS_QUERY) return { nodeBatch: { nodes: [] } };
+      if (doc === QUESTION_BY_REF_QUERY) return { question: QUESTION };
+      return { memories: { items: [], total: 0 } };
+    });
+    await load(loadEvent());
+    expect(siblingCalls()).toHaveLength(0);
+  });
+
   it('a nav read that rejects leaves the page as it is: the card ok, no nav', async () => {
     serveLogged(() => ({ question: QUESTION }), () => { throw new Error('boom'); });
     const { load } = await import('./+page.server');
@@ -231,11 +272,10 @@ describe('the question nav read (#3763)', () => {
   });
 
   it('a nav read that is slow does not change the card', async () => {
-    serveLogged(() => ({ question: QUESTION }), () => new Promise((r) => setTimeout(() => r(ok()), 20)));
+    serveLogged(() => ({ question: QUESTION }), () => new Promise((r) => queueMicrotask(() => queueMicrotask(() => r(ok())))));
     const { load } = await import('./+page.server');
     const data = (await load(loadEvent())) as unknown as { question: { kind: string }; questionNav: { total: number } | null };
     expect(data.question.kind).toBe('ok');
     expect(data.questionNav).toMatchObject({ total: 2 });
   });
 });
-
