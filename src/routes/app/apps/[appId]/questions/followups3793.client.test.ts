@@ -4,7 +4,7 @@
  */
 import { flushSync } from 'svelte';
 import { afterEach, describe, expect, it } from 'vitest';
-import { mountComponent, tick, wait, type Mounted } from '$lib/test/mountComponent';
+import { mountComponent, tick, type Mounted } from '$lib/test/mountComponent';
 import pageSource from './+page.svelte?raw';
 import Page from './+page.svelte';
 
@@ -112,14 +112,13 @@ describe('item 4: a second click sends nothing', () => {
 
 describe('item 4: after an ask, the page says so, and says when the list may not show it', () => {
   const note = (m: Mounted<any>) => m.target.querySelector('[data-testid=question-just-asked]');
-  // The region is inserted empty and filled after the first paint (`deferFirst`), so a screen reader announces it: wait that frame out.
-  const mountAsked = async (over: Record<string, unknown>) => { const m = await mount(base({ justAsked: true, logs: { kind: 'ok', value: [log()] }, ...over })); await wait(80); return m; };
+  const mountAsked = (over: Record<string, unknown>) => mount(base({ justAsked: true, logs: { kind: 'ok', value: [log()] }, ...over }));
   it('is absent unless the ask just happened', async () => {
-    const m = await mount(base({ logs: { kind: 'ok', value: [log()] } })); await wait(80);
-    expect(note(m)).toBeNull();
+    expect(note(await mount(base({ logs: { kind: 'ok', value: [log()] } })))).toBeNull();
   });
-  it('sits in a live region that is always mounted, not in a role=status of its own', async () => {
+  it('is content of the list’s one status region: the page keeps exactly one, and the note has no role of its own', async () => {
     const m = await mountAsked({});
+    expect(m.target.querySelectorAll('[role=status]').length).toBe(1);
     expect(note(m)!.closest('[role=status]')).not.toBeNull();
     expect(note(m)!.getAttribute('role')).toBeNull();
   });
