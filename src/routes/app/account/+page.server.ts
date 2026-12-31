@@ -142,9 +142,10 @@ export const actions: Actions = {
         blockingOrgs: [] as BlockingOrg[],
       });
     }
-    try {
-      await gqlClient(locals.token).request(DELETE_USER_MUTATION);
-    } catch (e: unknown) {
+    // portal#3791 (amalit-server#9754): PASSKEY_STATE_CHANGED means a passkey that stopped the deletion was revoked again before the
+    // person could be asked for it. Nothing was deleted or staged, so the same call is judged afresh: it is sent once more, and only
+    // for this code. A destructive call is never re-sent for any other refusal, and never after a success.
+    const refuse = (e: unknown) => {
       // portal#3312: where the server asks for a passkey the account is NOT deleted in the call. Keep the session and
       // the page: the deletion happens on the server's confirmation page, and only then is this session gone.
       const deleteConfirmation = passkeyConfirmation(e);
@@ -167,6 +168,20 @@ export const actions: Actions = {
         deleteError: extractGqlError(e, deleteAccountStrings.errorGeneric()),
         blockingOrgs: [] as BlockingOrg[],
       });
+    };
+    const token = locals.token;
+    try {
+      await gqlClient(token).request(DELETE_USER_MUTATION);
+    } catch (e: unknown) {
+      if (extractGqlErrorCode(e) !== 'PASSKEY_STATE_CHANGED') return refuse(e);
+      try {
+        await gqlClient(token).request(DELETE_USER_MUTATION);
+      } catch (again: unknown) {
+        if (extractGqlErrorCode(again) === 'PASSKEY_STATE_CHANGED') {
+          return fail(409, { deleteError: deleteAccountStrings.errorPasskeysChanged(), blockingOrgs: [] as BlockingOrg[] });
+        }
+        return refuse(again);
+      }
     }
     cookies.delete('hadron_token', { path: '/' });
     redirect(303, '/goodbye');

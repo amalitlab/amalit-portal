@@ -99,6 +99,10 @@ export const deleteAccountStrings = {
     ),
 
   /** Action error fallback for other failures. */
+  /** portal#3791: the server said your passkeys changed under the deletion, twice. Nothing was deleted. */
+  errorPasskeysChanged: (): string =>
+    t('account.danger-zone.error-passkeys-changed', 'Your passkeys changed while we were deleting your account. Nothing was deleted. Try again.'),
+
   errorGeneric: (): string =>
     t('account.danger-zone.error-generic', 'Failed to delete account'),
 };
