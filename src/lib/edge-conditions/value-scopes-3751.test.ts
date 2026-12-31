@@ -26,7 +26,7 @@ describe('the four value words round trip through the edge-condition editor', ()
     },
   );
 
-  it('memory.x still round trips exactly as before (gate 3)', () => {
+  it('memory.x still round trips exactly as before', () => {
     const json = serialize(clause('memory.business_type'));
     expect(json).toEqual({ '==': [{ var: 'memory.business_type' }, 'x'] });
     const back = deserialize(json);
@@ -41,7 +41,7 @@ describe('the four value words round trip through the edge-condition editor', ()
   });
 });
 
-describe('the scope list is one source (gate 1)', () => {
+describe('the scope list is one source', () => {
   it('names the four words', () => {
     expect([...VALUE_WORD_SCOPES]).toEqual(['app', 'task', 'channel', 'user']);
   });

@@ -37,7 +37,7 @@ describe('userFacingErrorMessage', () => {
   });
 });
 
-describe('entryConditionErrorMessage (S6 B3 contract)', () => {
+describe('entryConditionErrorMessage', () => {
   const wire = (extensions: Record<string, unknown>) => ({ response: { errors: [{ message: 'raw server words', extensions }] } });
 
   it('gives SCOPE_NOT_AVAILABLE_AT_START its own copy', () => {

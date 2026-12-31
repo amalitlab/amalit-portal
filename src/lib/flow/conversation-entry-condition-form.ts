@@ -7,8 +7,10 @@ import { VALUE_WORD_SCOPES, VALUE_WORD_SCOPES_UNAVAILABLE_AT_START } from '$lib/
 
 /**
  * The fact scopes a conversation's start condition may read (Q15). Kept here,
- * once, so widening the set later is a one-line change that the builder's
- * variable list and the client-side guard both follow.
+ * once. The builder's variable list and the client-side guard both follow it; the
+ * value words come from `VALUE_WORD_SCOPES` (known-variables.ts), minus those a chat
+ * that has not started has none of. `entryConditionScopeMessage` names the same set
+ * in words, so a change here changes that sentence too.
  */
 export const ENTRY_CONDITION_SCOPES: readonly string[] = [
   'memory',

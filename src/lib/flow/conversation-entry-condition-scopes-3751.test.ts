@@ -23,7 +23,7 @@ describe('a start condition reads app., task. and user. values', () => {
   });
 });
 
-describe('a start condition naming channel.* is refused before save (gate 2)', () => {
+describe('a start condition naming channel.* is refused before save', () => {
   it.each(['channel.topic', 'channel.user.age'])('%s is named as the violation and never parses', (path) => {
     expect(entryConditionScopeViolation(eq(path))).toBe(path);
     const r = parse(eq(path));
@@ -45,7 +45,7 @@ describe('a start condition naming channel.* is refused before save (gate 2)', (
   });
 });
 
-describe('nothing else about a start condition changes (gate 3, 4)', () => {
+describe('nothing else about a start condition changes', () => {
   it('memory.* and agent.* are still allowed, chat.* and message.data.* still refused', () => {
     expect(entryConditionScopeViolation(eq('memory.business_type'))).toBeNull();
     expect(entryConditionScopeViolation(eq('agent.config.x'))).toBeNull();
