@@ -62,13 +62,22 @@ describe('the other pages mount the advice their action returns', () => {
   const pages: Array<[string, string, RegExp]> = [
     ['node editor', './memories/[id]/nodes/[nodeId]/+page.svelte', /<ReverseLinkWarnings advice=\{[^}]*\$edgesMessage[^}]*reverseLinks/],
     ['edge detail', './memories/[id]/nodes/[nodeId]/edges/[edgeId]/+page.svelte', /<ReverseLinkWarnings advice=\{[^}]*\$message[^}]*reverseLinks/],
-    ['flow page (drawn connection)', './memories/[id]/nodes/[nodeId]/flow/+page.svelte', /<ReverseLinkWarnings advice=\{createdReverseLinks\}/],
+    ['flow page (drawn connection)', './memories/[id]/nodes/[nodeId]/flow/+page.svelte', /<ReverseLinkWarnings advice=\{createdReverseLinks\} overlay \/>/],
     ['flow page (panel rename)', './memories/[id]/nodes/[nodeId]/flow/+page.svelte', /reverseLinks=\{panelReverseLinks\}/],
-    ['conversations (added rule)', './agents/[id]/conversations/+page.svelte', /<ReverseLinkWarnings advice=\{addedReverseLinks\}/],
+    ['conversations (added rule)', './agents/[id]/conversations/+page.svelte', /<ReverseLinkWarnings advice=\{addedReverseLinks\} overlay \/>/],
     ['conversations (panel rename)', './agents/[id]/conversations/+page.svelte', /reverseLinks=\{edgePanelReverseLinks\}/],
     ['flow edge panel', '../../lib/components/flow/FlowEdgePanel.svelte', /<ReverseLinkWarnings advice=\{saved \? reverseLinks : \[\]\}/],
     ['conversation edge panel', '../../lib/components/flow/ConversationEdgePanel.svelte', /<ReverseLinkWarnings advice=\{saved \? reverseLinks : \[\]\}/],
   ];
+  // portal#3809: a drawn connection's notice overlays the canvas box instead of sitting above it, so the canvas does not move
+  // when the advice arrives. The overlay is positioned against that box, which is therefore `relative`.
+  for (const [name, path] of [['flow page', './memories/[id]/nodes/[nodeId]/flow/+page.svelte'], ['conversations', './agents/[id]/conversations/+page.svelte']] as const) {
+    it(`${name}: the drawn-connection notice is an overlay inside the relative canvas box, not a block above it`, () => {
+      const src = read(path);
+      expect(src).toMatch(/class="relative [^"]*overflow-hidden[^"]*"\s*>\s*<ReverseLinkWarnings advice=\{\w+\} overlay \/>/);
+      expect(src.match(/<ReverseLinkWarnings advice=\{(?:created|added)ReverseLinks\}/g)).toHaveLength(1);
+    });
+  }
   for (const [name, path, mount] of pages) {
     it(`${name} mounts the notice from the action's reverseLinks`, () => {
       expect(read(path)).toMatch(mount);
