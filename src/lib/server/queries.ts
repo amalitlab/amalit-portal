@@ -3875,9 +3875,12 @@ export const APP_CHAT_ROOTS_QUERY = /* GraphQL */ `
   }
 `;
 
+// portal#2180 (amalit-server#8531, hrn:node:hadronmemory.com:specs:cor:dmo:090:01): excludeChannelRoots leaves out the chat root of every
+// Channel the caller can list, BEFORE total and paging, so a root is in exactly one of the two lists (this one and the registered
+// Channels) and the legacy-root pager counts only the roots it can show.
 export const APP_CHAT_ROOTS_PAGE_QUERY = /* GraphQL */ `
   query AppChatRootsPage($appRef: ID!, $limit: Int, $offset: Int, $locPrefix: String) {
-    appNodesPage(appRef: $appRef, filter: { nodeType: "chat", locPrefix: $locPrefix }, limit: $limit, offset: $offset) {
+    appNodesPage(appRef: $appRef, filter: { nodeType: "chat", locPrefix: $locPrefix, excludeChannelRoots: true }, limit: $limit, offset: $offset) {
       total
       hasMore
       items {
