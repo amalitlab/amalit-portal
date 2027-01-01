@@ -13,7 +13,7 @@ afterEach(() => { while (mounted.length) mounted.pop()!.unmount(); vi.unstubAllG
 const basePath = '/app/apps/app-1';
 const row = (n: number, title = `Child ${n}`) => ({
   id: `c${n}`, handle: `AT48.${n}`, title, status: 'PENDING', queued: false, waitingOnChildren: false, blocked: false, isProject: false,
-  parentTaskId: 't0', assignee: null, updatedAt: '2027-01-01T10:00:00Z', createdAt: '2027-01-01T09:00:00Z',
+  parentTaskId: 't0', assignee: null as { id: string; kind: string; name: string; urn: string | null } | null, updatedAt: '2027-01-01T10:00:00Z', createdAt: '2027-01-01T09:00:00Z',
 });
 const ok = (items: ReturnType<typeof row>[], total: number, offset = 0, text = '') => ({
   kind: 'ok' as const, value: { items, total, hasMore: offset + items.length < total, offset, pageSize: 10, text },
@@ -166,5 +166,17 @@ describe('SubtaskTable (portal#3826)', () => {
     const count = m.target.querySelector('[data-testid="subtasks-count"]')!;
     expect(count.getAttribute('role')).toBe('status');
     expect(count.getAttribute('aria-live')).toBe('polite');
+  });
+  // portal#3826 visual check at 390 px: five columns scrolled sideways and cut every title. On a phone the table is one
+  // cell wide: Handle, Status, Assignee and Idle are hidden by CSS and ride in the title cell, visible only below sm.
+  it('on a phone each row folds its handle, status and idle time into the title cell', () => {
+    const m = setup(ok([{ ...row(1), assignee: { id: 'w1', kind: 'WORKER', name: 'Dara', urn: null } }], 1));
+    const facts = m.target.querySelector('[data-testid="subtask-phone-facts"]')!;
+    expect(facts.className).toContain('sm:hidden');
+    expect(facts.textContent).toContain('Pending');
+    expect(facts.textContent).toContain('Dara');
+    expect(facts.querySelector('time')).not.toBeNull();
+    expect(facts.closest('td, [role="cell"]')!.textContent).toContain('Child 1');
+    expect(m.target.querySelector('span.sm\\:hidden a[href="/app/apps/app-1/tasks/AT48.1"]')).not.toBeNull();
   });
 });

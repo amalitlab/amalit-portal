@@ -109,8 +109,8 @@
   }
 
   const columns: PortalColumnDef<AgentTaskRow>[] = [
-    { id: 'handle', accessorFn: (r) => r.handle ?? '', header: t('app.tasks.col.handle', 'Handle'), enableSorting: false, size: 130 },
-    { id: 'title', accessorFn: (r) => r.title, header: t('app.tasks.col.task', 'Task'), enableSorting: false, size: 320 },
+    { id: 'handle', accessorFn: (r) => r.handle ?? '', header: t('app.tasks.col.handle', 'Handle'), enableSorting: false, size: 100 },
+    { id: 'title', accessorFn: (r) => r.title, header: t('app.tasks.col.task', 'Task'), enableSorting: false, size: 200 },
     { id: 'status', accessorFn: (r) => r.status, header: t('app.tasks.col.status', 'Status'), enableSorting: false, size: 170 },
     { id: 'assignee', accessorFn: (r) => r.assignee?.name ?? '', header: t('app.tasks.col.assignee', 'Assignee'), enableSorting: false, size: 240 },
     { id: 'idle', accessorFn: (r) => r.updatedAt ?? r.createdAt ?? '', header: t('app.tasks.col.idle', 'Idle'), enableSorting: false, size: 120 },
@@ -157,12 +157,22 @@
         showSearch={false}
         showFooter={false}
         contentHeight
+        phoneHiddenColumns={['handle', 'status', 'assignee', 'idle']}
+        fitOnPhone
       >
         {#snippet cell(cell, row)}
           {#if cell.column.id === 'handle'}
             <a href={taskHref(basePath, row)} class="text-indigo-700 underline dark:text-indigo-300"><TaskHandle handle={row.handle} /></a>
           {:else if cell.column.id === 'title'}
+            <!-- Phone: the Handle column is hidden too, so the handle leads the one remaining cell. -->
+            <span class="mb-1 block sm:hidden"><a href={taskHref(basePath, row)} class="text-indigo-700 underline dark:text-indigo-300"><TaskHandle handle={row.handle} /></a></span>
             <a href={taskHref(basePath, row)} class="text-indigo-700 underline [overflow-wrap:anywhere] dark:text-indigo-300">{row.title}</a>
+            <!-- On a phone the Status, Assignee and Idle columns are hidden (phoneHiddenColumns), so their facts ride under the title. -->
+            <span class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-zinc-500 sm:hidden dark:text-zinc-400" data-testid="subtask-phone-facts">
+              <TaskStateChips task={row} />
+              {#if row.assignee}<PartyLabel party={row.assignee} showUrn={false} />{/if}
+              <time datetime={row.updatedAt ?? row.createdAt ?? undefined}>{relativeTime(row.updatedAt ?? row.createdAt, now)}</time>
+            </span>
           {:else if cell.column.id === 'status'}
             <TaskStateChips task={row} />
           {:else if cell.column.id === 'assignee'}
