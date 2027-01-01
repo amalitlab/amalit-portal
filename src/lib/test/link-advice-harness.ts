@@ -32,7 +32,7 @@ export const reverseMore = (path: string) => ({
 });
 
 /** Runs an action the way the server hook does: inside one request's advice store. */
-export async function inRequest<T>(run: () => Promise<T>): Promise<T> {
+export async function inRequest<T>(run: () => T | Promise<T>): Promise<T> {
   const url = new URL('http://localhost/app/x');
   let out: T | undefined;
   await nodeAdviceHandle({

@@ -1,4 +1,6 @@
 <script lang="ts">
+  import ReverseLinkWarnings from '$lib/components/ReverseLinkWarnings.svelte';
+  import type { ReverseLinkAdvice } from '$lib/reverse-link-advice';
   import { untrack } from 'svelte';
   import type { Infer, SuperValidated } from 'sveltekit-superforms';
   import { superForm } from 'sveltekit-superforms';
@@ -21,12 +23,15 @@
     edge,
     form,
     saved,
+    reverseLinks = [],
     error,
     onClose,
   }: {
     edge: ConversationEdgeDetail;
     form: SuperValidated<ConversationEdgePanelForm, App.Superforms.Message, ConversationEdgePanelForm>;
     saved: boolean;
+    /** portal#3310: the server's advice on the save that just went through. */
+    reverseLinks?: ReverseLinkAdvice[];
     error: string | null;
     onClose: () => void;
   } = $props();
@@ -136,6 +141,9 @@
     <div class="mb-3 rounded-lg border border-green-300 bg-green-50 px-3 py-2 text-xs text-green-700 dark:border-green-800 dark:bg-green-950 dark:text-green-300">
       {t('conversation.edgePanel.saved', 'Rule saved.')}
     </div>
+  {/if}
+  {#if saved && reverseLinks.length}
+    <div class="mb-3"><ReverseLinkWarnings advice={reverseLinks} /></div>
   {/if}
 
   <form method="POST" action="?/updateEdge" use:enhance class="space-y-4" novalidate>

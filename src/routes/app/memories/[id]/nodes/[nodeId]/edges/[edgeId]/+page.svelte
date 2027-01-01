@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ReverseLinkWarnings from '$lib/components/ReverseLinkWarnings.svelte';
   import { BRAND } from '$lib/brand';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import { untrack } from 'svelte';
@@ -270,6 +271,9 @@
   <LiveRegion>
     {#if actionSuccess}
       <div class="rounded-lg border border-green-800 bg-green-950 px-4 py-3 text-sm text-green-300">{actionSuccess}</div>
+      {#if $message?.type === 'success' && $message.reverseLinks?.length}
+        <ReverseLinkWarnings advice={$message.reverseLinks} />
+      {/if}
     {/if}
   </LiveRegion>
 

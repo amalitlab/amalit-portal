@@ -5,6 +5,7 @@ import type { Infer } from 'sveltekit-superforms';
 import { message, setError, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
+import { takeReverseLinkAdvice } from '$lib/server/node-advice';
 import { loadAgentOrg } from '$lib/server/agent-org';
 import { readEditorAgent } from '$lib/server/editor-agent';
 import { gqlErrorBody } from '$lib/gql-error';
@@ -676,6 +677,7 @@ export const actions: Actions = {
         priority,
         data,
       });
+      const reverseLinks = takeReverseLinkAdvice(); // portal#3310
       // The canvas selects the fresh edge so its rule can be refined.
       return {
         created: true,
@@ -683,6 +685,7 @@ export const actions: Actions = {
         ...message(form, {
           type: 'success',
           text: t('conversation.edge.added', 'Rule added.'),
+          ...(reverseLinks.length ? { reverseLinks } : {}),
         }),
       };
     } catch (e: unknown) {
@@ -724,7 +727,8 @@ export const actions: Actions = {
         priority,
         data,
       });
-      return message(form, { type: 'success', text: t('conversation.edgePanel.saved', 'Rule saved.') });
+      const reverseLinks = takeReverseLinkAdvice(); // portal#3310
+      return message(form, { type: 'success', text: t('conversation.edgePanel.saved', 'Rule saved.'), ...(reverseLinks.length ? { reverseLinks } : {}) });
     } catch (e: unknown) {
       return message(
         form,

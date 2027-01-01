@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ReverseLinkWarnings from '$lib/components/ReverseLinkWarnings.svelte';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   // #396 — "Merge memory": empties a source memory into a target. Sibling of
   // merge-node (#395) at the memory level. Reuses the command-page framework's
@@ -108,6 +109,8 @@
   }
 
   const result = $derived(form && 'result' in form ? form.result : null);
+  // portal#3310: the reverse pairs this merge created, as the server advised.
+  const reverseLinks = $derived(form && 'reverseLinks' in form && form.reverseLinks ? form.reverseLinks : []);
   const error = $derived($commandMessage?.type === 'error' ? $commandMessage.text : null);
 </script>
 
@@ -141,6 +144,7 @@
     >
       {t('commands.merge-memory.result.view', 'View the merged memory →')}
     </a>
+    <ReverseLinkWarnings advice={reverseLinks} />
   </section>
 {/if}
 </LiveRegion>
