@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ReverseLinkWarnings from '$lib/components/ReverseLinkWarnings.svelte';
   import { BRAND } from '$lib/brand';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import { onMount, tick, untrack } from 'svelte';
@@ -374,10 +375,16 @@
     const actionForm = (form as UpdateEdgeActionResult)?.form ?? null;
     return actionForm?.data._kind === 'updateEdge' ? actionForm : null;
   });
+  // and on a rule just drawn (page level: the new rule's panel is not the one that saved).
+  const addedReverseLinks = $derived(
+    addEdgeActionForm?.message?.type === 'success' ? (addEdgeActionForm.message.reverseLinks ?? []) : [],
+  );
   const edgePanelSaved = $derived.by(() => {
     if (!formIsLive || !updateForm) return false;
     return updateForm.message?.type === 'success' && updateForm.data?.edgeId === selectedEdge?.id;
   });
+  // portal#3310: the server's advice on the save that just went through, for the rule panel's rename.
+  const edgePanelReverseLinks = $derived(edgePanelSaved ? (updateForm?.message?.reverseLinks ?? []) : []);
   const edgePanelError = $derived.by(() => {
     if (!formIsLive || !updateForm) return null;
     return updateForm.message?.type === 'error' && updateForm.data?.edgeId === selectedEdge?.id
@@ -710,6 +717,8 @@
     </div>
   {/if}
 
+  <ReverseLinkWarnings advice={addedReverseLinks} />
+
   <!-- Drag-to-connect and remaining native-form failures surface here. -->
   {#if addEdgeError || plainActionError || addEdgeUnconfirmed}
     <div
@@ -755,6 +764,7 @@
           edge={selectedEdge}
           form={selectedEdgeForm}
           saved={edgePanelSaved}
+          reverseLinks={edgePanelReverseLinks}
           error={edgePanelError}
           onClose={() => select(null)}
         />

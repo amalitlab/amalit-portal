@@ -4,6 +4,7 @@ import type { Infer } from 'sveltekit-superforms';
 import { message, setError, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
+import { takeReverseLinkAdvice } from '$lib/server/node-advice';
 import { loadAuthoredImageSetting } from '$lib/server/authored-images';
 import { classifyGqlError, extractGqlError, extractGqlErrorCode, extractGqlErrorExtensions } from '$lib/gql-error';
 import { runStartError, runStartStatus } from '$lib/server/run-start-error';
@@ -1814,7 +1815,9 @@ export const actions: Actions = {
       // With nothing to write, the save stands on the node as it was read.
       const seen = total === 0 ? [node.edgeSetSeq] : markers;
       const edgeSetSeq = seen.every((m) => typeof m === 'number') ? Math.max(...(seen as number[])) : undefined;
-      return message(form, { type: 'success', text: t('node.edges.saved', 'Edges saved.'), ...(edgeSetSeq === undefined ? {} : { edgeSetSeq }) });
+      // portal#3310: the advice of the creates that warned, on the success path only. Absent when there is none.
+      const reverseLinks = takeReverseLinkAdvice();
+      return message(form, { type: 'success', text: t('node.edges.saved', 'Edges saved.'), ...(edgeSetSeq === undefined ? {} : { edgeSetSeq }), ...(reverseLinks.length ? { reverseLinks } : {}) });
     } catch (e: unknown) {
       const limit = limitRefusal(e, { link: false });
       const reason = limit ? limit.text : nodeWriteErrorText(e, 'Failed to update edges', NODE_WRITE_REFUSALS);
