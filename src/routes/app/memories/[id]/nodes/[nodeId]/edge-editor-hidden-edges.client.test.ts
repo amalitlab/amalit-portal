@@ -234,6 +234,25 @@ describe('the reverse-link advice after a partly saved save (portal#3810)', () =
     expect(notice?.textContent).toContain('A link with this name already points the other way.');
     expect(notice?.textContent).toContain('Keep one direction.');
   });
+  // portal#3819: the notice follows the failure banner. When the page's action data is no longer an updateEdges failure the banner goes, and the
+  // superform's message store still holds the old failure, so only the `edgesActionError` condition takes the advice down with it.
+  it('takes the advice down with the failure banner when the action data moves on', async () => {
+    const mt = await mountPage('?tab=references', PARENT, outcome('1 of 2 changes saved. boom', ADVICE));
+    expect(mt.target.querySelector('[data-testid="reverse-link-warnings"]')).not.toBeNull();
+    mt.props.form = null as never;
+    await settle();
+    expect(mt.target.querySelector('[role="alert"]')).toBeNull();
+    expect(mt.target.querySelector('[data-testid="reverse-link-warnings"]')).toBeNull();
+  });
+  // portal#3819: after a success the advice shows with the editor closed; opening the editor again takes it down with the success banner.
+  it('after a success, shows the advice with the editor closed and hides it once the editor opens', async () => {
+    const success = { form: { id: 'edges', valid: true, posted: true, errors: {}, data: { _kind: 'updateEdges', edges: '{"add":[],"remove":[]}' }, message: { type: 'success', text: 'Edges saved.', reverseLinks: ADVICE } } };
+    const mt = await mountPage('?tab=references', PARENT, success);
+    expect(mt.target.querySelector('[data-testid="reverse-link-warnings"]')?.textContent).toContain('A link with this name already points the other way.');
+    editButton(mt.target).click();
+    await settle();
+    expect(mt.target.querySelector('[data-testid="reverse-link-warnings"]')).toBeNull();
+  });
   it('a failure that carries no advice shows no notice', async () => {
     const { target } = await mountPage('?tab=references', PARENT, outcome('1 of 2 changes saved. boom'));
     expect(target.querySelector('[role="alert"]')?.textContent).toContain('1 of 2 changes saved.');
