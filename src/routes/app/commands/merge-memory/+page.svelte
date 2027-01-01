@@ -144,7 +144,8 @@
     >
       {t('commands.merge-memory.result.view', 'View the merged memory →')}
     </a>
-    <ReverseLinkWarnings advice={reverseLinks} />
   </section>
 {/if}
 </LiveRegion>
+<!-- portal#3310: beside the result, not inside its card or its live region (a region nested in a region is not announced on its own). -->
+<ReverseLinkWarnings advice={reverseLinks} />
