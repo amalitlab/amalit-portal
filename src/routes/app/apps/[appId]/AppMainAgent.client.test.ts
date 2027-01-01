@@ -59,7 +59,7 @@ describe('the App’s main Agent (portal#3797)', () => {
     expect(button(root, 'Change…')).toBeUndefined();
     const none = mountIt({ mainAgent: null, agents: [], canManage: true });
     await tick();
-    expect(none.textContent).toContain('Link an agent below, then set it as the main Agent.');
+    expect(none.textContent).toContain('Link an Agent below, then set it as the main Agent.');
     expect(button(none, 'Set main Agent')).toBeUndefined();
   });
 

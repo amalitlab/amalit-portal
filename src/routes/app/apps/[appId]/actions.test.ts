@@ -931,7 +931,7 @@ describe('setMainAgent action (portal#3797)', () => {
 
   it.each([
     ['APP_UNINSTALLED', 409, /uninstalled/i],
-    ['AGENT_NOT_INSTALLED', 409, /isn’t installed in this App on its own/],
+    ['AGENT_NOT_INSTALLED', 409, /isn’t linked to this App/],
     ['FORBIDDEN', 403, /can’t change this App’s main Agent/],
   ])('shows %s in words, with its status', async (code, status, words) => {
     mockRequest.mockRejectedValueOnce(refusal(code));

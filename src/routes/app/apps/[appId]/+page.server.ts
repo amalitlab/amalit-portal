@@ -465,7 +465,7 @@ const REMOVE_AGENT_ERRORS: Record<string, () => string> = {
 /** portal#3797 (amalit-server#8875): what setAppMainAgent refuses, as portal copy. */
 const SET_MAIN_AGENT_ERRORS: Record<string, () => string> = {
   APP_UNINSTALLED: () => t('app.main-agent.error.uninstalled', 'This App is uninstalled, so its main Agent can’t be changed. Reinstall it first.'),
-  AGENT_NOT_INSTALLED: () => t('app.main-agent.error.not-installed', 'That Agent isn’t installed in this App on its own. Link it first.'),
+  AGENT_NOT_INSTALLED: () => t('app.main-agent.error.not-installed', 'That Agent isn’t linked to this App. Link it first.'),
   FORBIDDEN: () => t('app.main-agent.error.forbidden', 'You can’t change this App’s main Agent.'),
 };
 
@@ -1459,9 +1459,6 @@ export const actions: Actions = {
   updateChatTurnLimits: ({ request, params, locals, url }) =>
     saveChatTurnLimits({ client: gqlClient(locals.token), mutation: UPDATE_APP_CHAT_TURN_LIMITS_MUTATION, ref: params.appId, subject: 'app', formData: () => request.formData(), url }),
 
-  // portal#2194 (hadron-server#4242): set the App's sweep mode. A person acts as
-  // themselves (no instruction). The server decides who may; its refusal is
-  // shown as it comes back.
   // portal#3797 (amalit-server#8875): name the App's main Agent. The Agent comes from the picker; an uninstalled App or an
   // Agent installed only through another Agent's import is refused by the server, and the refusal is shown in words.
   setMainAgent: async ({ request, params, locals }) => {
@@ -1477,6 +1474,9 @@ export const actions: Actions = {
     }
   },
 
+  // portal#2194 (hadron-server#4242): set the App's sweep mode. A person acts as
+  // themselves (no instruction). The server decides who may; its refusal is
+  // shown as it comes back.
   setSweepMode: async ({ request, params, locals }) => {
     const mode = (await request.formData()).get('mode');
     if (mode !== 'OFF' && mode !== 'OBSERVE' && mode !== 'APPLY') {

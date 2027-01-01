@@ -81,7 +81,7 @@
       </form>
       <SelectAgent agents={candidates} bind:open={pickerOpen} onselect={choose} />
     {:else if canManage && !mainAgent}
-      <p class="text-sm text-zinc-500 dark:text-zinc-400">{t('app.main-agent.none-installed', 'Link an agent below, then set it as the main Agent.')}</p>
+      <p class="text-sm text-zinc-500 dark:text-zinc-400">{t('app.main-agent.none-installed', 'Link an Agent below, then set it as the main Agent.')}</p>
     {/if}
     {#if error}
       <p role="alert" class="text-sm text-red-600 dark:text-red-400" data-testid="main-agent-error">{error}</p>
