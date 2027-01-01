@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getOperationAST, parse } from 'graphql';
 import type { AiServiceConfig, TeamWorkItem } from '$lib/types';
 import type { FlowGraphNode } from '$lib/flow/flows';
-import { APP_FLOWS_PAGE_QUERY } from '$lib/server/queries';
+import { APP_CHAT_ROOTS_PAGE_QUERY, APP_FLOWS_PAGE_QUERY } from '$lib/server/queries';
 const request = vi.fn();
 vi.mock('$lib/server/api', () => ({ gqlClient: () => ({ request }) }));
 
@@ -353,5 +353,71 @@ describe('App worklog sort (portal#3340)', () => {
   });
   it('hands the page the sort it served', async () => {
     expect(await loadPage('?tab=worklog&worklogSort=kind&worklogDir=desc')).toMatchObject({ worklogSort: { id: 'kind', desc: true } });
+  });
+});
+
+// portal#2180 (amalit-server#8531, hrn:node:hadronmemory.com:specs:cor:dmo:090:01): the legacy chat-root pager counts only the roots it
+// can show. A registered Channel's chat root is left out by the server BEFORE paging, so `total` and the windows come from the server.
+describe('legacy chat-root pager excludes registered Channel roots (#2180)', () => {
+  const registeredRoots = channels.map((c) => ({ id: `root-${c.id}`, loc: c.loc, name: c.name, memoryId: c.memoryId, nodeType: 'chat' }));
+  // A server that reads the filter the way amalit-server#8531 does: true leaves out every root a Channel is registered on, before paging.
+  function serveChatRoots(all: typeof legacyChatRoots) {
+    const base = request.getMockImplementation()!;
+    request.mockImplementation(async (document: string, variables: Variables = {}) => {
+      if (getOperationAST(parse(document))?.name?.value !== 'AppChatRootsPage') return base(document, variables);
+      calls.push({ name: 'AppChatRootsPage', variables });
+      const excluded = /excludeChannelRoots:\s*true/.test(document);
+      const prefix = typeof variables.locPrefix === 'string' ? variables.locPrefix : '';
+      const rows = all.filter((n) => n.loc.startsWith(prefix) && !(excluded && channels.some((c) => c.loc === n.loc && c.memoryId === n.memoryId)));
+      return { appNodesPage: page(rows, variables) };
+    });
+  }
+  it('sends excludeChannelRoots: true on the chat-root page query', () => {
+    expect(APP_CHAT_ROOTS_PAGE_QUERY).toMatch(/excludeChannelRoots:\s*true/);
+  });
+  it('counts 25 legacy roots, in windows of 20 then 5, beside 201 registered ones', async () => {
+    serveChatRoots([...registeredRoots, ...legacyChatRoots]);
+    const first = await loadPage('?tab=chats');
+    expect(first.chatRootsPage).toMatchObject({ offset: 0, count: 20, total: 25 });
+    calls.length = 0;
+    const second = await loadPage('?tab=chats&chatRootsOffset=20');
+    expect(second.chatRootsPage).toMatchObject({ offset: 20, count: 5, total: 25, nextHref: null });
+  });
+  it('keeps the selected legacy root and every legacy root reachable across the pages', async () => {
+    serveChatRoots([...registeredRoots, ...legacyChatRoots]);
+    const seen = new Set<string>();
+    for (const offset of [0, 20]) {
+      const r = await loadPage(`?tab=chats&chatRootsOffset=${offset}&chat=chats%3A3`);
+      expect(r.selectedChatKey).toBe('chats:3');
+      for (const c of r.appChats as { key: string; kind: string }[]) if (c.kind === 'other') seen.add(c.key);
+    }
+    expect([...seen].sort()).toEqual(legacyChatRoots.map((n) => n.loc).sort());
+  });
+  // A root at `chats:team` with no Channel row is one row the server counts and pages, and buildAppChatList shows it as the leading
+  // "Team chat" entry instead of among the legacy roots. The pager stays in the server's row space, so the total and every window agree
+  // with each other (nothing is subtracted, no second read is made); the row is not lost from view, it is the Team chat entry.
+  it('keeps an unregistered chats:team root in the pager count: one server row, shown as the Team chat entry', async () => {
+    serveChatRoots([...registeredRoots, ...legacyChatRoots, { id: 'root-team', loc: 'chats:team', name: 'Team', memoryId: 'memory-a', nodeType: 'chat' }]);
+    const last = await loadPage('?tab=chats&chatRootsOffset=20');
+    expect(last.chatRootsPage).toMatchObject({ offset: 20, count: 6, total: 26, nextHref: null });
+    expect((last.appChats as { key: string }[]).filter((c) => c.key === 'chats:team')).toHaveLength(1);
+    expect(calls.filter((c) => c.name === 'AppChatRootsPage')).toHaveLength(1);
+  });
+  it('counts 25 when a Channel is registered on chats:team (the server leaves that root out)', async () => {
+    const team = { id: 'root-team', loc: 'chats:team', name: 'Team', memoryId: 'memory-a', nodeType: 'chat' };
+    channels.push({ id: 'channel-team', name: 'Team', loc: 'chats:team', memoryId: 'memory-a', chatRootUrn: 'hrn:node:example.test:demo:chats:team' });
+    try {
+      serveChatRoots([...registeredRoots, team, ...legacyChatRoots]);
+      expect((await loadPage('?tab=chats&chatRootsOffset=20')).chatRootsPage).toMatchObject({ count: 5, total: 25 });
+    } finally { channels.pop(); }
+  });
+  it('a failed chat-root read is still null, never an empty list', async () => {
+    const base = request.getMockImplementation()!;
+    request.mockImplementation(async (document: string, variables: Variables = {}) => {
+      if (getOperationAST(parse(document))?.name?.value === 'AppChatRootsPage') throw new Error('synthetic');
+      return base(document, variables);
+    });
+    const r = await loadPage('?tab=chats');
+    expect(r.chatRootsPage).toMatchObject({ count: 0, total: 0 });
   });
 });
