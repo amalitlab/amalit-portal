@@ -59,6 +59,20 @@ describe('readReverseLinkAdvice', () => {
   it('the same existing link named twice is shown once', () => {
     expect(readReverseLinkAdvice(res({ a: { id: '1' }, b: { id: '2' } }, [exists('a'), exists('b')]))).toHaveLength(1);
   });
+  it('two entries with no usable URN collapse to one line, the first, with no chip (#3811)', () => {
+    const data = { a: { id: '1' }, b: { id: '2' }, c: { id: '3' } };
+    const out = readReverseLinkAdvice(res(data, [
+      exists('a', { edgeUrn: undefined, text: 'First.' }),
+      exists('b', { edgeUrn: 'not-an-urn', text: 'Second.' }),
+      exists('c', { edgeUrn: 'ama:node:acme.com:kb:notes:a', text: 'Third.' }), // a node URN, not an edge: also no URN
+    ]));
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ text: 'First.', edgeUrn: null });
+  });
+  it('a URN-less entry and a named one are both shown: only the URN-less ones share a key (#3811)', () => {
+    const out = readReverseLinkAdvice(res({ a: { id: '1' }, b: { id: '2' } }, [exists('a', { edgeUrn: null }), exists('b')]));
+    expect(out.map((x) => x.edgeUrn)).toEqual([null, EDGE]);
+  });
   it('leaves every other code to its own reader', () => {
     const other = [{ path: 'createEdge', code: 'include.pin.unkept', text: 'x' }, { path: 'createEdge', code: 'task.thing', text: 'y' }];
     expect(readReverseLinkAdvice(res({ createEdge: { id: 'e1' } }, other))).toEqual([]);
