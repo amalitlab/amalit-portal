@@ -79,9 +79,12 @@ describe('agent Memories: the chatbot mark (#1961)', () => {
   // portal#3805 item 4: a plain post (no JavaScript) comes back as the page's form data; the row it names shows the refusal.
   it('shows a refusal that came back as the page form data, on that row only', async () => {
     const m = await open({ retrievalError: 'Only someone who manages this agent can change what the chatbot searches.', retrievalMemoryId: 'mem-2' });
-    const [first, second] = forms(m);
-    expect(second!.closest('td')!.querySelector('[role="alert"]')?.textContent?.trim()).toBe('Only someone who manages this agent can change what the chatbot searches.');
-    expect(first!.closest('td')!.querySelector('[role="alert"]')).toBeNull();
+    // Both placements (column and under the name) show it on the named row only.
+    for (const where of ['column', 'inline'] as const) {
+      const [first, second] = place(m, where);
+      expect(second!.closest('td')!.querySelector(`[data-retrieval="${where}"] [role="alert"]`)?.textContent?.trim()).toBe('Only someone who manages this agent can change what the chatbot searches.');
+      expect(first!.closest('td')!.querySelector(`[data-retrieval="${where}"] [role="alert"]`)).toBeNull();
+    }
   });
   it('explains the mark once, as helper text', async () => {
     const m = await open();

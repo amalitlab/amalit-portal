@@ -878,6 +878,9 @@
   }
 
   let memoryFilter = $state('');
+  // portal#3805: a refusal that came back from a plain post (no JavaScript) is page form data naming one memory; only that row shows it.
+  const retrievalForm = $derived(form as { retrievalMemoryId?: string | null; retrievalError?: string } | null);
+  const retrievalRefusal = (memoryId: string): string | null => (retrievalForm?.retrievalMemoryId === memoryId ? (retrievalForm.retrievalError ?? null) : null);
 
   const memoryColumns: PortalColumnDef<AgentMemoryRow>[] = [
     { accessorKey: 'name', header: 'Name', enableHiding: false, size: 240 }, // identity column
@@ -1396,7 +1399,7 @@
                   {/if}
                   <a href="/app/memories/{m.memoryId}" class="min-w-0 truncate font-medium text-indigo-600 hover:underline dark:text-indigo-300">{m.name}</a>
                 </div>
-                <div data-retrieval="inline" class="mt-1 md:hidden"><MemoryRetrievalControl memoryId={m.memoryId} name={m.name} retrieval={m.retrieval} refusal={(form as { retrievalMemoryId?: string | null; retrievalError?: string } | null)?.retrievalMemoryId === m.memoryId ? ((form as { retrievalError?: string }).retrievalError ?? null) : null} /></div>
+                <div data-retrieval="inline" class="mt-1 md:hidden"><MemoryRetrievalControl memoryId={m.memoryId} name={m.name} retrieval={m.retrieval} refusal={retrievalRefusal(m.memoryId)} /></div>
               {:else if cell.column.id === 'urn'}
                 <Urn value={m.urn} type="memory" size={10} />
               {:else if cell.column.id === 'access'}
@@ -1409,7 +1412,7 @@
                   </select>
                 </form>
               {:else if cell.column.id === 'retrieval'}
-                <div data-retrieval="column" class="hidden md:block"><MemoryRetrievalControl memoryId={m.memoryId} name={m.name} retrieval={m.retrieval} refusal={(form as { retrievalMemoryId?: string | null; retrievalError?: string } | null)?.retrievalMemoryId === m.memoryId ? ((form as { retrievalError?: string }).retrievalError ?? null) : null} /></div>
+                <div data-retrieval="column" class="hidden md:block"><MemoryRetrievalControl memoryId={m.memoryId} name={m.name} retrieval={m.retrieval} refusal={retrievalRefusal(m.memoryId)} /></div>
               {:else if cell.column.id === 'actions'}
                 <NodeActionsMenu
                   actions={[{ id: 'remove', label: 'Remove', danger: true }]}
