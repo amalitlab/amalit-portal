@@ -12,7 +12,7 @@
   import NotParticipant from '$lib/components/agent-tasks/NotParticipant.svelte';
   import PartyLabel from '$lib/components/agent-tasks/PartyLabel.svelte';
   import TaskResult from '$lib/components/agent-tasks/TaskResult.svelte';
-  import SubtaskTree from '$lib/components/agent-tasks/SubtaskTree.svelte';
+  import SubtaskTable from '$lib/components/agent-tasks/SubtaskTable.svelte';
   import TaskHistory from '$lib/components/agent-tasks/TaskHistory.svelte';
   import TaskAlarmsInEffect from '$lib/components/agent-tasks/TaskAlarmsInEffect.svelte';
   import TaskExternalId from '$lib/components/agent-tasks/TaskExternalId.svelte';
@@ -166,15 +166,6 @@
       <CopyCode value="amalit team task get {task.id}" label={t('app.tasks.copy-cli', 'Copy the CLI command that reads this task')} name={t('app.tasks.copy-name-cli', 'CLI')} />
     </div>
   </div>
-
-  <LazySection appId={data.app.id} taskId={task.id} version={data.task} section="dependencies" label={t('app.tasks.dependencies.loading', 'Loading blocker relations…')}>
-    {#snippet placeholder()}
-      <TaskPriorityFallback {task} canWrite={data.canWrite} label={t('app.tasks.dependencies.loading', 'Loading blocker relations…')} />
-    {/snippet}
-    {#snippet children(dependencies: DependenciesRead)}
-      <TaskPlanning {task} appId={data.app.id} canWrite={data.canWrite} {dependencies} />
-    {/snippet}
-  </LazySection>
 
   <section class="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900" aria-labelledby="task-facts">
     <h2 id="task-facts" class="sr-only">{t('app.tasks.facts', 'Facts')}</h2>
@@ -334,13 +325,6 @@
     {/if}
   </section>
 
-  <!-- portal#2161: the tasks cloned from this one, paged; nothing renders when the list is empty. -->
-  <LazySection appId={data.app.id} taskId={task.id} version={data.task} section="clones" label={t('app.tasks.clones.loading', 'Loading clones…')}>
-    {#snippet children(initial: TaskRead<TaskClonesPage>)}
-      <TaskClones {initial} appId={data.app.id} taskId={task.id} {basePath} />
-    {/snippet}
-  </LazySection>
-
   <!-- portal#1637: a finished task's immutable findings, right after the Result they belong to. No result, no section. -->
   {#if task.result}
     <LazySection appId={data.app.id} taskId={task.id} version={data.task} section="findings" label={t('app.tasks.findings.loading', 'Loading findings…')}>
@@ -370,23 +354,34 @@
   <TaskProperties properties={task.properties} />
 
   <section id="subtasks" class="rounded-xl border border-zinc-200 bg-white p-5 dark:border-zinc-800 dark:bg-zinc-900" aria-labelledby="subtasks-heading">
-    <h2 id="subtasks-heading" class="mb-2 text-sm font-semibold text-zinc-900 dark:text-white">{t('app.tasks.subtasks', 'Subtasks')}</h2>
-    {#if data.tree.kind === 'ok' && data.tree.value}
-      <SubtaskTree rows={data.tree.value.rows} rootId={task.id} {basePath} />
-    {:else if data.tree.kind === 'not-participant'}
-      <NotParticipant />
-    {:else if data.tree.kind === 'ok' && fixedTask}
-      <!-- portal#1414: the server answers AT0's tree with null by design (AT0 is not a tree root).
-           Neutral on AT0 only: any other null is a race with deletion or revoked access, and keeps the alert. -->
+    <h2 id="subtasks-heading" class="mb-2 text-sm font-semibold text-zinc-900 dark:text-white">{t('app.tasks.subtasks', 'Sub tasks')}</h2>
+    {#if fixedTask}
+      <!-- portal#1414: AT0 is not a tree root, so it lists no sub tasks here; its projects are on the Tasks page. -->
       <p class="text-sm text-zinc-500 dark:text-zinc-400" data-testid="project-zero-tree">
         {projectZeroNote[0]}<a href="{basePath}/tasks" class="text-indigo-600 underline dark:text-indigo-300">{t('app.tasks.tree.project-zero.link', 'Tasks page')}</a>{projectZeroNote[1]}
       </p>
+    {:else if data.children.kind === 'not-participant'}
+      <NotParticipant />
     {:else}
-      <div role="alert" class="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900 dark:bg-red-950 dark:text-red-300">
-        {t('app.tasks.tree.failed', 'Couldn’t load the subtasks.')}
-      </div>
+      <SubtaskTable initial={data.children} appId={data.app.id} taskId={task.id} {basePath} />
     {/if}
   </section>
+
+  <LazySection appId={data.app.id} taskId={task.id} version={data.task} section="dependencies" label={t('app.tasks.dependencies.loading', 'Loading blocker relations…')}>
+    {#snippet placeholder()}
+      <TaskPriorityFallback {task} canWrite={data.canWrite} label={t('app.tasks.dependencies.loading', 'Loading blocker relations…')} />
+    {/snippet}
+    {#snippet children(dependencies: DependenciesRead)}
+      <TaskPlanning {task} appId={data.app.id} canWrite={data.canWrite} {dependencies} />
+    {/snippet}
+  </LazySection>
+
+  <!-- portal#2161: the tasks cloned from this one, paged; nothing renders when the list is empty. -->
+  <LazySection appId={data.app.id} taskId={task.id} version={data.task} section="clones" label={t('app.tasks.clones.loading', 'Loading clones…')}>
+    {#snippet children(initial: TaskRead<TaskClonesPage>)}
+      <TaskClones {initial} appId={data.app.id} taskId={task.id} {basePath} />
+    {/snippet}
+  </LazySection>
 
   <!-- portal#3092: above the history, so what needs action is not buried among old, handled alarms. Empty until a
        read finds one in effect; the section has no loading line of its own. -->

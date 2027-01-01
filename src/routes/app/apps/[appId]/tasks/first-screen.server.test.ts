@@ -1,6 +1,6 @@
 /**
  * portal#2261 — the task detail page's first load reads only its first screen: the App, the task's facts,
- * its subtask tree and the breadcrumb's ancestors. Every other section reads when it is shown, through
+ * its subtask tree, the Sub tasks table's first page (portal#3826) and the breadcrumb's ancestors. Every other section reads when it is shown, through
  * the sections endpoint (sections.server.test.ts), so one page open no longer holds a dozen reads at once.
  *
  * Red on main: the loader ran loadHistory, loadReview, loadWriteCandidates, taskClonesPage, taskDependencies,
@@ -9,6 +9,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AGENT_TASK_ANCESTOR_QUERY,
+  AGENT_TASK_CHILDREN_QUERY,
   AGENT_TASK_DETAIL_QUERY,
   AGENT_TASK_TREE_QUERY,
   AGENT_TASKS_APP_QUERY,
@@ -44,6 +45,7 @@ beforeEach(() => {
     if (q === AGENT_TASKS_APP_QUERY) return { app };
     if (q === AGENT_TASK_DETAIL_QUERY) return { agentTask: task };
     if (q === AGENT_TASK_TREE_QUERY) return { agentTaskTreePage: { items: [{ id: 't1', parentTaskId: 'p1', status: 'STARTED' }], total: 1, hasMore: false } };
+    if (q === AGENT_TASK_CHILDREN_QUERY) return { agentTasksPage: { items: [], total: 0, hasMore: false } };
     if (q === AGENT_TASK_ANCESTOR_QUERY) return { agentTask: { id: 'p1', handle: 'AT1', title: 'Parent', parentTaskId: null } };
     throw new Error('a deferred section read ran at first load');
   });
@@ -57,6 +59,7 @@ describe('task detail first screen (portal#2261)', () => {
       AGENT_TASK_DETAIL_QUERY,
       AGENT_TASK_TREE_QUERY,
       AGENT_TASK_ANCESTOR_QUERY,
+      AGENT_TASK_CHILDREN_QUERY,
     ]);
   });
 
@@ -71,8 +74,8 @@ describe('task detail first screen (portal#2261)', () => {
   it('an impersonation session reads the same first screen and offers no writes', async () => {
     const r = await firstLoad({ id: 'admin' });
     expect(r).toMatchObject({ canWrite: false, impersonating: 'Ada' });
-    // The same four screen reads, plus the one that names the viewed person (portal#3131).
-    expect(request.mock.calls.map((c) => c[0]).filter((q) => q !== IMPERSONATED_IDENTITY_QUERY)).toHaveLength(4);
-    expect(request).toHaveBeenCalledTimes(5);
+    // The same five screen reads, plus the one that names the viewed person (portal#3131).
+    expect(request.mock.calls.map((c) => c[0]).filter((q) => q !== IMPERSONATED_IDENTITY_QUERY)).toHaveLength(5);
+    expect(request).toHaveBeenCalledTimes(6);
   });
 });

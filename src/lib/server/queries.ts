@@ -6467,6 +6467,22 @@ export const AGENT_TASK_CLONE_PARENT_QUERY = /* GraphQL */ `
   }
 `;
 
+/**
+ * portal#3826: one page of a task's DIRECT children, the rows `amalit team task list --parent <handle>` prints.
+ * `text` is the server's title-and-description filter (not the handle: amalit-server#10066). rootsOnly is off so the
+ * server never narrows a child list to roots.
+ */
+export const AGENT_TASK_CHILDREN_QUERY = /* GraphQL */ `
+  ${AGENT_TASK_ROW_FIELDS}
+  query AgentTaskChildren($appRef: ID!, $parentTaskRef: ID!, $text: String, $limit: Int, $offset: Int) {
+    agentTasksPage(appRef: $appRef, parentTaskRef: $parentTaskRef, rootsOnly: false, text: $text, limit: $limit, offset: $offset, sort: [{ field: createdAt, direction: asc }]) {
+      items { ...AgentTaskRowFields }
+      total
+      hasMore
+    }
+  }
+`;
+
 export const AGENT_TASK_TREE_QUERY = /* GraphQL */ `
   ${AGENT_TASK_ROW_FIELDS}
   query AgentTaskTree($root: ID!, $limit: Int, $offset: Int) {

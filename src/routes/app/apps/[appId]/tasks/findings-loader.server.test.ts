@@ -16,7 +16,7 @@ const request = vi.fn(async (q: string, vars?: Record<string, unknown>) => {
 vi.mock('$lib/server/api', () => ({ gqlClient: () => ({ request }) }));
 vi.mock('$lib/server/agent-tasks', () => ({
   loadTasksApp: async () => app, loadWriteCandidates: async () => ({ workers: [], people: [], peopleWithheld: false, peopleFailed: false, roles: [], families: [] }),
-  loadTree: async () => [], loadHistory: async () => [], loadReview: async () => ({ kind: 'ok', value: { readiness: null, seat: null } }),
+  loadTree: async () => [], loadChildrenPage: async () => ({ kind: 'ok', value: { items: [], total: 0, hasMore: false, offset: 0, pageSize: 10, text: '' } }), loadHistory: async () => [], loadReview: async () => ({ kind: 'ok', value: { readiness: null, seat: null } }),
   loadAncestors: async () => ({ ancestors: [], truncated: false }), canonicalTaskId: (id: string) => id, canonicalTaskRef: async () => ({ appId: 'app-1', taskId: String(task.id) }), loadReferences: async () => [],
 }));
 vi.mock('$lib/server/task-planning', () => ({ taskDependencies: async () => [], taskClonesPage: async () => ({ kind: 'ok', value: { items: [], total: 0, hasMore: false } }) }));

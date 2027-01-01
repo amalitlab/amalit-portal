@@ -35,6 +35,7 @@ function page(references: unknown): string {
       data: { app, task, ancestors: [], ancestorsTruncated: false,
         canWrite: false, impersonating: null, created: false, candidates: { workers: [], people: [] },
         tree: { kind: 'ok', value: { rows: [task], capped: false } },
+        children: { kind: 'ok', value: { items: [], total: 0, hasMore: false, offset: 0, pageSize: 10, text: '' } },
         history: { kind: 'ok', value: { events: [], capped: false } },
         review: { kind: 'ok', value: { readiness: null, seat: null } },
         // portal#2161: the loader's Clones read, optional like the review above.

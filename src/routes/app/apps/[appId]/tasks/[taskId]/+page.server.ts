@@ -18,7 +18,7 @@ import {
   ROLE_TASK_NAME_QUERY,
   UPDATE_AGENT_TASK_MUTATION,
 } from '$lib/server/queries';
-import { canonicalTaskId, loadAncestors, loadTasksApp, loadTree } from '$lib/server/agent-tasks';
+import { canonicalTaskId, loadAncestors, loadChildrenPage, loadTasksApp, loadTree } from '$lib/server/agent-tasks';
 import { TASK_NOT_FOUND_MESSAGE } from '$lib/server/task-not-found';
 import {
   classifyWriteError,
@@ -78,6 +78,8 @@ export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
   // They run one after the other: one page open never holds more than one pool connection.
   const tree = await loadTree(client, task.id);
   const crumbs = await loadAncestors(client, task.parentTaskId);
+  // portal#3826: the Sub tasks table's first page, this page's own read (search and paging go to ./children).
+  const children = await loadChildrenPage(client, app.id, task.id);
 
   const roleTaskNames = await loadRoleTaskNames(client, task.result?.workedFromRoleTaskRefs);
 
@@ -88,6 +90,7 @@ export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
     roleTaskNames,
     // The tree's first row is the task itself; the view shows what is below it.
     tree,
+    children,
     ancestors: crumbs.ancestors,
     ancestorsTruncated: crumbs.truncated,
     canWrite,

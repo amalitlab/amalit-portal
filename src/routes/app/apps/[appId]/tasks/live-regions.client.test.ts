@@ -23,7 +23,7 @@ const task = (over: Record<string, unknown> = {}) => ({
 const tree = () => ({ kind: 'ok', value: { rows: [task()] } });
 const data = (over: Record<string, unknown> = {}) => ({
   app, task: task(), ancestors: [], ancestorsTruncated: false, canWrite: true, impersonating: null, created: false, viewerId: 'u1',
-  tree: tree(), ...over,
+  tree: tree(), children: { kind: 'ok', value: { items: [], total: 0, hasMore: false, offset: 0, pageSize: 10, text: '' } }, ...over,
 });
 
 beforeEach(() => {

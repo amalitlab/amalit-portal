@@ -77,6 +77,7 @@ describe('task detail: the memories read is a value read when the node picker op
       cancelledAt: null, closeSessionWhenDone: true, result: null, sessionEndRequest: null, properties: null, handBack: null,
     },
     tree: { kind: 'ok', value: { rows: [], capped: false } },
+    children: { kind: 'ok', value: { items: [], total: 0, hasMore: false, offset: 0, pageSize: 10, text: '' } },
     ancestors: [],
     ancestorsTruncated: false,
     viewerId: 'u1',

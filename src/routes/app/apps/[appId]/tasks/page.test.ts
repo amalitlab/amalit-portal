@@ -192,7 +192,9 @@ function taskPage(over: Record<string, unknown> = {}) {
         canWrite: true, impersonating: null, created: false,
         // portal#2261: the first screen only. History, Review, Clones, the relations, the findings and the pickers
         // are read when shown (sections.client.test.ts), so a server render holds their loading lines, never their rows.
-        tree: { kind: 'ok', value: { rows: [detail()], capped: false } }, ...over },
+        tree: { kind: 'ok', value: { rows: [detail()], capped: false } },
+        // portal#3826: the Sub tasks table's first page, read by the page's own load.
+        children: { kind: 'ok', value: { items: [], total: 0, hasMore: false, offset: 0, pageSize: 10, text: '' } }, ...over },
     },
   } as never).body;
 }
@@ -300,7 +302,7 @@ describe('task page', () => {
   it('shows the id and the CLI line that reads it, and says where the right to change it comes from', () => {
     const html = taskPage();
     expect(html).toContain('amalit team task get t1');
-    expect(html).toContain('No subtasks');
+    expect(html).toContain('No sub tasks');
     expect(html).toContain('You can change a task you own, or any task if you manage the App.');
     expect([...html.matchAll(/<form[^>]*action="([^"]+)"/g)].map((match) => match[1])).toEqual(['?/priority']); // the no-JS priority form (portal#2263 P2#4)
     expect(html).not.toMatch(/\bPark\b/);
@@ -356,13 +358,13 @@ describe('task page', () => {
     expect(taskPage({ task: detail({ description: '' }) })).not.toContain('data-testid="task-description"');
   });
 
-  it('nests the subtasks below the task', () => {
+  it('lists the sub tasks as a table below the task (portal#3826)', () => {
     const html = taskPage({
-      tree: { kind: 'ok', value: { capped: false, rows: [detail(), task({ id: 'c1', parentTaskId: 't1', title: 'Child one', status: 'BACKLOG', assignee: null })] } },
+      children: { kind: 'ok', value: { items: [task({ id: 'c1', parentTaskId: 't1', title: 'Child one', status: 'BACKLOG', assignee: null })], total: 1, hasMore: false, offset: 0, pageSize: 10, text: '' } },
     });
     expect(html).toContain('href="/app/apps/app-1/tasks/c1"');
     expect(html).toContain('Child one');
-    expect(html).not.toContain('No subtasks');
+    expect(html).not.toContain('No sub tasks');
   });
 
   // portal#3735: the tree is read to its end, so no tree notice hedges a first-1000 cut any more.
@@ -516,9 +518,9 @@ describe('task handles', () => {
     expect(html).not.toContain('data-crumb-chip');
   });
 
-  it('detail: the subtask tree links its rows by handle and shows their chips', () => {
+  it('detail: the sub tasks table links its rows by handle and shows their chips', () => {
     const child = detail({ id: 'c1', handle: 'AT3.405.1', parentTaskId: 'abc', title: 'Child' });
-    const html = taskPage({ task: detail({ id: 'abc', handle: H }), tree: { kind: 'ok', value: { rows: [detail({ id: 'abc', handle: H }), child], capped: false } } });
+    const html = taskPage({ task: detail({ id: 'abc', handle: H }), children: { kind: 'ok', value: { items: [child], total: 1, hasMore: false, offset: 0, pageSize: 10, text: '' } } });
     expect(html).toContain('href="/app/apps/app-1/tasks/AT3.405.1"');
     expect(html).toMatch(HANDLE_CHIP('AT3.405.1'));
   });
@@ -561,7 +563,7 @@ describe('task handles', () => {
     const link = s.match(/<a href="\/app\/apps\/[^"]+\/tasks"[^>]*>/)![0];
     expect(link.split(/\s+/)).toContain('underline');
     expect(s).not.toContain('role="alert"');
-    expect(s).not.toContain('Couldn’t load the subtasks.');
+    expect(s).not.toContain('Couldn’t load the sub tasks.');
   });
 
   // portal#1415 A: one sentence is one message, so a translation can place the link anywhere.
@@ -573,17 +575,19 @@ describe('task handles', () => {
     expect(src).toContain('{link}');
   });
 
-  it('a null tree on any other task, and a failed read on any task, keep the alert', () => {
-    for (const [task, tree] of [
-      [detail({ id: 'abc', handle: 'AT3' }), { kind: 'ok', value: null }],
-      [detail({ id: 'abc', handle: 'AT3' }), { kind: 'failed' }],
-      [at0(), { kind: 'failed' }],
-    ] as const) {
-      const s = subtasks(taskPage({ task, tree }));
-      expect(s).toContain('role="alert"');
-      expect(s).toContain('Couldn’t load the subtasks.');
-      expect(s).not.toContain('project-zero-tree');
-    }
+  // portal#3826: the section reads the children, not the tree, so a failed children read keeps the alert on any task but
+  // AT0, which has no table to fail and keeps its note; a tree that is null or failed no longer touches the section.
+  it('a failed children read keeps the alert; AT0 keeps its note; the tree no longer decides the section', () => {
+    const s = subtasks(taskPage({ task: detail({ id: 'abc', handle: 'AT3' }), children: { kind: 'failed' } }));
+    expect(s).toContain('role="alert"');
+    expect(s).toContain('Couldn’t load the sub tasks.');
+    expect(s).not.toContain('project-zero-tree');
+    const zero = subtasks(taskPage({ task: at0(), children: { kind: 'failed' } }));
+    expect(zero).toContain('project-zero-tree');
+    expect(zero).not.toContain('role="alert"');
+    const treeless = subtasks(taskPage({ task: detail({ id: 'abc', handle: 'AT3' }), tree: { kind: 'failed' } }));
+    expect(treeless).toContain('data-testid="no-subtasks"');
+    expect(treeless).not.toContain('role="alert"');
   });
 
   it('a task that is not AT0 keeps its actions for a writer', () => {

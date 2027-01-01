@@ -21,7 +21,7 @@ const task = (over: Record<string, unknown> = {}) => ({
 });
 const data = (over: Record<string, unknown> = {}) => ({
   app, task: task(), ancestors: [], ancestorsTruncated: false, canWrite: true, impersonating: null, created: false, viewerId: 'u1',
-  tree: { kind: 'ok', value: { rows: [task()], capped: false } }, ...over,
+  tree: { kind: 'ok', value: { rows: [task()], capped: false } }, children: { kind: 'ok', value: { items: [], total: 0, hasMore: false, offset: 0, pageSize: 10, text: '' } }, ...over,
 });
 
 /** Intersection observers the test fires by hand: a section is "shown" when its observer fires. */
