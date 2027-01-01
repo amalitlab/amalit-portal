@@ -3,6 +3,11 @@ export const fixtureActions = [
   ["bootprompt.source.edit", "sourceNode"], ["bootprompt.compile.approve", "compiledNode"],
 ].map(([name, parameter]) => ({ name, parameters: [{ name: parameter, type: "node-ref", refusesWildcard: true }] }));
 import type { Grant } from "$lib/grants/types";
+/**
+ * Far enough ahead that the calendar never reaches it (portal#3802: the fixture's 2027-01-01 lapsed on the real clock and turned main
+ * red). A test that wants an expired grant gives it its own past date.
+ */
+export const FIXTURE_GRANT_EXPIRES_AT = "2099-01-01T00:00:00Z";
 export const fixtureGrant: Grant = {
   id: "grant-example",
   appId: "app-example",
@@ -12,7 +17,7 @@ export const fixtureGrant: Grant = {
   values: { entryNode: "node-example" },
   reason: "Run the daily documentation check",
   startsAt: null,
-  expiresAt: "2027-01-01T00:00:00Z",
+  expiresAt: FIXTURE_GRANT_EXPIRES_AT,
   maxUses: 10,
   useCount: 0,
   createdAt: "2026-11-12T10:00:00Z",
