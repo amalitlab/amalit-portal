@@ -98,6 +98,7 @@ export const AGENT_FIELDS = /* GraphQL */ `
     memoryItems {
       id
       role
+      retrieval
       memory { id urn name organizationId visibility }
     }
     # 008-agent-installation: declarative knobs + installation count.
@@ -2440,8 +2441,8 @@ export const ADD_MEMORY_TO_AGENT_MUTATION = /* GraphQL */ `
 
 export const UPDATE_AGENT_MEMORY_ROLE_MUTATION = /* GraphQL */ `
   ${AGENT_FIELDS}
-  mutation UpdateAgentMemoryRole($agentRef: ID!, $memoryRef: ID!, $role: String!) {
-    updateAgentMemoryRole(agentRef: $agentRef, memoryRef: $memoryRef, role: $role) { ...AgentFields }
+  mutation UpdateAgentMemoryRole($agentRef: ID!, $memoryRef: ID!, $role: String, $retrieval: Boolean) {
+    updateAgentMemoryRole(agentRef: $agentRef, memoryRef: $memoryRef, role: $role, retrieval: $retrieval) { ...AgentFields }
   }
 `;
 
@@ -3893,9 +3894,12 @@ export const APP_CHAT_ROOTS_QUERY = /* GraphQL */ `
   }
 `;
 
+// portal#2180 (amalit-server#8531, hrn:node:hadronmemory.com:specs:cor:dmo:090:01): excludeChannelRoots leaves out the chat root of every
+// Channel the caller can list, BEFORE total and paging, so a root is in exactly one of the two lists (this one and the registered
+// Channels) and the legacy-root pager counts only the roots it can show.
 export const APP_CHAT_ROOTS_PAGE_QUERY = /* GraphQL */ `
   query AppChatRootsPage($appRef: ID!, $limit: Int, $offset: Int, $locPrefix: String) {
-    appNodesPage(appRef: $appRef, filter: { nodeType: "chat", locPrefix: $locPrefix }, limit: $limit, offset: $offset) {
+    appNodesPage(appRef: $appRef, filter: { nodeType: "chat", locPrefix: $locPrefix, excludeChannelRoots: true }, limit: $limit, offset: $offset) {
       total
       hasMore
       items {

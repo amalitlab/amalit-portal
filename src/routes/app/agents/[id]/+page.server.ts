@@ -1090,6 +1090,30 @@ export const actions: Actions = {
     }
   },
 
+  // portal#1961 (amalit-server#3951, hrn:node:hadronmemory.com:specs:cor:dmo:050:09): the mark that says the chatbot answers from this memory.
+  // Only `retrieval` is sent, never `role` (omitted keeps the item's role). The server's gate decides who may change it, and a refusal
+  // is returned as the server worded it, with the memory it is about, so the row says so.
+  setMemoryRetrieval: async ({ request, params, locals }) => {
+    let fields: FormData | null;
+    try { fields = await request.formData(); } catch { fields = null; }
+    const memoryId = String(fields?.get('memoryId') ?? '').trim();
+    const value = fields?.get('retrieval');
+    if (!memoryId || (value !== 'true' && value !== 'false')) {
+      return fail(400, { retrievalError: t('agent.memories.retrieval.invalid', 'Choose a memory and whether the chatbot answers from it.'), retrievalMemoryId: memoryId || null });
+    }
+    const retrieval = value === 'true';
+    try {
+      await gqlClient(locals.token).request(UPDATE_AGENT_MEMORY_ROLE_MUTATION, { agentRef: params.id, memoryRef: memoryId, retrieval });
+      return { retrievalSaved: { memoryId, retrieval } };
+    } catch (e: unknown) {
+      const code = extractGqlErrorCode(e);
+      return fail(code === 'FORBIDDEN' ? 403 : 400, {
+        retrievalError: extractGqlError(e, t('agent.memories.retrieval.failed', 'Not saved. Try again.')),
+        retrievalMemoryId: memoryId,
+      });
+    }
+  },
+
   removeMemory: async ({ request, params, locals }) => {
     const form = await superValidate(await request.formData(), removeAgentMemoryFormAdapter);
     if (!form.valid) return fail(400, { form });

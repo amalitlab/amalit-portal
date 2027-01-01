@@ -194,6 +194,7 @@ export const AGENT_MEMORY_ITEMS_PAGE_QUERY = /* GraphQL */ `
         items {
           id
           role
+          retrieval
           memory { id urn name organizationId visibility }
         }
       }

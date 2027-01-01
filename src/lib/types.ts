@@ -607,6 +607,8 @@ export interface AppKey {
 export interface AgentMemoryItem {
   id: string;
   role: string;
+  /** #3951: true when the Agent's chatbot turns search this memory (it limits, never grants). */
+  retrieval: boolean;
   memory: { id: string; urn: string; name: string; visibility: 'PUBLIC' | 'ORGANIZATION' | 'GROUP' | null };
 }
 
