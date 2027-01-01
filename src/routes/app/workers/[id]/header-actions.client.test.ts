@@ -20,7 +20,6 @@ function worker(over: Partial<Record<string, unknown>> = {}) {
     appId: 'app-1',
     agentId: 'agent-1',
     name: 'Ada',
-    displayName: 'Ada',
     slug: 'ada',
     urn: 'hrn:worker:hadronmemory.com:team:w-a',
     role: 'engineer',

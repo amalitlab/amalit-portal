@@ -21,7 +21,8 @@ export type EarlierGrant = {
   name: EarlierGrantName;
   grantedAt: string;
   revokedAt: string | null;
-  worker: Holder & { agent: Holder | null };
+  /** portal#3797: the worker is shown by `displayName`, which is never null (`Worker.name` is, for a nameless Worker). */
+  worker: Holder & { displayName: string; agent: Holder | null };
 };
 
 export type EarlierGrantPage = { items: EarlierGrant[]; total: number };
