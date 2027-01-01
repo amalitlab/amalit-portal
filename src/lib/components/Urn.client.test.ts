@@ -381,3 +381,25 @@ describe('Urn: compact reveal and touch targets (#1604/#1686)', () => {
     expect(copy.querySelector('polyline')).toBeNull();
   });
 });
+
+/** portal#3808: `wrap` shows the whole URN at once (a notice where the tail tells two URNs apart). It is already open, so a phone does not
+ *  turn it into a toggle, and the value span is the expanded one. */
+describe('Urn: wrap (portal#3808)', () => {
+  it('is expanded and not a toggle on a coarse, narrow screen', () => {
+    stubPointer(true, true);
+    const m = mountUrn({ compact: true, wrap: true });
+    expect(toggle(m)).toBeNull();
+    expect(expandedClasses(valueSpan(m).className)).toBe(true);
+  });
+  it('without wrap the same chip is the collapsed toggle', () => {
+    stubPointer(true, true);
+    const m = mountUrn({ compact: true });
+    expect(toggle(m)).not.toBeNull();
+    expect(collapsedClasses(valueSpan(m).className)).toBe(true);
+  });
+  it('is expanded on a wide fine-pointer screen too', () => {
+    stubPointer(false);
+    const m = mountUrn({ compact: true, wrap: true });
+    expect(expandedClasses(valueSpan(m).className)).toBe(true);
+  });
+});
