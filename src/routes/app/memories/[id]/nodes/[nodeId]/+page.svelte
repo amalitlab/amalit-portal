@@ -5017,7 +5017,8 @@
           <div class="mb-3 rounded-lg border border-green-800 bg-green-950 px-4 py-3 text-sm text-green-300">{edgesActionSuccess}</div>
         {/if}
       </LiveRegion>
-      <ReverseLinkWarnings advice={!editingEdges && edgesActionSuccess && $edgesMessage?.type === 'success' ? ($edgesMessage.reverseLinks ?? []) : []} />
+      <!-- portal#3810: after a success, once the editor is closed; after a partly saved failure, beside its text (the saved creates made their pairs for real). -->
+      <ReverseLinkWarnings advice={(!editingEdges && edgesActionSuccess && $edgesMessage?.type === 'success') || (edgesActionError && $edgesMessage?.type === 'error') ? ($edgesMessage.reverseLinks ?? []) : []} />
 
       {#if !editingEdges}
         {#if edgeRows.length > 0}

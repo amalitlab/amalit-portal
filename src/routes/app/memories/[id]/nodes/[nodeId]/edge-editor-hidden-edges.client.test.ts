@@ -79,14 +79,14 @@ async function loadNode(nodeId: string, parent: typeof PARENT = PARENT) {
   return { ...parent, ...loaded };
 }
 
-async function mountPage(search = '', parent: typeof PARENT = PARENT) {
+async function mountPage(search = '', parent: typeof PARENT = PARENT, form: unknown = null) {
   const loaded = (await load({
     params: { id: 'mem-A', nodeId: 'leaf-pk' },
     locals: { token: 'tok', user: { id: 'u1' }, impersonation: null },
     url: new URL(`http://localhost/app/memories/mem-A/nodes/leaf-pk${search}`),
     parent: vi.fn().mockResolvedValue(parent),
   } as never)) as Record<string, unknown>;
-  const props = reactiveProps<Record<string, unknown>>({ data: { ...parent, ...loaded }, form: null });
+  const props = reactiveProps<Record<string, unknown>>({ data: { ...parent, ...loaded }, form });
   const m = mountComponent(Page as never, props as never) as Mounted<Record<string, unknown>>;
   mounted.push(m);
   await settle();
@@ -191,10 +191,10 @@ describe('the Edges editor with edges it cannot show (portal#2800)', () => {
 
 const FORM_ACTION = 'form[action="?/updateEdges"]';
 type Applied = { removed: string[]; added: Array<{ edgeId: string; targetId: string; name: string | null }>; incomplete?: true };
-const failure = (text: string, edgesApplied?: Applied) => ({
+const failure = (text: string, edgesApplied?: Applied, reverseLinks?: unknown[]) => ({
   type: 'failure' as const,
   status: 500,
-  data: { form: { id: 'edges', valid: true, posted: true, errors: {}, data: { _kind: 'updateEdges', edges: '{"add":[],"remove":[]}' }, message: { type: 'error', text, ...(edgesApplied ? { edgesApplied } : {}) } } },
+  data: { form: { id: 'edges', valid: true, posted: true, errors: {}, data: { _kind: 'updateEdges', edges: '{"add":[],"remove":[]}' }, message: { type: 'error', text, ...(edgesApplied ? { edgesApplied } : {}), ...(reverseLinks ? { reverseLinks } : {}) } } },
 });
 const removeButtons = (t: HTMLElement) => [...t.querySelectorAll<HTMLButtonElement>('button')].filter((b) => b.textContent?.trim() === 'Remove');
 async function addRow(t: HTMLElement, found: { id: string; loc: string; name: string }, edgeName = '') {
@@ -223,6 +223,24 @@ const reloadButton = (t: HTMLElement) => byText(t, 'button', 'Reload edges') as 
 // portal#2834: a save that fails part-way leaves the editor open, and the next save is judged against what the
 // server holds, not against what the editor opened with. The action reports what it applied (`edgesApplied`);
 // the editor folds that into its baseline and its rows, keeping the person's pending changes.
+// portal#3810: a partly saved save tells the person about the reverse pair its committed creates made, beside the failure text.
+describe('the reverse-link advice after a partly saved save (portal#3810)', () => {
+  const ADVICE = [{ code: 'edge.create.reverse-exists', text: 'A link with this name already points the other way.', remedy: 'Keep one direction.', edgeUrn: 'ama:edge:acme.com:kb:notes:a-b:relates' }];
+  const outcome = (text: string, reverseLinks?: unknown[]) => failure(text, { removed: [], added: [{ edgeId: 'e-A', targetId: 'a-pk', name: null }] }, reverseLinks).data;
+  it('shows the failure text and the advice for the edge that was saved', async () => {
+    const { target } = await mountPage('?tab=references', PARENT, outcome('1 of 2 changes saved. boom', ADVICE));
+    expect(target.querySelector('[role="alert"]')?.textContent).toContain('1 of 2 changes saved.');
+    const notice = target.querySelector('[data-testid="reverse-link-warnings"]');
+    expect(notice?.textContent).toContain('A link with this name already points the other way.');
+    expect(notice?.textContent).toContain('Keep one direction.');
+  });
+  it('a failure that carries no advice shows no notice', async () => {
+    const { target } = await mountPage('?tab=references', PARENT, outcome('1 of 2 changes saved. boom'));
+    expect(target.querySelector('[role="alert"]')?.textContent).toContain('1 of 2 changes saved.');
+    expect(target.querySelector('[data-testid="reverse-link-warnings"]')).toBeNull();
+  });
+});
+
 describe('the editor after a failed save', () => {
   // A was created and B was not. A's row must learn A's edge id, so removing both rows removes A.
   it('removing a row whose edge the failed save created removes that edge', async () => {
