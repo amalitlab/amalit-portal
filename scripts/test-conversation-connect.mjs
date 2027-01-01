@@ -68,25 +68,27 @@ try {
 
     // Condition 1: a drop on a handle under a label connects (from bye, and from greet).
     await reset();
-    const hitAsk = await drag(await handle('bye', 'source'), askIn);
+    const hitAsk = await drag(await handle('end', 'source'), askIn);
     assert.equal(hitAsk.handle, true, `${mode}: during a connection drag ask's target handle takes the pointer, not the label over it`);
-    assert.deepEqual((await state()).connects, [['bye', 'ask']], `${mode}: a drop from bye on ask's target handle connects`);
+    assert.deepEqual((await state()).connects, [['end', 'ask']], `${mode}: a drop from end on ask's target handle connects`);
     await reset();
-    const hitBye = await drag(await handle('greet', 'source'), byeIn);
+    const hitBye = await drag(await handle('end', 'source'), byeIn);
     assert.equal(hitBye.handle, true, `${mode}: during a connection drag bye's target handle takes the pointer`);
-    assert.deepEqual((await state()).connects, [['greet', 'bye']], `${mode}: a drop from greet on bye's target handle connects`);
+    assert.deepEqual((await state()).connects, [['end', 'bye']], `${mode}: a drop from end on bye's target handle connects`);
 
-    // Condition 2: with no connection being dragged a label is a click target again, and selects its rule.
+    // Condition 2: with no connection being dragged a label is a click target again, and selects its rule (the canvas marks that edge
+    // selected, as it did before this change; that click does not report to the page, only a click on the edge line does).
     assert.equal((await under(askIn)).label, true, `${mode}: after the drag the label takes the pointer back`);
     await reset();
     const label = await centre('.svelte-flow__edge-label');
     await page.mouse.click(label.x, label.y);
-    assert.deepEqual((await state()).selects, ['r-greet-ask'], `${mode}: clicking the "next" label selects its rule`);
+    const selectedEdges = () => page.evaluate(() => [...document.querySelectorAll('.svelte-flow__edge.selected')].map((e) => e.getAttribute('data-id')));
+    assert.deepEqual(await selectedEdges(), ['r-greet-ask'], `${mode}: clicking the "next" label selects its rule`);
 
     // A drag that ends on the pane, not a handle, must not leave the labels dead either.
     await reset();
     await page.mouse.move(askIn.x + 60, askIn.y - 60);
-    const out = await handle('greet', 'source');
+    const out = await handle('end', 'source');
     await page.mouse.move(out.x, out.y);
     await page.mouse.down();
     await page.mouse.move(out.x + 5, out.y + 200, { steps: 6 });

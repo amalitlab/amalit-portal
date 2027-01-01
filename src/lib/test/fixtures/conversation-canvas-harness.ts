@@ -13,11 +13,13 @@ export interface CanvasHarness {
 
 export async function mountCanvas(target: HTMLElement, height = 600): Promise<CanvasHarness> {
   const nodes = [
-    { id: 'conv', loc: 'conversations:demo', name: 'demo', description: 'Demo', data: { stageOrder: ['greet', 'ask', 'bye'] } },
+    { id: 'conv', loc: 'conversations:demo', name: 'demo', description: 'Demo', data: { stageOrder: ['greet', 'ask', 'bye', 'end'] } },
     // 16px between neighbouring stages: a rule's label (centred between its two handles) is wider than that gap, so it sits over both.
     { id: 'greet', loc: 'conversations:demo:greet', name: 'greet', data: { position: { x: 20, y: 40 } } },
     { id: 'ask', loc: 'conversations:demo:ask', name: 'ask', data: { position: { x: 236, y: 40 } } },
     { id: 'bye', loc: 'conversations:demo:bye', name: 'bye', data: { position: { x: 452, y: 40 } } },
+    // No rule touches it: its source handle is free of edge lines, so a drag can start there.
+    { id: 'end', loc: 'conversations:demo:end', name: 'end', data: { position: { x: 668, y: 40 } } },
   ];
   const edges = [
     { id: 'r-greet-ask', name: 'next', sourceId: 'greet', targetId: 'ask', priority: 1 },

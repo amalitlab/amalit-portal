@@ -190,6 +190,10 @@ jobs:
       - name: Check conversation panel button layout
         run: pnpm test:conversation-panel-buttons-layout
 
+      # portal#3823: a drop on a stage's handle connects under a rule label, and a label still selects its rule.
+      - name: Check conversation canvas connect
+        run: pnpm test:conversation-connect
+
       - name: Check opt-in table cell paint and interactive minima
         run: pnpm test:table-cell-overflow-layout
         env:
