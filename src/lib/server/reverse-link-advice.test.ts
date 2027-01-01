@@ -44,6 +44,13 @@ describe('the request\'s link advice', () => {
     const out = (await inRequest(async () => { const c = gqlClient('t'); await c.request(CREATE_EDGE_MUTATION, { sourceRef: 's', targetRef: 't', name: 'uses' }); await c.request(CREATE_EDGE_MUTATION, { sourceRef: 's', targetRef: 't', name: 'uses' }); })) as unknown[];
     expect(out).toHaveLength(1);
   });
+  it('two writes that each name an existing link with no usable URN keep one line, the first (#3811)', async () => {
+    let n = 0;
+    vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ data: { createEdge: { id: 'e' } }, extensions: { warnings: [{ ...warning, edgeUrn: n++ === 0 ? undefined : 'not-an-urn', text: `Write ${n}.` }] } }), { status: 200, headers: { 'content-type': 'application/json' } }));
+    const out = (await inRequest(async () => { const c = gqlClient('t'); await c.request(CREATE_EDGE_MUTATION, { sourceRef: 's', targetRef: 't', name: 'uses' }); await c.request(CREATE_EDGE_MUTATION, { sourceRef: 's', targetRef: 't', name: 'uses' }); })) as Array<{ text: string; edgeUrn: string | null }>;
+    expect(out).toHaveLength(1);
+    expect(out[0]).toMatchObject({ text: 'Write 1.', edgeUrn: null });
+  });
   it('a response without a warning, or a failed write, leaves nothing', async () => {
     stub({ data: { createEdge: { id: 'e1' } } });
     expect(await inRequest(async () => { await gqlClient('t').request(CREATE_EDGE_MUTATION, { sourceRef: 's', targetRef: 't', name: 'uses' }); })).toEqual([]);

@@ -21,6 +21,7 @@ function captureReverseLinkAdvice(response: unknown): void {
   try {
     const state = requests.getStore();
     if (!state) return;
+    // Deliberate (#3811): a URN-less entry is kept once per request, like the reader's empty key; nothing tells two apart.
     const seen = new Set(state.links.filter((w) => w.edgeUrn).map((w) => w.edgeUrn));
     for (const w of readReverseLinkAdvice(response)) {
       if (w.edgeUrn ? seen.has(w.edgeUrn) : state.links.some((x) => x.code === w.code && !x.edgeUrn)) continue;

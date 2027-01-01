@@ -53,6 +53,8 @@ export function readReverseLinkAdvice(response: unknown): ReverseLinkAdvice[] {
     if (e.code === REVERSE_MORE) more ??= { code: REVERSE_MORE, text, remedy: str(e.remedy), edgeUrn: null };
     else if (e.code === REVERSE_EXISTS) {
       const urn = edgeUrn(e.edgeUrn);
+      // Deliberate (#3811): entries with no usable URN share the empty key and collapse to the first. Nothing tells them
+      // apart (no chip, the server's own text), so at most a repeated line is lost; the request capture does the same.
       const key = urn ?? '';
       if (seen.has(key)) continue; // the same existing link, named by two writes of one save
       seen.add(key);
