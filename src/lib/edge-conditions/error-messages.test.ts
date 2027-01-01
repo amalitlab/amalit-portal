@@ -37,12 +37,12 @@ describe('userFacingErrorMessage', () => {
   });
 });
 
-describe('entryConditionErrorMessage (S6 B3 contract)', () => {
+describe('entryConditionErrorMessage', () => {
   const wire = (extensions: Record<string, unknown>) => ({ response: { errors: [{ message: 'raw server words', extensions }] } });
 
   it('gives SCOPE_NOT_AVAILABLE_AT_START its own copy', () => {
     expect(entryConditionErrorMessage(wire({ code: 'INVALID_ENTRY_CONDITION', reason: 'SCOPE_NOT_AVAILABLE_AT_START' }), 'Fallback'))
-      .toBe('A start condition can use only memory and agent facts. Choose one of those.');
+      .toBe("A start condition can use memory, agent, App, task and user values. A chat that hasn't started has no channel or chat values yet, so use one of the others.");
   });
 
   it.each(['INVALID_JSON', 'INVALID_JSONLOGIC', 'DISALLOWED_OPERATOR', 'UNKNOWN_SCOPE', 'RESERVED_NAME', 'AST_TOO_LARGE', 'AST_TOO_DEEP'])(

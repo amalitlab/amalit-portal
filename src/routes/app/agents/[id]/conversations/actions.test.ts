@@ -832,7 +832,7 @@ describe('updateEntryCondition', () => {
       condition: JSON.stringify({ '>': [{ var: 'chat.message_count' }, 1] }), intent: 'save',
     })) as { status: number; data: { form: { errors: { condition?: string[] } } } };
     expect(result.status).toBe(400);
-    expect(result.data.form.errors.condition?.[0]).toBe('A start condition can use only memory and agent facts. Choose one of those.');
+    expect(result.data.form.errors.condition?.[0]).toBe("A start condition can use memory, agent, App, task and user values. A chat that hasn't started has no channel or chat values yet, so use one of the others.");
     expect(mockRequest).not.toHaveBeenCalled();
   });
 
@@ -862,12 +862,12 @@ describe('updateEntryCondition', () => {
       });
       const result = (await runAction('updateEntryCondition', { systemMemoryId: 'mem-1', convLoc: loc, condition: JSON.stringify(cond), intent: 'save' })) as { status: number; data: { form: { message: { text: string } } } };
       expect(result.status).toBe(500);
-      expect(result.data.form.message.text).toBe('A start condition can use only memory and agent facts. Choose one of those.');
+      expect(result.data.form.message.text).toBe("A start condition can use memory, agent, App, task and user values. A chat that hasn't started has no channel or chat values yet, so use one of the others.");
     });
   });
 
   it.each([
-    ['SCOPE_NOT_AVAILABLE_AT_START', 'A start condition can use only memory and agent facts. Choose one of those.'],
+    ['SCOPE_NOT_AVAILABLE_AT_START', "A start condition can use memory, agent, App, task and user values. A chat that hasn't started has no channel or chat values yet, so use one of the others."],
     ['INVALID_JSONLOGIC', "This start condition isn't valid. Check it and try again."],
     ['DISALLOWED_OPERATOR', "This start condition isn't valid. Check it and try again."],
     ['UNKNOWN_SCOPE', "This start condition isn't valid. Check it and try again."],

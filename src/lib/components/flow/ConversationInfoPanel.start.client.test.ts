@@ -118,6 +118,14 @@ describe('Start section', () => {
     expect(options.length).toBeGreaterThan(0);
     expect(options.filter((v) => v.startsWith('chat.') || v.startsWith('message.'))).toEqual([]);
   });
+
+  // portal#3751: the chatbot's value words that exist before a chat does are offered; channel is not.
+  it.each([['ordinary', {}], ['setup', { isSetup: true }], ['fallback', { isFallback: true }]])('offers a %s conversation app., task. and user. values and never channel.', async (_k, flag) => {
+    const t = await open({ ...flag, entryCondition: { '==': [{ var: 'memory.a' }, 1] } });
+    const options = [...t.querySelectorAll('datalist option')].map((o) => (o as HTMLOptionElement).value);
+    expect(options).toEqual(expect.arrayContaining(['app.', 'task.', 'user.']));
+    expect(options.filter((v) => v.startsWith('channel.'))).toEqual([]);
+  });
 });
 
 describe('entry condition', () => {

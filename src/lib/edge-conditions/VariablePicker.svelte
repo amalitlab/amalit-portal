@@ -46,5 +46,8 @@
   </datalist>
   {#if friendlyLabel}
     <span class="text-[10px] text-zinc-500">{friendlyLabel}</span>
+    {#if value.endsWith('.')}
+      <span class="text-[10px] text-zinc-500">{t('edge-conditions.builder.variable.name-after-dot', 'Type the value’s name after the dot.')}</span>
+    {/if}
   {/if}
 </div>
