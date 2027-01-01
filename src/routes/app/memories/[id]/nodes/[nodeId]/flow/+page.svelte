@@ -178,8 +178,6 @@
     </div>
   {/if}
 
-  <ReverseLinkWarnings advice={createdReverseLinks} />
-
   <!-- Errors not tied to the panel's edge (createEdge failures) surface here. -->
   {#if createEdgeError && !panelError}
     <div
@@ -209,8 +207,9 @@
   >
     <div
       bind:clientHeight={canvasHeight}
-      class="min-h-0 min-w-0 flex-1 overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800"
+      class="relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800"
     >
+      <ReverseLinkWarnings advice={createdReverseLinks} overlay />
       <FlowCanvas
         model={data.canvas}
         focusId={data.focusId}
