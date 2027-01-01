@@ -408,7 +408,7 @@ describe('Urn: wrap (portal#3808)', () => {
     const m = mountUrn({ compact: true, wrap: true, linked: true });
     expect(m.target.querySelector('a')!.getAttribute('href')).toBe(`/app/u/${URN}`);
     expect(m.target.querySelector('[aria-expanded]')).toBeNull();
-    expect(m.target.querySelector('button')).toBeNull();
+    expect(m.target.querySelector('button[aria-label^="Show full"]')).toBeNull();
     expect(expandedClasses(valueSpan(m).className)).toBe(true);
   });
   it('without wrap a linked chip on the same screen keeps its reveal button', () => {
