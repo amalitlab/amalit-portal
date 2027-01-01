@@ -11,7 +11,9 @@ vi.mock('$lib/server/api', () => ({ gqlClient: () => ({ request: async (doc: str
 vi.mock('$lib/server/guards', () => ({ requireNonConsumer: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('$lib/server/editor-agent', () => ({ readEditorAgent: async () => ({ kind: 'ok', agent: { id: 'agent-1', organizationId: null }, systemMemoryId: 'mem-1' }) }));
 
-beforeEach(() => mockRequest.mockReset());
+beforeEach(() => {
+  mockRequest.mockReset();
+});
 
 type Advice = Array<{ code: string; edgeUrn: string | null }>;
 const messageOf = (r: unknown) => ((r as { data?: { form?: { message?: unknown } }; form?: { message?: unknown } }).data?.form ?? (r as { form?: { message?: unknown } }).form)?.message as { type: string; text: string; reverseLinks?: Advice } | undefined;

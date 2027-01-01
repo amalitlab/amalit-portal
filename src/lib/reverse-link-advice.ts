@@ -3,7 +3,7 @@ import { isFlatV2 } from '$lib/urn/parse-urn';
 
 /**
  * portal#3310: the advice a link write's response carries when the link it made has a link of the same name pointing
- * the other way (amalit-server `reverseEdgeWarning.ts`; cor:agt:110:02). It rides `extensions.warnings` beside the task
+ * the other way (amalit-server `reverseEdgeWarning.ts`; hrn:node:hadronmemory.com:specs:cor:agt:110:02). It rides `extensions.warnings` beside the task
  * and include advice, as `{ path, code, text, remedy, edgeUrn? }`, and only for a write that committed.
  *
  * `edge.create.reverse-exists` names the existing link by URN (an unreadable or malformed one shows none: never an

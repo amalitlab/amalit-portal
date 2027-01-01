@@ -11,7 +11,9 @@ vi.mock('$lib/server/authored-images', () => ({ loadAuthoredImageSetting: vi.fn(
 vi.mock('$lib/server/api', () => ({ gqlClient: () => ({ request: async (doc: string, vars?: unknown) => unwrapAnswer(await mockRequest(doc, vars)) }) }));
 vi.mock('$lib/server/guards', () => ({ requireNonConsumer: vi.fn().mockResolvedValue(undefined) }));
 
-beforeEach(() => mockRequest.mockReset());
+beforeEach(() => {
+  mockRequest.mockReset();
+});
 
 const HOST = { node: { id: 'pk-3', memoryId: 'mem-A', loc: 'src', name: 'src', nodeType: 'info', alias: null, description: null, content: null, tokens: null, tags: [], seq: null, data: null, ownerRepo: null, isRunnable: null, createdAt: '', updatedAt: '', outgoingEdges: [], incomingEdges: [] } };
 const delta = (add: unknown[]) => JSON.stringify({ add, remove: [] });
