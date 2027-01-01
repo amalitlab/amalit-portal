@@ -27,4 +27,40 @@ describe('portal#3310 ReverseLinkWarnings', () => {
     expect(out).toContain('More links have one.');
     expect(out).not.toMatch(/\d+ more/);
   });
+
+  // portal#3808: the remedy is the only line that says what to do.
+  const two = (r1: string | null, r2: string | null) => html({ advice: [
+    { code: REVERSE_EXISTS, text: 'First link has an opposite.', remedy: r1, edgeUrn: 'ama:edge:acme.com:kb:notes:a-b:relates-to-first-one' },
+    { code: REVERSE_EXISTS, text: 'Second link has an opposite.', remedy: r2, edgeUrn: 'ama:edge:acme.com:kb:notes:c-d:relates-to-second-one' },
+  ] });
+  const occurrences = (out: string, needle: string) => out.split(needle).length - 1;
+  it('shows an identical remedy once, under the list', () => {
+    const out = two('Keep one direction.', 'Keep one direction.');
+    expect(occurrences(out, 'Keep one direction.')).toBe(1);
+    expect(out.indexOf('Keep one direction.')).toBeGreaterThan(out.lastIndexOf('</ul>'));
+  });
+  it('keeps each remedy with its link when the remedies differ', () => {
+    const out = two('Keep the first.', 'Keep the second.');
+    expect(occurrences(out, 'Keep the first.')).toBe(1);
+    expect(occurrences(out, 'Keep the second.')).toBe(1);
+    expect(out.indexOf('Keep the first.')).toBeLessThan(out.lastIndexOf('</ul>'));
+  });
+  it('one link with a remedy, one without: the remedy stays once under its link', () => {
+    const out = two('Keep one direction.', null);
+    expect(occurrences(out, 'Keep one direction.')).toBe(1);
+  });
+  it('sets the remedy at body size with no opacity, in light and dark', () => {
+    const out = two('Keep one direction.', 'Keep one direction.');
+    const tag = out.match(/<p[^>]*>\s*Keep one direction\./)?.[0] ?? '';
+    expect(tag).toContain('text-sm');
+    expect(tag).not.toContain('text-xs');
+    expect(tag).not.toContain('opacity');
+  });
+  it('lets the chip wrap, so the end of each URN that tells the links apart is shown', () => {
+    const out = two('Keep one direction.', 'Keep one direction.');
+    expect(out).not.toContain('line-clamp-1');
+    expect(out).toContain('whitespace-normal');
+    expect(out.replace(/<wbr\s*\/?>/g, '')).toContain('relates-to-first-one');
+    expect(out.replace(/<wbr\s*\/?>/g, '')).toContain('relates-to-second-one');
+  });
 });

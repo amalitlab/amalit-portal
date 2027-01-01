@@ -20,7 +20,7 @@
   const V2_TYPE_HINTS = new Set<string>([...V2_URN_TYPES, 'memory']);
   const DISPLAY_TYPE_HINTS = new Set<string>(DISPLAY_URN_TYPES);
 
-  let { value, type, size = 12, compact = false, linked = false, copyUrl: showCopyUrl = true, label }: {
+  let { value, type, size = 12, compact = false, linked = false, copyUrl: showCopyUrl = true, label, wrap = false }: {
     value: string;
     type?: UrnTypeHint;
     size?: number;
@@ -61,6 +61,11 @@
      * the caller. Omitted, the names stay "Copy URN" / "Copy URL".
      */
     label?: string;
+    /**
+     * Show the whole URN, wrapped at its separators, instead of cutting it at the end (portal#3808). With `compact`: the
+     * chip is then already open, so it is not a toggle. For a notice where the tail is what tells two URNs apart.
+     */
+    wrap?: boolean;
   } = $props();
 
   const copyUrnName = $derived(label ? t('urn.copy-labelled', 'Copy {label} URN', { label }) : 'Copy URN');
@@ -90,8 +95,8 @@
   let expanded = $state(false);
   let previousLinked: boolean | undefined;
   const revealable = $derived(compact && (coarsePointer || narrowViewport));
-  const chipToggle = $derived(revealable && !linked);
-  const showFull = $derived(revealable && expanded);
+  const chipToggle = $derived(revealable && !linked && !wrap);
+  const showFull = $derived(wrap || (revealable && expanded));
 
   // A chip that stops being revealable (non-compact, or a wide fine pointer),
   // or swaps between link and plain chip, forgets it was open (#1642

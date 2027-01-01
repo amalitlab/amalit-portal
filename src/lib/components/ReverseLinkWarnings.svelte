@@ -12,6 +12,11 @@
   import type { ReverseLinkAdvice } from '$lib/reverse-link-advice';
 
   let { advice }: { advice: ReverseLinkAdvice[] } = $props();
+
+  // portal#3808: the server sends one remedy per link, so several links repeat the same sentence. When every remedy that is there is
+  // the same sentence, it shows once under the list; remedies that differ stay with their own link.
+  const remedies = $derived([...new Set(advice.map((w) => w.remedy).filter((r): r is string => !!r))]);
+  const sharedRemedy = $derived(remedies.length === 1 ? remedies[0] : null);
 </script>
 
 <LiveRegion>
@@ -23,14 +28,17 @@
         <li class="min-w-0" data-warning-code={w.code}>
           <p class="break-words">{w.text}</p>
           {#if w.edgeUrn}
-            <p class="mt-1 min-w-0"><Urn value={w.edgeUrn} copyUrl={false} label={t('link.reverse.label', 'existing link')} /></p>
+            <p class="mt-1 min-w-0"><Urn value={w.edgeUrn} copyUrl={false} compact wrap label={t('link.reverse.label', 'existing link')} /></p>
           {/if}
-          {#if w.remedy}
-            <p class="mt-1 text-xs opacity-90">{w.remedy}</p>
+          {#if w.remedy && !sharedRemedy}
+            <p class="mt-1 text-sm">{w.remedy}</p>
           {/if}
         </li>
       {/each}
     </ul>
+    {#if sharedRemedy}
+      <p class="mt-2 text-sm">{sharedRemedy}</p>
+    {/if}
   </div>
 {/if}
 </LiveRegion>
