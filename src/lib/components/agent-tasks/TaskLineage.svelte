@@ -21,7 +21,9 @@
 </script>
 
 {#if clonedFrom}
-  <dt class="sr-only">{t('app.tasks.fact.lineage', 'Lineage')}</dt>
+  <!-- portal#3827: a real label, not sr-only. The parent is a 4-column label/value grid; an sr-only dt is absolutely positioned and
+       takes no cell, so the lone dd took one and shifted every later pair a column (labels printed over their values). -->
+  <dt class="text-zinc-500 dark:text-zinc-400">{t('app.tasks.fact.lineage', 'Lineage')}</dt>
   <dd class="min-w-0" data-testid="task-lineage">
     <a href={taskHref(basePath, clonedFrom)} class="text-indigo-600 hover:underline dark:text-indigo-300">
       {#if replaces}
