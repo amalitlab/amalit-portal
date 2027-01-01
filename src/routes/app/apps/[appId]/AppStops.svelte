@@ -200,7 +200,7 @@
             {@const target = targetOf(row.s, data.workers)}
             <div class="flex min-w-0 flex-col">
               <span class="truncate" title="{row.scope}{target ? ` · ${target.name ?? target.id}` : ''}">{row.scope}{#if target}{' · '}{target.name ?? target.id}{/if}</span>
-              {#if target?.urn}<Urn value={target.urn} type="worker" size={9} compact linked label={t('app.stops.target-label', 'target worker')} />{/if}
+              {#if target?.urn}<Urn value={target.urn} type="worker" size={9} compact linked workerId={target.id} label={t('app.stops.target-label', 'target worker')} />{/if}
             </div>
           {:else if cell.column.id === 'setBy'}
             <span class="block max-w-full truncate" title={row.setBy}>{row.setBy}</span>

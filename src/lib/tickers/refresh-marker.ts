@@ -3,16 +3,16 @@
  * nearest `+error.svelte`, which unmounts the apply panel, so the panel cannot say anything. The panel leaves
  * this marker just before the refresh and the worker error boundary reads it (Xavier's ruling A, #51237).
  *
- * Scoped to the viewer, the worker (its route spelling AND its canonical id/URN), the worker's App and org, and
+ * Scoped to the viewer, the worker (its route spelling AND its canonical id), the worker's App and org, and
  * one attempt; bounded in time; minimal (ids only, no result, no ticker names); taken once. Every access is
  * guarded: storage that is blocked or full must never change what the apply does, only whether the boundary can
  * add its line. The App is an explicit discriminator that FAILS CLOSED: a marker is not written without the
  * App id and worker id, and one read back without them says nothing. The error page cannot read the App itself
- * (the loader that would have said failed), so what it can check is the worker's canonical identity (a URN
- * names its App) and, where both sides know it, the org. The attempt must be THIS context's own latest one,
+ * (the loader that would have said failed), so what it can check is the worker's canonical id and, where both
+ * sides know it, the org. Never URN text (portal#3697): a Worker's URN changes on rename with no alias and a freed slug may name another
+ * Worker, so a URN match would tie this marker to whoever holds the slug. The attempt must be THIS context's own latest one,
  * so a marker another tab or an earlier load left says nothing (Xavier #51470, George's P2s on 7290cfe4).
  */
-import { sameUrn } from '$lib/urn/scheme';
 const KEY = 'portal:apply-tickers:refresh-failed';
 export const REFRESH_MARKER_KEY = KEY;
 /** After this the marker says nothing: a later, unrelated failure must not inherit it. */
@@ -22,9 +22,8 @@ export interface RefreshMarkerScope {
   viewer: string;
   /** The route's spelling of the worker (what the page and the action key by). */
   worker: string;
-  /** The worker's canonical id and, when it has one, URN: either spelling of the route resolves to the same worker. */
+  /** The worker's canonical id: the route's id spelling resolves to it, and it is the only identity the marker keeps (portal#3697). */
   workerId: string;
-  workerUrn: string | null;
   /** The worker's App: required, the marker fails closed without it. */
   appId: string | null;
   orgId: string | null;
@@ -38,11 +37,10 @@ export interface RefreshMarkerContext {
 }
 
 interface Marker {
-  v: 2;
+  v: 3;
   viewer: string;
   worker: string;
   workerId: string;
-  workerUrn: string | null;
   appId: string;
   orgId: string | null;
   attempt: string;
@@ -61,8 +59,8 @@ function read(): Marker | null {
   try {
     const m = JSON.parse(raw) as Partial<Marker> | null;
     if (
-      m && m.v === 2 && str(m.viewer) && str(m.worker) && str(m.workerId) && str(m.appId) && str(m.attempt) && typeof m.at === 'number' &&
-      (m.workerUrn === null || str(m.workerUrn)) && (m.orgId === null || str(m.orgId))
+      m && m.v === 3 && str(m.viewer) && str(m.worker) && str(m.workerId) && str(m.appId) && str(m.attempt) && typeof m.at === 'number' &&
+      (m.orgId === null || str(m.orgId))
     ) return m as Marker;
   } catch {
     // fall through: a corrupt value is removed by the caller
@@ -76,11 +74,10 @@ export function setRefreshMarker(scope: RefreshMarkerScope, now: number = Date.n
   try {
     const attempt = `${now.toString(36)}-${(++counter).toString(36)}`;
     const marker: Marker = {
-      v: 2,
+      v: 3,
       viewer: scope.viewer,
       worker: scope.worker,
       workerId: scope.workerId,
-      workerUrn: scope.workerUrn || null,
       appId: scope.appId,
       orgId: scope.orgId || null,
       attempt,
@@ -123,7 +120,7 @@ export function takeRefreshMarker(ctx: RefreshMarkerContext, now: number = Date.
       sessionStorage.removeItem(KEY);
       return false;
     }
-    if (ctx.worker !== m.worker && ctx.worker !== m.workerId && !sameUrn(ctx.worker, m.workerUrn)) return false;
+    if (ctx.worker !== m.worker && ctx.worker !== m.workerId) return false;
     sessionStorage.removeItem(KEY);
     latestAttempt = null;
     return true;

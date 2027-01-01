@@ -460,7 +460,7 @@
               <a href="/app/workers/{row.sub.worker.id}?tab=wake" class="truncate font-medium text-indigo-600 hover:underline dark:text-indigo-300">
                 {row.sub.worker.name}
               </a>
-              {#if row.sub.worker.urn}<Urn value={row.sub.worker.urn} size={9} compact linked />{/if}
+              {#if row.sub.worker.urn}<Urn value={row.sub.worker.urn} size={9} compact linked workerId={row.sub.worker.id} />{/if}
             </div>
           {:else if cell.column.id === 'by'}
             <!-- hrn:node:hadronmemory.com:specs:cor:agt:080:02: the subscription records its creator, not the role it acted in, so no role label. -->

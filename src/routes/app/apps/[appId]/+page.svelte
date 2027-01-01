@@ -4174,7 +4174,7 @@
                      nullable by contract, so absent rather than an empty chip.
                      `linked` (#826): the resolver has handled `worker` since #735. -->
                 {#if worker.urn}
-                  <Urn value={worker.urn} type="worker" size={8} linked />
+                  <Urn value={worker.urn} type="worker" size={8} linked workerId={worker.id} />
                 {/if}
               </div>
             {:else if cell.column.id === 'role'}

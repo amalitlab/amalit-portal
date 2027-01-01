@@ -24,7 +24,6 @@
     already moved to another control (Uma's P2/P3 on #1464).
 -->
 <script module lang="ts">
-  import { sameUrn } from '$lib/urn/scheme';
   // The mount that is showing a panel right now. Client-only: it is set in onMount.
   let live: { id: number; key: string } | null = null;
   let sequence = 0;
@@ -62,7 +61,7 @@
     /** The signed-in viewer, to scope the refresh marker. Without one no marker is left. */
     viewerId?: string | null;
     /** The worker's canonical ids and App, recorded in the refresh marker. Without them no marker is left. */
-    workerIdentity?: { id: string; urn: string | null; appId: string | null; orgId: string | null } | null;
+    workerIdentity?: { id: string; appId: string | null; orgId: string | null } | null;
     /**
      * The worker (the route's spelling) whose page is showing an error right now, or null when there is none.
      * Read once a refresh has resolved: an error at THIS worker is the refresh's own failure; an error anywhere
@@ -80,9 +79,9 @@
   let region = $state<HTMLElement | null>(null);
   let button = $state<HTMLButtonElement | null>(null);
 
-  // An error page for this worker, in any of its spellings, is this panel's own refresh having failed.
-  const failedHere = (errorAt: string | null) =>
-    errorAt !== null && (errorAt === originKey || errorAt === workerIdentity?.id || (!!workerIdentity?.urn && sameUrn(errorAt, workerIdentity.urn)));
+  // An error page for this worker, by the route it was applied at or by its id, is this panel's own refresh having failed. Never by URN
+  // text (portal#3697): a URN changes on rename and its slug may come to name another Worker.
+  const failedHere = (errorAt: string | null) => errorAt !== null && (errorAt === originKey || errorAt === workerIdentity?.id);
 
   const mine = ++sequence;
   const originKey = untrack(() => workerKey);
@@ -161,7 +160,7 @@
         let refreshFailed = false;
         if (result.type === 'success') {
           const attempt = viewerId && workerIdentity
-            ? setRefreshMarker({ viewer: viewerId, worker: originKey, workerId: workerIdentity.id, workerUrn: workerIdentity.urn, appId: workerIdentity.appId, orgId: workerIdentity.orgId })
+            ? setRefreshMarker({ viewer: viewerId, worker: originKey, workerId: workerIdentity.id, appId: workerIdentity.appId, orgId: workerIdentity.orgId })
             : null;
           pendingAttempt = attempt;
           try {

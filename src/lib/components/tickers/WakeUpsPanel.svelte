@@ -104,7 +104,7 @@
 <section class="space-y-4" data-testid="wake-panel">
   <!-- portal#1462: independent of the reads below, so a failed read never hides it. -->
   {#key applyKey}
-    <ApplyAgentTickers canManage={canManage} action={applyAction} workerKey={applyKey} result={applyResult} floorSeconds={minCadence} {viewerId} workerIdentity={worker.id ? { id: worker.id, urn: worker.urn ?? null, appId, orgId: worker.app?.organizationId ?? null } : null} {errorPageWorker} />
+    <ApplyAgentTickers canManage={canManage} action={applyAction} workerKey={applyKey} result={applyResult} floorSeconds={minCadence} {viewerId} workerIdentity={worker.id ? { id: worker.id, appId, orgId: worker.app?.organizationId ?? null } : null} {errorPageWorker} />
   {/key}
   {#if wake.kind === 'not-participant'}
     <TickersNotParticipant what="wake" />

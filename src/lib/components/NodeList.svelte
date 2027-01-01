@@ -592,7 +592,7 @@
                     {#if by.worker}
                       <div data-testid="changed-by-worker" class="min-w-0">
                         <div class="truncate text-zinc-700 dark:text-zinc-300">{by.worker.name}</div>
-                        {#if by.worker.urn}<Urn value={by.worker.urn} type="worker" linked size={8} />{/if}
+                        {#if by.worker.urn}<Urn value={by.worker.urn} type="worker" linked size={8} workerId={by.worker.id} />{/if}
                       </div>
                     {/if}
                     {#if by.agent}
