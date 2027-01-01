@@ -1828,7 +1828,10 @@ export const actions: Actions = {
       // not counted from the calls that answered: a change can take effect upstream and still lose its response.
       const edgesApplied = (await edgesAppliedAfterFailure(client, params.nodeId, change))
         ?? (sent ? { ...answered, incomplete: true as const } : answered);
-      return message(form, { type: 'error', text, edgesApplied }, { status: limit?.status ?? 500 });
+      // portal#3810: the creates that committed before the failure made their reverse pairs for real, so their advice goes out with the
+      // failure text. The collector holds only the writes this request made and the server answered, so a save that wrote nothing has none.
+      const reverseLinks = takeReverseLinkAdvice();
+      return message(form, { type: 'error', text, edgesApplied, ...(reverseLinks.length ? { reverseLinks } : {}) }, { status: limit?.status ?? 500 });
     }
   },
 

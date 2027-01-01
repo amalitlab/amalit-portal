@@ -56,11 +56,30 @@ describe('portal#3310 the node editor save and the reverse-link advice', () => {
     const message = await save([{ targetId: 'pk-target', name: 'uses' }]);
     expect((message?.reverseLinks as Array<{ code: string; edgeUrn: string | null }>).map((w) => [w.code, w.edgeUrn])).toEqual([['edge.create.reverse-exists', EXISTING_EDGE], ['edge.create.reverse-more', null]]);
   });
-  it('item 3 and 9: a save that fails shows no warning, and its own result is unchanged', async () => {
+  // portal#3810 (decision: carry the advice): the edges a partly saved save committed are saved, so the reverse pair they made is real;
+  // the person is told beside the failure text. portal#3310 item 3 ("a failed action shows none") was about an action that wrote nothing.
+  it('portal#3810: a save that writes one edge that warned and then fails carries that advice with its failure', async () => {
     mockRequest.mockResolvedValueOnce(HOST);
     mockRequest.mockResolvedValueOnce(answered({ createEdge: { id: 'e1' } }, [reverseExists('createEdge')]));
     mockRequest.mockRejectedValueOnce(new Error('refused'));
     mockRequest.mockResolvedValueOnce(HOST); // the read-back after the failure
+    const message = await save([{ targetId: 't1', name: 'uses' }, { targetId: 't2', name: 'uses' }]);
+    expect(message?.type).toBe('error');
+    expect(message?.reverseLinks).toEqual([expect.objectContaining({ code: 'edge.create.reverse-exists', edgeUrn: EXISTING_EDGE })]);
+  });
+  it('portal#3810: a save whose first write fails committed nothing, so it carries no advice', async () => {
+    mockRequest.mockResolvedValueOnce(HOST);
+    mockRequest.mockRejectedValueOnce(new Error('refused'));
+    mockRequest.mockResolvedValueOnce(HOST);
+    const message = await save([{ targetId: 't1', name: 'uses' }]);
+    expect(message?.type).toBe('error');
+    expect(message?.reverseLinks).toBeUndefined();
+  });
+  it('portal#3810: a partly saved save whose committed creates did not warn carries no advice', async () => {
+    mockRequest.mockResolvedValueOnce(HOST);
+    mockRequest.mockResolvedValueOnce(answered({ createEdge: { id: 'e1' } }, []));
+    mockRequest.mockRejectedValueOnce(new Error('refused'));
+    mockRequest.mockResolvedValueOnce(HOST);
     const message = await save([{ targetId: 't1', name: 'uses' }, { targetId: 't2', name: 'uses' }]);
     expect(message?.type).toBe('error');
     expect(message?.reverseLinks).toBeUndefined();
