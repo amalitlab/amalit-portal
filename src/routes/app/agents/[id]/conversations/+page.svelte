@@ -167,12 +167,12 @@
   let lockExpiresAt = $state<string | null>(null);
   let lockRenewTimer: ReturnType<typeof setInterval> | undefined;
 
-  async function acquireLock() {
+  async function acquireLock(agentId: string) {
     try {
       const res = await fetch('/api/agent-chat/revisions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'lock', agentId: agent.id }),
+        body: JSON.stringify({ action: 'lock', agentId }),
       });
       const body = await res.json();
       if (body.locked) {
@@ -187,25 +187,32 @@
     } catch { /* ignore */ }
   }
 
-  async function releaseLock() {
+  async function releaseLock(agentId: string) {
     if (!lockOwned) return;
     try {
       await fetch('/api/agent-chat/revisions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'unlock', agentId: agent.id }),
+        body: JSON.stringify({ action: 'unlock', agentId }),
       });
     } catch { /* ignore */ }
     lockOwned = false;
   }
 
-  // Acquire lock on mount, renew every 4 minutes, release on leave
+  // Acquire lock on mount, renew every 4 minutes, release on leave.
+  // portal#3825: keyed on the agent's id, a string, and not on `agent` (a new object on every load). Every write
+  // invalidates the load, and an effect that read `agent` ran again each time: it released the lock and took it again in
+  // the same tick. At 390 px the toolbar wraps the "Editing" badge onto a line of its own, so the badge dropping out for
+  // that moment moved the canvas up 16 px, and when the release answered after the acquire the badge stayed gone and the
+  // editor lock was lost while the page was open.
+  const lockAgentId = $derived(agent.id);
   $effect(() => {
-    acquireLock();
-    lockRenewTimer = setInterval(acquireLock, 4 * 60 * 1000);
+    const id = lockAgentId;
+    acquireLock(id);
+    lockRenewTimer = setInterval(() => acquireLock(id), 4 * 60 * 1000);
     return () => {
       if (lockRenewTimer) clearInterval(lockRenewTimer);
-      releaseLock();
+      releaseLock(id);
     };
   });
 
