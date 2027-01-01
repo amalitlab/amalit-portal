@@ -17,7 +17,7 @@ async function run(urn: string) {
   throw new Error('no redirect or error');
 }
 
-beforeEach(() => request.mockReset());
+beforeEach(() => { request.mockReset(); });
 
 describe('/app/u/<worker urn> that opens nothing (#3697)', () => {
   it.each(['ama', 'hrn', 'urn'])('says a rename changes a worker’s URN, in the %s scheme', async (s) => {
