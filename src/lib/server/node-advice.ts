@@ -34,8 +34,9 @@ function captureReverseLinkAdvice(response: unknown): void {
   } catch { /* presentation never rejects a write */ }
 }
 
-/** The link advice this request's writes collected, once. An action calls it on its success path only, so a failed
- * action shows none (portal#3310). Empty outside a request. */
+/** The link advice this request's writes collected, once. An action that wrote nothing on failure shows none (portal#3310);
+ * the node editor's `updateEdges` also reads it in its catch, so a partly saved save carries the advice of the edges that
+ * committed beside its failure text (portal#3810). Empty outside a request. */
 export function takeReverseLinkAdvice(): ReverseLinkAdvice[] {
   const state = requests.getStore();
   if (!state) return [];

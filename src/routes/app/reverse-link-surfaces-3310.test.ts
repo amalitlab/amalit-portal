@@ -1,7 +1,7 @@
 /**
  * portal#3310 (items 5, 6, 8, 9): every other portal writer that reaches the server's reverse-link advice hands it to
  * the page: the edge detail page's rename, the flow page's create and rename, the conversations page's add and rename,
- * and both merges (in the merge result). A failed action shows none, and the action's own result is unchanged.
+ * and both merges (in the merge result). A failed action shows none, and the action's own result is unchanged (the node editor's partly saved edge save is the exception: it carries the advice of the edges that committed, portal#3810, pinned in `reverse-link-advice-3310.test.ts`).
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { answered, EXISTING_EDGE, inRequest, reverseExists, reverseMore, unwrapAnswer } from '$lib/test/link-advice-harness';

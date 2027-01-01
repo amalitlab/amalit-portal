@@ -1815,7 +1815,8 @@ export const actions: Actions = {
       // With nothing to write, the save stands on the node as it was read.
       const seen = total === 0 ? [node.edgeSetSeq] : markers;
       const edgeSetSeq = seen.every((m) => typeof m === 'number') ? Math.max(...(seen as number[])) : undefined;
-      // portal#3310: the advice of the creates that warned, on the success path only. Absent when there is none.
+      // portal#3310: the advice of the creates that warned. Absent when there is none. The catch below reads it too, for the
+      // edges that committed before a failure (portal#3810).
       const reverseLinks = takeReverseLinkAdvice();
       return message(form, { type: 'success', text: t('node.edges.saved', 'Edges saved.'), ...(edgeSetSeq === undefined ? {} : { edgeSetSeq }), ...(reverseLinks.length ? { reverseLinks } : {}) });
     } catch (e: unknown) {

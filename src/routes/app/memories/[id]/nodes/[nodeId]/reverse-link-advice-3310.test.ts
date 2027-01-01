@@ -84,4 +84,27 @@ describe('portal#3310 the node editor save and the reverse-link advice', () => {
     expect(message?.type).toBe('error');
     expect(message?.reverseLinks).toBeUndefined();
   });
+  // portal#3819: the retry of a partly saved save. The first save committed A and failed on B; the retry's fresh read lists A, so it is
+  // skipped (no second create, no second advice for it), and only B's write answers.
+  it('portal#3819: a retry after a partly saved save shows the advice once, for the edge it creates now', async () => {
+    const A_URN = 'ama:edge:acme.com:kb:notes:a-side';
+    const B_URN = 'ama:edge:acme.com:kb:notes:b-side';
+    mockRequest.mockResolvedValueOnce(HOST);
+    mockRequest.mockResolvedValueOnce(answered({ createEdge: { id: 'e-A' } }, [reverseExists('createEdge', A_URN)]));
+    mockRequest.mockRejectedValueOnce(new Error('refused'));
+    mockRequest.mockResolvedValueOnce(HOST); // the read-back after the failure
+    const first = await save([{ targetId: 't1', name: 'uses' }, { targetId: 't2', name: 'uses' }]);
+    expect((first?.reverseLinks as Array<{ edgeUrn: string }>).map((w) => w.edgeUrn)).toEqual([A_URN]);
+
+    // The retry sends the same two adds. Its fresh read lists A (target t1, name uses), so only B is created.
+    const host = { node: { ...HOST.node, outgoingEdges: [{ id: 'e-A', name: 'uses', loc: 'src:uses', isRunnable: false, target: { id: 't1', loc: 't1', name: 't1', memory: { id: 'mem-A', urn: 'hrn:mem:acme.com:mem-a' } } }] } };
+    mockRequest.mockReset();
+    mockRequest.mockResolvedValueOnce(host);
+    mockRequest.mockResolvedValueOnce(answered({ createEdge: { id: 'e-B' } }, [reverseExists('createEdge', B_URN)]));
+    const retry = await save([{ targetId: 't1', name: 'uses' }, { targetId: 't2', name: 'uses' }]);
+    expect(retry?.type).toBe('success');
+    const creates = mockRequest.mock.calls.filter(([, vars]) => (vars as { targetRef?: string } | undefined)?.targetRef !== undefined);
+    expect(creates.map(([, vars]) => (vars as { targetRef: string }).targetRef)).toEqual(['t2']);
+    expect((retry?.reverseLinks as Array<{ edgeUrn: string }>).map((w) => w.edgeUrn)).toEqual([B_URN]);
+  });
 });
