@@ -12,6 +12,7 @@
   import DataTable from '$lib/components/table/DataTable.svelte';
   import { createSvelteTable } from '$lib/table/createSvelteTable.svelte';
   import type { PortalColumnDef } from '$lib/table/features';
+  import LiveRegion from '$lib/components/LiveRegion.svelte';
   import PartyLabel from './PartyLabel.svelte';
   import TaskHandle from './TaskHandle.svelte';
   import TaskStateChips from './TaskStateChips.svelte';
@@ -45,10 +46,15 @@
     untrack(() => {
       generation++;
       clearTimeout(timer);
-      view = next !== scope && source === lastInitial ? { kind: 'failed' } : source;
+      const sameTask = next === scope;
+      // A fresh read for the SAME task (a reload of the page data) must not throw away a search the reader is in the middle of.
+      const keepSearch = sameTask && source !== lastInitial && view.kind === 'ok' && view.value.text !== '';
+      if (!keepSearch) {
+        view = next !== scope && source === lastInitial ? { kind: 'failed' } : source;
+        typed = '';
+      }
       scope = next;
       lastInitial = source;
-      typed = '';
       pending = false;
       failed = false;
       now = Date.now();
@@ -73,7 +79,10 @@
       if (!response.ok) throw new Error('unavailable');
       const result: PageRead = await response.json();
       if (current !== generation) return;
-      if (result.kind === 'ok') {
+      // The endpoint answers a timeout or a refused read as HTTP 200 with a non-ok kind: that is a failed read, and the
+      // rows and the search box stay (a read that did not happen is not a page that is empty).
+      if (result.kind !== 'ok') throw new Error('unavailable');
+      {
         const p = result.value;
         if (!Array.isArray(p.items) || typeof p.total !== 'number' || p.total < 0 || p.items.length > SUBTASK_PAGE_SIZE) throw new Error('unavailable');
         // A page past the end (rows left since it was read): go back to the first page of the same search.
@@ -166,11 +175,11 @@
     {/if}
   </div>
   <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-zinc-500 dark:text-zinc-400">
-    <span data-testid="subtasks-count">
+    <LiveRegion data-testid="subtasks-count"><span>
       {total === 0
         ? t('app.tasks.subtasks.count-none', '0 of {total}', { total })
         : t('app.tasks.subtasks.count', '{first}–{last} of {total}, {size} per page', { first, last, total, size: SUBTASK_PAGE_SIZE })}
-    </span>
+    </span></LiveRegion>
     <span class="flex gap-2">
       <button
         type="button"

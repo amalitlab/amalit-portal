@@ -29,6 +29,7 @@ import {
   writeFailure,
 } from '$lib/server/agent-task-writes';
 import { t } from '$lib/i18n/t';
+import { OPTIONAL_LIST_TIMEOUT_MS, withTimeout } from '$lib/server/with-timeout';
 import { resolveSegment } from '$lib/agent-tasks/handle';
 import { taskEditPatch } from '$lib/agent-tasks/edit';
 import { parseHandBack } from '$lib/agent-tasks/hand-back';
@@ -79,7 +80,8 @@ export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
   const tree = await loadTree(client, task.id);
   const crumbs = await loadAncestors(client, task.parentTaskId);
   // portal#3826: the Sub tasks table's first page, this page's own read (search and paging go to ./children).
-  const children = await loadChildrenPage(client, app.id, task.id);
+  // Bounded like ./children: past the budget the table says it couldn't load, it does not hold the page.
+  const children = await withTimeout(loadChildrenPage(client, app.id, task.id), OPTIONAL_LIST_TIMEOUT_MS, { kind: 'failed' } as const);
 
   const roleTaskNames = await loadRoleTaskNames(client, task.result?.workedFromRoleTaskRefs);
 
