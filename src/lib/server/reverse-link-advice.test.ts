@@ -7,13 +7,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('$env/dynamic/private', () => ({ env: {} }));
 import { gqlClient } from './api';
 import { nodeAdviceHandle, takeReverseLinkAdvice } from './node-advice';
+import { CREATE_EDGE_MUTATION } from './queries';
 
 afterEach(() => vi.unstubAllGlobals());
 
 const EDGE = 'ama:edge:acme.com:kb:notes:a';
 const warning = { path: 'createEdge', code: 'edge.create.reverse-exists', text: 'Opposite.', remedy: 'Keep one.', edgeUrn: EDGE };
 const stub = (body: unknown) => vi.stubGlobal('fetch', async () => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } }));
-const CREATE = /* GraphQL */ `mutation C { createEdge { id } }`;
 
 async function inRequest(fn: () => Promise<unknown>, user: string | null = 'u1') {
   const url = new URL('http://localhost/app/x');
@@ -28,7 +28,7 @@ async function inRequest(fn: () => Promise<unknown>, user: string | null = 'u1')
 describe('the request\'s link advice', () => {
   it('a create that warned is taken by the action, once', async () => {
     stub({ data: { createEdge: { id: 'e1' } }, extensions: { warnings: [warning] } });
-    const out = (await inRequest(async () => { await gqlClient('t').request(CREATE); })) as Array<{ edgeUrn: string }>;
+    const out = (await inRequest(async () => { await gqlClient('t').request(CREATE_EDGE_MUTATION, { sourceRef: 's', targetRef: 't', name: 'uses' }); })) as Array<{ edgeUrn: string }>;
     expect(out).toHaveLength(1);
     expect(out[0].edgeUrn).toBe(EDGE);
   });
@@ -36,19 +36,19 @@ describe('the request\'s link advice', () => {
     const two = { ...warning, edgeUrn: 'ama:edge:acme.com:kb:notes:b' };
     let n = 0;
     vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ data: { createEdge: { id: 'e' } }, extensions: { warnings: [n++ === 0 ? warning : two] } }), { status: 200, headers: { 'content-type': 'application/json' } }));
-    const out = (await inRequest(async () => { const c = gqlClient('t'); await c.request(CREATE); await c.request(CREATE); })) as Array<{ edgeUrn: string }>;
+    const out = (await inRequest(async () => { const c = gqlClient('t'); await c.request(CREATE_EDGE_MUTATION, { sourceRef: 's', targetRef: 't', name: 'uses' }); await c.request(CREATE_EDGE_MUTATION, { sourceRef: 's', targetRef: 't', name: 'uses' }); })) as Array<{ edgeUrn: string }>;
     expect(out.map((w) => w.edgeUrn)).toEqual([EDGE, 'ama:edge:acme.com:kb:notes:b']);
   });
   it('the same existing link named by two writes of one request is kept once', async () => {
     stub({ data: { createEdge: { id: 'e1' } }, extensions: { warnings: [warning] } });
-    const out = (await inRequest(async () => { const c = gqlClient('t'); await c.request(CREATE); await c.request(CREATE); })) as unknown[];
+    const out = (await inRequest(async () => { const c = gqlClient('t'); await c.request(CREATE_EDGE_MUTATION, { sourceRef: 's', targetRef: 't', name: 'uses' }); await c.request(CREATE_EDGE_MUTATION, { sourceRef: 's', targetRef: 't', name: 'uses' }); })) as unknown[];
     expect(out).toHaveLength(1);
   });
   it('a response without a warning, or a failed write, leaves nothing', async () => {
     stub({ data: { createEdge: { id: 'e1' } } });
-    expect(await inRequest(async () => { await gqlClient('t').request(CREATE); })).toEqual([]);
+    expect(await inRequest(async () => { await gqlClient('t').request(CREATE_EDGE_MUTATION, { sourceRef: 's', targetRef: 't', name: 'uses' }); })).toEqual([]);
     stub({ data: { createEdge: null }, errors: [{ message: 'no', path: ['createEdge'] }], extensions: { warnings: [warning] } });
-    expect(await inRequest(async () => { await gqlClient('t').request(CREATE).catch(() => {}); })).toEqual([]);
+    expect(await inRequest(async () => { await gqlClient('t').request(CREATE_EDGE_MUTATION, { sourceRef: 's', targetRef: 't', name: 'uses' }).catch(() => {}); })).toEqual([]);
   });
   it('outside a request there is nothing to take, and a read never throws', () => {
     expect(takeReverseLinkAdvice()).toEqual([]);
