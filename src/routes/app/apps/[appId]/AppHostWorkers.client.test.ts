@@ -28,9 +28,10 @@ const states = (t: HTMLElement) => [...t.querySelectorAll('[data-host-state]')].
 
 describe('the worker URN (#3487)', () => {
   const URN = 'hrn:worker:hadronmemory.com:hadron-dev-team:gemma';
-  // The chip is the one element in a row that links to the /app/u/ resolver, so the link is a channel both the
-  // present and the absent case can be read from (the control below proves it is reachable).
-  const chips = (e: ParentNode) => e.querySelectorAll('a[href^="/app/u/"]');
+  // The chip is the one element in a row that links by the worker's id and shows a URN, so it is a channel both the
+  // present and the absent case can be read from (the control below proves it is reachable). portal#3697: by id, not by
+  // the URN resolver, because the URN changes on rename; the name link beside it goes to the same page.
+  const chips = (e: ParentNode) => [...e.querySelectorAll('a[href^="/app/workers/"]')].filter((a) => a.textContent!.includes('hadron-dev-team:'));
   it('shows the Urn chip under the worker name, once, and no raw id line', () => {
     const t = mountIt(okRead([row({ workerId: 'id-3487-xyz', workerUrn: URN })]));
     expect(chips(t)).toHaveLength(1);

@@ -123,7 +123,7 @@ describe('portal#1497 — the ticker refresh marker', () => {
   });
 
   it('the worker-apply marker (#1462) and the ticker marker never decorate each other', () => {
-    setRefreshMarker({ viewer: 'u1', worker: 'w-1', workerId: 'w-1', workerUrn: null, appId: 'app-1', orgId: null }, AT);
+    setRefreshMarker({ viewer: 'u1', worker: 'w-1', workerId: 'w-1', appId: 'app-1', orgId: null }, AT);
     expect(takeTickerRefreshMarker({ viewer: 'u1', appId: 'app-1', tickerId: 'tk-1' }, AT + 1000)).toBe(false);
     sessionStorage.clear();
 
