@@ -717,8 +717,6 @@
     </div>
   {/if}
 
-  <ReverseLinkWarnings advice={addedReverseLinks} />
-
   <!-- Drag-to-connect and remaining native-form failures surface here. -->
   {#if addEdgeError || plainActionError || addEdgeUnconfirmed}
     <div
@@ -738,8 +736,9 @@
   >
     <div
       bind:clientHeight={canvasHeight}
-      class="min-h-0 min-w-0 flex-1 overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800"
+      class="relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800"
     >
+      <ReverseLinkWarnings advice={addedReverseLinks} overlay />
       {#if canvasModel.nodes.length === 0}
         <div class="flex h-full items-center justify-center text-sm text-zinc-400">
           {t(
