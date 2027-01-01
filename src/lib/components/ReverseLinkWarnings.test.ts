@@ -45,9 +45,22 @@ describe('portal#3310 ReverseLinkWarnings', () => {
     expect(occurrences(out, 'Keep the second.')).toBe(1);
     expect(out.indexOf('Keep the first.')).toBeLessThan(out.lastIndexOf('</ul>'));
   });
-  it('one link with a remedy, one without: the remedy stays once under its link', () => {
+  // portal#3816: the per-link remedy is the same instruction line as the shared one, so it reads at body size, not as small faded print.
+  it('sets each per-link remedy at body size with no opacity when the remedies differ', () => {
+    const out = two('Keep the first.', 'Keep the second.');
+    for (const remedy of ['Keep the first.', 'Keep the second.']) {
+      const tag = out.match(new RegExp(`<p[^>]*>\\s*${remedy.replace('.', '\\.')}`))?.[0] ?? '';
+      expect(tag, remedy).toContain('text-sm');
+      expect(tag, remedy).not.toContain('text-xs');
+      expect(tag, remedy).not.toContain('opacity');
+    }
+  });
+  // portal#3816: with one remedy among the links there is one distinct remedy, so it is the shared one: it shows once, under the list
+  // (not under the link that carries it). The name says what the test checks.
+  it('one link with a remedy, one without: the only remedy shows once, under the list', () => {
     const out = two('Keep one direction.', null);
     expect(occurrences(out, 'Keep one direction.')).toBe(1);
+    expect(out.indexOf('Keep one direction.')).toBeGreaterThan(out.lastIndexOf('</ul>'));
   });
   it('sets the remedy at body size with no opacity, in light and dark', () => {
     const out = two('Keep one direction.', 'Keep one direction.');

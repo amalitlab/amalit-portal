@@ -289,9 +289,11 @@
       <span class="min-w-0 truncate bg-zinc-200 pl-0.5 pr-1.5 py-0.5 text-zinc-700 dark:bg-zinc-700 dark:text-zinc-200" title={displayFullUrn}>{bareValue}</span>
     {/if}
   </svelte:element>
-  {#if linked && revealable}
+  {#if linked && revealable && !wrap}
     <!-- A linked chip keeps its navigation action. This sibling supplies the
-         same full-URN reveal without nesting a button in the anchor. -->
+         same full-URN reveal without nesting a button in the anchor. A wrapped
+         chip is already open, so it gets none: the button would change nothing
+         (portal#3816). -->
     <button
       type="button"
       aria-expanded={expanded}
