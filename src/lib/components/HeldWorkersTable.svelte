@@ -13,7 +13,9 @@
 
   export interface HeldWorker {
     id: string;
-    name: string;
+    name: string | null;
+    /** #8876: what to show; never null, unlike `name`. */
+    displayName: string;
     urn: string | null;
     role: string | null;
     appId: string;
@@ -109,7 +111,7 @@
       // qualified as `eng-team/Iris` (hrn:node:hadronmemory.com:specs:cor:agt:020:02,
       // via workerLabel) for the
       // link text, the sort and the search alike (@codex on #930).
-      accessorFn: (w) => workerLabel(w.name, { context: 'org-wide', appSlugOrUrn: w.appUrn }),
+      accessorFn: (w) => workerLabel(w.displayName, { context: 'org-wide', appSlugOrUrn: w.appUrn }),
       id: 'name',
       header: t('user.workers.col.name', 'Worker'),
       enableHiding: false,
@@ -178,7 +180,7 @@
 >
   {#snippet cell(c, w)}
     {#if c.column.id === 'name'}
-      {@const label = workerLabel(w.name, { context: 'org-wide', appSlugOrUrn: w.appUrn })}
+      {@const label = workerLabel(w.displayName, { context: 'org-wide', appSlugOrUrn: w.appUrn })}
       <!-- portal#2492: `truncate` on an inline <a> sets nowrap but never ellipsizes, so a long qualified label painted out of its cell. Block-level, with the full label in a title. -->
       <a href="/app/workers/{w.id}" class="block truncate text-sm font-medium text-zinc-900 hover:underline dark:text-white" title={label}>{label}</a>
     {:else if c.column.id === 'state'}

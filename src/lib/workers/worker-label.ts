@@ -82,7 +82,8 @@ export function workerLabel(
 
 /** A worker reference as org-wide rows (e.g. `Session.worker`) carry it. */
 export interface QualifiableWorker {
-  name: string;
+  /** #8876: `Worker.name` is null for a nameless Worker; `displayName` never is, so a row carries and shows that. */
+  displayName: string;
   /** Nullable independently of the worker: `Worker.app` self-gates and masks on deny. */
   app?: { urn: string } | null;
 }
@@ -98,5 +99,5 @@ export interface QualifiableWorker {
  */
 export function orgWideWorkerLabel(worker: QualifiableWorker | null | undefined): string {
   if (!worker) return '';
-  return workerLabel(worker.name, { context: 'org-wide', appSlugOrUrn: worker.app?.urn });
+  return workerLabel(worker.displayName, { context: 'org-wide', appSlugOrUrn: worker.app?.urn });
 }

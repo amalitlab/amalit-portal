@@ -36,7 +36,7 @@ const ticker = (owner: Actor | null) => ({
 });
 const sub = (createdBy: Actor | null) => ({
   id: 's1', createdAt: '2026-10-10T00:00:00Z', viaGrant: false, createdBy,
-  worker: { id: 'w-2', name: 'Liam', urn: 'hrn:worker:acme.com:team:liam', retiredAt: null },
+  worker: { id: 'w-2', name: 'Liam', displayName: 'Liam', urn: 'hrn:worker:acme.com:team:liam', retiredAt: null },
 });
 
 const mounted: Array<Mounted<Record<string, unknown>>> = [];

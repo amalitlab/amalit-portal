@@ -5,7 +5,7 @@ import { superValidate } from 'sveltekit-superforms';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { updateSignatureSchema } from './schema';
 const profile = {
-  id: 'w-profile', appId: 'app-1', agentId: 'agent-1', name: 'Profile Worker', slug: 'profile-worker',
+  id: 'w-profile', appId: 'app-1', agentId: 'agent-1', name: 'Profile Worker', displayName: 'Profile Worker', slug: 'profile-worker',
   urn: 'hrn:worker:example.test:team:profile-worker', portalUrl: 'https://example.test/app/workers/w-profile',
   role: 'engineer', appUrn: 'hrn:app:example.test:team', appName: 'Public Team', ownerName: 'owner-atom',
   createdAt: '2026-10-30T00:00:00Z', retiredAt: null, hasLiveSession: null, agent: null,

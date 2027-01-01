@@ -15,6 +15,7 @@ afterEach(() => {
 const w = (over: Partial<HeldWorker>): HeldWorker => ({
   id: 'w', name: 'X', urn: null, role: 'r', appId: 'a', appUrn: 'hrn:app:acme.com:team',
   heldAt: null, hasLiveSession: false, lastActiveAt: '2026-09-24T09:00:00Z', ...over,
+  displayName: over.displayName ?? over.name ?? 'X',
 });
 
 const WORKERS = [

@@ -78,7 +78,7 @@ describe('renameWorkerPreview: reads the counts and writes nothing', () => {
 
 describe('renameWorker: the call', () => {
   it('sends ONE mutation: the route’s worker and the trimmed name, no instruction', async () => {
-    mockRequest.mockResolvedValue({ renameWorker: { id: 'w-1', name: 'Dara', urn: 'hrn:worker:x:t:dara' } });
+    mockRequest.mockResolvedValue({ renameWorker: { id: 'w-1', name: 'Dara', displayName: 'Dara', urn: 'hrn:worker:x:t:dara' } });
     const r = await act('renameWorker', { name: '  Dara ', workerRef: 'w-OTHER' });
     expect(mockRequest.mock.calls).toEqual([[RENAME_WORKER_MUTATION, { workerRef: 'w-1', name: 'Dara' }]]);
     expect(r).toEqual({ rename: { key: 'w-1', ok: true, name: 'Dara' } });

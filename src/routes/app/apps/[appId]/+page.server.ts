@@ -47,6 +47,7 @@ import {
   APP_ORG_AGENT_GRANTS_QUERY,
   APP_QUERY,
   APP_METADATA_QUERY,
+  SET_APP_MAIN_AGENT_MUTATION,
   SET_APP_SWEEP_MODE_MUTATION,
   UPDATE_APP_CHAT_TURN_LIMITS_MUTATION,
   UPDATE_TEAM_DARK_WINDOW_MUTATION,
@@ -451,6 +452,21 @@ function staleHoldMessage(stale: HoldStale & object, callerId: string | null): R
 const ADD_AGENT_ERRORS: Record<string, () => string> = {
   AGENT_ORG_GRANT_INACTIVE: () => t('app.agent.add.grant-inactive', 'This App’s organization has an inactive grant for that agent, so it can’t be installed.'),
   AGENT_ORG_GRANT_REQUIRED: () => t('app.agent.add.grant-required', 'This App’s organization needs a grant for that agent before it can be installed.'),
+};
+
+/**
+ * portal#3797 (amalit-server#9011): the refusal of unlinking the App's main Agent, as portal copy. The server's refusal
+ * carries only its code, so the sentence says what to do. `lookupOwn` reads it, as ADD_AGENT_ERRORS.
+ */
+const REMOVE_AGENT_ERRORS: Record<string, () => string> = {
+  MAIN_AGENT_UNINSTALL_REFUSED: () => t('app.agent.unlink.main-refused', 'This is the App’s main Agent, so it can’t be unlinked. Set another Agent as the main Agent first.'),
+};
+
+/** portal#3797 (amalit-server#8875): what setAppMainAgent refuses, as portal copy. */
+const SET_MAIN_AGENT_ERRORS: Record<string, () => string> = {
+  APP_UNINSTALLED: () => t('app.main-agent.error.uninstalled', 'This App is uninstalled, so its main Agent can’t be changed. Reinstall it first.'),
+  AGENT_NOT_INSTALLED: () => t('app.main-agent.error.not-installed', 'That Agent isn’t installed in this App on its own. Link it first.'),
+  FORBIDDEN: () => t('app.main-agent.error.forbidden', 'You can’t change this App’s main Agent.'),
 };
 
 const CAST_WORKER_ERRORS: Record<string, () => string> = {
@@ -1446,6 +1462,21 @@ export const actions: Actions = {
   // portal#2194 (hadron-server#4242): set the App's sweep mode. A person acts as
   // themselves (no instruction). The server decides who may; its refusal is
   // shown as it comes back.
+  // portal#3797 (amalit-server#8875): name the App's main Agent. The Agent comes from the picker; an uninstalled App or an
+  // Agent installed only through another Agent's import is refused by the server, and the refusal is shown in words.
+  setMainAgent: async ({ request, params, locals }) => {
+    const agentId = String((await request.formData()).get('agentId') ?? '').trim();
+    if (!agentId) return fail(400, { mainAgentError: t('app.main-agent.error.none-chosen', 'Choose an Agent.') });
+    try {
+      await gqlClient(locals.token).request(SET_APP_MAIN_AGENT_MUTATION, { appRef: params.appId, agentRef: agentId });
+      return { mainAgentSaved: agentId };
+    } catch (e: unknown) {
+      const code = extractGqlErrorCode(e);
+      const text = lookupOwn(SET_MAIN_AGENT_ERRORS, code)?.() ?? extractGqlError(e, t('app.main-agent.error.failed', 'The main Agent was not changed. Try again.'), []);
+      return fail(code === 'FORBIDDEN' ? 403 : code === 'APP_UNINSTALLED' || code === 'AGENT_NOT_INSTALLED' ? 409 : 500, { mainAgentError: text });
+    }
+  },
+
   setSweepMode: async ({ request, params, locals }) => {
     const mode = (await request.formData()).get('mode');
     if (mode !== 'OFF' && mode !== 'OBSERVE' && mode !== 'APPLY') {
@@ -1599,7 +1630,7 @@ export const actions: Actions = {
       logAppActionTransportFailure('unlink', e);
       return message(
         form,
-        { type: 'error', text: extractGqlError(e, 'Failed to remove agent', [], { transport: 'fallback' }) },
+        { type: 'error', text: lookupOwn(REMOVE_AGENT_ERRORS, extractGqlErrorCode(e))?.() ?? extractGqlError(e, 'Failed to remove agent', [], { transport: 'fallback' }) },
         { status: 500 },
       );
     }

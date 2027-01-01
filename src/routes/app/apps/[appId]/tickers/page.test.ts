@@ -215,7 +215,7 @@ describe('Ticker page', () => {
       subscribers: {
         kind: 'ok',
         value: {
-          items: [{ id: 's1', createdAt: '2026-10-10T00:00:00Z', viaGrant: true, createdBy: { id: 'w-ada', name: 'Ada', urn: null }, worker: { id: 'w-liam', name: 'Liam', urn: 'ama:worker:acme.com:team:liam', retiredAt: null } }],
+          items: [{ id: 's1', createdAt: '2026-10-10T00:00:00Z', viaGrant: true, createdBy: { id: 'w-ada', name: 'Ada', urn: null }, worker: { id: 'w-liam', name: 'Liam', displayName: 'Liam', urn: 'ama:worker:acme.com:team:liam', retiredAt: null } }],
           hasNextPage: true,
           endCursor: 's1',
         },

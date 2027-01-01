@@ -20,7 +20,7 @@
   let cancelButton = $state<HTMLButtonElement>();
   let result = $state<HTMLElement>();
   let refusalLine = $state<HTMLElement>();
-  const what = $derived({ grant: EARLIER_GRANT_LABEL[grant.name], worker: grant.worker.name });
+  const what = $derived({ grant: EARLIER_GRANT_LABEL[grant.name], worker: grant.worker.displayName });
   const failed = () => t("grants.earlier.failed", "This could not be revoked. Try again.");
 
   const ask = async () => {

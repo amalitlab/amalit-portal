@@ -1256,6 +1256,8 @@ export const APP_QUERY = /* GraphQL */ `
       # a server that hasn't picked up spec-021-US1 yet without
       # breaking unrelated app queries.
       installedAgentUrn
+      # portal#3797 (amalit-server#8875): the App's main Agent. Null after a hard delete of it, until a manager names another.
+      mainAgent { id urn name }
       defaultChannel { id }
       # portal#2194 (hadron-server#4242): the App's host-sweep switch. Scoped to
       # this query, not the shared fragment, like installedAgentUrn above.
@@ -1318,6 +1320,9 @@ const WORKER_FIELDS = /* GraphQL */ `
     appId
     agentId
     name
+    # #8876 (#6382 W3): name is null for a nameless Worker (the capacity an install makes for an installed Agent);
+    # displayName is never null, so every surface that shows a Worker shows displayName.
+    displayName
     # The URN atom (#991): derived from the name at cast time and permanent
     # thereafter, so it survives a rename and outlives retirement.
     slug
@@ -1329,6 +1334,10 @@ const WORKER_FIELDS = /* GraphQL */ `
     role
 
     memoryId
+    # #8882 (#6382 W8): the node URN of this Worker's state note, whether or not the note exists yet. Read it here, not
+    # at state in memoryId: a Worker of the App's main Agent with no memory of its own keeps it in the App's shared memory.
+    # Null until the Worker has a working memory, and on deny (the same gate as memoryId).
+    stateNoteUrn
     retiredAt
     # #1050 — who HOLDS this name, and since when. A hold belongs to a person
     # and survives expiry, a reap and a closed chat session; only an explicit
@@ -1438,7 +1447,7 @@ export const WORKER_QUERY = /* GraphQL */ `
       # the roster already holds every target (includeRetired).
       reportsToWorkerId
       reportsToRetired
-      reportsTo { id name urn retiredAt }
+      reportsTo { id name displayName urn retiredAt }
       # hadron-portal#1149 — the placement the CAST recorded: UNSET (legacy, or
       # an omitted choice while the server allows one), NO_TEAM, REPORTS_TO.
       # Access-masked: null is WITHHELD, which is neither UNSET nor NO_TEAM.
@@ -1492,6 +1501,7 @@ export const HELD_WORKERS_QUERY = /* GraphQL */ `
       items {
         id
         name
+        displayName
         urn
         role
         appId
@@ -2672,6 +2682,13 @@ export const INSTALL_AGENT_INTO_APP_MUTATION = /* GraphQL */ `
   }
 `;
 
+// portal#3797 (amalit-server#8875): name the App's main Agent. A person acts as themselves, so no instruction.
+export const SET_APP_MAIN_AGENT_MUTATION = /* GraphQL */ `
+  mutation SetAppMainAgent($appRef: ID!, $agentRef: ID!) {
+    setAppMainAgent(appRef: $appRef, agentRef: $agentRef) { id mainAgent { id urn name } }
+  }
+`;
+
 export const UNINSTALL_AGENT_FROM_APP_MUTATION = /* GraphQL */ `
   mutation UninstallAgentFromApp($appRef: ID!, $agentRef: ID!) {
     uninstallAgentFromApp(appRef: $appRef, agentRef: $agentRef) {
@@ -3366,6 +3383,7 @@ export const SESSIONS_QUERY = /* GraphQL */ `
       worker {
         id
         name
+        displayName
         retiredAt
         app { id urn }
       }
@@ -7001,7 +7019,7 @@ export const WORKER_HISTORY_COUNTS_QUERY = /* GraphQL */ `
 /** portal#3306 (hadron-server#1077): a person acts as themselves, so no instruction is sent. */
 export const RENAME_WORKER_MUTATION = /* GraphQL */ `
   mutation RenameWorker($workerRef: ID!, $name: String!) {
-    renameWorker(workerRef: $workerRef, name: $name) { id name urn }
+    renameWorker(workerRef: $workerRef, name: $name) { id name displayName urn }
   }
 `;
 

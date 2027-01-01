@@ -15,7 +15,7 @@ let mounted: ReturnType<typeof mountComponent> | undefined;
 afterEach(() => { mounted?.unmount(); mounted = undefined; resetKitAppliedResults(); resetNavigationCalls(); });
 const row = (id: string, name: EarlierGrant["name"], agent: string | null, revokedAt: string | null = null): EarlierGrant => ({
   id, name, grantedAt: "2026-01-01T00:00:00Z", revokedAt,
-  worker: { id: `w-${id}`, name: `worker-${id}`, urn: `hrn:worker:example.test:team:${id}`, agent: agent ? { id: `a-${agent}`, name: agent, urn: `hrn:agent:example.test:${agent.toLowerCase()}` } : null },
+  worker: { id: `w-${id}`, name: `worker-${id}`, displayName: `worker-${id}`, urn: `hrn:worker:example.test:team:${id}`, agent: agent ? { id: `a-${agent}`, name: agent, urn: `hrn:agent:example.test:${agent.toLowerCase()}` } : null },
 });
 const mountWith = (earlier: unknown, revokeAction: string | null = "?/revokeEarlier") => {
   mounted = mountComponent(EarlierGrants, { earlier, appId: "app-a", revokeAction: revokeAction ?? undefined } as never);

@@ -15,7 +15,7 @@ afterEach(() => {
 });
 
 const worker = (id: string, name: string) => ({
-  id, name, urn: null, role: 'r', appId: 'a', appUrn: 'hrn:app:acme.com:team',
+  id, name, displayName: name, urn: null, role: 'r', appId: 'a', appUrn: 'hrn:app:acme.com:team',
   heldAt: null, hasLiveSession: true, lastActiveAt: null,
 });
 const data = (userId: string, handle: string, workers: unknown[]) => ({

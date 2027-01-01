@@ -12,7 +12,7 @@
   import RenameWorkerDialog from './RenameWorkerDialog.svelte';
 
   let { worker, workerKey, previewAction = '?/renameWorkerPreview', renameAction = '?/renameWorker' }: {
-    worker: { name: string; urn: string | null };
+    worker: { name: string | null; displayName?: string; urn: string | null };
     workerKey: string;
     previewAction?: string;
     renameAction?: string;
@@ -21,7 +21,7 @@
   // The typed value is the reader's: a refusal never resets it. A successful rename moves it to the new name.
   // The page keys this component on the worker, so a different worker is a fresh mount.
   // svelte-ignore state_referenced_locally
-  let typed = $state(worker.name);
+  let typed = $state(worker.name ?? '');
   let reading = $state(false);
   let preview = $state<{ name: string; counts: RenamePreviewResult['counts'] } | null>(null);
   let refusal = $state<RenameRefusal | null>(null);
@@ -32,7 +32,7 @@
   const readCounts: SubmitFunction = ({ cancel }) => {
     // An unchanged name is not a rename: no dialog, nothing sent.
     if (reading) { cancel(); return; }
-    if (typed.trim() === worker.name) { refusal = null; done = null; cancel(); return; }
+    if (typed.trim() === (worker.name ?? '')) { refusal = null; done = null; cancel(); return; }
     reading = true; refusal = null; done = null;
     return async ({ result }) => {
       reading = false;

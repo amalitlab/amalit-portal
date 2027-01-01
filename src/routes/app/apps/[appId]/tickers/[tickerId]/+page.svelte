@@ -59,7 +59,7 @@
     subscribers.kind === 'ok' && subscribers.value
       ? subscribers.value.items.map((sub) => ({
           sub,
-          workerText: [sub.worker.name, sub.worker.urn ?? ''].join(' ').trim(),
+          workerText: [sub.worker.displayName, sub.worker.urn ?? ''].join(' ').trim(),
           byText: subscriptionSearchText({ name: sub.createdBy ? actorLabel(sub.createdBy) : undefined, viaGrant: sub.viaGrant }),
           sinceMs: ms(sub.createdAt),
         }))
@@ -458,7 +458,7 @@
           {#if cell.column.id === 'worker'}
             <div class="flex min-w-0 flex-col">
               <a href="/app/workers/{row.sub.worker.id}?tab=wake" class="truncate font-medium text-indigo-600 hover:underline dark:text-indigo-300">
-                {row.sub.worker.name}
+                {row.sub.worker.displayName}
               </a>
               {#if row.sub.worker.urn}<Urn value={row.sub.worker.urn} size={9} compact linked />{/if}
             </div>

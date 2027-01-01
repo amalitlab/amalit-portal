@@ -30,13 +30,15 @@ export interface WorkerReportsToFields {
   reportsToRetired?: boolean;
   /** Selected only by the single-worker read; the roster resolves the target
    *  from its own rows instead of asking the server once per row. */
-  reportsTo?: { id: string; name: string; urn?: string | null; retiredAt?: string | null } | null;
+  reportsTo?: { id: string; name?: string | null; displayName?: string; urn?: string | null; retiredAt?: string | null } | null;
 }
 
 /** A roster row the target can be resolved from. */
 export interface ReportsToTarget {
   id: string;
-  name: string;
+  /** #8876: null for a nameless Worker; `displayName` is what to show and is preferred. */
+  name?: string | null;
+  displayName?: string;
   urn?: string | null;
   retiredAt?: string | null;
 }
@@ -61,7 +63,7 @@ export function reportsToOf(
   return {
     kind: 'known',
     id,
-    name: target?.name ?? null,
+    name: target?.displayName ?? target?.name ?? null,
     urn: target?.urn ?? null,
     // Either signal is enough: the server's flag, or the target row's own
     // retirement when the roster has it.

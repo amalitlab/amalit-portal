@@ -28,7 +28,7 @@
   let globalFilter = $state("");
   const columns: PortalColumnDef<EarlierGrant>[] = [
     { id: "agent", header: t("grants.earlier.agent", "Agent"), accessorFn: (g) => `${g.worker.agent?.name ?? ""} ${g.worker.agent?.urn ?? ""}`, enableHiding: false, size: 200 },
-    { id: "worker", header: t("grants.earlier.worker", "Worker"), accessorFn: (g) => `${g.worker.name} ${g.worker.urn ?? ""}`, size: 200 },
+    { id: "worker", header: t("grants.earlier.worker", "Worker"), accessorFn: (g) => `${g.worker.displayName} ${g.worker.urn ?? ""}`, size: 200 },
     { id: "name", header: t("grants.earlier.name", "Grant"), accessorFn: (g) => EARLIER_GRANT_LABEL[g.name], size: 170 },
     { id: "grantedAt", header: t("grants.earlier.granted", "Given"), accessorFn: (g) => g.grantedAt, size: 150 },
     { id: "state", header: t("grants.earlier.state", "State"), accessorFn: (g) => (g.revokedAt ? t("grants.earlier.revoked", "Revoked") : t("grants.earlier.not-revoked", "Not revoked")), size: 120 },
@@ -84,7 +84,7 @@
             <span class="text-zinc-500">{t("grants.earlier.no-agent", "No Agent")}</span>
           {/if}
         {:else if c.column.id === "worker"}
-          <div>{g.worker.name}</div>
+          <div>{g.worker.displayName}</div>
           {#if g.worker.urn}<Urn value={g.worker.urn} type="worker" size={8} />{/if}
         {:else if c.column.id === "name"}
           <code>{EARLIER_GRANT_LABEL[g.name]}</code>
