@@ -178,9 +178,7 @@
     </div>
   {/if}
 
-  {#if createdReverseLinks.length}
-    <div class="mb-3"><ReverseLinkWarnings advice={createdReverseLinks} /></div>
-  {/if}
+  <ReverseLinkWarnings advice={createdReverseLinks} />
 
   <!-- Errors not tied to the panel's edge (createEdge failures) surface here. -->
   {#if createEdgeError && !panelError}

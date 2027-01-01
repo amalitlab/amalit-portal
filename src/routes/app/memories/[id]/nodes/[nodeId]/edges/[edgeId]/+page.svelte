@@ -271,11 +271,9 @@
   <LiveRegion>
     {#if actionSuccess}
       <div class="rounded-lg border border-green-800 bg-green-950 px-4 py-3 text-sm text-green-300">{actionSuccess}</div>
-      {#if $message?.type === 'success' && $message.reverseLinks?.length}
-        <ReverseLinkWarnings advice={$message.reverseLinks} />
-      {/if}
     {/if}
   </LiveRegion>
+  <ReverseLinkWarnings advice={actionSuccess && $message?.type === 'success' ? ($message.reverseLinks ?? []) : []} />
 
   <!-- Edit form -->
   <!-- portal#3441: a fieldset is as wide as its min-content unless told otherwise, so a nested

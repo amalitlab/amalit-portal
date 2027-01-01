@@ -717,9 +717,7 @@
     </div>
   {/if}
 
-  {#if addedReverseLinks.length}
-    <ReverseLinkWarnings advice={addedReverseLinks} />
-  {/if}
+  <ReverseLinkWarnings advice={addedReverseLinks} />
 
   <!-- Drag-to-connect and remaining native-form failures surface here. -->
   {#if addEdgeError || plainActionError || addEdgeUnconfirmed}

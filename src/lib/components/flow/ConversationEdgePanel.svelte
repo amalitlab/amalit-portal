@@ -142,9 +142,7 @@
       {t('conversation.edgePanel.saved', 'Rule saved.')}
     </div>
   {/if}
-  {#if saved && reverseLinks.length}
-    <div class="mb-3"><ReverseLinkWarnings advice={reverseLinks} /></div>
-  {/if}
+  <ReverseLinkWarnings advice={saved ? reverseLinks : []} />
 
   <form method="POST" action="?/updateEdge" use:enhance class="space-y-4" novalidate>
     <input type="hidden" name="edgeId" value={$formData.edgeId} />
