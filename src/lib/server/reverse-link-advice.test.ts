@@ -39,6 +39,11 @@ describe('the request\'s link advice', () => {
     const out = (await inRequest(async () => { const c = gqlClient('t'); await c.request(CREATE); await c.request(CREATE); })) as Array<{ edgeUrn: string }>;
     expect(out.map((w) => w.edgeUrn)).toEqual([EDGE, 'ama:edge:acme.com:kb:notes:b']);
   });
+  it('the same existing link named by two writes of one request is kept once', async () => {
+    stub({ data: { createEdge: { id: 'e1' } }, extensions: { warnings: [warning] } });
+    const out = (await inRequest(async () => { const c = gqlClient('t'); await c.request(CREATE); await c.request(CREATE); })) as unknown[];
+    expect(out).toHaveLength(1);
+  });
   it('a response without a warning, or a failed write, leaves nothing', async () => {
     stub({ data: { createEdge: { id: 'e1' } } });
     expect(await inRequest(async () => { await gqlClient('t').request(CREATE); })).toEqual([]);

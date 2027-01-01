@@ -34,7 +34,7 @@ describe('readReverseLinkAdvice', () => {
     expect(readReverseLinkAdvice(r).map((w) => w.edgeUrn)).toEqual([EDGE]);
   });
   it('a warning with no URN shows no URN, never an empty one', () => {
-    for (const edgeUrn of [undefined, null, '', 'not a urn', 'ama:node:acme.com:kb:notes:a', 42]) {
+    for (const edgeUrn of [undefined, null, '', 'not a urn', 'ama:node:acme.com:kb:notes:a', 'ama:edge:acme.com::kb::notes', 42]) {
       const [w] = readReverseLinkAdvice(res({ createEdge: { id: 'e1' } }, [exists('createEdge', { edgeUrn })]));
       expect(w.edgeUrn).toBeNull();
     }
