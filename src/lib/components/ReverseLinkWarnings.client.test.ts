@@ -21,6 +21,7 @@ describe('ReverseLinkWarnings overlay', () => {
     const region = m.target.querySelector('[role="status"]')!;
     expect(region.className).toContain('absolute');
     expect(box(m)!.className).not.toContain('mb-3');
+    expect(box(m)!.className).toContain('pointer-events-auto'); // the region is pointer-events-none; without this the Dismiss cannot be clicked
     expect(box(m)!.textContent).toContain('Opposite a.');
   });
   it('the in-flow notice is unchanged: no overlay class, no Dismiss', () => {
@@ -28,6 +29,21 @@ describe('ReverseLinkWarnings overlay', () => {
     expect(m.target.querySelector('[role="status"]')!.className).not.toContain('absolute');
     expect(box(m)!.className).toContain('mb-3');
     expect(dismiss(m)).toBeUndefined();
+  });
+  it('the in-flow notice keeps its title as a plain paragraph, as before the overlay existed', () => {
+    const m = mountIt(adviceProps([item('a')], false));
+    expect(box(m)!.firstElementChild!.tagName).toBe('P');
+  });
+  it('Dismiss moves focus to the positioned parent (the canvas box), so a keyboard user is not dropped to the top of the page', () => {
+    const m = mountIt(adviceProps([item('a')], true)); // the mount target stands in for the canvas box
+    const b = dismiss(m)!; b.focus(); b.click(); flushSync();
+    expect(box(m)).toBeNull();
+    expect(document.activeElement).toBe(m.target);
+  });
+  it('Escape in the notice dismisses it and keeps focus in the page', () => {
+    const m = mountIt(adviceProps([item('a')], true));
+    box(m)!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); flushSync();
+    expect(box(m)).toBeNull();
   });
   it('Dismiss hides the notice; a different answer shows it again', () => {
     const props = adviceProps([item('a')], true);

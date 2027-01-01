@@ -27,17 +27,30 @@
   // the same sentence, it shows once under the list; remedies that differ stay with their own link.
   const remedies = $derived([...new Set(advice.map((w) => w.remedy).filter((r): r is string => !!r))]);
   const sharedRemedy = $derived(remedies.length === 1 ? remedies[0] : null);
+
+  // portal#3809: the Dismiss button leaves the page while it holds focus, which would drop a keyboard user to the top of the document.
+  // Focus goes to the overlay's positioned parent (the canvas box), made focusable for the purpose.
+  function dismiss(from: Element | null) {
+    dismissedKey = key;
+    const host = from?.closest('[role="status"]')?.parentElement;
+    if (!host) return;
+    host.setAttribute('tabindex', '-1');
+    host.focus({ preventScroll: true });
+  }
 </script>
 
 <LiveRegion class={overlay ? 'pointer-events-none absolute inset-x-2 top-2 z-10' : ''}>
 {#if shown.length > 0}
-  <div class="{overlay ? 'pointer-events-auto shadow-lg' : 'mb-3'} rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200" data-testid="reverse-link-warnings">
-    <div class="flex items-start justify-between gap-2">
+  <!-- svelte-ignore a11y_no_static_element_interactions -->
+  <div onkeydown={overlay ? (e) => { if (e.key === 'Escape') dismiss(e.currentTarget) } : undefined} class="{overlay ? 'pointer-events-auto shadow-lg' : 'mb-3'} rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200" data-testid="reverse-link-warnings">
+    {#if overlay}
+      <div class="flex items-start justify-between gap-2">
+        <p class="font-semibold">{t('link.reverse.title', 'A link in both directions')}</p>
+        <button type="button" class="shrink-0 rounded px-2 py-1 text-sm underline hover:no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-700" onclick={(e) => dismiss(e.currentTarget)}>{t('link.reverse.dismiss', 'Dismiss')}</button>
+      </div>
+    {:else}
       <p class="font-semibold">{t('link.reverse.title', 'A link in both directions')}</p>
-      {#if overlay}
-        <button type="button" class="shrink-0 rounded px-2 py-0.5 text-sm underline hover:no-underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-700" onclick={() => (dismissedKey = key)}>{t('link.reverse.dismiss', 'Dismiss')}</button>
-      {/if}
-    </div>
+    {/if}
     <ul class="mt-1 space-y-2">
       {#each shown as w, i (i)}
         <li class="min-w-0" data-warning-code={w.code}>
