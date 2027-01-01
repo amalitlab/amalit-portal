@@ -1104,13 +1104,20 @@ export const actions: Actions = {
     const retrieval = value === 'true';
     try {
       await gqlClient(locals.token).request(UPDATE_AGENT_MEMORY_ROLE_MUTATION, { agentRef: params.id, memoryRef: memoryId, retrieval });
-      return { retrievalSaved: { memoryId, retrieval } };
+      // Nothing is returned: the page reloads and the row shows the new state (portal#3805).
+      return;
     } catch (e: unknown) {
       const code = extractGqlErrorCode(e);
-      return fail(code === 'FORBIDDEN' ? 403 : 400, {
-        retrievalError: extractGqlError(e, t('agent.memories.retrieval.failed', 'Not saved. Try again.')),
-        retrievalMemoryId: memoryId,
-      });
+      // portal#3805: the server's bare "Forbidden" does not say what the person may do, so the portal words its own line. A refusal the
+      // server worded (a code with a message) keeps its words and a 400; an answer with no code is a transport error, whose outcome is
+      // unknown, so it is not a 400 and says so.
+      if (code === 'FORBIDDEN') {
+        return fail(403, { retrievalError: t('agent.memories.retrieval.forbidden', 'Only someone who manages this agent can change what the chatbot searches.'), retrievalMemoryId: memoryId });
+      }
+      if (code === null) {
+        return fail(502, { retrievalError: t('agent.memories.retrieval.unconfirmed', 'Couldn’t confirm the change. Reload the page to see where it stands.'), retrievalMemoryId: memoryId });
+      }
+      return fail(400, { retrievalError: extractGqlError(e, t('agent.memories.retrieval.failed', 'Not saved. Try again.')), retrievalMemoryId: memoryId });
     }
   },
 

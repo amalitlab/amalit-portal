@@ -1396,6 +1396,7 @@
                   {/if}
                   <a href="/app/memories/{m.memoryId}" class="min-w-0 truncate font-medium text-indigo-600 hover:underline dark:text-indigo-300">{m.name}</a>
                 </div>
+                <div data-retrieval="inline" class="mt-1 md:hidden"><MemoryRetrievalControl memoryId={m.memoryId} name={m.name} retrieval={m.retrieval} refusal={(form as { retrievalMemoryId?: string | null; retrievalError?: string } | null)?.retrievalMemoryId === m.memoryId ? ((form as { retrievalError?: string }).retrievalError ?? null) : null} /></div>
               {:else if cell.column.id === 'urn'}
                 <Urn value={m.urn} type="memory" size={10} />
               {:else if cell.column.id === 'access'}
@@ -1408,7 +1409,7 @@
                   </select>
                 </form>
               {:else if cell.column.id === 'retrieval'}
-                <MemoryRetrievalControl memoryId={m.memoryId} name={m.name} retrieval={m.retrieval} />
+                <div data-retrieval="column" class="hidden md:block"><MemoryRetrievalControl memoryId={m.memoryId} name={m.name} retrieval={m.retrieval} refusal={(form as { retrievalMemoryId?: string | null; retrievalError?: string } | null)?.retrievalMemoryId === m.memoryId ? ((form as { retrievalError?: string }).retrievalError ?? null) : null} /></div>
               {:else if cell.column.id === 'actions'}
                 <NodeActionsMenu
                   actions={[{ id: 'remove', label: 'Remove', danger: true }]}

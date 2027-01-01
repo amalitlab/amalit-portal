@@ -6,7 +6,8 @@
   import type { SubmitFunction } from '@sveltejs/kit';
   import { t } from '$lib/i18n/t';
 
-  let { memoryId, name, retrieval }: { memoryId: string; name: string; retrieval: boolean } = $props();
+  // `refusal` is the page's form data when the refusal came back from a plain post (no JavaScript), named for one memory.
+  let { memoryId, name, retrieval, refusal = null }: { memoryId: string; name: string; retrieval: boolean; refusal?: string | null } = $props();
 
   let saving = $state(false);
   let error = $state<string | null>(null);
@@ -42,5 +43,5 @@
       {retrieval ? t('agent.memories.retrieval.stop', 'Stop') : t('agent.memories.retrieval.start', 'Search')}
     </button>
   </form>
-  {#if error}<p role="alert" class="basis-full text-xs text-red-600 dark:text-red-400">{error}</p>{/if}
+  {#if error ?? refusal}<p role="alert" class="basis-full text-xs text-red-600 dark:text-red-400">{error ?? refusal}</p>{/if}
 </div>

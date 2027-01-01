@@ -49,18 +49,31 @@ describe('?/setMemoryRetrieval (#1961)', () => {
     expect(doc).toBe(UPDATE_AGENT_MEMORY_ROLE_MUTATION);
     expect(vars).toEqual({ agentRef: 'agent-1', memoryRef: 'mem-1', retrieval: true });
     expect(vars).not.toHaveProperty('role');
-    expect(r).toMatchObject({ retrievalSaved: { memoryId: 'mem-1', retrieval: true } });
+    // Nothing is returned on success: the page reloads and the row shows the new state (portal#3805).
+    expect(r).toBeUndefined();
   });
   it('clears the mark: retrieval false, still no role', async () => {
     mockRequest.mockResolvedValue({ updateAgentMemoryRole: { id: 'agent-1' } });
     const r = await run({ memoryId: 'mem-1', retrieval: 'false' });
     expect(mockRequest.mock.calls[0]![1]).toEqual({ agentRef: 'agent-1', memoryRef: 'mem-1', retrieval: false });
-    expect(r).toMatchObject({ retrievalSaved: { memoryId: 'mem-1', retrieval: false } });
+    expect(r).toBeUndefined();
   });
-  it('shows a refusal as the server sent it, for that memory', async () => {
-    mockRequest.mockRejectedValue(gqlError('You cannot change this Agent’s memories.', 'FORBIDDEN'));
+  // portal#3805 item 2: the server's bare "Forbidden" does not say what the person may do, so the portal words its own line.
+  it('words a FORBIDDEN refusal itself, for that memory', async () => {
+    mockRequest.mockRejectedValue(gqlError('Forbidden', 'FORBIDDEN'));
     const r = await run({ memoryId: 'mem-1', retrieval: 'true' });
-    expect(r).toMatchObject({ status: 403, data: { retrievalError: 'You cannot change this Agent’s memories.', retrievalMemoryId: 'mem-1' } });
+    expect(r).toMatchObject({ status: 403, data: { retrievalError: 'Only someone who manages this agent can change what the chatbot searches.', retrievalMemoryId: 'mem-1' } });
+  });
+  // portal#3805 item 5: a refusal the server worded keeps its words and a 400; a transport error is not a 400.
+  it('shows another refusal as the server worded it, with a 400', async () => {
+    mockRequest.mockRejectedValue(gqlError('This memory is not attached to the agent.', 'BAD_USER_INPUT'));
+    const r = await run({ memoryId: 'mem-1', retrieval: 'true' });
+    expect(r).toMatchObject({ status: 400, data: { retrievalError: 'This memory is not attached to the agent.', retrievalMemoryId: 'mem-1' } });
+  });
+  it('does not call a transport error a 400: the outcome is unknown, and it says so', async () => {
+    mockRequest.mockRejectedValue(new TypeError('fetch failed'));
+    const r = await run({ memoryId: 'mem-1', retrieval: 'true' });
+    expect(r).toMatchObject({ status: 502, data: { retrievalError: 'Couldn’t confirm the change. Reload the page to see where it stands.', retrievalMemoryId: 'mem-1' } });
   });
   it.each([
     ['no memory', { retrieval: 'true' }],
