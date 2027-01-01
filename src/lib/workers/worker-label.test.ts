@@ -71,7 +71,7 @@ describe('workerLabel', () => {
 describe('orgWideWorkerLabel', () => {
   it('qualifies a session-shaped worker reference', () => {
     expect(
-      orgWideWorkerLabel({ name: 'Iris', app: { urn: 'hrn:app:acme.com:eng-team' } }),
+      orgWideWorkerLabel({ displayName: 'Iris', app: { urn: 'hrn:app:acme.com:eng-team' } }),
     ).toBe('eng-team/Iris');
   });
 
@@ -83,13 +83,13 @@ describe('orgWideWorkerLabel', () => {
   });
 
   it('degrades to the bare name when the App is masked by its own read gate', () => {
-    expect(orgWideWorkerLabel({ name: 'Iris', app: null })).toBe('Iris');
-    expect(orgWideWorkerLabel({ name: 'Iris' })).toBe('Iris');
+    expect(orgWideWorkerLabel({ displayName: 'Iris', app: null })).toBe('Iris');
+    expect(orgWideWorkerLabel({ displayName: 'Iris' })).toBe('Iris');
   });
 
   it('still separates two Apps’ same-named workers', () => {
-    const a = orgWideWorkerLabel({ name: 'Iris', app: { urn: 'hrn:app:acme.com:eng-team' } });
-    const b = orgWideWorkerLabel({ name: 'Iris', app: { urn: 'hrn:app:acme.com:sales-team' } });
+    const a = orgWideWorkerLabel({ displayName: 'Iris', app: { urn: 'hrn:app:acme.com:eng-team' } });
+    const b = orgWideWorkerLabel({ displayName: 'Iris', app: { urn: 'hrn:app:acme.com:sales-team' } });
     expect(a).not.toBe(b);
   });
 });

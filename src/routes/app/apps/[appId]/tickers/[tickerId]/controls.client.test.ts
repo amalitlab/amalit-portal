@@ -26,7 +26,7 @@ const ticker = (enabled: boolean) => ({
 const subscriber = (id: string, workerId: string, name: string) => ({
   id, createdAt: '2026-10-10T00:00:00Z', viaGrant: false,
   createdBy: { id: 'w-ada', name: 'Ada', urn: null },
-  worker: { id: workerId, name, urn: `ama:worker:acme.com:team:${workerId}`, retiredAt: null },
+  worker: { id: workerId, name, displayName: name, urn: `ama:worker:acme.com:team:${workerId}`, retiredAt: null },
 });
 const ROSTER = { kind: 'ok', workers: [
   { id: 'w-1', name: 'Dara', urn: 'ama:worker:acme.com:team:dara' },

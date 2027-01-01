@@ -61,7 +61,8 @@ const HOLDER_WORKER = /* GraphQL */ `
   query GrantHolderWorker($ref: ID!) {
     worker(ref: $ref) {
       id
-      name
+      # #8876: Worker.name is null for a nameless Worker; displayName never is, and this shape's name is what the page shows.
+      name: displayName
       urn
     }
   }
@@ -118,7 +119,8 @@ export const EARLIER_GRANTS_PAGE = /* GraphQL */ `
         revokedAt
         worker {
           id
-          name
+          # #8876: Worker.name is null for a nameless Worker; show displayName, which never is.
+          displayName
           urn
           agent {
             id

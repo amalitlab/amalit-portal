@@ -75,7 +75,9 @@ export interface TickerListRow extends Ticker {
 
 export interface SubscriptionWorker {
   id: string;
-  name: string;
+  /** #8876: null for a nameless Worker; show `displayName`. */
+  name: string | null;
+  displayName: string;
   urn: string | null;
   retiredAt: string | null;
 }

@@ -64,7 +64,7 @@ describe("a revoke refusal on a grant row (GrantRecord)", () => {
 
 const row = (id: string, name: EarlierGrant["name"]): EarlierGrant => ({
   id, name, grantedAt: "2026-01-01T00:00:00Z", revokedAt: null,
-  worker: { id: `w-${id}`, name: `worker-${id}`, urn: `hrn:worker:example.test:team:${id}`, agent: null },
+  worker: { id: `w-${id}`, name: `worker-${id}`, displayName: `worker-${id}`, urn: `hrn:worker:example.test:team:${id}`, agent: null },
 } as never);
 
 describe("an earlier-grant row (RevokeEarlier)", () => {

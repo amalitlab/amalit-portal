@@ -50,7 +50,7 @@ const time = '2026-11-01T02:04:36Z';
 export function mountLibCell(target: HTMLElement, row: LibCellRow) {
   if (isBrowserCellRow(row)) return mountBrowserCell(target, row);
   if (row === 'user:held-workers') {
-    const workers = [0, 1].map((i) => ({ id: `w${i}`, name: `${LONG_NAME}${i}`, urn: `ama:worker:example.test:fixture:w${i}`, role: LONG_ROLE, appId: 'a1', appUrn: 'ama:app:example.test:fixture', heldAt: time, hasLiveSession: i === 0, lastActiveAt: time }));
+    const workers = [0, 1].map((i) => ({ id: `w${i}`, name: `${LONG_NAME}${i}`, displayName: `${LONG_NAME}${i}`, urn: `ama:worker:example.test:fixture:w${i}`, role: LONG_ROLE, appId: 'a1', appUrn: 'ama:app:example.test:fixture', heldAt: time, hasLiveSession: i === 0, lastActiveAt: time }));
     const instance = mount(HeldWorkersTable, { target, props: { workers } });
     return () => unmount(instance);
   }

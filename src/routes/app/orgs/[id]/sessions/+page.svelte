@@ -57,7 +57,8 @@
 
   interface SessionWorker {
     id: string;
-    name: string;
+    name: string | null;
+    displayName: string;
     retiredAt: string | null;
     app: { id: string; urn: string } | null;
   }

@@ -92,7 +92,7 @@
     ticker: { id: string; name: string };
     /** The row's own subscription: the form's id and the result's key. */
     subscription: { id: string };
-    worker: { id: string; name: string | null; urn: string | null };
+    worker: { id: string; name?: string | null; /** #8876: shown in place of `name`, which is null for a nameless Worker. */ displayName?: string; urn: string | null };
     viewerId?: string | null;
     /** Cancel/Escape: the page closes the panel and refocuses its trigger. */
     onClose: () => void;
@@ -127,7 +127,7 @@
 
   let confirmButton: HTMLButtonElement | null = $state(null);
 
-  const workerLabel = $derived(worker.name ?? worker.urn ?? worker.id);
+  const workerLabel = $derived(worker.displayName ?? worker.name ?? worker.urn ?? worker.id);
 
   // A reused page (another ticker under the same route) or another row's panel
   // reuse resets every result: a result belongs to the subscription it was
@@ -205,7 +205,7 @@
       // P3-2): the row will be gone, so this sentence — not the row — is what
       // names whom, with the URN the page chips beside it.
       const wUrn = worker.urn;
-      const wLabel = worker.name ?? wUrn ?? workerId;
+      const wLabel = worker.displayName ?? worker.name ?? wUrn ?? workerId;
       const reloadHref = tickerFirstPageHref(appId, tId);
       submitting = true;
       busy = true;

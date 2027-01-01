@@ -11,7 +11,7 @@ export const workerInternalsVisible = (worker: Pick<Worker, 'hasLiveSession'>): 
 export function profileWorker(worker: Worker): Worker {
   return {
     id: worker.id, appId: worker.appId, agentId: worker.agentId,
-    name: worker.name, slug: worker.slug, urn: worker.urn, portalUrl: worker.portalUrl,
+    name: worker.name, displayName: worker.displayName, slug: worker.slug, urn: worker.urn, portalUrl: worker.portalUrl,
     role: worker.role, appUrn: worker.appUrn, appName: worker.appName, ownerName: worker.ownerName,
     createdAt: worker.createdAt, retiredAt: worker.retiredAt,
     agent: worker.agent, memoryId: null, hasLiveSession: null,
