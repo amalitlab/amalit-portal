@@ -98,6 +98,7 @@ export const AGENT_FIELDS = /* GraphQL */ `
     memoryItems {
       id
       role
+      retrieval
       memory { id urn name organizationId visibility }
     }
     # 008-agent-installation: declarative knobs + installation count.
@@ -2430,8 +2431,8 @@ export const ADD_MEMORY_TO_AGENT_MUTATION = /* GraphQL */ `
 
 export const UPDATE_AGENT_MEMORY_ROLE_MUTATION = /* GraphQL */ `
   ${AGENT_FIELDS}
-  mutation UpdateAgentMemoryRole($agentRef: ID!, $memoryRef: ID!, $role: String!) {
-    updateAgentMemoryRole(agentRef: $agentRef, memoryRef: $memoryRef, role: $role) { ...AgentFields }
+  mutation UpdateAgentMemoryRole($agentRef: ID!, $memoryRef: ID!, $role: String, $retrieval: Boolean) {
+    updateAgentMemoryRole(agentRef: $agentRef, memoryRef: $memoryRef, role: $role, retrieval: $retrieval) { ...AgentFields }
   }
 `;
 
