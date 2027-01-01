@@ -14,10 +14,10 @@ afterEach(() => { while (mounted.length) mounted.pop()!.unmount(); });
 const item = (id: string, name: string, retrieval: boolean) => ({
   id: `item-${id}`, role: 'read', retrieval, memory: { id, name, urn: `hrn:mem:example.test:${id}`, class: 'PRIVATE', vectorIndexEnabled: false },
 });
-async function open() {
+async function open(form: unknown = null) {
   const m = mountComponent(Page as never, {
     data: await pageData('a', { mentionOnly: false }, { memoryItems: [item('mem-1', 'Alpha', true), item('mem-2', 'Bravo', false)] }),
-    form: null,
+    form,
   } as never) as Mounted<Record<string, unknown>>;
   mounted.push(m);
   await tick(2);
@@ -25,7 +25,9 @@ async function open() {
   await tick(2);
   return m;
 }
-const forms = (m: Mounted<Record<string, unknown>>) => [...m.target.querySelectorAll<HTMLFormElement>('form[action="?/setMemoryRetrieval"]')];
+// Each row carries the control twice: in its own column (md and up) and under the name (below md), so a phone does not scroll to it.
+const place = (m: Mounted<Record<string, unknown>>, where: 'column' | 'inline') => [...m.target.querySelectorAll<HTMLFormElement>(`[data-retrieval="${where}"] form[action="?/setMemoryRetrieval"]`)];
+const forms = (m: Mounted<Record<string, unknown>>) => place(m, 'column');
 const val = (f: HTMLFormElement, n: string) => f.querySelector<HTMLInputElement>(`input[name="${n}"]`)!.value;
 
 describe('agent Memories: the chatbot mark (#1961)', () => {
@@ -60,6 +62,29 @@ describe('agent Memories: the chatbot mark (#1961)', () => {
     await tick(2);
     expect(second!.closest('td')!.querySelector('[role="alert"]')?.textContent?.trim()).toBe('Only the Agent’s manager can change this.');
     expect(first!.closest('td')!.querySelector('[role="alert"]')).toBeNull();
+  });
+  // portal#3805 item 3: at a phone width the mark sits under the memory's name, not in a column that scrolls off-screen.
+  it('also offers the control under the name for a narrow screen, with the same values', async () => {
+    const m = await open();
+    const inline = place(m, 'inline');
+    expect(inline).toHaveLength(2);
+    expect(inline.map((f) => [val(f, 'memoryId'), val(f, 'retrieval')])).toEqual([['mem-1', 'false'], ['mem-2', 'true']]);
+    expect(inline[0]!.closest('td')!.querySelector('a[href="/app/memories/mem-1"]')).not.toBeNull();
+    expect(inline[0]!.closest('[data-retrieval]')!.className).toContain('md:hidden');
+    expect(forms(m)[0]!.closest('[data-retrieval]')!.className).toContain('hidden md:block');
+    await submitEnhancedWithResult(inline[1]!, { type: 'failure', status: 403, data: { retrievalError: 'No.', retrievalMemoryId: 'mem-2' } });
+    await tick(2);
+    expect(inline[1]!.closest('td')!.querySelector('[role="alert"]')?.textContent?.trim()).toBe('No.');
+  });
+  // portal#3805 item 4: a plain post (no JavaScript) comes back as the page's form data; the row it names shows the refusal.
+  it('shows a refusal that came back as the page form data, on that row only', async () => {
+    const m = await open({ retrievalError: 'Only someone who manages this agent can change what the chatbot searches.', retrievalMemoryId: 'mem-2' });
+    // Both placements (column and under the name) show it on the named row only.
+    for (const where of ['column', 'inline'] as const) {
+      const [first, second] = place(m, where);
+      expect(second!.closest('td')!.querySelector(`[data-retrieval="${where}"] [role="alert"]`)?.textContent?.trim()).toBe('Only someone who manages this agent can change what the chatbot searches.');
+      expect(first!.closest('td')!.querySelector(`[data-retrieval="${where}"] [role="alert"]`)).toBeNull();
+    }
   });
   it('explains the mark once, as helper text', async () => {
     const m = await open();
