@@ -281,7 +281,7 @@ const LEAVE_ALONE_REFUSALS = ['WORKER_LEAVE_ALONE_NOT_PERMITTED', 'WORKER_NOT_FO
 // The refusals setWorkerLifecycle documents; their server text is shown as it comes back.
 const LIFECYCLE_REFUSALS = ['WORKER_LIFECYCLE_NOT_PERMITTED', 'WORKER_NOT_FOUND', 'WORKER_RETIRED', 'BAD_USER_INPUT'] as const;
 
-export const actions: Actions = {
+const workerActions: Actions = {
   // portal#2194 (hadron-server#4242): mark or clear the leave-alone marker. A
   // person acts as themselves (no instruction). The server decides who may; its
   // refusals are shown as they come back, never as a generic failure.
@@ -617,3 +617,20 @@ export const actions: Actions = {
   },
 
 };
+
+/**
+ * portal#3697: every action above posts `params.id` as the worker reference. At an id that names the Worker; at a URN it names whoever
+ * holds that slug NOW, which after a rename is not the Worker the page was opened for. The load moves a URN address to the id, so a
+ * form is never posted at one from the page; a page left open across a rename, or a scripted POST, is refused here before any read
+ * or write (a 409 the reader can act on: open the Worker again).
+ */
+function refuseUrnAddress(action: Actions[string]): Actions[string] {
+  return (event) => {
+    if (hasUrnScheme(event.params.id ?? '')) {
+      throw error(409, t('worker.action.stale-address', 'This page was opened at an address that changes when a worker is renamed, so nothing was changed. Open the worker again from its App\'s staff list.'));
+    }
+    return action(event);
+  };
+}
+
+export const actions: Actions = Object.fromEntries(Object.entries(workerActions).map(([name, action]) => [name, refuseUrnAddress(action)]));
