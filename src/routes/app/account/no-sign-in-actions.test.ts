@@ -11,7 +11,9 @@ const load = async (search: string) =>
 describe('account page server', () => {
   it('has no connect or disconnect action: the server pages do the act', async () => {
     const names = Object.keys((await import('./+page.server')).actions);
-    expect(names.filter((n) => /connect|signin|sign-in/i.test(n))).toEqual([]);
+    // portal#3833: stopping a pending removal only KEEPS a sign-in; it is the one sign-in action, and it is named here so no other slips in.
+    expect(names.filter((n) => /connect|signin|sign-in/i.test(n) && n !== 'stopSignInRemoval')).toEqual([]);
+    expect(names).toContain('stopSignInRemoval');
   });
   it('reads the returned result through the closed set', async () => {
     expect((await load('?signIn=provider_account_taken')).signInResult).toBe('provider_account_taken');

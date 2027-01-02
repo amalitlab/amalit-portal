@@ -28,6 +28,7 @@ describe('organization memory-config entry (#1749 B1)', () => {
           activeOrg: org,
           navOrgs: [org],
           nodeAdvice: [],
+        signInRemovals: null,
           impersonation: null,
           isConsumerMode: false,
           platformAdminOrgId: null,

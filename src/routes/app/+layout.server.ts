@@ -2,6 +2,8 @@ import { takeNodeAdvice } from '$lib/server/node-advice';
 import { error, redirect } from '@sveltejs/kit';
 import { gqlClient } from '$lib/server/api';
 import { isAccountSuspended, suspendedErrorBody } from '$lib/suspension';
+import { readSignInRemovals } from '$lib/server/sign-in-removals';
+import type { SignInRemovalsView } from '$lib/sign-in-removals/model';
 import { fetchAllItems } from '$lib/server/paginate';
 import { ORGANIZATIONS_NAV_QUERY, ME_QUERY } from '$lib/server/queries';
 import { filterToMemberOrgs, resolveActiveOrg } from '$lib/server/active-org';
@@ -61,7 +63,7 @@ export const load: LayoutServerLoad = async ({ locals, url, params, cookies, par
   let suspended = false;
   // `parent()` (the root layout's data) is awaited ALONGSIDE this layout's own
   // requests, so it costs no extra round trip; see the identity check below.
-  const [orgs, meData, rootData] = await Promise.all([
+  const [orgs, meData, rootData, signInRemovals] = await Promise.all([
     fetchAllItems<Organization>(apiClient, ORGANIZATIONS_NAV_QUERY, 'organizations')
       // Keep the app up if the org list fails, but REMEMBER it failed: an empty
       // list must not be read as "zero memberships" and flip a real org member
@@ -88,6 +90,16 @@ export const load: LayoutServerLoad = async ({ locals, url, params, cookies, par
         return { me: null as UserSummary | null };
       }),
     parent(),
+    // portal#3833: the pending removals of the person's own sign-ins. Asked only of the person as themselves: an impersonated
+    // session shows no notice and no stop, decided from the portal's own impersonation state (the server refuses it as well).
+    // A failed read is the page without the notice, never a broken page; a suspended account is answered like the reads above.
+    impersonation
+      ? Promise.resolve(null as SignInRemovalsView)
+      : readSignInRemovals(locals.token).catch((e): SignInRemovalsView => {
+          if (isAccountSuspended(e)) suspended = true;
+          else console.error('[app-layout] the sign-in removals read threw — no notice this load:', e);
+          return { kind: 'failed' };
+        }),
   ]);
   // #1117: one response, one identity decision, and it's the root layout's.
   // When its own `me` receives an auth refusal it returns
@@ -245,6 +257,8 @@ export const load: LayoutServerLoad = async ({ locals, url, params, cookies, par
     // `user` above already IS the target under impersonation — hooks.server
     // swapped locals.token/user, and `me` resolves as the target.
     impersonation,
+    // portal#3833: the person's pending sign-in removals (null for an impersonated session, {kind:'failed'} when the read failed).
+    signInRemovals,
     // The nav/OrgSwitcher list — memberships only (an admin reaches the
     // all-orgs view on /app/orgs). memberOrgs, not the raw fetch, so the
     // client-side defense-in-depth applies to what the UI renders too.

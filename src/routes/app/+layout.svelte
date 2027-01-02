@@ -7,6 +7,7 @@
   import { t } from '$lib/i18n/t';
   import OrgSwitcher from '$lib/components/OrgSwitcher.svelte';
   import ImpersonationBanner from '$lib/components/ImpersonationBanner.svelte';
+  import SignInRemovalNotice from '$lib/components/SignInRemovalNotice.svelte';
   import { impersonationName } from '$lib/impersonation-label';
   import { buildNavItems, type NavItem } from '$lib/nav';
   import { APP_SHELL_ROW, APP_SHELL_CONTENT, appShellNavClass } from '$lib/layout/app-shell';
@@ -59,6 +60,10 @@
     targetName={impersonationName(data.user)}
     expiresAt={data.impersonation.expiresAt}
   />
+{/if}
+<!-- portal#3833: a pending removal of the person's own sign-in. Never with the impersonation banner: that session gets no notice. -->
+{#if !data.impersonation}
+  <SignInRemovalNotice removals={data.signInRemovals} />
 {/if}
 <!-- #740: gutters and gap tighten below `sm`. At 375px the old fixed
      `px-6`/`gap-8` spent 80px of 375 on whitespace before the content column

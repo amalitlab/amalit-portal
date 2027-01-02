@@ -254,6 +254,36 @@ export const MY_SIGN_INS_QUERY = /* GraphQL */ `
   }
 `;
 
+/**
+ * amalit-portal#3833 (amalit-server#9907): the caller's own requests to remove one of their sign-ins. The answer carries no reason and no
+ * administrator. It is refused for anyone who is not the person as themselves (an impersonated session, a key, a worker), so the
+ * layout asks it only of a session that is.
+ */
+export const MY_SIGN_IN_REMOVALS_QUERY = /* GraphQL */ `
+  query MySignInRemovals {
+    mySignInRemovals {
+      id
+      provider
+      requestedAt
+      effectiveAt
+      state
+    }
+  }
+`;
+
+/** amalit-portal#3833: stop one pending removal. A stop only keeps access, so it needs no fresh sign-in. */
+export const STOP_SIGN_IN_REMOVAL_MUTATION = /* GraphQL */ `
+  mutation StopSignInRemoval($requestId: ID!) {
+    stopSignInRemoval(requestId: $requestId) {
+      id
+      provider
+      requestedAt
+      effectiveAt
+      state
+    }
+  }
+`;
+
 export const ME_QUERY = /* GraphQL */ `
   query Me {
     me {
