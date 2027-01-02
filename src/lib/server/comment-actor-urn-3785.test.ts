@@ -15,7 +15,8 @@ describe('the schema snapshot carries a person URN on CommentActorRef (#3785)', 
     expect(block).toMatch(/\n\s+urn: String\n/);
   });
   it('documents it for a person too (amalit-server#9745), not only for workers, agents and Apps', () => {
-    expect(block).toMatch(/A person \(#9745\)/);
+    // The server reworded this description (snapshot refresh for #3833); the contract is the same: a person's URN is built from the handle.
+    expect(block).toMatch(/A person: the user URN built from the handle/);
     expect(block).not.toMatch(/Workers, agents and Apps: the canonical URN/);
   });
 });
