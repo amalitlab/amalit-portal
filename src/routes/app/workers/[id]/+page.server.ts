@@ -8,6 +8,7 @@ import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
 import { extractGqlError, extractGqlErrorCode, isDefiniteRefusal } from '$lib/gql-error';
 import { t } from '$lib/i18n/t';
+import { hasUrnScheme } from '$lib/urn/scheme';
 import { APP_CASTABLE_AGENTS_QUERY, CHANGE_WORKER_AGENT_MUTATION, RENAME_WORKER_MUTATION, WORKER_HISTORY_COUNTS_QUERY, DELETE_WORKER_MUTATION, RETIRE_WORKER_MUTATION, SET_WORKER_BOOT_PROMPT_MUTATION, SET_WORKER_LIFECYCLE_MUTATION, SET_WORKER_LEAVE_ALONE_MUTATION, TEAM_WORK_ITEMS_QUERY, UPDATE_WORKER_SIGNATURE_MUTATION, USER_PROFILE_QUERY, WORKER_APP_QUERY, WORKER_BOOT_POINTER_QUERY, WORKER_QUERY, WORKER_SESSIONS_QUERY } from '$lib/server/queries';
 import { pointerAction, readPointer, selfCanManage } from '$lib/server/boot-prompt-pointer';
 import type { TeamWorkItem, Worker, WorkerSession } from '$lib/types';
@@ -57,6 +58,17 @@ const WORKER_TAB_IDS: readonly string[] = ['profile', 'briefing', 'sessions', 'w
  */
 const WORKER_VIEW_IDS: readonly string[] = ['rendered', 'source'];
 
+/**
+ * The 404 of a worker route. A route spelled as a URN that opens nothing may be a link from before a rename: the server re-mints a
+ * Worker's URN on every rename and the old text stops resolving (amalit-server#8884), so the page says that instead of leaving the
+ * reader to think the Worker is gone. An id that opens nothing keeps the plain text.
+ */
+function workerNotFoundMessage(ref: string): string {
+  return hasUrnScheme(ref)
+    ? t('worker.not-found.renamed', 'No worker opens at this address. A worker\'s address changes when it is renamed, so a link made before a rename stops working. Find the worker in its App\'s staff list.')
+    : 'No worker found here, or you do not have access to it.';
+}
+
 /** Worker sessions shown before "…and N more". */
 const SESSION_PAGE_SIZE = 20;
 /** Worklog rows fetched; `total` tells the reader how many exist beyond them. */
@@ -95,14 +107,21 @@ export const load: PageServerLoad = async ({ params, locals, url }) => {
     if (err instanceof ClientError && err.response?.errors?.length) {
       const code = (err.response.errors[0].extensions as { code?: string } | undefined)?.code;
       if (code === 'WORKER_NOT_FOUND' || code === 'NOT_FOUND' || code === 'FORBIDDEN') {
-        throw error(404, 'No worker found here, or you do not have access to it.');
+        throw error(404, workerNotFoundMessage(params.id));
       }
     }
     throw err;
   }
 
   if (!worker) {
-    throw error(404, 'No worker found here, or you do not have access to it.');
+    throw error(404, workerNotFoundMessage(params.id));
+  }
+
+  // portal#3697: a Worker's URN text changes when it is renamed, with no alias, and a freed slug may later name another Worker. The
+  // page's actions post `params.id` back as the worker reference, so a page left at a URN-spelled route would address whoever holds
+  // that slug by then. Once the Worker is read, the route is its id: the URN is read again from the server, never kept as the key.
+  if (hasUrnScheme(params.id) && worker.id !== params.id) {
+    throw redirect(303, `/app/workers/${encodeURIComponent(worker.id)}${url.search}`);
   }
 
   const internals = workerInternalsVisible(worker);
@@ -598,3 +617,21 @@ export const actions: Actions = {
   },
 
 };
+
+/**
+ * portal#3697: every action above posts `params.id` as the worker reference. At an id that names the Worker; at a URN it names whoever
+ * holds that slug NOW, which after a rename is not the Worker the page was opened for. The load moves a URN address to the id, so a
+ * form is never posted at one from the page; a page left open across a rename, or a scripted POST, is refused here before any read
+ * or write (a 409 the reader can act on: open the Worker again).
+ */
+function refuseUrnAddress(action: Actions[string]): Actions[string] {
+  return (event) => {
+    if (hasUrnScheme(event.params.id ?? '')) {
+      throw error(409, t('worker.action.stale-address', 'This page was opened at an address that changes when a worker is renamed, so nothing was changed. Open the worker again from its App\'s staff list.'));
+    }
+    return action(event);
+  };
+}
+
+// Wrapped in place, after the object, so an action added above is guarded by default.
+for (const [name, action] of Object.entries(actions)) actions[name] = refuseUrnAddress(action);

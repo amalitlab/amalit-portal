@@ -20,7 +20,7 @@
   const V2_TYPE_HINTS = new Set<string>([...V2_URN_TYPES, 'memory']);
   const DISPLAY_TYPE_HINTS = new Set<string>(DISPLAY_URN_TYPES);
 
-  let { value, type, size = 12, compact = false, linked = false, copyUrl: showCopyUrl = true, label, wrap = false }: {
+  let { value, type, size = 12, compact = false, linked = false, copyUrl: showCopyUrl = true, label, wrap = false, workerId = null }: {
     value: string;
     type?: UrnTypeHint;
     size?: number;
@@ -45,6 +45,12 @@
      */
     linked?: boolean;
     /**
+     * portal#3697: the id of the Worker this chip names, when the caller has it. A Worker's URN text changes when it is renamed, with
+     * no alias, and a freed slug may name a different Worker, so the chip's link and its "Copy URL" go to `/app/workers/<id>` and not
+     * through the URN resolver. The URN is still shown, read from the server with the page. Only for a worker chip.
+     */
+    workerId?: string | null;
+    /**
      * Show the "Copy URL" button, which copies the `/app/u/<urn>` resolver link.
      *
      * Defaults TRUE (every existing call site keeps it). Pass false for a type
@@ -67,6 +73,8 @@
      */
     wrap?: boolean;
   } = $props();
+
+  const workerPath = (id: string) => `/app/workers/${encodeURIComponent(id)}`;
 
   const copyUrnName = $derived(label ? t('urn.copy-labelled', 'Copy {label} URN', { label }) : 'Copy URN');
   const copyUrlName = $derived(label ? t('urn.copy-url-labelled', 'Copy {label} URL', { label }) : 'Copy URL');
@@ -221,7 +229,7 @@
     // production. This handler only fires in the browser, so window.location is
     // always defined; deriving it here (not at render time) also keeps SSR from
     // ever touching window.
-    const shareUrl = buildResolverUrl(window.location.origin, displayFullUrn);
+    const shareUrl = workerId ? `${window.location.origin}${workerPath(workerId)}` : buildResolverUrl(window.location.origin, displayFullUrn);
     if (!(await copyText(shareUrl))) return;
     urlCopied = true;
     clearTimeout(urlCopiedTimer);
@@ -239,7 +247,8 @@
        chips a sibling reveal button instead of changing the anchor. -->
   <svelte:element
     this={linked ? 'a' : chipToggle ? 'button' : 'code'}
-    href={linked ? buildResolverUrl('', displayFullUrn) : undefined}
+    href={linked ? (workerId ? workerPath(workerId) : buildResolverUrl('', displayFullUrn)) : undefined}
+    data-urn-chip=""
     type={chipToggle ? 'button' : undefined}
     role={chipToggle ? 'button' : undefined}
     aria-expanded={chipToggle ? expanded : undefined}

@@ -139,11 +139,18 @@ describe('ApplyRefreshFailedNote', () => {
     expect(line(await mountNote())).toBeNull();
   });
 
-  it('says it for the same org, and for a worker spelled by its URN when the marker recorded that URN', async () => {
+  it('says it for the same org', async () => {
+    at({ id: 'w-A' }, 'u-1', '/app/workers/[id]', 'org-1');
+    setRefreshMarker(refreshScope('u-1', 'w-A', { orgId: 'org-1' }));
+    expect(line(await mountNote())).not.toBeNull();
+  });
+
+  // portal#3697: URN text is never the key, so a page at the worker's URN is not the page its id's marker was left for.
+  it('says nothing for a page at URN text, though the worker carried that URN when the marker was written', async () => {
     const urn = 'hrn:worker:a.com:team:gaby';
     at({ id: urn }, 'u-1', '/app/workers/[id]', 'org-1');
-    setRefreshMarker(refreshScope('u-1', 'w-A', { workerUrn: urn, orgId: 'org-1' }));
-    expect(line(await mountNote())).not.toBeNull();
+    setRefreshMarker(refreshScope('u-1', 'w-A', { orgId: 'org-1' }));
+    expect(line(await mountNote())).toBeNull();
   });
 
   describe('the root error boundary: kit gives it no params and no route (Cedar’s QA P2 on b3fa8201, #1471)', () => {
@@ -163,9 +170,9 @@ describe('ApplyRefreshFailedNote', () => {
       }
     });
 
-    it('reads a URL-encoded URN the way the route spelled it', async () => {
+    it('reads a URL-encoded spelling the way the route spelled it, when the marker was left at that same route', async () => {
       const urn = 'hrn:worker:a.com:team:gaby';
-      setRefreshMarker(refreshScope('u-1', 'w-A', { workerUrn: urn }));
+      setRefreshMarker(refreshScope('u-1', urn, { workerId: 'w-A' }));
       atRoot(`/app/workers/${encodeURIComponent(urn)}`, 'u-1');
       expect(line(await mountNote())).not.toBeNull();
     });

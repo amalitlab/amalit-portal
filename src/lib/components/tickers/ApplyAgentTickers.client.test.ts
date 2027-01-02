@@ -21,13 +21,13 @@ let viewer: string | null = null;
 // portal#1462: which worker the page showing an error is for, once a refresh resolves (kit's error-route path); null: no error.
 let errorAt: string | null = null;
 // portal#1462: the worker's canonical ids the panel records in the marker (null: unavailable, so no marker).
-let identity: { id: string; urn: string | null; appId: string | null; orgId: string | null } | null = { id: 'w-A', urn: null, appId: 'app-1', orgId: 'org-1' };
+let identity: { id: string; appId: string | null; orgId: string | null } | null = { id: 'w-A', appId: 'app-1', orgId: 'org-1' };
 const mounted: Array<Mounted<Record<string, unknown>>> = [];
 afterEach(() => {
   sessionStorage.clear();
   viewer = null;
   errorAt = null;
-  identity = { id: 'w-A', urn: null, appId: 'app-1', orgId: 'org-1' };
+  identity = { id: 'w-A', appId: 'app-1', orgId: 'org-1' };
   while (mounted.length) mounted.pop()!.unmount();
   resetNavigationCalls();
   resetNavigationGuards();
@@ -504,22 +504,24 @@ describe('ApplyAgentTickers: the refresh marker (Xavier’s ruling A, #51237)', 
     expect(marker()).toBeNull();
   });
 
-  it.each(['ama', 'hrn', 'urn'])('is kept when the error page is for this worker spelled by its URN in the %s scheme', async (scheme) => {
+  // portal#3697: URN text is never the key (a URN changes on rename and its slug may name another Worker), so an error page at URN
+  // text is not this panel's refresh, whichever scheme spells it.
+  it.each(['ama', 'hrn', 'urn'])('is cleared when the error page is at URN text in the %s scheme: that text is not this worker’s key', async (scheme) => {
     asViewer('u-1');
-    identity = { id: 'w-A', urn: 'ama:worker:a.com:team:gaby', appId: 'app-1', orgId: 'org-1' };
+    identity = { id: 'w-A', appId: 'app-1', orgId: 'org-1' };
     const nav = await import('$lib/test/stubs/app-navigation');
     const { root } = await mountApply({ workerKey: 'gaby' });
     const { finish } = await submitEnhancedDeferred(root.querySelector('form')!);
     nav.navigationHooks.onInvalidateAll = () => { mounted.pop()!.unmount(); errorAt = `${scheme}:worker:a.com:team:gaby`; };
     await finish(ok);
     await tick(2);
-    expect(marker()).toMatchObject({ worker: 'gaby' });
+    expect(marker()).toBeNull();
   });
 
   it('S9d: keeps the committed-apply marker when a URN producer lands on the canonical-id error page', async () => {
     asViewer('u-1');
     const urn = 'ama:worker:example.test:team:worker-a';
-    identity = { id: 'w-A', urn, appId: 'app-1', orgId: 'org-1' };
+    identity = { id: 'w-A', appId: 'app-1', orgId: 'org-1' };
     const nav = await import('$lib/test/stubs/app-navigation');
     const { root } = await mountApply({ workerKey: urn });
     const update = vi.fn(async () => {});
@@ -673,16 +675,18 @@ describe('ApplyAgentTickers: the refresh marker (Xavier’s ruling A, #51237)', 
     const nav = await import('$lib/test/stubs/app-navigation');
     let seen: Record<string, unknown> | null = null;
     nav.navigationHooks.onInvalidateAll = () => { seen = marker(); };
-    identity = { id: 'w-A', urn: 'ama:worker:a.com:team:gaby', appId: 'app-1', orgId: 'org-1' };
+    identity = { id: 'w-A', appId: 'app-1', orgId: 'org-1' };
     const { root } = await mountApply({ workerKey: 'ama:worker:a.com:team:gaby' });
     const { finish } = await submitEnhancedDeferred(root.querySelector('form')!);
     await finish(ok);
-    expect(seen).toMatchObject({ worker: 'ama:worker:a.com:team:gaby', workerId: 'w-A', workerUrn: 'ama:worker:a.com:team:gaby', appId: 'app-1', orgId: 'org-1' });
+    expect(seen).toMatchObject({ worker: 'ama:worker:a.com:team:gaby', workerId: 'w-A', appId: 'app-1', orgId: 'org-1' });
+    // portal#3697: the route's own spelling is kept to match its own URL; no URN text is stored as the worker's identity.
+    expect(seen).not.toHaveProperty('workerUrn');
   });
 
   it('fails closed without the App: no marker is written, and the apply and refresh still run', async () => {
     asViewer('u-1');
-    identity = { id: 'w-A', urn: null, appId: null, orgId: null };
+    identity = { id: 'w-A', appId: null, orgId: null };
     const { root, props } = await mountApply({ workerKey: 'w-A' });
     const update = vi.fn(async () => { props.result = receipt; });
     const { finish } = await submitEnhancedDeferred(root.querySelector('form')!, { update });

@@ -87,7 +87,7 @@
       {#snippet cell(cell, r)}
         {#if cell.column.id === 'worker'}
           <a class="font-medium text-indigo-600 underline dark:text-indigo-300" href="/app/workers/{r.workerId}">{r.workerName}</a>
-          {#if r.workerUrn}<div class="mt-1"><Urn value={r.workerUrn} type="worker" size={10} linked /></div>{/if}
+          {#if r.workerUrn}<div class="mt-1"><Urn value={r.workerUrn} type="worker" size={10} linked workerId={r.workerId} /></div>{/if}
         {:else if cell.column.id === 'placed'}
           <div class="whitespace-normal break-words">
             {#if r.placedHosts.length === 0}

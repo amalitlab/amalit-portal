@@ -26,7 +26,7 @@
   {#if view.worker}
     <div data-testid="revision-worker" class="mt-1 min-w-0">
       <div class="truncate text-xs text-zinc-600 dark:text-zinc-400">{t('node.history.worker', 'Worker')}: {view.worker.name}</div>
-      {#if view.worker.urn}<Urn value={view.worker.urn} type="worker" linked size={9} />{/if}
+      {#if view.worker.urn}<Urn value={view.worker.urn} type="worker" linked size={9} workerId={view.worker.id} />{/if}
     </div>
   {/if}
   {#if view.agent}

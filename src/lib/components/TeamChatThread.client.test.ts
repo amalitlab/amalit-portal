@@ -98,9 +98,8 @@ describe('TeamChatThread — the URN slot (#855)', () => {
     expect((slot.parentElement as HTMLElement).className).toMatch(/\bmin-w-0\b.*\bmax-w-full\b|\bmax-w-full\b.*\bmin-w-0\b/);
     // …and the reveal is scoped to THIS message's row.
     expect(rowOf(target, 1).classList.contains('group')).toBe(true);
-    // The chip itself is a real link, reachable by Tab, to the URN resolver —
-    // which redirects to the worker's profile.
-    expect(slot.querySelector('a')!.getAttribute('href')).toBe(`/app/u/${DARA}`);
+    // The chip itself is a real link, reachable by Tab, to the worker's page BY ID (portal#3697): the author's URN changes on rename.
+    expect(slot.querySelector('a')!.getAttribute('href')).toBe('/app/workers/w1');
   });
 });
 
@@ -237,9 +236,9 @@ describe('TeamChatThread — the message\'s own URN (#855, server#1209)', () => 
     expect(chip.className).toContain('min-w-0');
   });
 
-  it('keeps the worker author\'s chip in the header, each chip a link to the URN resolver', async () => {
+  it('keeps the worker author\'s chip in the header, the worker chip a link by the worker\'s id (#3697)', async () => {
     const { target } = await mountThread(new Map([['w1', DARA]]), withUrns());
-    expect(authorChip(rowOf(target, 1))!.querySelector('a')!.getAttribute('href')).toBe(`/app/u/${DARA}`);
+    expect(authorChip(rowOf(target, 1))!.querySelector('a')!.getAttribute('href')).toBe('/app/workers/w1');
   });
 
   it('names each chip\'s copy buttons for what they copy (@codex on #917)', async () => {

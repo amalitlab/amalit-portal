@@ -19,11 +19,11 @@ beforeEach(() => sessionStorage.clear());
 afterEach(() => vi.restoreAllMocks());
 
 describe('refresh marker', () => {
-  it('stores only the ids that scope it (viewer, worker spelling and canonical id/URN, App, org), the attempt and the time', () => {
+  it('stores only the ids that scope it (viewer, worker spelling and canonical id, App, org), the attempt and the time', () => {
     const attempt = setRefreshMarker(full, 1000);
     const stored = JSON.parse(sessionStorage.getItem(REFRESH_MARKER_KEY)!);
-    expect(Object.keys(stored).sort()).toEqual(['appId', 'at', 'attempt', 'orgId', 'v', 'viewer', 'worker', 'workerId', 'workerUrn']);
-    expect(stored).toMatchObject({ v: 2, viewer: 'u-1', worker: 'w-A', workerId: 'w-A', appId: 'app-1', at: 1000, attempt });
+    expect(Object.keys(stored).sort()).toEqual(['appId', 'at', 'attempt', 'orgId', 'v', 'viewer', 'worker', 'workerId']);
+    expect(stored).toMatchObject({ v: 3, viewer: 'u-1', worker: 'w-A', workerId: 'w-A', appId: 'app-1', at: 1000, attempt });
     expect(attempt).toBeTruthy();
   });
 
@@ -101,15 +101,18 @@ describe('refresh marker', () => {
       expect(sessionStorage.getItem(REFRESH_MARKER_KEY)).toBeNull();
     });
 
-    it('matches the worker by its canonical identity: the id or the URN, whichever spelling the route used, and nothing else', () => {
+    // portal#3697: the URN spelling is no longer matched (it changes on rename and its slug may name another Worker).
+    it('matches the worker by its id or the route spelling it was applied at, and nothing else, never by URN text', () => {
       const urn = 'hrn:worker:a.com:team:gaby';
-      setRefreshMarker(refreshScope('u-1', 'w-A', { workerId: 'w-A', workerUrn: urn }), 1000);
-      expect(takeRefreshMarker({ viewer: 'u-1', worker: urn }, 1500)).toBe(true);
-      setRefreshMarker(refreshScope('u-1', urn, { workerId: 'w-A', workerUrn: urn }), 2000);
+      setRefreshMarker(refreshScope('u-1', 'w-A', { workerId: 'w-A' }), 1000);
+      expect(takeRefreshMarker({ viewer: 'u-1', worker: urn }, 1500)).toBe(false);
+      setRefreshMarker(refreshScope('u-1', urn, { workerId: 'w-A' }), 2000);
       expect(takeRefreshMarker({ viewer: 'u-1', worker: 'w-A' }, 2500)).toBe(true);
-      setRefreshMarker(refreshScope('u-1', 'w-A', { workerId: 'w-A', workerUrn: urn }), 3000);
-      expect(takeRefreshMarker({ viewer: 'u-1', worker: 'hrn:worker:a.com:other:gaby' }, 3500)).toBe(false);
-      expect(takeRefreshMarker({ viewer: 'u-1', worker: 'Gaby' }, 3600)).toBe(false);
+      setRefreshMarker(refreshScope('u-1', urn, { workerId: 'w-A' }), 3000);
+      expect(takeRefreshMarker({ viewer: 'u-1', worker: urn }, 3500)).toBe(true);
+      setRefreshMarker(refreshScope('u-1', 'w-A', { workerId: 'w-A' }), 4000);
+      expect(takeRefreshMarker({ viewer: 'u-1', worker: 'hrn:worker:a.com:other:gaby' }, 4500)).toBe(false);
+      expect(takeRefreshMarker({ viewer: 'u-1', worker: 'Gaby' }, 4600)).toBe(false);
     });
 
     it('fails closed when the org the page is in is known and is not the worker’s App’s org; unknown on either side does not block', () => {
@@ -142,8 +145,8 @@ describe('refresh marker', () => {
   });
 });
 
-// portal#3577: a worker URN written under one scheme is the worker another page names under another.
-it.each(['ama', 'hrn', 'urn'])('is taken for a worker named by its URN in the %s scheme', (scheme) => {
-  setRefreshMarker({ ...full, workerUrn: 'ama:worker:acme.com:team:gaby' }, 1000);
-  expect(takeRefreshMarker({ viewer: 'u-1', worker: `${scheme}:worker:acme.com:team:gaby` }, 1500)).toBe(true);
+// portal#3577 made a worker URN written under one scheme match another; portal#3697 retires it: URN text is never the key.
+it.each(['ama', 'hrn', 'urn'])('is not taken for a worker named by URN text in the %s scheme', (scheme) => {
+  setRefreshMarker(full, 1000);
+  expect(takeRefreshMarker({ viewer: 'u-1', worker: `${scheme}:worker:acme.com:team:gaby` }, 1500)).toBe(false);
 });

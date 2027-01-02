@@ -510,7 +510,7 @@ describe('Worker agents tab (#1009)', () => {
       search.value = q;
       search.dispatchEvent(new Event('input', { bubbles: true }));
       await tick(3);
-      return [...target.querySelectorAll('tbody a[href^="/app/workers/"]')].map((a) => a.textContent?.trim());
+      return [...target.querySelectorAll('tbody a[href^="/app/workers/"]:not([data-urn-chip])')].map((a) => a.textContent?.trim());
     };
     expect(await names('AT3.405')).toEqual(['Ada']);
     expect(await names('unavailable')).toEqual([]);
@@ -677,7 +677,7 @@ describe('Worker agents tab (#1009)', () => {
     return [...target.querySelectorAll('tbody tr')].map((tr) => tr.children[idx]?.textContent?.trim() ?? '');
   }
   function names(target: HTMLElement): string[] {
-    return [...target.querySelectorAll<HTMLAnchorElement>('tbody a[href^="/app/workers/"]')]
+    return [...target.querySelectorAll<HTMLAnchorElement>('tbody a[href^="/app/workers/"]:not([data-urn-chip])')]
       .filter((a) => !a.closest('td')?.previousElementSibling)
       .map((a) => a.textContent!.trim());
   }
@@ -948,7 +948,7 @@ describe('Worker agents tab (#1009)', () => {
     search.value = 'zeta-slug';
     search.dispatchEvent(new Event('input', { bubbles: true }));
     await tick(3);
-    const names = [...target.querySelectorAll('tbody a[href^="/app/workers/"]')].map((a) => a.textContent?.trim());
+    const names = [...target.querySelectorAll('tbody a[href^="/app/workers/"]:not([data-urn-chip])')].map((a) => a.textContent?.trim());
     expect(names).toEqual(['Bo']);
   });
 
@@ -988,7 +988,7 @@ describe('Worker agents tab (#1009)', () => {
       input.value = q;
       input.dispatchEvent(new Event('input', { bubbles: true }));
       await tick(3);
-      return [...target.querySelectorAll<HTMLAnchorElement>('tbody a[href^="/app/workers/"]')].map((a) => a.textContent!.trim());
+      return [...target.querySelectorAll<HTMLAnchorElement>('tbody a[href^="/app/workers/"]:not([data-urn-chip])')].map((a) => a.textContent!.trim());
     }
 
     it('is its own column, apart from Status, with each state in words and its age', async () => {
@@ -1083,7 +1083,7 @@ describe('Worker agents tab (#1009)', () => {
       expect(await search(target,'Idle')).toEqual(['Ada']);
       await vi.advanceTimersByTimeAsync(30_000); await tick(2);
       // No second input event: the active filter must invalidate on the clock tick itself.
-      expect(target.querySelectorAll('tbody a[href^="/app/workers/"]')).toHaveLength(0);
+      expect(target.querySelectorAll('tbody a[href^="/app/workers/"]:not([data-urn-chip])')).toHaveLength(0);
       expect(await search(target,'Idle')).toEqual([]);
       expect(await search(target,'Stale')).toEqual(['Ada']);
       expect(colTexts(target,'Terminal')[0]).toContain('Stale');
@@ -1225,7 +1225,7 @@ describe('Worker agents tab (#1009)', () => {
         .find((b) => b.textContent?.trim() === 'Next')!;
       next.click();
       flushSync();
-      const names = () => [...m.target.querySelectorAll<HTMLAnchorElement>('tbody a[href^="/app/workers/"]')].map((a) => a.textContent!.trim());
+      const names = () => [...m.target.querySelectorAll<HTMLAnchorElement>('tbody a[href^="/app/workers/"]:not([data-urn-chip])')].map((a) => a.textContent!.trim());
       expect(names().length).toBe(1); // page 2 of 2 holds the 21st worker
       props.data = { ...props.data, staff: staff.slice(0, 5) }; await tick(3); // a reload with 5 workers
       expect(names()).toEqual(staff.slice(0, 5).map((s) => s.name)); // rows in front of the reader, not an empty page
@@ -1249,7 +1249,7 @@ describe('Worker agents tab (#1009)', () => {
         }),
       );
       const visible = () =>
-        [...target.querySelectorAll<HTMLAnchorElement>('tbody a[href^="/app/workers/"]')].map((a) => a.textContent!.trim());
+        [...target.querySelectorAll<HTMLAnchorElement>('tbody a[href^="/app/workers/"]:not([data-urn-chip])')].map((a) => a.textContent!.trim());
       // Before any search: Ada renders 5 min, Bo 4 min.
       const cells = colTexts(target, 'Terminal').join('|');
       expect(cells).toContain('checked 5 min. ago');

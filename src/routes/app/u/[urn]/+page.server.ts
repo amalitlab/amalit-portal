@@ -391,12 +391,18 @@ function notFoundMessage(urn: string): string {
   // `hrn:user:<handle>` or a worker URN, whose parts are different.
   //
   // The existence/access disjunction is unchanged.
-  return (
+  const base =
     `No resource found for "${urn}", or you do not have access to it. ` +
     `Possible causes: a typo in the identifier, a resource that was deleted or renamed, ` +
-    `one that is not visible to you, or a URN spelling this deployment does not resolve.`
-  );
+    `one that is not visible to you, or a URN spelling this deployment does not resolve.`;
+  // portal#3697 (amalit-server#8884): a worker's URN is re-minted on every rename and the old text stops resolving, so for this one kind
+  // "renamed" is the likeliest cause, and the page can say where to look. It names no worker: nothing here says which one it was.
+  return WORKER_URN_PREFIX.test(urn)
+    ? `${base} A worker's URN changes when the worker is renamed, so a link made before a rename no longer opens it. Find the worker in its App's staff list.`
+    : base;
 }
+
+const WORKER_URN_PREFIX = /^(?:hrn|ama|urn):worker:/i;
 
 /**
  * portal#1949: an App event opens on the App's Activity tab. Missing, malformed and unreadable are one

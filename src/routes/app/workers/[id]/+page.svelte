@@ -447,7 +447,7 @@
             {/if}
             <!-- hrn:node:hadronmemory.com:hadron-portal:review:render-urn — nullable, so absent rather than empty. -->
             {#if reportsTo.urn}
-              <div class="mt-1"><Urn value={reportsTo.urn} type="worker" size={8} linked /></div>
+              <div class="mt-1"><Urn value={reportsTo.urn} type="worker" size={8} linked workerId={reportsTo.id} /></div>
             {/if}
           </dd>
         </div>
