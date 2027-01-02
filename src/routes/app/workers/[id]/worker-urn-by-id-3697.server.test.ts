@@ -95,3 +95,58 @@ describe('a URN that no longer opens a Worker says so (#3697)', () => {
     expect(r.body?.message).not.toMatch(/renamed/i);
   });
 });
+
+describe('no action runs at a URN-spelled address (#3697, BLIND P2)', () => {
+  // A page left open, or a scripted POST, at /app/workers/<old urn> after a rename would act on whoever holds that slug now.
+  // Every action posts `params.id` as the worker reference, so each refuses a URN spelling before any read or write.
+  it('lists the actions it guards', async () => {
+    const { actions } = await import('./+page.server');
+    expect(Object.keys(actions).sort()).toEqual([
+      'applyTickerTemplates', 'changeWorkerAgent', 'deleteWorker', 'renameWorker', 'renameWorkerPreview', 'retireWorker',
+      'setBootPrompt', 'setLeaveAlone', 'setLifecycle', 'updateSignature',
+    ]);
+  });
+
+  it.each([
+    'applyTickerTemplates', 'changeWorkerAgent', 'deleteWorker', 'renameWorker', 'renameWorkerPreview', 'retireWorker',
+    'setBootPrompt', 'setLeaveAlone', 'setLifecycle', 'updateSignature',
+  ])('%s refuses a URN-spelled address with a 409 and sends no request', async (name) => {
+    const { actions } = await import('./+page.server');
+    const run = (actions as Record<string, (e: never) => Promise<unknown>>)[name];
+    const fd = new FormData();
+    const event = {
+      params: { id: OLD_URN },
+      request: new Request(`http://localhost/app/workers/${encodeURIComponent(OLD_URN)}?/${name}`, { method: 'POST', body: fd }),
+      locals: { user: { id: 'u1' }, token: 'tok' },
+      url: new URL(`http://localhost/app/workers/${encodeURIComponent(OLD_URN)}`),
+    } as never;
+    mockRequest.mockClear();
+    let status: number | undefined;
+    try {
+      const r = (await run(event)) as { status?: number } | undefined;
+      status = r?.status;
+    } catch (e) {
+      status = (e as { status: number }).status;
+    }
+    expect(status).toBe(409);
+    expect(mockRequest).not.toHaveBeenCalled();
+  });
+
+  it('an id-spelled address still reaches the action (control)', async () => {
+    const { actions } = await import('./+page.server');
+    const event = {
+      params: { id: 'w-1' },
+      request: new Request('http://localhost/app/workers/w-1?/setLifecycle', { method: 'POST', body: new FormData() }),
+      locals: { user: { id: 'u1' }, token: 'tok' },
+      url: new URL('http://localhost/app/workers/w-1'),
+    } as never;
+    let status: number | undefined;
+    try {
+      const r = (await (actions as Record<string, (e: never) => Promise<unknown>>).setLifecycle(event)) as { status?: number } | undefined;
+      status = r?.status;
+    } catch (e) {
+      status = (e as { status: number }).status;
+    }
+    expect(status).not.toBe(409);
+  });
+});
