@@ -281,7 +281,7 @@ const LEAVE_ALONE_REFUSALS = ['WORKER_LEAVE_ALONE_NOT_PERMITTED', 'WORKER_NOT_FO
 // The refusals setWorkerLifecycle documents; their server text is shown as it comes back.
 const LIFECYCLE_REFUSALS = ['WORKER_LIFECYCLE_NOT_PERMITTED', 'WORKER_NOT_FOUND', 'WORKER_RETIRED', 'BAD_USER_INPUT'] as const;
 
-const workerActions: Actions = {
+export const actions: Actions = {
   // portal#2194 (hadron-server#4242): mark or clear the leave-alone marker. A
   // person acts as themselves (no instruction). The server decides who may; its
   // refusals are shown as they come back, never as a generic failure.
@@ -633,4 +633,5 @@ function refuseUrnAddress(action: Actions[string]): Actions[string] {
   };
 }
 
-export const actions: Actions = Object.fromEntries(Object.entries(workerActions).map(([name, action]) => [name, refuseUrnAddress(action)]));
+// Wrapped in place, after the object, so an action added above is guarded by default.
+for (const [name, action] of Object.entries(actions)) actions[name] = refuseUrnAddress(action);
