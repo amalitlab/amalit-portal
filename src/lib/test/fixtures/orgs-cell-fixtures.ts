@@ -155,14 +155,14 @@ async function mountRuns(target: HTMLElement) {
 
 // portal#2548: one row per worker shape. The unqualified worker (its App hidden) is the row that carries the `sr-only` sentence.
 async function mountSessions(target: HTMLElement) {
-  const session = (i: number, worker: { id: string; name: string; retiredAt: string | null; app: { id: string; urn: string } | null } | null) => ({
+  const session = (i: number, worker: { id: string; name: string; displayName: string; retiredAt: string | null; app: { id: string; urn: string } | null } | null) => ({
     id: `s${i}`, type: 'DEVELOPER', appId: null, repo: null, branch: null, llmModel: 'a-model-name-with-no-break-points-0123456789',
     summary: 'A session summary with a-long-token-that-has-no-break-points-at-all-0123456789', inputTokens: 1200, outputTokens: 3400,
     turnCount: 12, errorCount: 0, startedAt: '2026-11-01T02:04:36Z', endedAt: '2026-11-01T02:09:41Z', worker,
   });
   const sessions = [
-    session(1, { id: 'w1', name: 'AWorkerNameWithNoBreakPointsAtAll0123456789', retiredAt: null, app: null }),
-    session(2, { id: 'w2', name: 'Qualified', retiredAt: null, app: { id: 'app1', urn: 'ama:app:example.test:an-app' } }),
+    session(1, { id: 'w1', name: 'AWorkerNameWithNoBreakPointsAtAll0123456789', displayName: 'AWorkerNameWithNoBreakPointsAtAll0123456789', retiredAt: null, app: null }),
+    session(2, { id: 'w2', name: 'Qualified', displayName: 'Qualified', retiredAt: null, app: { id: 'app1', urn: 'ama:app:example.test:an-app' } }),
     session(3, null),
   ];
   const data = { org: { id: 'org1', name: 'Acme', urn: 'ama:org:example.test:acme' }, sessions, pageNum: 1, hasMore: false };

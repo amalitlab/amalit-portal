@@ -25,6 +25,7 @@
   import { createSvelteTable } from '$lib/table/createSvelteTable.svelte';
   import DataTable from '$lib/components/table/DataTable.svelte';
   import Urn from '$lib/components/Urn.svelte';
+  import MemoryRetrievalControl from './MemoryRetrievalControl.svelte';
   import NodeActionsMenu from '$lib/components/NodeActionsMenu.svelte';
   import { enhance } from '$app/forms';
   import Breadcrumb from '$lib/components/Breadcrumb.svelte';
@@ -855,6 +856,7 @@
     name: string;
     urn: string;
     role: string;
+    retrieval: boolean;
   }
 
   const memoryRows = $derived<AgentMemoryRow[]>(
@@ -863,6 +865,7 @@
       name: item.memory.name,
       urn: item.memory.urn,
       role: item.role,
+      retrieval: item.retrieval === true,
     })),
   );
 
@@ -875,11 +878,15 @@
   }
 
   let memoryFilter = $state('');
+  // portal#3805: a refusal that came back from a plain post (no JavaScript) is page form data naming one memory; only that row shows it.
+  const retrievalForm = $derived(form as { retrievalMemoryId?: string | null; retrievalError?: string } | null);
+  const retrievalRefusal = (memoryId: string): string | null => (retrievalForm?.retrievalMemoryId === memoryId ? (retrievalForm.retrievalError ?? null) : null);
 
   const memoryColumns: PortalColumnDef<AgentMemoryRow>[] = [
     { accessorKey: 'name', header: 'Name', enableHiding: false, size: 240 }, // identity column
     { accessorKey: 'urn', header: 'URN', size: 340 },
     { accessorKey: 'role', id: 'access', header: 'Access', size: 150 },
+    { accessorKey: 'retrieval', id: 'retrieval', header: 'Chatbot', size: 200 },
     // Removing the only Remove affordance via the column menu is a trap.
     { id: 'actions', header: 'Actions', enableSorting: false, enableHiding: false, size: 80 },
   ];
@@ -1392,6 +1399,7 @@
                   {/if}
                   <a href="/app/memories/{m.memoryId}" class="min-w-0 truncate font-medium text-indigo-600 hover:underline dark:text-indigo-300">{m.name}</a>
                 </div>
+                <div data-retrieval="inline" class="mt-1 md:hidden"><MemoryRetrievalControl memoryId={m.memoryId} name={m.name} retrieval={m.retrieval} refusal={retrievalRefusal(m.memoryId)} /></div>
               {:else if cell.column.id === 'urn'}
                 <Urn value={m.urn} type="memory" size={10} />
               {:else if cell.column.id === 'access'}
@@ -1403,6 +1411,8 @@
                     <option value="read-write">read-write</option>
                   </select>
                 </form>
+              {:else if cell.column.id === 'retrieval'}
+                <div data-retrieval="column" class="hidden md:block"><MemoryRetrievalControl memoryId={m.memoryId} name={m.name} retrieval={m.retrieval} refusal={retrievalRefusal(m.memoryId)} /></div>
               {:else if cell.column.id === 'actions'}
                 <NodeActionsMenu
                   actions={[{ id: 'remove', label: 'Remove', danger: true }]}
@@ -1415,6 +1425,7 @@
               {/if}
             {/snippet}
           </DataTable>
+          <p class="mt-2 text-xs text-zinc-500">{t('agent.memories.retrieval.help', 'The chatbot answers from the memories marked Searched, as far as the person asking may read them.')}</p>
           <form bind:this={removeMemoryFormEl} method="POST" action="?/removeMemory" use:removeMemoryEnhance class="hidden">
             <input type="hidden" name="_kind" value="removeMemory" />
             <input type="hidden" name="memoryId" value={$removeMemoryForm.memoryId} />

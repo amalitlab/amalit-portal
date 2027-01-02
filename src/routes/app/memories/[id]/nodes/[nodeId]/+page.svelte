@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ReverseLinkWarnings from '$lib/components/ReverseLinkWarnings.svelte';
   import { BRAND } from '$lib/brand';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import TabRow from '$lib/components/TabRow.svelte';
@@ -5013,9 +5014,11 @@
       </LiveRegion>
       <LiveRegion>
         {#if edgesActionSuccess && !editingEdges}
-          <div class="mb-3 rounded-lg border border-green-800 bg-green-950 px-4 py-3 text-sm text-green-300">{edgesActionSuccess}</div>
+          <div class="mb-3 rounded-lg border border-green-300 bg-green-50 px-4 py-3 text-sm text-green-700 dark:border-green-800 dark:bg-green-950 dark:text-green-300">{edgesActionSuccess}</div>
         {/if}
       </LiveRegion>
+      <!-- portal#3810: after a success, once the editor is closed; after a partly saved failure, beside its text (the saved creates made their pairs for real). -->
+      <ReverseLinkWarnings advice={(!editingEdges && edgesActionSuccess && $edgesMessage?.type === 'success') || (edgesActionError && $edgesMessage?.type === 'error') ? ($edgesMessage.reverseLinks ?? []) : []} />
 
       {#if !editingEdges}
         {#if edgeRows.length > 0}

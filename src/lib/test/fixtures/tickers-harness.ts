@@ -36,7 +36,7 @@ const ticker = {
 const subscriber = {
   id: 's1', createdAt: '2026-10-10T00:00:00Z', viaGrant: true,
   createdBy: { id: 'w-ada', name: 'Ada (coordinator with a long display name)', urn: null },
-  worker: { id: 'w-liam', name: 'Liam', urn: 'ama:worker:hadronmemory.com:hadron-dev-team:liam', retiredAt: null },
+  worker: { id: 'w-liam', name: 'Liam', displayName: 'Liam', urn: 'ama:worker:hadronmemory.com:hadron-dev-team:liam', retiredAt: null },
 };
 
 // portal#1384: a long code and a long loc, unbroken, are what push the Task entry wide.
@@ -92,7 +92,7 @@ const rosters = {
 // carrier — the long variant gives it the same 200-character worker URN.
 const subscribersByView: Record<string, unknown> = {
   'detail-long-urn': { kind: 'ok', value: { items: [
-    { ...subscriber, worker: { id: 'w-longnameless', name: null, urn: LONG_WORKER_URN, retiredAt: null } },
+    { ...subscriber, worker: { id: 'w-longnameless', name: null, displayName: LONG_WORKER_URN, urn: LONG_WORKER_URN, retiredAt: null } },
   ], hasNextPage: true, endCursor: 's1' } },
 };
 

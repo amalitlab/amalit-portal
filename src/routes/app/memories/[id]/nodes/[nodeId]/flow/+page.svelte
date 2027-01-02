@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ReverseLinkWarnings from '$lib/components/ReverseLinkWarnings.svelte';
   import { tick, untrack } from 'svelte';
   import { superForm, type Infer, type SuperValidated } from 'sveltekit-superforms';
   import { zod4Client } from 'sveltekit-superforms/adapters';
@@ -65,6 +66,12 @@
     if (!formIsLive || !updateForm) return false;
     return updateForm.message?.type === 'success' && updateForm.data?.edgeId === selectedEdge?.id;
   });
+  // portal#3310: the server's advice on the save that just went through, for the panel's rename.
+  const panelReverseLinks = $derived(panelSaved ? (updateForm?.message?.reverseLinks ?? []) : []);
+  // and on a connection just drawn (page level: the new edge's panel is not the one that saved).
+  const createdReverseLinks = $derived(
+    createEdgeActionForm?.message?.type === 'success' ? (createEdgeActionForm.message.reverseLinks ?? []) : [],
+  );
   const panelError = $derived.by(() => {
     if (!formIsLive || !updateForm) return null;
     return updateForm.message?.type === 'error' && updateForm.data?.edgeId === selectedEdge?.id
@@ -200,8 +207,9 @@
   >
     <div
       bind:clientHeight={canvasHeight}
-      class="min-h-0 min-w-0 flex-1 overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800"
+      class="relative min-h-0 min-w-0 flex-1 overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800"
     >
+      <ReverseLinkWarnings advice={createdReverseLinks} overlay />
       <FlowCanvas
         model={data.canvas}
         focusId={data.focusId}
@@ -222,6 +230,7 @@
           flowFields={selectedFlowFields}
           {basePath}
           saved={panelSaved}
+          reverseLinks={panelReverseLinks}
           error={panelError}
           onClose={() => selectEdge(null)}
         />

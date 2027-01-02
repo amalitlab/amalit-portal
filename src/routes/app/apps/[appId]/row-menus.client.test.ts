@@ -187,7 +187,7 @@ describe('A derived agent on the Agents tab (#1684)', () => {
     setStubPage('https://example.test/app/apps/a1?tab=agents', { appId: 'a1' });
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({}) })));
     const data = await pageData('agents');
-    const worker = { id: 'w1', name: 'Bea', urn: 'hrn:worker:acme.com:team:bea', role: 'analyst', retiredAt: null, agent: { id: 'ag1', name: 'Beta', systemMemoryId: null } };
+    const worker = { id: 'w1', name: 'Bea', displayName: 'Bea', urn: 'hrn:worker:acme.com:team:bea', role: 'analyst', retiredAt: null, agent: { id: 'ag1', name: 'Beta', systemMemoryId: null } };
     const roster = mountComponent(Page as never, { data: { ...data, app: { ...data.app, agents: [] }, installMarks: {}, staff: [worker] }, form: null } as never) as Mounted<Record<string, unknown>>;
     mounted.push(roster);
     await tick(2);

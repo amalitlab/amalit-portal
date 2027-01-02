@@ -45,7 +45,7 @@ async function mountAppDetail(target: HTMLElement, tab: 'staff' | 'agents' | 'ke
   const base = await pageData();
   const agent = (i: number) => ({ id: `ag${i}`, urn: `ama:agent:example.test:${LONG.slice(0, 40)}${i}`, name: `${LONG}${i}`.slice(0, 64), personaRole: 'writer' });
   const worker = (i: number) => ({
-    id: `w${i}`, name: `${LONG}${i}`.slice(0, 64), urn: `ama:worker:example.test:team:w${i}`, role: 'coordinator', retiredAt: null,
+    id: `w${i}`, name: `${LONG}${i}`.slice(0, 64), displayName: `${LONG}${i}`.slice(0, 64), urn: `ama:worker:example.test:team:w${i}`, role: 'coordinator', retiredAt: null,
     memoryId: `mem-${i}`, agent: { id: 'ag-coord', name: 'Coordinator', systemMemoryId: 'mem-sys' }, family: 'claude', hasLiveSession: true,
     heldByUserId: 'u1', heldAt: at, reportsTo: { kind: 'known', id: 'w0', name: `${LONG}-reports-to`, retired: i === 2 },
   });

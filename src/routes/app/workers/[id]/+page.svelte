@@ -1,5 +1,6 @@
 <script lang="ts">
   import { BRAND } from '$lib/brand';
+  import { buildResolverUrl } from '$lib/urn/parse-urn';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import LiveOutcome from '$lib/components/LiveOutcome.svelte';
   import WorkerLeaveAlone from './WorkerLeaveAlone.svelte';
@@ -229,7 +230,7 @@
       'worker.retire.confirm',
       'Retire this worker? There is no undo: its name becomes free for another worker in this App, and its tickers, subscriptions and held grants end:',
     );
-    if (!confirm(`${prompt} ${worker.name}`)) return;
+    if (!confirm(`${prompt} ${worker.displayName}`)) return;
     retireForm?.requestSubmit();
   }
 
@@ -246,7 +247,7 @@
   }
 </script>
 
-<svelte:head><title>{worker.name} · Worker · {BRAND}</title></svelte:head>
+<svelte:head><title>{worker.displayName} · Worker · {BRAND}</title></svelte:head>
 
 {#if !workerInternalsVisible(worker)}
   <WorkerProfile {worker} />
@@ -261,11 +262,11 @@
               { label: worker.app.name, href: `/app/apps/${worker.app.id}` },
             ]
           : []),
-        { label: worker.name },
+        { label: worker.displayName },
       ]}
     />
 
-    <WorkerTitleRow name={worker.name}>
+    <WorkerTitleRow name={worker.displayName}>
       <WorkerBadge {retired} />
       {#if canManageHere}
         <!-- portal#2205 — Retire/Delete, in the header so they are reachable from
@@ -277,7 +278,7 @@
           <NodeActionsMenu
             actions={headerActions}
             onselect={onHeaderAction}
-            label={t('worker.menu.label', 'Actions for {name}', { name: worker.name })}
+            label={t('worker.menu.label', 'Actions for {name}', { name: worker.displayName })}
           />
         </div>
         <form method="POST" action="?tab={activeTab}&/retireWorker" bind:this={retireForm} class="hidden">
@@ -408,9 +409,9 @@
           {t('worker.field.memory', 'Working memory')}
         </dt>
         <dd class="mt-1 text-sm">
-          {#if worker.memoryId}
+          {#if worker.stateNoteUrn}
             <a
-              href="/app/memories/{worker.memoryId}"
+              href={buildResolverUrl('', worker.stateNoteUrn)}
               class="text-indigo-600 hover:underline dark:text-indigo-300"
               >{t('worker.field.memory.open', 'Open working memory')}</a
             >
@@ -525,7 +526,7 @@
     <!-- portal#3306: rename, offered with the Change agent gate (the loader decides). -->
     {#if data.canRenameWorker}
       {#key data.worker.id}
-        <RenameWorker worker={{ name: worker.name, urn: worker.urn ?? null }} workerKey={data.changeAgentKey} />
+        <RenameWorker worker={{ name: worker.name, displayName: worker.displayName, urn: worker.urn ?? null }} workerKey={data.changeAgentKey} />
       {/key}
     {/if}
 
@@ -845,7 +846,7 @@
          staff roster: this page's URL stops resolving, so there is nothing
          here to invalidate back to. -->
     <WorkerDeleteDialog
-      worker={{ id: worker.id, name: worker.name, urn: worker.urn ?? null }}
+      worker={{ id: worker.id, name: worker.displayName, urn: worker.urn ?? null }}
       onclose={() => { deleteTarget = false; }}
     />
   {/if}

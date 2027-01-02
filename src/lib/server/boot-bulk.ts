@@ -59,7 +59,7 @@ export const BULK_APPS = /* GraphQL */ `
 `;
 export const BULK_WORKERS = /* GraphQL */ `
   query BulkWorkers($appRef: ID!, $limit: Int, $offset: Int) {
-    workers(appRef: $appRef, limit: $limit, offset: $offset) { total items { id urn name agent { id urn name bootPromptRef } bootPromptRef bootPromptServe { refusal served { compiledNodeId servedRevSeq pointerLevel } } } }
+    workers(appRef: $appRef, limit: $limit, offset: $offset) { total items { id urn name displayName agent { id urn name bootPromptRef } bootPromptRef bootPromptServe { refusal served { compiledNodeId servedRevSeq pointerLevel } } } }
   }
 `;
 export const BULK_NODES = /* GraphQL */ `
@@ -201,11 +201,11 @@ export async function listBulkRows(client: BulkClient, scope: BulkScope): Promis
       if (!i.agent || !i.bootPromptRef) continue;
       drafts.push({ key: rowKey('app', { app: p.id, agent: i.agent.id }), kind: 'app', agent: asRef(i.agent, i.agent.id), app: asRef(p, p.id), worker: null, pointer: i.bootPromptRef, serve: i.bootPromptServe, workerId: null });
     }
-    const w = await paged<Ref & Pointered & { agent: (Ref & { bootPromptRef?: string | null }) | null }>(client, BULK_WORKERS, 'workers', { appRef: p.id });
+    const w = await paged<Ref & Pointered & { displayName: string; agent: (Ref & { bootPromptRef?: string | null }) | null }>(client, BULK_WORKERS, 'workers', { appRef: p.id });
     note(w.complete);
     for (const x of w.items) {
       if (!x.bootPromptRef) continue;
-      drafts.push({ key: rowKey('worker', { app: p.id, worker: x.id, agent: x.agent?.id ?? '' }), kind: 'worker', agent: asRef(x.agent ?? { id: '' }, ''), app: asRef(p, p.id), worker: asRef(x, x.id), pointer: x.bootPromptRef, serve: x.bootPromptServe, workerId: x.id, agentPointer: x.agent?.bootPromptRef ?? null });
+      drafts.push({ key: rowKey('worker', { app: p.id, worker: x.id, agent: x.agent?.id ?? '' }), kind: 'worker', agent: asRef(x.agent ?? { id: '' }, ''), app: asRef(p, p.id), worker: asRef({ id: x.id, urn: x.urn, name: x.displayName }, x.id), pointer: x.bootPromptRef, serve: x.bootPromptServe, workerId: x.id, agentPointer: x.agent?.bootPromptRef ?? null });
     }
   }
 

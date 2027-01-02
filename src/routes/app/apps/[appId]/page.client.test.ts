@@ -25,6 +25,7 @@ import {
 import JSZip from 'jszip';
 import { firstPopulatedStatusText } from '$lib/test/firstPopulatedStatusText';
 import { APP_KEY_SCOPES } from '$lib/app-key-scopes';
+import { buildResolverUrl } from '$lib/urn/parse-urn';
 
 const originalObjectUrls = { create: URL.createObjectURL, revoke: URL.revokeObjectURL };
 const mounted: Array<Mounted<Record<string, unknown>>> = [];
@@ -266,11 +267,15 @@ describe('Worker agents tab (#1009)', () => {
     await tick(2);
     return m.target;
   }
-  const worker = (over: Record<string, unknown>) => ({
-    id: 'w1', name: 'Ada', urn: 'ama:worker:acme.com:team:ada', role: 'coordinator', retiredAt: null,
-    memoryId: 'mem-ada', agent: { id: 'ag-coord', name: 'Coordinator', systemMemoryId: 'mem-sys' }, family: 'claude', hasLiveSession: true, heldByUserId: 'u1', heldAt: '2026-10-01T00:00:00.000Z',
-    ...over,
-  });
+  const worker = (over: Record<string, unknown>) => {
+    const w = {
+      id: 'w1', name: 'Ada', urn: 'ama:worker:acme.com:team:ada', role: 'coordinator', retiredAt: null,
+      memoryId: 'mem-ada', agent: { id: 'ag-coord', name: 'Coordinator', systemMemoryId: 'mem-sys' }, family: 'claude', hasLiveSession: true, heldByUserId: 'u1', heldAt: '2026-10-01T00:00:00.000Z',
+      ...over,
+    };
+    // portal#3797: a row shows `displayName`, and links the state note by `stateNoteUrn`, never a path built from `memoryId`.
+    return { displayName: w.name, stateNoteUrn: w.memoryId ? `ama:node:acme.com:team:workers:${w.id}:state` : null, ...w };
+  };
   function menuOf(target: HTMLElement, name: string) {
     target.querySelector<HTMLButtonElement>(`button[aria-label="Actions for ${name}"]`)!.click();
     flushSync();
@@ -292,7 +297,7 @@ describe('Worker agents tab (#1009)', () => {
     const target = await mountStaff([worker({})]);
     expect(menuOf(target, 'Ada')).toEqual([
       ['Edit', '/app/workers/w1?tab=briefing&view=source'],
-      ['Open working memory', '/app/memories/mem-ada'],
+      ['Open working memory', buildResolverUrl('', 'ama:node:acme.com:team:workers:w1:state')],
       ['Open system memory', '/app/memories/mem-sys'],
       ['Open role agent', '/app/agents/ag-coord'],
       ['Pause…', null],
@@ -319,7 +324,7 @@ describe('Worker agents tab (#1009)', () => {
     expect(heads.some((h) => h.startsWith('Working memory'))).toBe(false);
     expect(heads.some((h) => h === 'Agent' || h.startsWith('Agent'))).toBe(false);
     const items = menuOf(target, 'Ada');
-    expect(items).toContainEqual(['Open working memory', '/app/memories/mem-ada']);
+    expect(items).toContainEqual(['Open working memory', buildResolverUrl('', 'ama:node:acme.com:team:workers:w1:state')]);
     expect(items).toContainEqual(['Open role agent', '/app/agents/ag-coord']);
   });
 
@@ -5002,7 +5007,7 @@ describe('Roster placement readback (#1149)', () => {
     setStubPage('https://example.test/app/apps/a1?tab=staff', { appId: 'a1' });
     const data = await pageData();
     (data as { staff: unknown }).staff = placements.map((teamPlacement, i) => ({
-      id: `w${i}`, name: `Worker${i}`, urn: `ama:worker:acme.com:team:worker${i}`, role: 'qa',
+      id: `w${i}`, name: `Worker${i}`, displayName: `Worker${i}`, urn: `ama:worker:acme.com:team:worker${i}`, role: 'qa',
       retiredAt: null, reportsToWorkerId: null, reportsToRetired: false, teamPlacement,
     }));
     data.initialTab = 'staff';
@@ -5911,8 +5916,8 @@ describe('App page results are announced in persistent live regions (portal#2375
     window.history.replaceState({}, '', '/app/apps/a1?tab=staff');
     const data = await pageData();
     const staff = [{
-      id: 'w1', name: 'Ada', urn: 'ama:worker:acme.com:team:ada', role: 'coordinator', retiredAt: null,
-      memoryId: 'mem-ada', agent: { id: 'ag-coord', name: 'Coordinator', systemMemoryId: 'mem-sys' }, family: 'claude', hasLiveSession: true, heldByUserId: 'u1', heldAt: '2026-10-01T00:00:00.000Z',
+      id: 'w1', name: 'Ada', displayName: 'Ada', urn: 'ama:worker:acme.com:team:ada', role: 'coordinator', retiredAt: null,
+      memoryId: 'mem-ada', stateNoteUrn: 'ama:node:acme.com:team:workers:w1:state', agent: { id: 'ag-coord', name: 'Coordinator', systemMemoryId: 'mem-sys' }, family: 'claude', hasLiveSession: true, heldByUserId: 'u1', heldAt: '2026-10-01T00:00:00.000Z',
     }];
     const props = reactiveProps<Record<string, unknown>>({ data: { ...data, user: { id: 'u1' }, initialTab: 'staff', staff, teamRoster: { kind: 'unavailable' } }, form: null });
     const m = mountComponent(Page as never, props as never) as Mounted<Record<string, unknown>>;

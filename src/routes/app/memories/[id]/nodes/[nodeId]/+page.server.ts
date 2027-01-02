@@ -4,6 +4,7 @@ import type { Infer } from 'sveltekit-superforms';
 import { message, setError, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
+import { takeReverseLinkAdvice } from '$lib/server/node-advice';
 import { loadAuthoredImageSetting } from '$lib/server/authored-images';
 import { classifyGqlError, extractGqlError, extractGqlErrorCode, extractGqlErrorExtensions } from '$lib/gql-error';
 import { runStartError, runStartStatus } from '$lib/server/run-start-error';
@@ -1814,7 +1815,10 @@ export const actions: Actions = {
       // With nothing to write, the save stands on the node as it was read.
       const seen = total === 0 ? [node.edgeSetSeq] : markers;
       const edgeSetSeq = seen.every((m) => typeof m === 'number') ? Math.max(...(seen as number[])) : undefined;
-      return message(form, { type: 'success', text: t('node.edges.saved', 'Edges saved.'), ...(edgeSetSeq === undefined ? {} : { edgeSetSeq }) });
+      // portal#3310: the advice of the creates that warned. Absent when there is none. The catch below reads it too, for the
+      // edges that committed before a failure (portal#3810).
+      const reverseLinks = takeReverseLinkAdvice();
+      return message(form, { type: 'success', text: t('node.edges.saved', 'Edges saved.'), ...(edgeSetSeq === undefined ? {} : { edgeSetSeq }), ...(reverseLinks.length ? { reverseLinks } : {}) });
     } catch (e: unknown) {
       const limit = limitRefusal(e, { link: false });
       const reason = limit ? limit.text : nodeWriteErrorText(e, 'Failed to update edges', NODE_WRITE_REFUSALS);
@@ -1825,7 +1829,10 @@ export const actions: Actions = {
       // not counted from the calls that answered: a change can take effect upstream and still lose its response.
       const edgesApplied = (await edgesAppliedAfterFailure(client, params.nodeId, change))
         ?? (sent ? { ...answered, incomplete: true as const } : answered);
-      return message(form, { type: 'error', text, edgesApplied }, { status: limit?.status ?? 500 });
+      // portal#3810: the creates that committed before the failure made their reverse pairs for real, so their advice goes out with the
+      // failure text. The collector holds only the writes this request made and the server answered, so a save that wrote nothing has none.
+      const reverseLinks = takeReverseLinkAdvice();
+      return message(form, { type: 'error', text, edgesApplied, ...(reverseLinks.length ? { reverseLinks } : {}) }, { status: limit?.status ?? 500 });
     }
   },
 

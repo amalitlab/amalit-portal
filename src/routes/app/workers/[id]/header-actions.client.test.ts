@@ -36,6 +36,7 @@ function worker(over: Partial<Record<string, unknown>> = {}) {
     agent: { id: 'agent-1', name: 'Engineer', urn: 'hrn:agent:x:engineer' },
     app: { id: 'app-1', name: 'Team', urn: 'hrn:app:x:team', organizationId: 'org-1' },
     ...over,
+    displayName: over.displayName ?? over.name ?? 'Ada',
   };
 }
 

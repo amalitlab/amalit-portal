@@ -162,6 +162,11 @@
     edges = m.edges.map((e) => toEdge(e, sel));
   });
 
+  // portal#3823: while a connection is being dragged, rule labels and edge lines must not take the pointer, or one drawn over a stage's
+  // target handle (a label sits between its two handles, and the gap between neighbouring stages is narrower than it) swallows the drop.
+  // Only during the drag: outside it a label is still the click target that selects its rule.
+  let connecting = $state(false);
+
   function handleDragStop(dragged: Node[]) {
     for (const n of dragged) {
       onNodeMoved?.(n.id, n.position.x, n.position.y);
@@ -171,7 +176,7 @@
 
 <!-- Explicit px height: SvelteFlow's own height:100% resolves to 0 through the
      page's flex/min-height parent chain, so the page measures and passes px. -->
-<div style="height: {height}px; width: 100%;">
+<div class="conversation-canvas" class:connecting style="height: {height}px; width: 100%;">
   {#if ready}
     <SvelteFlow
     bind:nodes
@@ -188,6 +193,8 @@
       if (ruleEdgeIds.has(edge.id)) onSelect?.(edge.id);
     }}
     onpaneclick={() => onSelect?.(null)}
+    onconnectstart={() => (connecting = true)}
+    onconnectend={() => (connecting = false)}
     onnodedragstop={({ nodes: dragged }) => handleDragStop(dragged)}
     onbeforeconnect={(connection) => {
       // Returning null suppresses SvelteFlow's optimistic client-side edge
@@ -204,3 +211,12 @@
     </SvelteFlow>
   {/if}
 </div>
+
+<style>
+  /* The label's own inline style is pointer-events: all, and the edge's hit path sets its own, so the override needs !important. */
+  .connecting :global(.svelte-flow__edge-label),
+  .connecting :global(.svelte-flow__edge),
+  .connecting :global(.svelte-flow__edge path) {
+    pointer-events: none !important;
+  }
+</style>

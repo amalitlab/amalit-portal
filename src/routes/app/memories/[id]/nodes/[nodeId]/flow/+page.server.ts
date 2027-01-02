@@ -3,6 +3,7 @@ import type { Infer } from 'sveltekit-superforms';
 import { message, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
+import { takeReverseLinkAdvice } from '$lib/server/node-advice';
 import { extractGqlError } from '$lib/gql-error';
 import { requireNonConsumer } from '$lib/server/guards';
 import { CREATE_EDGE_MUTATION, EDGE_HOST_NODE_QUERY, UPDATE_EDGE_MUTATION } from '$lib/server/queries';
@@ -283,7 +284,8 @@ export const actions: Actions = {
         condition,
         priority,
       });
-      return message(form, { type: 'success', text: t('flow.panel.saved', 'Edge saved.') });
+      const reverseLinks = takeReverseLinkAdvice(); // portal#3310
+      return message(form, { type: 'success', text: t('flow.panel.saved', 'Edge saved.'), ...(reverseLinks.length ? { reverseLinks } : {}) });
     } catch (e: unknown) {
       return message(form, { type: 'error', text: extractGqlError(e, 'Failed to update edge') }, { status: 500 });
     }
@@ -342,10 +344,11 @@ export const actions: Actions = {
         // Absent variable = server default; only sent when a bump is needed.
         ...(priority !== undefined ? { priority } : {}),
       });
+      const reverseLinks = takeReverseLinkAdvice(); // portal#3310
       return {
         created: true,
         edgeId: res.createEdge.id,
-        ...message(form, { type: 'success', text: t('flow.canvas.edgeCreated', 'Edge created.') }),
+        ...message(form, { type: 'success', text: t('flow.canvas.edgeCreated', 'Edge created.'), ...(reverseLinks.length ? { reverseLinks } : {}) }),
       };
     } catch (e: unknown) {
       return message(

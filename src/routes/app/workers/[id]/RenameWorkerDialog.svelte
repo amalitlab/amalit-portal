@@ -11,7 +11,7 @@
   import type { RenameResult, WorkerHistoryCounts } from '$lib/workers/rename-worker';
 
   let { worker, name, counts, workerKey, onresult, onclose, returnFocusTo, action = '?/renameWorker' }: {
-    worker: { name: string; urn: string | null };
+    worker: { name: string | null; displayName?: string; urn: string | null };
     /** The new name, as typed. */
     name: string;
     /** `null` when the counts could not be read. */
@@ -32,7 +32,7 @@
   let tearingDown = false;
   // The name this dialog was opened for. A successful rename refreshes `worker.name` under an open dialog.
   // svelte-ignore state_referenced_locally
-  const oldName = worker.name;
+  const oldName = worker.displayName ?? worker.name ?? '';
 
   onMount(() => {
     const active = document.activeElement;

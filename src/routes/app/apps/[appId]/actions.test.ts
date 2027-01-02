@@ -32,6 +32,7 @@ import {
   APP_ORG_AGENTS_QUERY,
   APP_ORG_AGENT_GRANTS_QUERY,
   UNINSTALL_AGENT_FROM_APP_MUTATION,
+  SET_APP_MAIN_AGENT_MUTATION,
   RELEASE_WORKER_MUTATION,
   RETIRE_WORKER_MUTATION,
   REVOKE_APP_KEY_MUTATION,
@@ -88,7 +89,7 @@ beforeEach(() => {
 
 async function runAction(
   name:
-    | 'update' | 'addAgent' | 'removeAgent' | 'updateAgentTools' | 'createKey'
+    | 'update' | 'addAgent' | 'removeAgent' | 'setMainAgent' | 'updateAgentTools' | 'createKey'
     | 'revokeKey' | 'grantKeyScope' | 'revokeKeyScope' | 'deleteApp' | 'castWorker' | 'retireWorker' | 'releaseWorker'
     | 'postTeamChatMessage' | 'postChannelMessage',
   fields: Record<string, string | string[]>,
@@ -908,6 +909,45 @@ describe('createKey action', () => {
     expect(result.status).toBe(403);
     expect(result.data.form.message.text).toBe(APP_KEY_IMPERSONATION_READ_ONLY());
     expect(result.data.rawKey).toBeUndefined();
+  });
+});
+
+describe('setMainAgent action (portal#3797)', () => {
+  const refusal = (code: string) => ({ response: { errors: [{ message: 'x', extensions: { code } }] } });
+
+  it('names the picked Agent the App’s main Agent, sending exactly the App and the Agent', async () => {
+    mockRequest.mockResolvedValueOnce({ setAppMainAgent: { id: 'app-1', mainAgent: { id: 'agent-2' } } });
+    const result = await runAction('setMainAgent', { agentId: ' agent-2 ' });
+    expect(result).toEqual({ mainAgentSaved: 'agent-2' });
+    expect(mockRequest.mock.calls[0]).toEqual([SET_APP_MAIN_AGENT_MUTATION, { appRef: 'app-1', agentRef: 'agent-2' }]);
+  });
+
+  it('asks for an Agent before any request when none was chosen', async () => {
+    const result = (await runAction('setMainAgent', {})) as { status: number; data: { mainAgentError: string } };
+    expect(result.status).toBe(400);
+    expect(result.data.mainAgentError).toBe('Choose an Agent.');
+    expect(mockRequest).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['APP_UNINSTALLED', 409, /uninstalled/i],
+    ['AGENT_NOT_INSTALLED', 409, /isn’t linked to this App/],
+    ['FORBIDDEN', 403, /can’t change this App’s main Agent/],
+  ])('shows %s in words, with its status', async (code, status, words) => {
+    mockRequest.mockRejectedValueOnce(refusal(code));
+    const result = (await runAction('setMainAgent', { agentId: 'agent-2' })) as { status: number; data: { mainAgentError: string } };
+    expect(result.status).toBe(status);
+    expect(result.data.mainAgentError).toMatch(words);
+    expect(result.data.mainAgentError).not.toContain(code);
+  });
+});
+
+describe('removeAgent action: the main Agent (portal#3797)', () => {
+  it('shows the refusal of unlinking the main Agent in words that say what to do', async () => {
+    mockRequest.mockRejectedValueOnce({ response: { errors: [{ message: 'refused', extensions: { code: 'MAIN_AGENT_UNINSTALL_REFUSED' } }] } });
+    const result = (await runAction('removeAgent', { agentId: 'agent-1' })) as { data: { form: { message: { type: string; text: string } } } };
+    expect(result.data.form.message.type).toBe('error');
+    expect(result.data.form.message.text).toBe('This is the App’s main Agent, so it can’t be unlinked. Set another Agent as the main Agent first.');
   });
 });
 

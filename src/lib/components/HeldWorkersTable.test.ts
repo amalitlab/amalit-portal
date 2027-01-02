@@ -16,6 +16,7 @@ const w = (over: Partial<HeldWorker> = {}): HeldWorker => ({
   id: 'w1', name: 'Dara', urn: 'ama:worker:acme.com:team:dara', role: 'server-engineer',
   appId: 'app-1', appUrn: 'ama:app:acme.com:team', heldAt: '2026-09-20T10:00:00Z',
   hasLiveSession: true, lastActiveAt: '2026-09-25T10:00:00Z', ...over,
+  displayName: over.displayName ?? over.name ?? 'Dara',
 });
 
 describe('heldWorkerState — live, idle, never, or masked', () => {

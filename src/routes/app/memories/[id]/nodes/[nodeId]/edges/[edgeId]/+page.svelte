@@ -1,4 +1,5 @@
 <script lang="ts">
+  import ReverseLinkWarnings from '$lib/components/ReverseLinkWarnings.svelte';
   import { BRAND } from '$lib/brand';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import { untrack } from 'svelte';
@@ -269,9 +270,10 @@
   {/if}
   <LiveRegion>
     {#if actionSuccess}
-      <div class="rounded-lg border border-green-800 bg-green-950 px-4 py-3 text-sm text-green-300">{actionSuccess}</div>
+      <div class="rounded-lg border border-green-300 bg-green-50 px-4 py-3 text-sm text-green-700 dark:border-green-800 dark:bg-green-950 dark:text-green-300">{actionSuccess}</div>
     {/if}
   </LiveRegion>
+  <ReverseLinkWarnings advice={actionSuccess && $message?.type === 'success' ? ($message.reverseLinks ?? []) : []} />
 
   <!-- Edit form -->
   <!-- portal#3441: a fieldset is as wide as its min-content unless told otherwise, so a nested

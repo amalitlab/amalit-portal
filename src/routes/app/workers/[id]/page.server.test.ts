@@ -192,7 +192,7 @@ describe('WORKER_QUERY selection', () => {
   it('selects who the worker reports to, with the target named', () => {
     expect(WORKER_QUERY).toMatch(/^\s*reportsToWorkerId\s*$/m);
     expect(WORKER_QUERY).toMatch(/^\s*reportsToRetired\s*$/m);
-    expect(WORKER_QUERY).toMatch(/reportsTo \{ id name urn retiredAt \}/);
+    expect(WORKER_QUERY).toMatch(/reportsTo \{ id name displayName urn retiredAt \}/);
   });
 
   it('the roster selects the reports-to id, its retired flag and last activity, not the nested target', () => {

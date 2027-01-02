@@ -11,7 +11,9 @@
   import FloatingAddButton from '$lib/components/FloatingAddButton.svelte';
   import LiveRegion from '$lib/components/LiveRegion.svelte';
   import AppSweepMode from './AppSweepMode.svelte';
+  import AppMainAgent from './AppMainAgent.svelte';
   import { hasUrnScheme } from '$lib/urn/scheme';
+  import { buildResolverUrl } from '$lib/urn/parse-urn';
   import ChatTurnLimits from '$lib/components/ChatTurnLimits.svelte';
   import TabRow from '$lib/components/TabRow.svelte';
   import BootInstallCompile from '$lib/components/BootInstallCompile.svelte';
@@ -399,7 +401,7 @@
   const sortedStaff = $derived(
     [...(staff ?? [])].sort((a, b) => {
       if (!!a.retiredAt !== !!b.retiredAt) return a.retiredAt ? 1 : -1;
-      return a.name.localeCompare(b.name);
+      return a.displayName.localeCompare(b.displayName);
     }),
   );
   // Castable = the App's install roster. castWorker refuses an agent that isn't
@@ -597,7 +599,7 @@
   const staffColumns: PortalColumnDef<Worker>[] = [
     // #1009: the URN rides a second line of the Name cell, not its own column.
     // Search still matches it: the column below keeps `urn` in the filter text.
-    { accessorFn: (row) => `${row.name} ${row.urn ?? ''}`, id: 'name', header: t('app.staff.column.name', 'Name'), enableHiding: false, size: 300 },
+    { accessorFn: (row) => `${row.displayName} ${row.urn ?? ''}`, id: 'name', header: t('app.staff.column.name', 'Name'), enableHiding: false, size: 300 },
     { accessorFn: (row) => row.role ?? '', id: 'role', header: t('app.staff.column.role', 'Role'), size: 150 },
     // portal#1168 — whether the worker is driven right now, from the same
     // three-valued read the profile's held-workers grid uses: masked is "Not
@@ -760,7 +762,7 @@
     await tick();
     unpauseForm?.requestSubmit();
   }
-  const workerNameOf = (id: string) => (staff ?? []).find((w) => w.id === id)?.name ?? '';
+  const workerNameOf = (id: string) => (staff ?? []).find((w) => w.id === id)?.displayName ?? '';
   let deleteWorkerTarget = $state<Worker | null>(null);
   // Compare the App identity, not the loader object replaced on revalidation.
   const deleteWorkerAppId = $derived(app.id);
@@ -773,8 +775,8 @@
       ...(active
         ? [{ id: 'edit', label: t('app.staff.action.edit', 'Edit'), href: `/app/workers/${worker.id}?tab=briefing&view=source` }]
         : []),
-      ...(worker.memoryId
-        ? [{ id: 'open-memory', label: t('app.staff.action.open-memory', 'Open working memory'), href: `/app/memories/${worker.memoryId}` }]
+      ...(worker.stateNoteUrn
+        ? [{ id: 'open-memory', label: t('app.staff.action.open-memory', 'Open working memory'), href: buildResolverUrl('', worker.stateNoteUrn) }]
         : []),
       ...(worker.agent?.systemMemoryId
         ? [{ id: 'open-system-memory', label: t('app.staff.action.open-system-memory', 'Open system memory'), href: `/app/memories/${worker.agent.systemMemoryId}` }]
@@ -807,10 +809,10 @@
     } else if (id === 'release') {
       const hold = workerHold(worker, data.user?.id);
       if (hold.kind === 'self' || hold.kind === 'other') {
-        releaseWorkerNamed(worker.id, worker.name, hold.kind === 'self', hold.holderId);
+        releaseWorkerNamed(worker.id, worker.displayName, hold.kind === 'self', hold.holderId);
       }
     } else if (id === 'retire') {
-      retireWorkerNamed(worker.id, worker.name);
+      retireWorkerNamed(worker.id, worker.displayName);
     }
   }
 
@@ -3174,7 +3176,7 @@
     </div>
   {/if}
   <!-- portal#1139: the stops in effect, prominent above the sections. -->
-  <StopBanner live={data.liveStops} workers={(tabData.staff ?? []).map((w) => ({ id: w.id, name: w.name, urn: w.urn ?? null }))} href="/app/apps/{app.id}?tab=settings&section=stops" />
+  <StopBanner live={data.liveStops} workers={(tabData.staff ?? []).map((w) => ({ id: w.id, name: w.displayName, urn: w.urn ?? null }))} href="/app/apps/{app.id}?tab=settings&section=stops" />
 
   <TabRow items={[
     ...tabs,
@@ -3993,7 +3995,7 @@
                 >
                   <option value="">{t('app.staff.reports-to.placeholder', '— Select a worker —')}</option>
                   {#each castHeads as head (head.id)}
-                    <option value={head.id}>{head.name}{head.role ? ` (${head.role})` : ''}</option>
+                    <option value={head.id}>{head.displayName}{head.role ? ` (${head.role})` : ''}</option>
                   {/each}
                 </select>
                 {#if selectedCastHead?.urn}
@@ -4083,9 +4085,9 @@
         </form>
         {#if pauseFor}
           <div class="fixed inset-0 z-50 flex items-start justify-center bg-black/30 p-3 pt-[10vh] dark:bg-black/60" role="presentation" onclick={closePause}>
-            <div role="dialog" aria-modal="true" aria-label={`${t('app.staff.pause.title', 'Pause')} ${pauseFor.name}`} tabindex="-1" use:focusTrapWhen={true} onclick={(e) => e.stopPropagation()} onkeydown={(e) => { if (e.key === 'Escape') closePause(); }}
+            <div role="dialog" aria-modal="true" aria-label={`${t('app.staff.pause.title', 'Pause')} ${pauseFor.displayName}`} tabindex="-1" use:focusTrapWhen={true} onclick={(e) => e.stopPropagation()} onkeydown={(e) => { if (e.key === 'Escape') closePause(); }}
               class="w-full max-w-sm rounded-xl border border-zinc-200 bg-white p-4 shadow-xl dark:border-zinc-700 dark:bg-zinc-900">
-              <h2 class="font-semibold text-zinc-900 dark:text-white">{t('app.staff.pause.title', 'Pause')} {pauseFor.name}</h2>
+              <h2 class="font-semibold text-zinc-900 dark:text-white">{t('app.staff.pause.title', 'Pause')} {pauseFor.displayName}</h2>
               <p class="mt-1 text-xs text-zinc-500">{t('app.staff.pause.explainer', 'The worker is not woken until the time you choose. You can unpause it earlier. Only the worker, its holder or an App manager can pause it.')}</p>
               <form method="POST" action="?/setWorkerPause" class="mt-3 space-y-3" novalidate
                 use:enhance={pauseEnhance(true)}>
@@ -4162,10 +4164,10 @@
                   <!-- BARE name: this is App context. -->
                   <a
                     href="/app/workers/{worker.id}"
-                    title={worker.name}
+                    title={worker.displayName}
                     class="truncate text-sm font-medium text-zinc-900 hover:underline dark:text-white {worker.retiredAt ? 'line-through' : ''}"
                   >
-                    {worker.name}
+                    {worker.displayName}
                   </a>
                   <WorkerBadge retired={!!worker.retiredAt} />
                 </div>
@@ -4317,7 +4319,7 @@
                 <NodeActionsMenu
                   {actions}
                   onselect={(id) => onWorkerAction(id, worker)}
-                  label={t('app.staff.actions.label', 'Actions for {name}', { name: worker.name })}
+                  label={t('app.staff.actions.label', 'Actions for {name}', { name: worker.displayName })}
                   disabled={$releaseWorkerSubmitting || $retireWorkerSubmitting}
                   fixed
                   compact
@@ -4373,6 +4375,7 @@
       {:else if installedAgentsSorted.length === 0}
         <p class="text-sm text-zinc-500">{t('app.agents.empty', 'No agents are installed in this App yet.')}</p>
       {:else}
+        <AppMainAgent mainAgent={app.mainAgent ?? null} agents={installedAgentsSorted} canManage={tabData.canManageApp === true && !impersonating} />
         <DataTable
           table={agentsTable}
           listKey="apps:agents"
@@ -5426,6 +5429,6 @@
 
 {#if deleteWorkerTarget}
   {#key deleteWorkerTarget.id}
-    <WorkerDeleteDialog worker={{ id: deleteWorkerTarget.id, name: deleteWorkerTarget.name, urn: deleteWorkerTarget.urn ?? null }} onclose={() => { deleteWorkerTarget = null; }} />
+    <WorkerDeleteDialog worker={{ id: deleteWorkerTarget.id, name: deleteWorkerTarget.displayName, urn: deleteWorkerTarget.urn ?? null }} onclose={() => { deleteWorkerTarget = null; }} />
   {/key}
 {/if}

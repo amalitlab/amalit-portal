@@ -4,6 +4,7 @@ import type { Infer } from 'sveltekit-superforms';
 import { message, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
+import { takeReverseLinkAdvice } from '$lib/server/node-advice';
 import { MERGE_MEMORIES_MUTATION } from '$lib/server/queries';
 import { extractGqlError, extractGqlErrorCode, extractGqlErrorExtensions } from '$lib/gql-error';
 import { commentMergeRefusal } from '$lib/comments';
@@ -90,8 +91,11 @@ export const actions: Actions = {
         MERGE_MEMORIES_MUTATION,
         { input: { source, target, include: includeArg, deleteSourceMem } },
       );
+      // portal#3310: the reverse pairs the merge created, as the server advised, beside the merge result.
+      const reverseLinks = takeReverseLinkAdvice();
       return {
         result: mergeMemories,
+        ...(reverseLinks.length ? { reverseLinks } : {}),
         ...message(form, { type: 'success', text: t('commands.merge-memory.success', 'Memory merged.') }),
       };
     } catch (e) {

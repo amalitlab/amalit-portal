@@ -3,6 +3,7 @@ import type { Infer } from 'sveltekit-superforms';
 import { message, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
+import { takeReverseLinkAdvice } from '$lib/server/node-advice';
 import { extractGqlError } from '$lib/gql-error';
 import { includeRefusalOf, includeRefusalText } from '$lib/server/include-refusal';
 import { requireNonConsumer } from '$lib/server/guards';
@@ -215,7 +216,9 @@ export const actions: Actions = {
         priority,
         data: dataVal,
       });
-      return message(form, { type: 'success', text: t('edge-editor.saved', 'Edge saved.') });
+      // portal#3310: a rename that now matches an opposite link, as the server advised; none otherwise.
+      const reverseLinks = takeReverseLinkAdvice();
+      return message(form, { type: 'success', text: t('edge-editor.saved', 'Edge saved.'), ...(reverseLinks.length ? { reverseLinks } : {}) });
     } catch (e: unknown) {
       return edgeWriteFailure(form, e, 'Failed to update edge');
     }

@@ -221,7 +221,7 @@ describe('AI Team roster: re-asked after a roster-invalidating action (portal#22
       teamRoster: null,
       user: { id: 'u1' },
       staff: [{
-        id: 'w1', name: 'Ada', urn: 'hrn:worker:acme.com:team:ada', retiredAt: null,
+        id: 'w1', name: 'Ada', displayName: 'Ada', urn: 'hrn:worker:acme.com:team:ada', retiredAt: null,
         heldByUserId: 'u1', heldAt: '2026-10-01T00:00:00.000Z',
       }],
     };

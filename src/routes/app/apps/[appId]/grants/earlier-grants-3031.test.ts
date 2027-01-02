@@ -11,7 +11,7 @@ const app = { id: "app-a", name: "Team", urn: "hrn:app:example.test:team", viewe
 const holder = (id: string, name: string) => ({ id, name, urn: `hrn:agent:example.test:${name.toLowerCase()}` });
 const row = (id: string, name: EarlierGrant["name"], agent: string | null, at = "2026-01-01T00:00:00Z"): EarlierGrant => ({
   id, name, grantedAt: at, revokedAt: null,
-  worker: { id: `w-${id}`, name: `worker-${id}`, urn: `hrn:worker:example.test:team:${id}`, agent: agent ? holder(`a-${agent}`, agent) : null },
+  worker: { id: `w-${id}`, name: `worker-${id}`, displayName: `worker-${id}`, urn: `hrn:worker:example.test:team:${id}`, agent: agent ? holder(`a-${agent}`, agent) : null },
 });
 let earlierAnswer: () => unknown;
 let manager: boolean;

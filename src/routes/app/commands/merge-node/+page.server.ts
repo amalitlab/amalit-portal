@@ -4,6 +4,7 @@ import type { Infer } from 'sveltekit-superforms';
 import { message, superValidate } from 'sveltekit-superforms/server';
 import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
+import { takeReverseLinkAdvice } from '$lib/server/node-advice';
 import { MERGE_NODES_MUTATION } from '$lib/server/queries';
 import { extractGqlError, extractGqlErrorCode, extractGqlErrorExtensions, internalErrorText } from '$lib/gql-error';
 import { includeRefusalOf, includeRefusalText } from '$lib/server/include-refusal';
@@ -93,8 +94,11 @@ export const actions: Actions = {
         MERGE_NODES_MUTATION,
         { input: { source, target, include: includeArg, deleteSource } },
       );
+      // portal#3310: the reverse pairs the merge created, as the server advised, beside the merge result.
+      const reverseLinks = takeReverseLinkAdvice();
       return {
         result: mergeNodes,
+        ...(reverseLinks.length ? { reverseLinks } : {}),
         ...message(form, { type: 'success', text: t('commands.merge-node.success', 'Node merged.') }),
       };
     } catch (e) {

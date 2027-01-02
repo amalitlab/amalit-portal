@@ -20,7 +20,7 @@
   const V2_TYPE_HINTS = new Set<string>([...V2_URN_TYPES, 'memory']);
   const DISPLAY_TYPE_HINTS = new Set<string>(DISPLAY_URN_TYPES);
 
-  let { value, type, size = 12, compact = false, linked = false, copyUrl: showCopyUrl = true, label, workerId = null }: {
+  let { value, type, size = 12, compact = false, linked = false, copyUrl: showCopyUrl = true, label, wrap = false, workerId = null }: {
     value: string;
     type?: UrnTypeHint;
     size?: number;
@@ -67,6 +67,11 @@
      * the caller. Omitted, the names stay "Copy URN" / "Copy URL".
      */
     label?: string;
+    /**
+     * Show the whole URN, wrapped at its separators, instead of cutting it at the end (portal#3808). With `compact`: the
+     * chip is then already open, so it is not a toggle. For a notice where the tail is what tells two URNs apart.
+     */
+    wrap?: boolean;
   } = $props();
 
   const workerPath = (id: string) => `/app/workers/${encodeURIComponent(id)}`;
@@ -98,8 +103,8 @@
   let expanded = $state(false);
   let previousLinked: boolean | undefined;
   const revealable = $derived(compact && (coarsePointer || narrowViewport));
-  const chipToggle = $derived(revealable && !linked);
-  const showFull = $derived(revealable && expanded);
+  const chipToggle = $derived(revealable && !linked && !wrap);
+  const showFull = $derived(wrap || (revealable && expanded));
 
   // A chip that stops being revealable (non-compact, or a wide fine pointer),
   // or swaps between link and plain chip, forgets it was open (#1642
@@ -293,9 +298,11 @@
       <span class="min-w-0 truncate bg-zinc-200 pl-0.5 pr-1.5 py-0.5 text-zinc-700 dark:bg-zinc-700 dark:text-zinc-200" title={displayFullUrn}>{bareValue}</span>
     {/if}
   </svelte:element>
-  {#if linked && revealable}
+  {#if linked && revealable && !wrap}
     <!-- A linked chip keeps its navigation action. This sibling supplies the
-         same full-URN reveal without nesting a button in the anchor. -->
+         same full-URN reveal without nesting a button in the anchor. A wrapped
+         chip is already open, so it gets none: the button would change nothing
+         (portal#3816). -->
     <button
       type="button"
       aria-expanded={expanded}

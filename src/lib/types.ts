@@ -386,6 +386,8 @@ export interface App {
   // 008-agent-installation: direct FK to Agent (replaces the AppAgent join).
   agentId: string | null;
   agent: AppAgentSummary | null;
+  /** portal#3797 (amalit-server#8875): the App's main Agent; null when it has none, and when withheld from the caller. Only the App detail query selects it. */
+  mainAgent?: { id: string; urn: string; name: string } | null;
   /**
    * #1405 (R211, hrn:node:hadronmemory.com:specs:cor:dmo:050:04): the member roles the App offers, the union
    * over its installed Agents, primary first. Optional because only the
@@ -456,8 +458,10 @@ export interface Worker {
   id: string;
   appId: string;
   agentId: string;
-  /** The worker's name ("Iris") — the identity every surface renders. */
-  name: string;
+  /** The worker's name ("Iris"). #8876: null for a nameless Worker (the capacity an install makes for an installed Agent), so render `displayName`, and use this only where the name itself is the value (rename). */
+  name: string | null;
+  /** #8827/#8876: what to show for this Worker: its name, else its URN, else its slug. Never null. Every surface that shows a Worker shows this. */
+  displayName: string;
   /** The URN atom derived from the name at cast time, permanent thereafter.
    *  NON-NULL in the schema (`slug: String!`) — deriving it never refuses, so a
    *  cast always has one. Optional here only because slim projections may not
@@ -486,6 +490,8 @@ export interface Worker {
   prompt?: string | null;
   /** The worker-scoped working memory in the App's container (null until provisioned). */
   memoryId: string | null;
+  /** #8882: the node URN of the worker's state note (which may not exist yet); null until it has a working memory, and on deny. Link it, never a path built from memoryId. */
+  stateNoteUrn?: string | null;
   /** The role-agent behind the casting. */
   agent: {
     id: string;
@@ -601,6 +607,8 @@ export interface AppKey {
 export interface AgentMemoryItem {
   id: string;
   role: string;
+  /** #3951: true when the Agent's chatbot turns search this memory (it limits, never grants). */
+  retrieval: boolean;
   memory: { id: string; urn: string; name: string; visibility: 'PUBLIC' | 'ORGANIZATION' | 'GROUP' | null };
 }
 

@@ -26,11 +26,11 @@
        tier does not assume they may open the worker's App or Agent. -->
   <Breadcrumb items={[
     { label: t('worker.breadcrumb.dashboard', 'Dashboard'), href: '/app/dashboard' },
-    { label: worker.name },
+    { label: worker.displayName },
   ]} />
   <header>
     <div class="flex flex-wrap items-center gap-3">
-      <h1 class="text-2xl font-bold text-zinc-900 dark:text-white">{worker.name}</h1>
+      <h1 class="text-2xl font-bold text-zinc-900 dark:text-white">{worker.displayName}</h1>
       <WorkerBadge retired={!!worker.retiredAt} />
     </div>
     {#if worker.urn}<div class="mt-1"><Urn value={worker.urn} type="worker" /></div>{/if}

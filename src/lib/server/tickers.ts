@@ -92,7 +92,7 @@ export const TICKER_SUBSCRIBERS_QUERY = /* GraphQL */ `
         items {
           id createdAt viaGrant
           createdBy { id name handle urn }
-          worker { id name urn retiredAt }
+          worker { id name displayName urn retiredAt }
         }
       }
     }

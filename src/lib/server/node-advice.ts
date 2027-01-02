@@ -1,8 +1,9 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { Handle, Cookies } from '@sveltejs/kit';
 import { INCLUDE_PIN_UNKEPT_TEXT, readNodeAdvice } from '$lib/node-advice';
+import { REVERSE_ADVICE_CAP, readReverseLinkAdvice, type ReverseLinkAdvice } from '$lib/reverse-link-advice';
 
-type AdviceRequest = { userId: string | null; advice: string[]; consumed: boolean };
+type AdviceRequest = { userId: string | null; advice: string[]; consumed: boolean; links: ReverseLinkAdvice[] };
 const requests = new AsyncLocalStorage<AdviceRequest>();
 const cookieName = (userId: string) => `hadron_node_advice_${userId}`;
 
@@ -12,6 +13,36 @@ export function captureNodeAdvice(response: unknown): void {
     const state = requests.getStore();
     if (state?.userId && readNodeAdvice(response).length) state.advice = [INCLUDE_PIN_UNKEPT_TEXT];
   } catch { /* advice is best effort, never a reason to replay a saved write */ }
+  captureReverseLinkAdvice(response);
+}
+
+/** portal#3310: the link advice of every write this request made, for the action that made them to show. */
+function captureReverseLinkAdvice(response: unknown): void {
+  try {
+    const state = requests.getStore();
+    if (!state) return;
+    // Deliberate (#3811): a URN-less entry is kept once per request, like the reader's empty key; nothing tells two apart.
+    const seen = new Set(state.links.filter((w) => w.edgeUrn).map((w) => w.edgeUrn));
+    for (const w of readReverseLinkAdvice(response)) {
+      if (w.edgeUrn ? seen.has(w.edgeUrn) : state.links.some((x) => x.code === w.code && !x.edgeUrn)) continue;
+      state.links.push(w);
+    }
+    // The server's own bound, across the writes of one save: the more line stays last.
+    const named = state.links.filter((w) => w.edgeUrn);
+    const more = state.links.find((w) => !w.edgeUrn && w.code === 'edge.create.reverse-more');
+    if (named.length + (more ? 1 : 0) > REVERSE_ADVICE_CAP) state.links = more ? [...named.slice(0, REVERSE_ADVICE_CAP - 1), more] : named.slice(0, REVERSE_ADVICE_CAP);
+  } catch { /* presentation never rejects a write */ }
+}
+
+/** The link advice this request's writes collected, once. An action that wrote nothing on failure shows none (portal#3310);
+ * the node editor's `updateEdges` also reads it in its catch, so a partly saved save carries the advice of the edges that
+ * committed beside its failure text (portal#3810). Empty outside a request. */
+export function takeReverseLinkAdvice(): ReverseLinkAdvice[] {
+  const state = requests.getStore();
+  if (!state) return [];
+  const out = state.links;
+  state.links = [];
+  return out;
 }
 
 /** One-use, per-user flash across redirects / enhanced saves' invalidateAll.
@@ -30,7 +61,7 @@ export function takeNodeAdvice(cookies: Pick<Cookies, 'get' | 'delete'>, userId:
 }
 
 export const nodeAdviceHandle: Handle = async ({ event, resolve }) => {
-  const state: AdviceRequest = { userId: event.locals.user?.id ?? null, advice: [], consumed: false };
+  const state: AdviceRequest = { userId: event.locals.user?.id ?? null, advice: [], consumed: false, links: [] };
   return requests.run(state, async () => {
     const response = await resolve(event);
     if (event.request.method === 'POST' && response.status < 400 && state.userId && state.advice.length && !state.consumed) {
