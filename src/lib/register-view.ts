@@ -24,7 +24,11 @@ export interface RegisterViewRow {
   disclosure: string | null;
   attendeeUrn: string | null;
   entry: { id: string; ownerType: 'ORGANIZATION' | 'APP'; role: 'WATCH' | 'POST' | 'BOTH'; mentionOnly: boolean; installDefault: boolean };
-  channel: { id: string; name: string; loc: string; hostMemoryUrn: string | null; lastSeq: number; lastMessageAt: string | null; deleted: boolean };
+  /**
+   * `name`, `loc`, `lastSeq` and `lastMessageAt` are null when the viewer cannot
+   * read the host memory (server #10039); the id and `deleted` are always there.
+   */
+  channel: { id: string; name: string | null; loc: string | null; hostMemoryUrn: string | null; lastSeq: number | null; lastMessageAt: string | null; deleted: boolean };
 }
 
 export interface EffectiveRow {
@@ -90,6 +94,8 @@ export function becauseLabel(r: RegisterViewRow, kind: AttendeeKind = 'worker'):
  */
 export function readUpToLabel(r: RegisterViewRow): string {
   const last = r.channel.lastSeq;
+  // No watermark means the Channel is hidden from this viewer; that is not a fault of the attendee's cursor.
+  if (last === null) return t('app.channels.effective.read.hidden', 'Not visible to you');
   if (last === 0) return t('app.channels.effective.read.empty', 'No messages yet');
   if (r.lastSeenSeq === null) return t('app.channels.effective.read.untracked', 'Not tracked');
   if (r.lastSeenSeq >= last) return t('app.channels.effective.read.current', 'Up to date (#{seq})', { seq: String(last) });
@@ -126,10 +132,11 @@ export function noteLabel(r: RegisterViewRow): string {
 export function effectiveRows(view: RegisterViewRow[], kind: AttendeeKind = 'worker'): EffectiveRow[] {
   return view.map((r) => ({
     id: r.entry.id,
-    channel: r.channel.name,
+    // A Channel the viewer cannot read has no name: its id says which row this is, and nothing else.
+    channel: r.channel.name ?? r.channel.id,
     // Same-named Channels in different host memories are told apart by this.
     // The view row carries no chatRootUrn; its address is the host memory plus loc.
-    channelUrn: r.channel.hostMemoryUrn ? composeNodeUrn(r.channel.hostMemoryUrn, r.channel.loc) : null,
+    channelUrn: r.channel.hostMemoryUrn && r.channel.loc ? composeNodeUrn(r.channel.hostMemoryUrn, r.channel.loc) : null,
     mode: modeLabel(r.entry.role),
     counts: countsAsNewLabel(r.entry.role, r.entry.mentionOnly),
     because: becauseLabel(r, kind),
