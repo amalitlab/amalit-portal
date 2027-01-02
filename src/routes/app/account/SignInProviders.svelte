@@ -8,10 +8,21 @@
   import { createSvelteTable } from '$lib/table/createSvelteTable.svelte';
   import { makeGlobalFilterFn } from '$lib/table/global-filter';
   import type { PortalColumnDef } from '$lib/table/features';
+  import { onMount } from 'svelte';
   import { t } from '$lib/i18n/t';
+  import SignInRemovalStop from '$lib/components/SignInRemovalStop.svelte';
+  import { formatPortalDate } from '$lib/format-portal-date';
+  import { signInRemovalStrings } from '$lib/i18n/sign-in-removal-strings';
+  import { openRemovalFor, stopOutcomeText, type SignInRemovalsView, type StopOutcome } from '$lib/sign-in-removals/model';
   import { COLUMN_WIDTHS, addedText, providerLabel, resultText, signInRows, isPlainResult, type SignInProvider, type SignInResult, type SignInRow, type SignInsView } from '$lib/sign-ins/providers';
 
-  let { mine, accountId, result = null, resultProvider = null }: { mine: SignInsView; accountId: string | null; result?: SignInResult | null; resultProvider?: SignInProvider | null } = $props();
+  let { mine, accountId, result = null, resultProvider = null, removals = null }: { mine: SignInsView; accountId: string | null; result?: SignInResult | null; resultProvider?: SignInProvider | null; removals?: SignInRemovalsView | undefined } = $props();
+  // portal#3833: a pending removal is listed beside the provider it concerns, with the same stop as the notice. The date is the
+  // browser's own zone, taken once the page is live (the server renders another).
+  let live = $state(false);
+  onMount(() => { live = true; });
+  const dateText = (iso: string) => { void live; return formatPortalDate(iso); };
+  let stopOutcome = $state<StopOutcome | null>(null);
   const rows = $derived(signInRows(mine, accountId));
   // A provider is connected now: the offered way back to a person whose providers no longer work is support, never an emailed link.
   const anyConnected = $derived(rows.some((r) => r.connected));
@@ -44,7 +55,14 @@
     {#if anyConnected}{t('account.sign-ins.support', 'If none of them works any more, contact support.')}{/if}
   </p>
   <!-- The result a server page sent back, in the words for its code. The list below is what the server read says now, not what the code claims. -->
+  {#if removals?.kind === 'failed'}
+    <!-- A failed read is said plainly; an empty list would read as "nothing is pending". -->
+    <p data-testid="sign-in-removals-load-failed" class="mb-4 text-sm text-zinc-600 dark:text-zinc-400">{signInRemovalStrings.loadFailed()}</p>
+  {/if}
   <LiveRegion>
+    {#if stopOutcome}
+      <p data-testid="sign-in-removal-outcome" class="mb-4 rounded-lg border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm text-indigo-950 dark:border-indigo-900 dark:bg-indigo-950 dark:text-indigo-100">{stopOutcomeText(stopOutcome)}</p>
+    {/if}
     {#if result}
       <!-- A success or a plain "nothing changed" is spoken by the live region around it; a refusal is an alert of its own. -->
       {#if plain}
@@ -88,6 +106,11 @@
   {#if row.connected}
     <span class="text-zinc-900 dark:text-white">{t('account.sign-ins.connected', 'Connected')}</span>
     <span class="block text-xs text-zinc-500 dark:text-zinc-400">{addedText(row.addedAt)}</span>
+    {@const pending = openRemovalFor(removals, row.provider)}
+    {#if pending}
+      <span data-testid="sign-in-removal-pending" class="mt-1 block text-xs text-indigo-800 dark:text-indigo-200">{signInRemovalStrings.pendingBadge(dateText(pending.effectiveAt))}</span>
+      <div class="mt-1"><SignInRemovalStop id={pending.id} provider={pending.provider} onOutcome={(o) => (stopOutcome = o)} /></div>
+    {/if}
   {:else}
     <span class="text-zinc-600 dark:text-zinc-400">{t('account.sign-ins.not-connected', 'Not connected')}</span>
   {/if}

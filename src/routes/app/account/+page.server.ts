@@ -7,6 +7,7 @@ import { zod4 } from 'sveltekit-superforms/adapters';
 import { gqlClient } from '$lib/server/api';
 import { deploymentCapabilities } from '$lib/server/signing-capability';
 import { signInSource } from '$lib/server/sign-in-source';
+import { stopRemoval } from '$lib/server/sign-in-removals';
 import { PROVIDER_PARAM, RESULT_PARAM, providerFrom, resultFrom } from '$lib/sign-ins/providers';
 import { accountProfileStrings } from '$lib/i18n/account-profile-strings';
 import { nameTakenStrings } from '$lib/i18n/name-taken-strings';
@@ -88,6 +89,19 @@ export const load: PageServerLoad = async ({ locals, url, parent }) => {
 };
 
 export const actions: Actions = {
+  /**
+   * portal#3833 (amalit-server#9907): stop a pending removal of one of the person's own sign-ins. Posted by the notice on every page
+   * and by the settings list, through kit's own form path (its origin check is the CSRF protection). The answer is a closed set the
+   * notice words itself; a missing id names nothing. A stop only keeps access, so it asks for no confirmation and no fresh sign-in.
+   * An impersonated session never reaches the server from here: it is refused before the call (the server refuses it as well).
+   */
+  stopSignInRemoval: async ({ request, locals }) => {
+    const id = String((await request.formData()).get('requestId') ?? '').trim();
+    if (!id) return { signInRemovalStop: { id: '', kind: 'not-found' as const } };
+    if (locals.impersonation) return { signInRemovalStop: { id, kind: 'refused' as const } };
+    return { signInRemovalStop: await stopRemoval(locals.token, id) };
+  },
+
   update: async ({ request, locals }) => {
     const form = await superValidate(await request.formData(), accountProfileFormAdapter);
     if (!form.valid) return fail(400, { form });

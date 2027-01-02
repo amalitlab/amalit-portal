@@ -94,6 +94,7 @@ function renderAt(path: string, isConsumerMode = false, role: string = 'OWNER') 
         activeOrg: org,
         navOrgs: [{ ...org, members: [{ id: 'm1', role, canInvite: false, createdAt: '1789430400000', user: { ...user } }] }],
         nodeAdvice: [],
+        signInRemovals: null,
         impersonation: null,
         isConsumerMode,
         platformAdminOrgId: null,
