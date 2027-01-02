@@ -18,7 +18,7 @@ export async function readSignInRemovals(token: string | null | undefined): Prom
     return { kind: 'ok', open: openRemovals(r?.mySignInRemovals) };
   } catch (e) {
     if (isAccountSuspended(e)) throw e;
-    // Reported, not swallowed (review:no-silent-loader-catch). The page shows nothing (the layout) or a plain "could not load" (settings).
+    // Reported, not swallowed (hrn:node:hadronmemory.com:hadron-portal:review:no-silent-loader-catch). The page shows nothing (the layout) or a plain "could not load" (settings).
     console.error('[sign-in-removals] the read failed — no notice this load:', e);
     return { kind: 'failed' };
   }
