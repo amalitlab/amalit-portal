@@ -5,3 +5,12 @@
  * while tasks are created. Shared by the loader and the view, which cannot import a server module.
  */
 export const BOARD_PAGE_SIZE = 50;
+
+/**
+ * portal#3826: a task page's Sub tasks table reads this many direct children at a time, by offset. The size is shown
+ * beside the total, so it is a number the reader can check against `amalit team task list --parent <handle>`.
+ */
+export const SUBTASK_PAGE_SIZE = 10;
+
+/** The server's text filter takes 1 to 200 characters after trimming (else BAD_USER_INPUT). */
+export const SUBTASK_SEARCH_MAX = 200;

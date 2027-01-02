@@ -37,7 +37,7 @@ vi.mock('$lib/server/api', () => ({ gqlClient: () => ({ request }) }));
 vi.mock('$lib/server/agent-tasks', () => ({
   loadTasksApp: async () => app,
   loadWriteCandidates: async () => emptyCandidates,
-  loadTree: async () => [],
+  loadTree: async () => [], loadChildrenPage: async () => ({ kind: 'ok', value: { items: [], total: 0, hasMore: false, offset: 0, pageSize: 10, text: '' } }),
   loadHistory: async () => [],
   loadReview: async () => ({ kind: 'ok', value: { readiness: null, seat: null } }),
   loadAncestors: async () => ({ ancestors: [], truncated: false }),

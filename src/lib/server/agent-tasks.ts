@@ -12,6 +12,7 @@ import {
   AGENT_TASK_EVENTS_QUERY,
   AGENT_TASK_TREE_QUERY,
   AGENT_TASKS_BOARD_QUERY,
+  AGENT_TASK_CHILDREN_QUERY,
   TASK_ALARMS_IN_EFFECT_QUERY,
   AGENT_TASK_REF_QUERY,
   APP_PEOPLE_QUERY,
@@ -24,7 +25,7 @@ import {
 import { rosterOf } from '$lib/withheld';
 import { REVIEW_EVENT_TYPES, reviewFacts, type PullRequestReadiness, type TaskReviewOutcome } from '$lib/agent-tasks/review';
 import { boardFilterArgs, type BoardFilter } from '$lib/agent-tasks/status';
-import { BOARD_PAGE_SIZE } from '$lib/agent-tasks/paging';
+import { BOARD_PAGE_SIZE, SUBTASK_PAGE_SIZE } from '$lib/agent-tasks/paging';
 import { NO_NARROW, narrowArgs, type BoardNarrow } from '$lib/agent-tasks/narrow';
 import type { AgentAlarm, AgentTaskRow, AgentTeamEvent, TaskRead, TaskRefs, TeamComposition, TeamRoster, WriteCandidates } from '$lib/agent-tasks/types';
 import { TASK_NOT_FOUND_MESSAGE } from '$lib/server/task-not-found';
@@ -94,6 +95,44 @@ export async function loadBoard(
   } catch (e) {
     if (text.trim() && extractGqlErrorCode(e) === 'BAD_USER_INPUT') return { kind: 'invalid-search' };
     return classify(e, `board read for ${appRef}`);
+  }
+}
+
+/** One server page of a task's direct children (portal#3826), with the real total from the same snapshot. */
+export type SubtaskPage = { items: AgentTaskRow[]; total: number; hasMore: boolean; offset: number; pageSize: number; text: string };
+
+/**
+ * portal#3826: one page of the DIRECT children of a task, filtered on the server by `text` (title and description; the
+ * handle is amalit-server#10066). The whole set is filtered and counted, not the loaded page. A row of another task or
+ * another App, or a count that contradicts the rows, fails the read: a failed read is unknown, never an empty list.
+ */
+export async function loadChildrenPage(
+  client: GraphQLClient,
+  appId: string,
+  taskId: string,
+  { text = '', offset = 0 }: { text?: string; offset?: number } = {},
+): Promise<TaskRead<SubtaskPage> | { kind: 'invalid-search' }> {
+  const q = text.trim();
+  try {
+    const r = await client.request<{ agentTasksPage: { items: AgentTaskRow[]; total: number; hasMore: boolean } }>(AGENT_TASK_CHILDREN_QUERY, {
+      appRef: appId,
+      parentTaskRef: taskId,
+      ...(q ? { text: q } : {}),
+      limit: SUBTASK_PAGE_SIZE,
+      offset,
+    });
+    const page = r.agentTasksPage;
+    if (
+      !page || !Array.isArray(page.items) || typeof page.total !== 'number' || page.total < 0 ||
+      typeof page.hasMore !== 'boolean' || page.items.length > SUBTASK_PAGE_SIZE ||
+      page.items.some((row) => row.parentTaskId !== taskId)
+    ) {
+      return { kind: 'failed' };
+    }
+    return { kind: 'ok', value: { items: page.items, total: page.total, hasMore: page.hasMore, offset, pageSize: SUBTASK_PAGE_SIZE, text: q } };
+  } catch (e) {
+    if (q && extractGqlErrorCode(e) === 'BAD_USER_INPUT') return { kind: 'invalid-search' };
+    return classify(e, `children read for ${taskId}`);
   }
 }
 

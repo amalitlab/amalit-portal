@@ -18,7 +18,7 @@ import {
   ROLE_TASK_NAME_QUERY,
   UPDATE_AGENT_TASK_MUTATION,
 } from '$lib/server/queries';
-import { canonicalTaskId, loadAncestors, loadTasksApp, loadTree } from '$lib/server/agent-tasks';
+import { canonicalTaskId, loadAncestors, loadChildrenPage, loadTasksApp, loadTree } from '$lib/server/agent-tasks';
 import { TASK_NOT_FOUND_MESSAGE } from '$lib/server/task-not-found';
 import {
   classifyWriteError,
@@ -29,6 +29,7 @@ import {
   writeFailure,
 } from '$lib/server/agent-task-writes';
 import { t } from '$lib/i18n/t';
+import { OPTIONAL_LIST_TIMEOUT_MS, withTimeout } from '$lib/server/with-timeout';
 import { resolveSegment } from '$lib/agent-tasks/handle';
 import { taskEditPatch } from '$lib/agent-tasks/edit';
 import { parseHandBack } from '$lib/agent-tasks/hand-back';
@@ -78,6 +79,9 @@ export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
   // They run one after the other: one page open never holds more than one pool connection.
   const tree = await loadTree(client, task.id);
   const crumbs = await loadAncestors(client, task.parentTaskId);
+  // portal#3826: the Sub tasks table's first page, this page's own read (search and paging go to ./children).
+  // Bounded like ./children: past the budget the table says it couldn't load, it does not hold the page.
+  const children = await withTimeout(loadChildrenPage(client, app.id, task.id), OPTIONAL_LIST_TIMEOUT_MS, { kind: 'failed' } as const);
 
   const roleTaskNames = await loadRoleTaskNames(client, task.result?.workedFromRoleTaskRefs);
 
@@ -88,6 +92,7 @@ export const load: PageServerLoad = async ({ params, locals, url, parent }) => {
     roleTaskNames,
     // The tree's first row is the task itself; the view shows what is below it.
     tree,
+    children,
     ancestors: crumbs.ancestors,
     ancestorsTruncated: crumbs.truncated,
     canWrite,
