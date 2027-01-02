@@ -113,3 +113,47 @@ describe('readUpToLabel', () => {
     expect(readUpToLabel(view({ lastSeenSeq: 3, entry: { mentionOnly: true } }))).not.toMatch(/unread|\d+ new/i);
   });
 });
+
+// #3831: the server answers null for a Channel's name, loc and lastSeq (and lastSeenSeq) when the viewer cannot read the host memory.
+describe('a row whose Channel the viewer cannot read (#3831)', () => {
+  const hidden = () => view({
+    lastSeenSeq: null,
+    disclosure: 'HOST_MEMORY_NOT_READABLE',
+    channel: { id: 'ch-77', name: null, loc: null, hostMemoryUrn: null, lastSeq: null, lastMessageAt: null },
+  });
+
+  it('is labelled by its Channel id, with no address chip', () => {
+    const [row] = effectiveRows([hidden()]);
+    expect(row.channel).toBe('ch-77');
+    expect(row.channelUrn).toBeNull();
+  });
+
+  it('says the Channel is not visible to this viewer, not "Not tracked" and not "#null"', () => {
+    expect(readUpToLabel(hidden())).toBe('Not visible to you');
+    expect(readUpToLabel(hidden())).not.toMatch(/Not tracked|null|undefined/);
+  });
+
+  it('keeps the viewer-masking note, and no cell of the row carries null or undefined', () => {
+    const [row] = effectiveRows([hidden()]);
+    expect(row.note).toBe('Its memory isn’t visible to you');
+    expect(Object.values(row).join(' | ')).not.toMatch(/null|undefined/);
+  });
+
+  it('keeps the server’s order: no row is reordered by a name or loc it does not have', () => {
+    const rows = effectiveRows([
+      view({ entry: { id: 'a' }, channel: { id: 'c-z', name: 'zeta' } }),
+      { ...hidden(), entry: { ...hidden().entry, id: 'b' } },
+      view({ entry: { id: 'c' }, channel: { id: 'c-a', name: 'alpha' } }),
+    ]);
+    expect(rows.map((r) => r.id)).toEqual(['a', 'b', 'c']);
+  });
+
+  it('a visible row with a real watermark is worded as before', () => {
+    expect(readUpToLabel(view({ lastSeenSeq: 3, channel: { lastSeq: 12 } }))).toBe('Read up to #3 of #12');
+  });
+
+  it('a hidden address never reaches composeNodeUrn: a null loc with a visible host memory is no chip, not a throw', () => {
+    expect(() => effectiveRows([view({ channel: { loc: null } })])).not.toThrow();
+    expect(effectiveRows([view({ channel: { loc: null } })])[0].channelUrn).toBeNull();
+  });
+});
