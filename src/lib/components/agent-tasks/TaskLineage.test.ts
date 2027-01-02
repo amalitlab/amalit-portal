@@ -36,4 +36,14 @@ describe('TaskLineage (acceptance 7)', () => {
     expect(out).not.toContain('Replaces');
     expect(out).not.toContain('hidden');
   });
+
+  // portal#3827: the parent facts grid is label/value pairs in four columns. A dt that takes no grid cell (sr-only is
+  // position:absolute) leaves one lone dd, which shifts every later pair by a column and prints labels over values.
+  it('renders one dt and one dd, and the dt takes a grid cell (not sr-only)', () => {
+    const out = html(source('FINISHED'));
+    expect(out.match(/<dt\b/g)).toHaveLength(1);
+    expect(out.match(/<dd\b/g)).toHaveLength(1);
+    expect(out).not.toMatch(/<dt[^>]*\bsr-only\b/);
+    expect(out).toMatch(/<dt[^>]*>Lineage<\/dt>/);
+  });
 });
